@@ -5,6 +5,9 @@
   python tools/game_2d/lpc_fetch.py --list     only print what is missing
   python tools/game_2d/lpc_fetch.py --credits  write CREDITS_LPC.md from lpc2d.json credits
 
+LR-176: after the download it runs lpc_own.py, which draws our own layers (paths own/...) from
+the LPC sheets (needs Pillow and numpy; --no-own skips it).
+
 Standard library only. The files keep their LPC paths under root, e.g.
 assets_local/lpc/body/bodies/male/walk.png. A sheet LPC lacks for a move (some have no slash)
 is reported and skipped: the figure then stands instead of playing that move.
@@ -25,7 +28,8 @@ def needed(lpc):
     files = set()
     for layer in lpc['layers'].values():
         for anims in layer['paths'].values():
-            files.update(anims.values())
+            files.update(f for f in anims.values() if not f.startswith('own/'))   # own/: drawn by lpc_own.py
+    files.update(lpc.get('own_sources', []))
     return sorted(files)
 
 
@@ -74,6 +78,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--list', action='store_true')
     ap.add_argument('--credits', action='store_true')
+    ap.add_argument('--no-own', action='store_true', help='do not run lpc_own.py after the download')
     a = ap.parse_args()
     lpc = json.load(open(DATA, encoding='utf-8'))
     if a.credits:
@@ -97,6 +102,10 @@ def main():
         if not ok: lost.append(f)
     walk_lost = [f for f in lost if '/walk' in f]
     if lost: print(f'{len(lost)} not fetched ({len(walk_lost)} walk sheets): those people keep the old figures')
+    if not a.no_own and not walk_lost:   # LR-176: our own layers are drawn from the LPC sheets
+        import subprocess
+        r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lpc_own.py')])
+        if r.returncode: print('own layers not drawn (python -m pip install pillow numpy, then python tools/game_2d/lpc_own.py): non-humans keep the old figures')
     return 1 if walk_lost else 0
 
 

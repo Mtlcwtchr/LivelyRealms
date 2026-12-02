@@ -113,6 +113,9 @@ class Lpc:
         C['skin'] = hexrgb(spec['skin']) if spec.get('skin') else from_list(P.get('skins'), v, '#d09a70')
         C['hair'] = hexrgb(spec['hair_colour']) if spec.get('hair_colour') else from_list(P.get('hairs'), v + 1, '#3a2418')
         C['iris'] = from_list(P.get('irises'), v, '#4a3a2a')
+        if isinstance(P.get('fur'), list) and pick_str(P['fur'], v): C['fur'] = hexrgb(pick_str(P['fur'], v))   # LR-176
+        co = pick(P.get('coats'), v)
+        if isinstance(co, list) and len(co) >= 2 and all(isinstance(x, str) for x in co[:2]): C['coat'], C['coat_d'] = hexrgb(co[0]), hexrgb(co[1])
         table(P.get('colours'))
         O = FIG.get('outfits', {}).get(spec.get('outfit') or '')
         if O: table(O.get('colours'))
@@ -138,10 +141,15 @@ class Lpc:
         fem = True if P.get('sex') == 'f' else False if P.get('sex') == 'm' else spec['fem']
         mf = 'f' if fem else 'm'
         body = 'c' if spec['child'] else mf
+        pp = lp[spec['people']]
+        if spec['child'] and pp.get('adult_only'): return None   # LR-176: the child keeps the old figure
         C = self.colours(spec, P)
         parts, layers = [], LPC['layers']
+        drop = set() if spec['child'] else set(pp.get('drop', []))
+        head = '' if spec['child'] else pp.get('head', '')
         def add(l, c):
-            if l not in layers or body not in layers[l]['paths']: return
+            if l == 'head' and head: l = head
+            if l in drop or l not in layers or body not in layers[l]['paths']: return
             parts.append((layers[l].get('z', 50), len(parts), l, self.ref(c, C)))
         for b in LPC.get('base', []): add(b, 'skin')
         for b in lp[spec['people']].get('add', []): add(b, 'skin')
@@ -162,8 +170,15 @@ class Lpc:
             if spec['outfit'] not in LPC.get('outfits', {}): return None
             lst = LPC['outfits'][spec['outfit']].get(mf, [])
         for l, c in lst: add(l, c)
+        free = set()   # LR-176: what the people always wears and the tool: the clip mask leaves them whole
+        if not spec['child']:
+            drop = set()
+            for l, c in pp.get('wear', []): add(l, c); free.add(l)
+            for l, c in LPC.get('tools', {}).get(spec.get('tool') or '', []):
+                f = self.file_of(l, body, 'walk')
+                if f and self.img.get(f) is not None: add(l, c); free.add(l)
         parts.sort(key=lambda p: (p[0], p[1]))
-        return {'body': body, 'parts': parts, 'iris': C.get('iris', (74, 58, 42))}
+        return {'body': body, 'parts': parts, 'iris': C.get('iris', (74, 58, 42)), 'free': free, 'people': pp, 'child': spec['child']}
 
     def file_of(self, layer, body, anim):
         return LPC['layers'].get(layer, {}).get('paths', {}).get(body, {}).get(anim, '')
@@ -210,14 +225,34 @@ class Lpc:
             if any(s is None for s in sheets): return None
         rows = LPC.get('rows', {})
         row = rows.get(side, {'N': 0, 'W': 1, 'E': 3}.get(side, 2))
+        pp = {} if pl['child'] else pl['people']
+        HF = F                                   # the human frame; FF: the picture (a centaur's is bigger)
+        FF = pp.get('frame', F)
+        at = pp.get('at', {}).get(side, [0, 0]) if FF != HF else [0, 0]
+        bl = pp.get('bob', {}).get(anim, {}).get(side, [])
+        bob = bl[fr] if FF != HF and fr < len(bl) else 0
+        clip = None
+        cf = self.file_of(pp.get('clip', ''), pl['body'], anim) if pp.get('clip') else ''
+        ci = self.img.get(cf) if cf else None
+        if ci is not None and fr * HF + HF <= ci[0] and row * HF + HF <= ci[1]:
+            clip = [ci[2][(row * HF + y) * ci[0] + fr * HF + x][3] > 0 for y in range(HF) for x in range(HF)]
+        F = FF
         out = [(0, 0, 0, 0)] * (F * F)
         line = [0] * (F * F)
-        for (w, h, spx, sline) in sheets:
-            x0, y0 = fr * F, row * F
-            if x0 + F > w or y0 + F > h: continue
-            for y in range(F):
-                for x in range(F):
-                    si, di = (y0 + y) * w + x0 + x, y * F + x
+        for part, (w, h, spx, sline) in zip(pl['parts'], sheets):
+            lf = LPC['layers'][part[2]].get('frame', HF)
+            x0, y0 = fr * lf, row * lf
+            if x0 + lf > w or y0 + lf > h: continue
+            ox, oy = (0, 0) if lf == F else (at[0], at[1] + bob)
+            cut = clip if lf == HF and part[2] not in pl['free'] else None
+            for y in range(lf):
+                ty = y + oy
+                if ty < 0 or ty >= F: continue
+                for x in range(lf):
+                    tx = x + ox
+                    if tx < 0 or tx >= F: continue
+                    if cut and cut[y * lf + x]: continue
+                    si, di = (y0 + y) * w + x0 + x, ty * F + tx
                     p = spx[si]
                     sa = p[3]
                     if not sa: continue
@@ -248,13 +283,48 @@ class Lpc:
                 for j, s in enumerate(seen):
                     if cnt[j] > best: best, c = cnt[j], s
                 out[i] = cool(sh(c, k)) + (before[i][3],)
+        ks = pp.get('t', {}).get('body_sy', 1)
+        if ks != 1 and F == HF:   # LR-176: the body below the neck squeezed toward the feet (dwarf, goblin)
+            bf = self.file_of('body', pl['body'], anim)
+            bi = self.img.get(bf) if bf else None
+            ny = -1
+            if bi is not None and fr * F + F <= bi[0] and row * F + F <= bi[1]:
+                for y in range(F):
+                    if any(bi[2][(row * F + y) * bi[0] + fr * F + x][3] for x in range(F)): ny = y + 1; break
+            if ny >= 0:
+                base = int(LPC.get('anchor', [32, 61])[1]) + 1
+                lim = (base - ny) * ks
+                sq = [(0, 0, 0, 0)] * (F * F)
+                for y in range(F):
+                    if y >= base: sy = y
+                    else:
+                        d = base - y
+                        sy = math.floor(base - d / ks + 0.5) if d <= lim else math.floor(ny - (d - lim) + 0.5)
+                    if 0 <= sy < F: sq[y * F:y * F + F] = out[sy * F:sy * F + F]
+                out = sq
         return out
+
+    def place(self, spec):
+        """Where the picture sits: frame, the feet (ax, ay), the stretch (sx, sy), the head square (x, y, size)."""
+        pp = {} if spec.get('child') else LPC.get('peoples', {}).get(spec['people'], {})
+        F = LPC.get('frame', 64)
+        ax, ay = LPC.get('anchor', [32, 61])
+        port = list(LPC.get('portrait', [16, 8, 32]))
+        t = pp.get('t', {})
+        if pp.get('frame', F) != F:
+            a = pp.get('at', {}).get('S', [0, 0])
+            port[0] += a[0]; port[1] += a[1]
+            ax, ay = pp.get('anchor', [ax, ay])
+        elif t.get('body_sy', 1) != 1:
+            port[1] += math.floor((ay + 1 - 33) * (1 - t['body_sy']) + 0.5)
+        return {'frame': pp.get('frame', F), 'ax': ax, 'ay': ay, 'sx': t.get('sx', 1), 'sy': t.get('sy', 1), 'port': port}
 
 
 def specs():
     """Everyone LPC draws: each covered people with its culture(s), each slot, both sexes, a child."""
     out = []
     cp = FIG.get('cultures_people', {})
+    tools = sorted(LPC.get('tools', {}))
     for people in LPC.get('peoples', {}):
         cults = [c for c, p in cp.items() if p == people] or [FIG['peoples'].get(people, {}).get('culture', '')]
         for cul in cults:
@@ -263,6 +333,7 @@ def specs():
                 if slot not in cu: continue
                 for fem in (False, True):
                     out.append(dict(people=people, culture=cul, slot=slot, outfit=cu[slot], fem=fem, child=False, v=len(out) % 7))
+                    if len(out) % 4 == 0 and tools: out[-1]['tool'] = tools[len(out) // 4 % len(tools)]   # LR-176: some hold a tool
             for fem in (False, True):
                 out.append(dict(people=people, culture=cul, slot='child', outfit=cu.get('daily', ''), fem=fem, child=True, v=len(out) % 7))
     return out
@@ -283,6 +354,14 @@ def check():
             if pp != p: continue
             for slot, o in FIG['cultures'].get(cul, {}).items():
                 if isinstance(o, str) and o not in LPC.get('outfits', {}): bad.append(f'{p}/{cul}/{slot}: outfit {o} not in lpc2d.json')
+    for p, pp in LPC.get('peoples', {}).items():   # LR-176
+        for l in [pp.get('head'), pp.get('clip')] + list(pp.get('drop', [])) + [w[0] for w in pp.get('wear', [])]:
+            if l and l not in L: bad.append(f'people {p}: no layer {l}')
+        if pp.get('frame', LPC.get('frame', 64)) != LPC.get('frame', 64) and ('at' not in pp or 'anchor' not in pp): bad.append(f'people {p}: a big frame needs at and anchor')
+    for t, ls in LPC.get('tools', {}).items():
+        if t not in FIG.get('tools', {}): bad.append(f'tool {t}: not in figures2d.json tools')
+        for l, c in ls:
+            if l not in L: bad.append(f'tool {t}: no layer {l}')
     for tbl in ('hairs', 'beards'):
         for k, ls in LPC.get(tbl, {}).items():
             for l in ls:
@@ -344,7 +423,7 @@ def main():
         return 0
     if not a.out: ap.print_help(); return 2
     from PIL import Image, ImageDraw
-    F = LPC.get('frame', 64)
+    F = 100
     cols = [('S', {'step': -1}), ('S', {'step': 1}), ('E', {'step': 2}), ('W', {'step': -1, 'work': 1, 'swing': 1}), ('N', {'step': -1})]
     rows = [S[i:i + 2] for i in range(0, len(S), 2)]
     W = 150 + len(cols) * 2 * F
@@ -354,12 +433,15 @@ def main():
         s0 = pair[0]
         dr.text((4, r * F + 24), f"{s0['people']} {s0['culture']}\n{s0['slot']} {s0['outfit']}", fill=(36, 31, 25, 255))
         for j, s in enumerate(pair):
+            pc = lpc.place(s)
             for c, (side, pose) in enumerate(cols):
                 px = lpc.frame(s, side, pose)
                 if px is None: continue
-                im = Image.new('RGBA', (F, F))
+                im = Image.new('RGBA', (pc['frame'], pc['frame']))
                 im.putdata(px)
-                sheet.alpha_composite(im, (150 + (j * len(cols) + c) * F, r * F))
+                im = im.resize((max(1, round(im.width * pc['sx'])), max(1, round(im.height * pc['sy']))), Image.NEAREST)
+                x = 150 + (j * len(cols) + c) * F + F // 2 - round(pc['ax'] * pc['sx']); y = r * F + F - 6 - round(pc['ay'] * pc['sy'])
+                sheet.alpha_composite(im, (max(0, x), max(0, y)))
     sheet = sheet.resize((sheet.width * a.scale, sheet.height * a.scale), Image.NEAREST)
     sheet.save(a.out)
     print(a.out, len(S), 'figures;', 'data ok' if not bad else f'{len(bad)} data problems (--check)')
