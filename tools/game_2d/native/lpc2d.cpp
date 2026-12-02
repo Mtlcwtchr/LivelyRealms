@@ -164,7 +164,8 @@ Plan planOf(const FigureSpec& spec) {
     auto addList = [&](const Json& list) {
         if (!list.is_array()) return;
         for (const auto& e : list)
-            if (e.is_array() && e.size() >= 2 && e[0].is_string() && e[1].is_string()) add(e[0].get<std::string>(), e[1].get<std::string>());
+            if (e.is_array() && e.size() >= 2 && e[0].is_string() && e[1].is_string() && (e.size() < 3 || spec.hide))   // a third "hide": worn only with nudity hidden
+                add(e[0].get<std::string>(), e[1].get<std::string>());
     };
     for (const auto& b : sub(D(), "base")) if (b.is_string()) add(b.get<std::string>(), "skin");
     for (const auto& b : sub(lp[spec.people], "add")) if (b.is_string()) add(b.get<std::string>(), "skin");

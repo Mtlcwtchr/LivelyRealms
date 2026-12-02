@@ -698,7 +698,8 @@
    "m": [
     [
      "sleeveless",
-     "c"
+     "c",
+     "hide"
     ],
     [
      "skirt",
@@ -716,7 +717,8 @@
    "f": [
     [
      "tunic",
-     "c"
+     "c",
+     "hide"
     ],
     [
      "skirt",
@@ -852,7 +854,8 @@
    "f": [
     [
      "tunic",
-     "c"
+     "c",
+     "hide"
     ],
     [
      "skirt",
@@ -1618,7 +1621,8 @@
    "f": [
     [
      "tunic",
-     "c"
+     "c",
+     "hide"
     ],
     [
      "shenti",
@@ -1711,7 +1715,8 @@
   "f": [
    [
     "tunic",
-    "linen"
+    "linen",
+    "hide"
    ],
    [
     "skirt",
@@ -5790,5 +5795,6 @@
   "head/heads/troll/adult/walk.png",
   "head/heads/troll/adult/slash.png"
  ],
- "_doc_own": "LR-176: свои слои (paths own/...) рисует tools/game_2d/lpc_own.py из листов LPC в root (нужны Pillow и numpy); lpc_fetch.py качает и их исходники own_sources и сам запускает генератор. Народ: head (слой вместо head), drop (слои наряда, которые не надеваются), wear [[слой, цвет]] (всегда надето), clip (слой-маска: что стереть у слоёв человека, кроме wear и инструмента), adult_only (ребёнка рисует старая фигура), t {sx, sy: растяжение при выводе; body_sy: сжатие тела ниже шеи}, frame/anchor/at {сторона: [dx, dy]}/bob {anim: {сторона: [dy по кадрам]}}: большой кадр (кентавр 96), куда ставится кадр человека. Слой: frame (если не 64). tools: предмет figures2d.json tools -> [[слой, цвет]], рисуется, если лист есть. Цвета народа: fur, coat, coat_d (figures2d.json fur, coats)."
+ "_doc_own": "LR-176: свои слои (paths own/...) рисует tools/game_2d/lpc_own.py из листов LPC в root (нужны Pillow и numpy); lpc_fetch.py качает и их исходники own_sources и сам запускает генератор. Народ: head (слой вместо head), drop (слои наряда, которые не надеваются), wear [[слой, цвет]] (всегда надето), clip (слой-маска: что стереть у слоёв человека, кроме wear и инструмента), adult_only (ребёнка рисует старая фигура), t {sx, sy: растяжение при выводе; body_sy: сжатие тела ниже шеи}, frame/anchor/at {сторона: [dx, dy]}/bob {anim: {сторона: [dy по кадрам]}}: большой кадр (кентавр 96), куда ставится кадр человека. Слой: frame (если не 64). tools: предмет figures2d.json tools -> [[слой, цвет]], рисуется, если лист есть. Цвета народа: fur, coat, coat_d (figures2d.json fur, coats).",
+ "_doc_nudity": "LR-176: нагота по умолчанию показана (несексуализированная, как в античном искусстве): запись наряда [слой, цвет, \"hide\"] надевается только при скрытой наготе (figures2d.json hide_nudity: true, либо LR_2D_HIDE_NUDITY=1). Так помечен верх там, где по наряду грудь открыта (south_light, south_nebris, nile_guard, bare). Ребёнок всегда в child_outfit."
 }

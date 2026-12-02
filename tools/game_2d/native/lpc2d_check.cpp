@@ -55,7 +55,7 @@ int main(int argc, char** argv) {
         const auto& s = d["spec"];
         FigureSpec f;
         f.people = s.value("people", ""), f.culture = s.value("culture", ""), f.outfit = s.value("outfit", "");
-        f.fem = s.value("fem", false), f.child = s.value("child", false), f.v = s.value("v", 0);
+        f.fem = s.value("fem", false), f.child = s.value("child", false), f.hide = s.value("hide", false), f.v = s.value("v", 0);
         f.tool = s.value("tool", "");
         PawnPose p;
         const auto& ps = d["pose"];

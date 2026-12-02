@@ -169,7 +169,8 @@ class Lpc:
         else:
             if spec['outfit'] not in LPC.get('outfits', {}): return None
             lst = LPC['outfits'][spec['outfit']].get(mf, [])
-        for l, c in lst: add(l, c)
+        for e in lst:   # [layer, colour] or [layer, colour, 'hide']: worn only with nudity hidden
+            if len(e) < 3 or spec.get('hide'): add(e[0], e[1])
         free = set()   # LR-176: what the people always wears and the tool: the clip mask leaves them whole
         if not spec['child']:
             drop = set()
@@ -334,6 +335,7 @@ def specs():
                 for fem in (False, True):
                     out.append(dict(people=people, culture=cul, slot=slot, outfit=cu[slot], fem=fem, child=False, v=len(out) % 7))
                     if len(out) % 4 == 0 and tools: out[-1]['tool'] = tools[len(out) // 4 % len(tools)]   # LR-176: some hold a tool
+                    if len(out) % 3 == 0: out[-1]['hide'] = True   # some with nudity hidden
             for fem in (False, True):
                 out.append(dict(people=people, culture=cul, slot='child', outfit=cu.get('daily', ''), fem=fem, child=True, v=len(out) % 7))
     return out
@@ -345,7 +347,7 @@ def check():
     for oid, o in LPC.get('outfits', {}).items():
         if oid not in FIG.get('outfits', {}): bad.append(f'outfit {oid}: not in figures2d.json outfits')
         for mf in ('m', 'f'):
-            for l, c in o.get(mf, []):
+            for l, c in (e[:2] for e in o.get(mf, [])):
                 if l not in L: bad.append(f'outfit {oid}/{mf}: no layer {l}')
                 elif mf not in L[l]['paths']: bad.append(f'outfit {oid}/{mf}: layer {l} has no {mf} body')
     for p in LPC.get('peoples', {}):
