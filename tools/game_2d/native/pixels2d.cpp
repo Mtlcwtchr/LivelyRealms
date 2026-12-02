@@ -622,7 +622,7 @@ Pixels pawnPixels(const PawnSpec& spec, char side, int bob) {
 }
 
 std::string PawnPose::key() const {
-    return std::string(1, char('0' + bob)) + char('a' + step + 1) + char('0' + swing) + char('0' + dip) + (blink ? 'b' : '-');
+    return std::string(1, char('0' + bob)) + char('a' + step + 1) + char('0' + swing) + char('0' + dip) + (blink ? 'b' : '-') + (work ? 'w' : '-');
 }
 
 PawnPose pawnPose(bool moving, double walkedM, bool working, double ms, long long id) {
@@ -638,6 +638,7 @@ PawnPose pawnPose(bool moving, double walkedM, bool working, double ms, long lon
         const int f = int(std::floor(s / 0.3)) & 1;   // a blow every 0.6 s
         p.swing = f;
         p.bob = f;
+        p.work = 1;
         return p;
     }
     p.dip = std::fmod(s, 2.6) < 0.9 ? 1 : 0;           // a slow breath

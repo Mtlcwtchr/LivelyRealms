@@ -117,3 +117,6 @@ assets/lr_game/people/portrait_*_sky*.png
 # AL-70: Skyrim people on the Skyrim skeleton, with Skyrim clips
 assets/lr_game/people/people_sky.aanim
 assets/lr_game/people/people_sky_anim.json
+
+# --- LR-175: LPC sheets fetched by tools/game_2d/lpc_fetch.py (not in git) ---
+/assets_local/

@@ -20,6 +20,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <deque>
 #include <filesystem>
 #include <fstream>
@@ -46,6 +47,7 @@
 #include "native/ctx2d.hpp"
 #include "native/fight2d.hpp"
 #include "native/figure2d.hpp"
+#include "native/lpc2d.hpp"
 #include "native/pixels2d.hpp"
 #include "sim/data_fs.hpp"
 
@@ -920,6 +922,11 @@ struct Window::Impl : Ctx {
     }
     bool hideNudity = false;   // LR-165: the player's "hide nudity" (LR_2D_HIDE_NUDITY=1, or figures2d.json hide_nudity)
     Sprite figureSprite(const FigureSpec& f, char side, const PawnPose& pose) {
+        if (lpcCovers(f)) {   // LR-175: the LPC person restyled (lpc2d.json), else the 48x64 figure
+            const std::string k = "l:" + f.key() + side + pose.key();
+            if (const Sprite* s = bigAtlas.find(k)) return *s;
+            return bigAtlas.put(k, lpcPixels(f, side, pose));
+        }
         const std::string k = "f:" + f.key() + side + pose.key();
         if (const Sprite* s = bigAtlas.find(k)) return *s;
         return bigAtlas.put(k, figurePixels(f, side, pose));
@@ -929,6 +936,11 @@ struct Window::Impl : Ctx {
     SDL_FRect figureRect(const FigureSpec& f, const Json& p, char side, float sx, float sy, float sc) const {
         const Json& F = figureData();
         const Json& P = F["peoples"].contains(f.people) ? F["peoples"][f.people] : Json::object();
+        if (lpcCovers(f)) {   // LR-175: the LPC frame, the feet at lpc2d.json anchor (every side has its own row)
+            const LpcPlace L = lpcPlace();
+            const float u = sc * float(L.worldPx) * float(P.value("scale", 1.0)) * heightK(p);
+            return {sx - (L.ax + 0.5f) * u, sy - (L.ay + 0.5f) * u, float(L.frame) * u, float(L.frame) * u};
+        }
         const Json& cv = F.value(P.value("cen", false) ? "canvas_cen" : "canvas", Json::object());
         const float n = float(std::max(cv.value("w", 96), cv.value("h", 96)));
         float ax = n / 2, ay = n - 6;
@@ -2557,7 +2569,12 @@ struct Window::Impl : Ctx {
         }
         if (FigureSpec fig; figureSpec(p, fig)) {   // LR-165: the head and shoulders of the figure
             Sprite img = figureSprite(fig, 'S', PawnPose{});
-            if (img) {
+            if (img && lpcCovers(fig)) {   // LR-175: the head square of the LPC frame
+                const LpcPlace L = lpcPlace();
+                img.src.x += float(L.portX), img.src.y += float(L.portY);
+                img.src.w = img.src.h = float(L.portSize);
+                blit(img, x, y, size, size);
+            } else if (img) {
                 const Json& F = figureData();
                 const Json& P = F["peoples"].contains(fig.people) ? F["peoples"][fig.people] : Json::object();
                 const Json& cv = F.value(P.value("cen", false) ? "canvas_cen" : "canvas", Json::object());
@@ -3397,7 +3414,7 @@ struct Window::Impl : Ctx {
 
     // LR-139: pawns2d.json is read at the start and again whenever it changes on disk, so
     // a new cut or a kind's ears show at once, without a rebuild or a restart.
-    std::filesystem::file_time_type partsTime{}, figuresTime{}, beastsTime{};
+    std::filesystem::file_time_type partsTime{}, figuresTime{}, beastsTime{}, lpcTime{};
     double partsChecked = 0;
     void loadPawnParts() {
         const auto path = root / "content/sprites_2d/pawns2d.json";
@@ -3411,6 +3428,25 @@ struct Window::Impl : Ctx {
         const auto bp = root / "content/sprites_2d/beasts2d.json";   // LR-170: the bestiary's beasts
         beastsTime = std::filesystem::last_write_time(bp, ec);
         BEASTS = parseOr(readText(bp), Json::object());
+        // LR-175: LPC people (lpc2d.json); the sheets are read from its root on first use
+        const auto lp = root / "content/sprites_2d/lpc2d.json";
+        lpcTime = std::filesystem::last_write_time(lp, ec);
+        const Json lpc = parseOr(readText(lp), Json::object());
+        setLpcData(lpc);
+        const std::filesystem::path dir = root / lpc.value("root", std::string("assets_local/lpc"));
+        setLpcLoader([dir](const std::string& file, LpcImage& out) {
+            SDL_Surface* s = IMG_Load((dir / file).string().c_str());
+            if (!s) return false;
+            SDL_Surface* c = SDL_ConvertSurface(s, SDL_PIXELFORMAT_ARGB8888);
+            SDL_DestroySurface(s);
+            if (!c) return false;
+            out.w = c->w, out.h = c->h;
+            out.px.resize(std::size_t(c->w) * std::size_t(c->h));
+            for (int y = 0; y < c->h; ++y)
+                std::memcpy(out.px.data() + std::size_t(y) * std::size_t(c->w), static_cast<const unsigned char*>(c->pixels) + std::size_t(y) * std::size_t(c->pitch), std::size_t(c->w) * 4);
+            SDL_DestroySurface(c);
+            return true;
+        });
     }
     void watchPawnParts() {
         if (nowMs() - partsChecked < 1000) return;
@@ -3420,7 +3456,9 @@ struct Window::Impl : Ctx {
         const auto tf = std::filesystem::last_write_time(root / "content/sprites_2d/figures2d.json", ec2);
         std::error_code ec3;
         const auto tb = std::filesystem::last_write_time(root / "content/sprites_2d/beasts2d.json", ec3);
-        if ((ec || t == partsTime) && (ec2 || tf == figuresTime) && (ec3 || tb == beastsTime)) return;
+        std::error_code ec4;
+        const auto tl = std::filesystem::last_write_time(root / "content/sprites_2d/lpc2d.json", ec4);
+        if ((ec || t == partsTime) && (ec2 || tf == figuresTime) && (ec3 || tb == beastsTime) && (ec4 || tl == lpcTime)) return;
         loadPawnParts();
         atlas.clear();
         bigAtlas.clear();   // every sprite is drawn again on demand

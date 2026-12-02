@@ -73,3 +73,12 @@ UI крафта по выбору пользователя (`gdd/ui/CRAFT_UI_VAR
 - `/api/grid` отдаёт `level` (ярус клетки `'0'+n`), `cliff` (маска более высоких соседей: 1 С, 2 В, 4 Ю, 8 З, 16 СВ, 32 ЮВ, 64 ЮЗ, 128 СЗ, hex-парами), `cliff_style` (`'a'+k` стиль из `cliff_styles`, `'A'+k` — пандус: дорога идёт на уступ), `src/client2d/relief2d.*`.
 - Тайлы и правила — `content/sprites_2d/cliffs2d.json` (генератор `python tools/content_gen/gen_cliffs_2d.py [--sheet лист.png]`): стили камень, мох, земля, песчаник, снег (верх с яруса `high`) и мягкая бровка `bank` там, где земля вокруг пологая (`cliff_slope`). Куски: `n` (лицевой обрыв от северного соседа), `s` (бровка южного), `e`/`w` (боковые), углы `c_ne…c_sw`, ступени `ramp_*`, по два варианта прямых. Низины чуть темнее (`shade_low`, `shade_per_level`). Окно и страница рисуют одинаково (`cliffPieces`), в символьном режиме — значками. Правка JSON подхватывается без пересборки.
 - Кадры: `node tools/game_2d/shots_relief.js [out] [port]` (ищет окна с обрывами). Тесты: `lr_sim_tests lr_relief`.
+
+## LPC-люди (LR-175)
+
+Люди в окне рисуются из слоёв [Universal LPC Spritesheet Character Generator](https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator), перекрашенных при загрузке в наш стиль (3 тона и тёмная линия на деталь, чёрный контур LPC → затемнённый цвет соседней детали). Кадр 64×64, ходьба и удар за работой из анимаций LPC, 4 стороны.
+- Данные: `content/sprites_2d/lpc2d.json` — слои (файлы LPC, z, титры), наряды всех 26 нарядов культур по полу, причёски и бороды под имена `figures2d.json`, дети, позы, цвета. Кто во что одет и какого цвета — как у 48×64-фигур (`figureSpec`, цвета народа/наряда/культуры/краски). Правка JSON подхватывается на ходу.
+- PNG не в git: `python tools/game_2d/lpc_fetch.py` качает нужные листы (закреплённый коммит LPC) в `assets_local/lpc/`. Пока листов нет, или народ/наряд не описан в lpc2d.json (тролли, кентавры, нимфы…), рисуется старая 48×64-фигура.
+- Проверки: `python tools/game_2d/lpc_sheet.py --check` (данные, файлы, лицензии без share-alike; то же в `validate_content.py` → lpc), лист всех: `python tools/game_2d/lpc_sheet.py out.png`, равенство Python и C++: `lpc_sheet.py --dump d.json` + `lpc2d_check` (сборка в шапке `native/lpc2d_check.cpp`).
+- Титры авторов: `CREDITS_LPC.md` (`lpc_fetch.py --credits`). Слои берутся только под CC0 / OGA-BY / CC-BY.
+- Выключить: `"enabled": false` в lpc2d.json.

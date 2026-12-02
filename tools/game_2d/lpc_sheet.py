@@ -1,0 +1,370 @@
+#!/usr/bin/env python3
+"""LR-175: LPC people in our style, the reference for native/lpc2d.cpp (pixel-equal).
+
+  python tools/game_2d/lpc_sheet.py out.png [--scale 2]   a sheet: every people x culture x slot (needs Pillow)
+  python tools/game_2d/lpc_sheet.py --check                the data: layers, outfits, files in root, licences
+  python tools/game_2d/lpc_sheet.py --dump dump.json       frames for lpc2d_check (native == python)
+
+The sheets come from tools/game_2d/lpc_fetch.py (lpc2d.json root, not in git). Who wears what is
+picked as in figure2d.cpp / window2d figureSpec: the people's culture, the culture's outfit of a slot.
+"""
+import argparse
+import base64
+import json
+import math
+import os
+import re
+import sys
+
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+LPC = json.load(open(os.path.join(ROOT, 'content/sprites_2d/lpc2d.json'), encoding='utf-8'))
+FIG = json.load(open(os.path.join(ROOT, 'content/sprites_2d/figures2d.json'), encoding='utf-8'))
+
+
+def cl(v): return max(0, min(255, math.floor(v + 0.5)))
+def sh(c, f): return tuple(cl(v * f) if f < 1 else cl(v + (255 - v) * (f - 1)) for v in c)
+def cool(c): return (cl(c[0] * 0.95), cl(c[1] * 0.97), cl(c[2] * 1.07))
+def warm(c): return (cl(c[0] * 1.04), cl(c[1] * 1.0), cl(c[2] * 0.94))
+def lum(c): return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
+def key(c): return (c[0] << 16) | (c[1] << 8) | c[2]
+
+
+def hexrgb(s):
+    if len(s) < 7 or s[0] != '#': return (255, 0, 255)
+    try: return (int(s[1:3], 16), int(s[3:5], 16), int(s[5:7], 16))
+    except ValueError: return (255, 0, 255)
+
+
+def pick(lst, k):
+    if not isinstance(lst, list) or not lst: return None
+    return lst[k % len(lst)]
+
+
+def pick_str(lst, k):
+    p = pick(lst, k)
+    return p if isinstance(p, str) else ''
+
+
+class Images:
+    """file -> (w, h, [(r, g, b, a)]) from lpc2d.json root; None: no file."""
+    def __init__(self, root=None):
+        self.root = root or os.path.join(ROOT, LPC.get('root', 'assets_local/lpc'))
+        self.cache = {}
+
+    def get(self, f):
+        if f not in self.cache:
+            p = os.path.join(self.root, f)
+            if not os.path.isfile(p): self.cache[f] = None
+            else:
+                from PIL import Image
+                im = Image.open(p).convert('RGBA')
+                self.cache[f] = (im.width, im.height, list(im.get_flattened_data() if hasattr(im, "get_flattened_data") else im.getdata()))
+        return self.cache[f]
+
+
+def restyle(img, base, skin=None, iris=None):
+    w, h, px = img
+    cols = sorted({p[:3] for p in px if p[3]}, key=lambda c: (lum(c), key(c)))
+    m, outline = {}, set()
+    if skin is not None:
+        rest = []
+        for c in cols:
+            if c in skin: rest.append(c); continue
+            l = lum(c)
+            m[c] = (244, 239, 230) if l > 200 else iris if l > 90 else sh(iris, 0.55)
+        cols = rest
+    T = LPC.get('tones', {})
+    R = [cool(sh(base, T.get('dark', 0.5))), cool(sh(base, T.get('shade', 0.76))), base, warm(sh(base, T.get('light', 1.32)))]
+    lim = LPC.get('outline_luma', 48)
+    inner = [c for c in cols if lum(c) >= lim] or cols
+    nt = 4 if len(inner) >= 4 else 3
+    tones = R if nt == 4 else R[1:]
+    n = len(inner)
+    for i, c in enumerate(inner):
+        m[c] = tones[min(nt - 1, i * nt // n) if n > 1 else nt - 2]
+    for c in cols:
+        if c not in m: outline.add(c)
+    out, line = [], []
+    for p in px:
+        if not p[3]: out.append((0, 0, 0, 0)); line.append(0); continue
+        if p[:3] in outline: out.append((0, 0, 0, p[3])); line.append(1)
+        else: out.append(m[p[:3]] + (p[3],)); line.append(0)
+    return (w, h, out, line)
+
+
+class Lpc:
+    def __init__(self, images=None):
+        self.img = images or Images()
+        self.styled = {}
+
+    def colours(self, spec, P):
+        C, v = {}, spec['v']
+        def table(t):
+            for k, c in (t or {}).items():
+                if isinstance(c, list):
+                    s = pick_str(c, v)
+                    if s: C[k] = hexrgb(s)
+                elif isinstance(c, str): C[k] = hexrgb(c)
+        table(FIG.get('colours'))
+        table(LPC.get('colours'))
+        def from_list(lst, k, d):
+            s = pick_str(lst, k)
+            return hexrgb(s or d)
+        C['skin'] = hexrgb(spec['skin']) if spec.get('skin') else from_list(P.get('skins'), v, '#d09a70')
+        C['hair'] = hexrgb(spec['hair_colour']) if spec.get('hair_colour') else from_list(P.get('hairs'), v + 1, '#3a2418')
+        C['iris'] = from_list(P.get('irises'), v, '#4a3a2a')
+        table(P.get('colours'))
+        O = FIG.get('outfits', {}).get(spec.get('outfit') or '')
+        if O: table(O.get('colours'))
+        cu = FIG.get('cultures', {}).get(spec.get('culture') or '')
+        if cu: table(cu.get('colours'))
+        if spec.get('dye') and O and isinstance(O.get('dye'), str) and O['dye']: C[O['dye']] = hexrgb(spec['dye'])
+        return C
+
+    @staticmethod
+    def ref(r, C):
+        if r.startswith('#'): return hexrgb(r)
+        name, k = r, 1.0
+        if '*' in r:
+            name, ks = r.split('*', 1)
+            k = float(ks)
+        c = C.get(name) or C.get('fallback') or (230, 220, 196)
+        return c if k == 1 else sh(c, k)
+
+    def plan(self, spec):
+        lp = LPC.get('peoples', {})
+        if spec['people'] not in lp: return None
+        P = FIG['peoples'].get(spec['people'], {})
+        fem = True if P.get('sex') == 'f' else False if P.get('sex') == 'm' else spec['fem']
+        mf = 'f' if fem else 'm'
+        body = 'c' if spec['child'] else mf
+        C = self.colours(spec, P)
+        parts, layers = [], LPC['layers']
+        def add(l, c):
+            if l not in layers or body not in layers[l]['paths']: return
+            parts.append((layers[l].get('z', 50), len(parts), l, self.ref(c, C)))
+        for b in LPC.get('base', []): add(b, 'skin')
+        for b in lp[spec['people']].get('add', []): add(b, 'skin')
+        if spec['child']:
+            for h in LPC.get('child_hairs', {}).get(mf, []): add(h, 'hair')
+        else:
+            hair = spec.get('hair') or pick_str(P.get('hair_f' if fem else 'hair_m'), spec['v']) or ('long' if fem else 'short')
+            hair = FIG.get('hair_alias', {}).get(hair, hair)
+            hl = LPC['hairs'][hair] if hair in LPC['hairs'] else LPC['hairs'].get('long' if fem else 'short', [])
+            for h in hl: add(h, 'hair')
+            if not fem:
+                beard = spec.get('beard') or pick_str(P.get('beards'), spec['v'] * 7 + 3) or 'none'
+                beard = FIG.get('beard_alias', {}).get(beard, beard)
+                for b in LPC.get('beards', {}).get(beard, []): add(b, 'hair')
+        if spec['child']: lst = LPC.get('child_outfit', {}).get(mf, [])
+        elif not spec.get('outfit'): lst = LPC.get('bare', {}).get(mf, [])
+        else:
+            if spec['outfit'] not in LPC.get('outfits', {}): return None
+            lst = LPC['outfits'][spec['outfit']].get(mf, [])
+        for l, c in lst: add(l, c)
+        parts.sort(key=lambda p: (p[0], p[1]))
+        return {'body': body, 'parts': parts, 'iris': C.get('iris', (74, 58, 42))}
+
+    def file_of(self, layer, body, anim):
+        return LPC['layers'].get(layer, {}).get('paths', {}).get(body, {}).get(anim, '')
+
+    def sheet(self, part, body, anim, iris):
+        f = self.file_of(part[2], body, anim)
+        if not f: return None
+        img = self.img.get(f)
+        if img is None: return None
+        eyes = LPC['layers'][part[2]].get('eyes', False)
+        sf = self.file_of('body', body, anim) if eyes else ''
+        k = (f, part[3], iris if eyes else None, sf)
+        if k not in self.styled:
+            skin = None
+            if eyes:
+                b = self.img.get(sf)
+                skin = {p[:3] for p in b[2] if p[3]} if b else set()
+            self.styled[k] = restyle(img, part[3], skin, iris)
+        return self.styled[k]
+
+    def covers(self, spec):
+        pl = self.plan(spec)
+        if not pl or not pl['parts']: return False
+        anim = LPC.get('poses', {}).get('stand', {}).get('anim', 'walk')
+        return all(self.sheet(p, pl['body'], anim, pl['iris']) for p in pl['parts'])
+
+    def frame(self, spec, side, pose):
+        """pose: {'step': -1..3, 'work': 0|1, 'swing': 0|1} -> [(r, g, b, a)] F*F, or None."""
+        if not self.covers(spec): return None
+        pl = self.plan(spec)
+        F = LPC.get('frame', 64)
+        poses = LPC.get('poses', {})
+        def choose(name, i):
+            ps = poses.get(name, {})
+            fr = ps.get('frames') or [0]
+            return ps.get('anim', 'walk'), fr[max(0, i) % len(fr)]
+        if pose.get('step', -1) >= 0: anim, fr = choose('walk', pose['step'])
+        elif pose.get('work'): anim, fr = choose('work', pose.get('swing', 0))
+        else: anim, fr = choose('stand', 0)
+        sheets = [self.sheet(p, pl['body'], anim, pl['iris']) for p in pl['parts']]
+        if any(s is None for s in sheets):
+            anim, fr = choose('stand', 0)
+            sheets = [self.sheet(p, pl['body'], anim, pl['iris']) for p in pl['parts']]
+            if any(s is None for s in sheets): return None
+        rows = LPC.get('rows', {})
+        row = rows.get(side, {'N': 0, 'W': 1, 'E': 3}.get(side, 2))
+        out = [(0, 0, 0, 0)] * (F * F)
+        line = [0] * (F * F)
+        for (w, h, spx, sline) in sheets:
+            x0, y0 = fr * F, row * F
+            if x0 + F > w or y0 + F > h: continue
+            for y in range(F):
+                for x in range(F):
+                    si, di = (y0 + y) * w + x0 + x, y * F + x
+                    p = spx[si]
+                    sa = p[3]
+                    if not sa: continue
+                    line[di] = sline[si]
+                    d = out[di]
+                    da = d[3]
+                    if sa == 255 or da == 0: out[di] = p; continue
+                    a = sa + da * (255 - sa) / 255.0
+                    mix = lambda s1, d1: cl((s1 * sa + d1 * da * (255 - sa) / 255.0) / a)
+                    out[di] = (mix(p[0], d[0]), mix(p[1], d[1]), mix(p[2], d[2]), cl(a))
+        k = LPC.get('outline_k', 0.36)
+        before = list(out)
+        NB = ((0, -1), (-1, 0), (1, 0), (0, 1), (-1, -1), (1, -1), (-1, 1), (1, 1))
+        for y in range(F):
+            for x in range(F):
+                i = y * F + x
+                if not line[i] or not before[i][3]: continue
+                seen, cnt = [], []
+                for dx, dy in NB:
+                    qx, qy = x + dx, y + dy
+                    if qx < 0 or qy < 0 or qx >= F or qy >= F: continue
+                    q = qy * F + qx
+                    if line[q] or not before[q][3]: continue
+                    c = before[q][:3]
+                    if c in seen: cnt[seen.index(c)] += 1
+                    else: seen.append(c); cnt.append(1)
+                c, best = (40, 28, 24), 0
+                for j, s in enumerate(seen):
+                    if cnt[j] > best: best, c = cnt[j], s
+                out[i] = cool(sh(c, k)) + (before[i][3],)
+        return out
+
+
+def specs():
+    """Everyone LPC draws: each covered people with its culture(s), each slot, both sexes, a child."""
+    out = []
+    cp = FIG.get('cultures_people', {})
+    for people in LPC.get('peoples', {}):
+        cults = [c for c, p in cp.items() if p == people] or [FIG['peoples'].get(people, {}).get('culture', '')]
+        for cul in cults:
+            cu = FIG['cultures'].get(cul, {})
+            for slot in ('daily', 'festive', 'war', 'rite', 'warm'):
+                if slot not in cu: continue
+                for fem in (False, True):
+                    out.append(dict(people=people, culture=cul, slot=slot, outfit=cu[slot], fem=fem, child=False, v=len(out) % 7))
+            for fem in (False, True):
+                out.append(dict(people=people, culture=cul, slot='child', outfit=cu.get('daily', ''), fem=fem, child=True, v=len(out) % 7))
+    return out
+
+
+def check():
+    bad = []
+    L = LPC['layers']
+    for oid, o in LPC.get('outfits', {}).items():
+        if oid not in FIG.get('outfits', {}): bad.append(f'outfit {oid}: not in figures2d.json outfits')
+        for mf in ('m', 'f'):
+            for l, c in o.get(mf, []):
+                if l not in L: bad.append(f'outfit {oid}/{mf}: no layer {l}')
+                elif mf not in L[l]['paths']: bad.append(f'outfit {oid}/{mf}: layer {l} has no {mf} body')
+    for p in LPC.get('peoples', {}):
+        if p not in FIG.get('peoples', {}): bad.append(f'people {p}: not in figures2d.json')
+        for cul, pp in FIG.get('cultures_people', {}).items():
+            if pp != p: continue
+            for slot, o in FIG['cultures'].get(cul, {}).items():
+                if isinstance(o, str) and o not in LPC.get('outfits', {}): bad.append(f'{p}/{cul}/{slot}: outfit {o} not in lpc2d.json')
+    for tbl in ('hairs', 'beards'):
+        for k, ls in LPC.get(tbl, {}).items():
+            for l in ls:
+                if l not in L: bad.append(f'{tbl}.{k}: no layer {l}')
+    for h in FIG.get('hairs', {}):
+        if h not in LPC.get('hairs', {}): bad.append(f'hair style {h} of figures2d.json has no LPC layers')
+    for b in FIG.get('beards', {}):
+        if b not in LPC.get('beards', {}): bad.append(f'beard {b} of figures2d.json has no LPC layers')
+    CR = LPC.get('credits', {})
+    for lid, l in L.items():
+        if 'walk' not in json.dumps(l['paths']): bad.append(f'layer {lid}: no walk sheet')
+        for c in l.get('credits', []):
+            if c not in CR: bad.append(f'layer {lid}: credit {c} missing')
+            elif not re.search(r'CC0|OGA-BY|^CC-BY \d', CR[c].get('license', '')) or 'SA' in CR[c].get('license', ''):
+                bad.append(f'layer {lid}: credit {c} licence {CR[c].get("license")} is share-alike')
+        if not l.get('credits'): bad.append(f'layer {lid}: no credits')
+    return bad
+
+
+def missing_files(images):
+    return sorted({f for l in LPC['layers'].values() for b in l['paths'].values() for a, f in b.items() if images.get(f) is None and a == 'walk'})
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('out', nargs='?')
+    ap.add_argument('--scale', type=int, default=2)
+    ap.add_argument('--check', action='store_true')
+    ap.add_argument('--dump')
+    ap.add_argument('--root')
+    a = ap.parse_args()
+    bad = check()
+    if a.check:
+        imgs = Images(a.root)
+        try:
+            miss = missing_files(imgs)
+        except ImportError:
+            miss = []
+            print('Pillow is not installed: sheets not read')
+        for b in bad: print('BAD', b)
+        if miss: print(f'{len(miss)} walk sheets not in {imgs.root} (python tools/game_2d/lpc_fetch.py)')
+        print('lpc2d.json:', 'ok' if not bad else f'{len(bad)} problems')
+        return 1 if bad else 0
+    lpc = Lpc(Images(a.root))
+    S = specs()
+    if a.dump:
+        out = []
+        poses = [{'step': -1}, {'step': 1}, {'step': -1, 'work': 1, 'swing': 1}]
+        for i, s in enumerate(S):
+            if i % 3: continue
+            for side in 'NWSE':
+                pose = poses[(i // 3 + 'NWSE'.index(side)) % 3]
+                px = lpc.frame(s, side, pose)
+                if px is None: continue
+                raw = bytes(v for p in px for v in p)
+                out.append({'spec': s, 'side': side, 'pose': pose, 'rgba': base64.b64encode(raw).decode()})
+        json.dump(out, open(a.dump, 'w'))
+        print('dumped', len(out), 'frames')
+        return 0
+    if not a.out: ap.print_help(); return 2
+    from PIL import Image, ImageDraw
+    F = LPC.get('frame', 64)
+    cols = [('S', {'step': -1}), ('S', {'step': 1}), ('E', {'step': 2}), ('W', {'step': -1, 'work': 1, 'swing': 1}), ('N', {'step': -1})]
+    rows = [S[i:i + 2] for i in range(0, len(S), 2)]
+    W = 150 + len(cols) * 2 * F
+    sheet = Image.new('RGBA', (W, len(rows) * F), (205, 191, 155, 255))
+    dr = ImageDraw.Draw(sheet)
+    for r, pair in enumerate(rows):
+        s0 = pair[0]
+        dr.text((4, r * F + 24), f"{s0['people']} {s0['culture']}\n{s0['slot']} {s0['outfit']}", fill=(36, 31, 25, 255))
+        for j, s in enumerate(pair):
+            for c, (side, pose) in enumerate(cols):
+                px = lpc.frame(s, side, pose)
+                if px is None: continue
+                im = Image.new('RGBA', (F, F))
+                im.putdata(px)
+                sheet.alpha_composite(im, (150 + (j * len(cols) + c) * F, r * F))
+    sheet = sheet.resize((sheet.width * a.scale, sheet.height * a.scale), Image.NEAREST)
+    sheet.save(a.out)
+    print(a.out, len(S), 'figures;', 'data ok' if not bad else f'{len(bad)} data problems (--check)')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
