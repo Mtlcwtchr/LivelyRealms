@@ -1,0 +1,257 @@
+# LPC character art (LR-175)
+
+People in the 2D client are built from layers of the [Universal LPC Spritesheet Character Generator](https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator) (commit `86a3719ee4a7`), recoloured by the game. Each layer is used under the licence named below (LPC art is multi-licensed; we pick CC0, OGA-BY or CC-BY, never share-alike). Generated from content/sprites_2d/lpc2d.json by `python tools/game_2d/lpc_fetch.py --credits`.
+
+- **arms/bracers** (OGA-BY 3.0): Matthew Krohn (makrohn), Johannes Sjölund (wulax), JaidynReiman
+  - https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+- **beards/beard/medium** (OGA-BY 3.0): ElizaWy
+  - https://github.com/ElizaWy/LPC/tree/main/Characters/Hair
+  - https://opengameart.org/content/lpc-expanded-sit-run-jump-more
+- **beards/beard/trimmed** (OGA-BY 3.0): ElizaWy
+  - https://github.com/ElizaWy/LPC/tree/main/Characters/Hair
+  - https://opengameart.org/content/lpc-expanded-sit-run-jump-more
+- **beards/beard/winter** (CC0): bluecarrot16
+  - https://opengameart.org/content/lpc-santa
+- **beards/mustache/horseshoe** (OGA-BY 3.0): ElizaWy
+  - https://github.com/ElizaWy/LPC/tree/main/Characters/Hair
+  - https://opengameart.org/content/lpc-expanded-sit-run-jump-more
+- **beards/mustache/walrus** (OGA-BY 3.0): ElizaWy
+  - https://github.com/ElizaWy/LPC/tree/main/Characters/Hair
+  - https://opengameart.org/content/lpc-expanded-sit-run-jump-more
+- **body/bodies/child** (OGA-BY 3.0): bluecarrot16, Benjamin K. Smith (BenCreating), ElizaWy, MuffinElZangano, Durrani, Nila122, kheftel, Stephen Challener (Redshrike)
+  - https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
+  - https://opengameart.org/content/lpc-child-standing-template
+  - https://opengameart.org/content/lpc-children-walk-animation
+  - https://opengameart.org/content/lpc-male-jumping-animation-by-durrani
+  - https://opengameart.org/content/lpc-male-jumping-animation-by-durrani
+  - https://opengameart.org/content/lpc-jump-expanded
+  - https://opengameart.org/content/lpc-jump-expanded
+- **body/bodies/female** (OGA-BY 3.0): Benjamin K. Smith (BenCreating), bluecarrot16, TheraHedwig, Evert, MuffinElZangano, Durrani, Pierre Vigier (pvigier), ElizaWy, Matthew Krohn (makrohn), Johannes Sjölund (wulax), Stephen Challener (Redshrike)
+  - https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
+  - https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+  - https://opengameart.org/content/lpc-ladies
+  - https://opengameart.org/content/lpc-7-womens-shirts
+  - https://opengameart.org/content/lpc-jump-expanded
+  - https://opengameart.org/content/lpc-be-seated
+  - https://opengameart.org/content/lpc-revised-character-basics
+  - https://gitlab.com/vagabondgame/lpc-characters
+  - https://opengameart.org/content/lpc-male-jumping-animation-by-durrani
+  - https://opengameart.org/content/lpc-runcycle-and-diagonal-walkcycle
+- **body/bodies/male** (OGA-BY 3.0): bluecarrot16, JaidynReiman, Benjamin K. Smith (BenCreating), Evert, Eliza Wyatt (ElizaWy), TheraHedwig, MuffinElZangano, Durrani, Johannes Sjölund (wulax), Stephen Challener (Redshrike)
+  - https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
+  - https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+  - https://opengameart.org/content/lpc-male-jumping-animation-by-durrani
+  - https://opengameart.org/content/lpc-runcycle-and-diagonal-walkcycle
+  - https://opengameart.org/content/lpc-revised-character-basics
+  - https://opengameart.org/content/lpc-be-seated
+  - https://opengameart.org/content/lpc-runcycle-for-male-muscular-and-pregnant-character-bases-with-modular-heads
+  - https://opengameart.org/content/lpc-jump-expanded
+  - https://opengameart.org/content/lpc-character-bases
+- **cape/solid/bg** (OGA-BY 3.0): Nila122, JaidynReiman
+  - https://opengameart.org/content/lpc-curly-hair-elven-ears-white-cape-with-blue-trim-and-more
+  - https://opengameart.org/content/lpc-roman-armor
+- **cape/solid/fg** (OGA-BY 3.0): bluecarrot16, JaidynReiman
+  - https://opengameart.org/content/lpc-curly-hair-elven-ears-white-cape-with-blue-trim-and-more
+  - https://opengameart.org/content/lpc-roman-armor
+  - http://opengameart.org/content/lpc-clothing-updates
+- **dress/bodice** (OGA-BY 3.0): bluecarrot16, Matthew Krohn (makrohn), Lanea Zimmerman (Sharm)
+  - https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
+  - https://opengameart.org/content/lpc-dress-in-combat-poses
+  - http://opengameart.org/content/lpc-clothing-updates
+- **dress/slit** (OGA-BY 3.0): Nila122, ElizaWy, bluecarrot16
+  - https://opengameart.org/content/lpc-clothes-and-hair
+  - http://opengameart.org/content/lpc-clothing-updates
+- **feet/boots/basic** (OGA-BY 3.0): JaidynReiman, bluecarrot16, Nila122
+  - https://opengameart.org/content/lpc-clothes-and-hair
+  - https://opengameart.org/content/lpc-expanded-socks-shoes
+- **feet/boots/basic/thin** (OGA-BY 3.0): JaidynReiman, bluecarrot16, Nila122
+  - https://opengameart.org/content/lpc-clothes-and-hair
+  - https://opengameart.org/content/lpc-expanded-socks-shoes
+- **feet/boots/fold** (OGA-BY 3.0+): JaidynReiman
+  - https://opengameart.org/content/lpc-kimono-relm
+  - https://opengameart.org/content/lpc-expanded-socks-shoes
+- **feet/sandals** (OGA-BY 3.0): Nila122, JaidynReiman, Matthew Krohn (makrohn), Johannes Sjölund (wulax)
+  - https://opengameart.org/content/lpc-roman-armor
+  - http://opengameart.org/content/lpc-clothing-updates
+  - https://opengameart.org/content/lpc-expanded-socks-shoes
+- **feet/shoes** (OGA-BY 3.0): JaidynReiman, bluecarrot16, Johannes Sjölund (wulax)
+  - https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+  - http://opengameart.org/content/lpc-clothing-updates
+  - https://opengameart.org/content/lpc-expanded-socks-shoes
+- **feet/shoes/basic/thin** (OGA-BY 3.0): JaidynReiman, Joe White, Johannes Sjölund (wulax)
+  - https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+  - http://opengameart.org/content/lpc-clothing-updates
+  - https://opengameart.org/content/lpc-expanded-socks-shoes
+- **hair/bangs_bun** (CC0): ElizaWy, bluecarrot16
+  - https://opengameart.org/content/lpc-hair
+  - https://github.com/ElizaWy/LPC/blob/main/Characters/Hair
+  - https://opengameart.org/content/lpc-expanded-sit-run-jump-more
+- **hair/bob** (CC0): ElizaWy, bluecarrot16
+  - https://opengameart.org/content/lpc-hair
+  - https://github.com/ElizaWy/LPC/blob/main/Characters/Hair
+  - https://opengameart.org/content/lpc-expanded-sit-run-jump-more
+- **hair/braid** (OGA-BY 3.0): Nila122, ElizaWy
+  - https://opengameart.org/content/3-hairs-for-lpc
+  - https://opengameart.org/content/lpc-hair
+- **hair/curly_short** (OGA-BY 3.0): ElizaWy
+  - https://opengameart.org/content/lpc-hair
+  - https://opengameart.org/content/lpc-expanded-sit-run-jump-more
+- **hair/high_ponytail** (OGA-BY 3.0): JaidynReiman, ElizaWy, bluecarrot16
+  - https://opengameart.org/content/lpc-hair
+  - https://opengameart.org/content/lpc-expanded-hair
+- **hair/long_straight** (CC0): JaidynReiman, thecilekli, bluecarrot16
+  - https://opengameart.org/content/lpc-long-straight-hair-with-12-colors
+  - https://opengameart.org/content/lpc-hair
+  - https://opengameart.org/content/lpc-expanded-hair
+- **hair/plain** (OGA-BY 3.0): JaidynReiman, Manuel Riecke (MrBeast), Joe White
+  - https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
+  - https://opengameart.org/content/ponytail-and-plain-hairstyles
+  - https://opengameart.org/content/lpc-expanded-hair
+- **hair/relm_short** (OGA-BY 3.0+): JaidynReiman
+  - https://opengameart.org/content/lpc-relm-hair-xlong-ponytail
+- **hair/spiked** (CC-BY 4.0): kcilds/Rocetti/Eredah
+  - https://opengameart.org/content/eredah-rpg-character-base-48x64-ongoing
+  - https://opengameart.org/content/lpc-hair
+- **hair/wavy/child** (OGA-BY 3.0): Nila122
+  - https://opengameart.org/content/3-hairs-for-lpc
+- **hat/cloth/bandana** (OGA-BY 3.0): Matthew Krohn (makrohn), JaidynReiman, Marcel van de Steeg (MadMarcel), JaidynReiman
+  - https://opengameart.org/content/lpc-female-orcogregoblintroll-base-walkcycle
+  - https://github.com/makrohn/Universal-LPC-spritesheet/commit/f50007cb47c235d8896cafae7a613f0b6a9a09a8?short_path=02b86d4#diff-02b86d45789a3e3e8e79519c7d17d15c9e6ecc9b4ddecb1bcd8dfbbaef430b75
+  - https://opengameart.org/content/lpc-expanded-hats-facial-helmets
+- **hat/headband/tied** (OGA-BY 3.0): Nila122
+  - https://opengameart.org/content/lpc-lizard-headgear
+  - https://opengameart.org/content/lpc-expanded-hats-facial-helmets
+- **hat/helmet/legion** (OGA-BY 3.0): bluecarrot16, Nila122, JaidynReiman, Matthew Krohn (makrohn), Johannes Sjölund (wulax)
+  - https://opengameart.org/content/lpc-roman-armor
+  - https://opengameart.org/content/lpc-expanded-hats-facial-helmets
+- **hat/helmet/pointed** (OGA-BY 3.0): bluecarrot16, JaidynReiman
+  - https://opengameart.org/content/lpc-helmets
+  - https://opengameart.org/content/lpc-expanded-hats-facial-helmets
+- **hat/helmet/spangenhelm_viking** (OGA-BY 3.0): bluecarrot16
+  - https://opengameart.org/content/lpc-helmets
+  - https://opengameart.org/content/lpc-expanded-hats-facial-helmets
+- **head/ears/long** (OGA-BY 3.0): JaidynReiman, bluecarrot16, Nila122
+  - https://opengameart.org/content/lpc-long-ears
+  - http://opengameart.org/content/lpc-clothing-updates
+- **head/ears/medium** (OGA-BY 3.0+): JaidynReiman
+  - https://opengameart.org/content/lpc-new-elven-ear-variants
+- **head/heads/human/child** (OGA-BY 3.0): Stephen Challener (Redshrike), kheftel, bluecarrot16
+  - https://opengameart.org/content/
+  - https://opengameart.org/content/lpc-child-standing-template
+  - https://opengameart.org/content/lpc-character-bases
+- **head/heads/human/female** (OGA-BY 3.0): bluecarrot16, Benjamin K. Smith (BenCreating), Stephen Challener (Redshrike)
+  - https://opengameart.org/content/
+  - https://opengameart.org/content/lpc-character-bases
+- **head/heads/human/male** (OGA-BY 3.0): bluecarrot16, Benjamin K. Smith (BenCreating), Stephen Challener (Redshrike)
+  - https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
+  - https://opengameart.org/content/lpc-character-bases
+- **legs/pantaloons** (OGA-BY 3.0): Nila122, JaidynReiman, Johannes Sjölund (wulax), Stephen Challener (Redshrike)
+  - https://opengameart.org/content/lpc-pirates
+  - https://opengameart.org/content/more-lpc-clothes-and-hair
+  - https://opengameart.org/content/lpc-expanded-pants
+- **legs/pantaloons/thin** (OGA-BY 3.0): Nila122, JaidynReiman, Johannes Sjölund (wulax), Stephen Challener (Redshrike)
+  - https://opengameart.org/content/lpc-pirates
+  - https://opengameart.org/content/more-lpc-clothes-and-hair
+  - https://opengameart.org/content/lpc-expanded-pants
+- **legs/pants/child** (OGA-BY 3.0): Nila122
+  - https://opengameart.org/content/lpc-clothes-for-children
+- **legs/pants/male** (OGA-BY 3.0): bluecarrot16, JaidynReiman, ElizaWy, Matthew Krohn (makrohn), Johannes Sjölund (wulax), Stephen Challener (Redshrike)
+  - https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
+  - https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+  - https://opengameart.org/content/lpc-expanded-pants
+- **legs/pants/thin** (OGA-BY 3.0): bluecarrot16, JaidynReiman, ElizaWy, Joe White, Matthew Krohn (makrohn), Johannes Sjölund (wulax), Stephen Challener (Redshrike)
+  - https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
+  - https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+  - http://opengameart.org/content/lpc-clothing-updates
+  - https://opengameart.org/content/lpc-expanded-pants
+- **legs/shorts/shorts** (OGA-BY 3.0): ElizaWy, JaidynReiman, Johannes Sjölund (wulax), Stephen Challener (Redshrike)
+  - https://github.com/ElizaWy/LPC/tree/main/Characters/Clothing
+  - https://opengameart.org/content/lpc-expanded-sit-run-jump-more
+  - https://opengameart.org/content/lpc-expanded-pants
+- **legs/shorts/shorts/male** (OGA-BY 3.0): JaidynReiman, ElizaWy, Bluecarrot16, Johannes Sjölund (wulax), Stephen Challener (Redshrike)
+  - https://github.com/ElizaWy/LPC/tree/main/Characters/Clothing
+  - https://opengameart.org/content/lpc-expanded-pants
+- **legs/skirts/child** (OGA-BY 3.0): Nila122
+  - https://opengameart.org/content/lpc-clothes-for-children
+- **legs/skirts/legion** (OGA-BY 3.0): bluecarrot16, Nila122, JaidynReiman
+  - https://opengameart.org/content/lpc-roman-armor
+  - http://opengameart.org/content/lpc-clothing-updates
+  - https://opengameart.org/content/lpc-expanded-armour
+- **legs/skirts/plain** (OGA-BY 3.0): bluecarrot16, Pierre Vigier (pvigier), Johannes Sjölund (wulax), Ahmad3366, JaidynReiman
+  - https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+- **legs/skirts/straight** (OGA-BY 3.0): bluecarrot16, ElizaWy
+  - http://opengameart.org/content/lpc-clothing-updates
+- **neck/necklace/beaded_large** (CC0): bluecarrot16
+  - https://opengameart.org/content/lpc-jewelry
+- **shoulders/legion** (OGA-BY 3.0): Nila122
+  - https://opengameart.org/content/lpc-roman-armor
+- **torso/armour/leather** (OGA-BY 3.0): Johannes Sjölund (wulax), bluecarrot16, JaidynReiman
+  - https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+  - https://opengameart.org/content/lpc-clothing-updates
+  - https://opengameart.org/content/lpc-expanded-armor
+- **torso/armour/leather/female** (OGA-BY 3.0): Michael Whitlock (bigbeargames), Matthew Krohn (makrohn), Johannes Sjölund (wulax), bluecarrot16, JaidynReiman
+  - https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+  - https://opengameart.org/content/lpc-combat-armor-for-women
+  - https://opengameart.org/content/lpc-clothing-updates
+  - https://opengameart.org/content/lpc-expanded-armor
+- **torso/armour/legion** (OGA-BY 3.0): Napsio (Vitruvian Studio), JaidynReiman, bluecarrot16, Nila122
+  - https://opengameart.org/content/lpc-roman-armor
+- **torso/chainmail** (OGA-BY 3.0): Johannes Sjölund (wulax), Napsio (Vitruvian Studio), JaidynReiman
+  - https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+- **torso/clothes/blouse_longsleeve** (OGA-BY 3.0): bluecarrot16, ElizaWy, Lanea Zimmerman (Sharm)
+  - https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
+  - https://opengameart.org/content/lpc-7-womens-shirts
+- **torso/clothes/longsleeve/longsleeve/female** (OGA-BY 3.0): bluecarrot16, ElizaWy, JaidynReiman, Stephen Challener (Redshrike)
+  - https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
+  - https://opengameart.org/content/lpc-7-womens-shirts
+  - http://opengameart.org/content/lpc-clothing-updates
+  - https://opengameart.org/content/lpc-revised-character-basics
+  - https://github.com/ElizaWy/LPC/tree/main/Characters/Clothing
+  - https://opengameart.org/content/lpc-expanded-sit-run-jump-more
+  - https://opengameart.org/content/lpc-expanded-simple-shirts
+- **torso/clothes/longsleeve/longsleeve/male** (OGA-BY 3.0): JaidynReiman, Johannes Sjölund (wulax)
+  - https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+  - http://opengameart.org/content/lpc-clothing-updates
+  - https://opengameart.org/content/lpc-revised-character-basics
+  - https://github.com/ElizaWy/LPC/tree/main/Characters/Clothing
+  - https://opengameart.org/content/lpc-expanded-sit-run-jump-more
+  - https://opengameart.org/content/lpc-expanded-simple-shirts
+- **torso/clothes/shirt/child** (OGA-BY 3.0): Nila122
+  - https://opengameart.org/content/lpc-clothes-for-children
+- **torso/clothes/shortsleeve/shortsleeve/female** (OGA-BY 3.0): bluecarrot16, ElizaWy, JaidynReiman, Stephen Challener (Redshrike)
+  - https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
+  - https://opengameart.org/content/lpc-7-womens-shirts
+  - http://opengameart.org/content/lpc-revised-character-basics
+  - http://opengameart.org/content/lpc-clothing-updates
+  - https://github.com/ElizaWy/LPC/tree/main/Characters/Clothing
+  - https://opengameart.org/content/lpc-expanded-sit-run-jump-more
+  - https://opengameart.org/content/lpc-expanded-simple-shirts
+- **torso/clothes/shortsleeve/shortsleeve/male** (OGA-BY 3.0): bluecarrot16, ElizaWy, JaidynReiman, Stephen Challener (Redshrike)
+  - https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
+  - http://opengameart.org/content/lpc-revised-character-basics
+  - http://opengameart.org/content/lpc-clothing-updates
+  - https://github.com/ElizaWy/LPC/tree/main/Characters/Clothing
+  - https://opengameart.org/content/lpc-expanded-sit-run-jump-more
+  - https://opengameart.org/content/lpc-expanded-simple-shirts
+- **torso/clothes/sleeveless/sleeveless2** (OGA-BY 3.0): ElizaWy, JaidynReiman, Stephen Challener (Redshrike), Johannes Sjölund (wulax)
+  - http://opengameart.org/content/lpc-revised-character-basics
+  - https://github.com/ElizaWy/LPC/tree/main/Characters/Clothing
+  - https://opengameart.org/content/lpc-expanded-sit-run-jump-more
+  - https://opengameart.org/content/lpc-expanded-simple-shirts
+- **torso/clothes/tunic** (OGA-BY 3.0): bluecarrot16, JaidynReiman, Matthew Krohn (makrohn), Marcel van de Steeg (MadMarcel), Stephen Challener (Redshrike), Johannes Sjölund (wulax)
+  - https://opengameart.org/content/lpc-female-orcogregoblintroll-base-walkcycle
+  - https://opengameart.org/content/lpc-curly-hair-elven-ears-white-cape-with-blue-trim-and-more
+  - http://opengameart.org/content/lpc-clothing-updates
+- **torso/jacket/tabard** (OGA-BY 3.0): bluecarrot16, Johannes Sjölund (wulax)
+  - https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+  - http://opengameart.org/content/lpc-clothing-updates
+- **torso/jacket/tabard/female** (OGA-BY 3.0): JaidynReiman, Matthew Krohn (makrohn), Johannes Sjölund (wulax)
+  - https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+  - https://opengameart.org/content/lpc-combat-armor-for-women
+  - http://opengameart.org/content/lpc-clothing-updates
+- **torso/waist/belt_leather** (OGA-BY 3.0): bluecarrot16, Johannes Sjölund (wulax), Matthew Krohn (makrohn)
+  - https://opengameart.org/content/lpc-combat-armor-for-women
+  - https://opengameart.org/content/lpc-pirates
+- **torso/waist/sash** (OGA-BY 3.0): bluecarrot16, Nila122
+  - https://opengameart.org/content/more-lpc-clothes-and-hair
+  - https://opengameart.org/content/lpc-pirates

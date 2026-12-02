@@ -1,0 +1,3387 @@
+{
+ "_doc": "LR-175: люди 2D из слоёв Universal LPC Spritesheet Character Generator, перекрашенных при загрузке в наш стиль (tools/game_2d/native/lpc2d.cpp): у каждого слоя ранг тона в его палитре -> наши 3 тона и тёмная линия (как paint() пилот-листа), контур LPC темнее outline_luma -> затемнённый (outline_k) цвет соседней детали. Кто рисуется: та же выборка народа/наряда, что в figures2d.json (figureSpec); LPC берётся, если народ есть в peoples, наряд в outfits и все листы лежат в root, иначе старая фигура. PNG не в git: python tools/game_2d/lpc_fetch.py качает их в root. Слой: paths {m|f|c: {anim: файл}}, z (zPos LPC), credits (ключи credits). Наряд: {m|f: [[слой, цвет]]}; цвет = \"#hex\" | имя (skin hair iris, colours ниже, цвета народа/наряда/культуры/краски из figures2d.json) | \"имя*k\" (k<1 темнее, >1 светлее). Позы: stand/walk/work -> anim + кадр(ы), строки листа по сторонам rows. Ребёнок: тело c и child_outfit. world_px_per_art_px 0.4333: человек LPC (49 арт-px) в мире ростом как 48x64-фигура (64 арт-px при 0.3333).",
+ "enabled": true,
+ "root": "assets_local/lpc",
+ "source": {
+  "repo": "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
+  "commit": "86a3719ee4a7e2e9fb27c7c152e29a741d3e930a",
+  "raw": "https://raw.githubusercontent.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator/{commit}/spritesheets/{file}"
+ },
+ "frame": 64,
+ "anchor": [
+  32,
+  61
+ ],
+ "portrait": [
+  16,
+  8,
+  32
+ ],
+ "world_px_per_art_px": 0.4333,
+ "rows": {
+  "N": 0,
+  "W": 1,
+  "S": 2,
+  "E": 3
+ },
+ "poses": {
+  "stand": {
+   "anim": "walk",
+   "frames": [
+    0
+   ]
+  },
+  "walk": {
+   "anim": "walk",
+   "frames": [
+    2,
+    4,
+    6,
+    8
+   ]
+  },
+  "work": {
+   "anim": "slash",
+   "frames": [
+    1,
+    4
+   ]
+  }
+ },
+ "outline_luma": 48,
+ "outline_k": 0.36,
+ "tones": {
+  "dark": 0.5,
+  "shade": 0.76,
+  "light": 1.32
+ },
+ "colours": {
+  "leather": "#7a5230",
+  "dark": "#3b2a1e",
+  "linen": "#e6dcc4",
+  "wool": "#6a5a48",
+  "fur": "#7a5a3a",
+  "gold": "#d9a521",
+  "silver": "#cfd3d6",
+  "iron": "#9aa0a6",
+  "bronze": "#b8873a",
+  "red": "#a8322b",
+  "moss": "#4a6a3a",
+  "leaf": "#4e8a3b",
+  "antler": "#b59b72",
+  "white": "#f4efe6",
+  "fallback": "#e6dcc4"
+ },
+ "peoples": {
+  "hellene": {},
+  "northman": {},
+  "woodfolk": {},
+  "steppe_folk": {},
+  "nilote": {},
+  "human": {},
+  "half_elf": {
+   "add": [
+    "ears_medium"
+   ]
+  },
+  "elf": {
+   "add": [
+    "ears_long"
+   ]
+  },
+  "alv": {
+   "add": [
+    "ears_long"
+   ]
+  }
+ },
+ "base": [
+  "body",
+  "head"
+ ],
+ "hairs": {
+  "short": [
+   "hair_short"
+  ],
+  "long": [
+   "hair_long"
+  ],
+  "shoulder": [
+   "hair_shoulder"
+  ],
+  "braids": [
+   "hair_braid_bg",
+   "hair_braid"
+  ],
+  "bun": [
+   "hair_bun"
+  ],
+  "topknot": [
+   "hair_topknot_bg",
+   "hair_topknot"
+  ],
+  "curly": [
+   "hair_curly"
+  ],
+  "tuft": [
+   "hair_tuft"
+  ],
+  "none": [],
+  "bald": []
+ },
+ "child_hairs": {
+  "m": [
+   "hair_child_short"
+  ],
+  "f": [
+   "hair_child_long"
+  ]
+ },
+ "beards": {
+  "full": [
+   "beard_full"
+  ],
+  "long": [
+   "beard_long"
+  ],
+  "braided": [
+   "beard_long"
+  ],
+  "stubble": [
+   "beard_stubble"
+  ],
+  "moustache": [
+   "beard_moustache"
+  ],
+  "goatee": [
+   "beard_goatee"
+  ],
+  "none": []
+ },
+ "outfits": {
+  "south_chiton": {
+   "m": [
+    [
+     "shirt_short",
+     "c"
+    ],
+    [
+     "skirt",
+     "c"
+    ],
+    [
+     "belt",
+     "leather"
+    ],
+    [
+     "sandals",
+     "leather"
+    ]
+   ],
+   "f": [
+    [
+     "dress",
+     "c"
+    ],
+    [
+     "sash",
+     "c*0.8"
+    ],
+    [
+     "sandals",
+     "leather"
+    ]
+   ]
+  },
+  "south_peplos": {
+   "m": [
+    [
+     "shirt_short",
+     "c"
+    ],
+    [
+     "skirt",
+     "c"
+    ],
+    [
+     "cape",
+     "c2"
+    ],
+    [
+     "cape_bg",
+     "c2"
+    ],
+    [
+     "sandals",
+     "leather"
+    ]
+   ],
+   "f": [
+    [
+     "dress",
+     "c"
+    ],
+    [
+     "sash",
+     "gold"
+    ],
+    [
+     "headband",
+     "gold"
+    ],
+    [
+     "sandals",
+     "leather"
+    ]
+   ]
+  },
+  "south_hoplite": {
+   "m": [
+    [
+     "skirt_legion",
+     "sh1"
+    ],
+    [
+     "armour_legion",
+     "sh0"
+    ],
+    [
+     "shoulders_legion",
+     "sh0"
+    ],
+    [
+     "helm_legion",
+     "sh0"
+    ],
+    [
+     "sandals",
+     "leather"
+    ],
+    [
+     "bracers",
+     "sh0"
+    ]
+   ],
+   "f": [
+    [
+     "skirt_legion",
+     "sh1"
+    ],
+    [
+     "armour_legion",
+     "sh0"
+    ],
+    [
+     "shoulders_legion",
+     "sh0"
+    ],
+    [
+     "helm_legion",
+     "sh0"
+    ],
+    [
+     "sandals",
+     "leather"
+    ],
+    [
+     "bracers",
+     "sh0"
+    ]
+   ]
+  },
+  "south_light": {
+   "m": [
+    [
+     "sleeveless",
+     "c"
+    ],
+    [
+     "skirt",
+     "c"
+    ],
+    [
+     "sandals",
+     "leather"
+    ]
+   ],
+   "f": [
+    [
+     "tunic",
+     "c"
+    ],
+    [
+     "skirt",
+     "c"
+    ],
+    [
+     "sandals",
+     "leather"
+    ]
+   ]
+  },
+  "south_exomis": {
+   "m": [
+    [
+     "sleeveless",
+     "c"
+    ],
+    [
+     "skirt",
+     "c"
+    ],
+    [
+     "belt",
+     "felt"
+    ]
+   ],
+   "f": [
+    [
+     "tunic",
+     "c"
+    ],
+    [
+     "skirt",
+     "c"
+    ],
+    [
+     "belt",
+     "felt"
+    ]
+   ]
+  },
+  "south_sailor": {
+   "m": [
+    [
+     "shirt_short",
+     "c"
+    ],
+    [
+     "shorts",
+     "felt"
+    ],
+    [
+     "bandana",
+     "felt"
+    ],
+    [
+     "belt",
+     "rope"
+    ]
+   ],
+   "f": [
+    [
+     "tunic",
+     "c"
+    ],
+    [
+     "skirt",
+     "felt"
+    ],
+    [
+     "bandana",
+     "felt"
+    ]
+   ]
+  },
+  "south_bull": {
+   "m": [
+    [
+     "skirt",
+     "c"
+    ],
+    [
+     "belt",
+     "gold"
+    ],
+    [
+     "bracers",
+     "gold"
+    ],
+    [
+     "sandals",
+     "leather"
+    ]
+   ],
+   "f": [
+    [
+     "bodice",
+     "c"
+    ],
+    [
+     "skirt_long",
+     "c*0.8"
+    ],
+    [
+     "necklace",
+     "gold"
+    ]
+   ]
+  },
+  "south_nebris": {
+   "m": [
+    [
+     "sleeveless",
+     "c"
+    ],
+    [
+     "skirt",
+     "c*0.8"
+    ],
+    [
+     "belt",
+     "leather"
+    ]
+   ],
+   "f": [
+    [
+     "tunic",
+     "c"
+    ],
+    [
+     "skirt",
+     "c*0.8"
+    ]
+   ]
+  },
+  "north_shirt": {
+   "m": [
+    [
+     "shirt_long",
+     "c"
+    ],
+    [
+     "pants",
+     "wool"
+    ],
+    [
+     "belt",
+     "leather"
+    ],
+    [
+     "boots",
+     "dark"
+    ]
+   ],
+   "f": [
+    [
+     "shirt_long",
+     "c"
+    ],
+    [
+     "skirt_long",
+     "c*0.8"
+    ],
+    [
+     "belt",
+     "leather"
+    ],
+    [
+     "shoes",
+     "dark"
+    ]
+   ]
+  },
+  "north_fur": {
+   "m": [
+    [
+     "shirt_long",
+     "c"
+    ],
+    [
+     "pants",
+     "wool"
+    ],
+    [
+     "cape",
+     "fur"
+    ],
+    [
+     "cape_bg",
+     "fur"
+    ],
+    [
+     "boots",
+     "dark"
+    ]
+   ],
+   "f": [
+    [
+     "shirt_long",
+     "c"
+    ],
+    [
+     "skirt_long",
+     "c*0.8"
+    ],
+    [
+     "cape",
+     "fur"
+    ],
+    [
+     "cape_bg",
+     "fur"
+    ],
+    [
+     "shoes",
+     "dark"
+    ]
+   ]
+  },
+  "north_mail": {
+   "m": [
+    [
+     "shirt_long",
+     "sh0"
+    ],
+    [
+     "pants",
+     "wool"
+    ],
+    [
+     "mail",
+     "iron"
+    ],
+    [
+     "belt",
+     "leather"
+    ],
+    [
+     "helm_viking",
+     "iron"
+    ],
+    [
+     "boots",
+     "dark"
+    ]
+   ],
+   "f": [
+    [
+     "shirt_long",
+     "sh0"
+    ],
+    [
+     "pants",
+     "wool"
+    ],
+    [
+     "mail",
+     "iron"
+    ],
+    [
+     "belt",
+     "leather"
+    ],
+    [
+     "helm_viking",
+     "iron"
+    ],
+    [
+     "boots",
+     "dark"
+    ]
+   ]
+  },
+  "north_shaman": {
+   "m": [
+    [
+     "shirt_long",
+     "c"
+    ],
+    [
+     "pants",
+     "c*0.8"
+    ],
+    [
+     "cape",
+     "c*1.2"
+    ],
+    [
+     "cape_bg",
+     "c*1.2"
+    ],
+    [
+     "necklace",
+     "antler"
+    ],
+    [
+     "boots",
+     "dark"
+    ]
+   ],
+   "f": [
+    [
+     "shirt_long",
+     "c"
+    ],
+    [
+     "skirt_long",
+     "c*0.8"
+    ],
+    [
+     "cape",
+     "c*1.2"
+    ],
+    [
+     "cape_bg",
+     "c*1.2"
+    ],
+    [
+     "necklace",
+     "antler"
+    ]
+   ]
+  },
+  "north_hide": {
+   "m": [
+    [
+     "sleeveless",
+     "c"
+    ],
+    [
+     "pants",
+     "c*0.8"
+    ],
+    [
+     "boots_fold",
+     "c*0.7"
+    ]
+   ],
+   "f": [
+    [
+     "tunic",
+     "c"
+    ],
+    [
+     "skirt",
+     "c*0.8"
+    ],
+    [
+     "boots_fold",
+     "c*0.7"
+    ]
+   ]
+  },
+  "forest_shirt": {
+   "m": [
+    [
+     "shirt_long",
+     "linen"
+    ],
+    [
+     "pants",
+     "c"
+    ],
+    [
+     "belt",
+     "c*0.7"
+    ],
+    [
+     "shoes",
+     "leather"
+    ]
+   ],
+   "f": [
+    [
+     "blouse_long",
+     "linen"
+    ],
+    [
+     "bodice",
+     "c"
+    ],
+    [
+     "skirt_long",
+     "c"
+    ],
+    [
+     "shoes",
+     "leather"
+    ]
+   ]
+  },
+  "forest_druid": {
+   "m": [
+    [
+     "shirt_long",
+     "c"
+    ],
+    [
+     "tabard",
+     "c*0.8"
+    ],
+    [
+     "pants",
+     "c*0.7"
+    ],
+    [
+     "cape",
+     "c"
+    ],
+    [
+     "cape_bg",
+     "c"
+    ],
+    [
+     "shoes",
+     "leather"
+    ]
+   ],
+   "f": [
+    [
+     "shirt_long",
+     "c"
+    ],
+    [
+     "skirt_long",
+     "c*0.8"
+    ],
+    [
+     "cape",
+     "c"
+    ],
+    [
+     "cape_bg",
+     "c"
+    ],
+    [
+     "shoes",
+     "leather"
+    ]
+   ]
+  },
+  "forest_hunter": {
+   "m": [
+    [
+     "shirt_long",
+     "moss"
+    ],
+    [
+     "pants",
+     "leather"
+    ],
+    [
+     "armour_leather",
+     "leather"
+    ],
+    [
+     "belt",
+     "dark"
+    ],
+    [
+     "boots",
+     "dark"
+    ]
+   ],
+   "f": [
+    [
+     "shirt_long",
+     "moss"
+    ],
+    [
+     "pants",
+     "leather"
+    ],
+    [
+     "armour_leather",
+     "leather"
+    ],
+    [
+     "belt",
+     "dark"
+    ],
+    [
+     "boots",
+     "dark"
+    ]
+   ]
+  },
+  "forest_elven": {
+   "m": [
+    [
+     "shirt_long",
+     "c"
+    ],
+    [
+     "pants",
+     "c*0.7"
+    ],
+    [
+     "belt",
+     "silver"
+    ],
+    [
+     "boots",
+     "dark"
+    ]
+   ],
+   "f": [
+    [
+     "dress",
+     "c"
+    ],
+    [
+     "sash",
+     "silver"
+    ],
+    [
+     "shoes",
+     "leather"
+    ]
+   ]
+  },
+  "forest_leaf": {
+   "m": [
+    [
+     "shirt_long",
+     "c"
+    ],
+    [
+     "pants",
+     "c*0.9"
+    ]
+   ],
+   "f": [
+    [
+     "dress",
+     "c"
+    ],
+    [
+     "headband",
+     "leaf"
+    ]
+   ]
+  },
+  "steppe_kaftan": {
+   "m": [
+    [
+     "shirt_long",
+     "c"
+    ],
+    [
+     "sash",
+     "gold"
+    ],
+    [
+     "pantaloons",
+     "dark"
+    ],
+    [
+     "boots",
+     "dark"
+    ]
+   ],
+   "f": [
+    [
+     "blouse_long",
+     "c"
+    ],
+    [
+     "skirt_long",
+     "c*0.7"
+    ],
+    [
+     "sash",
+     "gold"
+    ],
+    [
+     "boots",
+     "dark"
+    ]
+   ]
+  },
+  "steppe_fur": {
+   "m": [
+    [
+     "shirt_long",
+     "c"
+    ],
+    [
+     "pantaloons",
+     "dark"
+    ],
+    [
+     "cape",
+     "c*0.75"
+    ],
+    [
+     "cape_bg",
+     "c*0.75"
+    ],
+    [
+     "boots",
+     "dark"
+    ]
+   ],
+   "f": [
+    [
+     "blouse_long",
+     "c"
+    ],
+    [
+     "skirt_long",
+     "c*0.8"
+    ],
+    [
+     "cape",
+     "c*0.75"
+    ],
+    [
+     "cape_bg",
+     "c*0.75"
+    ],
+    [
+     "boots",
+     "dark"
+    ]
+   ]
+  },
+  "steppe_lamellar": {
+   "m": [
+    [
+     "shirt_long",
+     "red"
+    ],
+    [
+     "pantaloons",
+     "dark"
+    ],
+    [
+     "armour_leather",
+     "ia"
+    ],
+    [
+     "belt",
+     "dark"
+    ],
+    [
+     "helm_pointed",
+     "ib"
+    ],
+    [
+     "boots",
+     "dark"
+    ]
+   ],
+   "f": [
+    [
+     "shirt_long",
+     "red"
+    ],
+    [
+     "pantaloons",
+     "dark"
+    ],
+    [
+     "armour_leather",
+     "ia"
+    ],
+    [
+     "belt",
+     "dark"
+    ],
+    [
+     "helm_pointed",
+     "ib"
+    ],
+    [
+     "boots",
+     "dark"
+    ]
+   ]
+  },
+  "steppe_kam": {
+   "m": [
+    [
+     "shirt_long",
+     "c"
+    ],
+    [
+     "pantaloons",
+     "c*0.7"
+    ],
+    [
+     "cape",
+     "c"
+    ],
+    [
+     "cape_bg",
+     "c"
+    ],
+    [
+     "necklace",
+     "gold"
+    ],
+    [
+     "boots",
+     "dark"
+    ]
+   ],
+   "f": [
+    [
+     "blouse_long",
+     "c"
+    ],
+    [
+     "skirt_long",
+     "c"
+    ],
+    [
+     "cape",
+     "c"
+    ],
+    [
+     "cape_bg",
+     "c"
+    ],
+    [
+     "necklace",
+     "gold"
+    ],
+    [
+     "boots",
+     "dark"
+    ]
+   ]
+  },
+  "nile_shenti": {
+   "m": [
+    [
+     "skirt",
+     "c"
+    ],
+    [
+     "belt",
+     "c*0.8"
+    ],
+    [
+     "sandals",
+     "leather"
+    ]
+   ],
+   "f": [
+    [
+     "dress",
+     "c"
+    ],
+    [
+     "sandals",
+     "leather"
+    ]
+   ]
+  },
+  "nile_noble": {
+   "m": [
+    [
+     "shirt_short",
+     "c"
+    ],
+    [
+     "skirt",
+     "c"
+    ],
+    [
+     "necklace",
+     "lapis"
+    ],
+    [
+     "sandals",
+     "gold"
+    ]
+   ],
+   "f": [
+    [
+     "dress",
+     "c"
+    ],
+    [
+     "necklace",
+     "lapis"
+    ],
+    [
+     "sandals",
+     "gold"
+    ]
+   ]
+  },
+  "nile_guard": {
+   "m": [
+    [
+     "skirt",
+     "c"
+    ],
+    [
+     "belt",
+     "st1"
+    ],
+    [
+     "bracers",
+     "st2"
+    ],
+    [
+     "headband",
+     "st1"
+    ],
+    [
+     "sandals",
+     "leather"
+    ]
+   ],
+   "f": [
+    [
+     "tunic",
+     "c"
+    ],
+    [
+     "skirt",
+     "c"
+    ],
+    [
+     "belt",
+     "st1"
+    ],
+    [
+     "bracers",
+     "st2"
+    ],
+    [
+     "sandals",
+     "leather"
+    ]
+   ]
+  },
+  "nile_priest": {
+   "m": [
+    [
+     "shirt_short",
+     "c"
+    ],
+    [
+     "skirt",
+     "c"
+    ],
+    [
+     "cape",
+     "pard"
+    ],
+    [
+     "cape_bg",
+     "pard"
+    ],
+    [
+     "necklace",
+     "lapis"
+    ],
+    [
+     "sandals",
+     "leather"
+    ]
+   ],
+   "f": [
+    [
+     "dress",
+     "c"
+    ],
+    [
+     "cape",
+     "pard"
+    ],
+    [
+     "cape_bg",
+     "pard"
+    ],
+    [
+     "necklace",
+     "lapis"
+    ],
+    [
+     "sandals",
+     "leather"
+    ]
+   ]
+  }
+ },
+ "bare": {
+  "m": [
+   [
+    "shorts",
+    "linen"
+   ]
+  ],
+  "f": [
+   [
+    "tunic",
+    "linen"
+   ],
+   [
+    "skirt",
+    "linen"
+   ]
+  ]
+ },
+ "child_outfit": {
+  "m": [
+   [
+    "shirt_child",
+    "c"
+   ],
+   [
+    "pants_child",
+    "leather"
+   ]
+  ],
+  "f": [
+   [
+    "shirt_child",
+    "c"
+   ],
+   [
+    "skirt_child",
+    "c*0.8"
+   ]
+  ]
+ },
+ "layers": {
+  "body": {
+   "paths": {
+    "m": {
+     "walk": "body/bodies/male/walk.png",
+     "slash": "body/bodies/male/slash.png"
+    },
+    "f": {
+     "walk": "body/bodies/female/walk.png",
+     "slash": "body/bodies/female/slash.png"
+    },
+    "c": {
+     "walk": "body/bodies/child/walk.png",
+     "slash": "body/bodies/child/slash.png"
+    }
+   },
+   "credits": [
+    "body/bodies/male",
+    "body/bodies/female",
+    "body/bodies/child"
+   ],
+   "z": 10
+  },
+  "head": {
+   "paths": {
+    "m": {
+     "walk": "head/heads/human/male/walk.png",
+     "slash": "head/heads/human/male/slash.png"
+    },
+    "f": {
+     "walk": "head/heads/human/female/walk.png",
+     "slash": "head/heads/human/female/slash.png"
+    },
+    "c": {
+     "walk": "head/heads/human/child/walk.png",
+     "slash": "head/heads/human/child/slash.png"
+    }
+   },
+   "credits": [
+    "head/heads/human/male",
+    "head/heads/human/female",
+    "head/heads/human/child"
+   ],
+   "z": 100,
+   "eyes": true
+  },
+  "ears_long": {
+   "paths": {
+    "m": {
+     "walk": "head/ears/long/adult/walk.png",
+     "slash": "head/ears/long/adult/slash.png"
+    },
+    "f": {
+     "walk": "head/ears/long/adult/walk.png",
+     "slash": "head/ears/long/adult/slash.png"
+    },
+    "c": {
+     "walk": "head/ears/long/child/walk.png",
+     "slash": "head/ears/long/child/slash.png"
+    }
+   },
+   "credits": [
+    "head/ears/long"
+   ],
+   "z": 126
+  },
+  "ears_medium": {
+   "paths": {
+    "m": {
+     "walk": "head/ears/medium/adult/walk.png",
+     "slash": "head/ears/medium/adult/slash.png"
+    },
+    "f": {
+     "walk": "head/ears/medium/adult/walk.png",
+     "slash": "head/ears/medium/adult/slash.png"
+    },
+    "c": {
+     "walk": "head/ears/medium/child/walk.png",
+     "slash": "head/ears/medium/child/slash.png"
+    }
+   },
+   "credits": [
+    "head/ears/medium"
+   ],
+   "z": 126
+  },
+  "hair_short": {
+   "paths": {
+    "m": {
+     "walk": "hair/plain/adult/walk.png",
+     "slash": "hair/plain/adult/slash.png"
+    },
+    "f": {
+     "walk": "hair/plain/adult/walk.png",
+     "slash": "hair/plain/adult/slash.png"
+    }
+   },
+   "credits": [
+    "hair/plain"
+   ],
+   "z": 120
+  },
+  "hair_long": {
+   "paths": {
+    "m": {
+     "walk": "hair/long_straight/adult/walk.png",
+     "slash": "hair/long_straight/adult/slash.png"
+    },
+    "f": {
+     "walk": "hair/long_straight/adult/walk.png",
+     "slash": "hair/long_straight/adult/slash.png"
+    }
+   },
+   "credits": [
+    "hair/long_straight"
+   ],
+   "z": 120
+  },
+  "hair_shoulder": {
+   "paths": {
+    "m": {
+     "walk": "hair/bob/adult/walk.png",
+     "slash": "hair/bob/adult/slash.png"
+    },
+    "f": {
+     "walk": "hair/bob/adult/walk.png",
+     "slash": "hair/bob/adult/slash.png"
+    }
+   },
+   "credits": [
+    "hair/bob"
+   ],
+   "z": 120
+  },
+  "hair_braid": {
+   "paths": {
+    "m": {
+     "walk": "hair/braid/adult/fg/walk.png",
+     "slash": "hair/braid/adult/fg/slash.png"
+    },
+    "f": {
+     "walk": "hair/braid/adult/fg/walk.png",
+     "slash": "hair/braid/adult/fg/slash.png"
+    }
+   },
+   "credits": [
+    "hair/braid"
+   ],
+   "z": 120
+  },
+  "hair_braid_bg": {
+   "paths": {
+    "m": {
+     "walk": "hair/braid/adult/bg/walk.png",
+     "slash": "hair/braid/adult/bg/slash.png"
+    },
+    "f": {
+     "walk": "hair/braid/adult/bg/walk.png",
+     "slash": "hair/braid/adult/bg/slash.png"
+    }
+   },
+   "credits": [
+    "hair/braid"
+   ],
+   "z": 9
+  },
+  "hair_bun": {
+   "paths": {
+    "m": {
+     "walk": "hair/bangs_bun/adult/walk.png",
+     "slash": "hair/bangs_bun/adult/slash.png"
+    },
+    "f": {
+     "walk": "hair/bangs_bun/adult/walk.png",
+     "slash": "hair/bangs_bun/adult/slash.png"
+    }
+   },
+   "credits": [
+    "hair/bangs_bun"
+   ],
+   "z": 120
+  },
+  "hair_topknot": {
+   "paths": {
+    "m": {
+     "walk": "hair/high_ponytail/adult/fg/walk.png",
+     "slash": "hair/high_ponytail/adult/fg/slash.png"
+    },
+    "f": {
+     "walk": "hair/high_ponytail/adult/fg/walk.png",
+     "slash": "hair/high_ponytail/adult/fg/slash.png"
+    }
+   },
+   "credits": [
+    "hair/high_ponytail"
+   ],
+   "z": 120
+  },
+  "hair_topknot_bg": {
+   "paths": {
+    "m": {
+     "walk": "hair/high_ponytail/adult/bg/walk.png",
+     "slash": "hair/high_ponytail/adult/bg/slash.png"
+    },
+    "f": {
+     "walk": "hair/high_ponytail/adult/bg/walk.png",
+     "slash": "hair/high_ponytail/adult/bg/slash.png"
+    }
+   },
+   "credits": [
+    "hair/high_ponytail"
+   ],
+   "z": 9
+  },
+  "hair_curly": {
+   "paths": {
+    "m": {
+     "walk": "hair/curly_short/adult/walk.png",
+     "slash": "hair/curly_short/adult/slash.png"
+    },
+    "f": {
+     "walk": "hair/curly_short/adult/walk.png",
+     "slash": "hair/curly_short/adult/slash.png"
+    }
+   },
+   "credits": [
+    "hair/curly_short"
+   ],
+   "z": 120
+  },
+  "hair_tuft": {
+   "paths": {
+    "m": {
+     "walk": "hair/spiked/adult/walk.png",
+     "slash": "hair/spiked/adult/slash.png"
+    },
+    "f": {
+     "walk": "hair/spiked/adult/walk.png",
+     "slash": "hair/spiked/adult/slash.png"
+    }
+   },
+   "credits": [
+    "hair/spiked"
+   ],
+   "z": 120
+  },
+  "hair_child_short": {
+   "paths": {
+    "c": {
+     "walk": "hair/relm_short/child/walk.png",
+     "slash": "hair/relm_short/child/slash.png"
+    }
+   },
+   "credits": [
+    "hair/relm_short"
+   ],
+   "z": 120
+  },
+  "hair_child_long": {
+   "paths": {
+    "c": {
+     "walk": "hair/wavy/child/walk.png",
+     "slash": "hair/wavy/child/slash.png"
+    }
+   },
+   "credits": [
+    "hair/wavy/child"
+   ],
+   "z": 120
+  },
+  "beard_full": {
+   "paths": {
+    "m": {
+     "walk": "beards/beard/medium/walk.png",
+     "slash": "beards/beard/medium/slash.png"
+    }
+   },
+   "credits": [
+    "beards/beard/medium"
+   ],
+   "z": 110
+  },
+  "beard_long": {
+   "paths": {
+    "m": {
+     "walk": "beards/beard/winter/male/walk.png",
+     "slash": "beards/beard/winter/male/slash.png"
+    }
+   },
+   "credits": [
+    "beards/beard/winter"
+   ],
+   "z": 110
+  },
+  "beard_stubble": {
+   "paths": {
+    "m": {
+     "walk": "beards/beard/trimmed/walk.png",
+     "slash": "beards/beard/trimmed/slash.png"
+    }
+   },
+   "credits": [
+    "beards/beard/trimmed"
+   ],
+   "z": 110
+  },
+  "beard_moustache": {
+   "paths": {
+    "m": {
+     "walk": "beards/mustache/walrus/walk.png",
+     "slash": "beards/mustache/walrus/slash.png"
+    }
+   },
+   "credits": [
+    "beards/mustache/walrus"
+   ],
+   "z": 111
+  },
+  "beard_goatee": {
+   "paths": {
+    "m": {
+     "walk": "beards/mustache/horseshoe/walk.png",
+     "slash": "beards/mustache/horseshoe/slash.png"
+    }
+   },
+   "credits": [
+    "beards/mustache/horseshoe"
+   ],
+   "z": 111
+  },
+  "shirt_short": {
+   "paths": {
+    "m": {
+     "walk": "torso/clothes/shortsleeve/shortsleeve/male/walk.png",
+     "slash": "torso/clothes/shortsleeve/shortsleeve/male/slash.png"
+    },
+    "f": {
+     "walk": "torso/clothes/shortsleeve/shortsleeve/female/walk.png",
+     "slash": "torso/clothes/shortsleeve/shortsleeve/female/slash.png"
+    }
+   },
+   "credits": [
+    "torso/clothes/shortsleeve/shortsleeve/male",
+    "torso/clothes/shortsleeve/shortsleeve/female"
+   ],
+   "z": 35
+  },
+  "shirt_long": {
+   "paths": {
+    "m": {
+     "walk": "torso/clothes/longsleeve/longsleeve/male/walk.png",
+     "slash": "torso/clothes/longsleeve/longsleeve/male/slash.png"
+    },
+    "f": {
+     "walk": "torso/clothes/longsleeve/longsleeve/female/walk.png",
+     "slash": "torso/clothes/longsleeve/longsleeve/female/slash.png"
+    }
+   },
+   "credits": [
+    "torso/clothes/longsleeve/longsleeve/male",
+    "torso/clothes/longsleeve/longsleeve/female"
+   ],
+   "z": 35
+  },
+  "sleeveless": {
+   "paths": {
+    "m": {
+     "walk": "torso/clothes/sleeveless/sleeveless2/male/walk.png",
+     "slash": "torso/clothes/sleeveless/sleeveless2/male/slash.png"
+    },
+    "f": {
+     "walk": "torso/clothes/sleeveless/sleeveless2/female/walk.png",
+     "slash": "torso/clothes/sleeveless/sleeveless2/female/slash.png"
+    }
+   },
+   "credits": [
+    "torso/clothes/sleeveless/sleeveless2"
+   ],
+   "z": 35
+  },
+  "tunic": {
+   "paths": {
+    "f": {
+     "walk": "torso/clothes/tunic/female/walk/gray.png",
+     "slash": "torso/clothes/tunic/female/slash/gray.png"
+    }
+   },
+   "credits": [
+    "torso/clothes/tunic"
+   ],
+   "z": 35
+  },
+  "blouse_long": {
+   "paths": {
+    "f": {
+     "walk": "torso/clothes/blouse_longsleeve/female/walk/gray.png",
+     "slash": "torso/clothes/blouse_longsleeve/female/slash/gray.png"
+    }
+   },
+   "credits": [
+    "torso/clothes/blouse_longsleeve"
+   ],
+   "z": 35
+  },
+  "dress": {
+   "paths": {
+    "f": {
+     "walk": "dress/slit/female/walk/gray.png",
+     "slash": "dress/slit/female/slash/gray.png"
+    }
+   },
+   "credits": [
+    "dress/slit"
+   ],
+   "z": 30
+  },
+  "bodice": {
+   "paths": {
+    "f": {
+     "walk": "dress/bodice/female/walk/gray.png",
+     "slash": "dress/bodice/female/slash/gray.png"
+    }
+   },
+   "credits": [
+    "dress/bodice"
+   ],
+   "z": 45
+  },
+  "tabard": {
+   "paths": {
+    "m": {
+     "walk": "torso/jacket/tabard/male/walk/gray.png",
+     "slash": "torso/jacket/tabard/male/slash/gray.png"
+    },
+    "f": {
+     "walk": "torso/jacket/tabard/female/walk/gray.png",
+     "slash": "torso/jacket/tabard/female/slash/gray.png"
+    }
+   },
+   "credits": [
+    "torso/jacket/tabard",
+    "torso/jacket/tabard/female"
+   ],
+   "z": 55
+  },
+  "shirt_child": {
+   "paths": {
+    "c": {
+     "walk": "torso/clothes/shirt/child/walk/gray.png"
+    }
+   },
+   "credits": [
+    "torso/clothes/shirt/child"
+   ],
+   "z": 35
+  },
+  "skirt": {
+   "paths": {
+    "m": {
+     "walk": "legs/skirts/plain/male/walk.png",
+     "slash": "legs/skirts/plain/male/slash.png"
+    },
+    "f": {
+     "walk": "legs/skirts/plain/thin/walk.png",
+     "slash": "legs/skirts/plain/thin/slash.png"
+    }
+   },
+   "credits": [
+    "legs/skirts/plain"
+   ],
+   "z": 20
+  },
+  "skirt_long": {
+   "paths": {
+    "f": {
+     "walk": "legs/skirts/straight/thin/walk.png",
+     "slash": "legs/skirts/straight/thin/slash.png"
+    }
+   },
+   "credits": [
+    "legs/skirts/straight"
+   ],
+   "z": 20
+  },
+  "skirt_legion": {
+   "paths": {
+    "m": {
+     "walk": "legs/skirts/legion/male/walk.png",
+     "slash": "legs/skirts/legion/male/slash.png"
+    },
+    "f": {
+     "walk": "legs/skirts/legion/thin/walk.png",
+     "slash": "legs/skirts/legion/thin/slash.png"
+    }
+   },
+   "credits": [
+    "legs/skirts/legion"
+   ],
+   "z": 20
+  },
+  "pants": {
+   "paths": {
+    "m": {
+     "walk": "legs/pants/male/walk.png",
+     "slash": "legs/pants/male/slash.png"
+    },
+    "f": {
+     "walk": "legs/pants/thin/walk.png",
+     "slash": "legs/pants/thin/slash.png"
+    }
+   },
+   "credits": [
+    "legs/pants/male",
+    "legs/pants/thin"
+   ],
+   "z": 20
+  },
+  "pantaloons": {
+   "paths": {
+    "m": {
+     "walk": "legs/pantaloons/male/walk.png",
+     "slash": "legs/pantaloons/male/slash.png"
+    },
+    "f": {
+     "walk": "legs/pantaloons/thin/walk.png",
+     "slash": "legs/pantaloons/thin/slash.png"
+    }
+   },
+   "credits": [
+    "legs/pantaloons",
+    "legs/pantaloons/thin"
+   ],
+   "z": 20
+  },
+  "shorts": {
+   "paths": {
+    "m": {
+     "walk": "legs/shorts/shorts/male/walk.png",
+     "slash": "legs/shorts/shorts/male/slash.png"
+    },
+    "f": {
+     "walk": "legs/shorts/shorts/thin/walk.png",
+     "slash": "legs/shorts/shorts/thin/slash.png"
+    }
+   },
+   "credits": [
+    "legs/shorts/shorts/male",
+    "legs/shorts/shorts"
+   ],
+   "z": 20
+  },
+  "pants_child": {
+   "paths": {
+    "c": {
+     "walk": "legs/pants/child/walk/white.png"
+    }
+   },
+   "credits": [
+    "legs/pants/child"
+   ],
+   "z": 20
+  },
+  "skirt_child": {
+   "paths": {
+    "c": {
+     "walk": "legs/skirts/child/walk/white.png"
+    }
+   },
+   "credits": [
+    "legs/skirts/child"
+   ],
+   "z": 20
+  },
+  "sandals": {
+   "paths": {
+    "m": {
+     "walk": "feet/sandals/male/walk.png",
+     "slash": "feet/sandals/male/slash.png"
+    },
+    "f": {
+     "walk": "feet/sandals/thin/walk.png",
+     "slash": "feet/sandals/thin/slash.png"
+    }
+   },
+   "credits": [
+    "feet/sandals"
+   ],
+   "z": 15
+  },
+  "boots": {
+   "paths": {
+    "m": {
+     "walk": "feet/boots/basic/male/walk.png",
+     "slash": "feet/boots/basic/male/slash.png"
+    },
+    "f": {
+     "walk": "feet/boots/basic/thin/walk.png",
+     "slash": "feet/boots/basic/thin/slash.png"
+    }
+   },
+   "credits": [
+    "feet/boots/basic",
+    "feet/boots/basic/thin"
+   ],
+   "z": 25
+  },
+  "boots_fold": {
+   "paths": {
+    "m": {
+     "walk": "feet/boots/fold/male/walk.png",
+     "slash": "feet/boots/fold/male/slash.png"
+    },
+    "f": {
+     "walk": "feet/boots/fold/thin/walk.png",
+     "slash": "feet/boots/fold/thin/slash.png"
+    }
+   },
+   "credits": [
+    "feet/boots/fold"
+   ],
+   "z": 25
+  },
+  "shoes": {
+   "paths": {
+    "m": {
+     "walk": "feet/shoes/basic/male/walk.png",
+     "slash": "feet/shoes/basic/male/slash.png"
+    },
+    "f": {
+     "walk": "feet/shoes/basic/thin/walk.png",
+     "slash": "feet/shoes/basic/thin/slash.png"
+    }
+   },
+   "credits": [
+    "feet/shoes",
+    "feet/shoes/basic/thin"
+   ],
+   "z": 15
+  },
+  "belt": {
+   "paths": {
+    "m": {
+     "walk": "torso/waist/belt_leather/male/walk.png",
+     "slash": "torso/waist/belt_leather/male/slash.png"
+    },
+    "f": {
+     "walk": "torso/waist/belt_leather/female/walk.png",
+     "slash": "torso/waist/belt_leather/female/slash.png"
+    }
+   },
+   "credits": [
+    "torso/waist/belt_leather"
+   ],
+   "z": 70
+  },
+  "sash": {
+   "paths": {
+    "m": {
+     "walk": "torso/waist/sash/male/walk.png",
+     "slash": "torso/waist/sash/male/slash.png"
+    },
+    "f": {
+     "walk": "torso/waist/sash/female/walk.png",
+     "slash": "torso/waist/sash/female/slash.png"
+    }
+   },
+   "credits": [
+    "torso/waist/sash"
+   ],
+   "z": 65
+  },
+  "cape": {
+   "paths": {
+    "m": {
+     "walk": "cape/solid/fg/walk.png",
+     "slash": "cape/solid/fg/slash.png"
+    },
+    "f": {
+     "walk": "cape/solid/fg/walk.png",
+     "slash": "cape/solid/fg/slash.png"
+    }
+   },
+   "credits": [
+    "cape/solid/fg"
+   ],
+   "z": 85
+  },
+  "cape_bg": {
+   "paths": {
+    "m": {
+     "walk": "cape/solid/bg/walk.png",
+     "slash": "cape/solid/bg/slash.png"
+    },
+    "f": {
+     "walk": "cape/solid/bg/walk.png",
+     "slash": "cape/solid/bg/slash.png"
+    }
+   },
+   "credits": [
+    "cape/solid/bg"
+   ],
+   "z": 5
+  },
+  "necklace": {
+   "paths": {
+    "m": {
+     "walk": "neck/necklace/beaded_large/male/walk.png",
+     "slash": "neck/necklace/beaded_large/male/slash.png"
+    },
+    "f": {
+     "walk": "neck/necklace/beaded_large/female/walk.png",
+     "slash": "neck/necklace/beaded_large/female/slash.png"
+    }
+   },
+   "credits": [
+    "neck/necklace/beaded_large"
+   ],
+   "z": 80
+  },
+  "bracers": {
+   "paths": {
+    "m": {
+     "walk": "arms/bracers/male/walk.png",
+     "slash": "arms/bracers/male/slash.png"
+    },
+    "f": {
+     "walk": "arms/bracers/thin/walk.png",
+     "slash": "arms/bracers/thin/slash.png"
+    }
+   },
+   "credits": [
+    "arms/bracers"
+   ],
+   "z": 70
+  },
+  "headband": {
+   "paths": {
+    "m": {
+     "walk": "hat/headband/tied/adult/walk.png",
+     "slash": "hat/headband/tied/adult/slash.png"
+    },
+    "f": {
+     "walk": "hat/headband/tied/adult/walk.png",
+     "slash": "hat/headband/tied/adult/slash.png"
+    }
+   },
+   "credits": [
+    "hat/headband/tied"
+   ],
+   "z": 125
+  },
+  "bandana": {
+   "paths": {
+    "m": {
+     "walk": "hat/cloth/bandana/adult/walk.png",
+     "slash": "hat/cloth/bandana/adult/slash.png"
+    },
+    "f": {
+     "walk": "hat/cloth/bandana/adult/walk.png",
+     "slash": "hat/cloth/bandana/adult/slash.png"
+    }
+   },
+   "credits": [
+    "hat/cloth/bandana"
+   ],
+   "z": 120
+  },
+  "armour_legion": {
+   "paths": {
+    "m": {
+     "walk": "torso/armour/legion/male/walk.png",
+     "slash": "torso/armour/legion/male/slash.png"
+    },
+    "f": {
+     "walk": "torso/armour/legion/female/walk.png",
+     "slash": "torso/armour/legion/female/slash.png"
+    }
+   },
+   "credits": [
+    "torso/armour/legion"
+   ],
+   "z": 60
+  },
+  "shoulders_legion": {
+   "paths": {
+    "m": {
+     "walk": "shoulders/legion/male/walk.png",
+     "slash": "shoulders/legion/male/slash.png"
+    },
+    "f": {
+     "walk": "shoulders/legion/female/walk.png",
+     "slash": "shoulders/legion/female/slash.png"
+    }
+   },
+   "credits": [
+    "shoulders/legion"
+   ],
+   "z": 60
+  },
+  "armour_leather": {
+   "paths": {
+    "m": {
+     "walk": "torso/armour/leather/male/walk.png",
+     "slash": "torso/armour/leather/male/slash.png"
+    },
+    "f": {
+     "walk": "torso/armour/leather/female/walk.png",
+     "slash": "torso/armour/leather/female/slash.png"
+    }
+   },
+   "credits": [
+    "torso/armour/leather",
+    "torso/armour/leather/female"
+   ],
+   "z": 60
+  },
+  "mail": {
+   "paths": {
+    "m": {
+     "walk": "torso/chainmail/male/walk.png",
+     "slash": "torso/chainmail/male/slash.png"
+    },
+    "f": {
+     "walk": "torso/chainmail/female/walk.png",
+     "slash": "torso/chainmail/female/slash.png"
+    }
+   },
+   "credits": [
+    "torso/chainmail"
+   ],
+   "z": 50
+  },
+  "helm_legion": {
+   "paths": {
+    "m": {
+     "walk": "hat/helmet/legion/adult/walk.png",
+     "slash": "hat/helmet/legion/adult/slash.png"
+    },
+    "f": {
+     "walk": "hat/helmet/legion/adult/walk.png",
+     "slash": "hat/helmet/legion/adult/slash.png"
+    }
+   },
+   "credits": [
+    "hat/helmet/legion"
+   ],
+   "z": 130
+  },
+  "helm_viking": {
+   "paths": {
+    "m": {
+     "walk": "hat/helmet/spangenhelm_viking/adult/walk.png",
+     "slash": "hat/helmet/spangenhelm_viking/adult/slash.png"
+    },
+    "f": {
+     "walk": "hat/helmet/spangenhelm_viking/adult/walk.png",
+     "slash": "hat/helmet/spangenhelm_viking/adult/slash.png"
+    }
+   },
+   "credits": [
+    "hat/helmet/spangenhelm_viking"
+   ],
+   "z": 130
+  },
+  "helm_pointed": {
+   "paths": {
+    "m": {
+     "walk": "hat/helmet/pointed/adult/walk.png",
+     "slash": "hat/helmet/pointed/adult/slash.png"
+    },
+    "f": {
+     "walk": "hat/helmet/pointed/adult/walk.png",
+     "slash": "hat/helmet/pointed/adult/slash.png"
+    }
+   },
+   "credits": [
+    "hat/helmet/pointed"
+   ],
+   "z": 135
+  }
+ },
+ "credits": {
+  "arms/bracers": {
+   "authors": [
+    "Matthew Krohn (makrohn)",
+    "Johannes Sjölund (wulax)",
+    "JaidynReiman"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-medieval-fantasy-character-sprites"
+   ],
+   "notes": "original by wulax, adjustments by Makrohn, climb/emote/jump/sit/run by JaidynReiman"
+  },
+  "beards/beard/medium": {
+   "authors": [
+    "ElizaWy"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0"
+   ],
+   "urls": [
+    "https://github.com/ElizaWy/LPC/tree/main/Characters/Hair",
+    "https://opengameart.org/content/lpc-expanded-sit-run-jump-more"
+   ],
+   "notes": ""
+  },
+  "beards/beard/trimmed": {
+   "authors": [
+    "ElizaWy"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0"
+   ],
+   "urls": [
+    "https://github.com/ElizaWy/LPC/tree/main/Characters/Hair",
+    "https://opengameart.org/content/lpc-expanded-sit-run-jump-more"
+   ],
+   "notes": ""
+  },
+  "beards/beard/winter": {
+   "authors": [
+    "bluecarrot16"
+   ],
+   "license": "CC0",
+   "licenses": [
+    "CC0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-santa"
+   ],
+   "notes": ""
+  },
+  "beards/mustache/horseshoe": {
+   "authors": [
+    "ElizaWy"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0"
+   ],
+   "urls": [
+    "https://github.com/ElizaWy/LPC/tree/main/Characters/Hair",
+    "https://opengameart.org/content/lpc-expanded-sit-run-jump-more"
+   ],
+   "notes": ""
+  },
+  "beards/mustache/walrus": {
+   "authors": [
+    "ElizaWy"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0"
+   ],
+   "urls": [
+    "https://github.com/ElizaWy/LPC/tree/main/Characters/Hair",
+    "https://opengameart.org/content/lpc-expanded-sit-run-jump-more"
+   ],
+   "notes": ""
+  },
+  "body/bodies/child": {
+   "authors": [
+    "bluecarrot16",
+    "Benjamin K. Smith (BenCreating)",
+    "ElizaWy",
+    "MuffinElZangano",
+    "Durrani",
+    "Nila122",
+    "kheftel",
+    "Stephen Challener (Redshrike)"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles",
+    "https://opengameart.org/content/lpc-child-standing-template",
+    "https://opengameart.org/content/lpc-children-walk-animation",
+    "https://opengameart.org/content/lpc-male-jumping-animation-by-durrani",
+    "https://opengameart.org/content/lpc-male-jumping-animation-by-durrani",
+    "https://opengameart.org/content/lpc-jump-expanded",
+    "https://opengameart.org/content/lpc-jump-expanded"
+   ],
+   "notes": ""
+  },
+  "body/bodies/female": {
+   "authors": [
+    "Benjamin K. Smith (BenCreating)",
+    "bluecarrot16",
+    "TheraHedwig",
+    "Evert",
+    "MuffinElZangano",
+    "Durrani",
+    "Pierre Vigier (pvigier)",
+    "ElizaWy",
+    "Matthew Krohn (makrohn)",
+    "Johannes Sjölund (wulax)",
+    "Stephen Challener (Redshrike)"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles",
+    "https://opengameart.org/content/lpc-medieval-fantasy-character-sprites",
+    "https://opengameart.org/content/lpc-ladies",
+    "https://opengameart.org/content/lpc-7-womens-shirts",
+    "https://opengameart.org/content/lpc-jump-expanded",
+    "https://opengameart.org/content/lpc-be-seated",
+    "https://opengameart.org/content/lpc-revised-character-basics",
+    "https://gitlab.com/vagabondgame/lpc-characters",
+    "https://opengameart.org/content/lpc-male-jumping-animation-by-durrani",
+    "https://opengameart.org/content/lpc-runcycle-and-diagonal-walkcycle"
+   ],
+   "notes": "see details at https://opengameart.org/content/lpc-character-bases"
+  },
+  "body/bodies/male": {
+   "authors": [
+    "bluecarrot16",
+    "JaidynReiman",
+    "Benjamin K. Smith (BenCreating)",
+    "Evert",
+    "Eliza Wyatt (ElizaWy)",
+    "TheraHedwig",
+    "MuffinElZangano",
+    "Durrani",
+    "Johannes Sjölund (wulax)",
+    "Stephen Challener (Redshrike)"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles",
+    "https://opengameart.org/content/lpc-medieval-fantasy-character-sprites",
+    "https://opengameart.org/content/lpc-male-jumping-animation-by-durrani",
+    "https://opengameart.org/content/lpc-runcycle-and-diagonal-walkcycle",
+    "https://opengameart.org/content/lpc-revised-character-basics",
+    "https://opengameart.org/content/lpc-be-seated",
+    "https://opengameart.org/content/lpc-runcycle-for-male-muscular-and-pregnant-character-bases-with-modular-heads",
+    "https://opengameart.org/content/lpc-jump-expanded",
+    "https://opengameart.org/content/lpc-character-bases"
+   ],
+   "notes": "see details at https://opengameart.org/content/lpc-character-bases; 'Thick' Male Revised Run/Climb by JaidynReiman (based on ElizaWy's LPC Revised)"
+  },
+  "cape/solid/bg": {
+   "authors": [
+    "Nila122",
+    "JaidynReiman"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-curly-hair-elven-ears-white-cape-with-blue-trim-and-more",
+    "https://opengameart.org/content/lpc-roman-armor"
+   ],
+   "notes": ""
+  },
+  "cape/solid/fg": {
+   "authors": [
+    "bluecarrot16",
+    "JaidynReiman"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-curly-hair-elven-ears-white-cape-with-blue-trim-and-more",
+    "https://opengameart.org/content/lpc-roman-armor",
+    "http://opengameart.org/content/lpc-clothing-updates"
+   ],
+   "notes": ""
+  },
+  "dress/bodice": {
+   "authors": [
+    "bluecarrot16",
+    "Matthew Krohn (makrohn)",
+    "Lanea Zimmerman (Sharm)"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles",
+    "https://opengameart.org/content/lpc-dress-in-combat-poses",
+    "http://opengameart.org/content/lpc-clothing-updates"
+   ],
+   "notes": "original princess.xcf by Sharm, extended to all poses by makrohn, edited to v3 bases and animation cleanup by bluecarrot16"
+  },
+  "dress/slit": {
+   "authors": [
+    "Nila122",
+    "ElizaWy",
+    "bluecarrot16"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 2.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-clothes-and-hair",
+    "http://opengameart.org/content/lpc-clothing-updates"
+   ],
+   "notes": "original \"TightDress\" by Nila122, by ElizaWy, extended to all animation frames and edited for v3 bases by bluecarrot16"
+  },
+  "feet/boots/basic": {
+   "authors": [
+    "JaidynReiman",
+    "bluecarrot16",
+    "Nila122"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 2.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-clothes-and-hair",
+    "https://opengameart.org/content/lpc-expanded-socks-shoes"
+   ],
+   "notes": "original by Nila122, edited for male and v3 bases by bluecarrot16, Jump/Sit/Emote/Run/Revised Combat by JaidynReiman"
+  },
+  "feet/boots/basic/thin": {
+   "authors": [
+    "JaidynReiman",
+    "bluecarrot16",
+    "Nila122"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 2.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-clothes-and-hair",
+    "https://opengameart.org/content/lpc-expanded-socks-shoes"
+   ],
+   "notes": "original by Nila122, edited for v3 bases by bluecarrot16, Jump/Sit/Emote/Run/Revised Combat by JaidynReiman"
+  },
+  "feet/boots/fold": {
+   "authors": [
+    "JaidynReiman"
+   ],
+   "license": "OGA-BY 3.0+",
+   "licenses": [
+    "OGA-BY 3.0+",
+    "CC-BY 3.0+",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-kimono-relm",
+    "https://opengameart.org/content/lpc-expanded-socks-shoes"
+   ],
+   "notes": ""
+  },
+  "feet/sandals": {
+   "authors": [
+    "Nila122",
+    "JaidynReiman",
+    "Matthew Krohn (makrohn)",
+    "Johannes Sjölund (wulax)"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 2.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-roman-armor",
+    "http://opengameart.org/content/lpc-clothing-updates",
+    "https://opengameart.org/content/lpc-expanded-socks-shoes"
+   ],
+   "notes": "edited for v3 bases by bluecarrot16, Jump/Sit/Emote/Run/Revised Combat by JaidynReiman"
+  },
+  "feet/shoes": {
+   "authors": [
+    "JaidynReiman",
+    "bluecarrot16",
+    "Johannes Sjölund (wulax)"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-medieval-fantasy-character-sprites",
+    "http://opengameart.org/content/lpc-clothing-updates",
+    "https://opengameart.org/content/lpc-expanded-socks-shoes"
+   ],
+   "notes": "original by wulax, edited for v3 base by bluecarrot16, Jump/Sit/Emote/Run/Revised Combat by JaidynReiman"
+  },
+  "feet/shoes/basic/thin": {
+   "authors": [
+    "JaidynReiman",
+    "Joe White",
+    "Johannes Sjölund (wulax)"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-medieval-fantasy-character-sprites",
+    "http://opengameart.org/content/lpc-clothing-updates",
+    "https://opengameart.org/content/lpc-expanded-socks-shoes"
+   ],
+   "notes": "original by wulax, edited for female base by Joe White, edited for v3 base by bluecarrot16, Jump/Sit/Emote/Run/Revised Combat by JaidynReiman"
+  },
+  "hair/bangs_bun": {
+   "authors": [
+    "ElizaWy",
+    "bluecarrot16"
+   ],
+   "license": "CC0",
+   "licenses": [
+    "CC0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-hair",
+    "https://github.com/ElizaWy/LPC/blob/main/Characters/Hair",
+    "https://opengameart.org/content/lpc-expanded-sit-run-jump-more"
+   ],
+   "notes": "Original by bluecarrot16, animated by ElizaWy."
+  },
+  "hair/bob": {
+   "authors": [
+    "ElizaWy",
+    "bluecarrot16"
+   ],
+   "license": "CC0",
+   "licenses": [
+    "CC0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-hair",
+    "https://github.com/ElizaWy/LPC/blob/main/Characters/Hair",
+    "https://opengameart.org/content/lpc-expanded-sit-run-jump-more"
+   ],
+   "notes": "Original by bluecarrot16. Edited and animated by ElizaWy."
+  },
+  "hair/braid": {
+   "authors": [
+    "Nila122",
+    "ElizaWy"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 3.0",
+    "GPL 2.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/3-hairs-for-lpc",
+    "https://opengameart.org/content/lpc-hair"
+   ],
+   "notes": ""
+  },
+  "hair/curly_short": {
+   "authors": [
+    "ElizaWy"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-hair",
+    "https://opengameart.org/content/lpc-expanded-sit-run-jump-more"
+   ],
+   "notes": ""
+  },
+  "hair/high_ponytail": {
+   "authors": [
+    "JaidynReiman",
+    "ElizaWy",
+    "bluecarrot16"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-hair",
+    "https://opengameart.org/content/lpc-expanded-hair"
+   ],
+   "notes": ""
+  },
+  "hair/long_straight": {
+   "authors": [
+    "JaidynReiman",
+    "thecilekli",
+    "bluecarrot16"
+   ],
+   "license": "CC0",
+   "licenses": [
+    "CC0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-long-straight-hair-with-12-colors",
+    "https://opengameart.org/content/lpc-hair",
+    "https://opengameart.org/content/lpc-expanded-hair"
+   ],
+   "notes": ""
+  },
+  "hair/plain": {
+   "authors": [
+    "JaidynReiman",
+    "Manuel Riecke (MrBeast)",
+    "Joe White"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles",
+    "https://opengameart.org/content/ponytail-and-plain-hairstyles",
+    "https://opengameart.org/content/lpc-expanded-hair"
+   ],
+   "notes": ""
+  },
+  "hair/relm_short": {
+   "authors": [
+    "JaidynReiman"
+   ],
+   "license": "OGA-BY 3.0+",
+   "licenses": [
+    "OGA-BY 3.0+",
+    "CC-BY 3.0+",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-relm-hair-xlong-ponytail"
+   ],
+   "notes": ""
+  },
+  "hair/spiked": {
+   "authors": [
+    "kcilds/Rocetti/Eredah"
+   ],
+   "license": "CC-BY 4.0",
+   "licenses": [
+    "CC-BY 4.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/eredah-rpg-character-base-48x64-ongoing",
+    "https://opengameart.org/content/lpc-hair"
+   ],
+   "notes": ""
+  },
+  "hair/wavy/child": {
+   "authors": [
+    "Nila122"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 2.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/3-hairs-for-lpc"
+   ],
+   "notes": ""
+  },
+  "hat/cloth/bandana": {
+   "authors": [
+    "Matthew Krohn (makrohn)",
+    "JaidynReiman",
+    "Marcel van de Steeg (MadMarcel)",
+    "JaidynReiman"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-female-orcogregoblintroll-base-walkcycle",
+    "https://github.com/makrohn/Universal-LPC-spritesheet/commit/f50007cb47c235d8896cafae7a613f0b6a9a09a8?short_path=02b86d4#diff-02b86d45789a3e3e8e79519c7d17d15c9e6ecc9b4ddecb1bcd8dfbbaef430b75",
+    "https://opengameart.org/content/lpc-expanded-hats-facial-helmets"
+   ],
+   "notes": ""
+  },
+  "hat/headband/tied": {
+   "authors": [
+    "Nila122"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-lizard-headgear",
+    "https://opengameart.org/content/lpc-expanded-hats-facial-helmets"
+   ],
+   "notes": ""
+  },
+  "hat/helmet/legion": {
+   "authors": [
+    "bluecarrot16",
+    "Nila122",
+    "JaidynReiman",
+    "Matthew Krohn (makrohn)",
+    "Johannes Sjölund (wulax)"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 2.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-roman-armor",
+    "https://opengameart.org/content/lpc-expanded-hats-facial-helmets"
+   ],
+   "notes": ""
+  },
+  "hat/helmet/pointed": {
+   "authors": [
+    "bluecarrot16",
+    "JaidynReiman"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "CC-BY 3.0",
+    "CC-BY 4.0",
+    "OGA-BY 3.0",
+    "GPL 2.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-helmets",
+    "https://opengameart.org/content/lpc-expanded-hats-facial-helmets"
+   ],
+   "notes": "original version by bluecarrot16, color reduction by JaidynReiman"
+  },
+  "hat/helmet/spangenhelm_viking": {
+   "authors": [
+    "bluecarrot16"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "CC-BY 3.0",
+    "CC-BY 4.0",
+    "OGA-BY 3.0",
+    "GPL 2.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-helmets",
+    "https://opengameart.org/content/lpc-expanded-hats-facial-helmets"
+   ],
+   "notes": ""
+  },
+  "head/ears/long": {
+   "authors": [
+    "JaidynReiman",
+    "bluecarrot16",
+    "Nila122"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "GPL 3.0",
+    "CC-BY-SA 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-long-ears",
+    "http://opengameart.org/content/lpc-clothing-updates"
+   ],
+   "notes": "adapted to v3 base by bluecarrot16; expanded to other animations and child by JaidynReiman"
+  },
+  "head/ears/medium": {
+   "authors": [
+    "JaidynReiman"
+   ],
+   "license": "OGA-BY 3.0+",
+   "licenses": [
+    "OGA-BY 3.0+",
+    "CC-BY 3.0+",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-new-elven-ear-variants"
+   ],
+   "notes": ""
+  },
+  "head/heads/human/child": {
+   "authors": [
+    "Stephen Challener (Redshrike)",
+    "kheftel",
+    "bluecarrot16"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/",
+    "https://opengameart.org/content/lpc-child-standing-template",
+    "https://opengameart.org/content/lpc-character-bases"
+   ],
+   "notes": ""
+  },
+  "head/heads/human/female": {
+   "authors": [
+    "bluecarrot16",
+    "Benjamin K. Smith (BenCreating)",
+    "Stephen Challener (Redshrike)"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/",
+    "https://opengameart.org/content/lpc-character-bases"
+   ],
+   "notes": "original head by Redshrike, tweaks by BenCreating, modular version by bluecarrot16"
+  },
+  "head/heads/human/male": {
+   "authors": [
+    "bluecarrot16",
+    "Benjamin K. Smith (BenCreating)",
+    "Stephen Challener (Redshrike)"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles",
+    "https://opengameart.org/content/lpc-character-bases"
+   ],
+   "notes": "original head by Redshrike, tweaks by BenCreating, modular version by bluecarrot16"
+  },
+  "legs/pantaloons": {
+   "authors": [
+    "Nila122",
+    "JaidynReiman",
+    "Johannes Sjölund (wulax)",
+    "Stephen Challener (Redshrike)"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "GPL 2.0",
+    "GPL 3.0",
+    "CC-BY-SA 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-pirates",
+    "https://opengameart.org/content/more-lpc-clothes-and-hair",
+    "https://opengameart.org/content/lpc-expanded-pants"
+   ],
+   "notes": "Original bases by Redshrike, thrust/shoot bases by Wulax, Original Pantaloons by Nila122, climb/jump/run/sit/emotes/revised combat by JaidynReiman"
+  },
+  "legs/pantaloons/thin": {
+   "authors": [
+    "Nila122",
+    "JaidynReiman",
+    "Johannes Sjölund (wulax)",
+    "Stephen Challener (Redshrike)"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 2.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-pirates",
+    "https://opengameart.org/content/more-lpc-clothes-and-hair",
+    "https://opengameart.org/content/lpc-expanded-pants"
+   ],
+   "notes": "Original bases by Redshrike, thrust/shoot bases by Wulax, Original Pantaloons by Nila122, Female/Teen version by JaidynReiman"
+  },
+  "legs/pants/child": {
+   "authors": [
+    "Nila122"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-clothes-for-children"
+   ],
+   "notes": ""
+  },
+  "legs/pants/male": {
+   "authors": [
+    "bluecarrot16",
+    "JaidynReiman",
+    "ElizaWy",
+    "Matthew Krohn (makrohn)",
+    "Johannes Sjölund (wulax)",
+    "Stephen Challener (Redshrike)"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "GPL 3.0",
+    "CC-BY-SA 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles",
+    "https://opengameart.org/content/lpc-medieval-fantasy-character-sprites",
+    "https://opengameart.org/content/lpc-expanded-pants"
+   ],
+   "notes": "original male pants by wulax, recolors and edits to v3 base by bluecarrot16, climb/jump/run/sit/emotes/revised combat by JaidynReiman based on ElizaWy's LPC Revised"
+  },
+  "legs/pants/thin": {
+   "authors": [
+    "bluecarrot16",
+    "JaidynReiman",
+    "ElizaWy",
+    "Joe White",
+    "Matthew Krohn (makrohn)",
+    "Johannes Sjölund (wulax)",
+    "Stephen Challener (Redshrike)"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "GPL 3.0",
+    "CC-BY-SA 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles",
+    "https://opengameart.org/content/lpc-medieval-fantasy-character-sprites",
+    "http://opengameart.org/content/lpc-clothing-updates",
+    "https://opengameart.org/content/lpc-expanded-pants"
+   ],
+   "notes": "original male pants by wulax, edited for female by Joe White, recolors and edits to v3 base by bluecarrot16, teen legs by ElizaWy derived from base, climb/jump/run/sit/emotes/revised combat by JaidynReiman based on ElizaWy's LPC Revised"
+  },
+  "legs/shorts/shorts": {
+   "authors": [
+    "ElizaWy",
+    "JaidynReiman",
+    "Johannes Sjölund (wulax)",
+    "Stephen Challener (Redshrike)"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0"
+   ],
+   "urls": [
+    "https://github.com/ElizaWy/LPC/tree/main/Characters/Clothing",
+    "https://opengameart.org/content/lpc-expanded-sit-run-jump-more",
+    "https://opengameart.org/content/lpc-expanded-pants"
+   ],
+   "notes": "Original bases by Redshrike, thrust/shoot bases by Wulax, original shorts by ElizaWy, climb/jump/run/sit/emotes/revised combat by JaidynReiman"
+  },
+  "legs/shorts/shorts/male": {
+   "authors": [
+    "JaidynReiman",
+    "ElizaWy",
+    "Bluecarrot16",
+    "Johannes Sjölund (wulax)",
+    "Stephen Challener (Redshrike)"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://github.com/ElizaWy/LPC/tree/main/Characters/Clothing",
+    "https://opengameart.org/content/lpc-expanded-pants"
+   ],
+   "notes": "Original bases by Redshrike, thrust/shoot bases by Wulax, original overalls and shorts by ElizaWy, base animations adapted from v3 overalls by bluecarrot16, shorts by JaidynReiman"
+  },
+  "legs/skirts/child": {
+   "authors": [
+    "Nila122"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-clothes-for-children"
+   ],
+   "notes": ""
+  },
+  "legs/skirts/legion": {
+   "authors": [
+    "bluecarrot16",
+    "Nila122",
+    "JaidynReiman"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 2.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-roman-armor",
+    "http://opengameart.org/content/lpc-clothing-updates",
+    "https://opengameart.org/content/lpc-expanded-armour"
+   ],
+   "notes": "original by Nila122 to legion, adapted to v3 bases by bluecarrot16, climb/jump/sit/run by JaidynReiman"
+  },
+  "legs/skirts/plain": {
+   "authors": [
+    "bluecarrot16",
+    "Pierre Vigier (pvigier)",
+    "Johannes Sjölund (wulax)",
+    "Ahmad3366",
+    "JaidynReiman"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-medieval-fantasy-character-sprites"
+   ],
+   "notes": "original by wulax, edited for female base by pvigier, edited for v3 base by bluecarrot16, idle & sit by Ahmad3366, color reduced & female sit/emote by JaidynReiman"
+  },
+  "legs/skirts/straight": {
+   "authors": [
+    "bluecarrot16",
+    "ElizaWy"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "http://opengameart.org/content/lpc-clothing-updates"
+   ],
+   "notes": "original skirt by ElizaWy, extended to all animation frames and edited for v3 bases by bluecarrot16"
+  },
+  "neck/necklace/beaded_large": {
+   "authors": [
+    "bluecarrot16"
+   ],
+   "license": "CC0",
+   "licenses": [
+    "CC0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-jewelry"
+   ],
+   "notes": ""
+  },
+  "shoulders/legion": {
+   "authors": [
+    "Nila122"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 2.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-roman-armor"
+   ],
+   "notes": ""
+  },
+  "torso/armour/leather": {
+   "authors": [
+    "Johannes Sjölund (wulax)",
+    "bluecarrot16",
+    "JaidynReiman"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-medieval-fantasy-character-sprites",
+    "https://opengameart.org/content/lpc-clothing-updates",
+    "https://opengameart.org/content/lpc-expanded-armor"
+   ],
+   "notes": "adapted to v3 bases by bluecarrot16, reduced colors and climb/emote/jump by JaidynReiman"
+  },
+  "torso/armour/leather/female": {
+   "authors": [
+    "Michael Whitlock (bigbeargames)",
+    "Matthew Krohn (makrohn)",
+    "Johannes Sjölund (wulax)",
+    "bluecarrot16",
+    "JaidynReiman"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-medieval-fantasy-character-sprites",
+    "https://opengameart.org/content/lpc-combat-armor-for-women",
+    "https://opengameart.org/content/lpc-clothing-updates",
+    "https://opengameart.org/content/lpc-expanded-armor"
+   ],
+   "notes": "recolor of torso/armour/leather/female/brown.png, adapted to v3 bases by bluecarrot16, reduced colors and climb/emote/jump by JaidynReiman"
+  },
+  "torso/armour/legion": {
+   "authors": [
+    "Napsio (Vitruvian Studio)",
+    "JaidynReiman",
+    "bluecarrot16",
+    "Nila122"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 2.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-roman-armor"
+   ],
+   "notes": "adapted to v3 bases by bluecarrot16, jump/run/sit/combat and teen by JaidynReiman, color reduction to 6 colors inspired by Napsio (Vitruvian Studio)"
+  },
+  "torso/chainmail": {
+   "authors": [
+    "Johannes Sjölund (wulax)",
+    "Napsio (Vitruvian Studio)",
+    "JaidynReiman"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-medieval-fantasy-character-sprites"
+   ],
+   "notes": "minor edits by bluecarrot16, reduced colors by Napsio, adjusted Male colors and Idle/Sit/Emote/Climb/Run by JaidynReiman"
+  },
+  "torso/clothes/blouse_longsleeve": {
+   "authors": [
+    "bluecarrot16",
+    "ElizaWy",
+    "Lanea Zimmerman (Sharm)"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles",
+    "https://opengameart.org/content/lpc-7-womens-shirts"
+   ],
+   "notes": "original princess.xcf by Sharm, edited to blouse by ElizaWy; blouse + longsleeve adapted to v3 bases by bluecarrot16"
+  },
+  "torso/clothes/longsleeve/longsleeve/female": {
+   "authors": [
+    "bluecarrot16",
+    "ElizaWy",
+    "JaidynReiman",
+    "Stephen Challener (Redshrike)"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles",
+    "https://opengameart.org/content/lpc-7-womens-shirts",
+    "http://opengameart.org/content/lpc-clothing-updates",
+    "https://opengameart.org/content/lpc-revised-character-basics",
+    "https://github.com/ElizaWy/LPC/tree/main/Characters/Clothing",
+    "https://opengameart.org/content/lpc-expanded-sit-run-jump-more",
+    "https://opengameart.org/content/lpc-expanded-simple-shirts"
+   ],
+   "notes": "original by ElizaWy, edited to v3 bases by bluecarrot16; cleanup and climb/jump/run/sit/emote/revised combat adapted from LPC Revised by JaidynReiman"
+  },
+  "torso/clothes/longsleeve/longsleeve/male": {
+   "authors": [
+    "JaidynReiman",
+    "Johannes Sjölund (wulax)"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-medieval-fantasy-character-sprites",
+    "http://opengameart.org/content/lpc-clothing-updates",
+    "https://opengameart.org/content/lpc-revised-character-basics",
+    "https://github.com/ElizaWy/LPC/tree/main/Characters/Clothing",
+    "https://opengameart.org/content/lpc-expanded-sit-run-jump-more",
+    "https://opengameart.org/content/lpc-expanded-simple-shirts"
+   ],
+   "notes": "original by wulax; tweaks and further recolors by bluecarrot16; cleanup and climb/jump/run/sit/emote/revised combat adapted from LPC Revised by JaidynReiman"
+  },
+  "torso/clothes/shirt/child": {
+   "authors": [
+    "Nila122"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-clothes-for-children"
+   ],
+   "notes": ""
+  },
+  "torso/clothes/shortsleeve/shortsleeve/female": {
+   "authors": [
+    "bluecarrot16",
+    "ElizaWy",
+    "JaidynReiman",
+    "Stephen Challener (Redshrike)"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles",
+    "https://opengameart.org/content/lpc-7-womens-shirts",
+    "http://opengameart.org/content/lpc-revised-character-basics",
+    "http://opengameart.org/content/lpc-clothing-updates",
+    "https://github.com/ElizaWy/LPC/tree/main/Characters/Clothing",
+    "https://opengameart.org/content/lpc-expanded-sit-run-jump-more",
+    "https://opengameart.org/content/lpc-expanded-simple-shirts"
+   ],
+   "notes": "original by ElizaWy walkcycle only; extended to all animations by adapting from longsleeve, edited to v3 bases by bluecarrot16; cleanup and climb/jump/run/sit/emote/revised combat adapted from LPC Revised by JaidynReiman"
+  },
+  "torso/clothes/shortsleeve/shortsleeve/male": {
+   "authors": [
+    "bluecarrot16",
+    "ElizaWy",
+    "JaidynReiman",
+    "Stephen Challener (Redshrike)"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles",
+    "http://opengameart.org/content/lpc-revised-character-basics",
+    "http://opengameart.org/content/lpc-clothing-updates",
+    "https://github.com/ElizaWy/LPC/tree/main/Characters/Clothing",
+    "https://opengameart.org/content/lpc-expanded-sit-run-jump-more",
+    "https://opengameart.org/content/lpc-expanded-simple-shirts"
+   ],
+   "notes": "original by ElizaWy walkcycle only; extended to all animations by adapting from longsleeve, edited to v3 bases by bluecarrot16; cleanup and climb/jump/run/sit/emote/revised combat adapted from LPC Revised by JaidynReiman"
+  },
+  "torso/clothes/sleeveless/sleeveless2": {
+   "authors": [
+    "ElizaWy",
+    "JaidynReiman",
+    "Stephen Challener (Redshrike)",
+    "Johannes Sjölund (wulax)"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0"
+   ],
+   "urls": [
+    "http://opengameart.org/content/lpc-revised-character-basics",
+    "https://github.com/ElizaWy/LPC/tree/main/Characters/Clothing",
+    "https://opengameart.org/content/lpc-expanded-sit-run-jump-more",
+    "https://opengameart.org/content/lpc-expanded-simple-shirts"
+   ],
+   "notes": "original by ElizaWy; sleeveless adapted from original by JaidynReiman"
+  },
+  "torso/clothes/tunic": {
+   "authors": [
+    "bluecarrot16",
+    "JaidynReiman",
+    "Matthew Krohn (makrohn)",
+    "Marcel van de Steeg (MadMarcel)",
+    "Stephen Challener (Redshrike)",
+    "Johannes Sjölund (wulax)"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-female-orcogregoblintroll-base-walkcycle",
+    "https://opengameart.org/content/lpc-curly-hair-elven-ears-white-cape-with-blue-trim-and-more",
+    "http://opengameart.org/content/lpc-clothing-updates"
+   ],
+   "notes": "\"pirate shirt\" by MadMarcel, edited to all poses by makrohn, edited from tube-top/tanktop to sleeveless then to tunic by JaidynReiman, edits for v3 bases and further cleanup by bluecarrot16"
+  },
+  "torso/jacket/tabard": {
+   "authors": [
+    "bluecarrot16",
+    "Johannes Sjölund (wulax)"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-medieval-fantasy-character-sprites",
+    "http://opengameart.org/content/lpc-clothing-updates"
+   ],
+   "notes": "original by wulax, edited to v3 base by bluecarrot16"
+  },
+  "torso/jacket/tabard/female": {
+   "authors": [
+    "JaidynReiman",
+    "Matthew Krohn (makrohn)",
+    "Johannes Sjölund (wulax)"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-medieval-fantasy-character-sprites",
+    "https://opengameart.org/content/lpc-combat-armor-for-women",
+    "http://opengameart.org/content/lpc-clothing-updates"
+   ],
+   "notes": "original by wulax, edited to female base by makrohn and JaidynReiman, edited to v3 base by bluecarrot16"
+  },
+  "torso/waist/belt_leather": {
+   "authors": [
+    "bluecarrot16",
+    "Johannes Sjölund (wulax)",
+    "Matthew Krohn (makrohn)"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "CC-BY-SA 3.0",
+    "GPL 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-combat-armor-for-women",
+    "https://opengameart.org/content/lpc-pirates"
+   ],
+   "notes": ""
+  },
+  "torso/waist/sash": {
+   "authors": [
+    "bluecarrot16",
+    "Nila122"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0",
+    "GPL 2.0",
+    "GPL 3.0",
+    "CC-BY-SA 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/more-lpc-clothes-and-hair",
+    "https://opengameart.org/content/lpc-pirates"
+   ],
+   "notes": ""
+  }
+ }
+}

@@ -72,6 +72,7 @@ struct PawnPose {
     int swing = 0;        // 0 | 1: at work the tool up / down
     int dip = 0;          // 0 | 1: idle breath, the head a pixel down
     bool blink = false;   // eyes shut
+    int work = 0;         // LR-175: 1 at work (with swing): LPC figures play their blow
     std::string key() const;
 };
 

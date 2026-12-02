@@ -860,6 +860,25 @@ def check_figures(L):
 
 CHECKS["figures"] = check_figures  # LR-165
 
+
+def check_lpc(L):
+    """LR-175: LPC-люди (sprites_2d/lpc2d.json): слои нарядов, причёсок и бород есть и подходят телу, наряды культур
+    из figures2d.json покрыты, у каждого слоя титры и лицензия без share-alike (CC0 / OGA-BY / CC-BY).
+    Сами PNG не в git: их наличие проверяет python tools/game_2d/lpc_sheet.py --check."""
+    r = Report("lpc")
+    if not (L["root"] / "sprites_2d" / "lpc2d.json").exists():
+        r.warn("нет sprites_2d/lpc2d.json, пропуск"); return r
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("lpc_sheet", Path(__file__).resolve().parent / "game_2d" / "lpc_sheet.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    for m in mod.check(): r.err(m)
+    r.info = f"слоёв {len(mod.LPC.get('layers', {}))}, нарядов {len(mod.LPC.get('outfits', {}))}, титров {len(mod.LPC.get('credits', {}))}"
+    return r
+
+
+CHECKS["lpc"] = check_lpc  # LR-175
+
 # ---------------------------------------------------------------- LR-171: rites and prayers, §1.1 adults only
 def check_rites(L):
     """LR-171: обряды (culture/rites/*.json) и молитвы (culture/prayers.json): у каждого обряда шаги и когда;
