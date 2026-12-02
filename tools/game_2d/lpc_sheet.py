@@ -335,7 +335,7 @@ def specs():
                 for fem in (False, True):
                     out.append(dict(people=people, culture=cul, slot=slot, outfit=cu[slot], fem=fem, child=False, v=len(out) % 7))
                     if len(out) % 4 == 0 and tools: out[-1]['tool'] = tools[len(out) // 4 % len(tools)]   # LR-176: some hold a tool
-                    if len(out) % 3 == 0: out[-1]['hide'] = True   # some with nudity hidden
+                    if len(out) % 6 == 1: out[-1]['hide'] = True   # some with nudity hidden
             for fem in (False, True):
                 out.append(dict(people=people, culture=cul, slot='child', outfit=cu.get('daily', ''), fem=fem, child=True, v=len(out) % 7))
     return out
