@@ -467,7 +467,7 @@ def main():
             "roof_shingle": {"ridge": "#a28456", "valley": "#241810", "fascia": "#3e2c1c", "finial": "cross"},
             "roof_thatch": {"ridge": "#e6d68a", "valley": "#4a3a18", "fascia": "#6e5a24", "finial": "cross"},
         },
-        "details": {"ridge_px": 3, "hip_px": 2, "cap_outline_px": 1, "edge_px": 1, "fascia_m": 0.24, "verge_board": 1.7, "slope_grade": 0.22, "finial_m": 0.28, "tint": 0.07,
+        "details": {"ridge_px": 3, "hip_px": 2, "cap_outline_px": 1, "edge_px": 1, "fascia_m": 0.24, "verge_board": 1.7, "slope_grade": 0.22, "back_shade": 0.58, "normal_light": 1.1, "finial_m": 0.28, "tint": 0.07,
                     "eave_shade_m": 0.4, "eave_shade": 0.28, "foot_shade_m": 0.3, "foot_shade": 0.2,
                     "chimney": {"share": 0.9, "w_m": 0.75, "rise_m": 1.3, "off_ridge_m": 0.9, "smoke": True, "smoke_puffs": 5, "smoke_rise_m": 2.6, "smoke_colour": "#e8e4dc"}},
         "side_light": {"south": 1.0, "east": 0.8, "north": 0.62, "west": 0.9},
