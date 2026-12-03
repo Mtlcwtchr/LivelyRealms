@@ -33,7 +33,7 @@ STYLES = {
 }
 
 RULES = {
-    "_doc": "LR-156: стили обрывов 2D (src/client2d/relief2d.cpp). styles — порядок стилей (0 — по умолчанию); by_biome — стиль по биому верхней клетки; high — с какого яруса верх снежный (ярус = floor(высота / level_m из content/world/relief.json)); ramp_on_roads — где дорога идёт на уступ, вместо обрыва ступени. gentle_style — пологий уступ (мягкая бровка вместо скалы), где земля вокруг на slope_span_m в обе стороны поднимается меньше cliff_slope метра на метр. shade_low — затемнение земли на ярусе 0, shade_per_level — на сколько меньше на каждый ярус выше (до 0): низины темнее. Тайлы cf_<стиль>_<кусок>[_<вариант>], генератор tools/content_gen/gen_cliffs_2d.py.",
+    "_doc": "LR-156: стили обрывов 2D (src/client2d/relief2d.cpp). styles — порядок стилей (0 — по умолчанию); by_biome — стиль по биому верхней клетки; high — с какого яруса верх снежный (ярус = floor(высота / level_m из content/world/relief.json)); ramp_on_roads — где дорога идёт на уступ, вместо обрыва ступени. gentle_style — пологий уступ (мягкая бровка вместо скалы), где земля вокруг на slope_span_m в обе стороны поднимается меньше cliff_slope метра на метр. shade_low — затемнение земли на ярусе 0, shade_per_level — на сколько меньше на каждый ярус выше (до 0): низины темнее. Тайлы cf_<стиль>_<кусок>[_<вариант>], генератор tools/content_gen/gen_cliffs_2d.py. LR-178: земля крутых склонов и вершин — steep_ground на клетках, где склон круче steep_slope метра на метр (только поверх земли из steep_over), snow_ground выше snow_from_m метров (поверх той же земли и скал).",
     "styles": list(STYLES.keys()) + ["bank"],
     "by_biome": {"meadow": "stone", "steppe": "stone", "mountains": "stone", "mountain": "stone", "hills": "stone",
                  "forest": "mossy", "marsh": "earth", "desert": "sandstone"},
@@ -45,6 +45,11 @@ RULES = {
     "shade_low": 0.22,
     "shade_per_level": 0.03,
     "variants": 2,
+    "steep_ground": "rock",
+    "steep_slope": 0.5,
+    "steep_over": ["grass", "meadow", "forest", "marsh", "sand", "dirt"],
+    "snow_ground": "snow",
+    "snow_from_m": 290.0,
     "glyph": {"n": "▀", "s": "▄", "e": "▐", "w": "▌", "colour": "x"},
 }
 

@@ -11,18 +11,19 @@
  "tiles": {
   "grass": ["tl_grass", "tl_grass2"],
   "meadow": ["tl_grass", "tl_grass", "tl_grass2"],
-  "forest": ["tl_forest", "tl_grass2"],
+  "forest": ["tl_forest"],
   "marsh": ["tl_marsh", "tl_marsh", "tl_grass2"],
   "water": ["tl_water"],
   "sand": ["tl_sand"],
   "dirt": ["tl_dirt"],
   "road": ["tl_road"],
   "field": ["tl_field"],
-  "floor": ["tl_floor"]
+  "floor": ["tl_floor"], "rock": ["tl_rock", "tl_rock2"], "snow": ["tl_snow"]
  },
+ "blend": {"_doc": "LR-178: пиксельные переходы земли: где встречаются две земли, та, что дальше в order, заходит в клетку соседа рваной пиксельной кромкой глубиной depth_px [от, до] пикселей тайла (16 = 1 м) с тёмным ободком (rim — множитель яркости ободка); variants — сколько разных рваных кромок. Куски режутся из тайла той же земли (window2d.cpp blendPiece).", "order": ["water", "sand", "dirt", "road", "floor", "field", "marsh", "meadow", "grass", "forest", "rock", "snow"], "depth_px": [2, 5], "rim": 0.62, "variants": 4},
  "glyph_ground": {
   "grass": [".", "l"], "meadow": [",", "l"], "forest": ["\"", "G"], "marsh": ["~", "G"], "water": ["≈", "U"],
-  "sand": [".", "t"], "dirt": [".", "e"], "road": ["·", "m"], "field": ["=", "y"], "floor": ["+", "n"]
+  "sand": [".", "t"], "dirt": [".", "e"], "road": ["·", "m"], "field": ["=", "y"], "floor": ["+", "n"], "rock": ["^", "W"], "snow": ["*", "w"]
  },
  "objects": {
   "tree": {"sprite": "ob_tree", "glyph": "♣", "colour": "G"},

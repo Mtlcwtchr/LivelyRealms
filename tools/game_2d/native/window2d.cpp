@@ -49,6 +49,7 @@
 #include "native/figure2d.hpp"
 #include "native/lpc2d.hpp"
 #include "native/pixels2d.hpp"
+#include "native/view3d.hpp"
 #include "sim/data_fs.hpp"
 
 namespace game2d {
@@ -199,8 +200,15 @@ struct Chunk {
     Json j;
     std::string body;
     SDL_Texture* tex = nullptr;
-    bool painted = false, glyph = false;
+    bool painted = false, glyph = false, as3d = false;
     double at = 0;
+};
+
+// LR-178: a chunk's corner heights (metres), (w+1) x (h+1) from (x0, y0)
+struct HeightPatch {
+    int x0 = 0, y0 = 0, w = 0, h = 0;
+    std::vector<float> v;
+    float at(int x, int y) const { return v[std::size_t(y) * std::size_t(w + 1) + std::size_t(x)]; }
 };
 
 struct Vis {
@@ -252,6 +260,11 @@ struct Window::Impl : Ctx {
     // --- the game as the routes tell it ---------------------------------------
     Json ST, MAP, RES, LOOK;
     Json CLIFFS = Json::object();   // LR-156: cliffs2d.json (rules + tiles)
+    View3d v3;                      // LR-178: the 3D view (view3d.json)
+    std::unordered_map<long long, HeightPatch> heights;   // LR-178: by chunk (cx * 65536 + cy)
+    double hLo = 0, hHi = 0;        // the heights round the camera (for the view ray)
+    bool camHSet = false;
+    bool camPinned = false;         // a shot's camera (LR_2D_CAM): nothing moves it
     Json BEASTS = Json::object();   // LR-170: beasts2d.json (the bestiary's 48x64-style beasts)
     std::map<std::string, std::string> UI;
     SpriteSet sprites;
@@ -468,13 +481,76 @@ struct Window::Impl : Ctx {
     double dpr() const { return std::max(1.0, std::round(double(U))); }
     double scale() const { return zoom * dpr(); }
     double tilePx() const override { return T * scale(); }
+    // LR-178: the 3D view is on (never in the glyph mode, never on a flat world)
+    bool use3d() const { return v3.enabled && !glyphs && !heights.empty(); }
+    // the relief's height at a world point from the chunks' corner heights (bilinear);
+    // a point no chunk has yet takes the camera's height
+    double groundH(double wx, double wy) const {
+        const int cx = int(std::floor(wx / CH)), cy = int(std::floor(wy / CH));
+        const auto it = heights.find((long long)cx * 65536 + cy);
+        if (it == heights.end()) return v3.camH;
+        const HeightPatch& hp = it->second;
+        const double fx = std::clamp(wx - hp.x0, 0.0, double(hp.w) - 1e-6), fy = std::clamp(wy - hp.y0, 0.0, double(hp.h) - 1e-6);
+        const int x = int(fx), y = int(fy);
+        const double tx = fx - x, ty = fy - y;
+        const double a = hp.at(x, y) + (hp.at(x + 1, y) - hp.at(x, y)) * tx, b = hp.at(x, y + 1) + (hp.at(x + 1, y + 1) - hp.at(x, y + 1)) * tx;
+        return a + (b - a) * ty;
+    }
     void toScreen(double wx, double wy, float& sx, float& sy) const override {
+        if (use3d()) {
+            v3.project(wx, wy, groundH(wx, wy), sx, sy);
+            sx = std::round(sx), sy = std::round(sy);
+            return;
+        }
         sx = float(std::round((wx - camX) * tilePx() + mapW() / 2));
         sy = float(std::round((wy - camY) * tilePx() + mapH() / 2));
     }
     void toWorld(double sx, double sy, double& wx, double& wy) const override {
+        if (use3d()) {
+            v3.unproject(sx, sy, hLo, hHi, [this](double x, double y) { return groundH(x, y); }, wx, wy);
+            return;
+        }
         wx = (sx - mapW() / 2) / tilePx() + camX;
         wy = (sy - mapH() / 2) / tilePx() + camY;
+    }
+    // the world box the map area shows (with a margin): the screen corners at the lowest and
+    // the highest ground round the camera
+    void viewBox(double margin, double& x0, double& y0, double& x1, double& y1) const {
+        if (!use3d()) {
+            toWorld(-margin * tilePx(), -margin * tilePx(), x0, y0);
+            toWorld(mapW() + margin * tilePx(), mapH() + margin * tilePx(), x1, y1);
+            return;
+        }
+        x0 = y0 = 1e18, x1 = y1 = -1e18;
+        const double m = margin * tilePx();
+        for (const double h : {hLo - 2, hHi + 2})
+            for (const auto& [sx, sy] : {std::pair<double, double>{-m, -m}, {mapW() + m, -m}, {-m, mapH() + m}, {mapW() + m, mapH() + m}}) {
+                double wx, wy;
+                v3.unprojectAt(sx, sy, h, wx, wy);
+                x0 = std::min(x0, wx), y0 = std::min(y0, wy), x1 = std::max(x1, wx), y1 = std::max(y1, wy);
+            }
+    }
+    // once a frame before drawing the map: the camera's ground and the heights round it
+    void frame3d(double dt) {
+        if (v3.step(dt)) { /* turning */ }
+        if (heights.empty()) return;
+        const double want = [&] {
+            const auto it = heights.find((long long)int(std::floor(camX / CH)) * 65536 + int(std::floor(camY / CH)));
+            return it == heights.end() ? v3.camH : groundH(camX, camY);
+        }();
+        v3.camH = camHSet ? v3.camH + (want - v3.camH) * std::min(1.0, dt * 5) : want;
+        camHSet = true;
+        v3.setFrame(camX, camY, v3.camH, tilePx(), mapW() / 2, mapH() / 2);
+        double lo = 1e9, hi = -1e9;
+        const int ccx = int(std::floor(camX / CH)), ccy = int(std::floor(camY / CH));
+        for (int dy = -2; dy <= 2; ++dy)
+            for (int dx = -2; dx <= 2; ++dx) {
+                const auto it = heights.find((long long)(ccx + dx) * 65536 + (ccy + dy));
+                if (it == heights.end()) continue;
+                for (const float h : it->second.v) lo = std::min(lo, double(h)), hi = std::max(hi, double(h));
+            }
+        if (lo > hi) lo = hi = v3.camH;
+        hLo = lo, hHi = hi;
     }
     const Json* person(long long id) const override {
         const auto it = byId.find(id);
@@ -1079,6 +1155,7 @@ struct Window::Impl : Ctx {
         sprites.merge(parseOr(readText(dir / "transport2d.json"), Json::object()));   // LR-159: mounts and vehicles
         trSize.clear();
         CLIFFS = parseOr(readText(dir / "cliffs2d.json"), Json::object());   // LR-156: cliffs of the relief
+        loadView3d(parseOr(readText(dir / "view3d.json"), Json::object()));   // LR-178: the 3D view
         sprites.merge(CLIFFS);
         HUD = parseOr(readText(dir / "hud2d.json"), Json::object());   // LR-137: the pixel HUD
         FIGHT = parseOr(readText(dir / "combat2d.json"), Json::object());   // LR-152: the combat state
@@ -1123,6 +1200,22 @@ struct Window::Impl : Ctx {
         std::cout << "window: data reloaded" << std::endl;
     }
 
+    // LR-178: view3d.json (keeps the camera's turn)
+    void loadView3d(const Json& j) {
+        View3d d;
+        v3.enabled = j.value("enabled", d.enabled);
+        v3.pitchDeg = j.value("pitch_deg", d.pitchDeg);
+        v3.vk = j.value("vertical_scale", d.vk);
+        v3.stepDeg = j.value("turn_step_deg", d.stepDeg);
+        v3.turnDegS = j.value("turn_speed_deg_s", d.turnDegS);
+        v3.ambient = j.value("ambient", d.ambient);
+        v3.diffuse = j.value("diffuse", d.diffuse);
+        v3.shadeMin = j.value("shade_min", d.shadeMin);
+        v3.flatBright = j.value("flat_brightness", d.flatBright);
+        if (j.contains("light") && j["light"].is_array() && j["light"].size() == 3)
+            for (int k = 0; k < 3; ++k) v3.light[k] = j["light"][std::size_t(k)].get<double>();
+    }
+
     // --- ground chunks --------------------------------------------------------------------
     // LR-156: the cliff pieces a cell shows, bottom first (as web/game2d.js cliffPieces): the mask
     // of its higher neighbours (1 N, 2 E, 4 S, 8 W, 16 NE, 32 SE, 64 SW, 128 NW), style, ramp, variant
@@ -1148,6 +1241,94 @@ struct Window::Impl : Ctx {
         const Json tiles = MAP.value("tiles", Json::object());
         if (tiles.contains(g) && tiles[g].is_array() && !tiles[g].empty()) return tiles[g][std::size_t(v) % tiles[g].size()].get<std::string>();
         return "tl_grass";
+    }
+    // LR-178: where two grounds meet, the one higher in map2d.json "blend.order" reaches over
+    // the edge into the other's cell with a ragged pixel border and a darker rim (side and
+    // corner pieces cut from its own tile, made once into the atlas)
+    Sprite blendPiece(const std::string& tile, int side, int variant) {
+        const std::string k = "blend:" + tile + ":" + std::to_string(side) + ":" + std::to_string(variant);
+        if (const Sprite* sp = atlas.find(k)) return *sp;
+        Pixels p = sprites.get(tile);
+        if (p.size != T) return atlas.put(k, Pixels{});
+        const Json B = MAP.value("blend", Json::object());
+        const int d0 = B.contains("depth_px") ? B["depth_px"][0].get<int>() : 2, d1 = B.contains("depth_px") ? B["depth_px"][1].get<int>() : 4;
+        const double rim = B.value("rim", 0.62);
+        // the reach along the edge: a ragged line in whole pixels, steps of at most one
+        std::array<int, T> reach{};
+        std::uint32_t hsh = std::uint32_t(variant * 2654435761u + 977u);
+        int r = (d0 + d1) / 2;
+        for (int a = 0; a < T; ++a) {
+            hsh = hsh * 1664525u + 1013904223u;
+            const int st = int((hsh >> 24) % 3) - 1;
+            r = std::clamp(r + st, d0, d1);
+            reach[std::size_t(a)] = r;
+        }
+        auto inside = [&](int x, int y) -> bool {
+            if (x < 0 || y < 0 || x >= T || y >= T) return false;
+            if (side < 4) {   // N E S W: depth from that edge
+                const int along = side == 0 || side == 2 ? x : y;
+                const int from = side == 0 ? y : side == 1 ? T - 1 - x : side == 2 ? T - 1 - y : x;
+                return from < reach[std::size_t(along)];
+            }
+            // corners NE SE SW NW: a ragged quarter round the corner
+            const int cx = side == 4 || side == 5 ? T - 1 : 0, cy = side == 4 || side == 7 ? 0 : T - 1;
+            const double d = std::hypot(double(x - cx), double(y - cy));
+            return d < reach[std::size_t((x + y) % T)] + 0.6;
+        };
+        for (int y = 0; y < T; ++y)
+            for (int x = 0; x < T; ++x) {
+                Rgba& c = p.px[std::size_t(y * T + x)];
+                if (!inside(x, y)) {
+                    c = 0;
+                    continue;
+                }
+                // the rim: a kept pixel next to a cut one inside the cell
+                const bool edge = (!inside(x - 1, y) && x > 0) || (!inside(x + 1, y) && x < T - 1) || (!inside(x, y - 1) && y > 0) || (!inside(x, y + 1) && y < T - 1);
+                if (edge && (c >> 24)) c = mulRgb(c, rim);
+            }
+        return atlas.put(k, p);
+    }
+    void blendGround(const Json& j, const std::string& ground, const std::string& var, const Json& names) {
+        const Json B = MAP.value("blend", Json::object());
+        if (!B.contains("order") || !B["order"].is_array()) return;
+        std::vector<int> rank(names.size(), -1);
+        for (std::size_t g = 0; g < names.size(); ++g)
+            for (std::size_t o = 0; o < B["order"].size(); ++o)
+                if (B["order"][o] == names[g]) rank[g] = int(o);
+        const int w = int(num(j, "w")), h = int(num(j, "h")), nv = std::max(1, B.value("variants", 3));
+        auto G = [&](int x, int y) -> int {
+            if (x < 0 || y < 0 || x >= w || y >= h) return -1;
+            const std::size_t i = std::size_t(y * w + x);
+            return i < ground.size() ? ground[i] - 97 : -1;
+        };
+        auto R = [&](int g) { return g >= 0 && g < int(rank.size()) ? rank[std::size_t(g)] : -1; };
+        static const int dx[8] = {0, 1, 0, -1, 1, 1, -1, -1}, dy[8] = {-1, 0, 1, 0, -1, 1, 1, -1};
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) {
+                const int own = G(x, y), ro = R(own);
+                if (ro < 0) continue;
+                const std::size_t i = std::size_t(y * w + x);
+                const int v = i * 2 + 1 < var.size() ? std::stoi(var.substr(i * 2, 2), nullptr, 16) : 0;
+                // the higher grounds round the cell, lowest rank first so the highest lies on top
+                std::vector<std::pair<int, int>> over;   // (rank, side)
+                for (int d = 0; d < 8; ++d) {
+                    const int n = G(x + dx[d], y + dy[d]), rn = R(n);
+                    if (rn <= ro) continue;
+                    if (d >= 4) {   // a corner only where neither side next to it is that ground
+                        const int a = G(x + dx[d], y), b = G(x, y + dy[d]);
+                        if (a == n || b == n) continue;
+                    }
+                    over.push_back({rn, d});
+                }
+                std::sort(over.begin(), over.end());
+                for (const auto& [rn, d] : over) {
+                    const int n = G(x + dx[d], y + dy[d]);
+                    const std::string gname = names[std::size_t(n)].get<std::string>();
+                    // the piece's raggedness follows the shared edge, so both sides of a long border vary
+                    const int along = d == 0 || d == 2 ? x : y;
+                    blit(blendPiece(tileSprite(gname, v), d, (along * 7 + (d < 4 ? 0 : 3) + v) % nv), float(x * T), float(y * T), T, T);
+                }
+            }
     }
     void paintChunk(Chunk& c) {
         if (!c.tex) {
@@ -1179,14 +1360,16 @@ struct Window::Impl : Ctx {
                     continue;
                 }
                 const Sprite sp = sprite(tileSprite(gname, v));
-                const bool turn = gname == "grass" || gname == "meadow" || gname == "forest" || gname == "marsh" || gname == "sand";
+                const bool turn = gname == "grass" || gname == "meadow" || gname == "forest" || gname == "marsh" || gname == "sand" ||
+                                  gname == "rock" || gname == "snow" || gname == "dirt";   // LR-178
                 const int rot = turn ? (v >> 4) & 3 : 0;
                 blit(sp, float(x * T), float(y * T), T, T, 1.0f, rot * 90.0);
             }
+        if (!glyphs) blendGround(j, ground, var, names);   // LR-178: pixel edges between the grounds
         // LR-156: the relief: lower ground a little darker (the cliffs come over the crops)
         const std::string level = str(j, "level");
         const Json crules = CLIFFS.value("rules", Json::object());
-        if (!level.empty() && !glyphs) {
+        if (!level.empty() && !glyphs && !use3d()) {   // LR-178: the 3D view lights the slopes itself
             const double low = num(crules, "shade_low", 0.16), per = num(crules, "shade_per_level", 0.02);
             for (int y = 0; y < h; ++y)
                 for (int x = 0; x < w; ++x) {
@@ -1224,7 +1407,7 @@ struct Window::Impl : Ctx {
         // LR-156: cliffs of the higher neighbours (mask, style, ramp per cell; web/game2d.js cliffPieces)
         const std::string cliff = str(j, "cliff"), cstyle = str(j, "cliff_style");
         const Json cstyles = j.value("cliff_styles", Json::array());
-        if (!cliff.empty() && cstyle.size() * 2 == cliff.size()) {
+        if (!cliff.empty() && cstyle.size() * 2 == cliff.size() && !use3d()) {
             const int nv = std::max(1, int(num(crules, "variants", 1)));
             for (int y = 0; y < h; ++y)
                 for (int x = 0; x < w; ++x) {
@@ -1286,6 +1469,7 @@ struct Window::Impl : Ctx {
         SDL_SetRenderTarget(ren, was);
         c.painted = true;
         c.glyph = glyphs;
+        c.as3d = use3d();
     }
     void requestChunk(int cx, int cy) {
         const std::string k = std::to_string(cx) + "," + std::to_string(cy);
@@ -1301,11 +1485,19 @@ struct Window::Impl : Ctx {
         c.j = parseOr(b, Json::object());
         c.painted = false;
         ++chunkVersion;
+        // LR-178: the corner heights (decimetres) for the 3D view
+        const Json& hm = c.j.contains("hm") ? c.j["hm"] : Json();
+        const int w = int(num(c.j, "w")), h = int(num(c.j, "h"));
+        if (hm.is_array() && w > 0 && h > 0 && hm.size() == std::size_t(w + 1) * std::size_t(h + 1)) {
+            HeightPatch& hp = heights[(long long)cx * 65536 + cy];
+            hp.x0 = int(num(c.j, "x0")), hp.y0 = int(num(c.j, "y0")), hp.w = w, hp.h = h;
+            hp.v.resize(hm.size());
+            for (std::size_t i = 0; i < hm.size(); ++i) hp.v[i] = hm[i].is_number() ? hm[i].get<float>() / 10.0f : 0.0f;
+        }
     }
     std::vector<std::pair<int, int>> visibleChunks() const {
         double x0, y0, x1, y1;
-        toWorld(0, 0, x0, y0);
-        toWorld(mapW(), mapH(), x1, y1);
+        viewBox(0, x0, y0, x1, y1);   // LR-178: the 3D view turns and lifts the box
         const double size = num(ST, "size", 12000);
         std::vector<std::pair<int, int>> out;
         for (int cy = int(std::floor(y0 / CH)); cy <= int(std::floor(y1 / CH)); ++cy)
@@ -1323,6 +1515,10 @@ struct Window::Impl : Ctx {
         std::sort(far.begin(), far.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
         for (std::size_t i = 0; i < far.size() && chunks.size() > 48; ++i) {
             if (chunks[far[i].second].tex) SDL_DestroyTexture(chunks[far[i].second].tex);
+            {
+                const Json& fj = chunks[far[i].second].j;
+                heights.erase((long long)(int(num(fj, "x0")) / CH) * 65536 + int(num(fj, "y0")) / CH);
+            }
             chunks.erase(far[i].second);
             ++chunkVersion;
         }
@@ -1492,7 +1688,7 @@ struct Window::Impl : Ctx {
             v.walked += s;
             v.moving = true;
             if (int(std::floor(v.x)) + int(std::floor(v.y)) != before) v.bob ^= 1;
-            v.face = std::abs(dx) > std::abs(dy) ? (dx > 0 ? 'E' : 'W') : (dy > 0 ? 'S' : 'N');
+            v.face = sideOf(dx, dy);   // LR-178: the side shown is the screen's
         }
         // LR-152: the fighters of a fight being played stand where the fight puts them
         const double now = nowMs();
@@ -1618,6 +1814,12 @@ struct Window::Impl : Ctx {
     }
 
     // --- walking the player's person (play.js) ------------------------------------------------
+    // LR-178: the side a figure going (dx, dy) in the world shows: as the screen sees the step
+    char sideOf(double dx, double dy) const {
+        double fx = dx, fy = dy;
+        if (use3d()) fx = dx * v3.c - dy * v3.s, fy = dx * v3.s + dy * v3.c;
+        return std::abs(fx) > std::abs(fy) ? (fx > 0 ? 'E' : 'W') : (fy > 0 ? 'S' : 'N');
+    }
     void walkMe(double dt) {
         if (me < 0) return;
         const auto it = vis.find(me);
@@ -1631,6 +1833,7 @@ struct Window::Impl : Ctx {
         if (!typing) {
             dx = (k[SDL_SCANCODE_D] ? 1 : 0) - (k[SDL_SCANCODE_A] ? 1 : 0);
             dy = (k[SDL_SCANCODE_S] ? 1 : 0) - (k[SDL_SCANCODE_W] ? 1 : 0);
+            if ((dx || dy) && use3d()) v3.screenDirToWorld(dx, dy, dx, dy);   // LR-178: the keys go along the screen
         }
         const double t = nowMs();
         // LR-152: a spent body cannot run (stamina back above the data's share first)
@@ -1659,7 +1862,7 @@ struct Window::Impl : Ctx {
             else path.clear();
             v.walked += std::hypot(v.x - wx, v.y - wy);
             if (int(std::floor(v.x)) + int(std::floor(v.y)) != before) v.bob ^= 1;
-            v.face = std::abs(dx) > std::abs(dy) ? (dx > 0 ? 'E' : 'W') : (dy > 0 ? 'S' : 'N');
+            v.face = sideOf(dx, dy);   // LR-178: the side shown is the screen's
             v.moving = true;
             v.driven = true;
             lastMove = t;
@@ -1733,8 +1936,9 @@ struct Window::Impl : Ctx {
                 ++asked;
                 requestChunk(cx, cy);   // things change: felled trees, new pieces
             }
-            if (!c.painted || c.glyph != glyphs) paintChunk(c);
+            if (!c.painted || c.glyph != glyphs || c.as3d != use3d()) paintChunk(c);
             if (!c.tex) continue;
+            if (use3d()) continue;   // LR-178: laid over the relief below (drawGround3d)
             float sx, sy;
             toScreen(num(c.j, "x0"), num(c.j, "y0"), sx, sy);
             const SDL_FRect d{sx, sy, float(num(c.j, "w") * tp), float(num(c.j, "h") * tp)};
@@ -1742,10 +1946,11 @@ struct Window::Impl : Ctx {
             SDL_RenderTexture(ren, c.tex, &s, &d);
         }
         forgetFarChunks();
-        // drawables sorted by their foot: things, pawns
+        const bool in3d = use3d();
+        if (in3d) guard("ground3d", [&] { drawGround3d(vc); });
+        // drawables sorted by their foot: things, pawns (LR-178: in 3D by depth)
         double wx0, wy0, wx1, wy1;
-        toWorld(-tp * 2, -tp * 2, wx0, wy0);
-        toWorld(mapW() + tp * 2, mapH() + tp * 2, wx1, wy1);
+        viewBox(2, wx0, wy0, wx1, wy1);
         struct Item {
             double y;
             const Json* thing;
@@ -1766,13 +1971,14 @@ struct Window::Impl : Ctx {
                 if (x < x0 || x >= x0 + w || y < y0 || y >= y0 + h) continue;
                 if (x < wx0 || x > wx1 || y < wy0 || y > wy1) continue;
                 if (thin.contains(type) && thin[type].get<int>() > 1 && th[0].get<long long>() % thin[type].get<int>()) continue;
-                items.push_back({y, &th, nullptr});
+                items.push_back({in3d ? v3.depth(x, y, groundH(x, y)) : y, &th, nullptr});
             }
         }
         for (const Json& p : people) {
             const auto it = vis.find(ident(p, "id"));
             if (it == vis.end() || it->second.x < wx0 || it->second.x > wx1 || it->second.y < wy0 || it->second.y > wy1) continue;
-            items.push_back({it->second.y, nullptr, &p});
+            const Vis& pv = it->second;
+            items.push_back({in3d ? v3.depth(pv.x, pv.y, groundH(pv.x, pv.y)) : pv.y, nullptr, &p});
         }
         std::stable_sort(items.begin(), items.end(), [](const Item& a, const Item& b) { return a.y < b.y; });
         // AL-110: the ground's weather, the shadows, what shines (before the drawables cover the ground)
@@ -1780,9 +1986,32 @@ struct Window::Impl : Ctx {
         std::vector<const Json*> folk;
         for (const Item& it : items) (it.thing ? things : folk).push_back(it.thing ? it.thing : it.person);
         guard("atmos", [&] { atmosBegin(things, folk, sc); });
-        for (const Item& it : items)
+        // LR-178: in 3D the ground in front of a drawable that rises over it is drawn again in turn
+        std::vector<double> itemDepth;
+        std::vector<SDL_FRect> itemBox;
+        if (in3d) {
+            const float s = float(sc);
+            for (const Item& it : items) {
+                double x, y;
+                if (it.thing) x = (*it.thing)[2].get<double>(), y = (*it.thing)[3].get<double>();
+                else {
+                    const Vis& pv = vis[ident(*it.person, "id")];
+                    x = pv.x, y = pv.y;
+                }
+                float fx, fy;
+                toScreen(x, y, fx, fy);
+                itemDepth.push_back(it.y);
+                itemBox.push_back({fx - 24 * s, fy - 64 * s, 48 * s, 64 * s});
+            }
+        }
+        std::vector<std::size_t> occl = in3d ? occluders(itemDepth, itemBox) : std::vector<std::size_t>{};
+        std::size_t oi = 0;
+        for (const Item& it : items) {
+            drawTris3d(occl, oi, it.y);
             if (it.thing) guard("thing", [&] { drawThing(*it.thing, sc); });
             else guard("pawn", [&] { drawPawn(*it.person, vis[ident(*it.person, "id")], sc); });
+        }
+        drawTris3d(occl, oi, 1e300);
         guard("fights", [&] { fights.drawWorld(*this, t, float(sc)); });   // LR-152: weapons, sparks, blood, words
         guard("rites", [&] { drawRites(sc); });   // LR-171: the rites' smoke, sparks, petals; the woohoo cloud
         guard("stamina", [&] { drawStaminaPawn(sc); });
@@ -1795,6 +2024,141 @@ struct Window::Impl : Ctx {
         guard("drawOverheads", [&] { drawOverheads(sc); });
         guard("drawBubbles", [&] { drawBubbles(sc); });
         if (!atmos.enabled) guard("drawNight", [&] { drawNight(); });
+    }
+    // --- LR-178: the ground in 3D ------------------------------------------------------------
+    struct Tri3d {
+        double depth = 0, dmin = 0;   // the centroid's depth, the farthest corner's
+        SDL_Texture* tex = nullptr;
+        SDL_Vertex v[3];
+        float x0 = 0, y0 = 0, x1 = 0, y1 = 0;   // screen box
+    };
+    std::vector<Tri3d> tris3d;   // this frame's ground, far first
+    // every visible cell as two triangles over its corners' heights, its tile from the chunk's
+    // texture, lit by its slope; drawn far to near
+    void drawGround3d(const std::vector<std::pair<int, int>>& vc) {
+        tris3d.clear();
+        double bx0, by0, bx1, by1;
+        viewBox(1, bx0, by0, bx1, by1);
+        const float W0 = -float(tilePx()) * 2, H0 = -float(tilePx()) * 2, W1 = mapW() + float(tilePx()) * 2, H1 = mapH() + float(tilePx()) * 4;
+        const float tex = float(CH * T);
+        for (const auto& [cx, cy] : vc) {
+            const auto ci = chunks.find(std::to_string(cx) + "," + std::to_string(cy));
+            const auto hi = heights.find((long long)cx * 65536 + cy);
+            if (ci == chunks.end() || !ci->second.tex || hi == heights.end()) continue;
+            const HeightPatch& hp = hi->second;
+            const int xa = std::max(0, int(std::floor(bx0)) - hp.x0), xb = std::min(hp.w, int(std::ceil(bx1)) - hp.x0);
+            const int ya = std::max(0, int(std::floor(by0)) - hp.y0), yb = std::min(hp.h, int(std::ceil(by1)) - hp.y0);
+            for (int y = ya; y < yb; ++y)
+                for (int x = xa; x < xb; ++x) {
+                    const double X = hp.x0 + x, Y = hp.y0 + y;
+                    const double h00 = hp.at(x, y), h10 = hp.at(x + 1, y), h01 = hp.at(x, y + 1), h11 = hp.at(x + 1, y + 1);
+                    float sx[4], sy[4];
+                    v3.project(X, Y, h00, sx[0], sy[0]);
+                    v3.project(X + 1, Y, h10, sx[1], sy[1]);
+                    v3.project(X, Y + 1, h01, sx[2], sy[2]);
+                    v3.project(X + 1, Y + 1, h11, sx[3], sy[3]);
+                    const float mnx = std::min({sx[0], sx[1], sx[2], sx[3]}), mxx = std::max({sx[0], sx[1], sx[2], sx[3]});
+                    const float mny = std::min({sy[0], sy[1], sy[2], sy[3]}), mxy = std::max({sy[0], sy[1], sy[2], sy[3]});
+                    if (mxx < W0 || mnx > W1 || mxy < H0 || mny > H1) continue;
+                    const float u0 = float(x * T) / tex, u1 = float((x + 1) * T) / tex, t0 = float(y * T) / tex, t1 = float((y + 1) * T) / tex;
+                    const float uu[4] = {u0, u1, u0, u1}, tt[4] = {t0, t0, t1, t1};
+                    const double hh[4] = {h00, h10, h01, h11};
+                    static const int tri[2][3] = {{0, 1, 3}, {0, 3, 2}};
+                    for (const auto& k : tri) {
+                        // the face's normal (x east, y south, z up): (b - a) x (c - a)
+                        const double ax = (k[1] & 1) - (k[0] & 1), ay = (k[1] >> 1) - (k[0] >> 1), az = (hh[k[1]] - hh[k[0]]) * v3.vk;
+                        const double bx = (k[2] & 1) - (k[0] & 1), by = (k[2] >> 1) - (k[0] >> 1), bz = (hh[k[2]] - hh[k[0]]) * v3.vk;
+                        double nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+                        if (nz < 0) nx = -nx, ny = -ny, nz = -nz;
+                        const float l = float(v3.shade(nx, ny, nz));
+                        Tri3d t;
+                        t.tex = ci->second.tex;
+                        double cxw = 0, cyw = 0, chw = 0;
+                        t.dmin = 1e300;
+                        for (int m = 0; m < 3; ++m) {
+                            const int q = k[m];
+                            t.v[m].position = {sx[q], sy[q]};
+                            t.v[m].tex_coord = {uu[q], tt[q]};
+                            t.v[m].color = {l, l, l, 1.0f};
+                            cxw += X + (q & 1), cyw += Y + (q >> 1), chw += hh[q];
+                            t.dmin = std::min(t.dmin, v3.depth(X + (q & 1), Y + (q >> 1), hh[q]));
+                        }
+                        t.depth = v3.depth(cxw / 3, cyw / 3, chw / 3);
+                        t.x0 = std::min({t.v[0].position.x, t.v[1].position.x, t.v[2].position.x});
+                        t.x1 = std::max({t.v[0].position.x, t.v[1].position.x, t.v[2].position.x});
+                        t.y0 = std::min({t.v[0].position.y, t.v[1].position.y, t.v[2].position.y});
+                        t.y1 = std::max({t.v[0].position.y, t.v[1].position.y, t.v[2].position.y});
+                        tris3d.push_back(t);
+                    }
+                }
+        }
+        std::sort(tris3d.begin(), tris3d.end(), [](const Tri3d& a, const Tri3d& b) { return a.depth < b.depth; });
+        std::vector<std::size_t> all(tris3d.size());
+        for (std::size_t i = 0; i < all.size(); ++i) all[i] = i;
+        std::size_t at = 0;
+        drawTris3d(all, at, 1e300);
+    }
+    // a 1 m sprite laid on the ground at the cell (x, y)
+    void groundTile(const Sprite& sp, double x, double y) {
+        if (!sp) return;
+        float tw = 1, th = 1;
+        SDL_GetTextureSize(sp.tex, &tw, &th);
+        SDL_Vertex v[4];
+        const double cx[4] = {x, x + 1, x, x + 1}, cy[4] = {y, y, y + 1, y + 1};
+        for (int k = 0; k < 4; ++k) {
+            v3.project(cx[k], cy[k], groundH(cx[k], cy[k]), v[k].position.x, v[k].position.y);
+            v[k].tex_coord = {(sp.src.x + ((k & 1) ? sp.src.w : 0)) / tw, (sp.src.y + ((k >> 1) ? sp.src.h : 0)) / th};
+            v[k].color = {1, 1, 1, 1};
+        }
+        static const int idx[6] = {0, 1, 3, 0, 3, 2};
+        SDL_RenderGeometry(ren, sp.tex, v, 4, idx, 6);
+    }
+    // the triangles list[at..] nearer than `until` is far, batched by texture
+    void drawTris3d(const std::vector<std::size_t>& list, std::size_t& at, double until) {
+        std::vector<SDL_Vertex> vb;
+        SDL_Texture* tex = nullptr;
+        auto flush = [&] {
+            if (!vb.empty()) SDL_RenderGeometry(ren, tex, vb.data(), int(vb.size()), nullptr, 0);
+            vb.clear();
+        };
+        while (at < list.size() && tris3d[list[at]].depth < until) {
+            const Tri3d& t = tris3d[list[at++]];
+            if (t.tex != tex) flush(), tex = t.tex;
+            vb.insert(vb.end(), t.v, t.v + 3);
+        }
+        flush();
+    }
+    // the ground triangles that cover a drawable standing behind them (wholly nearer than its
+    // foot, over its box and rising above the foot line), far first
+    std::vector<std::size_t> occluders(const std::vector<double>& depth, const std::vector<SDL_FRect>& box) const {
+        std::vector<std::size_t> out;
+        if (box.empty() || tris3d.empty()) return out;
+        const float bin = 96.0f;
+        std::unordered_map<long long, std::vector<std::size_t>> bins;
+        auto keyOf = [](int bx, int by) { return (long long)bx * 1000003LL + by; };
+        for (std::size_t i = 0; i < box.size(); ++i) {
+            const SDL_FRect& r = box[i];
+            for (int by = int(std::floor(r.y / bin)); by <= int(std::floor((r.y + r.h) / bin)); ++by)
+                for (int bx = int(std::floor(r.x / bin)); bx <= int(std::floor((r.x + r.w) / bin)); ++bx) bins[keyOf(bx, by)].push_back(i);
+        }
+        for (std::size_t t = 0; t < tris3d.size(); ++t) {
+            const Tri3d& tr = tris3d[t];
+            bool hit = false;
+            for (int by = int(std::floor(tr.y0 / bin)); by <= int(std::floor(tr.y1 / bin)) && !hit; ++by)
+                for (int bx = int(std::floor(tr.x0 / bin)); bx <= int(std::floor(tr.x1 / bin)) && !hit; ++bx) {
+                    const auto it = bins.find(keyOf(bx, by));
+                    if (it == bins.end()) continue;
+                    for (const std::size_t i : it->second) {
+                        const SDL_FRect& r = box[i];
+                        if (depth[i] < tr.dmin && tr.y0 < r.y + r.h - 1 && tr.x1 > r.x && tr.x0 < r.x + r.w && tr.y1 > r.y) {
+                            hit = true;
+                            break;
+                        }
+                    }
+                }
+            if (hit) out.push_back(t);
+        }
+        return out;   // tris3d is sorted far first, so is this
     }
     void drawThing(const Json& th, double sc) {
         const std::string type = th[1].get<std::string>();
@@ -1923,6 +2287,11 @@ struct Window::Impl : Ctx {
                 if (sx > mapW() || sy > mapH() || sx + len * t < 0 || sy + len * t < 0) continue;
                 if (glyphs) {
                     fill(sx, sy, len * t, len * t, hexc("#a82820", 0.55f));
+                    continue;
+                }
+                if (use3d()) {   // LR-178: the roof's tiles laid over the relief
+                    for (int dy = 0; dy < int(len); ++dy)
+                        for (int dx = 0; dx < int(len); ++dx) groundTile(roof, num(r, "x") + dx, num(r, "y") + dy);
                     continue;
                 }
                 for (int dy = 0; dy < int(len); ++dy)
@@ -2284,6 +2653,8 @@ struct Window::Impl : Ctx {
         const double frac = paused ? 0.0 : std::clamp((t - lastPoll) / 1000.0 * tps, 0.0, 1.0);
         atmos.update(clock.value("sky", Json()), clock.value("sky_next", Json()), frac, dt, t / 1000);
         atmos.frame(mapW(), mapH(), camX, camY, tilePx(), float(sc));
+        if (use3d()) atmos.project = [this](double x, double y, float& ox, float& oy) { toScreen(x, y, ox, oy); };   // LR-178
+        else atmos.project = nullptr;
         wlights.clear(), panes.clear(), torches.clear(), roomBoxes.clear(), fxFlames.clear();
         if (!atmos.enabled) return;
         const SkyNow& k = atmos.sky();
@@ -3398,6 +3769,9 @@ struct Window::Impl : Ctx {
         case SDL_SCANCODE_Z: zoom = zoom % 3 + 1; return true;
         case SDL_SCANCODE_R: cycleRoofs(); return true;
         case SDL_SCANCODE_G: glyphs = !glyphs; return true;
+        case SDL_SCANCODE_V: v3.enabled = !v3.enabled; return true;     // LR-178: 3D / flat
+        case SDL_SCANCODE_COMMA: v3.turn(-1); return true;              // LR-178: turn the camera
+        case SDL_SCANCODE_PERIOD: v3.turn(1); return true;
         case SDL_SCANCODE_F: follow = !follow && (selId >= 0 || me >= 0); return true;
         case SDL_SCANCODE_F11: toggleFullscreen(); return true;
         case SDL_SCANCODE_ESCAPE:
@@ -3510,8 +3884,10 @@ struct Window::Impl : Ctx {
                 in.mouseX = e.motion.x * mouseK;
                 in.mouseY = e.motion.y * mouseK;
                 if (dragging) {
-                    camX = dragCamX - (in.mouseX - dragX) / tilePx();
-                    camY = dragCamY - (in.mouseY - dragY) / tilePx();
+                    double dx = (in.mouseX - dragX) / tilePx(), dy = (in.mouseY - dragY) / tilePx();
+                    if (use3d()) v3.screenDirToWorld(dx, dy / v3.sp, dx, dy);   // LR-178: the turned, tilted camera
+                    camX = dragCamX - dx;
+                    camY = dragCamY - dy;
                     follow = false;
                 }
                 break;
@@ -3625,11 +4001,17 @@ struct Window::Impl : Ctx {
         if (ui.typing()) return;
         const double pan = 18 * dt * (k[SDL_SCANCODE_LSHIFT] ? 3 : 1) / std::max(1.0, zoom * 0.6) * 3;
         const bool wasd = me < 0;
-        if ((wasd && k[SDL_SCANCODE_A]) || k[SDL_SCANCODE_LEFT]) camX -= pan, follow = false;
-        if ((wasd && k[SDL_SCANCODE_D]) || k[SDL_SCANCODE_RIGHT]) camX += pan, follow = false;
-        if ((wasd && k[SDL_SCANCODE_W]) || k[SDL_SCANCODE_UP]) camY -= pan, follow = false;
-        if ((wasd && k[SDL_SCANCODE_S]) || k[SDL_SCANCODE_DOWN]) camY += pan, follow = false;
-        const long long fid = follow ? (me >= 0 ? me : selId) : -1;
+        double rx = 0, ry = 0;   // on the screen: right, down
+        if ((wasd && k[SDL_SCANCODE_A]) || k[SDL_SCANCODE_LEFT]) rx -= pan, follow = false;
+        if ((wasd && k[SDL_SCANCODE_D]) || k[SDL_SCANCODE_RIGHT]) rx += pan, follow = false;
+        if ((wasd && k[SDL_SCANCODE_W]) || k[SDL_SCANCODE_UP]) ry -= pan, follow = false;
+        if ((wasd && k[SDL_SCANCODE_S]) || k[SDL_SCANCODE_DOWN]) ry += pan, follow = false;
+        if (rx || ry) {
+            double dx = rx, dy = ry;
+            if (use3d()) v3.screenDirToWorld(rx, ry, dx, dy);   // LR-178: the turned camera
+            camX += dx, camY += dy;
+        }
+        const long long fid = follow && !camPinned ? (me >= 0 ? me : selId) : -1;
         if (fid >= 0 && vis.count(fid)) {
             const Vis& v = vis[fid];
             camX += (v.x - camX) * std::min(1.0, dt * 6);
@@ -3676,6 +4058,12 @@ struct Window::Impl : Ctx {
         if (const char* s = SDL_getenv("LR_2D_SHOT_AFTER")) shotAfter = std::atof(s);
         if (const char* s = SDL_getenv("LR_2D_SELECT")) selectIndex = std::atoi(s);
         if (const char* s = SDL_getenv("LR_2D_ZOOM")) zoom = std::clamp(std::atoi(s), 1, 3);
+        if (const char* s = SDL_getenv("LR_2D_YAW")) v3.yaw = v3.yawTo = std::atof(s) * 3.14159265358979 / 180.0;   // LR-178: shots
+        if (const char* s = SDL_getenv("LR_2D_FLAT"); s && *s == '1') v3.enabled = false;
+        if (const char* s = SDL_getenv("LR_2D_CAM")) {   // LR-178: shots of a place, "x,y" in metres from the camera's start
+            double dx = 0, dy = 0;
+            if (std::sscanf(s, "%lf,%lf", &dx, &dy) == 2) camX += dx, camY += dy, follow = false, selectIndex = -1, camPinned = true;
+        }
         SDL_StartTextInput(win);
         screens = std::make_unique<Screens>(*this);
         poll();
@@ -3715,6 +4103,7 @@ struct Window::Impl : Ctx {
             camera(dt);
             stepVis(dt);
             guard("walk", [&] { walkMe(dt); });
+            frame3d(dt);   // LR-178: the camera's ground, its turn
             shotScript((t - start) / 1000);
             SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
             SDL_RenderClear(ren);
