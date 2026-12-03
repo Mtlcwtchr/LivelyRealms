@@ -270,6 +270,25 @@ struct Window::Impl : Ctx {
     Json CLIFFS = Json::object();   // LR-156: cliffs2d.json (rules + tiles)
     View3d v3;                      // LR-178: the 3D view (view3d.json)
     Json PAINT = Json::object();    // LR-179: terrain_paint.json (the ground painted as one terrain)
+    // LR-180: build_mats.json + its atlas: pixel materials laid on the procedural walls and roofs
+    struct BuildMat {
+        std::string name, roof;
+        std::vector<SDL_FRect> faces;
+        SDL_FRect gable{0, 0, 0, 0};   // the gable end's panel (w 0 = the wall's own)
+        ui::Colour top{0.4f, 0.3f, 0.2f, 1.0f};
+    };
+    struct BuildOpening {
+        SDL_FRect src{};
+        double w = 1.0, h = 2.0, sill = 0.0;
+        bool ok = false;
+    };
+    std::vector<BuildMat> buildMats;
+    std::vector<std::pair<std::string, int>> buildPieces;   // a substring of the piece's name -> material
+    int buildDefaultMat = -1;
+    std::map<std::string, SDL_FRect> buildSprites;
+    BuildOpening buildDoor, buildWindow;
+    SDL_Texture* buildTex = nullptr;
+    float buildSideLight[4] = {1.0f, 0.8f, 0.62f, 0.9f};   // south, east, north, west
     // LR-179: walls3d.json + its atlas: wall modules rendered from 3D models from 8 sides
     struct WallView {
         SDL_FRect src{};
@@ -1206,6 +1225,7 @@ struct Window::Impl : Ctx {
         V3J = parseOr(readText(dir / "view3d.json"), Json::object());
         loadView3d(V3J);   // LR-178: the 3D view
         loadWalls3d(dir);   // LR-179: wall modules as billboards
+        loadBuildMats(dir);   // LR-180: materials of the procedural buildings
         PAINT = parseOr(readText(dir / "terrain_paint.json"), Json::object());   // LR-179: the painted terrain
         loadPaint();
         NATURE = parseOr(readText(dir / "nature2d.json"), Json::object());   // LR-179: upright nature, scatter
@@ -1294,6 +1314,72 @@ struct Window::Impl : Ctx {
         auto h = [&](int a, int b) { return double(hash2(a, b, seed) & 0xffff) / 65535.0; };
         const double a = h(xi, yi) + (h(xi + 1, yi) - h(xi, yi)) * u, b = h(xi, yi + 1) + (h(xi + 1, yi + 1) - h(xi, yi + 1)) * u;
         return a + (b - a) * v;
+    }
+    // LR-180: the materials of the procedural buildings (build_mats.json, build_mats.png)
+    void loadBuildMats(const std::filesystem::path& dir) {
+        buildMats.clear();
+        buildPieces.clear();
+        buildSprites.clear();
+        buildDefaultMat = -1;
+        buildDoor = buildWindow = BuildOpening{};
+        if (buildTex) SDL_DestroyTexture(buildTex), buildTex = nullptr;
+        const Json j = parseOr(readText(dir / "build_mats.json"), Json::object());
+        if (!j.is_object() || !j.contains("materials") || !j.value("enabled", true)) return;
+        SDL_Surface* sf = IMG_Load((dir / j.value("image", std::string("build_mats.png"))).string().c_str());
+        if (!sf) {
+            SDL_Log("build_mats: %s", SDL_GetError());
+            return;
+        }
+        buildTex = SDL_CreateTextureFromSurface(ren, sf);
+        SDL_DestroySurface(sf);
+        if (!buildTex) return;
+        SDL_SetTextureScaleMode(buildTex, SDL_SCALEMODE_NEAREST);
+        SDL_SetTextureBlendMode(buildTex, SDL_BLENDMODE_BLEND);
+        if (j.contains("sprites") && j["sprites"].is_object())
+            for (const auto& [name, r] : j["sprites"].items())
+                if (r.is_object()) buildSprites[name] = SDL_FRect{float(r.value("x", 0.0)), float(r.value("y", 0.0)), float(r.value("w", 0.0)), float(r.value("h", 0.0))};
+        std::map<std::string, int> idx;
+        for (const auto& [name, m] : j["materials"].items()) {
+            if (!m.is_object()) continue;
+            BuildMat bm;
+            bm.name = name, bm.roof = m.value("roof", std::string("roof_tile"));
+            if (m.contains("faces") && m["faces"].is_array())
+                for (const auto& f : m["faces"])
+                    if (f.is_string())
+                        if (const auto it = buildSprites.find(f.get<std::string>()); it != buildSprites.end()) bm.faces.push_back(it->second);
+            if (bm.faces.empty()) continue;
+            bm.top = hexc(m.value("top", std::string("#6a4426")).c_str());
+            if (const auto it = buildSprites.find(m.value("gable", std::string())); it != buildSprites.end()) bm.gable = it->second;
+            idx[name] = int(buildMats.size());
+            buildMats.push_back(bm);
+        }
+        if (j.contains("pieces") && j["pieces"].is_object())
+            for (const auto& [sub, m] : j["pieces"].items()) {
+                if (!m.is_string()) continue;
+                const auto it = idx.find(m.get<std::string>());
+                if (it == idx.end()) continue;
+                if (sub == "default") buildDefaultMat = it->second;
+                else buildPieces.push_back({sub, it->second});
+            }
+        // the longer substrings first ("wattle_daub" before "daub")
+        std::sort(buildPieces.begin(), buildPieces.end(), [](const auto& a, const auto& b) { return a.first.size() > b.first.size(); });
+        if (buildDefaultMat < 0 && !buildMats.empty()) buildDefaultMat = 0;
+        auto opening = [&](const char* key, BuildOpening& o) {
+            const Json q = j.value("openings", Json::object()).value(key, Json::object());
+            const auto it = buildSprites.find(q.value("sprite", std::string(key)));
+            if (it == buildSprites.end()) return;
+            o.src = it->second, o.w = q.value("w_m", 1.0), o.h = q.value("h_m", 2.0), o.sill = q.value("sill_m", 0.0), o.ok = true;
+        };
+        opening("door", buildDoor);
+        opening("window", buildWindow);
+        const Json sl = j.value("side_light", Json::object());
+        static const char* sides[4] = {"south", "east", "north", "west"};
+        for (int k = 0; k < 4; ++k) buildSideLight[k] = float(sl.value(sides[k], double(buildSideLight[k])));
+    }
+    int buildMatOf(const std::string& piece) const {
+        for (const auto& [sub, m] : buildPieces)
+            if (piece.find(sub) != std::string::npos) return m;
+        return buildDefaultMat;
     }
     // LR-179: the wall modules' atlas (walls3d.json, walls3d.png); without it walls stay boxes
     void loadWalls3d(const std::filesystem::path& dir) {
@@ -1672,6 +1758,7 @@ struct Window::Impl : Ctx {
         v3.enabled = j.value("enabled", d.enabled);
         v3.pitchDeg = j.value("pitch_deg", d.pitchDeg);
         v3.vk = j.value("vertical_scale", d.vk);
+        v3.oblGround = j.value("ground_px", 0.0) / T, v3.oblHeight = j.value("height_px", 0.0) / T;   // LR-180: the oblique view
         v3.stepDeg = j.value("turn_step_deg", d.stepDeg);
         v3.turnDegS = j.value("turn_speed_deg_s", d.turnDegS);
         v3.ambient = j.value("ambient", d.ambient);
@@ -2655,12 +2742,20 @@ struct Window::Impl : Ctx {
         const char* material = "wood";   // the module's material (walls3d.json)
         bool full = false;       // a built wall at its whole height (a module's sprite fits)
         bool flip = false;       // the inside is on the wall's south / east side: the facade looks the other way
+        int mat = -1;            // LR-180: the material (buildMats) of a procedural wall
+        std::uint32_t seed = 0;  // the building's: which of the material's faces
+        double edgeMid = 0, edgeLen = 1;   // the whole edge along its axis (an opening sits at its middle)
+        bool built = true;
         bool hz = true, first = false, last = false;
         float alpha = 1.0f;
     };
     struct RoofSolid {
         double x0 = 0, y0 = 0, x1 = 0, y1 = 0, base = 0;   // the building's box, its walls' top
         std::vector<std::pair<int, int>> cells;            // 1 m cells
+        long long building = -1;
+        std::string cover;                                 // LR-180: the covering (a sprite of build_mats.json)
+        int gable = 0;                                     // 0 hip, 1 the ridge runs east-west, 2 north-south
+        int wallMat = -1;                                  // the walls' material (the gable ends)
     };
     std::vector<WallBox> wallBoxes;
     std::vector<RoofSolid> roofSolids;
@@ -2680,10 +2775,11 @@ struct Window::Impl : Ctx {
             for (const auto& r : arr(c.j, "rooms"))
                 if (num(r, "z") == 0 && isOpen(ident(r, "building")) && seenRoom.insert(ident(r, "id")).second)
                     openRooms.push_back({num(r, "x0") - 0.5, num(r, "y0") - 0.5, num(r, "x1") + 0.5, num(r, "y1") + 0.5});
-        std::vector<std::array<double, 4>> allRooms;   // every ground-floor room's cells' box
+        std::vector<std::array<double, 5>> allRooms;   // every ground-floor room's cells' box, its building
         for (const auto& [k, c] : chunks)
             for (const auto& r : arr(c.j, "rooms"))
-                if (num(r, "z") == 0) allRooms.push_back({num(r, "x0"), num(r, "y0"), num(r, "x1"), num(r, "y1")});
+                if (num(r, "z") == 0) allRooms.push_back({num(r, "x0"), num(r, "y0"), num(r, "x1"), num(r, "y1"), double(ident(r, "building"))});
+        std::unordered_map<long long, std::map<int, int>> matVotes;   // building -> material -> wall metres
         std::unordered_set<long long> seenEdge;
         for (const auto& [k, c] : chunks)
             for (const auto& e : arr(c.j, "edges")) {
@@ -2706,11 +2802,19 @@ struct Window::Impl : Ctx {
                 const double hM = !built ? planM : low ? openM : wallM;
                 proto.full = built && !low;
                 proto.flip = false;
-                {   // which side the room is on
-                    const double px = mx + (hz ? 0 : 0.6), py = my + (hz ? 0.6 : 0);
-                    for (const auto& r : allRooms)
-                        if (px >= r[0] && px <= r[2] && py >= r[1] && py <= r[3]) proto.flip = true;
+                long long bld = -1;
+                {   // which side the room is on, whose wall it is
+                    const double px = mx + (hz ? 0 : 0.6), py = my + (hz ? 0.6 : 0), qx = mx - (hz ? 0 : 0.6), qy = my - (hz ? 0.6 : 0);
+                    for (const auto& r : allRooms) {
+                        if (px >= r[0] && px <= r[2] && py >= r[1] && py <= r[3]) proto.flip = true, bld = (long long)r[4];
+                        else if (bld < 0 && qx >= r[0] && qx <= r[2] && qy >= r[1] && qy <= r[3]) bld = (long long)r[4];
+                    }
                 }
+                proto.mat = buildTex ? buildMatOf(piece) : -1;
+                proto.built = built;
+                proto.seed = hash2(int(bld & 0xffff), int((bld >> 16) & 0xffff), 180u);
+                proto.edgeMid = (hz ? ex : ey) + len / 2, proto.edgeLen = len;
+                if (bld >= 0 && proto.mat >= 0) matVotes[bld][proto.mat] += int(std::ceil(len));
                 const int n = std::max(1, int(std::ceil(len - 1e-6)));
                 for (int i = 0; i < n; ++i) {
                     WallBox b = proto;
@@ -2744,6 +2848,20 @@ struct Window::Impl : Ctx {
                         if (seenCell.insert((long long)(rx + dx) * 100003LL + (ry + dy)).second) rs.cells.push_back({rx + dx, ry + dy});
             }
         for (RoofSolid& rs : roofSolids) rs.base = groundH((rs.x0 + rs.x1) / 2, (rs.y0 + rs.y1) / 2) + wallM;
+        // LR-180: a roof's covering by its building's walls, its shape by the building
+        const std::string shape = S.value("roof_shape", std::string("auto"));
+        for (const auto& [b, at] : byBuilding) {
+            RoofSolid& rs = roofSolids[at];
+            rs.building = b;
+            int best = buildDefaultMat, most = 0;
+            if (const auto mv = matVotes.find(b); mv != matVotes.end())
+                for (const auto& [m, n] : mv->second)
+                    if (n > most) best = m, most = n;
+            if (best >= 0 && best < int(buildMats.size())) rs.cover = buildMats[std::size_t(best)].roof, rs.wallMat = best;
+            const std::uint32_t hsh = hash2(int(b & 0xffff), int((b >> 16) & 0xffff), 181u);
+            const bool wide = rs.x1 - rs.x0 >= rs.y1 - rs.y0;
+            if (shape == "gable" || (shape == "auto" && (hsh & 3) != 0)) rs.gable = wide ? 1 : 2;
+        }
     }
     // a quad of four world points (x, y, height) in one colour, or textured
     void quad3(const double p[4][3], const ui::Colour& c, const Sprite* sp = nullptr, float light = 1.0f) {
@@ -2763,9 +2881,69 @@ struct Window::Impl : Ctx {
         static const int idx[6] = {0, 1, 2, 0, 2, 3};
         SDL_RenderGeometry(ren, sp && *sp ? sp->tex : nullptr, v, 4, idx, 6);
     }
+    // LR-180: a wall piece built from the plan: its faces turned to the viewer carry the
+    // material's panel (2 m of it along the wall, cut from the foot up when the wall is low),
+    // a door or a window lies over the edge's middle, the top is the material's cut
+    bool drawWallProc(const WallBox& b) {
+        if (!buildTex || b.mat < 0 || b.mat >= int(buildMats.size()) || !b.built) return false;
+        const BuildMat& bm = buildMats[std::size_t(b.mat)];
+        const SDL_FRect face = bm.faces[b.seed % bm.faces.size()];
+        double tvx, tvy;
+        v3.screenDirToWorld(0, 1, tvx, tvy);
+        // the ends reach into the corner (half the thickness), so corners close without a step
+        const double th = b.hz ? (b.y1 - b.y0) : (b.x1 - b.x0), ext = th / 2;
+        const double x0 = b.x0 - (b.hz && b.first ? ext : 0), x1 = b.x1 + (b.hz && b.last ? ext : 0);
+        const double y0 = b.y0 - (!b.hz && b.first ? ext : 0), y1 = b.y1 + (!b.hz && b.last ? ext : 0);
+        const double H = b.top - b.base, ppm = 16.0, texH = face.h / ppm;   // the panel's height in metres
+        const double hShow = std::min(H, texH);
+        struct Face {
+            double ax, ay, bx, by, nx, ny;
+            bool along;
+            int side;   // 0 south, 1 east, 2 north, 3 west
+        };
+        const Face faces[4] = {{x0, y1, x1, y1, 0, 1, b.hz, 0}, {x1, y0, x0, y0, 0, -1, b.hz, 2}, {x1, y1, x1, y0, 1, 0, !b.hz, 1}, {x0, y0, x0, y1, -1, 0, !b.hz, 3}};
+        for (const Face& f : faces) {
+            if (f.nx * tvx + f.ny * tvy <= 0.02) continue;
+            const float light = buildSideLight[f.side];
+            // a part of the face between the axis coordinates c0..c1 and the heights h0..h1 with the source rect
+            auto part = [&](double c0, double c1, double h0, double h1, const SDL_FRect& src) {
+                const bool alongX = std::abs(f.ny) > 0.5;
+                const double lo = alongX ? std::min(f.ax, f.bx) : std::min(f.ay, f.by), hi = alongX ? std::max(f.ax, f.bx) : std::max(f.ay, f.by);
+                c0 = std::max(c0, lo), c1 = std::min(c1, hi);
+                if (c1 - c0 < 1e-6) return;
+                const double px0 = alongX ? c0 : f.ax, py0 = alongX ? f.ay : c0, px1 = alongX ? c1 : f.ax, py1 = alongX ? f.ay : c1;
+                const double q[4][3] = {{px0, py0, b.base + h1}, {px1, py1, b.base + h1}, {px1, py1, b.base + h0}, {px0, py0, b.base + h0}};
+                const Sprite sp{buildTex, src};
+                quad3(q, ui::Colour(1, 1, 1, b.alpha), &sp, light);
+            };
+            const bool alongX = std::abs(f.ny) > 0.5;
+            const double c0 = alongX ? std::min(f.ax, f.bx) : std::min(f.ay, f.by), c1 = alongX ? std::max(f.ax, f.bx) : std::max(f.ay, f.by);
+            // the panel repeats every 2 m of the world: this piece's stretch of it
+            const double wrap = face.w / ppm;
+            double u0 = (c0 - std::floor(c0 / wrap) * wrap) * ppm, u1 = u0 + (c1 - c0) * ppm;
+            if (u1 > face.w) u0 = std::max(0.0, u0 - (u1 - face.w)), u1 = face.w;
+            if (!f.along) u0 = 0, u1 = std::min(double(face.w), (c1 - c0) * ppm);   // an end: the panel's edge
+            part(c0, c1, 0, hShow, SDL_FRect{face.x + float(u0), face.y + face.h - float(hShow * ppm), float(u1 - u0), float(hShow * ppm)});
+            if (!f.along || b.kind == 0) continue;
+            const BuildOpening& o = b.kind == 1 ? buildDoor : buildWindow;
+            if (!o.ok || H < o.sill + 0.3) continue;
+            // the opening over the edge's middle: this piece shows its share of it
+            const double w = std::min(o.w, b.edgeLen), oc0 = b.edgeMid - w / 2, oc1 = b.edgeMid + w / 2;
+            const double a0 = std::max(c0, oc0), a1 = std::min(c1, oc1);
+            if (a1 - a0 < 1e-6) continue;
+            const double top = std::min(H, o.sill + o.h), shown = (top - o.sill) / o.h;
+            const double su0 = (a0 - oc0) / w * o.src.w, su1 = (a1 - oc0) / w * o.src.w;
+            part(a0, a1, o.sill, top, SDL_FRect{o.src.x + float(su0), o.src.y + o.src.h * float(1.0 - shown), float(su1 - su0), o.src.h * float(shown)});
+        }
+        const double t[4][3] = {{x0, y0, b.top}, {x1, y0, b.top}, {x1, y1, b.top}, {x0, y1, b.top}};
+        quad3(t, bm.top.withAlpha(b.alpha), nullptr, H < texH - 0.2 ? 0.75f : 1.0f);
+        return true;
+    }
     // a wall piece: the side faces turned to the viewer, then its top; a door's leaf, a window's pane on the faces
     void drawWallBox(const WallBox& b) {
-        if (b.full) {   // LR-179: the module's billboard; in a turn the two nearest views cross-fade
+        const bool modules = V3J.value("solids", Json::object()).value("wall_style", std::string("procedural")) == "modules";
+        if (!modules && drawWallProc(b)) return;   // LR-180
+        if (b.full && modules) {   // LR-179: the module's billboard; in a turn the two nearest views cross-fade
             const WallView *w0 = nullptr, *w1 = nullptr;
             float blend = 0;
             if (wallViews(b.material, b.kind, b.hz, b.flip, w0, w1, blend)) {
@@ -2826,22 +3004,32 @@ struct Window::Impl : Ctx {
         const double t[4][3] = {{b.x0, b.y0, b.top}, {b.x1, b.y0, b.top}, {b.x1, b.y1, b.top}, {b.x0, b.y1, b.top}};
         quad3(t, cb, nullptr, 0.8f);
     }
-    // a hip roof over the building's cells, whatever their outline: a corner's height is its
-    // distance into the roof (the largest square of roof cells round it) times the slope, so
-    // slopes, ridges, hips and valleys follow the plan (an L, a T, a yard); the outer corners
-    // reach out to the eave
+    // a roof over the building's cells, whatever their outline, on a half-metre grid: a
+    // corner's height is its distance into the roof (the largest square of roof round it)
+    // times the slope, so slopes, ridges, hips and valleys follow the plan (an L, a T, a
+    // yard). LR-180: a rectangular building may carry a gable roof (the distance counts
+    // across the ridge only; the ends are closed with the walls' material); the covering
+    // is a 2 m texture of build_mats.json, its rows along the eave of each slope
     void drawRoofSolid(const RoofSolid& r) {
         const Json S = V3J.value("solids", Json::object());
         const double slope = S.value("roof_slope", 0.7), eave = S.value("roof_eave_m", 0.35), maxRise = S.value("roof_rise_max_m", 4.0);
         Sprite tile = sprite("tl_roof");
         bool atlasTile = false;
-        if (const auto wt = wallTex.find(S.value("roof_texture", std::string("roof_tile"))); wallsTex && wt != wallTex.end()) tile = Sprite{wallsTex, wt->second}, atlasTile = true;
-        const int X0 = int(std::floor(r.x0)), Y0 = int(std::floor(r.y0)), W = std::max(1, int(std::ceil(r.x1)) - X0), H = std::max(1, int(std::ceil(r.y1)) - Y0);
+        if (const auto bs = buildSprites.find(r.cover); buildTex && bs != buildSprites.end()) tile = Sprite{buildTex, bs->second}, atlasTile = true;
+        else if (const auto wt = wallTex.find(S.value("roof_texture", std::string("roof_tile"))); wallsTex && wt != wallTex.end()) tile = Sprite{wallsTex, wt->second}, atlasTile = true;
+        const int X0 = int(std::floor(r.x0)), Y0 = int(std::floor(r.y0)), W1 = std::max(1, int(std::ceil(r.x1)) - X0), H1 = std::max(1, int(std::ceil(r.y1)) - Y0);
+        const int W = W1 * 2, H = H1 * 2;   // half-metre cells
         std::vector<char> in(std::size_t(W) * std::size_t(H), 0);
+        std::size_t count = 0;
         for (const auto& [cx, cy] : r.cells)
-            if (cx >= X0 && cy >= Y0 && cx < X0 + W && cy < Y0 + H) in[std::size_t(cy - Y0) * W + (cx - X0)] = 1;
+            if (cx >= X0 && cy >= Y0 && cx < X0 + W1 && cy < Y0 + H1) {
+                ++count;
+                for (int dy = 0; dy < 2; ++dy)
+                    for (int dx = 0; dx < 2; ++dx) in[std::size_t((cy - Y0) * 2 + dy) * W + (cx - X0) * 2 + dx] = 1;
+            }
         auto roofed = [&](int x, int y) { return x >= 0 && y >= 0 && x < W && y < H && in[std::size_t(y) * W + x]; };
-        // a corner (i, j) of the cells' grid: its depth into the roof and where its vertex stands
+        const int gable = count == std::size_t(W1) * std::size_t(H1) ? r.gable : 0;   // a gable roof only over a plain rectangle
+        // a corner (i, j) of the grid: its depth into the roof and where its vertex stands
         struct Corner {
             double x = 0, y = 0, h = 0;
         };
@@ -2849,27 +3037,73 @@ struct Window::Impl : Ctx {
         for (int j = 0; j <= H; ++j)
             for (int i = 0; i <= W; ++i) {
                 int d = 0;
-                for (;; ++d) {
-                    bool all = true;
-                    for (int y = j - d - 1; y <= j + d && all; ++y)
-                        for (int x = i - d - 1; x <= i + d && all; ++x) all = roofed(x, y);
-                    if (!all) break;
-                }
+                if (gable == 1) d = std::min(j, H - j);
+                else if (gable == 2) d = std::min(i, W - i);
+                else
+                    for (;; ++d) {
+                        bool all = true;
+                        for (int y = j - d - 1; y <= j + d && all; ++y)
+                            for (int x = i - d - 1; x <= i + d && all; ++x) all = roofed(x, y);
+                        if (!all) break;
+                    }
                 Corner& c = cor[std::size_t(j) * (W + 1) + i];
-                c.x = X0 + i, c.y = Y0 + j;
-                c.h = r.base - 0.15 + std::min(maxRise, slope * d);
-                if (d == 0) {   // on the outline: out to the eave, away from the roof's cells round it
-                    const bool a = roofed(i - 1, j - 1), b2 = roofed(i, j - 1), c2 = roofed(i - 1, j), e = roofed(i, j);
-                    const int ox = ((a || c2) ? 0 : -1) + ((b2 || e) ? 0 : 1) + ((a || c2) && (b2 || e) ? 0 : 0);
+                c.x = X0 + i * 0.5, c.y = Y0 + j * 0.5;
+                c.h = r.base - 0.15 + std::min(maxRise, slope * d * 0.5);
+                const bool a = roofed(i - 1, j - 1), b2 = roofed(i, j - 1), c2 = roofed(i - 1, j), e = roofed(i, j);
+                const int n = int(a) + int(b2) + int(c2) + int(e);
+                if (n < 4) {   // on the outline: out to the eave, away from the roof's cells round it
+                    const int ox = ((a || c2) ? 0 : -1) + ((b2 || e) ? 0 : 1);
                     const int oy = ((a || b2) ? 0 : -1) + ((c2 || e) ? 0 : 1);
                     // a side of the outline moves straight out; an outer corner out both ways; an inner corner stays
-                    const int n = int(a) + int(b2) + int(c2) + int(e);
                     if (n == 1) c.x += eave * (a || c2 ? 1 : -1), c.y += eave * (a || b2 ? 1 : -1);
                     else if (n == 2) c.x += eave * ox, c.y += eave * oy;
-                    if (n <= 2) c.h -= slope * eave;
+                    if (n <= 2 && d == 0) c.h -= slope * eave;   // an eave hangs lower; a gable's verge keeps the slope's line
                 }
             }
         auto C = [&](int i, int j) -> const Corner& { return cor[std::size_t(j) * (W + 1) + i]; };
+        double tvx, tvy;
+        v3.screenDirToWorld(0, 1, tvx, tvy);
+        // the gable ends turned to the viewer: the wall goes on up to the roof's line
+        if (gable && buildTex && r.wallMat >= 0 && r.wallMat < int(buildMats.size())) {
+            const BuildMat& bm = buildMats[std::size_t(r.wallMat)];
+            const SDL_FRect face = bm.gable.w > 0 ? bm.gable : bm.faces[std::size_t(r.building & 0x7fff) % bm.faces.size()];
+            float tw = 1, th = 1;
+            SDL_GetTextureSize(buildTex, &tw, &th);
+            const int n = gable == 1 ? H : W;   // the end's width in half-metres
+            for (int end = 0; end < 2; ++end) {
+                const double ox = gable == 1 ? (end ? 1 : -1) : 0, oy = gable == 2 ? (end ? 1 : -1) : 0;
+                if (ox * tvx + oy * tvy <= 0.02) continue;
+                const float light = buildSideLight[gable == 2 ? (end ? 0 : 2) : (end ? 1 : 3)];
+                for (int k = 0; k < n; ++k) {
+                    const double t0 = k * 0.5, t1 = t0 + 0.5;
+                    const double h0 = std::min(maxRise, slope * std::min(k, n - k) * 0.5), h1 = std::min(maxRise, slope * std::min(k + 1, n - k - 1) * 0.5);
+                    const double wx0 = gable == 1 ? (end ? X0 + W1 : X0) : X0 + t0, wy0 = gable == 1 ? Y0 + t0 : (end ? Y0 + H1 : Y0);
+                    const double wx1 = gable == 1 ? wx0 : X0 + t1, wy1 = gable == 1 ? Y0 + t1 : wy0;
+                    const double zb = r.base - 0.2;
+                    // the panel repeats every 2 m; its middle rows (above the plinth, below the eave's shadow) go up the gable
+                    const double c0 = gable == 1 ? wy0 : wx0;
+                    const double u0 = (c0 - std::floor(c0 / 2.0) * 2.0) * 16.0, u1 = u0 + 8.0;
+                    const double vFoot = face.h - 12.0;
+                    auto vOf = [&](double h) {   // up the panel and back down, so the rows never jump
+                        const double R = vFoot - 6.0;
+                        double t = std::fmod(h * 16.0, 2 * R);
+                        if (t > R) t = 2 * R - t;
+                        return face.y + float(vFoot - t);
+                    };
+                    const double pts[4][3] = {{wx0, wy0, zb + 0.2 + h0}, {wx1, wy1, zb + 0.2 + h1}, {wx1, wy1, zb}, {wx0, wy0, zb}};
+                    const float us[4] = {face.x + float(u0), face.x + float(u1), face.x + float(u1), face.x + float(u0)};
+                    const float vs[4] = {vOf(h0 + 0.2), vOf(h1 + 0.2), vOf(0), vOf(0)};
+                    SDL_Vertex v[4];
+                    for (int q = 0; q < 4; ++q) {
+                        v3.project(pts[q][0], pts[q][1], pts[q][2], v[q].position.x, v[q].position.y);
+                        v[q].tex_coord = {us[q] / tw, vs[q] / th};
+                        v[q].color = {light, light, light, 1.0f};
+                    }
+                    static const int idx[6] = {0, 1, 2, 0, 2, 3};
+                    SDL_RenderGeometry(ren, buildTex, v, 4, idx, 6);
+                }
+            }
+        }
         struct Cell {
             double depth;
             int x, y;
@@ -2879,45 +3113,61 @@ struct Window::Impl : Ctx {
             for (int x = 0; x < W; ++x)
                 if (roofed(x, y)) {
                     const double hm = (C(x, y).h + C(x + 1, y).h + C(x, y + 1).h + C(x + 1, y + 1).h) / 4;
-                    cells.push_back({v3.depth(X0 + x + 0.5, Y0 + y + 0.5, hm), x, y});
+                    cells.push_back({v3.depth(X0 + x * 0.5 + 0.25, Y0 + y * 0.5 + 0.25, hm), x, y});
                 }
         std::sort(cells.begin(), cells.end(), [](const Cell& a, const Cell& b) { return a.depth < b.depth; });
-        double tvx, tvy;
-        v3.screenDirToWorld(0, 1, tvx, tvy);
         const ui::Colour fascia = col(sprites.colour('C'));
+        float tw = 1, th = 1;
+        SDL_GetTextureSize(tile.tex, &tw, &th);
         for (const Cell& c : cells) {
             const Corner &c00 = C(c.x, c.y), &c10 = C(c.x + 1, c.y), &c11 = C(c.x + 1, c.y + 1), &c01 = C(c.x, c.y + 1);
-            Sprite part = tile;
-            if (atlasTile) {   // a 2 m texture: the cell takes its quarter
-                const int ix = (((X0 + c.x) % 2) + 2) % 2, iy = (((Y0 + c.y) % 2) + 2) % 2;
-                part.src = SDL_FRect{tile.src.x + ix * tile.src.w / 2, tile.src.y + iy * tile.src.h / 2, tile.src.w / 2, tile.src.h / 2};
-            }
             // two triangles split along the diagonal that climbs most (a hip or a valley
-            // runs along it), each lit by its own slope
+            // runs along it), each lit by its own slope and carrying the covering's rows
+            // along its own eave
             {
                 const Corner* cs[4] = {&c00, &c10, &c11, &c01};
-                float tw = 1, th = 1;
-                SDL_GetTextureSize(part.tex, &tw, &th);
-                const float us[4] = {part.src.x, part.src.x + part.src.w, part.src.x + part.src.w, part.src.x};
-                const float vs[4] = {part.src.y, part.src.y, part.src.y + part.src.h, part.src.y + part.src.h};
+                const int gi[4] = {c.x, c.x + 1, c.x + 1, c.x}, gj[4] = {c.y, c.y, c.y + 1, c.y + 1};
                 const bool main = std::abs(c00.h - c11.h) >= std::abs(c10.h - c01.h);
                 const int tri[2][3] = {{main ? 0 : 1, main ? 1 : 2, main ? 2 : 3}, {main ? 0 : 1, main ? 2 : 3, main ? 3 : 0}};
                 SDL_Vertex v[6];
                 for (int t = 0; t < 2; ++t) {
                     const Corner &p0 = *cs[tri[t][0]], &p1 = *cs[tri[t][1]], &p2 = *cs[tri[t][2]];
-                    const double ax = p1.x - p0.x, ay = p1.y - p0.y, az = (p1.h - p0.h) * v3.vk, bx = p2.x - p0.x, by = p2.y - p0.y, bz = (p2.h - p0.h) * v3.vk;
+                    const double ax = gi[tri[t][1]] - gi[tri[t][0]], ay = gj[tri[t][1]] - gj[tri[t][0]], az = (p1.h - p0.h) * 2 * v3.vk, bx = gi[tri[t][2]] - gi[tri[t][0]], by = gj[tri[t][2]] - gj[tri[t][0]], bz = (p2.h - p0.h) * 2 * v3.vk;
                     double nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
                     if (nz < 0) nx = -nx, ny = -ny, nz = -nz;
                     const float l = float(std::clamp(0.5 + 0.55 * v3.shade(nx, ny, nz), 0.0, 1.0));   // softer than the ground: a roof keeps its colour in the shade
+                    // the slope runs down along (nx, ny): the texture's rows lie across it
+                    const bool alongY = std::abs(ny) >= std::abs(nx);
+                    const int sgn = (alongY ? ny : nx) >= 0 ? 1 : -1;
+                    int amin = 1 << 30, smin = 1 << 30;
+                    for (int q = 0; q < 4; ++q) amin = std::min(amin, alongY ? gi[q] : gj[q]), smin = std::min(smin, sgn * (alongY ? gj[q] : gi[q]));
+                    const int abase = ((amin % 4) + 4) % 4;
+                    // the rows' spacing on the screen, so a texel of the covering stays an art pixel on any slope
+                    const double per = tile.src.w;   // the covering's period, texels (it lies twice down the sprite)
+                    double rowPx = 8.0;              // texels per half-metre down the slope
+                    {
+                        const double gl = std::hypot(nx, ny), dz = gl > 1e-9 ? -gl / std::max(1e-9, nz) / v3.vk : 0;   // the fall per metre down the slope
+                        const double ddx = alongY ? 0 : sgn, ddy = alongY ? sgn : 0, eex = alongY ? 1 : 0, eey = alongY ? 0 : 1;
+                        float o0x, o0y, o1x, o1y, o2x, o2y;
+                        v3.project(0, 0, 0, o0x, o0y), v3.project(ddx, ddy, dz, o1x, o1y), v3.project(eex, eey, 0, o2x, o2y);
+                        const double ex = o2x - o0x, ey = o2y - o0y, sx = o1x - o0x, sy = o1y - o0y, el = std::hypot(ex, ey);
+                        if (el > 1e-6) rowPx = std::clamp(std::abs(ex * sy - ey * sx) / el / v3.tp, 0.25, 2.5) * 8.0;
+                    }
+                    const double sbase = std::fmod(std::fmod(smin * rowPx, per) + per, per);
                     for (int m = 0; m < 3; ++m) {
                         const int q = tri[t][m];
                         SDL_Vertex& o = v[t * 3 + m];
                         v3.project(cs[q]->x, cs[q]->y, cs[q]->h, o.position.x, o.position.y);
-                        o.tex_coord = {us[q] / tw, vs[q] / th};
+                        if (atlasTile) {
+                            const double ua = (abase + (alongY ? gi[q] : gj[q]) - amin) / 4.0, us = sbase + (sgn * (alongY ? gj[q] : gi[q]) - smin) * rowPx;
+                            o.tex_coord = {(tile.src.x + 0.02f + float(ua) * (tile.src.w - 0.04f)) / tw, (tile.src.y + float(std::clamp(us, 0.02, double(tile.src.h) - 0.02))) / th};
+                        } else {
+                            o.tex_coord = {(tile.src.x + ((q == 1 || q == 2) ? tile.src.w : 0)) / tw, (tile.src.y + (q >= 2 ? tile.src.h : 0)) / th};
+                        }
                         o.color = {l, l, l, 1.0f};
                     }
                 }
-                SDL_RenderGeometry(ren, part.tex, v, 6, nullptr, 0);
+                SDL_RenderGeometry(ren, tile.tex, v, 6, nullptr, 0);
             }
             // the eave's dark edge on the outline's sides turned to the viewer
             const struct {
@@ -4920,6 +5170,7 @@ struct Window::Impl : Ctx {
         if (const char* s = SDL_getenv("LR_2D_ZOOM")) farZoom = std::atoi(s) == 0, zoom = std::clamp(std::atoi(s), 1, 3);
         if (const char* s = SDL_getenv("LR_2D_YAW")) v3.yaw = v3.yawTo = std::atof(s) * 3.14159265358979 / 180.0;   // LR-178: shots
         if (const char* s = SDL_getenv("LR_2D_FLAT"); s && *s == '1') v3.enabled = false;
+        if (const char* s = SDL_getenv("LR_2D_ROOFS"); s && *s) roofMode = s;   // LR-180: shots of the cut-away ("none")
         if (const char* s = SDL_getenv("LR_2D_CAM")) {   // LR-178: shots of a place, "x,y" in metres from the camera's start
             double dx = 0, dy = 0;
             if (std::sscanf(s, "%lf,%lf", &dx, &dy) == 2) camX += dx, camY += dy, follow = false, selectIndex = -1, camPinned = true;
