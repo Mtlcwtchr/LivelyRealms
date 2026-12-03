@@ -1,0 +1,47 @@
+{
+ "_doc": "LR-186: правление культуры (src/sim/governance.cpp): как называются правитель, совет и собрание (null: собрания нет), должности 0..3, сфера должности 1 (sphere: действия, которые она решает наказом), что правитель решает указом (decree), запреты обычая сверх общих (locks), слово для воды, вес обычая в предложениях (custom: действие -> поправка шанса). Строки ключами gov.<культура>.*.",
+ "kind": "government",
+ "id": "egyptian",
+ "belts": [
+  "nile"
+ ],
+ "cultures": [],
+ "gov_type": "gov.egyptian.gov_type",
+ "about": "gov.egyptian.about",
+ "ruler": "gov.egyptian.ruler",
+ "council": "gov.egyptian.council",
+ "assembly": null,
+ "offices": [
+  "gov.egyptian.office0",
+  "gov.egyptian.office1",
+  "gov.egyptian.office2",
+  "gov.egyptian.office3"
+ ],
+ "sphere": [
+  "fields"
+ ],
+ "decree": [
+  "fields",
+  "graze",
+  "water",
+  "store",
+  "feast",
+  "militia",
+  "tax",
+  "exile",
+  "stranger",
+  "craft"
+ ],
+ "locks": [
+  {
+   "action": "tax",
+   "below": 3,
+   "why": "gov.egyptian.lock_tax"
+  }
+ ],
+ "water": "gov.egyptian.water",
+ "custom": {
+  "militia": -8
+ },
+ "custom_why": "gov.egyptian.custom"
+}

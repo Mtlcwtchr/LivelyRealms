@@ -60,6 +60,7 @@ using socket_t = int;
 #include "client2d/farm2d.hpp"
 #include "client2d/relief2d.hpp"
 #include "client2d/build2d.hpp"
+#include "client2d/settle2d.hpp"
 #include "client2d/grid2d.hpp"
 #include "client2d/sheet2d.hpp"
 #include "client2d/culture2d.hpp"
@@ -749,6 +750,13 @@ void dispatch(App& a, Reply& s, const std::string& method, const std::string& pa
             const bool place = path.rfind("/api/build/place", 0) == 0;
             respond(s, 200, "application/json",
                     (place ? c2::placeJson(*a.world, a.text, who, st) : c2::previewJson(*a.world, a.text, who, st)).dump());
+        } else if (path.rfind("/api/settle/room", 0) == 0 && method == "POST") {
+            // LR-186: the settlement window's build sketch read by the room rules
+            respond(s, 200, "application/json", c2::settleRoomJson(*a.world, a.text, Json::parse(body.empty() ? "{}" : body)).dump());
+        } else if (path.rfind("/api/settle", 0) == 0) {
+            // LR-186: the settlement window (src/client2d/settle2d): ?office= tries an office on, ?gov= a culture's government
+            respond(s, 200, "application/json",
+                    c2::settleJson(*a.world, a.text, controlled(a), intParam(path, "office", -1), queryParam(path, "gov")).dump());
         } else if (path.rfind("/api/colony", 0) == 0) {
             // AL-94: the colony window (tools/game_2d/web/colony.js)
             if (path.rfind("/api/colony/mode", 0) == 0 && method == "POST") {

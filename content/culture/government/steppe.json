@@ -1,0 +1,34 @@
+{
+ "_doc": "LR-186: правление культуры (src/sim/governance.cpp): как называются правитель, совет и собрание (null: собрания нет), должности 0..3, сфера должности 1 (sphere: действия, которые она решает наказом), что правитель решает указом (decree), запреты обычая сверх общих (locks), слово для воды, вес обычая в предложениях (custom: действие -> поправка шанса). Строки ключами gov.<культура>.*.",
+ "kind": "government",
+ "id": "steppe",
+ "belts": [
+  "steppe"
+ ],
+ "cultures": [],
+ "gov_type": "gov.steppe.gov_type",
+ "about": "gov.steppe.about",
+ "ruler": "gov.steppe.ruler",
+ "council": "gov.steppe.council",
+ "assembly": "gov.steppe.assembly",
+ "offices": [
+  "gov.steppe.office0",
+  "gov.steppe.office1",
+  "gov.steppe.office2",
+  "gov.steppe.office3"
+ ],
+ "sphere": [
+  "graze"
+ ],
+ "decree": [
+  "militia",
+  "store",
+  "feast"
+ ],
+ "locks": [],
+ "water": "gov.steppe.water",
+ "custom": {
+  "militia": 4
+ },
+ "custom_why": "gov.steppe.custom"
+}

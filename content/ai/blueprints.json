@@ -1,0 +1,24 @@
+{
+ "_doc": "LR-186: замыслы (блупринты) окна поселения, вкладка «Стройка» (src/client2d/settle2d.cpp, дизайн Settlement.dc.html BPS/FURN). Готовых зданий нет: замысел - это требования к тому, что стоит внутри (needs: предмет утвари -> [мин, макс]; макс 0 = этого не должно быть), а чем станет помещение, решают правила комнат content/ai/rooms.json по содержимому. rooms: какие типы комнат замысел принимает. furniture: утварь палитры (object - тип объекта сима, его читают правила комнат). grid: размер наброска в клетках (по краю стены), door/window: клетки двери и окна на кольце стен. preset: набросок по умолчанию (номер клетки -> утварь).",
+ "kind": "blueprints",
+ "grid": [12, 9],
+ "furniture": [
+  {"id": "hearth", "object": "hearth", "name": "bp.f.hearth", "icon": "flame"},
+  {"id": "table", "object": "table", "name": "bp.f.table", "icon": "table"},
+  {"id": "bed", "object": "bed", "name": "bp.f.bed", "icon": "bed"},
+  {"id": "pithos", "object": "storage_jar", "name": "bp.f.pithos", "icon": "jar"},
+  {"id": "loom", "object": "loom_frame", "name": "bp.f.loom", "icon": "loom"},
+  {"id": "altar", "object": "shrine", "name": "bp.f.altar", "icon": "altar"},
+  {"id": "trough", "object": "livestock_pen", "name": "bp.f.trough", "icon": "bowl"}
+ ],
+ "blueprints": [
+  {"id": "living", "name": "bp.living", "needs": {"hearth": [1, 9], "table": [1, 9], "bed": [2, 9]}, "rooms": ["home"], "preset": {"43": "hearth", "46": "table", "26": "bed", "29": "bed"}},
+  {"id": "store", "name": "bp.store", "needs": {"pithos": [4, 99], "hearth": [0, 0]}, "rooms": ["granary", "storeroom"], "preset": {"14": "pithos", "15": "pithos", "16": "pithos"}},
+  {"id": "weaver", "name": "bp.weaver", "needs": {"loom": [1, 9], "table": [1, 9]}, "rooms": ["weaving"], "preset": {"38": "loom"}},
+  {"id": "shrine", "name": "bp.shrine", "needs": {"altar": [1, 1], "bed": [0, 0], "table": [0, 0]}, "rooms": ["chapel"], "preset": {"41": "altar", "26": "bed"}},
+  {"id": "byre", "name": "bp.byre", "needs": {"trough": [2, 99], "bed": [0, 0]}, "rooms": ["byre"], "preset": {"62": "trough"}}
+ ],
+ "door": 101,
+ "window": 6,
+ "dirty": [["trough", "bed"]]
+}

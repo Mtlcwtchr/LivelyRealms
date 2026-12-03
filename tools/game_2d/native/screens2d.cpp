@@ -116,6 +116,7 @@ void Screens::open(const std::string& id, const Json& args) {
     else if (id == "workshop") openWorkshop(c_, *this);
     else if (id == "build") openBuild(c_, *this);
     else if (id == "colony") openColony(c_, *this);
+    else if (id == "settle") openSettle(c_, *this);   // LR-186: the settlement window (V)
     else if (id == "dynasty") openDynasty(c_, *this);
     else if (id == "map") openWorldMap(c_, *this);
     else if (id == "culture") openCulture(c_, *this, args.is_number() ? args.get<long long>() : -1);

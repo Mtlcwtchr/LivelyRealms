@@ -645,6 +645,8 @@ Json locArgs(const Loc& loc, const std::string& lang, const World& w, const Json
                 a[k] = ref("rites.rite", s);
             } else if (k == "aim") {
                 a[k] = ref("rites.aim", s);
+            } else if (k == "gov") { // LR-186: an action of the settlement's government
+                a[k] = ref("gov.act", s);
             } else if (k == "why" || k == "for") {
                 a[k] = reasonText(loc, lang, s);
             } else {

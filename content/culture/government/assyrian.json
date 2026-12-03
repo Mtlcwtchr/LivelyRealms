@@ -1,0 +1,46 @@
+{
+ "_doc": "LR-186: правление культуры (src/sim/governance.cpp): как называются правитель, совет и собрание (null: собрания нет), должности 0..3, сфера должности 1 (sphere: действия, которые она решает наказом), что правитель решает указом (decree), запреты обычая сверх общих (locks), слово для воды, вес обычая в предложениях (custom: действие -> поправка шанса). Строки ключами gov.<культура>.*.",
+ "kind": "government",
+ "id": "assyrian",
+ "belts": [
+  "mesopotamia"
+ ],
+ "cultures": [],
+ "gov_type": "gov.assyrian.gov_type",
+ "about": "gov.assyrian.about",
+ "ruler": "gov.assyrian.ruler",
+ "council": "gov.assyrian.council",
+ "assembly": "gov.assyrian.assembly",
+ "offices": [
+  "gov.assyrian.office0",
+  "gov.assyrian.office1",
+  "gov.assyrian.office2",
+  "gov.assyrian.office3"
+ ],
+ "sphere": [
+  "water",
+  "fields"
+ ],
+ "decree": [
+  "fields",
+  "water",
+  "store",
+  "feast",
+  "militia",
+  "tax",
+  "stranger",
+  "craft"
+ ],
+ "locks": [
+  {
+   "action": "tax",
+   "below": 3,
+   "why": "gov.assyrian.lock_tax"
+  }
+ ],
+ "water": "gov.assyrian.water",
+ "custom": {
+  "militia": 4
+ },
+ "custom_why": "gov.assyrian.custom"
+}

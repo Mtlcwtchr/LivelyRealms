@@ -7,7 +7,7 @@
   {"id": "kin", "icon": "tree", "key": "R", "screen": "dynasty", "name": "ui2d.hv.rail.kin"},
   {"id": "gods", "icon": "altar", "key": "G", "drawer": "gods", "name": "ui2d.hv.rail.gods"},
   {"id": "build", "icon": "hammer", "key": "B", "screen": "build", "name": "ui2d.hv.rail.build"},
-  {"id": "settle", "icon": "people", "key": "V", "screen": "colony", "name": "ui2d.hv.rail.settle"}
+  {"id": "settle", "icon": "people", "key": "V", "screen": "settle", "name": "ui2d.hv.rail.settle"}
  ],
  "hotbar": [
   {"icon": "flame", "acts": ["pray_alone"], "name": "ui2d.hv.hot.pray"},
