@@ -83,6 +83,9 @@ public:
     // the ornament strip across `w` (its height); a two-colour 12x12 icon of hud_v2_icons.json;
     // a heading in the theme's face and its width; content/ui/hud_v2.json
     virtual const lr::client2d::Theme2d& theme() const = 0;
+    // LR-189: the theme a culture wears (null: none), and wearing it now ("": back to the led one's)
+    virtual const lr::client2d::Theme2d* themeOf(const std::string& culture) const = 0;
+    virtual void previewTheme(const std::string& culture) = 0;
     virtual std::string word(const std::string& w) const = 0;
     virtual void panel(const ui::Rect& r) = 0;
     virtual float ornament(float x, float y, float w) = 0;
