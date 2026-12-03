@@ -280,6 +280,7 @@ struct Window::Impl : Ctx {
     struct BuildMat {
         std::string name, roof;
         std::vector<SDL_FRect> faces;
+        std::vector<SDL_FRect> aged, agedShade;   // LR-185: the wall time has worked on: the sunny and the shaded sides
         SDL_FRect gable{0, 0, 0, 0};   // the gable end's panel (w 0 = the wall's own)
         SDL_FRect post{0, 0, 0, 0};    // LR-181: the corner post / quoins at a wall's ends
         SDL_FRect chimney{0, 0, 0, 0}; // the chimney's masonry
@@ -299,6 +300,7 @@ struct Window::Impl : Ctx {
     double buildPlainShare = 0.0;
     struct BuildCover {
         ui::Colour ridge{0.8f, 0.6f, 0.4f, 1.0f}, valley{0.2f, 0.12f, 0.08f, 1.0f}, fascia{0.3f, 0.18f, 0.1f, 1.0f};
+        std::vector<std::string> aged;   // LR-185: the covering time has worked on (sprites)
         std::string finial;   // LR-185: what crowns the ridge's ends: knob, cross or nothing
     };
     std::map<std::string, BuildCover> buildCovers;   // LR-181: a covering's ridge, valley and fascia colours
@@ -1869,6 +1871,11 @@ struct Window::Impl : Ctx {
                 for (const auto& f : m["faces"])
                     if (f.is_string())
                         if (const auto it = buildSprites.find(f.get<std::string>()); it != buildSprites.end()) bm.faces.push_back(it->second);
+            for (const char* key : {"aged", "aged_shade"})
+                if (m.contains(key) && m[key].is_array())
+                    for (const auto& f : m[key])
+                        if (f.is_string())
+                            if (const auto it = buildSprites.find(f.get<std::string>()); it != buildSprites.end()) (std::string(key) == "aged" ? bm.aged : bm.agedShade).push_back(it->second);
             if (bm.faces.empty()) continue;
             bm.top = hexc(m.value("top", std::string("#6a4426")).c_str());
             if (const auto it = buildSprites.find(m.value("gable", std::string())); it != buildSprites.end()) bm.gable = it->second;
@@ -1912,6 +1919,8 @@ struct Window::Impl : Ctx {
                 bc.valley = hexc(c.value("valley", std::string("#30201a")).c_str());
                 bc.fascia = hexc(c.value("fascia", std::string("#4a2e1c")).c_str());
                 bc.finial = c.value("finial", std::string());
+                for (const auto& a : c.value("aged", Json::array()))
+                    if (a.is_string() && buildSprites.count(a.get<std::string>())) bc.aged.push_back(a.get<std::string>());
                 buildCovers[name] = bc;
             }
         buildDetails = j.value("details", Json::object());
@@ -4091,6 +4100,10 @@ struct Window::Impl : Ctx {
         };
         const Face faces[4] = {{x0, y1, x1, y1, 0, 1, b.hz, 0}, {x1, y0, x0, y0, 0, -1, b.hz, 2}, {x1, y1, x1, y0, 1, 0, !b.hz, 1}, {x0, y0, x0, y1, -1, 0, !b.hz, 3}};
         for (const Face& f : faces) {
+            // LR-185: an aged house's outer faces carry the panel time has worked on (the shaded sides the mossier one)
+            const std::vector<SDL_FRect>& ag = f.side >= 2 && !bm.agedShade.empty() ? bm.agedShade : bm.aged;
+            const bool old = b.aged && b.built && !ag.empty() && (f.nx + f.ny > 0) != b.flip && ag[0].h == face.h;
+            const SDL_FRect fc = old ? ag[(b.seed >> 3) % ag.size()] : face;
             if (f.nx * tvx + f.ny * tvy <= 0.02) continue;
             const float light = buildSideLight[f.side];
             // a part of the face between the axis coordinates c0..c1 and the heights h0..h1 with the source rect
@@ -4107,11 +4120,12 @@ struct Window::Impl : Ctx {
             const bool alongX = std::abs(f.ny) > 0.5;
             const double c0 = alongX ? std::min(f.ax, f.bx) : std::min(f.ay, f.by), c1 = alongX ? std::max(f.ax, f.bx) : std::max(f.ay, f.by);
             // the panel repeats every 2 m of the world: this piece's stretch of it
-            const double wrap = face.w / ppm;
-            double u0 = (c0 - std::floor(c0 / wrap) * wrap) * ppm, u1 = u0 + (c1 - c0) * ppm;
-            if (u1 > face.w) u0 = std::max(0.0, u0 - (u1 - face.w)), u1 = face.w;
-            if (!f.along) u0 = 0, u1 = std::min(double(face.w), (c1 - c0) * ppm);   // an end: the panel's edge
-            part(c0, c1, 0, hShow, SDL_FRect{face.x + float(u0), face.y + face.h - float(hShow * ppm), float(u1 - u0), float(hShow * ppm)});
+            const double wrap = fc.w / ppm;
+            const double cu = c0 + (old ? double((b.seed >> 5) % 6) : 0.0);   // every aged house starts elsewhere along the long panel
+            double u0 = (cu - std::floor(cu / wrap) * wrap) * ppm, u1 = u0 + (c1 - c0) * ppm;
+            if (u1 > fc.w) u0 = std::max(0.0, u0 - (u1 - fc.w)), u1 = fc.w;
+            if (!f.along) u0 = 0, u1 = std::min(double(fc.w), (c1 - c0) * ppm);   // an end: the panel's edge
+            part(c0, c1, 0, hShow, SDL_FRect{fc.x + float(u0), fc.y + fc.h - float(hShow * ppm), float(u1 - u0), float(hShow * ppm)});
             if (f.along && H >= texH - 0.2) {   // LR-181: the eave's shadow under the roof, the wall's foot darkening the ground
                 const double es = buildDetails.value("eave_shade_m", 0.4), fs = buildDetails.value("foot_shade_m", 0.3);
                 const float ea = float(buildDetails.value("eave_shade", 0.28)), fa = float(buildDetails.value("foot_shade", 0.2));
@@ -4238,7 +4252,10 @@ struct Window::Impl : Ctx {
         const double slope = S.value("roof_slope", 0.7), eave = S.value("roof_eave_m", 0.35), maxRise = S.value("roof_rise_max_m", 4.0);
         Sprite tile = sprite("tl_roof");
         bool atlasTile = false;
-        if (const auto bs = buildSprites.find(r.cover); buildTex && bs != buildSprites.end()) tile = Sprite{buildTex, bs->second}, atlasTile = true;
+        std::string coverPic = r.cover;
+        if (const auto bc = buildCovers.find(r.cover); bc != buildCovers.end() && !bc->second.aged.empty() && aged(r.building))
+            coverPic = bc->second.aged[hash2(int(r.building & 0xffff), 7, 1861u) % bc->second.aged.size()];
+        if (const auto bs = buildSprites.find(coverPic); buildTex && bs != buildSprites.end()) tile = Sprite{buildTex, bs->second}, atlasTile = true;
         else if (const auto wt = wallTex.find(S.value("roof_texture", std::string("roof_tile"))); wallsTex && wt != wallTex.end()) tile = Sprite{wallsTex, wt->second}, atlasTile = true;
         const int X0 = int(std::floor(r.x0)), Y0 = int(std::floor(r.y0)), W1 = std::max(1, int(std::ceil(r.x1)) - X0), H1 = std::max(1, int(std::ceil(r.y1)) - Y0);
         const int W = W1 * 2, H = H1 * 2;   // half-metre cells
@@ -4384,9 +4401,10 @@ struct Window::Impl : Ctx {
                     const int sgn = (alongY ? ny : nx) >= 0 ? 1 : -1;
                     int amin = 1 << 30, smin = 1 << 30;
                     for (int q = 0; q < 4; ++q) amin = std::min(amin, alongY ? gi[q] : gj[q]), smin = std::min(smin, sgn * (alongY ? gj[q] : gi[q]));
-                    const int abase = ((amin % 4) + 4) % 4;
+                    const int aper = std::max(4, int(std::lround(tile.src.w / (buildPpm / 2))));   // half-metres in the covering's run along the eave
+                    const int abase = ((amin % aper) + aper) % aper;
                     // the rows' spacing on the screen, so a texel of the covering stays an art pixel on any slope
-                    const double per = tile.src.w;   // the covering's period, texels (it lies twice down the sprite)
+                    const double per = atlasTile ? tile.src.h / 2 : tile.src.w;   // the covering's period down the slope, texels (it lies twice down the sprite)
                     double rowPx = buildPpm / 2;              // texels per half-metre down the slope
                     {
                         const double gl = std::hypot(nx, ny), dz = gl > 1e-9 ? -gl / std::max(1e-9, nz) / v3.vk : 0;   // the fall per metre down the slope
@@ -4402,7 +4420,7 @@ struct Window::Impl : Ctx {
                         SDL_Vertex& o = v[t * 3 + m];
                         v3.project(cs[q]->x, cs[q]->y, cs[q]->h, o.position.x, o.position.y);
                         if (atlasTile) {
-                            const double ua = (abase + (alongY ? gi[q] : gj[q]) - amin) / 4.0, us = sbase + (sgn * (alongY ? gj[q] : gi[q]) - smin) * rowPx;
+                            const double ua = (abase + (alongY ? gi[q] : gj[q]) - amin) / double(aper), us = sbase + (sgn * (alongY ? gj[q] : gi[q]) - smin) * rowPx;
                             o.tex_coord = {(tile.src.x + 0.02f + float(ua) * (tile.src.w - 0.04f)) / tw, (tile.src.y + float(std::clamp(us, 0.02, double(tile.src.h) - 0.02))) / th};
                         } else {
                             o.tex_coord = {(tile.src.x + ((q == 1 || q == 2) ? tile.src.w : 0)) / tw, (tile.src.y + (q >= 2 ? tile.src.h : 0)) / th};
@@ -4488,20 +4506,46 @@ struct Window::Impl : Ctx {
                     const Corner &p = *cs[q], &o = *cs[(q + 2) % 4], &a = *cs[(q + 1) % 4], &b2 = *cs[(q + 3) % 4];
                     if (std::abs(a.h - b2.h) > eps) continue;
                     if (p.h > a.h + eps && o.h <= a.h + eps) caps.push_back({o.x, o.y, o.h + 0.03, p.x, p.y, p.h + 0.03, hipPx, cover.ridge});          // a hip climbs to p
-                    else if (p.h < a.h - eps && std::abs(o.h - a.h) < eps) lines.push_back({p.x, p.y, p.h + 0.02, o.x, o.y, o.h + 0.02, hipPx, cover.valley});   // a valley runs down to p
+                    else if (p.h < a.h - eps && std::abs(o.h - a.h) < eps) lines.push_back({p.x, p.y, p.h + 0.02, o.x, o.y, o.h + 0.02, std::max(1.0f, hipPx - 1), cover.valley});   // a valley runs down to p
                 }
             }
-            // LR-185: the edges' lines, then the caps: a dark outline under each, the cap over it, the joints of the ridge's tiles
+            // LR-185: the edges' lines, then the caps as rounded tiles: a dark outline under all of them, the body,
+            // a lit upper edge and a shaded lower one, the tiles' joints; where caps meet or end, a boss closes the joint
             for (const Seg& g : lines) seg3(g.x0, g.y0, g.h0, g.x1, g.y1, g.h1, g.px, g.c);
-            if (linePx > 0)
-                for (const Seg& g : caps) seg3(g.x0, g.y0, g.h0, g.x1, g.y1, g.h1, g.px + 2 * linePx, cover.valley);
-            for (const Seg& g : caps) seg3(g.x0, g.y0, g.h0, g.x1, g.y1, g.h1, g.px, g.c);
-            if (linePx > 0)
-                for (std::size_t k = 0; k < nRidge; ++k) {
-                    const Seg& g = caps[k];
-                    const double t = 0.12;
-                    seg3(g.x0, g.y0, g.h0, g.x0 + (g.x1 - g.x0) * t, g.y0 + (g.y1 - g.y0) * t, g.h0, g.px, tone(cover.ridge, 0.72f));
+            struct Knot {
+                double x, y, h;
+                float px;
+                int n;
+            };
+            std::map<std::tuple<long, long, long>, Knot> knots;
+            for (const Seg& g : caps)
+                for (int e = 0; e < 2; ++e) {
+                    const double kx = e ? g.x1 : g.x0, ky = e ? g.y1 : g.y0, kh = e ? g.h1 : g.h0;
+                    Knot& k = knots[{std::lround(kx * 8), std::lround(ky * 8), std::lround(kh * 8)}];
+                    k.x = kx, k.y = ky, k.h = kh, k.px = std::max(k.px, g.px), ++k.n;
                 }
+            const ui::Colour capDark = tone(cover.ridge, 0.42f), capLit = tone(cover.ridge, 1.16f), capShade = tone(cover.ridge, 0.8f), capJoint = tone(cover.ridge, 0.66f);
+            const double capUp = 1.0 / T;   // an art pixel up
+            auto bossPx = [](const Knot& k) { return k.n == 2 ? k.px : k.px + 1.0f; };   // a joint of three, or a cap's end, stands a little prouder
+            if (linePx > 0) {
+                for (const Seg& g : caps) seg3(g.x0, g.y0, g.h0, g.x1, g.y1, g.h1, g.px + 2 * linePx, capDark);
+                for (const auto& [key, k] : knots) dot3(k.x, k.y, k.h, bossPx(k) + 2 * linePx, capDark);
+            }
+            for (const Seg& g : caps) seg3(g.x0, g.y0, g.h0, g.x1, g.y1, g.h1, g.px, g.c);
+            for (const Seg& g : caps) {
+                if (g.px < 2) continue;
+                seg3(g.x0, g.y0, g.h0 - capUp * (g.px - 1) / 2, g.x1, g.y1, g.h1 - capUp * (g.px - 1) / 2, 1.0f, capShade);
+                seg3(g.x0, g.y0, g.h0 + capUp * (g.px - 1) / 2, g.x1, g.y1, g.h1 + capUp * (g.px - 1) / 2, 1.0f, capLit);
+            }
+            if (linePx > 0)
+                for (const Seg& g : caps) {   // the joint between two cap tiles, every half metre
+                    const double t = 0.5 - 0.06, t2 = 0.5 + 0.06;
+                    seg3(g.x0 + (g.x1 - g.x0) * t, g.y0 + (g.y1 - g.y0) * t, g.h0 + (g.h1 - g.h0) * t, g.x0 + (g.x1 - g.x0) * t2, g.y0 + (g.y1 - g.y0) * t2, g.h0 + (g.h1 - g.h0) * t2, g.px, capJoint);
+                }
+            for (const auto& [key, k] : knots) {
+                dot3(k.x, k.y, k.h, bossPx(k), cover.ridge);
+                if (k.n != 2) dot3(k.x, k.y, k.h + capUp * bossPx(k) / 4, bossPx(k) / 2, capLit);
+            }
             // what crowns the ridge's ends
             if (const double fm = buildDetails.value("finial_m", 0.0); fm > 0 && !cover.finial.empty() && cover.finial != "none")
                 for (const auto& [ij, n] : ridgeEnds) {
@@ -4577,6 +4621,16 @@ struct Window::Impl : Ctx {
         }
     }
     // LR-181: a line between two world points, `px` art pixels thick on the screen
+    // LR-185: a square of `px` art pixels at a world point (a joint of the roof's caps)
+    void dot3(double x, double y, double h, float px, const ui::Colour& c) {
+        float sx, sy;
+        v3.project(x, y, h, sx, sy);
+        const float w = px * float(scale());
+        SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+        SDL_SetRenderDrawColorFloat(ren, c.r, c.g, c.b, c.a);
+        const SDL_FRect r{std::round(sx - w / 2), std::round(sy - w / 2), w, w};
+        SDL_RenderFillRect(ren, &r);
+    }
     void seg3(double x0, double y0, double h0, double x1, double y1, double h1, float px, const ui::Colour& c) {
         float ax, ay, bx, by;
         v3.project(x0, y0, h0, ax, ay), v3.project(x1, y1, h1, bx, by);

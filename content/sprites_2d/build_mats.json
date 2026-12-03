@@ -1,5 +1,5 @@
 {
- "_doc": "LR-180: пиксельные материалы процедурных построек 3D-вида 2D-клиента (window2d.cpp drawWallBox / drawRoofSolid). Сгенерировано tools/content_gen/gen_build_mats_2d.py: правьте там и перезапустите. Стены и крыши строятся геометрией по плану дома, на них ложатся эти текстуры (16 px на метр). materials: материал стены → варианты панели лица 2x3 м (faces; вариант выбирается по дому), top — цвет среза стены сверху, roof — покрытие крыши по умолчанию для домов из этого материала, gable — чем зашит фронтон двускатной крыши (если не задано, тем же материалом). pieces: по подстроке в имени детали стройки (piece) выбирается материал, default — если ничего не подошло. openings: дверь и окно — картинка и её размер на стене в метрах (w_m, h_m), sill_m — высота низа окна. Покрытия крыш (roof_*) 2x2 м, ряды идут вдоль карниза; в атласе лежат дважды по высоте (для бесшовного повтора по скату). LR-181: post — угловой столб/угловые камни на концах стен, chimney — кладка трубы; openings.window.plain — окно без ставен для доли домов plain_share; covers — цвета конька/рёбер (ridge), ендов (valley) и карнизной доски (fascia) по покрытию; details — толщина конька и рёбер в арт-пикселях, tint — разброс яркости крыш по домам, eave_shade* — тень свеса на стене под крышей (высота в метрах и сила), foot_shade* — затемнение земли у подножия стены; chimney — доля домов с трубой, её ширина, высота над скатом и отступ от конька, дым. side_light — яркость граней по сторонам света (юг, восток, север, запад). Правка подхватывается без пересборки. LR-182: атлас собирает tools/content_gen/vibe_art/pack.py (32 px на метр): к прежним материалам добавлены наборы поясов сеттинга (исходники нарисованы через codex, tools/content_gen/vibe_art/raw2). style_sets: стиль построек культуры (build_style) -> набор; sets: набор -> какой материал набора заменяет базовый (log, plank, daub, stone, brick), пол комнат (floor), цвет столбов веранды (column), цвет каменного бортика вокруг полов (curb); LR-185 крыши: covers.<покрытие>.finial — навершие на концах конька двускатной крыши (knob шишка, cross перекрещенные ветровые доски, none); details: cap_outline_px тёмная обводка конька и рёбер, edge_px линии по краям ската (светлая кромка, тень под карнизной доской, контур дальних краёв), fascia_m высота карнизной доски, verge_board во сколько ветровая доска фронтона светлее карнизной, slope_grade насколько скат темнее у свеса и светлее у конька, finial_m высота навершия; у материала набора свои door и window (картинка, размер по ней).",
+ "_doc": "LR-180: пиксельные материалы процедурных построек 3D-вида 2D-клиента (window2d.cpp drawWallBox / drawRoofSolid). Сгенерировано tools/content_gen/gen_build_mats_2d.py: правьте там и перезапустите. Стены и крыши строятся геометрией по плану дома, на них ложатся эти текстуры (16 px на метр). materials: материал стены → варианты панели лица 2x3 м (faces; вариант выбирается по дому), top — цвет среза стены сверху, roof — покрытие крыши по умолчанию для домов из этого материала, gable — чем зашит фронтон двускатной крыши (если не задано, тем же материалом). pieces: по подстроке в имени детали стройки (piece) выбирается материал, default — если ничего не подошло. openings: дверь и окно — картинка и её размер на стене в метрах (w_m, h_m), sill_m — высота низа окна. Покрытия крыш (roof_*) 2x2 м, ряды идут вдоль карниза; в атласе лежат дважды по высоте (для бесшовного повтора по скату). LR-181: post — угловой столб/угловые камни на концах стен, chimney — кладка трубы; openings.window.plain — окно без ставен для доли домов plain_share; covers — цвета конька/рёбер (ridge), ендов (valley) и карнизной доски (fascia) по покрытию; details — толщина конька и рёбер в арт-пикселях, tint — разброс яркости крыш по домам, eave_shade* — тень свеса на стене под крышей (высота в метрах и сила), foot_shade* — затемнение земли у подножия стены; chimney — доля домов с трубой, её ширина, высота над скатом и отступ от конька, дым. side_light — яркость граней по сторонам света (юг, восток, север, запад). Правка подхватывается без пересборки. LR-182: атлас собирает tools/content_gen/vibe_art/pack.py (32 px на метр): к прежним материалам добавлены наборы поясов сеттинга (исходники нарисованы через codex, tools/content_gen/vibe_art/raw2). style_sets: стиль построек культуры (build_style) -> набор; sets: набор -> какой материал набора заменяет базовый (log, plank, daub, stone, brick), пол комнат (floor), цвет столбов веранды (column), цвет каменного бортика вокруг полов (curb); у материала набора свои door и window (картинка, размер по ней). LR-185: aged и aged_shade у материала — панели состаренной стены (солнечная и теневая сторона, втрое длиннее обычной), aged у покрытия — состаренная кровля; их делает weather.py по маскам (рельеф картинки, швы, высота над землёй, потёки от свеса, шум): грязь и мох в швах и у земли, потёки, сколы и трещины с освещением по нормалям. Стареют дома из decals.json share. covers.<покрытие>.finial — навершие на концах конька двускатной крыши (knob, cross, none); details: cap_outline_px обводка конька и рёбер, edge_px линии по краям ската, fascia_m высота карнизной доски, verge_board во сколько ветровая доска светлее, slope_grade тон ската от свеса к коньку, finial_m высота навершия.",
  "image": "build_mats.png",
  "px_per_m": 32,
  "materials": {
@@ -12,7 +12,13 @@
    "roof": "roof_shingle",
    "gable": "plank",
    "post": "post_wood",
-   "chimney": "chimney_stone"
+   "chimney": "chimney_stone",
+   "aged": [
+    "log_aged"
+   ],
+   "aged_shade": [
+    "log_aged_shade"
+   ]
   },
   "plank": {
    "faces": [
@@ -21,7 +27,13 @@
    "top": "#74502e",
    "roof": "roof_shingle",
    "post": "post_wood",
-   "chimney": "chimney_stone"
+   "chimney": "chimney_stone",
+   "aged": [
+    "plank_aged"
+   ],
+   "aged_shade": [
+    "plank_aged_shade"
+   ]
   },
   "daub": {
    "faces": [
@@ -32,7 +44,13 @@
    "roof": "roof_thatch",
    "gable": "plank",
    "post": "post_wood",
-   "chimney": "chimney_stone"
+   "chimney": "chimney_stone",
+   "aged": [
+    "daub_aged"
+   ],
+   "aged_shade": [
+    "daub_aged_shade"
+   ]
   },
   "stone": {
    "faces": [
@@ -42,7 +60,13 @@
    "top": "#726c62",
    "roof": "roof_tile",
    "post": "quoin",
-   "chimney": "chimney_brick"
+   "chimney": "chimney_brick",
+   "aged": [
+    "stone_aged"
+   ],
+   "aged_shade": [
+    "stone_aged_shade"
+   ]
   },
   "brick": {
    "faces": [
@@ -51,7 +75,13 @@
    "top": "#8a3c26",
    "roof": "roof_tile",
    "post": "quoin",
-   "chimney": "chimney_brick"
+   "chimney": "chimney_brick",
+   "aged": [
+    "brick_aged"
+   ],
+   "aged_shade": [
+    "brick_aged_shade"
+   ]
   },
   "hellenic_a": {
    "faces": [
@@ -61,7 +91,13 @@
    "roof": "hellenic_roof_a",
    "door": "hellenic_door",
    "window": "hellenic_window",
-   "chimney": ""
+   "chimney": "",
+   "aged": [
+    "hellenic_a_aged"
+   ],
+   "aged_shade": [
+    "hellenic_a_aged_shade"
+   ]
   },
   "hellenic_b": {
    "faces": [
@@ -71,7 +107,13 @@
    "roof": "hellenic_roof_a",
    "door": "hellenic_door",
    "window": "hellenic_window",
-   "chimney": ""
+   "chimney": "",
+   "aged": [
+    "hellenic_b_aged"
+   ],
+   "aged_shade": [
+    "hellenic_b_aged_shade"
+   ]
   },
   "hellenic_c": {
    "faces": [
@@ -81,7 +123,13 @@
    "roof": "hellenic_roof_a",
    "door": "hellenic_door",
    "window": "hellenic_window",
-   "chimney": ""
+   "chimney": "",
+   "aged": [
+    "hellenic_c_aged"
+   ],
+   "aged_shade": [
+    "hellenic_c_aged_shade"
+   ]
   },
   "nilotic_a": {
    "faces": [
@@ -91,7 +139,13 @@
    "roof": "nilotic_roof_a",
    "door": "nilotic_door",
    "window": "nilotic_window",
-   "chimney": ""
+   "chimney": "",
+   "aged": [
+    "nilotic_a_aged"
+   ],
+   "aged_shade": [
+    "nilotic_a_aged_shade"
+   ]
   },
   "nilotic_b": {
    "faces": [
@@ -101,7 +155,13 @@
    "roof": "nilotic_roof_b",
    "door": "nilotic_door",
    "window": "nilotic_window",
-   "chimney": ""
+   "chimney": "",
+   "aged": [
+    "nilotic_b_aged"
+   ],
+   "aged_shade": [
+    "nilotic_b_aged_shade"
+   ]
   },
   "nilotic_c": {
    "faces": [
@@ -111,7 +171,13 @@
    "roof": "nilotic_roof_a",
    "door": "nilotic_door",
    "window": "nilotic_window",
-   "chimney": ""
+   "chimney": "",
+   "aged": [
+    "nilotic_c_aged"
+   ],
+   "aged_shade": [
+    "nilotic_c_aged_shade"
+   ]
   },
   "mesopotamian_a": {
    "faces": [
@@ -121,7 +187,13 @@
    "roof": "mesopotamian_roof_a",
    "door": "mesopotamian_door",
    "window": "mesopotamian_window",
-   "chimney": ""
+   "chimney": "",
+   "aged": [
+    "mesopotamian_a_aged"
+   ],
+   "aged_shade": [
+    "mesopotamian_a_aged_shade"
+   ]
   },
   "mesopotamian_b": {
    "faces": [
@@ -131,7 +203,13 @@
    "roof": "mesopotamian_roof_b",
    "door": "mesopotamian_door",
    "window": "mesopotamian_window",
-   "chimney": ""
+   "chimney": "",
+   "aged": [
+    "mesopotamian_b_aged"
+   ],
+   "aged_shade": [
+    "mesopotamian_b_aged_shade"
+   ]
   },
   "mesopotamian_c": {
    "faces": [
@@ -141,7 +219,13 @@
    "roof": "mesopotamian_roof_a",
    "door": "mesopotamian_door",
    "window": "mesopotamian_window",
-   "chimney": ""
+   "chimney": "",
+   "aged": [
+    "mesopotamian_c_aged"
+   ],
+   "aged_shade": [
+    "mesopotamian_c_aged_shade"
+   ]
   },
   "forest_a": {
    "faces": [
@@ -151,7 +235,13 @@
    "roof": "forest_roof_a",
    "door": "forest_door",
    "window": "forest_window",
-   "chimney": "chimney_stone"
+   "chimney": "chimney_stone",
+   "aged": [
+    "forest_a_aged"
+   ],
+   "aged_shade": [
+    "forest_a_aged_shade"
+   ]
   },
   "forest_b": {
    "faces": [
@@ -161,7 +251,13 @@
    "roof": "forest_roof_a",
    "door": "forest_door",
    "window": "forest_window",
-   "chimney": "chimney_stone"
+   "chimney": "chimney_stone",
+   "aged": [
+    "forest_b_aged"
+   ],
+   "aged_shade": [
+    "forest_b_aged_shade"
+   ]
   },
   "forest_c": {
    "faces": [
@@ -171,7 +267,13 @@
    "roof": "forest_roof_b",
    "door": "forest_door",
    "window": "forest_window",
-   "chimney": "chimney_stone"
+   "chimney": "chimney_stone",
+   "aged": [
+    "forest_c_aged"
+   ],
+   "aged_shade": [
+    "forest_c_aged_shade"
+   ]
   },
   "norse_a": {
    "faces": [
@@ -181,7 +283,13 @@
    "roof": "norse_roof_b",
    "door": "norse_door",
    "window": "norse_window",
-   "chimney": "chimney_stone"
+   "chimney": "chimney_stone",
+   "aged": [
+    "norse_a_aged"
+   ],
+   "aged_shade": [
+    "norse_a_aged_shade"
+   ]
   },
   "norse_b": {
    "faces": [
@@ -191,7 +299,13 @@
    "roof": "norse_roof_a",
    "door": "norse_door",
    "window": "norse_window",
-   "chimney": "chimney_stone"
+   "chimney": "chimney_stone",
+   "aged": [
+    "norse_b_aged"
+   ],
+   "aged_shade": [
+    "norse_b_aged_shade"
+   ]
   },
   "norse_c": {
    "faces": [
@@ -201,7 +315,13 @@
    "roof": "norse_roof_b",
    "door": "norse_door",
    "window": "norse_window",
-   "chimney": "chimney_stone"
+   "chimney": "chimney_stone",
+   "aged": [
+    "norse_c_aged"
+   ],
+   "aged_shade": [
+    "norse_c_aged_shade"
+   ]
   },
   "steppe_a": {
    "faces": [
@@ -211,7 +331,13 @@
    "roof": "steppe_roof_a",
    "door": "steppe_door",
    "window": "steppe_window",
-   "chimney": ""
+   "chimney": "",
+   "aged": [
+    "steppe_a_aged"
+   ],
+   "aged_shade": [
+    "steppe_a_aged_shade"
+   ]
   },
   "steppe_b": {
    "faces": [
@@ -221,7 +347,13 @@
    "roof": "steppe_roof_b",
    "door": "steppe_door",
    "window": "steppe_window",
-   "chimney": ""
+   "chimney": "",
+   "aged": [
+    "steppe_b_aged"
+   ],
+   "aged_shade": [
+    "steppe_b_aged_shade"
+   ]
   },
   "steppe_c": {
    "faces": [
@@ -231,7 +363,13 @@
    "roof": "steppe_roof_a",
    "door": "steppe_door",
    "window": "steppe_window",
-   "chimney": ""
+   "chimney": "",
+   "aged": [
+    "steppe_c_aged"
+   ],
+   "aged_shade": [
+    "steppe_c_aged_shade"
+   ]
   }
  },
  "pieces": {
@@ -262,81 +400,148 @@
   "roof_tile": {
    "ridge": "#d67a4c",
    "valley": "#4a1a12",
-   "fascia": "#5a2a1a", "finial": "knob"
+   "fascia": "#5a2a1a",
+   "finial": "knob",
+   "aged": [
+    "roof_tile_aged"
+   ]
   },
   "roof_shingle": {
    "ridge": "#a28456",
    "valley": "#241810",
-   "fascia": "#3e2c1c", "finial": "knob"
+   "fascia": "#3e2c1c",
+   "finial": "cross",
+   "aged": [
+    "roof_shingle_aged"
+   ]
   },
   "roof_thatch": {
    "ridge": "#e6d68a",
    "valley": "#4a3a18",
-   "fascia": "#6e5a24", "finial": "knob"
+   "fascia": "#6e5a24",
+   "finial": "cross",
+   "aged": [
+    "roof_thatch_aged"
+   ]
   },
   "hellenic_roof_a": {
    "ridge": "#f5763d",
    "valley": "#643019",
-   "fascia": "#7c3c1f", "finial": "knob"
+   "fascia": "#7c3c1f",
+   "finial": "knob",
+   "aged": [
+    "hellenic_roof_a_aged"
+   ]
   },
   "hellenic_roof_b": {
    "ridge": "#ef9d57",
    "valley": "#624023",
-   "fascia": "#794f2c", "finial": "knob"
+   "fascia": "#794f2c",
+   "finial": "knob",
+   "aged": [
+    "hellenic_roof_b_aged"
+   ]
   },
   "nilotic_roof_a": {
    "ridge": "#eb9c4e",
    "valley": "#603f1f",
-   "fascia": "#774f27", "finial": "none"
+   "fascia": "#774f27",
+   "finial": "none",
+   "aged": [
+    "nilotic_roof_a_aged"
+   ]
   },
   "nilotic_roof_b": {
    "ridge": "#ad9341",
    "valley": "#473c1a",
-   "fascia": "#584b21", "finial": "none"
+   "fascia": "#584b21",
+   "finial": "none",
+   "aged": [
+    "nilotic_roof_b_aged"
+   ]
   },
   "mesopotamian_roof_a": {
    "ridge": "#e89650",
    "valley": "#5f3d21",
-   "fascia": "#754c29", "finial": "none"
+   "fascia": "#754c29",
+   "finial": "none",
+   "aged": [
+    "mesopotamian_roof_a_aged"
+   ]
   },
   "mesopotamian_roof_b": {
    "ridge": "#e99d44",
    "valley": "#5f401b",
-   "fascia": "#764f22", "finial": "none"
+   "fascia": "#764f22",
+   "finial": "none",
+   "aged": [
+    "mesopotamian_roof_b_aged"
+   ]
   },
   "forest_roof_a": {
    "ridge": "#db933d",
    "valley": "#593c19",
-   "fascia": "#6f4a1f", "finial": "cross"
+   "fascia": "#6f4a1f",
+   "finial": "cross",
+   "aged": [
+    "forest_roof_a_aged"
+   ]
   },
   "forest_roof_b": {
    "ridge": "#816b1a",
    "valley": "#352c0a",
-   "fascia": "#41360d", "finial": "cross"
+   "fascia": "#41360d",
+   "finial": "cross",
+   "aged": [
+    "forest_roof_b_aged"
+   ]
   },
   "norse_roof_a": {
    "ridge": "#766722",
    "valley": "#302a0e",
-   "fascia": "#3c3411", "finial": "cross"
+   "fascia": "#3c3411",
+   "finial": "cross",
+   "aged": [
+    "norse_roof_a_aged"
+   ]
   },
   "norse_roof_b": {
    "ridge": "#98663f",
    "valley": "#3e2a1a",
-   "fascia": "#4d3420", "finial": "cross"
+   "fascia": "#4d3420",
+   "finial": "cross",
+   "aged": [
+    "norse_roof_b_aged"
+   ]
   },
   "steppe_roof_a": {
    "ridge": "#ffcc92",
    "valley": "#6c533c",
-   "fascia": "#86684a", "finial": "knob"
+   "fascia": "#86684a",
+   "finial": "knob",
+   "aged": [
+    "steppe_roof_a_aged"
+   ]
   },
   "steppe_roof_b": {
    "ridge": "#d88653",
    "valley": "#583722",
-   "fascia": "#6d442a", "finial": "knob"
+   "fascia": "#6d442a",
+   "finial": "knob",
+   "aged": [
+    "steppe_roof_b_aged"
+   ]
   }
  },
  "details": {
-  "ridge_px": 3, "hip_px": 2, "cap_outline_px": 1, "edge_px": 1, "fascia_m": 0.24, "verge_board": 1.7, "slope_grade": 0.22, "finial_m": 0.28,
+  "ridge_px": 3,
+  "hip_px": 2,
+  "cap_outline_px": 1,
+  "edge_px": 1,
+  "fascia_m": 0.24,
+  "verge_board": 1.7,
+  "slope_grade": 0.22,
+  "finial_m": 0.28,
   "tint": 0.07,
   "eave_shade_m": 0.4,
   "eave_shade": 0.28,
@@ -379,7 +584,8 @@
  "sets": {
   "hellenic": {
    "floor": "hellenic_floor",
-   "column": "#e6dccb", "curb": "#cfc6b4",
+   "column": "#e6dccb",
+   "curb": "#cfc6b4",
    "log": "hellenic_a",
    "plank": "hellenic_a",
    "daub": "hellenic_a",
@@ -388,7 +594,8 @@
   },
   "nilotic": {
    "floor": "nilotic_floor",
-   "column": "#d8b684", "curb": "#c4a274",
+   "column": "#d8b684",
+   "curb": "#c4a274",
    "log": "nilotic_a",
    "plank": "nilotic_a",
    "daub": "nilotic_a",
@@ -397,7 +604,8 @@
   },
   "mesopotamian": {
    "floor": "mesopotamian_floor",
-   "column": "#b07e4a", "curb": "#9c6e44",
+   "column": "#b07e4a",
+   "curb": "#9c6e44",
    "log": "mesopotamian_a",
    "plank": "mesopotamian_a",
    "daub": "mesopotamian_a",
@@ -406,7 +614,8 @@
   },
   "forest": {
    "floor": "forest_floor",
-   "column": "#7a5230", "curb": "#8a8478",
+   "column": "#7a5230",
+   "curb": "#8a8478",
    "log": "forest_a",
    "plank": "forest_a",
    "daub": "forest_b",
@@ -415,7 +624,8 @@
   },
   "norse": {
    "floor": "norse_floor",
-   "column": "#6b4a2c", "curb": "#7c7a76",
+   "column": "#6b4a2c",
+   "curb": "#7c7a76",
    "log": "norse_c",
    "plank": "norse_a",
    "daub": "norse_b",
@@ -424,7 +634,8 @@
   },
   "steppe": {
    "floor": "steppe_floor",
-   "column": "#8a6238", "curb": "#948a78",
+   "column": "#8a6238",
+   "curb": "#948a78",
    "log": "steppe_a",
    "plank": "steppe_a",
    "daub": "steppe_c",
@@ -828,6 +1039,372 @@
    "y": 388,
    "w": 64,
    "h": 96
+  },
+  "log_aged": {
+   "x": 777,
+   "y": 388,
+   "w": 192,
+   "h": 96
+  },
+  "log_aged_shade": {
+   "x": 1,
+   "y": 517,
+   "w": 192,
+   "h": 96
+  },
+  "plank_aged": {
+   "x": 194,
+   "y": 517,
+   "w": 192,
+   "h": 96
+  },
+  "plank_aged_shade": {
+   "x": 387,
+   "y": 517,
+   "w": 192,
+   "h": 96
+  },
+  "daub_aged": {
+   "x": 580,
+   "y": 517,
+   "w": 192,
+   "h": 96
+  },
+  "daub_aged_shade": {
+   "x": 773,
+   "y": 517,
+   "w": 192,
+   "h": 96
+  },
+  "stone_aged": {
+   "x": 1,
+   "y": 614,
+   "w": 192,
+   "h": 96
+  },
+  "stone_aged_shade": {
+   "x": 194,
+   "y": 614,
+   "w": 192,
+   "h": 96
+  },
+  "brick_aged": {
+   "x": 387,
+   "y": 614,
+   "w": 192,
+   "h": 96
+  },
+  "brick_aged_shade": {
+   "x": 580,
+   "y": 614,
+   "w": 192,
+   "h": 96
+  },
+  "hellenic_a_aged": {
+   "x": 773,
+   "y": 614,
+   "w": 192,
+   "h": 96
+  },
+  "hellenic_a_aged_shade": {
+   "x": 1,
+   "y": 711,
+   "w": 192,
+   "h": 96
+  },
+  "hellenic_b_aged": {
+   "x": 194,
+   "y": 711,
+   "w": 192,
+   "h": 96
+  },
+  "hellenic_b_aged_shade": {
+   "x": 387,
+   "y": 711,
+   "w": 192,
+   "h": 96
+  },
+  "hellenic_c_aged": {
+   "x": 580,
+   "y": 711,
+   "w": 192,
+   "h": 96
+  },
+  "hellenic_c_aged_shade": {
+   "x": 773,
+   "y": 711,
+   "w": 192,
+   "h": 96
+  },
+  "nilotic_a_aged": {
+   "x": 1,
+   "y": 808,
+   "w": 192,
+   "h": 96
+  },
+  "nilotic_a_aged_shade": {
+   "x": 194,
+   "y": 808,
+   "w": 192,
+   "h": 96
+  },
+  "nilotic_b_aged": {
+   "x": 387,
+   "y": 808,
+   "w": 192,
+   "h": 96
+  },
+  "nilotic_b_aged_shade": {
+   "x": 580,
+   "y": 808,
+   "w": 192,
+   "h": 96
+  },
+  "nilotic_c_aged": {
+   "x": 773,
+   "y": 808,
+   "w": 192,
+   "h": 96
+  },
+  "nilotic_c_aged_shade": {
+   "x": 1,
+   "y": 905,
+   "w": 192,
+   "h": 96
+  },
+  "mesopotamian_a_aged": {
+   "x": 194,
+   "y": 905,
+   "w": 192,
+   "h": 96
+  },
+  "mesopotamian_a_aged_shade": {
+   "x": 387,
+   "y": 905,
+   "w": 192,
+   "h": 96
+  },
+  "mesopotamian_b_aged": {
+   "x": 580,
+   "y": 905,
+   "w": 192,
+   "h": 96
+  },
+  "mesopotamian_b_aged_shade": {
+   "x": 773,
+   "y": 905,
+   "w": 192,
+   "h": 96
+  },
+  "mesopotamian_c_aged": {
+   "x": 1,
+   "y": 1002,
+   "w": 192,
+   "h": 96
+  },
+  "mesopotamian_c_aged_shade": {
+   "x": 194,
+   "y": 1002,
+   "w": 192,
+   "h": 96
+  },
+  "forest_a_aged": {
+   "x": 387,
+   "y": 1002,
+   "w": 192,
+   "h": 96
+  },
+  "forest_a_aged_shade": {
+   "x": 580,
+   "y": 1002,
+   "w": 192,
+   "h": 96
+  },
+  "forest_b_aged": {
+   "x": 773,
+   "y": 1002,
+   "w": 192,
+   "h": 96
+  },
+  "forest_b_aged_shade": {
+   "x": 1,
+   "y": 1099,
+   "w": 192,
+   "h": 96
+  },
+  "forest_c_aged": {
+   "x": 194,
+   "y": 1099,
+   "w": 192,
+   "h": 96
+  },
+  "forest_c_aged_shade": {
+   "x": 387,
+   "y": 1099,
+   "w": 192,
+   "h": 96
+  },
+  "norse_a_aged": {
+   "x": 580,
+   "y": 1099,
+   "w": 192,
+   "h": 96
+  },
+  "norse_a_aged_shade": {
+   "x": 773,
+   "y": 1099,
+   "w": 192,
+   "h": 96
+  },
+  "norse_b_aged": {
+   "x": 1,
+   "y": 1196,
+   "w": 192,
+   "h": 96
+  },
+  "norse_b_aged_shade": {
+   "x": 194,
+   "y": 1196,
+   "w": 192,
+   "h": 96
+  },
+  "norse_c_aged": {
+   "x": 387,
+   "y": 1196,
+   "w": 192,
+   "h": 96
+  },
+  "norse_c_aged_shade": {
+   "x": 580,
+   "y": 1196,
+   "w": 192,
+   "h": 96
+  },
+  "steppe_a_aged": {
+   "x": 773,
+   "y": 1196,
+   "w": 192,
+   "h": 96
+  },
+  "steppe_a_aged_shade": {
+   "x": 1,
+   "y": 1293,
+   "w": 192,
+   "h": 96
+  },
+  "steppe_b_aged": {
+   "x": 194,
+   "y": 1293,
+   "w": 192,
+   "h": 96
+  },
+  "steppe_b_aged_shade": {
+   "x": 387,
+   "y": 1293,
+   "w": 192,
+   "h": 96
+  },
+  "steppe_c_aged": {
+   "x": 580,
+   "y": 1293,
+   "w": 192,
+   "h": 96
+  },
+  "steppe_c_aged_shade": {
+   "x": 773,
+   "y": 1293,
+   "w": 192,
+   "h": 96
+  },
+  "roof_tile_aged": {
+   "x": 1,
+   "y": 1390,
+   "w": 128,
+   "h": 256
+  },
+  "roof_shingle_aged": {
+   "x": 130,
+   "y": 1390,
+   "w": 128,
+   "h": 256
+  },
+  "roof_thatch_aged": {
+   "x": 259,
+   "y": 1390,
+   "w": 128,
+   "h": 256
+  },
+  "hellenic_roof_a_aged": {
+   "x": 388,
+   "y": 1390,
+   "w": 128,
+   "h": 256
+  },
+  "hellenic_roof_b_aged": {
+   "x": 517,
+   "y": 1390,
+   "w": 128,
+   "h": 256
+  },
+  "nilotic_roof_a_aged": {
+   "x": 646,
+   "y": 1390,
+   "w": 128,
+   "h": 256
+  },
+  "nilotic_roof_b_aged": {
+   "x": 775,
+   "y": 1390,
+   "w": 128,
+   "h": 256
+  },
+  "mesopotamian_roof_a_aged": {
+   "x": 1,
+   "y": 1647,
+   "w": 128,
+   "h": 256
+  },
+  "mesopotamian_roof_b_aged": {
+   "x": 130,
+   "y": 1647,
+   "w": 128,
+   "h": 256
+  },
+  "forest_roof_a_aged": {
+   "x": 259,
+   "y": 1647,
+   "w": 128,
+   "h": 256
+  },
+  "forest_roof_b_aged": {
+   "x": 388,
+   "y": 1647,
+   "w": 128,
+   "h": 256
+  },
+  "norse_roof_a_aged": {
+   "x": 517,
+   "y": 1647,
+   "w": 128,
+   "h": 256
+  },
+  "norse_roof_b_aged": {
+   "x": 646,
+   "y": 1647,
+   "w": 128,
+   "h": 256
+  },
+  "steppe_roof_a_aged": {
+   "x": 775,
+   "y": 1647,
+   "w": 128,
+   "h": 256
+  },
+  "steppe_roof_b_aged": {
+   "x": 1,
+   "y": 1904,
+   "w": 128,
+   "h": 256
   }
  }
 }
