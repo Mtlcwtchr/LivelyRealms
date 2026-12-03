@@ -23,6 +23,7 @@
  "alias": {
   "ox": "cattle",
   "hens": "chicken",
+  "goats": "goat",
   "pony": "horse"
  },
  "animals": {
@@ -32,6 +33,12 @@
    "cols": 6,
    "foot": 82,
    "credits": "Daniel Eddeland (daneeklu), LPC style farm animals, CC-BY 3.0, https://opengameart.org/content/lpc-style-farm-animals"
+  },
+  "goat": {
+   "file": "animals2d/goat.png",
+   "frame": 64,
+   "cols": 6,
+   "foot": 58
   },
   "pig": {
    "file": "animals2d/pig.png",
