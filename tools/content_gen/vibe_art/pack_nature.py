@@ -344,7 +344,7 @@ def codex_kit(kind, lay, items):
 # LR-185: the trees and bushes in the grass's wind: bend — how far the top goes in a full gust, a share of the height;
 # sway — the slow sway of its own (sway_hz); flutter_m — the leaves' own flutter at the top (flutter_hz);
 # still — the pictures that do not move (by a part of the name)
-TREE_WIND = {"bend": 0.045, "sway": 0.012, "sway_hz": 0.32, "flutter_m": 0.035, "flutter_hz": 1.3,
+TREE_WIND = {"bend": 0.02, "sway": 0.006, "sway_hz": 0.28, "flutter_m": 0.014, "flutter_hz": 1.1,
              "still": ["boulder", "rock", "rk_", "stone", "crag", "spire", "scree", "pile", "stump", "log", "skull", "mound",
                        "ice", "snowdrift", "crystal", "baba", "kurgan", "pebble", "emb", "snag", "tumbleweed"]}
 

@@ -599,7 +599,7 @@ struct Window::Impl : Ctx {
     } grassCfg;
     struct TreeWind {   // LR-185: nature_art.json "tree_wind": crowns bend and flutter in the grass's own wind
         bool on = true;
-        double bend = 0.045, sway = 0.012, swayHz = 0.32, flutter = 0.035, flutterHz = 1.3;
+        double bend = 0.02, sway = 0.006, swayHz = 0.28, flutter = 0.014, flutterHz = 1.1;
         std::vector<std::string> still;   // pictures that do not move (rocks, stumps): substrings of the name
     } treeWind;
     struct GrassBand {
