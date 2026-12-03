@@ -185,6 +185,36 @@ CLUSTERS = [
      "core": ["up_pebbles1", "up_pebbles2"], "rim": ["up_pebbles1", "up_pebbles2", "up_rock1"]},
 ]
 
+# LR-185: stand-in rocks by where they lie (rock_parts.py) till codex draws raw4/rocks_*: each cluster's core takes
+# the rock of its place, the drawn boulders stay in the rim for variety
+import rock_parts  # noqa: E402
+RK = lambda place, n=rock_parts.PER: [f"rk_{place}_{i}" for i in range(n)]
+EMB_RK = lambda place: [f"rk_{place}_{i}_emb{v}" for i in range(rock_parts.PER) for v in range(2)]
+if not os.path.exists(os.path.join(HERE, "raw4", "rocks_flat.png")):
+    for _c in CLUSTERS:
+        nm = _c["name"]
+        if nm == "talus":
+            _c["rim"] = _c["core"] + _c["rim"]
+            _c["core"] = RK("foot")
+            _c["sets"] = {b: {"core": [f"rk_foot_{b}_{i}" for i in range(2)] + RK("foot", 2), "rim": _c["rim"]} for b in rock_parts.BELTS}
+        elif nm in ("slope_scree", "green_slope_rocks"):
+            _c["rim"] = _c["core"][:2] + _c["rim"]
+            _c["core"] = EMB_RK("slope")
+        elif nm == "ledge_crags":
+            _c["rim"] = _c["core"][:2] + _c["rim"]
+            _c["core"] = EMB_RK("cliff")
+        elif nm == "snow_rocks":
+            _c["core"] = RK("snow") + _c["core"]
+        elif nm == "field_boulders":
+            _c["rim"] = _c["core"] + _c["rim"]
+            _c["core"] = RK("flat")
+            for b, e in _c.get("sets", {}).items():
+                e["rim"] = e["core"] + e["rim"]
+                e["core"] = [f"rk_flat_{b}_{i}" for i in range(rock_parts.PER)]
+    EMBED_RK = {f"rk_{p}_{i}" for p in ("slope", "cliff") for i in range(rock_parts.PER)}
+else:
+    EMBED_RK = set()
+
 # LR-184: the thick grass. Tufts are drawn here in tones of white (dark at the foot, light at the
 # tips) and coloured in the window by the ground's own tones, so one set serves every land.
 GRASS_VARIANTS = 12
@@ -338,8 +368,10 @@ def main():
             h = max(4, round(hm[name] * PX))
             w = max(4, round(im.width * h / im.height))
             items.append((f"na_{sheet}_{name}", quant(im.resize((w, h), Image.Resampling.BOX), 28)))
+    if EMBED_RK:   # LR-185: the stand-in rocks
+        items += rock_parts.all_rocks()
     for name, im in list(items):   # LR-185: the same rocks grown into a slope
-        if name in EMBED:
+        if name in EMBED or name in EMBED_RK:
             for v in range(2):
                 items.append((f"{name}_emb{v}", embedded(im, zlib.crc32(name.encode()) % 1000 + v)))
     kits = {}
