@@ -3730,6 +3730,11 @@ struct Window::Impl : Ctx {
         tps = num(s, "tps", 2);
         const long long m = s.contains("me") && s["me"].is_number() && s["me"].get<long long>() > 0 ? s["me"].get<long long>() : -1;
         if (m >= 0 && m != me) follow = true;
+        // LR-188: the led one died and the house went to the heir: whose hearth burns on
+        if (me >= 0 && m >= 0 && m != me && screens && !screens->isOpen("death")) {
+            const Json dj = get("/api/dynasty/death?dead=" + std::to_string(me));
+            if (dj.is_object() && dj.value("chosen", Json()).is_null()) screens->open("death", Json(me));
+        }
         me = m;
         people.clear();
         byId.clear();

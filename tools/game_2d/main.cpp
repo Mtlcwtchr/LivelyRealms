@@ -698,9 +698,13 @@ void dispatch(App& a, Reply& s, const std::string& method, const std::string& pa
         } else if (path.rfind("/api/chronicle", 0) == 0) {
             respond(s, 200, "application/json",
                     c2::chronicleJson(*a.world, a.text, std::size_t(std::max(0, intParam(path, "since", 0)))).dump());
+        } else if (path.rfind("/api/dynasty/death", 0) == 0) {
+            // LR-188: the death screen: whose hearth burns on (src/client2d/sheet2d deathJson)
+            respond(s, 200, "application/json",
+                    c2::deathJson(*a.world, a.text, EntityId(std::max(0, intParam(path, "dead", 0))), queryParam(path, "gov")).dump());
         } else if (path.rfind("/api/dynasty", 0) == 0) {
             // LR-145: the dynasty window (src/client2d/sheet2d dynastyJson)
-            respond(s, 200, "application/json", c2::dynastyJson(*a.world, a.text, controlled(a)).dump());
+            respond(s, 200, "application/json", c2::dynastyJson(*a.world, a.text, controlled(a), queryParam(path, "gov")).dump());
         } else if (path.rfind("/api/worldmap", 0) == 0) {
             // LR-153: the world map window (src/client2d/worldmap2d)
             respond(s, 200, "application/json", c2::worldMapJson(*a.world, a.text, controlled(a)).dump());

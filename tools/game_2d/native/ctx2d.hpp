@@ -149,6 +149,8 @@ struct Win {
     // and whether the map behind it darkens (the talk does not)
     ui::Rect place{};
     bool dim = true;
+    // LR-188: a screen of its own (the death screen): no frame, no head; render gets the whole screen
+    bool bare = false;
     // LR-145: the big screens (sheet, dynasty, colony) are one size: this width and body height
     void big(float U) {
         wantW = 1180 * U;
@@ -236,6 +238,7 @@ void openSheet(Ctx& c, Screens& s, long long id);                               
 void openWorkshop(Ctx& c, Screens& s);                                             // craft2d_view.cpp
 void openColony(Ctx& c, Screens& s);                                               // build2d_view.cpp
 void openDynasty(Ctx& c, Screens& s);
+void openDeath(Ctx& c, Screens& s, long long dead);   // dynasty2d_view.cpp (LR-188): -1 = a preview for the led one
 void openSettle(Ctx& c, Screens& s);                                                // settle2d_view.cpp (LR-186)                                              // dynasty2d_view.cpp (LR-145)
 void openWorldMap(Ctx& c, Screens& s);                                             // worldmap2d_view.cpp (LR-153)
 void openCulture(Ctx& c, Screens& s, long long id);                                // culture2d_view.cpp (LR-162)

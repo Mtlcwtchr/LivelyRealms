@@ -344,6 +344,7 @@ add_library(lr_sim STATIC
         src/sim/structure_plan.cpp
         src/sim/rooms.cpp
         src/sim/governance.cpp
+        src/sim/succession.cpp
         src/sim/ai_eval.cpp
         src/sim/animals.cpp
         src/sim/farming.cpp
@@ -826,6 +827,7 @@ if(ASR_BUILD_TESTS)
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_culture.cpp) # LR-155
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_theme.cpp)   # LR-177
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_governance.cpp)   # LR-186
+    target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_succession.cpp)   # LR-188
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_worldmap.cpp)   # LR-153
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_bestiary.cpp)   # LR-170
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_sky.cpp)     # AL-110

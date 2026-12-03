@@ -164,6 +164,17 @@ TEST(lr_client2d_sheet_carry_dynasty) {
         for (const auto& m : y["members"]) self = self || m["id"].get<EntityId>() == id;
         CHECK(self);
         CHECK(y["alive"].get<int>() >= 1);
+        // LR-188: the law in words, the candidates with a standing, the legacy
+        CHECK(!y["law"]["text"].get<std::string>().empty());
+        CHECK(y["law"]["text"].get<std::string>().rfind("gov.", 0) != 0);
+        for (const auto& h : y["candidates"]) {
+            const std::string st = h["standing"].get<std::string>();
+            CHECK(st == "law" || st == "council" || st == "custom");
+            CHECK(h["standingName"].get<std::string>().rfind("ui2d.", 0) != 0);
+            for (const auto& pt : h["points"]) CHECK(pt["text"].get<std::string>().rfind("ui2d.", 0) != 0);
+        }
+        CHECK(y.contains("legacy"));
+        CHECK(c2::deathJson(w, t, id).is_null());   // the living have no death screen
     }
     CHECK(withHands > 0);
     CHECK(withLayers > 0);

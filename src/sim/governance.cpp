@@ -107,6 +107,7 @@ std::unique_ptr<GovRules> loadRules(const fs::path& dir) {
             g.assembly = str(j, "assembly");
             g.water = str(j, "water");
             g.customWhy = str(j, "custom_why");
+            g.succession = j.value("succession", Json::object());   // LR-188
             g.belts = strs(j, "belts");
             g.cultures = strs(j, "cultures");
             g.offices = strs(j, "offices");

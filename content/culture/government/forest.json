@@ -30,5 +30,6 @@
  "custom": {
   "militia": 4
  },
- "custom_why": "gov.forest.custom"
+ "custom_why": "gov.forest.custom",
+  "succession": {"id": "forest", "law": "gov.succ.law.forest", "order": ["named", "children", "spouse", "siblings", "kin"], "children": "sons", "minors": true, "majority": 16, "regent": ["mother", "widow", "uncle", "eldest_kin"], "funeral": "gov.succ.funeral.forest", "council": {"pass": 0.5, "size": 7, "law": 0.3, "custom": -0.3, "adult": 0.1, "minor": -0.15, "affinity": 0.6, "respect": 0.4}, "custom_hurt": 0.15}
 }

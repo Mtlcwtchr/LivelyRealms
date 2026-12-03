@@ -27,6 +27,7 @@
 #include "sim/rites.hpp"
 #include "sim/pantheon.hpp"
 #include "sim/governance.hpp"
+#include "sim/succession.hpp"
 #include "sim/wounds.hpp"
 #include "sim/firefight.hpp"
 #include "sim/world_fields.hpp"
@@ -757,6 +758,7 @@ void installAi(World& w) {
     installRites(w); // LR-171
     installPantheon(w); // LR-169
     installGovernance(w); // LR-186: offices, the ladder of will, proposals
+    installSuccession(w); // LR-188: the law of succession, the kin council
 }
 
 } // namespace lr::sim
