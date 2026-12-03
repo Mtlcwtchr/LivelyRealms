@@ -132,6 +132,22 @@ A = {
             "chest high to the human", 96),
  "hare": ("a brown hare (long ears, long hind legs), small, about ankle-to-shin high, drawn a little larger for readability", 64),
  "wild_yak": ("a wild yak (huge, long shaggy black hair, long upward-curving horns), shoulder higher than the human's head", 96),
+ # small forest life (the user, 03.12: "чтобы лесочки живые были"), scattered by the nature thread too
+ "fox": ("a red fox (rusty orange coat, white chest and tail tip, black socks, bushy tail), small, about knee high to the human, "
+         "drawn a little larger for readability", 64),
+ "squirrel": ("a red squirrel (rusty red, ear tufts, big bushy tail curled up), tiny, drawn larger for readability: about shin "
+              "high to the human", 64),
+ "hedgehog": ("a hedgehog (brown-grey spines, pale face, tiny legs), tiny, drawn larger for readability: about ankle-to-shin high",
+              64),
+ "badger": ("a badger (grey body, black and white striped face, short legs), low, about shin-to-knee high to the human", 64),
+ "roe_deer": ("a roe deer (slender, red-brown summer coat, white rump patch, small short antlers), shoulder about hip high", 64),
+ "rabbit": ("a wild grey-brown rabbit (short ears, white scut tail), small, about ankle high, drawn larger for readability", 64),
+ "duck": ("a mallard duck (drake: green head, white collar, grey-brown body, orange feet), small, about shin high, drawn larger "
+          "for readability", 64),
+ "goose": ("a grey domestic goose (grey-brown back, pale belly, orange beak and feet, long neck), about knee high to the human", 64),
+ "cat": ("a tabby cat (grey-brown striped, long tail), small, about shin high to the human, drawn a little larger for readability",
+         64),
+ "lynx": ("a Eurasian lynx (spotted tawny-grey coat, black ear tufts, short black-tipped tail, big paws), about knee high", 64),
 }
 for a, (d, F) in A.items():
     P["an_" + a] = animal("an_" + a, d, F)
