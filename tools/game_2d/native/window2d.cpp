@@ -1313,6 +1313,7 @@ struct Window::Impl : Ctx {
         loadWalls3d(dir);   // LR-179: wall modules as billboards
         loadBuildMats(dir);   // LR-180: materials of the procedural buildings
         PAINT = parseOr(readText(dir / "terrain_paint.json"), Json::object());   // LR-179: the painted terrain
+        paintDir = dir;
         loadPaint();
         NATURE = parseOr(readText(dir / "nature2d.json"), Json::object());   // LR-179: upright nature, scatter
         sprites.merge(NATURE);
@@ -1731,7 +1732,16 @@ struct Window::Impl : Ctx {
         std::vector<std::uint32_t> ramp;
         double base = 0.6, light = 0.5, patch = 0.3, patchM = 5, fine = 0.2, fineM = 1, speck = 0, strata = 0, strataM = 1, facet = 0, facetM = 4, rim = 0;
         int floor = 0;   // the darkest tone the shade alone reaches (joints and rims go under it)
+        int det = -1;    // LR-185: the drawn surface (a tile of the detail picture) and how far it moves the tone
+        double detK = 0;
     };
+    struct PaintDetail {
+        int w = 0, h = 0;
+        std::vector<float> v;   // 0..1, tiling
+    };
+    std::vector<PaintDetail> paintDetails;
+    double paintDetailPpm = 16;
+    std::filesystem::path paintDir;
     std::vector<PaintMat> paintMats;
     std::vector<int> paintOfGround;   // by the ground's index: a material or -1 (left as tiles)
     int paintRock = -1, paintSnow = -1, paintEarth = -1, paintPpm = 8;
@@ -1745,7 +1755,29 @@ struct Window::Impl : Ctx {
         paintOn = PAINT.value("enabled", false);
         paintPpm = std::clamp(PAINT.value("px_per_m", 8), 2, 16);
         paintWarp = std::clamp(PAINT.value("warp_m", 0.8), 0.0, 0.95);
-        std::map<std::string, int> idx;
+        std::map<std::string, int> idx, detIdx;
+        paintDetails.clear();
+        if (const Json dj = PAINT.value("detail", Json::object()); dj.is_object() && dj.contains("tiles") && !paintDir.empty()) {
+            paintDetailPpm = std::max(1.0, dj.value("px_per_m", 16.0));
+            if (SDL_Surface* raw = IMG_Load((paintDir / dj.value("image", std::string("ground_detail.png"))).string().c_str())) {
+                if (SDL_Surface* sf = SDL_ConvertSurface(raw, SDL_PIXELFORMAT_ARGB8888)) {
+                    for (const auto& [name, r] : dj["tiles"].items()) {
+                        const int tx = r.value("x", 0), ty = r.value("y", 0), tw = r.value("w", 0), th = r.value("h", 0);
+                        if (tw <= 0 || th <= 0 || tx < 0 || ty < 0 || tx + tw > sf->w || ty + th > sf->h) continue;
+                        PaintDetail d;
+                        d.w = tw, d.h = th, d.v.resize(std::size_t(tw) * std::size_t(th));
+                        for (int y = 0; y < th; ++y) {
+                            const std::uint32_t* row = reinterpret_cast<const std::uint32_t*>(static_cast<const std::uint8_t*>(sf->pixels) + std::size_t(ty + y) * std::size_t(sf->pitch)) + tx;
+                            for (int x = 0; x < tw; ++x) d.v[std::size_t(y) * tw + x] = float((row[x] >> 8) & 0xff) / 255.0f;
+                        }
+                        detIdx[name] = int(paintDetails.size());
+                        paintDetails.push_back(std::move(d));
+                    }
+                    SDL_DestroySurface(sf);
+                }
+                SDL_DestroySurface(raw);
+            }
+        }
         const Json mats = PAINT.value("materials", Json::object());
         for (const auto& [name, m] : mats.items()) {
             if (!m.is_object()) continue;
@@ -1765,6 +1797,7 @@ struct Window::Impl : Ctx {
             pm.facet = m.value("facet", pm.facet), pm.facetM = std::max(0.3, m.value("facet_m", pm.facetM));
             pm.rim = m.value("rim", pm.rim);
             pm.floor = m.value("floor", 0);
+            if (const auto di = detIdx.find(m.value("detail", std::string())); di != detIdx.end()) pm.det = di->second, pm.detK = m.value("detail_k", 0.3);
             idx[name] = int(paintMats.size());
             paintMats.push_back(pm);
         }
@@ -1950,6 +1983,11 @@ struct Window::Impl : Ctx {
                 double t = pm.base + pm.light * d;
                 t += pm.patch * (fbm(wx / pm.patchM, wy / pm.patchM, 61u + std::uint32_t(mat)) - 0.5);
                 t += pm.fine * (noise2(wx / pm.fineM, wy / pm.fineM, 63u + std::uint32_t(mat)) - 0.5);
+                if (pm.det >= 0) {
+                    const PaintDetail& dt = paintDetails[std::size_t(pm.det)];
+                    const long long ux = (long long)std::floor(wx * paintDetailPpm), uy = (long long)std::floor(wy * paintDetailPpm);
+                    t += pm.detK * (double(dt.v[std::size_t(((uy % dt.h) + dt.h) % dt.h) * dt.w + std::size_t(((ux % dt.w) + dt.w) % dt.w)]) - 0.5);
+                }
                 if (pm.strata > 0) {
                     const double band = (hh + (noise2(wx / 5.0, wy / 5.0, 65u) - 0.5) * 1.6) / pm.strataM;
                     const int bi = int(std::floor(band));
