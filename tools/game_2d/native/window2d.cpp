@@ -308,6 +308,7 @@ struct Window::Impl : Ctx {
         std::map<int, int> of;         // base material -> the set's material
         SDL_FRect floor{0, 0, 0, 0};
         ui::Colour column = hexc("#74502e");   // LR-184: the posts of a porch
+        ui::Colour curb = hexc("#8a8478");     // LR-185: the stone border round the floors
     };
     std::map<std::string, BuildSet> buildSets;
     std::map<std::string, std::string> buildStyleSets;
@@ -1595,6 +1596,10 @@ struct Window::Impl : Ctx {
                         bs.column = hexc(v.get<std::string>().c_str());
                         continue;
                     }
+                    if (base == "curb") {
+                        bs.curb = hexc(v.get<std::string>().c_str());
+                        continue;
+                    }
                     if (base == "floor") {
                         if (const auto f = buildSprites.find(v.get<std::string>()); f != buildSprites.end()) bs.floor = f->second;
                         continue;
@@ -1747,6 +1752,12 @@ struct Window::Impl : Ctx {
     int paintRock = -1, paintSnow = -1, paintEarth = -1, paintPpm = 8;
     bool paintOn = false;
     double paintWarp = 0.8, rockSlope = 0.5, rockNoise = 0.3, rockNoiseM = 7, earthBelow = -1e9, snowFrom = 1e9, snowNoise = 0, snowNoiseScale = 26, snowSteep = 1e9, snowProm = 0, snowPromR = 64, snowAlways = 1e9;
+    // LR-185: the edges between the surfaces: the turf overhangs the paving and the paths, with a dark lip and a shadow
+    double edgeOver = 0, edgeNoiseM = 0.45;
+    int edgeShadowA = 0;
+    std::vector<int> edgeRank;            // by the material: the higher lies over the lower; -1 takes no part
+    std::vector<std::uint8_t> edgeSoft;   // by the material: it thins out in scattered pixels, without a lip
+    std::vector<std::uint8_t> edgeOnto;   // by the ground's index: a tiled ground the land may overhang
     bool painted3d() const { return paintOn && use3d(); }
     void loadPaint() {
         paintMats.clear();
@@ -1806,6 +1817,20 @@ struct Window::Impl : Ctx {
         const Json names = ST.value("ground", Json::array());
         const Json gm = PAINT.value("ground", Json::object());
         for (const auto& n : names) paintOfGround.push_back(n.is_string() && gm.contains(n.get<std::string>()) && gm[n.get<std::string>()].is_string() ? of(gm[n.get<std::string>()].get<std::string>()) : -1);
+        {
+            const Json ed = PAINT.value("edges", Json::object());
+            edgeOver = ed.value("over_m", 0.0), edgeNoiseM = std::max(0.1, ed.value("noise_m", 0.45));
+            edgeShadowA = std::clamp(int(ed.value("shadow", 0.0) * 255), 0, 255);
+            edgeRank.assign(paintMats.size(), -1), edgeSoft.assign(paintMats.size(), 0), edgeOnto.assign(names.size(), 0);
+            int k = 0;
+            for (const auto& n : ed.value("rank", Json::array()))
+                if (n.is_string() && of(n.get<std::string>()) >= 0) edgeRank[std::size_t(of(n.get<std::string>()))] = k++;
+            for (const auto& n : ed.value("soft", Json::array()))
+                if (n.is_string() && of(n.get<std::string>()) >= 0) edgeSoft[std::size_t(of(n.get<std::string>()))] = 1;
+            for (const auto& n : ed.value("onto", Json::array()))
+                for (std::size_t g = 0; g < names.size(); ++g)
+                    if (names[g] == n) edgeOnto[g] = 1;
+        }
         const Json r = PAINT.value("rock", Json::object()), sn = PAINT.value("snow", Json::object());
         rockSlope = r.value("slope", 0.5), rockNoise = r.value("noise", 0.3), rockNoiseM = std::max(0.5, r.value("noise_m", 7.0));
         earthBelow = r.value("earth_below_m", -1e9);
@@ -1930,20 +1955,44 @@ struct Window::Impl : Ctx {
         };
         std::vector<std::uint32_t> buf(std::size_t(PW) * std::size_t(PH), 0u);
         std::vector<std::uint8_t> cellMat(std::size_t(w) * std::size_t(h), 0);
+        std::vector<std::int16_t> matBuf(buf.size(), -1);   // LR-185: the pixel's material (-1 a tile) and its tone, for the edges
+        std::vector<std::uint8_t> toneBuf(buf.size(), 0);
         const double step = 1.0 / P;
         for (int py = 0; py < PH; ++py)
             for (int px = 0; px < PW; ++px) {
                 const int cxl = px / P, cyl = py / P;
-                const int ownMat = gm[std::size_t(cyl + 1) * GW + (cxl + 1)];
-                if (ownMat < 0) continue;   // a road, a floor, a field, water: its tile stays
+                int ownMat = gm[std::size_t(cyl + 1) * GW + (cxl + 1)];
                 const double wx = x0 + (px + 0.5) * step, wy = y0 + (py + 0.5) * step;
+                bool over = false;
+                if (ownMat < 0) {   // a road, a floor, a field, water: its tile stays, but the land next to it overhangs a paved one
+                    const std::size_t ci = std::size_t(cyl * w + cxl);
+                    const int gi = ci < ground.size() ? ground[ci] - 97 : -1;
+                    if (edgeOver <= 0 || gi < 0 || gi >= int(edgeOnto.size()) || !edgeOnto[std::size_t(gi)]) continue;
+                    const double fx = (px + 0.5) * step - cxl, fy = (py + 0.5) * step - cyl;
+                    double best = 1e9;
+                    int bm = -1;
+                    for (int dy = -1; dy <= 1; ++dy)
+                        for (int dx = -1; dx <= 1; ++dx) {
+                            if (!dx && !dy) continue;
+                            const int m2 = gm[std::size_t(cyl + 1 + dy) * GW + (cxl + 1 + dx)];
+                            if (m2 < 0 || edgeRank[std::size_t(m2)] < 0) continue;
+                            const double ddx = dx < 0 ? fx : dx > 0 ? 1 - fx : 0, ddy = dy < 0 ? fy : dy > 0 ? 1 - fy : 0;
+                            const double dd = std::hypot(ddx, ddy) * (edgeSoft[std::size_t(m2)] ? 1.0 : 0.999);   // the turf wins a tie
+                            if (dd < best) best = dd, bm = m2;
+                        }
+                    if (bm < 0) continue;
+                    const double reach = edgeOver * (0.25 + 1.5 * noise2(wx / edgeNoiseM, wy / edgeNoiseM, 95u)) * (edgeSoft[std::size_t(bm)] ? 1.6 : 1.0);
+                    if (best >= reach) continue;
+                    if (edgeSoft[std::size_t(bm)] && double(hash2(x0 * P + px, y0 * P + py, 96u) & 0xffff) / 65535.0 > 1.0 - best / reach) continue;
+                    ownMat = bm, over = true;
+                }
                 const std::size_t hi0 = std::size_t(py + 1) * HW + std::size_t(px + 1);
                 const double hh = H[hi0];
                 const double gx = (H[hi0 + 1] - H[hi0 - 1]) / (2 * step), gy = (H[hi0 + HW] - H[hi0 - HW]) / (2 * step);
                 const double slope = std::sqrt(gx * gx + gy * gy);
                 // the cell's material, its border warped
                 int mat = ownMat;
-                if (paintWarp > 0) {
+                if (paintWarp > 0 && !over) {
                     const double ox = (noise2(wx / 2.3, wy / 2.3, 91u) - 0.5) * 2 * paintWarp, oy = (noise2(wx / 2.3 + 40, wy / 2.3 - 17, 92u) - 0.5) * 2 * paintWarp;
                     const int qx = std::clamp(int(std::floor(wx + ox)) - x0, -1, w), qy = std::clamp(int(std::floor(wy + oy)) - y0, -1, h);
                     if (const int m2 = gm[std::size_t(qy + 1) * GW + (qx + 1)]; m2 >= 0) mat = m2;
@@ -1967,7 +2016,7 @@ struct Window::Impl : Ctx {
                     }
                     if (sn > 0 && slope * (1.0 + rn) <= snowSteep) mat = paintSnow, rim = std::min(sn, (snowSteep - slope * (1.0 + rn)) * 3.0);
                 }
-                if (px % P == P / 2 && py % P == P / 2) cellMat[std::size_t(cyl) * w + cxl] = mat == paintSnow ? 2 : mat == paintRock ? 1 : (mat == paintEarth && mat != ownMat) ? 3 : 0;
+                if (!over && px % P == P / 2 && py % P == P / 2) cellMat[std::size_t(cyl) * w + cxl] = mat == paintSnow ? 2 : mat == paintRock ? 1 : (mat == paintEarth && mat != ownMat) ? 3 : 0;
                 const PaintMat& pm = paintMats[std::size_t(mat)];
                 // the light: the slope (with the material's facets) against the sun
                 double nx = -gx * v3.vk, ny = -gy * v3.vk;
@@ -2002,8 +2051,45 @@ struct Window::Impl : Ctx {
                     if (double(hs & 0xffff) / 65535.0 < pm.speck) k += (hs >> 16) & 1 ? 1 : -1;
                 }
                 if (pm.rim > 0 && rim < pm.rim) k = mat == paintSnow ? std::max(0, k - 2) : 0;
-                buf[std::size_t(py) * PW + px] = pm.ramp[std::size_t(std::clamp(k, 0, n - 1))];
+                k = std::clamp(k, 0, n - 1);
+                buf[std::size_t(py) * PW + px] = pm.ramp[std::size_t(k)];
+                matBuf[std::size_t(py) * PW + px] = std::int16_t(mat), toneBuf[std::size_t(py) * PW + px] = std::uint8_t(k);
             }
+        if (edgeOver > 0) {   // LR-185: the lip of the higher surface and its shadow on the lower one
+            auto rk = [&](int px, int py, int self) {
+                if (px < 0 || py < 0 || px >= PW || py >= PH) return self;
+                const int m = matBuf[std::size_t(py) * PW + px];
+                return m < 0 ? -1 : edgeRank[std::size_t(m)] < 0 ? -2 : edgeSoft[std::size_t(m)] ? 0 : 1 + edgeRank[std::size_t(m)];
+            };
+            for (int py = 0; py < PH; ++py)
+                for (int px = 0; px < PW; ++px) {
+                    const std::size_t i = std::size_t(py) * PW + px;
+                    const int m = matBuf[i];
+                    if (m >= 0 && edgeRank[std::size_t(m)] < 0) continue;   // rock and snow keep their own rims
+                    const int self = m < 0 ? -1 : edgeSoft[std::size_t(m)] ? 0 : 1 + edgeRank[std::size_t(m)];
+                    int lo = self, hi1 = self, hi2 = self;
+                    static const int ox[4] = {0, 1, 0, -1}, oy[4] = {-1, 0, 1, 0};
+                    for (int d = 0; d < 4; ++d) {
+                        const int r1 = rk(px + ox[d], py + oy[d], self);
+                        if (r1 == -2) continue;
+                        lo = std::min(lo, r1), hi1 = std::max(hi1, r1);
+                        if (d == 0 || d == 3)   // the light comes from the north-west: the shadow falls further south and east
+                            if (const int r2 = rk(px + ox[d] * 2, py + oy[d] * 2, self); r2 != -2) hi2 = std::max(hi2, r2);
+                    }
+                    if (m >= 0) {
+                        const PaintMat& pm = paintMats[std::size_t(m)];
+                        int k = toneBuf[i];
+                        if (self >= 1 && lo < self) k = lo < 0 ? 0 : std::min(k, 1);              // the turf's dark lip
+                        else if (hi1 >= 1 && hi1 > self) k = std::max(0, k - 2);                   // the shadow under it
+                        else if (hi2 >= 1 && hi2 > self && ((px + py) & 1)) k = std::max(0, k - 1);
+                        else continue;
+                        buf[i] = pm.ramp[std::size_t(std::min(k, int(pm.ramp.size()) - 1))];
+                    } else if (edgeShadowA > 0) {
+                        if (hi1 >= 1) buf[i] = std::uint32_t(edgeShadowA) << 24 | 0x1a140e;
+                        else if (hi2 >= 1 && ((px + py) & 1)) buf[i] = std::uint32_t(edgeShadowA * 2 / 3) << 24 | 0x1a140e;
+                    }
+                }
+        }
         {   // LR-185: what grows follows the painted land
             auto& pc = paintCells[(long long)int(std::floor(double(x0) / CH)) * 65536 + int(std::floor(double(y0) / CH))];
             if (pc != cellMat) pc = std::move(cellMat), const_cast<Chunk&>(c).scattered = false;
@@ -3113,6 +3199,67 @@ struct Window::Impl : Ctx {
                             groundTile(Sprite{buildTex, SDL_FRect{f.x + ix * cw + 0.02f, f.y + iy * cw + 0.02f, cw - 0.04f, cw - 0.04f}}, x, y);
                         }
                 }
+            // LR-185: a stone border round the floors' outer edge (a plinth under the walls, a step at a porch)
+            const Json S = V3J.value("solids", Json::object());
+            const double out = S.value("curb_out_m", 0.26), in = S.value("curb_in_m", 0.06), ch = S.value("curb_h_m", 0.12);
+            if (out > 0) {
+                std::unordered_set<long long> cells;
+                auto key = [](int x, int y) { return (long long)x * 1000003LL + y; };
+                seen.clear();
+                std::vector<std::array<int, 4>> boxes;
+                for (const auto& [k, c] : chunks)
+                    for (const auto& r : arr(c.j, "rooms")) {
+                        if (num(r, "z") != 0 || !seen.insert(ident(r, "id")).second) continue;
+                        const int x0 = int(num(r, "x0")), y0 = int(num(r, "y0")), x1 = int(num(r, "x1")), y1 = int(num(r, "y1"));
+                        if (x1 < wx0 - 2 || x0 > wx1 + 2 || y1 < wy0 - 2 || y0 > wy1 + 2) continue;
+                        boxes.push_back({x0, y0, x1, y1});
+                        for (int y = y0; y < y1; ++y)
+                            for (int x = x0; x < x1; ++x) cells.insert(key(x, y));
+                    }
+                double tvx, tvy;
+                v3.screenDirToWorld(0, 1, tvx, tvy);
+                auto isIn = [&](int x, int y) { return cells.count(key(x, y)) > 0; };
+                static const int sdx[4] = {0, 1, 0, -1}, sdy[4] = {-1, 0, 1, 0};
+                for (const auto& b : boxes) {
+                    const auto bs = buildSets.find(setAt((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0));
+                    if (bs == buildSets.end()) continue;
+                    const ui::Colour top = bs->second.curb;
+                    auto dim = [&](float k) { return ui::Colour{top.r * k, top.g * k, top.b * k, top.a}; };
+                    const ui::Colour side = dim(0.68f), edge = dim(0.55f);
+                    for (int pass = 0; pass < 2; ++pass)   // the faces first, the tops over them
+                        for (int y = b[1]; y < b[3]; ++y)
+                            for (int x = b[0]; x < b[2]; ++x)
+                                for (int d = 0; d < 4; ++d) {
+                                    if (isIn(x + sdx[d], y + sdy[d])) continue;
+                                    // the side from a to b, the outside to the right of nothing in particular: n is the outward normal
+                                    const double nx = sdx[d], ny = sdy[d], ax0 = d == 1 ? x + 1 : x, ay0 = d == 2 ? y + 1 : y;
+                                    const bool hz = d == 0 || d == 2;
+                                    // the corners: reach out where the border turns outward, stay where the next cell carries it on
+                                    const int px = hz ? 1 : 0, py = hz ? 0 : 1;
+                                    const bool prevOn = isIn(x - px, y - py) && !isIn(x - px + sdx[d], y - py + sdy[d]);
+                                    const bool nextOn = isIn(x + px, y + py) && !isIn(x + px + sdx[d], y + py + sdy[d]);
+                                    const double e0 = prevOn ? 0 : isIn(x - px + sdx[d], y - py + sdy[d]) ? in : -out;
+                                    const double e1 = nextOn ? 1 : isIn(x + px + sdx[d], y + py + sdy[d]) ? 1 - in : 1 + out;
+                                    const double sx0 = ax0 + px * e0, sy0 = ay0 + py * e0, sx1 = ax0 + px * e1, sy1 = ay0 + py * e1;
+                                    const double g0 = groundH(sx0, sy0), g1 = groundH(sx1, sy1);
+                                    if (pass == 0) {
+                                        if (nx * tvx + ny * tvy <= 0.02) continue;
+                                        const double q[4][3] = {{sx0 + nx * out, sy0 + ny * out, g0 + ch}, {sx1 + nx * out, sy1 + ny * out, g1 + ch},
+                                                                {sx1 + nx * out, sy1 + ny * out, g1 - 0.05}, {sx0 + nx * out, sy0 + ny * out, g0 - 0.05}};
+                                        quad3(q, side, nullptr, 1.0f);
+                                    } else {
+                                        const double q[4][3] = {{sx0 - nx * in, sy0 - ny * in, g0 + ch}, {sx1 - nx * in, sy1 - ny * in, g1 + ch},
+                                                                {sx1 + nx * out, sy1 + ny * out, g1 + ch}, {sx0 + nx * out, sy0 + ny * out, g0 + ch}};
+                                        quad3(q, top, nullptr, 1.0f);
+                                        // the joints between the stones, by the metre
+                                        const double jw = 0.03;
+                                        const double jq[4][3] = {{sx0 - nx * in, sy0 - ny * in, g0 + ch}, {sx0 - nx * in + px * jw, sy0 - ny * in + py * jw, g0 + ch},
+                                                                 {sx0 + nx * out + px * jw, sy0 + ny * out + py * jw, g0 + ch}, {sx0 + nx * out, sy0 + ny * out, g0 + ch}};
+                                        if (prevOn && ((x * 3 + y * 5 + d) % 3 != 0)) quad3(jq, edge, nullptr, 1.0f);
+                                    }
+                                }
+                }
+            }
         }
         // AL-110: the ground's weather, the shadows, what shines (before the drawables cover the ground)
         std::vector<const Json*> things;
