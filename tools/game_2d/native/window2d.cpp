@@ -210,6 +210,12 @@ struct Chunk {
     };
     std::vector<Decor> decor;
     bool scattered = false;
+    // LR-184: the thick grass: a tuft's foot, its picture, its colour and its own beat in the wind
+    struct Tuft {
+        float x = 0, y = 0, r = 1, g = 1, b = 1, ph = 0;
+        std::uint8_t spr = 0;
+    };
+    std::vector<Tuft> grass;
 };
 
 // LR-178: a chunk's corner heights (metres), (w+1) x (h+1) from (x0, y0)
@@ -301,6 +307,7 @@ struct Window::Impl : Ctx {
     struct BuildSet {
         std::map<int, int> of;         // base material -> the set's material
         SDL_FRect floor{0, 0, 0, 0};
+        ui::Colour column = hexc("#74502e");   // LR-184: the posts of a porch
     };
     std::map<std::string, BuildSet> buildSets;
     std::map<std::string, std::string> buildStyleSets;
@@ -324,11 +331,44 @@ struct Window::Impl : Ctx {
     Json V3J = Json::object();      // LR-179: view3d.json as read (walls, roofs)
     struct ScatterRule {
         std::vector<std::string> pick;
+        std::map<std::string, std::vector<std::string>> pickBy;   // LR-184: by the set of the place
         double n = 0, clump = 0, slopeMin = -1, slopeMax = 1e9;
         bool shadow = false;
     };
     std::unordered_map<std::string, std::vector<ScatterRule>> scatterRules;   // by ground name
     std::unordered_map<std::string, std::vector<std::string>> tallOf;         // object type -> upright sprites
+    std::map<std::string, std::unordered_map<std::string, std::vector<std::string>>> tallOfSet;   // LR-184: set -> type -> sprites
+    struct GrassLand {
+        double k = 1;
+        std::vector<ui::Colour> cols;
+    };
+    struct GrassCfg {   // LR-184: nature_art.json "grass"
+        bool on = false;
+        double perM2 = 5, ppm = 16, minPx = 12, swayM = 0.05, swayHz = 0.45, gustM = 0.16, gustSpeed = 3, gustScale = 7, dirX = 1, dirY = 0.35;
+        double bendR = 0.75, bendPush = 0.26, bendSquash = 0.5;
+        std::vector<SDL_FRect> spr;
+        std::unordered_map<std::string, GrassLand> grounds;
+        std::map<std::string, std::unordered_map<std::string, GrassLand>> sets;
+    } grassCfg;
+    struct GrassBand {
+        struct At {
+            const Chunk::Tuft* t;
+            float sx, sy;
+            double h;
+        };
+        std::vector<At> at;
+        float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+    };
+    std::vector<GrassBand> grassBands;
+    std::unordered_map<long long, std::vector<std::pair<float, float>>> grassFeet;   // who walks where, by the cell
+    Json NART = Json::object();     // LR-184: nature_art.json (drawn nature by the belts of the setting)
+    SDL_Texture* artTex = nullptr;
+    SDL_Texture* grassTex = nullptr;   // the same picture again: the tufts are coloured by their vertices, the sprites are not
+    std::unordered_map<std::string, SDL_FRect> artSprites;
+    double artPpm = 32;
+    bool hasSprite(const std::string& n) const { return artSprites.count(n) || sprites.has(n); }
+    // art pixels of the 16 px/m grid in one pixel of the sprite
+    float spK(const Sprite& sp) const { return sp.tex && sp.tex == artTex ? float(T / artPpm) : 1.0f; }
     std::unordered_map<long long, HeightPatch> heights;   // LR-178: by chunk (cx * 65536 + cy)
     bool yawSet = false;
     double hLo = 0, hHi = 0;        // the heights round the camera (for the view ray)
@@ -772,6 +812,7 @@ struct Window::Impl : Ctx {
 
     // --- pictures ------------------------------------------------------------------------
     Sprite sprite(const std::string& name, const Json& recolour = Json()) {
+        if (const auto a = artSprites.find(name); a != artSprites.end()) return Sprite{artTex, a->second};
         std::string k = "s:" + name;
         std::map<char, char> rc;
         if (recolour.is_object())
@@ -786,14 +827,19 @@ struct Window::Impl : Ctx {
         return px.size > kCell - 2 ? bigAtlas.put(k, px) : atlas.put(k, px);   // LR-179: up to 96 px upright
     }
     // LR-179: the upright sprite of a sim's thing in the 3D view (nature2d.json "tall"), by its id
-    const std::string* tallSprite(const std::string& type, long long id) const {
+    const std::string* tallSprite(const std::string& type, long long id, double x, double y) const {
+        if (!tallOfSet.empty())
+            if (const auto s = tallOfSet.find(setAt(x, y)); s != tallOfSet.end())
+                if (const auto t = s->second.find(type); t != s->second.end() && !t->second.empty())
+                    return &t->second[std::size_t(std::llabs(id)) % t->second.size()];
         const auto it = tallOf.find(type);
         if (it == tallOf.end() || it->second.empty()) return nullptr;
         return &it->second[std::size_t(std::llabs(id)) % it->second.size()];
     }
     // an upright sprite standing with the middle of its bottom row at (sx, sy), in its natural size
     SDL_FRect uprightRect(const Sprite& sp, float sx, float sy, float sc) const {
-        return {sx - sp.src.w * sc / 2, sy - sp.src.h * sc + sc, sp.src.w * sc, sp.src.h * sc};
+        const float k = sc * spK(sp);
+        return {sx - sp.src.w * k / 2, sy - sp.src.h * k + sc, sp.src.w * k, sp.src.h * k};
     }
     Sprite pawnSprite(const PawnSpec& spec, char side, int bob) {
         PawnPose pose;
@@ -1251,6 +1297,7 @@ struct Window::Impl : Ctx {
         loadPaint();
         NATURE = parseOr(readText(dir / "nature2d.json"), Json::object());   // LR-179: upright nature, scatter
         sprites.merge(NATURE);
+        loadNatureArt(dir);
         loadNature();
         sprites.merge(CLIFFS);
         HUD = parseOr(readText(dir / "hud2d.json"), Json::object());   // LR-137: the pixel HUD
@@ -1297,17 +1344,77 @@ struct Window::Impl : Ctx {
     }
 
     // LR-179: the scatter rules and the upright sprites of things (nature2d.json)
+    // LR-184: the drawn nature (nature_art.json): an atlas at its own scale, rules over nature2d.json's
+    void loadNatureArt(const std::filesystem::path& dir) {
+        artSprites.clear();
+        if (artTex) SDL_DestroyTexture(artTex), artTex = nullptr;
+        if (grassTex) SDL_DestroyTexture(grassTex), grassTex = nullptr;
+        NART = parseOr(readText(dir / "nature_art.json"), Json::object());
+        if (!NART.is_object() || !NART.contains("sprites")) return;
+        if (SDL_Surface* s = IMG_Load((dir / NART.value("image", std::string("nature_art.png"))).string().c_str())) {
+            artTex = SDL_CreateTextureFromSurface(ren, s);
+            grassTex = SDL_CreateTextureFromSurface(ren, s);
+            SDL_DestroySurface(s);
+        }
+        if (grassTex) SDL_SetTextureScaleMode(grassTex, SDL_SCALEMODE_NEAREST), SDL_SetTextureBlendMode(grassTex, SDL_BLENDMODE_BLEND);
+        if (!artTex) return;
+        SDL_SetTextureScaleMode(artTex, SDL_SCALEMODE_NEAREST);
+        SDL_SetTextureBlendMode(artTex, SDL_BLENDMODE_BLEND);
+        artPpm = std::max(1.0, NART.value("px_per_m", 32.0));
+        for (const auto& [n, r] : NART["sprites"].items())
+            if (r.is_object()) artSprites[n] = SDL_FRect{float(r.value("x", 0.0)), float(r.value("y", 0.0)), float(r.value("w", 0.0)), float(r.value("h", 0.0))};
+        grassCfg = GrassCfg{};
+        const Json g = NART.value("grass", Json::object());
+        if (!g.is_object() || g.empty()) return;
+        GrassCfg& c = grassCfg;
+        c.perM2 = g.value("per_m2", c.perM2), c.ppm = std::max(1.0, g.value("px_per_m", c.ppm)), c.minPx = g.value("min_px_per_m", c.minPx);
+        const Json w = g.value("wind", Json::object()), bd = g.value("bend", Json::object());
+        c.swayM = w.value("sway_m", c.swayM), c.swayHz = w.value("sway_hz", c.swayHz), c.gustM = w.value("gust_m", c.gustM);
+        c.gustSpeed = w.value("gust_speed_m", c.gustSpeed), c.gustScale = std::max(0.5, w.value("gust_scale_m", c.gustScale));
+        if (w.contains("dir") && w["dir"].is_array() && w["dir"].size() >= 2) c.dirX = w["dir"][0].get<double>(), c.dirY = w["dir"][1].get<double>();
+        c.bendR = std::max(0.05, bd.value("radius_m", c.bendR)), c.bendPush = bd.value("push_m", c.bendPush), c.bendSquash = bd.value("squash", c.bendSquash);
+        for (const auto& n : g.value("sprites", Json::array()))
+            if (n.is_string())
+                if (const auto a = artSprites.find(n.get<std::string>()); a != artSprites.end()) c.spr.push_back(a->second);
+        auto lands = [](const Json& m, std::unordered_map<std::string, GrassLand>& out) {
+            if (!m.is_object()) return;
+            for (const auto& [name, e] : m.items()) {
+                GrassLand l;
+                l.k = e.value("k", 1.0);
+                for (const auto& h : e.value("colours", Json::array()))
+                    if (h.is_string()) l.cols.push_back(hexc(h.get<std::string>().c_str()));
+                if (!l.cols.empty() && l.k > 0) out[name] = std::move(l);
+            }
+        };
+        lands(g.value("grounds", Json::object()), c.grounds);
+        if (g.contains("sets") && g["sets"].is_object())
+            for (const auto& [set, m] : g["sets"].items()) lands(m, c.sets[set]);
+        c.on = grassTex && !c.spr.empty() && !c.grounds.empty() && c.perM2 > 0;
+    }
     void loadNature() {
         scatterRules.clear();
         tallOf.clear();
+        tallOfSet.clear();
         const Json sc = NATURE.value("scatter", Json::object());
-        const Json gr = sc.value("ground", Json::object());
+        Json gr = sc.value("ground", Json::object());
+        const bool art = artTex && !artSprites.empty();
+        if (art && NART.contains("scatter_ground") && NART["scatter_ground"].is_object())
+            for (const auto& [g, list] : NART["scatter_ground"].items()) gr[g] = list;
+        auto names = [&](const Json& l) {
+            std::vector<std::string> out;
+            if (l.is_array())
+                for (const auto& n : l)
+                    if (n.is_string() && hasSprite(n.get<std::string>())) out.push_back(n.get<std::string>());
+            return out;
+        };
         for (const auto& [g, list] : gr.items()) {
             if (!list.is_array()) continue;
             for (const auto& r : list) {
                 ScatterRule q;
-                for (const auto& n : r.value("pick", Json::array()))
-                    if (n.is_string() && sprites.has(n.get<std::string>())) q.pick.push_back(n.get<std::string>());
+                q.pick = names(r.value("pick", Json::array()));
+                if (r.contains("sets") && r["sets"].is_object())
+                    for (const auto& [set, l] : r["sets"].items())
+                        if (auto v = names(l); !v.empty()) q.pickBy[set] = std::move(v);
                 q.n = r.value("n", 0.0);
                 q.clump = std::clamp(r.value("clump", 0.0), 0.0, 1.0);
                 q.slopeMin = r.value("slope_min", -1.0);
@@ -1316,11 +1423,16 @@ struct Window::Impl : Ctx {
                 if (!q.pick.empty() && q.n > 0) scatterRules[g].push_back(std::move(q));
             }
         }
-        const Json tall = NATURE.value("tall", Json::object());
+        Json tall = NATURE.value("tall", Json::object());
+        if (art && NART.contains("tall") && NART["tall"].is_object())
+            for (const auto& [type, list] : NART["tall"].items()) tall[type] = list;
         for (const auto& [type, list] : tall.items())
-            if (list.is_array())
-                for (const auto& n : list)
-                    if (n.is_string() && sprites.has(n.get<std::string>())) tallOf[type].push_back(n.get<std::string>());
+            if (auto v = names(list); !v.empty()) tallOf[type] = std::move(v);
+        if (art && NART.contains("tall_sets") && NART["tall_sets"].is_object())
+            for (const auto& [set, m] : NART["tall_sets"].items())
+                if (m.is_object())
+                    for (const auto& [type, list] : m.items())
+                        if (auto v = names(list); !v.empty()) tallOfSet[set][type] = std::move(v);
         for (auto& [k, c] : chunks) c.scattered = false;
     }
     static std::uint32_t hash2(int x, int y, std::uint32_t seed) {
@@ -1432,6 +1544,10 @@ struct Window::Impl : Ctx {
                 BuildSet bs;
                 for (const auto& [base, v] : e.items()) {
                     if (!v.is_string()) continue;
+                    if (base == "column") {
+                        bs.column = hexc(v.get<std::string>().c_str());
+                        continue;
+                    }
                     if (base == "floor") {
                         if (const auto f = buildSprites.find(v.get<std::string>()); f != buildSprites.end()) bs.floor = f->second;
                         continue;
@@ -1803,6 +1919,7 @@ struct Window::Impl : Ctx {
     // and their clumps; nothing by walls, on plots, in rooms or on the sim's things
     void scatterChunk(Chunk& c) {
         c.decor.clear();
+        c.grass.clear();
         c.scattered = true;
         if (scatterRules.empty()) return;
         const Json& j = c.j;
@@ -1827,6 +1944,54 @@ struct Window::Impl : Ctx {
             for (const auto& r : arr(o.j, "rooms")) mark(num(r, "x0"), num(r, "y0"), num(r, "x1"), num(r, "y1"));
             for (const auto& th : arr(o.j, "things"))
                 if (th.is_array() && th.size() >= 4) mark(th[2].get<double>() + clear - 0.6, th[3].get<double>() + clear - 0.6, th[2].get<double>() - clear + 0.6, th[3].get<double>() - clear + 0.6);
+        }
+        const std::string& placeSet = setAt(x0 + w / 2.0, y0 + h / 2.0);   // LR-184: the belt's own plants
+        if (grassCfg.on) {   // LR-184: the thick grass: tufts on every cell of a grassy land outside the rooms
+            std::vector<std::uint8_t> inside(std::size_t(w * h), 0);
+            for (const auto& [k, o] : chunks) {
+                if (std::abs(num(o.j, "x0") - x0) > CH || std::abs(num(o.j, "y0") - y0) > CH) continue;
+                for (const auto& r : arr(o.j, "rooms"))
+                    for (int y = std::max(0, int(num(r, "y0")) - y0); y <= std::min(h - 1, int(num(r, "y1")) - y0); ++y)
+                        for (int x = std::max(0, int(num(r, "x0")) - x0); x <= std::min(w - 1, int(num(r, "x1")) - x0); ++x) inside[std::size_t(y * w + x)] = 1;
+            }
+            const auto hpg = heights.find((long long)(x0 / CH) * 65536 + y0 / CH);
+            const auto ps = grassCfg.sets.find(placeSet);
+            std::vector<const GrassLand*> land(names.size(), nullptr);
+            for (std::size_t g = 0; g < names.size(); ++g) {
+                const std::string gn = names[g].get<std::string>();
+                if (ps != grassCfg.sets.end())
+                    if (const auto it = ps->second.find(gn); it != ps->second.end()) land[g] = &it->second;
+                if (!land[g])
+                    if (const auto it = grassCfg.grounds.find(gn); it != grassCfg.grounds.end()) land[g] = &it->second;
+            }
+            for (int y = 0; y < h; ++y)
+                for (int x = 0; x < w; ++x) {
+                    const std::size_t i = std::size_t(y * w + x);
+                    const int g = ground[i] - 97;
+                    if (g < 0 || g >= int(land.size()) || !land[std::size_t(g)] || inside[i]) continue;
+                    if (i < crop.size() && crop[i] != '.') continue;
+                    if (hpg != heights.end()) {
+                        const HeightPatch& H = hpg->second;
+                        if (std::hypot(double(H.at(x + 1, y)) - H.at(x, y), double(H.at(x, y + 1)) - H.at(x, y)) > 0.55) continue;   // rock shows there
+                    }
+                    const GrassLand& L = *land[std::size_t(g)];
+                    const int X = x0 + x, Y = y0 + y;
+                    // thicker and thinner in patches
+                    const double dens = grassCfg.perM2 * L.k * (0.55 + 0.9 * noise2(X / 9.0, Y / 9.0, seed * 17u + 5u));
+                    const std::uint32_t h0 = hash2(X, Y, seed + 184u);
+                    const int n = int(dens) + (double(h0 & 0xffff) / 65536.0 < dens - int(dens) ? 1 : 0);
+                    for (int q = 0; q < n; ++q) {
+                        const std::uint32_t hh = hash2(X * 7 + q, Y * 13 + q * 3, seed + 1840u);
+                        Chunk::Tuft t;
+                        t.x = float(X + double(hh & 0xff) / 255.0), t.y = float(Y + double((hh >> 8) & 0xff) / 255.0);
+                        t.spr = std::uint8_t((hh >> 16) % grassCfg.spr.size());
+                        const ui::Colour& cc = L.cols[std::size_t((hh >> 20) % L.cols.size())];
+                        const float lk = 0.9f + 0.2f * float((hh >> 24) & 0xf) / 15.0f;
+                        t.r = std::min(1.0f, cc.r * lk), t.g = std::min(1.0f, cc.g * lk), t.b = std::min(1.0f, cc.b * lk);
+                        t.ph = float((hh >> 4) & 0xff) / 255.0f * 6.2832f;
+                        c.grass.push_back(t);
+                    }
+                }
         }
         const auto hp = heights.find((long long)(x0 / CH) * 65536 + y0 / CH);
         std::vector<const std::vector<ScatterRule>*> byGround(names.size(), nullptr);
@@ -1859,7 +2024,10 @@ struct Window::Impl : Ctx {
                         Chunk::Decor d;
                         d.x = float(X + 0.2 + 0.6 * double(hh & 0xff) / 255.0);
                         d.y = float(Y + 0.2 + 0.6 * double((hh >> 8) & 0xff) / 255.0);
-                        d.sprite = &r.pick[std::size_t((hh >> 16) % r.pick.size())];
+                        const auto ps = r.pickBy.find(placeSet);
+                        const std::vector<std::string>& pick = ps != r.pickBy.end() ? ps->second : r.pick;
+                        if (pick.empty()) break;
+                        d.sprite = &pick[std::size_t((hh >> 16) % pick.size())];
                         d.shadow = r.shadow;
                         c.decor.push_back(d);
                         break;
@@ -2677,6 +2845,35 @@ struct Window::Impl : Ctx {
                 }
             }
         }
+        grassBands.clear();
+        if (in3d && grassCfg.on && artTex && v3.tp >= grassCfg.minPx) {   // LR-184: the grass in bands by depth, so a walker stands in it
+            std::unordered_map<long long, std::size_t> bandOf;
+            for (const auto& [cx, cy] : vc) {
+                const auto it = chunks.find(std::to_string(cx) + "," + std::to_string(cy));
+                if (it == chunks.end()) continue;
+                for (const Chunk::Tuft& t : it->second.grass) {
+                    if (t.x < wx0 || t.x > wx1 || t.y < wy0 || t.y > wy1) continue;
+                    const double gh = groundH(t.x, t.y), d = v3.depth(t.x, t.y, gh);
+                    const long long key = (long long)std::floor(d * 2);
+                    auto [b, fresh] = bandOf.try_emplace(key, grassBands.size());
+                    if (fresh) {
+                        grassBands.emplace_back();
+                        Item q{double(key) / 2 + 0.25, nullptr, nullptr};
+                        q.kind = 4, q.idx = b->second;
+                        items.push_back(q);
+                    }
+                    GrassBand& gb = grassBands[b->second];
+                    GrassBand::At a{&t, 0, 0, gh};
+                    v3.project(t.x, t.y, gh, a.sx, a.sy);
+                    gb.x0 = std::min(gb.x0, a.sx - 8), gb.x1 = std::max(gb.x1, a.sx + 8), gb.y0 = std::min(gb.y0, a.sy - 12), gb.y1 = std::max(gb.y1, a.sy);
+                    gb.at.push_back(a);
+                }
+            }
+            grassFeet.clear();
+            for (const Json& p : people)
+                if (const auto pv = vis.find(ident(p, "id")); pv != vis.end())
+                    grassFeet[(long long)std::floor(pv->second.x) * 100003LL + (long long)std::floor(pv->second.y)].push_back({float(pv->second.x), float(pv->second.y)});
+        }
         if (in3d) {   // LR-179: walls and roofs stand up
             buildSolids();
             for (std::size_t i = 0; i < wallBoxes.size(); ++i) {
@@ -2738,18 +2935,24 @@ struct Window::Impl : Ctx {
             for (const Item& it : items) {
                 double x, y;
                 float bw = 48, bh = 64;
+                if (it.kind == 4) {
+                    const GrassBand& gb = grassBands[it.idx];
+                    itemDepth.push_back(it.y);
+                    itemBox.push_back({gb.x0, gb.y0, gb.x1 - gb.x0, gb.y1 - gb.y0});
+                    continue;
+                }
                 if (it.kind) {
                     x = it.wx, y = it.wy;
                     if (it.kind == 1) {
                         const Sprite sp = sprite(*it.decor->sprite);
-                        bw = sp.src.w, bh = sp.src.h;
+                        bw = sp.src.w * spK(sp), bh = sp.src.h * spK(sp);
                     } else bw = bh = 0;   // walls and roofs: the ground is flat round a house
                 } else if (it.thing) {
                     x = (*it.thing)[2].get<double>(), y = (*it.thing)[3].get<double>();
                     bw = 24, bh = 24;
-                    if (const std::string* tn = tallSprite((*it.thing)[1].get<std::string>(), (*it.thing)[0].get<long long>())) {
+                    if (const std::string* tn = tallSprite((*it.thing)[1].get<std::string>(), (*it.thing)[0].get<long long>(), x, y)) {
                         const Sprite sp = sprite(*tn);
-                        bw = sp.src.w, bh = sp.src.h;
+                        bw = sp.src.w * spK(sp), bh = sp.src.h * spK(sp);
                     }
                 } else {
                     const Vis& pv = vis[ident(*it.person, "id")];
@@ -2773,6 +2976,7 @@ struct Window::Impl : Ctx {
                 blit(sp, d.x, d.y, d.w, d.h);
             } else if (it.kind == 2) guard("wall", [&] { drawWallBox(wallBoxes[it.idx]); });
             else if (it.kind == 3) guard("roof", [&] { drawRoofSolid(roofSolids[it.idx]); });
+            else if (it.kind == 4) drawGrassBand(grassBands[it.idx]);
             else if (it.thing) guard("thing", [&] { drawThing(*it.thing, sc); });
             else guard("pawn", [&] { drawPawn(*it.person, vis[ident(*it.person, "id")], sc); });
         }
@@ -2882,6 +3086,8 @@ struct Window::Impl : Ctx {
         bool built = true;
         bool hz = true, first = false, last = false;
         float alpha = 1.0f;
+        bool column = false;     // LR-184: a porch's post: a shaft with a base and a capital
+        ui::Colour colC{};
     };
     struct RoofSolid {
         double x0 = 0, y0 = 0, x1 = 0, y1 = 0, base = 0;   // the building's box, its walls' top
@@ -2915,6 +3121,7 @@ struct Window::Impl : Ctx {
                 if (num(r, "z") == 0) allRooms.push_back({num(r, "x0"), num(r, "y0"), num(r, "x1"), num(r, "y1"), double(ident(r, "building"))});
         std::unordered_map<long long, std::map<int, int>> matVotes;   // building -> material -> wall metres
         std::unordered_set<long long> seenEdge;
+        std::set<std::pair<int, int>> wallV;   // LR-184: the plan's corners a wall touches
         for (const auto& [k, c] : chunks)
             for (const auto& e : arr(c.j, "edges")) {
                 if (num(e, "z") != 0 || str(e, "kind") == "gable") continue;
@@ -2950,6 +3157,7 @@ struct Window::Impl : Ctx {
                 proto.edgeMid = (hz ? ex : ey) + len / 2, proto.edgeLen = len;
                 if (bld >= 0 && proto.mat >= 0) matVotes[bld][proto.mat] += int(std::ceil(len));
                 const int n = std::max(1, int(std::ceil(len - 1e-6)));
+                for (int i = 0; i <= n; ++i) wallV.insert({int(std::lround(ex + (hz ? i : 0))), int(std::lround(ey + (hz ? 0 : i)))});
                 for (int i = 0; i < n; ++i) {
                     WallBox b = proto;
                     const double a0 = double(i), a1 = std::min(len, double(i + 1));
@@ -2995,7 +3203,119 @@ struct Window::Impl : Ctx {
             const std::uint32_t hsh = hash2(int(b & 0xffff), int((b >> 16) & 0xffff), 181u);
             const bool wide = rs.x1 - rs.x0 >= rs.y1 - rs.y0;
             if (shape == "gable" || (shape == "auto" && (hsh & 3) != 0)) rs.gable = wide ? 1 : 2;
+            // LR-184: a roofs edge with no wall under it is a porch: posts stand under its outer corners
+            // and every second metre of its open sides
+            std::set<std::pair<int, int>> rc(rs.cells.begin(), rs.cells.end());
+            std::set<std::pair<int, int>> posts;
+            const double cw = S.value("porch_post_m", 0.3), inset = S.value("porch_post_inset_m", 0.12);
+            for (const auto& [cx, cy] : rs.cells) {
+                for (int k = 0; k < 4; ++k) {
+                    const int vx = cx + (k & 1), vy = cy + (k >> 1);   // a corner of the cell
+                    if (posts.count({vx, vy}) || wallV.count({vx, vy})) continue;
+                    int n = 0;
+                    double ox = 0, oy = 0;
+                    for (int q = 0; q < 4; ++q) {
+                        const int qx = vx - 1 + (q & 1), qy = vy - 1 + (q >> 1);
+                        if (rc.count({qx, qy})) ++n, ox += qx + 0.5 - vx, oy += qy + 0.5 - vy;
+                    }
+                    const bool corner = n == 1, side = n == 2 && (ox == 0 ? vx : vy) % 2 == 0 && (ox != 0 || oy != 0);
+                    if (!corner && !side) continue;
+                    if (side) {   // not in front of a door
+                        bool door = false;
+                        for (const WallBox& w : wallBoxes)
+                            if (w.kind == 1 && !w.column && std::abs((ox == 0 ? w.edgeMid - vx : w.edgeMid - vy)) < 0.9 && std::abs(ox == 0 ? (w.y0 + w.y1) / 2 - vy : (w.x0 + w.x1) / 2 - vx) < 4.5 && w.hz == (ox == 0)) door = true;
+                        if (door) continue;
+                    }
+                    posts.insert({vx, vy});
+                    WallBox c;
+                    const double px = vx + (ox > 0 ? inset + cw / 2 : ox < 0 ? -inset - cw / 2 : 0), py = vy + (oy > 0 ? inset + cw / 2 : oy < 0 ? -inset - cw / 2 : 0);
+                    c.x0 = px - cw / 2, c.x1 = px + cw / 2, c.y0 = py - cw / 2, c.y1 = py + cw / 2;
+                    c.base = groundH(px, py), c.top = rs.base;
+                    c.column = true, c.full = true;
+                    const auto bs = buildSets.find(setAt(px, py));
+                    c.colC = bs != buildSets.end() ? bs->second.column : hexc("#74502e");
+                    wallBoxes.push_back(c);
+                }
+            }
         }
+    }
+    // LR-184: a band of the grass: every tuft a quad whose top leans with the wind (a slow sway of its
+    // own and the gusts that run over the field) and away from the feet of those who walk through
+    void drawGrassBand(const GrassBand& gb) {
+        const GrassCfg& c = grassCfg;
+        static std::vector<SDL_Vertex> vb;
+        static std::vector<int> ib;
+        vb.clear(), ib.clear();
+        float tw = 1, th = 1;
+        SDL_GetTextureSize(grassTex, &tw, &th);
+        const double t = nowMs() / 1000.0, dl = std::max(1e-6, std::hypot(c.dirX, c.dirY)), wxd = c.dirX / dl, wyd = c.dirY / dl;
+        const float k = float(v3.tp / c.ppm);
+        for (const GrassBand::At& a : gb.at) {
+            const Chunk::Tuft& u = *a.t;
+            const SDL_FRect& src = c.spr[u.spr];
+            const double gust = noise2((u.x - wxd * t * c.gustSpeed) / c.gustScale, (u.y - wyd * t * c.gustSpeed) / c.gustScale, 1841u) - 0.35;
+            const double lean = c.swayM * std::sin(t * 6.2832 * c.swayHz + u.ph) + c.gustM * std::max(0.0, gust) * 1.6;
+            double ox = wxd * lean, oy = wyd * lean, hk = 1.0;
+            const int fx = int(std::floor(u.x)), fy = int(std::floor(u.y));
+            if (!grassFeet.empty())
+                for (int dy = -1; dy <= 1; ++dy)
+                    for (int dx = -1; dx <= 1; ++dx) {
+                        const auto f = grassFeet.find((long long)(fx + dx) * 100003LL + (fy + dy));
+                        if (f == grassFeet.end()) continue;
+                        for (const auto& [px, py] : f->second) {
+                            const double ex = u.x - px, ey = u.y - py, d = std::hypot(ex, ey);
+                            if (d >= c.bendR) continue;
+                            const double p = 1.0 - d / c.bendR, inv = d > 1e-4 ? 1.0 / d : 0.0;
+                            ox += ex * inv * c.bendPush * p, oy += ey * inv * c.bendPush * p;
+                            hk = std::min(hk, 1.0 - c.bendSquash * p);
+                        }
+                    }
+            const double hm = src.h / c.ppm * hk;
+            float tx, ty;
+            v3.project(u.x + ox, u.y + oy, a.h + hm, tx, ty);
+            tx = std::round(tx), ty = std::round(ty);
+            const float bx = std::round(a.sx), by = std::round(a.sy), hw = src.w * k / 2;
+            const SDL_FColor col{u.r, u.g, u.b, 1.0f};
+            const int v0 = int(vb.size());
+            const float u0 = (src.x + 0.01f) / tw, u1 = (src.x + src.w - 0.01f) / tw, w0 = (src.y + 0.01f) / th, w1 = (src.y + src.h - 0.01f) / th;
+            vb.push_back({{tx - hw, ty}, col, {u0, w0}});
+            vb.push_back({{tx + hw, ty}, col, {u1, w0}});
+            vb.push_back({{bx + hw, by}, col, {u1, w1}});
+            vb.push_back({{bx - hw, by}, col, {u0, w1}});
+            for (const int q : {0, 1, 2, 0, 2, 3}) ib.push_back(v0 + q);
+        }
+        if (!vb.empty()) SDL_RenderGeometry(ren, grassTex, vb.data(), int(vb.size()), ib.data(), int(ib.size()));
+    }
+    // LR-184: a post: three boxes in one colour, lit by their sides
+    void drawColumn(const WallBox& b) {
+        double tvx, tvy;
+        v3.screenDirToWorld(0, 1, tvx, tvy);
+        const double mx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2, r = (b.x1 - b.x0) / 2, H = b.top - b.base;
+        auto box = [&](double hw, double h0, double h1, float k) {
+            const double x0 = mx - hw, x1 = mx + hw, y0 = my - hw, y1 = my + hw;
+            const double fc[4][6] = {{x0, y1, x1, y1, 0, 1}, {x1, y0, x0, y0, 0, -1}, {x1, y1, x1, y0, 1, 0}, {x0, y0, x0, y1, -1, 0}};
+            static const int side[4] = {0, 2, 1, 3};
+            for (int i = 0; i < 4; ++i) {
+                if (fc[i][4] * tvx + fc[i][5] * tvy <= 0.02) continue;
+                // the shaft is round to the eye: a lit strip, the body, a shaded strip
+                const float ls[3] = {1.1f, 1.0f, 0.82f};
+                for (int t = 0; t < 3; ++t) {
+                    const double a = t / 3.0, c = (t + 1) / 3.0;
+                    const double ax = fc[i][0] + (fc[i][2] - fc[i][0]) * a, ay = fc[i][1] + (fc[i][3] - fc[i][1]) * a;
+                    const double bx = fc[i][0] + (fc[i][2] - fc[i][0]) * c, by = fc[i][1] + (fc[i][3] - fc[i][1]) * c;
+                    const double q[4][3] = {{ax, ay, b.base + h1}, {bx, by, b.base + h1}, {bx, by, b.base + h0}, {ax, ay, b.base + h0}};
+                    quad3(q, b.colC, nullptr, buildSideLight[side[i]] * ls[t] * k);
+                }
+            }
+            const double t[4][3] = {{x0, y0, b.base + h1}, {x1, y0, b.base + h1}, {x1, y1, b.base + h1}, {x0, y1, b.base + h1}};
+            quad3(t, b.colC, nullptr, 1.12f * k);
+        };
+        const double q2[4][3] = {{mx - r * 2, my + r * 1.4, b.base}, {mx + r * 2, my + r * 1.4, b.base}, {mx + r * 2, my + r * 2.6, b.base}, {mx - r * 2, my + r * 2.6, b.base}};
+        quad3(q2, ui::Colour(0, 0, 0, 0.18f), nullptr, 1.0f);
+        box(r * 1.45, 0, 0.14, 0.92f);
+        box(r, 0.14, H - 0.2, 1.0f);
+        box(r * 1.25, H - 0.2, H - 0.12, 0.9f);
+        box(r * 1.6, H - 0.12, H, 1.0f);
     }
     // a quad of four world points (x, y, height) in one colour, or textured
     void quad3(const double p[4][3], const ui::Colour& c, const Sprite* sp = nullptr, float light = 1.0f) {
@@ -3019,6 +3339,7 @@ struct Window::Impl : Ctx {
     // material's panel (2 m of it along the wall, cut from the foot up when the wall is low),
     // a door or a window lies over the edge's middle, the top is the material's cut
     bool drawWallProc(const WallBox& b) {
+        if (b.column) return drawColumn(b), true;
         if (!buildTex || b.mat < 0 || b.mat >= int(buildMats.size()) || !b.built) return false;
         const BuildMat& bm = buildMats[std::size_t(b.mat)];
         const SDL_FRect face = bm.faces[b.seed % bm.faces.size()];
@@ -3320,6 +3641,11 @@ struct Window::Impl : Ctx {
                         o.color = {l, l, l, 1.0f};
                     }
                 }
+                {   // LR-184: the same a pixel lower first, so no hairline shows between the cells
+                    SDL_Vertex u[6];
+                    for (int m = 0; m < 6; ++m) u[m] = v[m], u[m].position.y += 1.0f;
+                    SDL_RenderGeometry(ren, tile.tex, u, 6, nullptr, 0);
+                }
                 SDL_RenderGeometry(ren, tile.tex, v, 6, nullptr, 0);
             }
             // the eave's dark edge on the outline's sides turned to the viewer
@@ -3497,7 +3823,7 @@ struct Window::Impl : Ctx {
             return;
         }
         if (use3d())   // LR-179: a tree, a bush stand upright
-            if (const std::string* tn = tallSprite(type, th[0].get<long long>())) {
+            if (const std::string* tn = tallSprite(type, th[0].get<long long>(), th[2].get<double>(), th[3].get<double>())) {
                 const Sprite up = sprite(*tn);
                 const SDL_FRect d = uprightRect(up, sx, sy, float(sc));
                 blit(up, d.x, d.y, d.w, d.h);
@@ -3509,6 +3835,19 @@ struct Window::Impl : Ctx {
                 if (fs == ft->second.end()) fs = ft->second.find("default");
                 if (fs != ft->second.end()) {
                     const float k = float(sc * T / furnPpm), w = fs->second.w * k, h = fs->second.h * k;
+                    // LR-184: a wide thing by a wall moves off it, not through it
+                    const double tx = th[2].get<double>(), ty = th[3].get<double>(), hw = fs->second.w / furnPpm / 2 + 0.05;
+                    double lo = -1e9, hi = 1e9;
+                    for (const WallBox& b : wallBoxes) {
+                        if (b.hz || b.column || ty < b.y0 - 0.45 || ty > b.y1 + 0.45) continue;
+                        const double wx = (b.x0 + b.x1) / 2, th2 = (b.x1 - b.x0) / 2;
+                        if (wx < tx) lo = std::max(lo, wx + th2);
+                        else hi = std::min(hi, wx - th2);
+                    }
+                    double nx = tx;
+                    if (hi - lo < hw * 2) nx = lo > -1e8 && hi < 1e8 ? (lo + hi) / 2 : tx;
+                    else nx = std::clamp(tx, lo + hw, hi - hw);
+                    if (std::abs(nx - tx) > 1e-3 && std::abs(nx - tx) < 1.5) toScreen(nx, ty, sx, sy);
                     blit(Sprite{furnTex, fs->second}, std::round(sx - w / 2), std::round(sy + float(furnFoot * T * sc) - h), w, h);
                     return;
                 }
@@ -4163,9 +4502,9 @@ struct Window::Impl : Ctx {
             float sx, sy;
             toScreen((*th)[2].get<double>(), (*th)[3].get<double>(), sx, sy);
             if (use3d())   // LR-179: the upright sprite's own shadow
-                if (const std::string* tn = tallSprite(type, (*th)[0].get<long long>())) {
+                if (const std::string* tn = tallSprite(type, (*th)[0].get<long long>(), (*th)[2].get<double>(), (*th)[3].get<double>())) {
                     const Sprite up = sprite(*tn);
-                    const double uh = up.src.h / T;
+                    const double uh = up.src.h * spK(up) / T;
                     atmos.shadowSprite(up.tex, up.src, uprightRect(up, sx, sy, s), sy, float(k.shadowX * uh * tp), float(k.shadowY * uh * tp));
                     continue;
                 }
@@ -4179,7 +4518,7 @@ struct Window::Impl : Ctx {
             if (!up) continue;
             float sx, sy;
             toScreen(dc->x, dc->y, sx, sy);
-            const double uh = up.src.h / T;
+            const double uh = up.src.h * spK(up) / T;
             atmos.shadowSprite(up.tex, up.src, uprightRect(up, sx, sy, s), sy, float(k.shadowX * uh * tp), float(k.shadowY * uh * tp));
         }
         for (const Json* p : folk) {

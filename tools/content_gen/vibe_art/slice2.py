@@ -49,8 +49,12 @@ def main():
             if name in ("door", "window"):
                 hm = 2.1 if name == "door" else 1.0
                 t = quant(fit(c, max(1, round(c.width * hm * PX / c.height)), round(hm * PX)), 28)
-            else:
+            elif name.startswith("wall"):
                 t = quant(seamless_x(fit(c, PX * 2 + 8, PX * 2), 8).convert("RGBA"), 28)
+            else:   # LR-184: floors and roofs repeat both ways
+                t = seamless_x(fit(c, PX * 2 + 8, PX * 2 + 8), 8)
+                t = seamless_x(t.transpose(Image.Transpose.ROTATE_90), 8).transpose(Image.Transpose.ROTATE_270)
+                t = quant(t.convert("RGBA"), 28)
             t.save(os.path.join(d, name + ".png"))
             ent["build"][name] = [t.width, t.height]
         names = [f"f{k:02d}" for k in range(12)]
