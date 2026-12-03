@@ -55,18 +55,18 @@
      "kit:linden",
      "kit:fruit"
     ],
-    "n": 4,
-    "clump": 0.85,
+    "n": 3,
+    "clump": 1.0,
     "shadow": true,
     "sets": {
      "hellenic": [
       "kit:olive",
       "kit:olive",
       "kit:cypress",
-      "na_mediterranean_stone_pine",
       "na_mediterranean_laurel",
       "kit:fruit",
-      "kit:olive"
+      "kit:olive",
+      "na_mediterranean_stone_pine"
      ],
      "nilotic": [
       "kit:palm",
@@ -92,6 +92,8 @@
       "na_steppe_rosehip"
      ]
     },
+    "clear_below": 0.42,
+    "space_m": 2.0,
     "slope_max": 0.38
    }
   ],
@@ -139,17 +141,19 @@
      "kit:fruit",
      "kit:oak"
     ],
-    "n": 55,
-    "clump": 0.6,
+    "n": 30,
+    "clump": 1.0,
     "shadow": true,
     "sets": {
      "hellenic": [
-      "na_mediterranean_stone_pine",
       "kit:cypress",
       "kit:olive",
+      "kit:olive",
       "na_mediterranean_laurel",
-      "na_mediterranean_stone_pine",
-      "kit:oak"
+      "kit:cypress",
+      "kit:olive",
+      "kit:oak",
+      "na_mediterranean_stone_pine"
      ],
      "nilotic": [
       "na_nile_sycomore",
@@ -169,6 +173,7 @@
       "kit:pine",
       "kit:spruce",
       "kit:birch",
+      "kit:spruce",
       "na_north_pine_gnarled"
      ],
      "steppe": [
@@ -177,6 +182,8 @@
       "kit:oak"
      ]
     },
+    "clear_below": 0.36,
+    "space_m": 1.6,
     "slope_max": 0.38
    },
    {
@@ -184,7 +191,7 @@
      "kit:bush",
      "kit:fruit"
     ],
-    "n": 14,
+    "n": 9,
     "clump": 0.6,
     "shadow": true,
     "sets": {
@@ -205,6 +212,7 @@
       "na_steppe_rosehip"
      ]
     },
+    "clear_below": 0.3,
     "slope_max": 0.38
    },
    {
@@ -213,7 +221,7 @@
      "na_forest_fern",
      "up_tuft_dark"
     ],
-    "n": 90,
+    "n": 45,
     "clump": 0.5,
     "sets": {
      "hellenic": [
@@ -237,7 +245,7 @@
      "na_forest_raspberry",
      "kit:bush"
     ],
-    "n": 16,
+    "n": 9,
     "clump": 0.6,
     "sets": {
      "hellenic": [
