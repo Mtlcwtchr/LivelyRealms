@@ -20,11 +20,11 @@ def canvas(w, h):
     return Image.new("RGBA", (w, h), (0, 0, 0, 0))
 
 
-def moss_foot(rng, w=32, h=14):
+def moss_foot(rng, w=32, h=20):
     im = canvas(w, h)
     p = im.load()
     top = [0.0] * w
-    y = rng.uniform(2, 6)
+    y = rng.uniform(4, 10)
     for x in range(w):
         y += rng.uniform(-1.6, 1.6)
         y = min(h - 2, max(0.5, y))
@@ -165,17 +165,17 @@ RULES = {
     "_doc": "LR-185: процедурные декали построек (tools/game_2d/native/window2d.cpp). Атлас делает tools/content_gen/gen_decals_2d.py "
             "(px_per_m пикселей на метр), правила ниже правятся руками и подхватываются без пересборки. walls: на каждый метр стены, "
             "повёрнутой к зрителю, по зерну дома выпадает декаль: kind — вид (картинки <kind>0..n), at — где на стене (foot у земли, "
-            "top под свесом, mid посередине), chance — доля метров стены, north — добавка к доле на северной и западной (теневой) "
+            "top под свесом, mid посередине), lift_m — отступ от земли или от верха стены (низ закрыт бортиком и травой, верх свесом крыши), chance — доля метров стены, north — добавка к доле на северной и западной (теневой) "
             "стороне, alpha — плотность. roofs: то же на полуметровую клетку ската (low — добавка у свеса). share — доля домов, "
             "которые вообще стареют (остальные чистые), так что дома разные.",
     "share": 0.8,
     "walls": [
-        {"kind": "moss_foot", "at": "foot", "chance": 0.3, "north": 0.3, "alpha": 1.0},
-        {"kind": "dirt_foot", "at": "foot", "chance": 0.3, "north": 0.0, "alpha": 1.0},
-        {"kind": "drip", "at": "top", "chance": 0.22, "north": 0.15, "alpha": 0.9},
-        {"kind": "crack", "at": "mid", "chance": 0.1, "north": 0.0, "alpha": 0.8},
-        {"kind": "chip", "at": "mid", "chance": 0.16, "north": 0.0, "alpha": 1.0},
-        {"kind": "ivy", "at": "foot", "chance": 0.06, "north": 0.08, "alpha": 1.0}],
+        {"kind": "moss_foot", "at": "foot", "chance": 0.45, "north": 0.3, "alpha": 1.0, "lift_m": 0.1},
+        {"kind": "dirt_foot", "at": "foot", "chance": 0.3, "north": 0.0, "alpha": 1.0, "lift_m": 0.1},
+        {"kind": "drip", "at": "top", "chance": 0.35, "north": 0.15, "alpha": 0.9, "lift_m": 0.7},
+        {"kind": "crack", "at": "mid", "chance": 0.16, "north": 0.0, "alpha": 0.8},
+        {"kind": "chip", "at": "mid", "chance": 0.2, "north": 0.0, "alpha": 1.0},
+        {"kind": "ivy", "at": "foot", "chance": 0.07, "north": 0.08, "alpha": 1.0, "lift_m": 0.1}],
     "roofs": [
         {"kind": "roof_moss", "chance": 0.035, "low": 0.1, "alpha": 1.0},
         {"kind": "roof_dark", "chance": 0.04, "low": 0.0, "alpha": 1.0}],

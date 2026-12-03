@@ -29,6 +29,7 @@ WALLS = {
 }
 # LR-184: the posts of a porch by the belt (marble, painted sandstone, palm trunk, timber)
 COLUMNS = {"hellenic": "#e6dccb", "nilotic": "#d8b684", "mesopotamian": "#b07e4a", "forest": "#7a5230", "norse": "#6b4a2c", "steppe": "#8a6238"}
+FINIALS = {"hellenic": "knob", "nilotic": "none", "mesopotamian": "none", "forest": "cross", "norse": "cross", "steppe": "knob"}   # LR-185: what crowns the ridge's ends
 CURBS = {"hellenic": "#cfc6b4", "nilotic": "#c4a274", "mesopotamian": "#9c6e44", "forest": "#8a8478", "norse": "#7c7a76", "steppe": "#948a78"}   # LR-185: the stone border round the floors
 # an object type -> the generic thing and the set's own (the index in <set>_furniture)
 G = "generic"
