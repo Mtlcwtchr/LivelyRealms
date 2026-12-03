@@ -876,6 +876,7 @@ struct Window::Impl : Ctx {
     lr::client2d::Theme2d theme0 = lr::client2d::themeFromJson(Json::object());   // the wood, when no theme loads
     const lr::client2d::Theme2d* th = nullptr;
     std::string themeId, themeForce;   // themeForce: LR_2D_THEME (shots)
+    std::string themePreview;          // LR-189: a culture tried on the new lineage screen
     Json HV2 = Json::object(), HV2I = Json::object();   // content/ui/hud_v2.json, sprites_2d/hud_v2_icons.json
     std::map<std::string, std::shared_ptr<ui::FontFace>> headFaces;
     bool useV2 = true;   // LR_2D_HUD=v1: the LR-137 column and bar
@@ -1767,7 +1768,8 @@ struct Window::Impl : Ctx {
     void pickTheme() {
         if (themes.empty()) return;
         const lr::client2d::Theme2d* t = nullptr;
-        if (!themeForce.empty()) t = themes.find(themeForce);
+        if (!themePreview.empty()) t = themes.forCulture(themePreview);
+        if (!t && !themeForce.empty()) t = themes.find(themeForce);
         if (!t) {
             const Json* p = person(me >= 0 ? me : selId);
             t = themes.forCulture(p ? str(*p, "cul") : std::string());
@@ -1806,6 +1808,8 @@ struct Window::Impl : Ctx {
         std::cout << "window: theme " << t.id << std::endl;
     }
     const lr::client2d::Theme2d& theme() const override { return th ? *th : theme0; }
+    const lr::client2d::Theme2d* themeOf(const std::string& culture) const override { return themes.empty() ? nullptr : themes.forCulture(culture); }
+    void previewTheme(const std::string& culture) override { themePreview = culture; }
     std::string word(const std::string& w) const override {
         const auto it = theme().words.find(w);
         return it == theme().words.end() ? w : L(it->second);

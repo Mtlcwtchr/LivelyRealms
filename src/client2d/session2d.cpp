@@ -10,6 +10,9 @@
 #include "sim/ai.hpp"
 #include "sim/building.hpp"
 #include "sim/charcreate.hpp"
+#include "sim/culture.hpp"
+#include "sim/data_fs.hpp"
+#include "sim/governance.hpp"
 #include "sim/species.hpp"
 #include "sim/worldgen.hpp"
 
@@ -65,6 +68,20 @@ fs::path metaFile(const fs::path& dir, int slot) { return dir / ("slot_" + std::
 
 bool validSlot(int slot) { return slot >= 0 && slot <= kSlots2d; }
 
+// LR-189: content/ui/new_lineage.json (the "new lineage" screen's choices)
+Json lineageRules(const Content& c) {
+    if (c.dir.empty()) return Json::object();
+    try {
+        return data::readJsonOr((fs::path(c.dir).parent_path() / "ui" / "new_lineage.json").string(), Json::object());
+    } catch (...) {
+        return Json::object();
+    }
+}
+
+std::string uiTextOr(const ViewText& t, const std::string& k, const std::string& d = "") {
+    return t.loc && t.loc->has(t.lang, k) ? t.loc->text(t.lang, k) : (t.loc ? d : k);
+}
+
 } // namespace
 
 NewGame NewGame::fromJson(const Json& j, std::uint64_t fallbackSeed) {
@@ -88,6 +105,8 @@ NewGame NewGame::fromJson(const Json& j, std::uint64_t fallbackSeed) {
     for (const char* s : kSeasons)
         if (season == s) g.season = season;
     g.belt = j.value("belt", std::string()); // checked against the belts by worldgen (unknown = home)
+    g.region = j.value("region", std::string());   // LR-189: checked against new_lineage.json
+    g.harsh = j.value("harsh", std::string());
     return g;
 }
 
@@ -138,7 +157,65 @@ Json newGameOptions(const Content& c, const ViewText& t, const NewGame& d) {
                          {"gear", gear},
                          {"coins", b.coins}});
     }
-    return {{"sizes", sizes}, {"seasons", seasons}, {"belts", belts}, {"backstories", backs}, {"defaults", d.toJson()}, {"create", creationJson(c, t)}};
+    // LR-189: the "new lineage" screen: per belt the faith, its gods, the law, the burial, the
+    // founders of legend (a gift and a curse); the places of the hearth, the harshness
+    const Json L = lineageRules(c);
+    Json lineage = Json::object();
+    Json perBelt = Json::object();
+    const CultureRules& cr = cultureRules(c);
+    for (auto& b : belts) {
+        const std::string belt = b["id"], cul = b["culture"];
+        const std::string faith = cultureFaith(c, cul);
+        Json gods = Json::array();
+        if (const FaithDef* f = cr.faithDef(faith)) {
+            auto it = f->liks.find(belt);
+            if (it == f->liks.end()) it = f->liks.find("*");
+            if (it != f->liks.end())
+                for (const auto& g : it->second) gods.push_back(uiTextOr(t, "god." + g + ".name", g));
+            if (gods.empty())
+                for (const auto& g : f->deities) gods.push_back(uiTextOr(t, "god." + g.id + ".name", uiTextOr(t, "faith." + faith + ".god." + g.id + ".name", g.id)));
+        }
+        // the government of the culture (as govCulture finds it: by the culture, else the belt)
+        const GovRules& gr = govRules(c);
+        const GovCulture* gc = nullptr;
+        for (const auto& [gid, g] : gr.cultures)
+            if (!gc && std::find(g.cultures.begin(), g.cultures.end(), cul) != g.cultures.end()) gc = &g;
+        for (const auto& [gid, g] : gr.cultures)
+            if (!gc && std::find(g.belts.begin(), g.belts.end(), belt) != g.belts.end()) gc = &g;
+        const std::string law = gc && gc->succession.is_object() ? gc->succession.value("id", std::string()) : std::string();
+        Json founders = Json::array();
+        const Json fl = L.value("founders", Json::object()).value(belt, Json::array());
+        for (const auto& f : fl) {
+            const std::string id = f.value("id", std::string()), gift = f.value("gift", std::string()), curse = f.value("curse", std::string());
+            founders.push_back({{"id", id},
+                                {"name", uiText(t, "ui2d.nl.founder." + id + ".name")},
+                                {"desc", uiText(t, "ui2d.nl.founder." + id + ".desc")},
+                                {"gift", t.name("trait", gift)},
+                                {"curse", t.name("trait", curse)}});
+        }
+        perBelt[belt] = {{"faith", t.name("faith", faith)},
+                         {"gods", gods},
+                         {"law", uiTextOr(t, "gov.succ.law." + law, uiTextOr(t, "gov.succ.law.default"))},
+                         {"funeral", uiTextOr(t, "gov.succ.funeral." + law, uiTextOr(t, "gov.succ.funeral.default"))},
+                         {"blurb", uiText(t, "ui2d.nl.belt." + belt + ".blurb")},
+                         {"mat", uiText(t, "ui2d.nl.belt." + belt + ".mat")},
+                         {"founders", founders}};
+    }
+    lineage["belts"] = perBelt;
+    auto opts = [&](const char* k, const char* pre) {
+        Json a = Json::array();
+        const Json items = L.value(k, Json::array());
+        for (const auto& r : items) {
+            const std::string id = r.value("id", std::string());
+            a.push_back({{"id", id}, {"name", uiText(t, std::string(pre) + id + ".name")}, {"desc", uiText(t, std::string(pre) + id + ".desc")}});
+        }
+        return a;
+    };
+    lineage["regions"] = opts("regions", "ui2d.nl.region.");
+    lineage["harshness"] = opts("harshness", "ui2d.nl.harsh.");
+    lineage["default_harshness"] = L.value("default_harshness", std::string());
+    return {{"sizes", sizes}, {"seasons", seasons}, {"belts", belts}, {"backstories", backs}, {"defaults", d.toJson()}, {"create", creationJson(c, t)},
+            {"lineage", lineage}};
 }
 
 Json creationJson(const Content& c, const ViewText& t) {
@@ -205,7 +282,20 @@ Json worldConfig(const Json& base, const NewGame& g) {
 }
 
 std::unique_ptr<World> makeWorld2d(const Content& c, const Json& base, const NewGame& g, double runHours) {
-    auto w = std::make_unique<World>(makeTestWorld(c, worldConfig(base, g), g.seed));
+    Json cfg = worldConfig(base, g);
+    // LR-189: the place of the hearth and the harshness: the new lineage's changes to the config
+    const Json L = lineageRules(c);
+    const Json keys = L.value("cfg_keys", Json::array());
+    for (const auto& [list, pick] : {std::pair<const char*, std::string>{"regions", g.region}, {"harshness", g.harsh}}) {
+        const Json items = L.value(list, Json::array());   // kept: a temporary's items dangle
+        for (const auto& r : items) {
+            if (pick.empty() || r.value("id", std::string()) != pick) continue;
+            const Json set = r.value("cfg", Json::object());
+            for (const auto& [k, v] : set.items())
+                if (std::find(keys.begin(), keys.end(), Json(k)) != keys.end()) cfg[k] = v;
+        }
+    }
+    auto w = std::make_unique<World>(makeTestWorld(c, cfg, g.seed));
     installAi(*w);
     if (runHours > 0) w->run(Tick(runHours * kTicksPerDay / 24));
     return w;
@@ -252,6 +342,8 @@ Json dynastiesJson(const World& w, const ViewText& t) {
     return out;
 }
 
+void applyLineage(World& w, const Json& lineage, int player);
+
 std::string beginAs(World& w, const Json& args, int player) {
     Command cmd;
     cmd.source = "player:" + std::to_string(player);
@@ -285,7 +377,38 @@ std::string beginAs(World& w, const Json& args, int player) {
         cmd.args = {{"id", id}, {"player", player}};
     }
     const Command r = w.applyNow(cmd);
-    return r.result.empty() ? "ok" : r.result;
+    const std::string res = r.result.empty() ? "ok" : r.result;
+    if (res == "ok" && args.contains("lineage") && args["lineage"].is_object()) applyLineage(w, args["lineage"], player);
+    return res;
+}
+
+// LR-189: a new lineage: the led one's house takes the name, and every living kin of it the
+// founder's gift and curse (content/ui/new_lineage.json founders)
+void applyLineage(World& w, const Json& lineage, int player) {
+    Character* me = nullptr;
+    for (auto& [id, c] : w.characters())
+        if (c.controller.isPlayer() && c.controller.playerId == player) me = &c;
+    if (!me) return;
+    const std::string name = lineage.value("name", std::string());
+    if (!name.empty() && name.size() <= 64) {
+        if (auto f = w.families().find(me->status.family); f != w.families().end()) f->second.name = name;
+        if (auto d = w.dynasties().find(me->status.dynasty); d != w.dynasties().end()) d->second.name = name;
+    }
+    const std::string founder = lineage.value("founder", std::string());
+    if (founder.empty()) return;
+    const Json L = lineageRules(w.content());
+    const Json founders = L.value("founders", Json::object());   // kept: items() of a temporary dangles
+    for (const auto& [belt, list] : founders.items())
+        for (const auto& f : list)
+            if (f.value("id", std::string()) == founder)
+                for (auto& [id, c] : w.characters()) {
+                    if (c.isAnimal() || !c.body.alive || c.status.family != me->status.family || c.status.family == kNone) continue;
+                    for (const char* k : {"gift", "curse"}) {
+                        const std::string tr = f.value(k, std::string());
+                        if (!tr.empty() && w.content().traits.count(tr) && std::find(c.traits.begin(), c.traits.end(), tr) == c.traits.end())
+                            c.traits.push_back(tr);
+                    }
+                }
 }
 
 // --- saves -------------------------------------------------------------------
