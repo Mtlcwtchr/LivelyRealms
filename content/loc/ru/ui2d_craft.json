@@ -54,5 +54,21 @@
  "ui2d.craft.no_next": "Сейчас ни один шаг не начать",
  "ui2d.craft.done": "уже есть",
  "ui2d.craft.know": "знакомство с материалом {n}%",
- "ui2d.craft.stage": "шаг {n}"
+ "ui2d.craft.stage": "шаг {n}",
+ "ui2d.craft.by_hand": "Руками",
+ "ui2d.craft.at_hand": "ПОД РУКОЙ · НАЖМИТЕ, ЧТОБЫ ПОЛОЖИТЬ",
+ "ui2d.craft.made_thing": "сделано своими руками",
+ "ui2d.craft.material": "материал",
+ "ui2d.craft.pick_short": "Выберите действие",
+ "ui2d.craft.blank": "ЗАГОТОВКА",
+ "ui2d.craft.acts": "ДЕЙСТВИЯ",
+ "ui2d.craft.no_acts": "Здесь нечего делать: подойдите к станку или горну",
+ "ui2d.craft.comes_out": "ЧТО ВЫХОДИТ",
+ "ui2d.craft.risk_ruin": "Может пропасть весь материал",
+ "ui2d.craft.done_log": "СДЕЛАНО",
+ "ui2d.craft.nothing_yet": "Пока ничего",
+ "ui2d.craft.reset": "Сбросить",
+ "ui2d.craft.make_hold": "Сделать (держать, E)",
+ "ui2d.craft.free_line": "Нет рецептов: только материал, огонь и руки. Что выйдет, решает сделанное.",
+ "ui2d.craft.pick_hint": "Положите материал на заготовку и выберите действие"
 }
