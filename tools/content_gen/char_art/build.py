@@ -224,6 +224,20 @@ def farm_animal(kind, dst):
             'credits': 'Daniel Eddeland (daneeklu), LPC style farm animals, CC-BY 3.0, https://opengameart.org/content/lpc-style-farm-animals'}
 
 
+# the standing animal's height in px (side view) where codex's is off next to a ~50 px human (the user's sheet check, 03.12)
+SIZE = {'bear': 44, 'shepherd_dog': 28, 'fox': 23, 'goose': 22, 'lynx': 27, 'yak': 44, 'cat': 18, 'wolf': 34}
+
+
+def fit96(a, fr, cols):
+    """Frames over 96 px (the client's big atlas) are cropped to the union of the frames' boxes."""
+    if fr <= 96: return a, fr
+    cells = a.reshape(4, fr, cols, fr, 4)[..., 3].any(axis=(0, 2))
+    ys, xs = np.nonzero(cells)
+    assert ys.max() - ys.min() < 96 and xs.max() - xs.min() < 96
+    y0 = min(max(0, ys.max() + 2 - 96), fr - 96); x0 = min(max(0, (xs.min() + xs.max() - 95) // 2), fr - 96)
+    return a.reshape(4, fr, cols, fr, 4)[:, y0:y0 + 96, :, x0:x0 + 96].reshape(4 * 96, cols * 96, 4), 96
+
+
 def build_animal(kind, dst):
     if kind in FARM and os.path.exists(os.path.join(H, 'oga', 'farm', f'{FARM[kind][0]}_walk.png')):
         return farm_animal(kind, dst)
@@ -236,6 +250,20 @@ def build_animal(kind, dst):
     cell = im.height // 4
     fr = cell // 4
     a = load_raw(p)
+    if kind in SIZE:   # codex drew it too small or too big next to our people: redo the 1/4 with another factor
+        e = a[3 * fr:4 * fr, :fr, 3] > 0
+        ys = np.nonzero(e.any(1))[0]
+        k = SIZE[kind] / (ys.max() - ys.min() + 1)
+        F2 = int(round(fr * k))
+        big = rgba(im)
+        cols = im.width // cell
+        a = np.zeros((4 * F2, cols * F2, 4), np.uint8)
+        for r in range(4):
+            for c in range(cols):
+                t = Image.fromarray(big[r * cell:(r + 1) * cell, c * cell:(c + 1) * cell], 'RGBA').resize((F2, F2), Image.NEAREST)
+                a[r * F2:(r + 1) * F2, c * F2:(c + 1) * F2] = np.asarray(t)
+        fr = F2
+        a, fr = fit96(a, fr, cols)
     if tint: a = recolour(a, *tint)
     Image.fromarray(a, 'RGBA').save(os.path.join(dst, f'{kind}.png'))
     # feet: the lowest opaque row in the side rows

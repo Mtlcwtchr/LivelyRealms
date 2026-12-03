@@ -64,15 +64,15 @@
   },
   "wolf": {
    "file": "animals2d/wolf.png",
-   "frame": 64,
+   "frame": 60,
    "cols": 6,
-   "foot": 60
+   "foot": 56
   },
   "shepherd_dog": {
    "file": "animals2d/shepherd_dog.png",
-   "frame": 64,
+   "frame": 81,
    "cols": 6,
-   "foot": 60
+   "foot": 76
   },
   "deer": {
    "file": "animals2d/deer.png",
@@ -90,7 +90,7 @@
    "file": "animals2d/bear.png",
    "frame": 96,
    "cols": 6,
-   "foot": 89
+   "foot": 93
   },
   "horse": {
    "file": "animals2d/horse.png",
@@ -120,7 +120,7 @@
    "file": "animals2d/yak.png",
    "frame": 96,
    "cols": 6,
-   "foot": 89
+   "foot": 94
   },
   "donkey": {
    "file": "animals2d/donkey.png",
@@ -142,9 +142,9 @@
   },
   "fox": {
    "file": "animals2d/fox.png",
-   "frame": 64,
+   "frame": 70,
    "cols": 6,
-   "foot": 60
+   "foot": 66
   },
   "squirrel": {
    "file": "animals2d/squirrel.png",
@@ -184,21 +184,21 @@
   },
   "goose": {
    "file": "animals2d/goose.png",
-   "frame": 64,
+   "frame": 83,
    "cols": 6,
-   "foot": 62
+   "foot": 81
   },
   "cat": {
    "file": "animals2d/cat.png",
-   "frame": 64,
+   "frame": 68,
    "cols": 6,
-   "foot": 54
+   "foot": 57
   },
   "lynx": {
    "file": "animals2d/lynx.png",
-   "frame": 64,
+   "frame": 69,
    "cols": 6,
-   "foot": 59
+   "foot": 64
   }
  }
 }
