@@ -218,6 +218,14 @@ void Screens::draw() {
     // LR-177: a design place; h < 0: its bottom at y, as tall as the content
     if (w.place.w > 0 && w.place.h < 0) box = {std::round(w.place.x * U), std::round(w.place.y * U - fh), std::round(w.place.w * U), std::round(fh)};
     else if (w.place.w > 0) box = {std::round(w.place.x * U), std::round(w.place.y * U), std::round(w.place.w * U), std::round(w.place.h * U)};
+    // LR-187: a design place on a screen smaller than 1920x1080 times the scale (a display scale
+    // of 125% on a 1080p screen): the window shrinks to the screen and stands in its middle
+    if (w.place.w > 0 && (box.right() > W || box.bottom() > H)) {
+        box.w = std::min(box.w, W - 2 * std::round(4 * U));
+        box.h = std::min(box.h, H - 2 * std::round(4 * U));
+        box.x = std::round((W - box.w) / 2);
+        box.y = std::round((H - box.h) / 2);
+    }
     const bool outside = in.pressed && !box.contains(in.mouseX, in.mouseY);
     g.claim({0, 0, W, H});
     c_.carved(box);
