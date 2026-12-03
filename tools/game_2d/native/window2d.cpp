@@ -279,7 +279,7 @@ struct Window::Impl : Ctx {
     std::map<std::string, SDL_FRect> wallTex;                  // seamless textures of the atlas (roofs)
     SDL_Texture* wallsTex = nullptr;
     double wallModH = 3.0;
-    int wallViewSign = -1, wallViewOffset = 0;
+    int wallViewSign = -1, wallViewOffset = 0, wallViewQuarter = 2;
     Json NATURE = Json::object();   // LR-179: nature2d.json (upright sprites, tall, scatter)
     Json V3J = Json::object();      // LR-179: view3d.json as read (walls, roofs)
     struct ScatterRule {
@@ -1303,7 +1303,10 @@ struct Window::Impl : Ctx {
         const Json j = parseOr(readText(dir / "walls3d.json"), Json::object());
         if (!j.is_object() || !j.contains("modules") || !j.value("enabled", true)) return;
         SDL_Surface* sf = IMG_Load((dir / j.value("image", std::string("walls3d.png"))).string().c_str());
-        if (!sf) return;
+        if (!sf) {
+            SDL_Log("walls3d: %s", SDL_GetError());
+            return;
+        }
         wallsTex = SDL_CreateTextureFromSurface(ren, sf);
         SDL_DestroySurface(sf);
         if (!wallsTex) return;
@@ -1312,6 +1315,8 @@ struct Window::Impl : Ctx {
         wallModH = j.value("height_m", 3.0);
         wallViewSign = j.value("view_sign", -1) < 0 ? -1 : 1;
         wallViewOffset = j.value("view_offset", 0);
+        wallViewQuarter = j.value("view_quarter", 2);
+        if (const char* e = SDL_getenv("LR_2D_WALLVIEW")) std::sscanf(e, "%d,%d,%d", &wallViewSign, &wallViewOffset, &wallViewQuarter);   // tuning
         auto rect = [](const Json& r) { return SDL_FRect{float(r.value("x", 0.0)), float(r.value("y", 0.0)), float(r.value("w", 0.0)), float(r.value("h", 0.0))}; };
         for (const auto& [name, m] : j["modules"].items()) {
             if (!m.is_object() || !m.contains("views") || !m["views"].is_array() || m["views"].size() != 8) continue;
@@ -1328,7 +1333,7 @@ struct Window::Impl : Ctx {
     }
     // the wall module's two nearest views for the camera's turn and the blend between them
     // (0: only the first, the camera at rest); false without the atlas
-    bool wallViews(const std::string& material, int kind, bool hz, const WallView*& v0, const WallView*& v1, float& blend) const {
+    bool wallViews(const std::string& material, int kind, bool hz, bool flip, const WallView*& v0, const WallView*& v1, float& blend) const {
         if (!wallsTex) return false;
         const double q = v3.yaw / (3.14159265358979 / 4);
         static const char* kinds[3] = {"_wall", "_door", "_window"};
@@ -1336,7 +1341,7 @@ struct Window::Impl : Ctx {
         if (it == wallMods.end()) it = wallMods.find(material + "_wall");
         if (it == wallMods.end()) it = wallMods.find(std::string("wood") + kinds[std::clamp(kind, 0, 2)]);
         if (it == wallMods.end()) return false;
-        auto at = [&](int turn) { return &it->second[std::size_t(((wallViewSign * (turn + (hz ? 0 : 2)) + wallViewOffset) % 8 + 8) % 8)]; };
+        auto at = [&](int turn) { return &it->second[std::size_t(((wallViewSign * turn + (hz ? 0 : wallViewQuarter) + (flip ? 4 : 0) + wallViewOffset) % 8 + 8) % 8)]; };
         const int lo = int(std::floor(q));
         const double t = q - lo;
         if (t < 0.02) v0 = v1 = at(lo), blend = 0;
@@ -2649,6 +2654,7 @@ struct Window::Impl : Ctx {
         int kind = 0;            // 0 wall, 1 door, 2 window
         const char* material = "wood";   // the module's material (walls3d.json)
         bool full = false;       // a built wall at its whole height (a module's sprite fits)
+        bool flip = false;       // the inside is on the wall's south / east side: the facade looks the other way
         bool hz = true, first = false, last = false;
         float alpha = 1.0f;
     };
@@ -2674,6 +2680,10 @@ struct Window::Impl : Ctx {
             for (const auto& r : arr(c.j, "rooms"))
                 if (num(r, "z") == 0 && isOpen(ident(r, "building")) && seenRoom.insert(ident(r, "id")).second)
                     openRooms.push_back({num(r, "x0") - 0.5, num(r, "y0") - 0.5, num(r, "x1") + 0.5, num(r, "y1") + 0.5});
+        std::vector<std::array<double, 4>> allRooms;   // every ground-floor room's cells' box
+        for (const auto& [k, c] : chunks)
+            for (const auto& r : arr(c.j, "rooms"))
+                if (num(r, "z") == 0) allRooms.push_back({num(r, "x0"), num(r, "y0"), num(r, "x1"), num(r, "y1")});
         std::unordered_set<long long> seenEdge;
         for (const auto& [k, c] : chunks)
             for (const auto& e : arr(c.j, "edges")) {
@@ -2695,6 +2705,12 @@ struct Window::Impl : Ctx {
                     if (mx >= r[0] && mx <= r[2] && my >= r[1] && my <= r[3]) low = true;
                 const double hM = !built ? planM : low ? openM : wallM;
                 proto.full = built && !low;
+                proto.flip = false;
+                {   // which side the room is on
+                    const double px = mx + (hz ? 0 : 0.6), py = my + (hz ? 0.6 : 0);
+                    for (const auto& r : allRooms)
+                        if (px >= r[0] && px <= r[2] && py >= r[1] && py <= r[3]) proto.flip = true;
+                }
                 const int n = std::max(1, int(std::ceil(len - 1e-6)));
                 for (int i = 0; i < n; ++i) {
                     WallBox b = proto;
@@ -2752,7 +2768,7 @@ struct Window::Impl : Ctx {
         if (b.full) {   // LR-179: the module's billboard; in a turn the two nearest views cross-fade
             const WallView *w0 = nullptr, *w1 = nullptr;
             float blend = 0;
-            if (wallViews(b.material, b.kind, b.hz, w0, w1, blend)) {
+            if (wallViews(b.material, b.kind, b.hz, b.flip, w0, w1, blend)) {
                 float sx, sy;
                 v3.project((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, b.base, sx, sy);
                 const float k = float(scale());
