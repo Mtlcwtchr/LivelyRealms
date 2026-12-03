@@ -99,15 +99,14 @@ for o, d in outfits3.O.items():
         P[k + "_work"] = edit(f"base_{mf}_work.png", k + "_work", d[mf], WORK_GRID,
                               f"The second attached image raw/{k}_walk.png shows the same outfit already drawn on the walk sheet: "
                               "match its colours, shapes and details exactly. ")
-TOOL_HOLD = (" held in the right hand: in the walk cycle it is carried at the side in the hand, in the work frames it is raised "
-             "and swung (or used as fits the item). Draw it LARGE and clearly readable, with a dark outline; nothing else")
-for t, d in outfits3.T.items():
+for t, (d, carry, use) in outfits3.T.items():
     for mf in "mf":
         k = f"tool_{t}_{mf}"
-        P[k + "_walk"] = edit(f"base_{mf}_walk.png", k + "_walk", d + TOOL_HOLD, GRID)
-        P[k + "_work"] = edit(f"base_{mf}_work.png", k + "_work", d + TOOL_HOLD, WORK_GRID,
+        P[k + "_walk"] = edit(f"base_{mf}_walk.png", k + "_walk", d + "; while standing and walking it is " + carry + ". "
+                              + outfits3.TOOL_RULES, GRID)
+        P[k + "_work"] = edit(f"base_{mf}_work.png", k + "_work", d + ", in use: " + use + ". " + outfits3.TOOL_RULES, WORK_GRID,
                               f"The second attached image raw/{k}_walk.png shows the same item already drawn on the walk sheet: "
-                              "match it exactly. ")
+                              "match its look exactly. ")
 A = {
  "sheep": ("an ancient domestic sheep (hairy-woolled, light cream fleece, dark brown face and legs, small curled horns), drawn "
            "a quarter larger than life for readability: its back about hip high to the human", 64),
