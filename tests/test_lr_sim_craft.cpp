@@ -591,6 +591,54 @@ TEST(lr_craft_in_the_sim) {
     if (!back.craft.items.empty()) CHECK(back.craft.items.front().trace.size() == c->craft.items.front().trace.size());
 }
 
+// LR-191: the player's recipe opens by hand: a given design does not open fast craft for a led
+// person, each make by hand counts, recipe_book.hand_repeats of them open it; the sim's own
+// people keep the design rule
+TEST(lr_craft_player_recipe_by_hand) {
+    const Content& ct = realContent();
+    Json cfg = loadJsonFile(std::string(LR_SIM_SOURCE_DIR) + "/content/sim/test_world.json");
+    World w = makeTestWorld(ct, cfg);
+    Character* c = anAdult(w);
+    CHECK(c != nullptr);
+    if (!c) return;
+    const int need = ct.craft.cfg.handRepeats;
+    CHECK(need >= 1);
+    CHECK(!ct.craft.cfg.backstoryRecipes);
+    // a villager: a design is a recipe at once
+    const std::string rid = giveDesign(w, *c, "cord");
+    CHECK(c->craft.book.find(rid)->masterFor(ct.craft.cfg, false));
+    // led by the player: not until made by hand
+    c->controller.kind = Controller::Kind::Player;
+    c->controller.playerId = 1;
+    c->inventory["fiber_raw"] = 40;
+    c->skills["spinning"] = 0.9;
+    CHECK(fastCraft(w, *c, rid, 1).reason == "not_master");
+    // thread by hand, again and again: the thread's record counts every make
+    std::string threadRecipe;
+    int made = 0;
+    for (int i = 0; i < need * 4 && made < need; ++i) {
+        CraftCommand cmd;
+        cmd.process = "twist";
+        cmd.slots["work"] = {"inv:fiber_raw"};
+        cmd.target.shape = "strand";
+        CraftOutcome o = craftAttempt(w, *c, cmd);
+        if (o.made >= 0 && !o.recipe.empty()) {
+            ++made;
+            threadRecipe = o.recipe;
+            const Recipe* r = c->craft.book.find(o.recipe);
+            CHECK(r && r->byHand == made);
+            CHECK(r->masterFor(ct.craft.cfg, true) == (made >= need));
+        }
+    }
+    CHECK(made == need);
+    CHECK(c->craft.book.find(threadRecipe)->handLeft(ct.craft.cfg) == 0);
+    CHECK(fastCraft(w, *c, threadRecipe, 1).reason != "not_master");
+    // by hand count survives a save
+    Json j = *c;
+    Character back = j.get<Character>();
+    CHECK(back.craft.book.find(threadRecipe)->byHand >= need);
+}
+
 TEST(lr_craft_designs_become_goap_actions) {
     // a starter design whose inputs, tools and places the world has is an action
     const Content& ct = realContent();

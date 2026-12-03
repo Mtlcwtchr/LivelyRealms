@@ -552,6 +552,47 @@ struct Craft {
             for (const auto& [n, col] : fx) c.text(r.x + 14 * U, yy, c.fit(n, r.w - 28 * U, 15 * U), col, 15 * U), yy += 21 * U;
             y += h + 14 * U;
         }
+        // LR-191: the fast craft of what the hands have mastered (a recipe opens after enough
+        // makes by hand); the ones on the way are dim, their tooltip says how many more
+        {
+            Json recipes = jarr(ws(), "recipes");
+            std::stable_sort(recipes.begin(), recipes.end(), [](const Json& a, const Json& b) {
+                if (jflag(a, "master") != jflag(b, "master")) return jflag(a, "master");
+                return jnum(a, "by_hand") > jnum(b, "by_hand");
+            });
+            label(r.x, y, L("ui2d.craft.fast_title"));
+            y += 22 * U;
+            if (recipes.empty()) {
+                for (const auto& row : c.wrap(L("ui2d.craft.fast_none"), r.w, 14 * U)) c.text(r.x, y, row, pal::dim, 14 * U), y += 19 * U;
+                y += 6 * U;
+            }
+            int k = 0;
+            for (const auto& rc : recipes) {
+                if (k >= 5) break;
+                const bool master = jflag(rc, "master"), go = master && jflag(rc, "can");
+                const ui::Rect b{r.x, y, r.w, 34 * U};
+                boxed(b, go ? pal::panel2 : ui::Colour(0, 0, 0, 0), master ? pal::acc : pal::fd, B(2));
+                if (go && overR(b)) c.fill(b.x, b.y, b.w, b.h, ui::Colour(1, 1, 1, 0.08f));
+                thingIcon({{"item", jstr(rc, "item")}, {"form", jstr(rc, "form")}, {"shape", "lump"}, {"name", jstr(rc, "name")}}, b.x + 5 * U, b.y + 5 * U, 24 * U);
+                const std::string tag = master ? L("ui2d.craft.fast_go") : L("ui2d.craft.fast_left", {{"n", jstr(rc, "hand_left")}});
+                c.text(b.x + 36 * U, b.y + 8 * U, c.fit(jstr(rc, "name"), b.w - 46 * U - c.textW(tag, 13 * U), 15 * U), master ? pal::text : pal::dim, 15 * U);
+                c.text(b.right() - 8 * U - c.textW(tag, 13 * U), b.y + 10 * U, tag, master ? pal::acc : pal::dim, 13 * U);
+                if (overR(b)) {
+                    std::string miss;
+                    for (const auto& m : jarr(rc, "missing"))
+                        if (m.is_string()) miss += (miss.empty() ? "" : ", ") + m.get<std::string>();
+                    hover = master ? (miss.empty() ? L("ui2d.craft.fast_tip", {{"n", jstr(rc, "by_hand")}}) : L("ui2d.craft.missing", {{"list", miss}}))
+                                   : L("ui2d.craft.fast_left_tip", {{"n", jstr(rc, "hand_left")}, {"done", jstr(rc, "by_hand")}});
+                }
+                if (go && clickR(b)) {
+                    act("craft_fast", {{"recipe", jstr(rc, "id")}, {"count", 1}});
+                    return;
+                }
+                y += 38 * U;
+                ++k;
+            }
+            y += 8 * U;
+        }
         // done: the outcomes since the window opened, newest first
         label(r.x, y, L("ui2d.craft.done_log"));
         y += 22 * U;

@@ -70,5 +70,11 @@
  "ui2d.craft.reset": "Reset",
  "ui2d.craft.make_hold": "Make (hold, E)",
  "ui2d.craft.free_line": "No recipes: only material, fire and hands. What comes out is what was done.",
- "ui2d.craft.pick_hint": "Lay material on the piece and pick an act"
+ "ui2d.craft.pick_hint": "Lay material on the piece and pick an act",
+ "ui2d.craft.fast_title": "MASTERED BY HAND · FAST",
+ "ui2d.craft.fast_none": "Make a thing by hand a few times and it opens for fast craft.",
+ "ui2d.craft.fast_go": "make",
+ "ui2d.craft.fast_left": "{n} more",
+ "ui2d.craft.fast_tip": "Fast craft: the hands remember (made by hand {n} times)",
+ "ui2d.craft.fast_left_tip": "{n} more times by hand to master it (done {done})"
 }
