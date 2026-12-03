@@ -211,6 +211,13 @@ struct Chunk {
         float scale = 1.0f;                    // LR-185: its own size, so the same picture does not repeat
     };
     std::vector<Decor> decor;
+    // LR-185: the woods' small life: an animal of animals2d.json wandering round its home
+    struct Critter {
+        float hx = 0, hy = 0, range = 6;
+        const std::string* kind = nullptr;
+        std::uint32_t seed = 0;
+    };
+    std::vector<Critter> critters;
     bool scattered = false;
     // LR-184: the thick grass: a tuft's foot, its picture, its colour and its own beat in the wind
     struct Tuft {
@@ -580,6 +587,9 @@ struct Window::Impl : Ctx {
         double shrubStep = 1.9, shrubBase = 0.08, shrubEdge = 0.75, shrubNear = 1.4;
         struct Kinds { std::vector<std::string> band[4], shrubs; };
         std::map<std::string, Kinds> sets;               // the belt's set (or "default") -> kinds
+        // the woods' animals ("critters"): one candidate a lattice cell of step_m, kept where the wood is thick enough
+        double crStep = 18, crChance = 0.4, crMinDen = 0.3, crRange = 7, crSpeed = 0.9, crCycle = 16;
+        std::map<std::string, std::vector<std::string>> crSets;   // the belt's set -> kinds (a kind repeated: more of it)
     } forestCfg;
     std::unordered_map<std::string, std::vector<ScatterRule>> scatterRules;   // by ground name
     std::unordered_map<std::string, std::vector<std::string>> tallOf;         // object type -> upright sprites
@@ -2303,6 +2313,14 @@ struct Window::Impl : Ctx {
                     if (n.is_string() && hasSprite(n.get<std::string>())) k.shrubs.push_back(n.get<std::string>());
                 f.sets[set] = std::move(k);
             }
+            if (const Json cr = fo.value("critters", Json::object()); cr.is_object()) {
+                f.crStep = std::max(4.0, cr.value("step_m", f.crStep)), f.crChance = cr.value("chance", f.crChance), f.crMinDen = cr.value("min_density", f.crMinDen);
+                f.crRange = cr.value("range_m", f.crRange), f.crSpeed = std::max(0.1, cr.value("speed_mps", f.crSpeed)), f.crCycle = std::max(2.0, cr.value("cycle_s", f.crCycle));
+                const Json crs = cr.value("sets", Json::object());   // a local: items() of a temporary dangles
+                for (const auto& [set, list] : crs.items())
+                    for (const auto& n : list)
+                        if (n.is_string()) f.crSets[set].push_back(n.get<std::string>());
+            }
             f.on = !f.sets.empty() && fo.value("enabled", true);
         }
         clusterRules.clear();
@@ -3177,6 +3195,36 @@ struct Window::Impl : Ctx {
     // what grows on a chunk: at most one thing a cell, by the cell's hash, the ground's rules
     // and their clumps; nothing by walls, on plots, in rooms or on the sim's things
     // LR-185: the woods of a chunk by density (see ForestCfg). The lattice is the world's, so a grove crosses chunk borders whole.
+    // LR-185: where a wood's animal is now: it walks from spot to spot round its home, then stands or grazes there
+    struct CritterNow { double x = 0, y = 0; char face = 'S'; int col = 0; const Chunk::Critter* c = nullptr; };
+    std::vector<CritterNow> critterNow;   // this frame's
+    CritterNow critterAt(const Chunk::Critter& c, double sec) const {
+        const ForestCfg& f = forestCfg;
+        const double T = f.crCycle * (0.8 + 0.4 * double(c.seed & 0xff) / 255.0), u = sec / T + double((c.seed >> 8) & 0xff) / 255.0;
+        const long long k = (long long)std::floor(u);
+        auto spot = [&](long long i, double& x, double& y) {
+            const std::uint32_t h = hash2(int(i & 0x7fffffff), int(c.seed & 0x7fff), 18570u + (c.seed >> 16));
+            const double a = double(h & 0xffff) / 65536.0 * 6.2831853, r = c.range * std::sqrt(double((h >> 16) & 0xffff) / 65536.0);
+            x = c.hx + std::cos(a) * r, y = c.hy + std::sin(a) * r;
+        };
+        double ax, ay, bx, by;
+        spot(k - 1, ax, ay), spot(k, bx, by);
+        const double dx = bx - ax, dy = by - ay, d = std::hypot(dx, dy), walkS = d / f.crSpeed, in = (u - double(k)) * T;
+        CritterNow n;
+        n.c = &c;
+        const char face = std::abs(dx) > std::abs(dy) ? (dx > 0 ? 'E' : 'W') : (dy > 0 ? 'S' : 'N');
+        n.face = face;
+        if (in < walkS && d > 0.05) {
+            const double q = in / walkS;
+            n.x = ax + dx * q, n.y = ay + dy * q;
+            n.col = 1 + (int(std::floor(in * f.crSpeed * 2.0)) & 3);
+        } else {
+            n.x = bx, n.y = by;
+            const double rest = in - walkS;
+            n.col = std::fmod(rest + double(c.seed & 7), 7.0) < 3.0 ? 5 : 0;   // grazing now and then
+        }
+        return n;
+    }
     void placeForest(Chunk& c, int x0, int y0, int w, int h, const std::string& ground, const std::string& crop, const Json& names,
                      const std::vector<std::uint8_t>* pcells, const std::string& placeSet, std::vector<std::uint8_t>& busy) {
         const ForestCfg& f = forestCfg;
@@ -3272,6 +3320,26 @@ struct Window::Impl : Ctx {
                 c.decor.push_back(dc);
                 busy[std::size_t(ci)] = 2;
             }
+        // LR-185: the woods' animals: a home on the wood's ground (in the glades and at the edge as well), even, below the high band
+        auto cs = f.crSets.find(placeSet);
+        if (cs == f.crSets.end()) cs = f.crSets.find("default");
+        if (cs != f.crSets.end() && !cs->second.empty()) {
+            const double t = f.crStep;
+            for (int iy = int(std::floor(y0 / t)); iy <= int(std::floor((y0 + h) / t)); ++iy)
+                for (int ix = int(std::floor(x0 / t)); ix <= int(std::floor((x0 + w) / t)); ++ix) {
+                    const std::uint32_t hc = hash2(ix, iy, 18560u);
+                    if (double(hc & 0xffff) / 65536.0 >= f.crChance) continue;
+                    const double px = (ix + 0.2 + 0.6 * double((hc >> 16) & 0xff) / 255.0) * t, py = (iy + 0.2 + 0.6 * double((hc >> 24) & 0xff) / 255.0) * t;
+                    if (cellOf(px, py) < 0 || groundDen(px, py) < f.crMinDen) continue;   // the wood's ground, its glades too: under the crowns they are not seen
+                    const double sl = std::hypot(groundH(px + 1, py) - groundH(px - 1, py), groundH(px, py + 1) - groundH(px, py - 1)) / 2;
+                    if (sl > f.slopeMax || band(px, py, groundH(px, py)) > 2) continue;
+                    Chunk::Critter cr;
+                    cr.hx = float(px), cr.hy = float(py), cr.range = float(f.crRange);
+                    cr.seed = hash2(ix, iy, 18561u);
+                    cr.kind = &cs->second[cr.seed % cs->second.size()];
+                    c.critters.push_back(cr);
+                }
+        }
         // shrubs: at the wood's edge and in the clearings' rims, a few under the trees, never on a trunk
         if (K.shrubs.empty()) return;
         const double t = f.shrubStep;
@@ -3306,6 +3374,7 @@ struct Window::Impl : Ctx {
     }
     void scatterChunk(Chunk& c) {
         c.decor.clear();
+        c.critters.clear();
         c.grass.clear();
         c.scattered = true;
         if (scatterRules.empty()) return;
@@ -4303,12 +4372,13 @@ struct Window::Impl : Ctx {
             double y;
             const Json* thing;
             const Json* person;
-            int kind = 0;                        // LR-179: 1 a scattered thing, 2 a wall piece, 3 a roof
+            int kind = 0;                        // LR-179: 1 a scattered thing, 2 a wall piece, 3 a roof, 4 grass, 5 a wood's animal
             const Chunk::Decor* decor = nullptr;
             std::size_t idx = 0;
             double wx = 0, wy = 0;
         };
         std::vector<Item> items;
+        critterNow.clear();
         const Json thin = MAP.value("thin", Json::object());
         for (const auto& [cx, cy] : vc) {
             const auto it = chunks.find(std::to_string(cx) + "," + std::to_string(cy));
@@ -4332,6 +4402,14 @@ struct Window::Impl : Ctx {
                     if (d.x < wx0 || d.x > wx1 || d.y < wy0 || d.y > wy1) continue;
                     Item q{v3.depth(d.x, d.y, groundH(d.x, d.y)), nullptr, nullptr};
                     q.kind = 1, q.decor = &d, q.wx = d.x, q.wy = d.y;
+                    items.push_back(q);
+                }
+                for (const Chunk::Critter& cr : ch.critters) {   // LR-185: the woods' animals
+                    if (cr.hx < wx0 - cr.range || cr.hx > wx1 + cr.range || cr.hy < wy0 - cr.range || cr.hy > wy1 + cr.range) continue;
+                    const CritterNow n = critterAt(cr, nowMs() / 1000.0);
+                    Item q{v3.depth(n.x, n.y, groundH(n.x, n.y)) + 0.6, nullptr, nullptr};   // over the tufts at its feet, or the thick grass hides a hare
+                    q.kind = 5, q.idx = critterNow.size(), q.wx = n.x, q.wy = n.y;
+                    critterNow.push_back(n);
                     items.push_back(q);
                 }
             }
@@ -4535,7 +4613,8 @@ struct Window::Impl : Ctx {
                         const Sprite sp = sprite(*it.decor->sprite);
                         bw = sp.src.w * spK(sp), bh = sp.src.h * spK(sp);
                         if (kitOf(*it.decor->sprite)) bw *= 1.5f, bh *= 2.0f;
-                    } else bw = bh = 0;   // walls and roofs: the ground is flat round a house
+                    } else if (it.kind == 5) bw = 32, bh = 32;   // LR-185: a wood's animal
+                    else bw = bh = 0;   // walls and roofs: the ground is flat round a house
                 } else if (it.thing) {
                     x = (*it.thing)[2].get<double>(), y = (*it.thing)[3].get<double>();
                     bw = 24, bh = 24;
@@ -4574,6 +4653,16 @@ struct Window::Impl : Ctx {
             } else if (it.kind == 2) guard("wall", [&] { drawWallBox(wallBoxes[it.idx]); });
             else if (it.kind == 3) guard("roof", [&] { drawRoofSolid(roofSolids[it.idx]); });
             else if (it.kind == 4) drawGrassBand(grassBands[it.idx]);
+            else if (it.kind == 5) {   // LR-185: a wood's animal
+                const CritterNow& n = critterNow[it.idx];
+                int an = 0, foot = 0;
+                if (const Sprite a = animalArt(*n.c->kind, n.face, n.col, an, foot)) {
+                    float fx, fy;
+                    toScreen(n.x, n.y, fx, fy);
+                    const SDL_FRect d = animalRect(an, foot, fx, fy, float(sc));
+                    blit(a, d.x, d.y, d.w, d.h);
+                }
+            }
             else if (it.thing) guard("thing", [&] { drawThing(*it.thing, sc); });
             else guard("pawn", [&] { drawPawn(*it.person, vis[ident(*it.person, "id")], sc); });
         }

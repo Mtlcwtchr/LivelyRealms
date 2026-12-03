@@ -1,5 +1,5 @@
 {
- "_doc": "LR-184: природа пиксель-артом по поясам сеттинга (исходники нарисованы через codex, tools/content_gen/vibe_art/raw3; сборка pack_nature.py, правьте там). sprites: картинки в nature_art.png, px_per_m пикселей на метр, вещь стоит на середине нижней строки. scatter_ground заменяет россыпь nature2d.json по землям: у правила pick — что растёт везде, sets — что растёт в поясе (набор ближайшего поселения, как у построек: build_mats.json style_sets); остальные поля как в nature2d.json. tall / tall_sets: какими картинками стоят объекты сима по типу (и по набору). Имена up_* — прежние спрайты nature2d.json. grass: густая трава: per_m2 пучков на квадратный метр (умножается на k земли), sprites — пучки gr_* в тонах белого, красятся цветами земли (grounds: земля сима -> k и colours; sets: то же по набору пояса); ниже min_px_per_m пикселей на метр трава не рисуется; wind: качание (sway_m, sway_hz) и порывы, бегущие по полю (gust_m, gust_speed_m, gust_scale_m, dir); bend: под ногами в радиусе radius_m трава отклоняется на push_m и приседает на долю squash; mouse: то же под курсором (трава расступается, видно, что под ней), ease_s — за сколько секунд догоняет курсор. flowers: цветущие пучки gf_* в своих цветах, доля у земли — flowers; tone_patch_m — размер пятен тона; ниже thin_below_px_per_m рисуется каждый второй пучок. kits (LR-185): деревья из частей: form — как собирать (round крона шапками, crown_high крона наверху высокого ствола, tier ярусы хвои снизу вверх, column колонна кипариса, palm вайи от макушки, bush куст без ствола, bare голые сучья), stand_in — части временные (kit_parts.py), пока codex не нарисует свои; trunk_top — где верх ствола от середины картинки (px); trunks — стволы, boughs — сучья (у пальмы вайи) (thick — с какой стороны толстый конец), clumps — шапки листвы (первая — главная масса кроны), size — разброс роста, sway_m — качание кроны; в pick, tall дерево набора пишется как kit:<имя>, окно собирает каждое дерево по его зерну. clusters: кучки по месту: grounds — покрашенные земли, where — flat (ровное место), foot (подножие склона или обрыва), slope (склон), cliff (отвес), any; every_m — шаг решётки центров, chance — доля клеток решётки с кучкой, count — от и до штук в радиусе radius_m, core — что в середине, rim — что по краю, face_south — только склоны, падающие к зрителю; sets — свои core и rim у набора пояса. forests (LR-185): леса по картам плотности, см. FORESTS в pack_nature.py: плотность = земля (grounds) x поляны (шум рощ, clear_lo..clear_hi), дерево на решётке step_m, если хэш ниже плотности, склон не круче slope_max и земля в edge_m ровная; bands — доли высоты снега (low, mid, high, krumm); у рощи grove_m главная порода (lead) и вторая (second); shrubs — кусты, гуще всего на опушке. tree_wind (LR-185): деревья и кусты на ветру травы: bend — насколько верх уходит в полный порыв (доля высоты), sway/sway_hz — своё медленное качание, flutter_m/flutter_hz — дрожь листвы у верха, still — что не шевелится (часть имени). LR-185: россыпь идёт по покрашенной земле рельефа (скала rock, снег snow — как в terrain_paint.json), у правил slope_max.",
+ "_doc": "LR-184: природа пиксель-артом по поясам сеттинга (исходники нарисованы через codex, tools/content_gen/vibe_art/raw3; сборка pack_nature.py, правьте там). sprites: картинки в nature_art.png, px_per_m пикселей на метр, вещь стоит на середине нижней строки. scatter_ground заменяет россыпь nature2d.json по землям: у правила pick — что растёт везде, sets — что растёт в поясе (набор ближайшего поселения, как у построек: build_mats.json style_sets); остальные поля как в nature2d.json. tall / tall_sets: какими картинками стоят объекты сима по типу (и по набору). Имена up_* — прежние спрайты nature2d.json. grass: густая трава: per_m2 пучков на квадратный метр (умножается на k земли), sprites — пучки gr_* в тонах белого, красятся цветами земли (grounds: земля сима -> k и colours; sets: то же по набору пояса); ниже min_px_per_m пикселей на метр трава не рисуется; wind: качание (sway_m, sway_hz) и порывы, бегущие по полю (gust_m, gust_speed_m, gust_scale_m, dir); bend: под ногами в радиусе radius_m трава отклоняется на push_m и приседает на долю squash; mouse: то же под курсором (трава расступается, видно, что под ней), ease_s — за сколько секунд догоняет курсор. flowers: цветущие пучки gf_* в своих цветах, доля у земли — flowers; tone_patch_m — размер пятен тона; ниже thin_below_px_per_m рисуется каждый второй пучок. kits (LR-185): деревья из частей: form — как собирать (round крона шапками, crown_high крона наверху высокого ствола, tier ярусы хвои снизу вверх, column колонна кипариса, palm вайи от макушки, bush куст без ствола, bare голые сучья), stand_in — части временные (kit_parts.py), пока codex не нарисует свои; trunk_top — где верх ствола от середины картинки (px); trunks — стволы, boughs — сучья (у пальмы вайи) (thick — с какой стороны толстый конец), clumps — шапки листвы (первая — главная масса кроны), size — разброс роста, sway_m — качание кроны; в pick, tall дерево набора пишется как kit:<имя>, окно собирает каждое дерево по его зерну. clusters: кучки по месту: grounds — покрашенные земли, where — flat (ровное место), foot (подножие склона или обрыва), slope (склон), cliff (отвес), any; every_m — шаг решётки центров, chance — доля клеток решётки с кучкой, count — от и до штук в радиусе radius_m, core — что в середине, rim — что по краю, face_south — только склоны, падающие к зрителю; sets — свои core и rim у набора пояса. forests (LR-185): леса по картам плотности, см. FORESTS в pack_nature.py: плотность = земля (grounds) x поляны (шум рощ, clear_lo..clear_hi), дерево на решётке step_m, если хэш ниже плотности, склон не круче slope_max и земля в edge_m ровная; bands — доли высоты снега (low, mid, high, krumm); у рощи grove_m главная порода (lead) и вторая (second); shrubs — кусты, гуще всего на опушке; critters — лесные звери animals2d.json: дом в клетке step_m на лесной земле (плотность земли от min_density, поляны тоже), бродят в range_m вокруг, sets — виды по поясу (повтор = чаще). tree_wind (LR-185): деревья и кусты на ветру травы: bend — насколько верх уходит в полный порыв (доля высоты), sway/sway_hz — своё медленное качание, flutter_m/flutter_hz — дрожь листвы у верха, still — что не шевелится (часть имени). LR-185: россыпь идёт по покрашенной земле рельефа (скала rock, снег snow — как в terrain_paint.json), у правил slope_max.",
  "image": "nature_art.png",
  "normal_light": 0.8,
  "px_per_m": 32,
@@ -942,6 +942,75 @@
    "base": 0.08,
    "edge": 0.75,
    "near_tree_m": 1.4
+  },
+  "critters": {
+   "step_m": 12,
+   "chance": 0.6,
+   "min_density": 0.3,
+   "range_m": 7,
+   "speed_mps": 0.9,
+   "cycle_s": 16,
+   "sets": {
+    "default": [
+     "hare",
+     "hare",
+     "rabbit",
+     "squirrel",
+     "squirrel",
+     "hedgehog",
+     "fox",
+     "badger",
+     "roe_deer",
+     "deer",
+     "boar",
+     "wolf",
+     "bear"
+    ],
+    "hellenic": [
+     "hare",
+     "hare",
+     "squirrel",
+     "hedgehog",
+     "fox",
+     "roe_deer",
+     "deer",
+     "boar",
+     "lynx"
+    ],
+    "nilotic": [
+     "hare",
+     "hare",
+     "fox",
+     "boar"
+    ],
+    "mesopotamian": [
+     "hare",
+     "hare",
+     "fox",
+     "boar"
+    ],
+    "norse": [
+     "hare",
+     "squirrel",
+     "squirrel",
+     "fox",
+     "roe_deer",
+     "moose",
+     "boar",
+     "wolf",
+     "lynx",
+     "bear"
+    ],
+    "steppe": [
+     "hare",
+     "hare",
+     "rabbit",
+     "fox",
+     "badger",
+     "roe_deer",
+     "wolf"
+    ]
+   }
   },
   "sets": {
    "default": {

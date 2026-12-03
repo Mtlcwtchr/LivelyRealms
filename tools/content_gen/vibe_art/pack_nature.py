@@ -183,6 +183,14 @@ FORESTS = {
     "grounds": {"forest": 1.0, "grass": 0.55, "meadow": 0.3},
     "bands": [0.4, 0.7, 0.9, 1.05],
     "shrubs": {"step_m": 1.9, "base": 0.08, "edge": 0.75, "near_tree_m": 1.4},
+    # the woods' animals (animals2d.json): a home a step_m cell on the wood's ground (its glades too); they wander range_m round it
+    "critters": {"step_m": 12, "chance": 0.6, "min_density": 0.3, "range_m": 7, "speed_mps": 0.9, "cycle_s": 16,
+                 "sets": {"default": ["hare", "hare", "rabbit", "squirrel", "squirrel", "hedgehog", "fox", "badger", "roe_deer", "deer", "boar", "wolf", "bear"],
+                          "hellenic": ["hare", "hare", "squirrel", "hedgehog", "fox", "roe_deer", "deer", "boar", "lynx"],
+                          "nilotic": ["hare", "hare", "fox", "boar"],
+                          "mesopotamian": ["hare", "hare", "fox", "boar"],
+                          "norse": ["hare", "squirrel", "squirrel", "fox", "roe_deer", "moose", "boar", "wolf", "lynx", "bear"],
+                          "steppe": ["hare", "hare", "rabbit", "fox", "badger", "roe_deer", "wolf"]}},
     "sets": {
         "default": {"low": N(F, "oak", "linden", "birch", "rowan"), "mid": N(F, "birch", "pine", "spruce", "oak"),
                     "high": N(F, "spruce", "pine"), "krumm": N(NO, "juniper", "dwarf_birch") + N(MT, "pine"),
@@ -649,7 +657,7 @@ def main():
            " clusters: кучки по месту: grounds — покрашенные земли, where — flat (ровное место), foot (подножие склона или обрыва), slope (склон), cliff (отвес), any;"
            " every_m — шаг решётки центров, chance — доля клеток решётки с кучкой, count — от и до штук в радиусе radius_m, core — что в середине, rim — что по краю,"
            " face_south — только склоны, падающие к зрителю; sets — свои core и rim у набора пояса."
-           " forests (LR-185): леса по картам плотности, см. FORESTS в pack_nature.py: плотность = земля (grounds) x поляны (шум рощ, clear_lo..clear_hi), дерево на решётке step_m, если хэш ниже плотности, склон не круче slope_max и земля в edge_m ровная; bands — доли высоты снега (low, mid, high, krumm); у рощи grove_m главная порода (lead) и вторая (second); shrubs — кусты, гуще всего на опушке."
+           " forests (LR-185): леса по картам плотности, см. FORESTS в pack_nature.py: плотность = земля (grounds) x поляны (шум рощ, clear_lo..clear_hi), дерево на решётке step_m, если хэш ниже плотности, склон не круче slope_max и земля в edge_m ровная; bands — доли высоты снега (low, mid, high, krumm); у рощи grove_m главная порода (lead) и вторая (second); shrubs — кусты, гуще всего на опушке; critters — лесные звери animals2d.json: дом в клетке step_m на лесной земле (плотность земли от min_density, поляны тоже), бродят в range_m вокруг, sets — виды по поясу (повтор = чаще)."
            " tree_wind (LR-185): деревья и кусты на ветру травы: bend — насколько верх уходит в полный порыв (доля высоты), sway/sway_hz — своё медленное качание, flutter_m/flutter_hz — дрожь листвы у верха, still — что не шевелится (часть имени)."
            " LR-185: россыпь идёт по покрашенной земле рельефа (скала rock, снег snow — как в terrain_paint.json), у правил slope_max.")
     with open(os.path.join(SPR, "nature_art.json"), "w", encoding="utf-8") as f:
