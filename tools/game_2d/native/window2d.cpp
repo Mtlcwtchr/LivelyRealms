@@ -2666,16 +2666,22 @@ struct Window::Impl : Ctx {
     // LR-185: a paved tile's stones and joints (the joints: pixels darker than the tile's mean), each stone its centre
     struct TileStones {
         int size = 0;
+        double period = 1;                        // LR-185: metres the picture covers (a drawn texture: several)
         std::vector<game2d::Rgba> px;
         std::vector<std::int16_t> stone;          // -1 a joint
         std::vector<std::array<float, 3>> cen;    // x, y, pixels
         std::vector<std::uint8_t> nearJoint;      // a stone's pixel next to a joint
     };
     std::map<std::string, TileStones> tileStones;
+    struct TileImage { int n = 0; double period = 1; std::vector<game2d::Rgba> px; };
+    std::map<std::string, TileImage> tileImages;   // LR-185: terrain_paint.json "tile_images": a paved tile drawn as a texture
+    std::map<std::string, std::map<std::string, std::string>> tileBySet;   // LR-185: "by_set": a belt's set -> ground tile -> its own tile
     const TileStones& stonesOf(const std::string& tile) {
         if (const auto it = tileStones.find(tile); it != tileStones.end()) return it->second;
         TileStones& t = tileStones[tile];
-        const game2d::Pixels p = sprites.get(tile);
+        game2d::Pixels p;
+        if (const auto ti = tileImages.find(tile); ti != tileImages.end()) p.size = ti->second.n, p.px = ti->second.px, t.period = ti->second.period;
+        else p = sprites.get(tile);
         const int n = p.size;
         if (n <= 0 || int(p.px.size()) < n * n) return t;
         t.size = n, t.px = p.px;
@@ -2747,6 +2753,31 @@ struct Window::Impl : Ctx {
                         detIdx[name] = int(paintDetails.size());
                         paintDetails.push_back(std::move(d));
                     }
+                    SDL_DestroySurface(sf);
+                }
+                SDL_DestroySurface(raw);
+            }
+        }
+        tileImages.clear(), tileStones.clear(), tileBySet.clear();
+        if (const Json ti = PAINT.value("tile_images", Json::object()); ti.is_object() && ti.contains("tiles") && !paintDir.empty()) {
+            if (SDL_Surface* raw = IMG_Load((paintDir / ti.value("image", std::string("ground_tiles.png"))).string().c_str())) {
+                if (SDL_Surface* sf = SDL_ConvertSurface(raw, SDL_PIXELFORMAT_ARGB8888)) {
+                    for (const auto& [name, r] : ti["tiles"].items()) {
+                        const int tx = r.value("x", 0), ty = r.value("y", 0), tn = r.value("w", 0);
+                        if (tn <= 0 || tx < 0 || ty < 0 || tx + tn > sf->w || ty + tn > sf->h) continue;
+                        TileImage im;
+                        im.n = tn, im.period = std::max(1.0, r.value("period_m", 4.0)), im.px.resize(std::size_t(tn) * std::size_t(tn));
+                        for (int y = 0; y < tn; ++y) {
+                            const std::uint32_t* row = reinterpret_cast<const std::uint32_t*>(static_cast<const std::uint8_t*>(sf->pixels) + std::size_t(ty + y) * std::size_t(sf->pitch)) + tx;
+                            for (int x = 0; x < tn; ++x) im.px[std::size_t(y) * tn + x] = row[x] | 0xff000000u;
+                        }
+                        tileImages[name] = std::move(im);
+                    }
+                    if (const Json bs = ti.value("by_set", Json::object()); bs.is_object())
+                        for (const auto& [set, m] : bs.items())
+                            if (m.is_object())
+                                for (const auto& [from, to] : m.items())
+                                    if (to.is_string() && tileImages.count(to.get<std::string>())) tileBySet[set][from] = to.get<std::string>();
                     SDL_DestroySurface(sf);
                 }
                 SDL_DestroySurface(raw);
@@ -2829,6 +2860,9 @@ struct Window::Impl : Ctx {
         const HeightPatch& own = hi->second;
         if (own.w != w || own.h != h) return;
         const int P = paintPpm, PW = w * P, PH = h * P;
+        const std::map<std::string, std::string>* beltTiles = nullptr;   // LR-185: the nearest settlement's set paves its own way
+        if (!tileBySet.empty())
+            if (const auto bs = tileBySet.find(setAt(x0 + w / 2.0, y0 + h / 2.0)); bs != tileBySet.end()) beltTiles = &bs->second;
         const Json names = ST.value("ground", Json::array());
         // corners with a ring of 2 round the chunk
         const int CW = w + 5, CHh = h + 5;
@@ -2977,9 +3011,13 @@ struct Window::Impl : Ctx {
                         const double rnd = double(hw & 0xffff) / 65535.0;
                         std::uint32_t outc = 0;
                         const std::string gname = gi < int(names.size()) && names[std::size_t(gi)].is_string() ? names[std::size_t(gi)].get<std::string>() : std::string();
-                        const TileStones& ts = stonesOf(tileSprite(gname, 0));
+                        std::string tname = tileSprite(gname, 0);
+                        if (beltTiles) if (const auto bt = beltTiles->find(tname); bt != beltTiles->end()) tname = bt->second;   // the belt's own paving
+                        const TileStones& ts = stonesOf(tname);
                         if (ts.size > 0) {
-                            const int n = ts.size, tx = std::clamp(int(fx * n), 0, n - 1), ty = std::clamp(int(fy * n), 0, n - 1);
+                            // a drawn texture spans period metres of the world; a 1 m tile its cell
+                            const double ux = ts.period > 1 ? wx / ts.period - std::floor(wx / ts.period) : fx, uy = ts.period > 1 ? wy / ts.period - std::floor(wy / ts.period) : fy;
+                            const int n = ts.size, tx = std::clamp(int(ux * n), 0, n - 1), ty = std::clamp(int(uy * n), 0, n - 1);
                             const std::size_t ti = std::size_t(ty * n + tx);
                             const game2d::Rgba base = ts.px[ti];
                             const int sid = ts.stone[ti];
@@ -3009,6 +3047,7 @@ struct Window::Impl : Ctx {
                                 if (!outc && wearDirt > 0 && wearDirtMat >= 0 && dirtF > 1.0 - 0.4 * wearDirt && rnd < (dirtF - (1.0 - 0.4 * wearDirt)) * 5)
                                     k *= 0.86;                                               // trodden grime
                                 if (!outc && std::abs(k - 1.0) > 0.015) outc = game2d::mulRgb(base, k) | 0xff000000u;
+                                if (!outc && ts.period > 1) outc = base | 0xff000000u;   // LR-185: the drawn texture itself, not the 1 m tile under it
                             }
                         }
                         if (outc) buf[std::size_t(py) * PW + px] = outc;
