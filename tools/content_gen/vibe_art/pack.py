@@ -7,6 +7,8 @@ Run after slice.py and slice2.py:   python3 tools/content_gen/vibe_art/pack.py""
 import json, os, subprocess, sys
 import numpy as np
 from PIL import Image
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import weather  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
@@ -134,7 +136,12 @@ def main():
     data["_doc"] += (" LR-182: атлас собирает tools/content_gen/vibe_art/pack.py (32 px на метр): к прежним материалам добавлены наборы поясов сеттинга"
                      " (исходники нарисованы через codex, tools/content_gen/vibe_art/raw2). style_sets: стиль построек культуры (build_style) -> набор;"
                      " sets: набор -> какой материал набора заменяет базовый (log, plank, daub, stone, brick), пол комнат (floor), цвет столбов веранды (column), цвет каменного бортика вокруг полов (curb);"
-                     " у материала набора свои door и window (картинка, размер по ней).")
+                     " у материала набора свои door и window (картинка, размер по ней)."
+                     " LR-185: aged и aged_shade у материала — панели состаренной стены (солнечная и теневая сторона, втрое длиннее обычной), aged у покрытия —"
+                     " состаренная кровля; их делает weather.py по маскам (рельеф картинки, швы, высота над землёй, потёки от свеса, шум): грязь и мох в швах и у земли,"
+                     " потёки, сколы и трещины с освещением по нормалям. Стареют дома из decals.json share. covers.<покрытие>.finial — навершие на концах конька"
+                     " двускатной крыши (knob, cross, none); details: cap_outline_px обводка конька и рёбер, edge_px линии по краям ската, fascia_m высота карнизной"
+                     " доски, verge_board во сколько ветровая доска светлее, slope_grade тон ската от свеса к коньку, finial_m высота навершия.")
     data["style_sets"] = STYLE_SETS
     data["sets"] = {}
     for s in SETS:
@@ -155,9 +162,22 @@ def main():
         for base, k in WALLS[s]["of"].items():
             ent[base] = f"{s}_{k}"
         data["sets"][s] = ent
+    # LR-185: what time leaves, by masks (weather.py): every wall's panel three panels long, for the sunny
+    # and for the shaded sides, every covering two tiles by two
+    byname = dict(items)
+    for m, e in data["materials"].items():
+        for key, sh in (("aged", False), ("aged_shade", True)):
+            n = f"{m}_{key}"
+            items.append((n, weather.wall(byname[e["faces"][0]], n, 3, sh)))
+            e[key] = [n]
+    for c, e in data["covers"].items():
+        t = byname[c]
+        n = f"{c}_aged"
+        items.append((n, twice_down(weather.roof(t.crop((0, 0, t.width, t.height // 2)), n, 2))))
+        e["aged"] = [n]
     im, rects = atlas(items)
     data["sprites"] = rects
-    im.save(os.path.join(SPR, "build_mats.png"))
+    im.save(os.path.join(SPR, "build_mats.png"), optimize=True)
     with open(os.path.join(SPR, "build_mats.json"), "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
         f.write("\n")
