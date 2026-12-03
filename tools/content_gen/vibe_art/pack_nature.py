@@ -1,0 +1,409 @@
+#!/usr/bin/env python3
+"""LR-184: the nature sheets (raw3/nature_*.png, drawn with codex) cut to the game's grid and
+packed: content/sprites_2d/nature_art.png/.json. A thing's height is given in metres (THINGS),
+its width follows the picture. The json also carries the scatter rules and the upright sprites
+of the sim's things by the belt's set (the window lays them over nature2d.json).
+python3 tools/content_gen/vibe_art/pack_nature.py      (needs Pillow, numpy, scipy)"""
+import json
+import zlib
+import numpy as np, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from slice2 import grid_things  # noqa: E402
+from slice import PX, quant, blobs  # noqa: E402
+from pack import atlas, SPR  # noqa: E402
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+RAW = os.path.join(HERE, "raw3")
+# sheet -> the things in reading order: name, height in metres
+THINGS = {
+    "mediterranean": [("olive_old", 5.0), ("olive_young", 3.6), ("cypress", 7.0), ("stone_pine", 7.0), ("laurel", 3.2), ("fig", 4.0),
+                      ("vine", 2.0), ("oleander", 1.8), ("myrtle", 1.3), ("agave", 1.0), ("thyme", 0.55), ("boulder", 1.2)],
+    "nile": [("date_palm", 8.0), ("doum_palm", 6.0), ("sycomore", 6.0), ("acacia", 5.0), ("tamarisk", 3.2), ("papyrus", 2.1),
+             ("reed", 1.8), ("lotus", 0.5), ("henna", 1.3), ("thornbush", 1.0), ("boulder", 1.2), ("mound", 1.0)],
+    "forest": [("oak", 7.0), ("birch", 7.0), ("spruce", 8.0), ("pine", 8.0), ("linden", 6.5), ("rowan", 4.2),
+               ("hazel", 2.6), ("raspberry", 1.3), ("fern", 0.8), ("stump", 0.8), ("log", 0.8), ("boulder", 1.2)],
+    "north": [("spruce_snow", 7.0), ("pine_gnarled", 5.0), ("dwarf_birch", 1.5), ("juniper", 2.0), ("bare_tree", 5.0), ("heather", 0.7),
+              ("lingon", 0.5), ("moss_stones", 0.5), ("boulder", 1.2), ("runestone", 1.8), ("snowdrift", 0.7), ("ice", 1.5)],
+    "steppe": [("feather_big", 0.9), ("feather_small", 0.6), ("wormwood", 0.7), ("tumbleweed", 0.7), ("elm", 5.5), ("rosehip", 1.4),
+               ("tulips", 0.45), ("thistle", 0.9), ("stone_baba", 1.8), ("kurgan_stone", 1.2), ("dead_tree", 4.0), ("ox_skull", 0.5)],
+    "mountain": [("crag_big", 3.6), ("crag_small", 2.0), ("rock_pile", 1.2), ("spire", 4.6), ("crag_snow", 3.6), ("pine", 4.0),
+                 ("juniper", 2.5), ("edelweiss", 0.45), ("scree", 0.6), ("boulder", 1.2), ("crystals", 1.2), ("snag", 1.2)],
+}
+N = lambda sheet, *names: [f"na_{sheet}_{n}" for n in names]
+M, NI, F, NO, S, MT = "mediterranean", "nile", "forest", "north", "steppe", "mountain"
+OLD_TUFTS = ["up_tuft1", "up_tuft2", "up_tuft3"]
+# the scatter by ground: pick = anywhere, sets = by the belt's set of the place
+SCATTER = {
+    "grass": [
+        {"pick": OLD_TUFTS, "n": 90, "clump": 0.5},
+        {"pick": ["up_tuft_tall"], "n": 22, "clump": 0.8},
+        {"pick": ["up_flowers_y", "up_flowers_w", "up_flowers_r"], "n": 16, "clump": 0.9},
+        {"pick": N(F, "raspberry", "hazel", "fern"), "n": 9, "clump": 0.7,
+         "sets": {"hellenic": N(M, "myrtle", "oleander", "thyme", "agave", "thyme"), "nilotic": N(NI, "henna", "thornbush"),
+                  "mesopotamian": N(NI, "henna", "thornbush", "tamarisk"), "norse": N(NO, "heather", "juniper", "lingon", "dwarf_birch"),
+                  "steppe": N(S, "wormwood", "feather_big", "feather_small", "thistle", "tulips", "tumbleweed", "feather_big")}},
+        {"pick": N(F, "boulder", "stump"), "n": 4, "clump": 0.3,
+         "sets": {"hellenic": N(M, "boulder"), "nilotic": N(NI, "boulder", "mound"), "mesopotamian": N(NI, "boulder", "mound"),
+                  "norse": N(NO, "boulder", "moss_stones", "runestone"), "steppe": N(S, "kurgan_stone", "ox_skull", "stone_baba")}},
+        {"pick": N(F, "oak", "birch", "linden", "rowan"), "n": 4, "clump": 0.85, "shadow": True,
+         "sets": {"hellenic": N(M, "olive_old", "olive_young", "cypress", "stone_pine", "laurel", "fig", "olive_old"),
+                  "nilotic": N(NI, "date_palm", "doum_palm", "acacia", "sycomore", "tamarisk"),
+                  "mesopotamian": N(NI, "date_palm", "tamarisk", "acacia"),
+                  "norse": N(NO, "pine_gnarled") + N(F, "spruce", "pine", "birch"), "steppe": N(S, "elm", "dead_tree", "rosehip")}},
+        {"pick": N(MT, "boulder", "rock_pile"), "n": 1.2, "clump": 0.4, "slope_min": 0.12},
+    ],
+    "meadow": [
+        {"pick": OLD_TUFTS + ["up_tuft_tall"], "n": 130, "clump": 0.5},
+        {"pick": ["up_flowers_y", "up_flowers_w", "up_flowers_r", "up_flowers_v"], "n": 45, "clump": 0.9},
+        {"pick": N(F, "raspberry", "fern"), "n": 5, "clump": 0.7,
+         "sets": {"hellenic": N(M, "thyme", "myrtle", "oleander"), "nilotic": N(NI, "henna", "reed"), "norse": N(NO, "heather", "lingon"),
+                  "steppe": N(S, "tulips", "feather_big", "feather_small", "wormwood", "thistle")}},
+        {"pick": N(F, "boulder"), "n": 2, "clump": 0.3, "sets": {"hellenic": N(M, "boulder"), "steppe": N(S, "kurgan_stone")}},
+    ],
+    "forest": [
+        {"pick": N(F, "oak", "birch", "spruce", "pine", "linden", "rowan", "oak"), "n": 55, "clump": 0.6, "shadow": True,
+         "sets": {"hellenic": N(M, "stone_pine", "cypress", "olive_old", "laurel", "stone_pine") + N(F, "oak"),
+                  "nilotic": N(NI, "sycomore", "acacia", "date_palm", "tamarisk", "doum_palm"),
+                  "mesopotamian": N(NI, "date_palm", "tamarisk", "acacia", "sycomore"),
+                  "norse": N(F, "spruce", "pine", "spruce", "birch") + N(NO, "pine_gnarled"), "steppe": N(S, "elm") + N(F, "birch", "oak")}},
+        {"pick": N(F, "hazel", "rowan"), "n": 14, "clump": 0.6, "shadow": True,
+         "sets": {"hellenic": N(M, "laurel", "fig", "oleander"), "nilotic": N(NI, "tamarisk", "henna"), "norse": N(NO, "juniper", "dwarf_birch"),
+                  "steppe": N(S, "rosehip")}},
+        {"pick": N(F, "fern", "fern") + ["up_tuft_dark"], "n": 90, "clump": 0.5,
+         "sets": {"hellenic": N(M, "thyme", "myrtle") + ["up_tuft_dark"], "nilotic": ["up_tuft_dry", "up_tuft_dark"], "steppe": N(S, "feather_small") + ["up_tuft_dark"]}},
+        {"pick": N(F, "raspberry", "hazel"), "n": 16, "clump": 0.6,
+         "sets": {"hellenic": N(M, "myrtle", "oleander"), "nilotic": N(NI, "henna", "thornbush"), "norse": N(NO, "heather", "lingon")}},
+        {"pick": N(F, "stump", "log", "boulder"), "n": 7, "clump": 0.3,
+         "sets": {"hellenic": N(M, "boulder") + N(F, "stump"), "nilotic": N(NI, "boulder", "mound"), "norse": N(NO, "boulder", "moss_stones") + N(F, "log", "stump")}},
+    ],
+    "marsh": [
+        {"pick": ["up_reed1", "up_reed2"], "n": 110, "clump": 0.85, "sets": {"nilotic": N(NI, "papyrus", "reed", "reed"), "mesopotamian": N(NI, "reed", "papyrus")}},
+        {"pick": ["up_tuft_dark", "up_tuft_tall"], "n": 70, "clump": 0.5, "sets": {"nilotic": N(NI, "lotus") + ["up_tuft_dark"]}},
+        {"pick": ["up_bush2"], "n": 5, "clump": 0.6, "sets": {"nilotic": N(NI, "tamarisk")}},
+    ],
+    "sand": [
+        {"pick": ["up_pebbles1", "up_pebbles2", "up_rock1"], "n": 12, "clump": 0.4},
+        {"pick": ["up_tuft_dry", "up_shrub_dry"], "n": 14, "clump": 0.8, "sets": {"nilotic": N(NI, "thornbush") + ["up_tuft_dry"], "steppe": N(S, "tumbleweed", "wormwood")}},
+        {"pick": N(NI, "boulder", "mound"), "n": 2, "clump": 0.4},
+        {"pick": N(NI, "date_palm", "doum_palm", "acacia"), "n": 1.5, "clump": 0.95, "shadow": True, "sets": {"hellenic": N(M, "agave", "boulder"), "steppe": N(S, "dead_tree")}},
+    ],
+    "dirt": [
+        {"pick": ["up_pebbles1", "up_pebbles2"], "n": 10, "clump": 0.3},
+        {"pick": ["up_tuft_dry"], "n": 12, "clump": 0.6},
+    ],
+    "rock": [
+        {"pick": ["up_rock1", "up_rock2", "up_rock3", "up_pebbles1", "up_pebbles2"], "n": 55, "clump": 0.4},
+        {"pick": N(MT, "boulder", "rock_pile", "scree", "crag_small"), "n": 22, "clump": 0.5, "shadow": True},
+        {"pick": N(MT, "crag_big", "spire", "crag_small"), "n": 6, "clump": 0.7, "slope_min": 0.5, "shadow": True},
+        {"pick": N(MT, "pine", "juniper", "snag"), "n": 7, "clump": 0.8, "slope_max": 0.9, "shadow": True},
+        {"pick": N(MT, "edelweiss") + ["up_tuft_dry", "up_shrub_dry"], "n": 24, "clump": 0.7},
+        {"pick": N(MT, "crystals"), "n": 0.4, "clump": 0.9},
+    ],
+    "snow": [
+        {"pick": ["up_rock_snow"], "n": 18, "clump": 0.5},
+        {"pick": N(MT, "crag_snow") + N(NO, "ice", "snowdrift", "boulder"), "n": 8, "clump": 0.5, "shadow": True},
+        {"pick": N(NO, "spruce_snow"), "n": 1.5, "clump": 0.9, "slope_max": 0.6, "shadow": True},
+    ],
+}
+# the sim's things standing upright: type -> sprites; by the set
+TALL = {"tree": N(F, "oak", "birch", "linden"), "pine_tree": N(F, "spruce", "pine"), "fruit_tree": N(F, "rowan"), "oak_grove": N(F, "oak", "linden"),
+        "berry_bush": N(F, "raspberry"), "hazel_thicket": N(F, "hazel"), "bee_tree": N(F, "linden")}
+TALL_SETS = {
+    "hellenic": {"tree": N(M, "olive_old", "olive_young", "cypress"), "pine_tree": N(M, "stone_pine", "cypress"), "fruit_tree": N(M, "fig", "olive_young"),
+                 "oak_grove": N(M, "olive_old", "laurel"), "berry_bush": N(M, "myrtle"), "hazel_thicket": N(M, "oleander")},
+    "nilotic": {"tree": N(NI, "sycomore", "acacia", "doum_palm"), "pine_tree": N(NI, "tamarisk"), "fruit_tree": N(NI, "date_palm"),
+                "oak_grove": N(NI, "sycomore"), "berry_bush": N(NI, "henna"), "hazel_thicket": N(NI, "thornbush")},
+    "mesopotamian": {"tree": N(NI, "tamarisk", "acacia"), "fruit_tree": N(NI, "date_palm"), "oak_grove": N(NI, "date_palm", "sycomore")},
+    "norse": {"tree": N(F, "birch", "pine") + N(NO, "pine_gnarled"), "fruit_tree": N(F, "rowan"), "berry_bush": N(NO, "lingon", "heather"), "hazel_thicket": N(NO, "juniper")},
+    "steppe": {"tree": N(S, "elm"), "pine_tree": N(S, "elm", "dead_tree"), "fruit_tree": N(S, "rosehip"), "berry_bush": N(S, "rosehip"), "hazel_thicket": N(S, "wormwood")},
+}
+
+
+# LR-185: where things may stand. The window scatters by the PAINTED land (rock and snow of the relief,
+# not only the sim's ground), so trees keep to gentle ground and cliffs carry little.
+for _g in ("grass", "meadow"):   # the thick grass took the place of the old tufts and flowers
+    SCATTER[_g] = [r for r in SCATTER[_g] if not all(n.startswith(("up_tuft", "up_flowers")) for n in r["pick"])]
+for _g, _rules in SCATTER.items():
+    for _r in _rules:
+        _r.setdefault("slope_max", 0.38 if _r.get("shadow") else 0.6)
+SCATTER["rock"] = [
+    {"pick": ["up_rock1", "up_rock2", "up_rock3", "up_pebbles1", "up_pebbles2"], "n": 30, "clump": 0.5, "slope_max": 1.1},
+    {"pick": N(MT, "boulder", "rock_pile", "scree"), "n": 8, "clump": 0.7, "slope_max": 0.9, "shadow": True},
+    {"pick": N(MT, "crag_small", "crag_big", "spire"), "n": 2, "clump": 0.9, "slope_max": 0.8, "shadow": True},
+    {"pick": N(MT, "pine", "juniper", "snag"), "n": 3, "clump": 0.9, "slope_max": 0.75, "shadow": True},
+    {"pick": N(MT, "edelweiss") + ["up_tuft_dry"], "n": 14, "clump": 0.8, "slope_max": 1.0},
+    {"pick": N(MT, "crystals"), "n": 0.3, "clump": 0.9, "slope_max": 0.8},
+]
+SCATTER["snow"] = [
+    {"pick": ["up_rock_snow"], "n": 8, "clump": 0.7, "slope_max": 0.6},
+    {"pick": N(MT, "crag_snow"), "n": 1.5, "clump": 0.9, "slope_max": 0.5, "shadow": True},
+    {"pick": N(NO, "ice"), "n": 0.6, "clump": 0.9, "slope_max": 0.4},
+    {"pick": N(NO, "spruce_snow"), "n": 2, "clump": 0.95, "slope_max": 0.45, "shadow": True},
+]
+
+# LR-185: clusters by where a thing lies. where: flat (level ground away from slopes), foot (level ground under a
+# slope or a cliff), slope (0.3..0.95 m a metre), cliff (steeper), any. A lattice of every_m metres gives the centres
+# (chance of one in a cell), count members fall within radius_m: core in the middle, rim round it.
+SCATTER["rock"] = [r for r in SCATTER["rock"] if r["pick"][0].startswith("up_") or "edelweiss" in r["pick"][0]]
+SCATTER["snow"] = [r for r in SCATTER["snow"] if r["pick"][0].startswith("up_")]
+for _g in ("grass", "meadow", "forest"):   # boulders come in clusters now
+    SCATTER[_g] = [r for r in SCATTER[_g] if "boulder" not in r["pick"][0] and "rock_pile" not in r["pick"][0]]
+GREEN = ["grass", "meadow", "forest"]
+
+
+def EMB(*names):   # the rocks grown into a slope (made in embedded())
+    return [f"na_{MT}_{n}_emb{v}" for n in names for v in range(2)]
+
+
+CLUSTERS = [
+    {"name": "talus", "grounds": GREEN + ["dirt", "rock", "sand"], "where": "foot", "every_m": 9, "chance": 0.7, "radius_m": 3.5, "count": [3, 7],
+     "core": N(MT, "rock_pile", "boulder"), "rim": N(MT, "scree", "boulder") + ["up_rock1", "up_rock2", "up_pebbles1"], "shadow": True},
+    {"name": "slope_scree", "grounds": ["rock", "dirt"], "where": "slope", "every_m": 11, "chance": 0.55, "radius_m": 4.0, "count": [3, 6],
+     "face_south": True,
+     "core": EMB("boulder", "rock_pile"), "rim": N(MT, "scree") + ["up_rock1", "up_rock2", "up_pebbles1", "up_pebbles2"]},
+    {"name": "ledge_crags", "grounds": ["rock"], "where": "slope", "face_south": True, "every_m": 16, "chance": 0.45, "radius_m": 3.0, "count": [1, 3],
+     "core": EMB("crag_small", "crag_big"), "rim": EMB("boulder") + N(MT, "scree")},
+    {"name": "green_slope_rocks", "grounds": GREEN, "where": "slope", "face_south": True, "every_m": 14, "chance": 0.5, "radius_m": 3.0, "count": [1, 4],
+     "core": EMB("boulder", "rock_pile"), "rim": ["up_rock1", "up_pebbles1"]},
+    {"name": "summit_spires", "grounds": ["rock"], "where": "flat", "every_m": 22, "chance": 0.4, "radius_m": 3.0, "count": [1, 3],
+     "core": N(MT, "spire", "crag_big"), "rim": N(MT, "boulder", "crag_small"), "shadow": True},
+    {"name": "mountain_pines", "grounds": ["rock", "dirt"], "where": "flat", "every_m": 18, "chance": 0.4, "radius_m": 4.0, "count": [1, 4],
+     "core": N(MT, "pine"), "rim": N(MT, "juniper", "snag", "edelweiss"), "shadow": True},
+    {"name": "snow_rocks", "grounds": ["snow"], "where": "flat", "every_m": 20, "chance": 0.4, "radius_m": 3.5, "count": [1, 4],
+     "core": N(MT, "crag_snow"), "rim": ["up_rock_snow"] + N(NO, "snowdrift"), "shadow": True},
+    {"name": "snow_foot", "grounds": ["snow"], "where": "foot", "every_m": 12, "chance": 0.5, "radius_m": 3.0, "count": [2, 5],
+     "core": N(NO, "snowdrift", "boulder"), "rim": ["up_rock_snow"] + N(NO, "ice")},
+    {"name": "field_boulders", "grounds": GREEN, "where": "flat", "every_m": 34, "chance": 0.35, "radius_m": 2.5, "count": [1, 4],
+     "core": N(F, "boulder"), "rim": ["up_rock1", "up_pebbles1", "up_pebbles2"],
+     "sets": {"hellenic": {"core": N(M, "boulder"), "rim": ["up_rock1", "up_pebbles1"] + N(M, "thyme")},
+              "nilotic": {"core": N(NI, "boulder", "mound"), "rim": ["up_pebbles1", "up_pebbles2"]},
+              "mesopotamian": {"core": N(NI, "boulder", "mound"), "rim": ["up_pebbles1", "up_pebbles2"]},
+              "norse": {"core": N(NO, "boulder", "moss_stones"), "rim": N(NO, "moss_stones", "lingon") + ["up_rock1"]},
+              "steppe": {"core": N(S, "kurgan_stone"), "rim": ["up_rock1", "up_pebbles1"] + N(S, "feather_small")}}},
+    {"name": "hidden_pebbles", "grounds": ["grass", "meadow"], "where": "flat", "every_m": 10, "chance": 0.5, "radius_m": 1.6, "count": [2, 5],
+     "core": ["up_pebbles1", "up_pebbles2"], "rim": ["up_pebbles1", "up_pebbles2", "up_rock1"]},
+]
+
+# LR-184: the thick grass. Tufts are drawn here in tones of white (dark at the foot, light at the
+# tips) and coloured in the window by the ground's own tones, so one set serves every land.
+GRASS_VARIANTS = 12
+FLOWER_VARIANTS = 6
+GRASS = {
+    "per_m2": 10, "px_per_m": 16, "min_px_per_m": 12, "thin_below_px_per_m": 15,
+    "sprites": [f"gr_{k}" for k in range(GRASS_VARIANTS)], "flowers": [f"gf_{k}" for k in range(FLOWER_VARIANTS)],
+    "tone_patch_m": 6.0,
+    "wind": {"sway_m": 0.05, "sway_hz": 0.45, "gust_m": 0.2, "gust_speed_m": 3.0, "gust_scale_m": 7.0, "dir": [1.0, 0.35]},
+    "bend": {"radius_m": 0.75, "push_m": 0.28, "squash": 0.55},
+    "mouse": {"radius_m": 1.9, "push_m": 0.95, "squash": 0.92, "ease_s": 0.12},
+    "grounds": {
+        "grass": {"k": 1.0, "flowers": 0.012, "colours": ["#3f7d2e", "#519334", "#66a83c", "#7fbc48", "#98c654"]},
+        "meadow": {"k": 1.2, "flowers": 0.06, "colours": ["#529034", "#6aa63c", "#86ba48", "#a8cc58", "#c2d066"]},
+        "forest": {"k": 0.45, "flowers": 0.004, "colours": ["#275626", "#346c2c", "#438234", "#55963c"]},
+        "marsh": {"k": 0.8, "flowers": 0.0, "colours": ["#3c5e32", "#50723a", "#688644", "#829a50"]},
+    },
+    "sets": {"steppe": {"grass": {"k": 1.1, "flowers": 0.02, "colours": ["#7a963e", "#96aa4a", "#b4b85a", "#d0c670", "#e0d088"]},
+                        "meadow": {"k": 1.25, "flowers": 0.05, "colours": ["#96aa4a", "#b4b85a", "#d0c670", "#e2d48c"]}},
+             "nilotic": {"grass": {"k": 0.8, "flowers": 0.008, "colours": ["#588a34", "#6e9e3c", "#8ab048", "#a8c058"]}},
+             "mesopotamian": {"grass": {"k": 0.7, "flowers": 0.008, "colours": ["#688c38", "#84a044", "#a0b052", "#bcbc62"]}},
+             "hellenic": {"grass": {"k": 0.95, "flowers": 0.02, "colours": ["#467f30", "#5c9636", "#78aa40", "#96bc50", "#b4c463"]}},
+             "norse": {"grass": {"k": 0.9, "flowers": 0.006, "colours": ["#3a6e34", "#4a8238", "#5c9644", "#74a852"]}}},
+}
+
+
+def _blades(rnd, W, H, n, lo, hi, spread, tall=1.0):
+    """blades as (length, foot x, lean, tone), the long ones first"""
+    out = []
+    for i in range(n):
+        x0 = (W - 1) / 2 + rnd.uniform(-spread, spread)
+        ln = min(H - 1, rnd.uniform(lo, hi) * tall)
+        lean = (x0 - (W - 1) / 2) * rnd.uniform(0.25, 0.8) + rnd.uniform(-1.5, 1.5)
+        out.append((ln, x0, lean, rnd.choice([0.84, 0.92, 1.0])))
+    return sorted(out, reverse=True)
+
+
+EMBED = set(N(MT, "boulder", "rock_pile", "crag_small", "crag_big"))
+
+
+def embedded(im, seed):
+    """a rock that grows out of a slope falling toward the viewer: its foot is sunk (the lower part breaks up into
+    the ground with a ragged edge, no flat base) and a streak of scree runs down from it"""
+    import random
+    rnd = random.Random(seed)
+    if rnd.random() < 0.5:
+        im = im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    a = np.array(im.convert("RGBA"))
+    H, W = a.shape[:2]
+    cut = int(H * rnd.uniform(0.58, 0.7))            # below this the rock goes into the ground
+    edge = np.zeros(W)
+    v = 0.0
+    for x in range(W):                               # a ragged line, lower at the sides (the slope wraps the rock)
+        v = v * 0.7 + rnd.uniform(-1.6, 1.6)
+        edge[x] = cut + v + 0.12 * H * (abs(x - W / 2) / (W / 2)) ** 2 * rnd.choice([1, 1, -0.3])
+    out = np.zeros((cut + int(H * 0.45), W, 4), dtype=np.uint8)
+    for x in range(W):
+        e = int(edge[x])
+        col = a[: min(H, max(0, e)), x]
+        out[: len(col), x] = col
+        if 2 < e <= H and col.shape[0] and col[-1, 3]:   # the buried edge lies in shade
+            for d in (1, 2):
+                if e - d >= 0 and out[e - d, x, 3]:
+                    out[e - d, x, :3] = (out[e - d, x, :3] * (0.62 if d == 1 else 0.8)).astype(np.uint8)
+    solid = a[a[..., 3] > 0][:, :3]
+    tones = [tuple(int(c) for c in np.percentile(solid, q, axis=0)) for q in (20, 50, 80)]
+    for _ in range(int(W * 0.5)):                    # scree below, thinning downward
+        x = int(rnd.gauss(W / 2, W / 4.5))
+        t = rnd.random() ** 1.6
+        y = int(cut + 2 + t * H * 0.4)
+        if 0 <= x < W - 1 and y < out.shape[0] - 1 and not out[y, x, 3]:
+            out[y, x] = tones[rnd.choice([1, 2])] + (255,)
+            if rnd.random() < 0.5:
+                out[y, x + 1] = tones[1] + (255,)
+            out[y + 1, x] = tones[0] + (255,)
+    t = Image.fromarray(out, "RGBA")
+    return t.crop(t.getbbox())
+
+
+KITS = ["oak"]
+KIT_SCALE = 0.30   # raw px -> art px (a trunk about 2.2 m)
+
+
+def tuft(k):
+    """a thick tuft, 16 x 15 px at 16 px a metre: many 1 px blades fanning from a dense dark foot, lighter
+    upward, in tones of white (the window colours it). Every fourth is tall with seed heads, every fourth low and wide."""
+    import random
+    rnd = random.Random(1850 + k)
+    W, H = 16, 15
+    a = np.zeros((H, W, 4), dtype=np.uint8)
+    kind = k % 4   # 0, 1 plain; 2 low and wide; 3 tall with heads
+    blades = _blades(rnd, W, H, rnd.randint(9, 12), 5.0 if kind != 2 else 3.5, 9.0 if kind != 2 else 6.0, 4.6 if kind != 2 else 6.0, 1.45 if kind == 3 else 1.0)
+    for ln, x0, lean, tone in blades:
+        for y in range(int(round(ln)) + 1):
+            t = y / max(1.0, ln)
+            x = int(round(x0 + lean * t * t))
+            if not (0 <= x < W):
+                continue
+            v = [0.42, 0.55, 0.7, 0.85, 1.0][min(4, int(t * 4.6))] * tone
+            a[H - 1 - y, x] = (int(255 * v),) * 3 + (255,)
+        if kind == 3 and rnd.random() < 0.6:   # a seed head: two light pixels at the tip
+            x = int(round(x0 + lean)); y = H - 1 - int(round(ln))
+            for dx, dy in ((0, 0), (0, -1), (1 if lean >= 0 else -1, 0)):
+                if 0 <= x + dx < W and 0 <= y + dy < H:
+                    a[y + dy, x + dx] = (255, 255, 255, 255)
+    for x in range(W):   # the foot is one dark mass
+        if a[H - 1, x, 3] or (0 < x < W - 1 and a[H - 1, x - 1, 3] and a[H - 1, x + 1, 3]):
+            a[H - 1, x] = (100, 100, 100, 255)
+    return Image.fromarray(a, "RGBA")
+
+
+FLOWERS = [("#f2d14a", "#fff3a8"), ("#f4f0e6", "#ffffff"), ("#d8483c", "#f28a6a"), ("#8a6ad0", "#c0a8f0"), ("#e88ab8", "#fbc8dc"), ("#5a8ae0", "#a8c8f8")]
+
+
+def flower(k):
+    """a flowering tuft in its own colours (not tinted): green stems, two to four heads"""
+    import random
+    rnd = random.Random(1870 + k)
+    W, H = 12, 13
+    a = np.zeros((H, W, 4), dtype=np.uint8)
+    pet, lit = [tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in FLOWERS[k % len(FLOWERS)]]
+    for ln, x0, lean, tone in _blades(rnd, W, H, rnd.randint(4, 6), 4.0, 9.0, 3.5):
+        for y in range(int(round(ln)) + 1):
+            t = y / max(1.0, ln)
+            x = int(round(x0 + lean * t * t))
+            if 0 <= x < W:
+                g = [(47, 100, 40), (63, 125, 46), (81, 147, 52)][min(2, int(t * 3))]
+                a[H - 1 - y, x] = g + (255,)
+        if rnd.random() < 0.75:
+            x = int(round(x0 + lean)); y = H - 1 - int(round(ln))
+            for dx, dy, c in ((0, 0, lit), (1, 0, pet), (-1, 0, pet), (0, -1, pet), (0, 1, pet)):
+                if 0 <= x + dx < W and 0 <= y + dy < H:
+                    a[y + dy, x + dx] = c + (255,)
+    return Image.fromarray(a, "RGBA")
+
+
+def main():
+    items = []
+    for sheet, things in THINGS.items():
+        got = blobs(os.path.join(RAW, f"nature_{sheet}.png"), [n for n, _ in things], min_area=1500)
+        hm = dict(things)
+        for name, im in got:
+            h = max(4, round(hm[name] * PX))
+            w = max(4, round(im.width * h / im.height))
+            items.append((f"na_{sheet}_{name}", quant(im.resize((w, h), Image.Resampling.BOX), 28)))
+    for name, im in list(items):   # LR-185: the same rocks grown into a slope
+        if name in EMBED:
+            for v in range(2):
+                items.append((f"{name}_emb{v}", embedded(im, zlib.crc32(name.encode()) % 1000 + v)))
+    kits = {}
+    for kind in KITS:   # LR-185: the parts of the trees assembled in the window
+        pth = os.path.join(HERE, "raw4", f"parts_{kind}.png")
+        if not os.path.exists(pth):
+            continue
+        pn = [f"trunk{k}" for k in range(4)] + [f"bough{k}" for k in range(4)] + [f"clump{k}" for k in range(4)]
+        ent = {"trunks": [], "boughs": [], "clumps": [], "size": [0.8, 1.15], "sway_m": 0.06}
+        for name, im in grid_things(pth, pn):
+            part = quant(im.resize((max(2, round(im.width * KIT_SCALE)), max(2, round(im.height * KIT_SCALE))), Image.Resampling.BOX), 28)
+            full = f"kit_{kind}_{name}"
+            items.append((full, part))
+            if name.startswith("bough"):
+                al = np.array(part)[..., 3] > 0
+                ent["boughs"].append({"name": full, "thick": "right" if al[:, al.shape[1] // 2:].sum() > al[:, : al.shape[1] // 2].sum() else "left"})
+            else:
+                ent["trunks" if name.startswith("trunk") else "clumps"].append(full)
+        kits[kind] = ent
+    for k in range(GRASS_VARIANTS):
+        items.append((f"gr_{k}", tuft(k)))
+    for k in range(FLOWER_VARIANTS):
+        items.append((f"gf_{k}", flower(k)))
+    im, rects = atlas(items, 2048)
+    im.save(os.path.join(SPR, "nature_art.png"))
+    swap = {f"na_{F}_oak": "kit:oak"} if "oak" in kits else {}
+
+    def sw(lst):
+        lst[:] = [swap.get(n, n) for n in lst]
+    for rules in SCATTER.values():
+        for r in rules:
+            sw(r["pick"])
+            for l in r.get("sets", {}).values():
+                sw(l)
+    for l in TALL.values():
+        sw(l)
+    for m in TALL_SETS.values():
+        for l in m.values():
+            sw(l)
+    names = set(rects)
+    for r in CLUSTERS:
+        for n in r["core"] + r["rim"]:
+            assert n in names or n.startswith(("up_", "kit:")), n
+    for g, rules in SCATTER.items():
+        for r in rules:
+            for lst in [r["pick"]] + list(r.get("sets", {}).values()):
+                for n in lst:
+                    assert n in names or n.startswith(("up_", "kit:")), n
+    doc = ("LR-184: природа пиксель-артом по поясам сеттинга (исходники нарисованы через codex, tools/content_gen/vibe_art/raw3; сборка pack_nature.py, правьте там)."
+           " sprites: картинки в nature_art.png, px_per_m пикселей на метр, вещь стоит на середине нижней строки."
+           " scatter_ground заменяет россыпь nature2d.json по землям: у правила pick — что растёт везде, sets — что растёт в поясе"
+           " (набор ближайшего поселения, как у построек: build_mats.json style_sets); остальные поля как в nature2d.json."
+           " tall / tall_sets: какими картинками стоят объекты сима по типу (и по набору). Имена up_* — прежние спрайты nature2d.json."
+           " grass: густая трава: per_m2 пучков на квадратный метр (умножается на k земли), sprites — пучки gr_* в тонах белого, красятся цветами земли"
+           " (grounds: земля сима -> k и colours; sets: то же по набору пояса); ниже min_px_per_m пикселей на метр трава не рисуется;"
+           " wind: качание (sway_m, sway_hz) и порывы, бегущие по полю (gust_m, gust_speed_m, gust_scale_m, dir);"
+           " bend: под ногами в радиусе radius_m трава отклоняется на push_m и приседает на долю squash;"
+           " mouse: то же под курсором (трава расступается, видно, что под ней), ease_s — за сколько секунд догоняет курсор."
+           " flowers: цветущие пучки gf_* в своих цветах, доля у земли — flowers; tone_patch_m — размер пятен тона;"
+           " ниже thin_below_px_per_m рисуется каждый второй пучок."
+           " kits (LR-185): деревья из частей: trunks — стволы, boughs — сучья (thick — с какой стороны толстый конец), clumps — шапки листвы (первая — главная масса кроны),"
+           " size — разброс роста, sway_m — качание кроны; в pick, tall дерево набора пишется как kit:<имя>, окно собирает каждое дерево по его зерну."
+           " clusters: кучки по месту: grounds — покрашенные земли, where — flat (ровное место), foot (подножие склона или обрыва), slope (склон), cliff (отвес), any;"
+           " every_m — шаг решётки центров, chance — доля клеток решётки с кучкой, count — от и до штук в радиусе radius_m, core — что в середине, rim — что по краю,"
+           " face_south — только склоны, падающие к зрителю; sets — свои core и rim у набора пояса."
+           " LR-185: россыпь идёт по покрашенной земле рельефа (скала rock, снег snow — как в terrain_paint.json), у правил slope_max.")
+    with open(os.path.join(SPR, "nature_art.json"), "w", encoding="utf-8") as f:
+        json.dump({"_doc": doc, "image": "nature_art.png", "px_per_m": PX, "scatter_ground": SCATTER, "tall": TALL, "tall_sets": TALL_SETS, "clusters": CLUSTERS, "kits": kits, "grass": GRASS, "sprites": rects},
+                  f, ensure_ascii=False, indent=1)
+        f.write("\n")
+    print("nature_art", im.size, len(rects))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,1748 @@
+{
+ "_doc": "LR-184: природа пиксель-артом по поясам сеттинга (исходники нарисованы через codex, tools/content_gen/vibe_art/raw3; сборка pack_nature.py, правьте там). sprites: картинки в nature_art.png, px_per_m пикселей на метр, вещь стоит на середине нижней строки. scatter_ground заменяет россыпь nature2d.json по землям: у правила pick — что растёт везде, sets — что растёт в поясе (набор ближайшего поселения, как у построек: build_mats.json style_sets); остальные поля как в nature2d.json. tall / tall_sets: какими картинками стоят объекты сима по типу (и по набору). Имена up_* — прежние спрайты nature2d.json. grass: густая трава: per_m2 пучков на квадратный метр (умножается на k земли), sprites — пучки gr_* в тонах белого, красятся цветами земли (grounds: земля сима -> k и colours; sets: то же по набору пояса); ниже min_px_per_m пикселей на метр трава не рисуется; wind: качание (sway_m, sway_hz) и порывы, бегущие по полю (gust_m, gust_speed_m, gust_scale_m, dir); bend: под ногами в радиусе radius_m трава отклоняется на push_m и приседает на долю squash; mouse: то же под курсором (трава расступается, видно, что под ней), ease_s — за сколько секунд догоняет курсор. flowers: цветущие пучки gf_* в своих цветах, доля у земли — flowers; tone_patch_m — размер пятен тона; ниже thin_below_px_per_m рисуется каждый второй пучок. kits (LR-185): деревья из частей: trunks — стволы, boughs — сучья (thick — с какой стороны толстый конец), clumps — шапки листвы (первая — главная масса кроны), size — разброс роста, sway_m — качание кроны; в pick, tall дерево набора пишется как kit:<имя>, окно собирает каждое дерево по его зерну. clusters: кучки по месту: grounds — покрашенные земли, where — flat (ровное место), foot (подножие склона или обрыва), slope (склон), cliff (отвес), any; every_m — шаг решётки центров, chance — доля клеток решётки с кучкой, count — от и до штук в радиусе radius_m, core — что в середине, rim — что по краю, face_south — только склоны, падающие к зрителю; sets — свои core и rim у набора пояса. LR-185: россыпь идёт по покрашенной земле рельефа (скала rock, снег snow — как в terrain_paint.json), у правил slope_max.",
+ "image": "nature_art.png",
+ "px_per_m": 32,
+ "scatter_ground": {
+  "grass": [
+   {
+    "pick": [
+     "na_forest_raspberry",
+     "na_forest_hazel",
+     "na_forest_fern"
+    ],
+    "n": 9,
+    "clump": 0.7,
+    "sets": {
+     "hellenic": [
+      "na_mediterranean_myrtle",
+      "na_mediterranean_oleander",
+      "na_mediterranean_thyme",
+      "na_mediterranean_agave",
+      "na_mediterranean_thyme"
+     ],
+     "nilotic": [
+      "na_nile_henna",
+      "na_nile_thornbush"
+     ],
+     "mesopotamian": [
+      "na_nile_henna",
+      "na_nile_thornbush",
+      "na_nile_tamarisk"
+     ],
+     "norse": [
+      "na_north_heather",
+      "na_north_juniper",
+      "na_north_lingon",
+      "na_north_dwarf_birch"
+     ],
+     "steppe": [
+      "na_steppe_wormwood",
+      "na_steppe_feather_big",
+      "na_steppe_feather_small",
+      "na_steppe_thistle",
+      "na_steppe_tulips",
+      "na_steppe_tumbleweed",
+      "na_steppe_feather_big"
+     ]
+    },
+    "slope_max": 0.6
+   },
+   {
+    "pick": [
+     "kit:oak",
+     "na_forest_birch",
+     "na_forest_linden",
+     "na_forest_rowan"
+    ],
+    "n": 4,
+    "clump": 0.85,
+    "shadow": true,
+    "sets": {
+     "hellenic": [
+      "na_mediterranean_olive_old",
+      "na_mediterranean_olive_young",
+      "na_mediterranean_cypress",
+      "na_mediterranean_stone_pine",
+      "na_mediterranean_laurel",
+      "na_mediterranean_fig",
+      "na_mediterranean_olive_old"
+     ],
+     "nilotic": [
+      "na_nile_date_palm",
+      "na_nile_doum_palm",
+      "na_nile_acacia",
+      "na_nile_sycomore",
+      "na_nile_tamarisk"
+     ],
+     "mesopotamian": [
+      "na_nile_date_palm",
+      "na_nile_tamarisk",
+      "na_nile_acacia"
+     ],
+     "norse": [
+      "na_north_pine_gnarled",
+      "na_forest_spruce",
+      "na_forest_pine",
+      "na_forest_birch"
+     ],
+     "steppe": [
+      "na_steppe_elm",
+      "na_steppe_dead_tree",
+      "na_steppe_rosehip"
+     ]
+    },
+    "slope_max": 0.38
+   }
+  ],
+  "meadow": [
+   {
+    "pick": [
+     "na_forest_raspberry",
+     "na_forest_fern"
+    ],
+    "n": 5,
+    "clump": 0.7,
+    "sets": {
+     "hellenic": [
+      "na_mediterranean_thyme",
+      "na_mediterranean_myrtle",
+      "na_mediterranean_oleander"
+     ],
+     "nilotic": [
+      "na_nile_henna",
+      "na_nile_reed"
+     ],
+     "norse": [
+      "na_north_heather",
+      "na_north_lingon"
+     ],
+     "steppe": [
+      "na_steppe_tulips",
+      "na_steppe_feather_big",
+      "na_steppe_feather_small",
+      "na_steppe_wormwood",
+      "na_steppe_thistle"
+     ]
+    },
+    "slope_max": 0.6
+   }
+  ],
+  "forest": [
+   {
+    "pick": [
+     "kit:oak",
+     "na_forest_birch",
+     "na_forest_spruce",
+     "na_forest_pine",
+     "na_forest_linden",
+     "na_forest_rowan",
+     "kit:oak"
+    ],
+    "n": 55,
+    "clump": 0.6,
+    "shadow": true,
+    "sets": {
+     "hellenic": [
+      "na_mediterranean_stone_pine",
+      "na_mediterranean_cypress",
+      "na_mediterranean_olive_old",
+      "na_mediterranean_laurel",
+      "na_mediterranean_stone_pine",
+      "kit:oak"
+     ],
+     "nilotic": [
+      "na_nile_sycomore",
+      "na_nile_acacia",
+      "na_nile_date_palm",
+      "na_nile_tamarisk",
+      "na_nile_doum_palm"
+     ],
+     "mesopotamian": [
+      "na_nile_date_palm",
+      "na_nile_tamarisk",
+      "na_nile_acacia",
+      "na_nile_sycomore"
+     ],
+     "norse": [
+      "na_forest_spruce",
+      "na_forest_pine",
+      "na_forest_spruce",
+      "na_forest_birch",
+      "na_north_pine_gnarled"
+     ],
+     "steppe": [
+      "na_steppe_elm",
+      "na_forest_birch",
+      "kit:oak"
+     ]
+    },
+    "slope_max": 0.38
+   },
+   {
+    "pick": [
+     "na_forest_hazel",
+     "na_forest_rowan"
+    ],
+    "n": 14,
+    "clump": 0.6,
+    "shadow": true,
+    "sets": {
+     "hellenic": [
+      "na_mediterranean_laurel",
+      "na_mediterranean_fig",
+      "na_mediterranean_oleander"
+     ],
+     "nilotic": [
+      "na_nile_tamarisk",
+      "na_nile_henna"
+     ],
+     "norse": [
+      "na_north_juniper",
+      "na_north_dwarf_birch"
+     ],
+     "steppe": [
+      "na_steppe_rosehip"
+     ]
+    },
+    "slope_max": 0.38
+   },
+   {
+    "pick": [
+     "na_forest_fern",
+     "na_forest_fern",
+     "up_tuft_dark"
+    ],
+    "n": 90,
+    "clump": 0.5,
+    "sets": {
+     "hellenic": [
+      "na_mediterranean_thyme",
+      "na_mediterranean_myrtle",
+      "up_tuft_dark"
+     ],
+     "nilotic": [
+      "up_tuft_dry",
+      "up_tuft_dark"
+     ],
+     "steppe": [
+      "na_steppe_feather_small",
+      "up_tuft_dark"
+     ]
+    },
+    "slope_max": 0.6
+   },
+   {
+    "pick": [
+     "na_forest_raspberry",
+     "na_forest_hazel"
+    ],
+    "n": 16,
+    "clump": 0.6,
+    "sets": {
+     "hellenic": [
+      "na_mediterranean_myrtle",
+      "na_mediterranean_oleander"
+     ],
+     "nilotic": [
+      "na_nile_henna",
+      "na_nile_thornbush"
+     ],
+     "norse": [
+      "na_north_heather",
+      "na_north_lingon"
+     ]
+    },
+    "slope_max": 0.6
+   },
+   {
+    "pick": [
+     "na_forest_stump",
+     "na_forest_log",
+     "na_forest_boulder"
+    ],
+    "n": 7,
+    "clump": 0.3,
+    "sets": {
+     "hellenic": [
+      "na_mediterranean_boulder",
+      "na_forest_stump"
+     ],
+     "nilotic": [
+      "na_nile_boulder",
+      "na_nile_mound"
+     ],
+     "norse": [
+      "na_north_boulder",
+      "na_north_moss_stones",
+      "na_forest_log",
+      "na_forest_stump"
+     ]
+    },
+    "slope_max": 0.6
+   }
+  ],
+  "marsh": [
+   {
+    "pick": [
+     "up_reed1",
+     "up_reed2"
+    ],
+    "n": 110,
+    "clump": 0.85,
+    "sets": {
+     "nilotic": [
+      "na_nile_papyrus",
+      "na_nile_reed",
+      "na_nile_reed"
+     ],
+     "mesopotamian": [
+      "na_nile_reed",
+      "na_nile_papyrus"
+     ]
+    },
+    "slope_max": 0.6
+   },
+   {
+    "pick": [
+     "up_tuft_dark",
+     "up_tuft_tall"
+    ],
+    "n": 70,
+    "clump": 0.5,
+    "sets": {
+     "nilotic": [
+      "na_nile_lotus",
+      "up_tuft_dark"
+     ]
+    },
+    "slope_max": 0.6
+   },
+   {
+    "pick": [
+     "up_bush2"
+    ],
+    "n": 5,
+    "clump": 0.6,
+    "sets": {
+     "nilotic": [
+      "na_nile_tamarisk"
+     ]
+    },
+    "slope_max": 0.6
+   }
+  ],
+  "sand": [
+   {
+    "pick": [
+     "up_pebbles1",
+     "up_pebbles2",
+     "up_rock1"
+    ],
+    "n": 12,
+    "clump": 0.4,
+    "slope_max": 0.6
+   },
+   {
+    "pick": [
+     "up_tuft_dry",
+     "up_shrub_dry"
+    ],
+    "n": 14,
+    "clump": 0.8,
+    "sets": {
+     "nilotic": [
+      "na_nile_thornbush",
+      "up_tuft_dry"
+     ],
+     "steppe": [
+      "na_steppe_tumbleweed",
+      "na_steppe_wormwood"
+     ]
+    },
+    "slope_max": 0.6
+   },
+   {
+    "pick": [
+     "na_nile_boulder",
+     "na_nile_mound"
+    ],
+    "n": 2,
+    "clump": 0.4,
+    "slope_max": 0.6
+   },
+   {
+    "pick": [
+     "na_nile_date_palm",
+     "na_nile_doum_palm",
+     "na_nile_acacia"
+    ],
+    "n": 1.5,
+    "clump": 0.95,
+    "shadow": true,
+    "sets": {
+     "hellenic": [
+      "na_mediterranean_agave",
+      "na_mediterranean_boulder"
+     ],
+     "steppe": [
+      "na_steppe_dead_tree"
+     ]
+    },
+    "slope_max": 0.38
+   }
+  ],
+  "dirt": [
+   {
+    "pick": [
+     "up_pebbles1",
+     "up_pebbles2"
+    ],
+    "n": 10,
+    "clump": 0.3,
+    "slope_max": 0.6
+   },
+   {
+    "pick": [
+     "up_tuft_dry"
+    ],
+    "n": 12,
+    "clump": 0.6,
+    "slope_max": 0.6
+   }
+  ],
+  "rock": [
+   {
+    "pick": [
+     "up_rock1",
+     "up_rock2",
+     "up_rock3",
+     "up_pebbles1",
+     "up_pebbles2"
+    ],
+    "n": 30,
+    "clump": 0.5,
+    "slope_max": 1.1
+   },
+   {
+    "pick": [
+     "na_mountain_edelweiss",
+     "up_tuft_dry"
+    ],
+    "n": 14,
+    "clump": 0.8,
+    "slope_max": 1.0
+   }
+  ],
+  "snow": [
+   {
+    "pick": [
+     "up_rock_snow"
+    ],
+    "n": 8,
+    "clump": 0.7,
+    "slope_max": 0.6
+   }
+  ]
+ },
+ "tall": {
+  "tree": [
+   "kit:oak",
+   "na_forest_birch",
+   "na_forest_linden"
+  ],
+  "pine_tree": [
+   "na_forest_spruce",
+   "na_forest_pine"
+  ],
+  "fruit_tree": [
+   "na_forest_rowan"
+  ],
+  "oak_grove": [
+   "kit:oak",
+   "na_forest_linden"
+  ],
+  "berry_bush": [
+   "na_forest_raspberry"
+  ],
+  "hazel_thicket": [
+   "na_forest_hazel"
+  ],
+  "bee_tree": [
+   "na_forest_linden"
+  ]
+ },
+ "tall_sets": {
+  "hellenic": {
+   "tree": [
+    "na_mediterranean_olive_old",
+    "na_mediterranean_olive_young",
+    "na_mediterranean_cypress"
+   ],
+   "pine_tree": [
+    "na_mediterranean_stone_pine",
+    "na_mediterranean_cypress"
+   ],
+   "fruit_tree": [
+    "na_mediterranean_fig",
+    "na_mediterranean_olive_young"
+   ],
+   "oak_grove": [
+    "na_mediterranean_olive_old",
+    "na_mediterranean_laurel"
+   ],
+   "berry_bush": [
+    "na_mediterranean_myrtle"
+   ],
+   "hazel_thicket": [
+    "na_mediterranean_oleander"
+   ]
+  },
+  "nilotic": {
+   "tree": [
+    "na_nile_sycomore",
+    "na_nile_acacia",
+    "na_nile_doum_palm"
+   ],
+   "pine_tree": [
+    "na_nile_tamarisk"
+   ],
+   "fruit_tree": [
+    "na_nile_date_palm"
+   ],
+   "oak_grove": [
+    "na_nile_sycomore"
+   ],
+   "berry_bush": [
+    "na_nile_henna"
+   ],
+   "hazel_thicket": [
+    "na_nile_thornbush"
+   ]
+  },
+  "mesopotamian": {
+   "tree": [
+    "na_nile_tamarisk",
+    "na_nile_acacia"
+   ],
+   "fruit_tree": [
+    "na_nile_date_palm"
+   ],
+   "oak_grove": [
+    "na_nile_date_palm",
+    "na_nile_sycomore"
+   ]
+  },
+  "norse": {
+   "tree": [
+    "na_forest_birch",
+    "na_forest_pine",
+    "na_north_pine_gnarled"
+   ],
+   "fruit_tree": [
+    "na_forest_rowan"
+   ],
+   "berry_bush": [
+    "na_north_lingon",
+    "na_north_heather"
+   ],
+   "hazel_thicket": [
+    "na_north_juniper"
+   ]
+  },
+  "steppe": {
+   "tree": [
+    "na_steppe_elm"
+   ],
+   "pine_tree": [
+    "na_steppe_elm",
+    "na_steppe_dead_tree"
+   ],
+   "fruit_tree": [
+    "na_steppe_rosehip"
+   ],
+   "berry_bush": [
+    "na_steppe_rosehip"
+   ],
+   "hazel_thicket": [
+    "na_steppe_wormwood"
+   ]
+  }
+ },
+ "clusters": [
+  {
+   "name": "talus",
+   "grounds": [
+    "grass",
+    "meadow",
+    "forest",
+    "dirt",
+    "rock",
+    "sand"
+   ],
+   "where": "foot",
+   "every_m": 9,
+   "chance": 0.7,
+   "radius_m": 3.5,
+   "count": [
+    3,
+    7
+   ],
+   "core": [
+    "na_mountain_rock_pile",
+    "na_mountain_boulder"
+   ],
+   "rim": [
+    "na_mountain_scree",
+    "na_mountain_boulder",
+    "up_rock1",
+    "up_rock2",
+    "up_pebbles1"
+   ],
+   "shadow": true
+  },
+  {
+   "name": "slope_scree",
+   "grounds": [
+    "rock",
+    "dirt"
+   ],
+   "where": "slope",
+   "every_m": 11,
+   "chance": 0.55,
+   "radius_m": 4.0,
+   "count": [
+    3,
+    6
+   ],
+   "face_south": true,
+   "core": [
+    "na_mountain_boulder_emb0",
+    "na_mountain_boulder_emb1",
+    "na_mountain_rock_pile_emb0",
+    "na_mountain_rock_pile_emb1"
+   ],
+   "rim": [
+    "na_mountain_scree",
+    "up_rock1",
+    "up_rock2",
+    "up_pebbles1",
+    "up_pebbles2"
+   ]
+  },
+  {
+   "name": "ledge_crags",
+   "grounds": [
+    "rock"
+   ],
+   "where": "slope",
+   "face_south": true,
+   "every_m": 16,
+   "chance": 0.45,
+   "radius_m": 3.0,
+   "count": [
+    1,
+    3
+   ],
+   "core": [
+    "na_mountain_crag_small_emb0",
+    "na_mountain_crag_small_emb1",
+    "na_mountain_crag_big_emb0",
+    "na_mountain_crag_big_emb1"
+   ],
+   "rim": [
+    "na_mountain_boulder_emb0",
+    "na_mountain_boulder_emb1",
+    "na_mountain_scree"
+   ]
+  },
+  {
+   "name": "green_slope_rocks",
+   "grounds": [
+    "grass",
+    "meadow",
+    "forest"
+   ],
+   "where": "slope",
+   "face_south": true,
+   "every_m": 14,
+   "chance": 0.5,
+   "radius_m": 3.0,
+   "count": [
+    1,
+    4
+   ],
+   "core": [
+    "na_mountain_boulder_emb0",
+    "na_mountain_boulder_emb1",
+    "na_mountain_rock_pile_emb0",
+    "na_mountain_rock_pile_emb1"
+   ],
+   "rim": [
+    "up_rock1",
+    "up_pebbles1"
+   ]
+  },
+  {
+   "name": "summit_spires",
+   "grounds": [
+    "rock"
+   ],
+   "where": "flat",
+   "every_m": 22,
+   "chance": 0.4,
+   "radius_m": 3.0,
+   "count": [
+    1,
+    3
+   ],
+   "core": [
+    "na_mountain_spire",
+    "na_mountain_crag_big"
+   ],
+   "rim": [
+    "na_mountain_boulder",
+    "na_mountain_crag_small"
+   ],
+   "shadow": true
+  },
+  {
+   "name": "mountain_pines",
+   "grounds": [
+    "rock",
+    "dirt"
+   ],
+   "where": "flat",
+   "every_m": 18,
+   "chance": 0.4,
+   "radius_m": 4.0,
+   "count": [
+    1,
+    4
+   ],
+   "core": [
+    "na_mountain_pine"
+   ],
+   "rim": [
+    "na_mountain_juniper",
+    "na_mountain_snag",
+    "na_mountain_edelweiss"
+   ],
+   "shadow": true
+  },
+  {
+   "name": "snow_rocks",
+   "grounds": [
+    "snow"
+   ],
+   "where": "flat",
+   "every_m": 20,
+   "chance": 0.4,
+   "radius_m": 3.5,
+   "count": [
+    1,
+    4
+   ],
+   "core": [
+    "na_mountain_crag_snow"
+   ],
+   "rim": [
+    "up_rock_snow",
+    "na_north_snowdrift"
+   ],
+   "shadow": true
+  },
+  {
+   "name": "snow_foot",
+   "grounds": [
+    "snow"
+   ],
+   "where": "foot",
+   "every_m": 12,
+   "chance": 0.5,
+   "radius_m": 3.0,
+   "count": [
+    2,
+    5
+   ],
+   "core": [
+    "na_north_snowdrift",
+    "na_north_boulder"
+   ],
+   "rim": [
+    "up_rock_snow",
+    "na_north_ice"
+   ]
+  },
+  {
+   "name": "field_boulders",
+   "grounds": [
+    "grass",
+    "meadow",
+    "forest"
+   ],
+   "where": "flat",
+   "every_m": 34,
+   "chance": 0.35,
+   "radius_m": 2.5,
+   "count": [
+    1,
+    4
+   ],
+   "core": [
+    "na_forest_boulder"
+   ],
+   "rim": [
+    "up_rock1",
+    "up_pebbles1",
+    "up_pebbles2"
+   ],
+   "sets": {
+    "hellenic": {
+     "core": [
+      "na_mediterranean_boulder"
+     ],
+     "rim": [
+      "up_rock1",
+      "up_pebbles1",
+      "na_mediterranean_thyme"
+     ]
+    },
+    "nilotic": {
+     "core": [
+      "na_nile_boulder",
+      "na_nile_mound"
+     ],
+     "rim": [
+      "up_pebbles1",
+      "up_pebbles2"
+     ]
+    },
+    "mesopotamian": {
+     "core": [
+      "na_nile_boulder",
+      "na_nile_mound"
+     ],
+     "rim": [
+      "up_pebbles1",
+      "up_pebbles2"
+     ]
+    },
+    "norse": {
+     "core": [
+      "na_north_boulder",
+      "na_north_moss_stones"
+     ],
+     "rim": [
+      "na_north_moss_stones",
+      "na_north_lingon",
+      "up_rock1"
+     ]
+    },
+    "steppe": {
+     "core": [
+      "na_steppe_kurgan_stone"
+     ],
+     "rim": [
+      "up_rock1",
+      "up_pebbles1",
+      "na_steppe_feather_small"
+     ]
+    }
+   }
+  },
+  {
+   "name": "hidden_pebbles",
+   "grounds": [
+    "grass",
+    "meadow"
+   ],
+   "where": "flat",
+   "every_m": 10,
+   "chance": 0.5,
+   "radius_m": 1.6,
+   "count": [
+    2,
+    5
+   ],
+   "core": [
+    "up_pebbles1",
+    "up_pebbles2"
+   ],
+   "rim": [
+    "up_pebbles1",
+    "up_pebbles2",
+    "up_rock1"
+   ]
+  }
+ ],
+ "kits": {
+  "oak": {
+   "trunks": [
+    "kit_oak_trunk0",
+    "kit_oak_trunk1",
+    "kit_oak_trunk2",
+    "kit_oak_trunk3"
+   ],
+   "boughs": [
+    {
+     "name": "kit_oak_bough0",
+     "thick": "right"
+    },
+    {
+     "name": "kit_oak_bough1",
+     "thick": "left"
+    },
+    {
+     "name": "kit_oak_bough2",
+     "thick": "left"
+    },
+    {
+     "name": "kit_oak_bough3",
+     "thick": "left"
+    }
+   ],
+   "clumps": [
+    "kit_oak_clump0",
+    "kit_oak_clump1",
+    "kit_oak_clump2",
+    "kit_oak_clump3"
+   ],
+   "size": [
+    0.8,
+    1.15
+   ],
+   "sway_m": 0.06
+  }
+ },
+ "grass": {
+  "per_m2": 10,
+  "px_per_m": 16,
+  "min_px_per_m": 12,
+  "thin_below_px_per_m": 15,
+  "sprites": [
+   "gr_0",
+   "gr_1",
+   "gr_2",
+   "gr_3",
+   "gr_4",
+   "gr_5",
+   "gr_6",
+   "gr_7",
+   "gr_8",
+   "gr_9",
+   "gr_10",
+   "gr_11"
+  ],
+  "flowers": [
+   "gf_0",
+   "gf_1",
+   "gf_2",
+   "gf_3",
+   "gf_4",
+   "gf_5"
+  ],
+  "tone_patch_m": 6.0,
+  "wind": {
+   "sway_m": 0.05,
+   "sway_hz": 0.45,
+   "gust_m": 0.2,
+   "gust_speed_m": 3.0,
+   "gust_scale_m": 7.0,
+   "dir": [
+    1.0,
+    0.35
+   ]
+  },
+  "bend": {
+   "radius_m": 0.75,
+   "push_m": 0.28,
+   "squash": 0.55
+  },
+  "mouse": {
+   "radius_m": 1.9,
+   "push_m": 0.95,
+   "squash": 0.92,
+   "ease_s": 0.12
+  },
+  "grounds": {
+   "grass": {
+    "k": 1.0,
+    "flowers": 0.012,
+    "colours": [
+     "#3f7d2e",
+     "#519334",
+     "#66a83c",
+     "#7fbc48",
+     "#98c654"
+    ]
+   },
+   "meadow": {
+    "k": 1.2,
+    "flowers": 0.06,
+    "colours": [
+     "#529034",
+     "#6aa63c",
+     "#86ba48",
+     "#a8cc58",
+     "#c2d066"
+    ]
+   },
+   "forest": {
+    "k": 0.45,
+    "flowers": 0.004,
+    "colours": [
+     "#275626",
+     "#346c2c",
+     "#438234",
+     "#55963c"
+    ]
+   },
+   "marsh": {
+    "k": 0.8,
+    "flowers": 0.0,
+    "colours": [
+     "#3c5e32",
+     "#50723a",
+     "#688644",
+     "#829a50"
+    ]
+   }
+  },
+  "sets": {
+   "steppe": {
+    "grass": {
+     "k": 1.1,
+     "flowers": 0.02,
+     "colours": [
+      "#7a963e",
+      "#96aa4a",
+      "#b4b85a",
+      "#d0c670",
+      "#e0d088"
+     ]
+    },
+    "meadow": {
+     "k": 1.25,
+     "flowers": 0.05,
+     "colours": [
+      "#96aa4a",
+      "#b4b85a",
+      "#d0c670",
+      "#e2d48c"
+     ]
+    }
+   },
+   "nilotic": {
+    "grass": {
+     "k": 0.8,
+     "flowers": 0.008,
+     "colours": [
+      "#588a34",
+      "#6e9e3c",
+      "#8ab048",
+      "#a8c058"
+     ]
+    }
+   },
+   "mesopotamian": {
+    "grass": {
+     "k": 0.7,
+     "flowers": 0.008,
+     "colours": [
+      "#688c38",
+      "#84a044",
+      "#a0b052",
+      "#bcbc62"
+     ]
+    }
+   },
+   "hellenic": {
+    "grass": {
+     "k": 0.95,
+     "flowers": 0.02,
+     "colours": [
+      "#467f30",
+      "#5c9636",
+      "#78aa40",
+      "#96bc50",
+      "#b4c463"
+     ]
+    }
+   },
+   "norse": {
+    "grass": {
+     "k": 0.9,
+     "flowers": 0.006,
+     "colours": [
+      "#3a6e34",
+      "#4a8238",
+      "#5c9644",
+      "#74a852"
+     ]
+    }
+   }
+  }
+ },
+ "sprites": {
+  "na_mediterranean_olive_old": {
+   "x": 1,
+   "y": 1,
+   "w": 173,
+   "h": 160
+  },
+  "na_mediterranean_olive_young": {
+   "x": 175,
+   "y": 1,
+   "w": 106,
+   "h": 115
+  },
+  "na_mediterranean_cypress": {
+   "x": 282,
+   "y": 1,
+   "w": 71,
+   "h": 224
+  },
+  "na_mediterranean_stone_pine": {
+   "x": 354,
+   "y": 1,
+   "w": 255,
+   "h": 224
+  },
+  "na_mediterranean_laurel": {
+   "x": 610,
+   "y": 1,
+   "w": 100,
+   "h": 102
+  },
+  "na_mediterranean_fig": {
+   "x": 711,
+   "y": 1,
+   "w": 138,
+   "h": 128
+  },
+  "na_mediterranean_vine": {
+   "x": 850,
+   "y": 1,
+   "w": 81,
+   "h": 64
+  },
+  "na_mediterranean_oleander": {
+   "x": 932,
+   "y": 1,
+   "w": 69,
+   "h": 58
+  },
+  "na_mediterranean_myrtle": {
+   "x": 1002,
+   "y": 1,
+   "w": 53,
+   "h": 42
+  },
+  "na_mediterranean_agave": {
+   "x": 1056,
+   "y": 1,
+   "w": 39,
+   "h": 32
+  },
+  "na_mediterranean_thyme": {
+   "x": 1096,
+   "y": 1,
+   "w": 23,
+   "h": 18
+  },
+  "na_mediterranean_boulder": {
+   "x": 1120,
+   "y": 1,
+   "w": 51,
+   "h": 38
+  },
+  "na_nile_date_palm": {
+   "x": 1172,
+   "y": 1,
+   "w": 194,
+   "h": 256
+  },
+  "na_nile_doum_palm": {
+   "x": 1367,
+   "y": 1,
+   "w": 195,
+   "h": 192
+  },
+  "na_nile_sycomore": {
+   "x": 1563,
+   "y": 1,
+   "w": 193,
+   "h": 192
+  },
+  "na_nile_acacia": {
+   "x": 1757,
+   "y": 1,
+   "w": 215,
+   "h": 160
+  },
+  "na_nile_tamarisk": {
+   "x": 1,
+   "y": 258,
+   "w": 108,
+   "h": 102
+  },
+  "na_nile_papyrus": {
+   "x": 110,
+   "y": 258,
+   "w": 64,
+   "h": 67
+  },
+  "na_nile_reed": {
+   "x": 175,
+   "y": 258,
+   "w": 52,
+   "h": 58
+  },
+  "na_nile_lotus": {
+   "x": 228,
+   "y": 258,
+   "w": 21,
+   "h": 16
+  },
+  "na_nile_henna": {
+   "x": 250,
+   "y": 258,
+   "w": 52,
+   "h": 42
+  },
+  "na_nile_thornbush": {
+   "x": 303,
+   "y": 258,
+   "w": 42,
+   "h": 32
+  },
+  "na_nile_boulder": {
+   "x": 346,
+   "y": 258,
+   "w": 46,
+   "h": 38
+  },
+  "na_nile_mound": {
+   "x": 393,
+   "y": 258,
+   "w": 30,
+   "h": 32
+  },
+  "na_forest_oak": {
+   "x": 424,
+   "y": 258,
+   "w": 228,
+   "h": 224
+  },
+  "na_forest_birch": {
+   "x": 653,
+   "y": 258,
+   "w": 173,
+   "h": 224
+  },
+  "na_forest_spruce": {
+   "x": 827,
+   "y": 258,
+   "w": 189,
+   "h": 256
+  },
+  "na_forest_pine": {
+   "x": 1017,
+   "y": 258,
+   "w": 191,
+   "h": 256
+  },
+  "na_forest_linden": {
+   "x": 1209,
+   "y": 258,
+   "w": 195,
+   "h": 208
+  },
+  "na_forest_rowan": {
+   "x": 1405,
+   "y": 258,
+   "w": 126,
+   "h": 134
+  },
+  "na_forest_hazel": {
+   "x": 1532,
+   "y": 258,
+   "w": 101,
+   "h": 83
+  },
+  "na_forest_raspberry": {
+   "x": 1634,
+   "y": 258,
+   "w": 54,
+   "h": 42
+  },
+  "na_forest_fern": {
+   "x": 1689,
+   "y": 258,
+   "w": 36,
+   "h": 26
+  },
+  "na_forest_stump": {
+   "x": 1726,
+   "y": 258,
+   "w": 30,
+   "h": 26
+  },
+  "na_forest_log": {
+   "x": 1757,
+   "y": 258,
+   "w": 52,
+   "h": 26
+  },
+  "na_forest_boulder": {
+   "x": 1810,
+   "y": 258,
+   "w": 47,
+   "h": 38
+  },
+  "na_north_spruce_snow": {
+   "x": 1858,
+   "y": 258,
+   "w": 166,
+   "h": 224
+  },
+  "na_north_pine_gnarled": {
+   "x": 1,
+   "y": 515,
+   "w": 150,
+   "h": 160
+  },
+  "na_north_dwarf_birch": {
+   "x": 152,
+   "y": 515,
+   "w": 58,
+   "h": 48
+  },
+  "na_north_juniper": {
+   "x": 211,
+   "y": 515,
+   "w": 102,
+   "h": 64
+  },
+  "na_north_bare_tree": {
+   "x": 314,
+   "y": 515,
+   "w": 173,
+   "h": 160
+  },
+  "na_north_heather": {
+   "x": 488,
+   "y": 515,
+   "w": 31,
+   "h": 22
+  },
+  "na_north_lingon": {
+   "x": 520,
+   "y": 515,
+   "w": 26,
+   "h": 16
+  },
+  "na_north_moss_stones": {
+   "x": 547,
+   "y": 515,
+   "w": 28,
+   "h": 16
+  },
+  "na_north_boulder": {
+   "x": 576,
+   "y": 515,
+   "w": 48,
+   "h": 38
+  },
+  "na_north_runestone": {
+   "x": 625,
+   "y": 515,
+   "w": 42,
+   "h": 58
+  },
+  "na_north_snowdrift": {
+   "x": 668,
+   "y": 515,
+   "w": 30,
+   "h": 22
+  },
+  "na_north_ice": {
+   "x": 699,
+   "y": 515,
+   "w": 62,
+   "h": 48
+  },
+  "na_steppe_feather_big": {
+   "x": 762,
+   "y": 515,
+   "w": 35,
+   "h": 29
+  },
+  "na_steppe_feather_small": {
+   "x": 798,
+   "y": 515,
+   "w": 21,
+   "h": 19
+  },
+  "na_steppe_wormwood": {
+   "x": 820,
+   "y": 515,
+   "w": 23,
+   "h": 22
+  },
+  "na_steppe_tumbleweed": {
+   "x": 844,
+   "y": 515,
+   "w": 25,
+   "h": 22
+  },
+  "na_steppe_elm": {
+   "x": 870,
+   "y": 515,
+   "w": 186,
+   "h": 176
+  },
+  "na_steppe_rosehip": {
+   "x": 1057,
+   "y": 515,
+   "w": 55,
+   "h": 45
+  },
+  "na_steppe_tulips": {
+   "x": 1113,
+   "y": 515,
+   "w": 15,
+   "h": 14
+  },
+  "na_steppe_thistle": {
+   "x": 1129,
+   "y": 515,
+   "w": 30,
+   "h": 29
+  },
+  "na_steppe_stone_baba": {
+   "x": 1160,
+   "y": 515,
+   "w": 29,
+   "h": 58
+  },
+  "na_steppe_kurgan_stone": {
+   "x": 1190,
+   "y": 515,
+   "w": 21,
+   "h": 38
+  },
+  "na_steppe_dead_tree": {
+   "x": 1212,
+   "y": 515,
+   "w": 117,
+   "h": 128
+  },
+  "na_steppe_ox_skull": {
+   "x": 1330,
+   "y": 515,
+   "w": 19,
+   "h": 16
+  },
+  "na_mountain_crag_big": {
+   "x": 1350,
+   "y": 515,
+   "w": 119,
+   "h": 115
+  },
+  "na_mountain_crag_small": {
+   "x": 1470,
+   "y": 515,
+   "w": 86,
+   "h": 64
+  },
+  "na_mountain_rock_pile": {
+   "x": 1557,
+   "y": 515,
+   "w": 32,
+   "h": 38
+  },
+  "na_mountain_spire": {
+   "x": 1590,
+   "y": 515,
+   "w": 246,
+   "h": 147
+  },
+  "na_mountain_crag_snow": {
+   "x": 1837,
+   "y": 515,
+   "w": 133,
+   "h": 115
+  },
+  "na_mountain_pine": {
+   "x": 1,
+   "y": 692,
+   "w": 95,
+   "h": 128
+  },
+  "na_mountain_juniper": {
+   "x": 97,
+   "y": 692,
+   "w": 132,
+   "h": 80
+  },
+  "na_mountain_edelweiss": {
+   "x": 230,
+   "y": 692,
+   "w": 18,
+   "h": 14
+  },
+  "na_mountain_scree": {
+   "x": 249,
+   "y": 692,
+   "w": 26,
+   "h": 19
+  },
+  "na_mountain_boulder": {
+   "x": 276,
+   "y": 692,
+   "w": 42,
+   "h": 38
+  },
+  "na_mountain_crystals": {
+   "x": 319,
+   "y": 692,
+   "w": 37,
+   "h": 38
+  },
+  "na_mountain_snag": {
+   "x": 357,
+   "y": 692,
+   "w": 32,
+   "h": 38
+  },
+  "na_mountain_crag_big_emb0": {
+   "x": 390,
+   "y": 692,
+   "w": 119,
+   "h": 128
+  },
+  "na_mountain_crag_big_emb1": {
+   "x": 510,
+   "y": 692,
+   "w": 117,
+   "h": 118
+  },
+  "na_mountain_crag_small_emb0": {
+   "x": 628,
+   "y": 692,
+   "w": 76,
+   "h": 68
+  },
+  "na_mountain_crag_small_emb1": {
+   "x": 705,
+   "y": 692,
+   "w": 76,
+   "h": 63
+  },
+  "na_mountain_rock_pile_emb0": {
+   "x": 782,
+   "y": 692,
+   "w": 26,
+   "h": 38
+  },
+  "na_mountain_rock_pile_emb1": {
+   "x": 809,
+   "y": 692,
+   "w": 30,
+   "h": 43
+  },
+  "na_mountain_boulder_emb0": {
+   "x": 840,
+   "y": 692,
+   "w": 42,
+   "h": 40
+  },
+  "na_mountain_boulder_emb1": {
+   "x": 883,
+   "y": 692,
+   "w": 42,
+   "h": 43
+  },
+  "kit_oak_trunk0": {
+   "x": 926,
+   "y": 692,
+   "w": 56,
+   "h": 89
+  },
+  "kit_oak_trunk1": {
+   "x": 983,
+   "y": 692,
+   "w": 80,
+   "h": 88
+  },
+  "kit_oak_trunk2": {
+   "x": 1064,
+   "y": 692,
+   "w": 67,
+   "h": 88
+  },
+  "kit_oak_trunk3": {
+   "x": 1132,
+   "y": 692,
+   "w": 94,
+   "h": 88
+  },
+  "kit_oak_bough0": {
+   "x": 1227,
+   "y": 692,
+   "w": 99,
+   "h": 51
+  },
+  "kit_oak_bough1": {
+   "x": 1327,
+   "y": 692,
+   "w": 102,
+   "h": 51
+  },
+  "kit_oak_bough2": {
+   "x": 1430,
+   "y": 692,
+   "w": 44,
+   "h": 65
+  },
+  "kit_oak_bough3": {
+   "x": 1475,
+   "y": 692,
+   "w": 79,
+   "h": 57
+  },
+  "kit_oak_clump0": {
+   "x": 1555,
+   "y": 692,
+   "w": 115,
+   "h": 100
+  },
+  "kit_oak_clump1": {
+   "x": 1671,
+   "y": 692,
+   "w": 88,
+   "h": 72
+  },
+  "kit_oak_clump2": {
+   "x": 1760,
+   "y": 692,
+   "w": 57,
+   "h": 47
+  },
+  "kit_oak_clump3": {
+   "x": 1818,
+   "y": 692,
+   "w": 93,
+   "h": 65
+  },
+  "gr_0": {
+   "x": 1912,
+   "y": 692,
+   "w": 16,
+   "h": 15
+  },
+  "gr_1": {
+   "x": 1929,
+   "y": 692,
+   "w": 16,
+   "h": 15
+  },
+  "gr_2": {
+   "x": 1946,
+   "y": 692,
+   "w": 16,
+   "h": 15
+  },
+  "gr_3": {
+   "x": 1963,
+   "y": 692,
+   "w": 16,
+   "h": 15
+  },
+  "gr_4": {
+   "x": 1980,
+   "y": 692,
+   "w": 16,
+   "h": 15
+  },
+  "gr_5": {
+   "x": 1997,
+   "y": 692,
+   "w": 16,
+   "h": 15
+  },
+  "gr_6": {
+   "x": 2014,
+   "y": 692,
+   "w": 16,
+   "h": 15
+  },
+  "gr_7": {
+   "x": 2031,
+   "y": 692,
+   "w": 16,
+   "h": 15
+  },
+  "gr_8": {
+   "x": 1,
+   "y": 821,
+   "w": 16,
+   "h": 15
+  },
+  "gr_9": {
+   "x": 18,
+   "y": 821,
+   "w": 16,
+   "h": 15
+  },
+  "gr_10": {
+   "x": 35,
+   "y": 821,
+   "w": 16,
+   "h": 15
+  },
+  "gr_11": {
+   "x": 52,
+   "y": 821,
+   "w": 16,
+   "h": 15
+  },
+  "gf_0": {
+   "x": 69,
+   "y": 821,
+   "w": 12,
+   "h": 13
+  },
+  "gf_1": {
+   "x": 82,
+   "y": 821,
+   "w": 12,
+   "h": 13
+  },
+  "gf_2": {
+   "x": 95,
+   "y": 821,
+   "w": 12,
+   "h": 13
+  },
+  "gf_3": {
+   "x": 108,
+   "y": 821,
+   "w": 12,
+   "h": 13
+  },
+  "gf_4": {
+   "x": 121,
+   "y": 821,
+   "w": 12,
+   "h": 13
+  },
+  "gf_5": {
+   "x": 134,
+   "y": 821,
+   "w": 12,
+   "h": 13
+  }
+ }
+}
