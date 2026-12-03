@@ -100,6 +100,45 @@ def twice_down(t):
     return out
 
 
+def curb_strip(hexc, seed):
+    """LR-185: the stone border's picture, 2 m long: the upper 10 rows its top (blocks with joints, a lit
+    outer lip), the lower 6 its face turned to the viewer (darker, a shadow under the lip, the foot in shade)"""
+    rng = np.random.default_rng(seed)
+    base = np.array([int(hexc[i:i + 2], 16) for i in (1, 3, 5)], float)
+    w, h = 64, 16
+    a = np.zeros((h, w, 3))
+    x = 0
+    while x < w:   # blocks of their own length and tone
+        bw = int(rng.integers(11, 22))
+        if w - x - bw < 8:
+            bw = w - x
+        tone = rng.uniform(0.9, 1.06)
+        warm = rng.uniform(-5, 5)
+        for yy in range(h):
+            for xx in range(x, x + bw):
+                k = tone * (1.0 if yy < 10 else 0.7)
+                if yy == 9:
+                    k = tone * 1.14            # the lip catches the light
+                elif yy == 10:
+                    k = tone * 0.56            # and shades the face under it
+                elif yy == 15:
+                    k = tone * 0.5
+                if xx == x + bw - 1 or (yy == 0 and xx % 2 == 0):
+                    k *= 0.66                  # the joint; the inner edge under the wall
+                elif xx == x:
+                    k *= 1.07
+                a[yy, xx] = (base + np.array([warm, warm * 0.5, -warm])) * k
+        for _ in range(int(bw * 0.9)):         # pits and grain
+            px, py = int(rng.integers(x, x + bw)), int(rng.integers(0, h))
+            a[py, px] *= rng.choice((0.86, 0.9, 1.08))
+        if rng.random() < 0.5:                 # a chipped corner on the lip
+            cx = x + int(rng.integers(1, max(2, bw - 2)))
+            a[9, cx:cx + 2] *= 0.72
+            a[10, cx:cx + 2] *= 1.25
+        x += bw
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGB").convert("RGBA")
+
+
 def mean_hex(t, k=1.0):
     a = np.array(t.convert("RGB")).reshape(-1, 3).mean(axis=0) * k
     return "#%02x%02x%02x" % tuple(int(max(0, min(255, v))) for v in a)
@@ -135,13 +174,15 @@ def main():
     data["px_per_m"] = PX
     data["_doc"] += (" LR-182: атлас собирает tools/content_gen/vibe_art/pack.py (32 px на метр): к прежним материалам добавлены наборы поясов сеттинга"
                      " (исходники нарисованы через codex, tools/content_gen/vibe_art/raw2). style_sets: стиль построек культуры (build_style) -> набор;"
-                     " sets: набор -> какой материал набора заменяет базовый (log, plank, daub, stone, brick), пол комнат (floor), цвет столбов веранды (column), цвет каменного бортика вокруг полов (curb);"
+                     " sets: набор -> какой материал набора заменяет базовый (log, plank, daub, stone, brick), пол комнат (floor), цвет столбов веранды (column), цвет каменного бортика вокруг полов (curb) и его картинка (curb_pic: 2 м в длину, верхние 10 строк — верх, нижние 6 — лицо);"
                      " у материала набора свои door и window (картинка, размер по ней)."
                      " LR-185: aged и aged_shade у материала — панели состаренной стены (солнечная и теневая сторона, втрое длиннее обычной), aged у покрытия —"
                      " состаренная кровля; их делает weather.py по маскам (рельеф картинки, швы, высота над землёй, потёки от свеса, шум): грязь и мох в швах и у земли,"
                      " потёки, сколы и трещины с освещением по нормалям. Стареют дома из decals.json share. covers.<покрытие>.finial — навершие на концах конька"
                      " двускатной крыши (knob, cross, none); details: cap_outline_px обводка конька и рёбер, edge_px линии по краям ската, fascia_m высота карнизной"
-                     " доски, verge_board во сколько ветровая доска светлее, slope_grade тон ската от свеса к коньку, finial_m высота навершия.")
+                     " доски, verge_board во сколько ветровая доска светлее, slope_grade тон ската от свеса к коньку, finial_m высота навершия, back_shade тон ската, уходящего от зрителя."
+                     " Карты нормалей: tools/content_gen/gen_normals_2d.py делает <атлас>_n.png из самих картинок (запускать после pack.py); normal_light — сила света"
+                     " по нормалям на стенах и кровле (окно при загрузке собирает по копии атласа на каждую сторону света; 0 выключает).")
     data["style_sets"] = STYLE_SETS
     data["sets"] = {}
     for s in SETS:
@@ -151,7 +192,8 @@ def main():
             data["covers"][f"{s}_{r}"] = {"ridge": mean_hex(t, 1.22), "valley": mean_hex(t, 0.5), "fascia": mean_hex(t, 0.62), "finial": FINIALS[s]}
         for o in ("door", "window", "floor"):
             items.append((f"{s}_{o}", load("out2", s, o + ".png")))
-        ent = {"floor": f"{s}_floor", "column": COLUMNS[s], "curb": CURBS[s]}
+        items.append((f"{s}_curb", curb_strip(CURBS[s], SETS.index(s) + 185)))
+        ent = {"floor": f"{s}_floor", "column": COLUMNS[s], "curb": CURBS[s], "curb_pic": f"{s}_curb"}
         for k in ("a", "b", "c"):
             mode, roof = WALLS[s][k]
             t = load("out2", s, f"wall_{k}.png")

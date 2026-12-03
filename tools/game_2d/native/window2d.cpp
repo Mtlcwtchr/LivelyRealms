@@ -312,6 +312,7 @@ struct Window::Impl : Ctx {
         SDL_FRect floor{0, 0, 0, 0};
         ui::Colour column = hexc("#74502e");   // LR-184: the posts of a porch
         ui::Colour curb = hexc("#8a8478");     // LR-185: the stone border round the floors
+        SDL_FRect curbPic{0, 0, 0, 0};         // its picture: 2 m long, the top's rows over the face's
     };
     std::map<std::string, BuildSet> buildSets;
     std::map<std::string, std::string> buildStyleSets;
@@ -323,6 +324,46 @@ struct Window::Impl : Ctx {
     std::map<std::string, std::map<std::string, FurnPic>> furnThings;   // object type -> set -> pictures
     double furnPpm = 32.0, furnFoot = 0.4;
     SDL_Texture* buildTex = nullptr;
+    // LR-185: the atlas lit by its normal map (build_mats_n.png), a copy for each side a face may turn to:
+    // south, east, north, west. The relief of a wall or of a covering catches the sun by its own side.
+    SDL_Texture* buildLit[4] = {nullptr, nullptr, nullptr, nullptr};
+    SDL_Texture* litTex(int side) const { return side >= 0 && side < 4 && buildLit[side] ? buildLit[side] : buildTex; }
+    void lightAtlas(SDL_Surface* base, SDL_Surface* nrm, double strength) {
+        if (!base || !nrm || base->w != nrm->w || base->h != nrm->h || strength <= 0) return;
+        const double ll = std::sqrt(v3.light[0] * v3.light[0] + v3.light[1] * v3.light[1] + v3.light[2] * v3.light[2]);
+        const double L[3] = {v3.light[0] / ll, v3.light[1] / ll, v3.light[2] / ll};
+        // a face's frame: the picture's x runs along the wall (the world's x or y), its y up, its normal out of the wall
+        static const double N[4][2] = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}}, Tn[4][2] = {{1, 0}, {0, 1}, {1, 0}, {0, 1}};
+        std::vector<std::uint32_t> out(std::size_t(base->w) * std::size_t(base->h));
+        for (int side = 0; side < 4; ++side) {
+            const double flat = N[side][0] * L[0] + N[side][1] * L[1];
+            for (int y = 0; y < base->h; ++y) {
+                const std::uint32_t* bp = reinterpret_cast<const std::uint32_t*>(static_cast<const std::uint8_t*>(base->pixels) + std::size_t(y) * std::size_t(base->pitch));
+                const std::uint32_t* np = reinterpret_cast<const std::uint32_t*>(static_cast<const std::uint8_t*>(nrm->pixels) + std::size_t(y) * std::size_t(nrm->pitch));
+                std::uint32_t* op = &out[std::size_t(y) * std::size_t(base->w)];
+                for (int x = 0; x < base->w; ++x) {
+                    const std::uint32_t c = bp[x], n = np[x];
+                    if ((c >> 24) == 0 || (n >> 24) == 0) {
+                        op[x] = c;
+                        continue;
+                    }
+                    const double nx = (double((n >> 16) & 0xff) - 127.5) / 127.5, ny = (double((n >> 8) & 0xff) - 127.5) / 127.5, nz = (double(n & 0xff) - 127.5) / 127.5;
+                    const double d = (nx * Tn[side][0] + nz * N[side][0]) * L[0] + (nx * Tn[side][1] + nz * N[side][1]) * L[1] + ny * L[2];
+                    // by steps, so the lit relief stays a few flat tones and not a gradient
+                    double k = 1.0 + strength * (d - flat * nz);
+                    k = std::clamp(std::round(k * 14.0) / 14.0, 0.6, 1.36);
+                    const auto ch = [&](int sh) { return std::uint32_t(std::clamp(double((c >> sh) & 0xff) * k, 0.0, 255.0)); };
+                    op[x] = (c & 0xff000000u) | (ch(16) << 16) | (ch(8) << 8) | ch(0);
+                }
+            }
+            SDL_Texture* t = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, base->w, base->h);
+            if (!t) continue;
+            SDL_UpdateTexture(t, nullptr, out.data(), base->w * 4);
+            SDL_SetTextureScaleMode(t, SDL_SCALEMODE_NEAREST);
+            SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
+            buildLit[side] = t;
+        }
+    }
     // LR-185: decals.json: what time leaves on the buildings (moss, dirt, drips, cracks, chips, ivy)
     struct DecalRule {
         std::vector<SDL_FRect> pics;
@@ -1855,6 +1896,19 @@ struct Window::Impl : Ctx {
             return;
         }
         buildTex = SDL_CreateTextureFromSurface(ren, sf);
+        for (SDL_Texture*& t : buildLit)
+            if (t) SDL_DestroyTexture(t), t = nullptr;
+        if (const double ns = j.value("details", Json::object()).value("normal_light", 0.0); buildTex && ns > 0) {
+            const std::string img = j.value("image", std::string("build_mats.png"));
+            const std::string nimg = j.value("normals", img.size() > 4 ? img.substr(0, img.size() - 4) + "_n.png" : std::string());
+            SDL_Surface* nraw = nimg.empty() ? nullptr : IMG_Load((dir / nimg).string().c_str());
+            SDL_Surface* b32 = SDL_ConvertSurface(sf, SDL_PIXELFORMAT_ARGB8888);
+            SDL_Surface* n32 = nraw ? SDL_ConvertSurface(nraw, SDL_PIXELFORMAT_ARGB8888) : nullptr;
+            lightAtlas(b32, n32, ns);
+            if (nraw) SDL_DestroySurface(nraw);
+            if (b32) SDL_DestroySurface(b32);
+            if (n32) SDL_DestroySurface(n32);
+        }
         SDL_DestroySurface(sf);
         if (!buildTex) return;
         SDL_SetTextureScaleMode(buildTex, SDL_SCALEMODE_NEAREST);
@@ -1945,6 +1999,10 @@ struct Window::Impl : Ctx {
                     if (!v.is_string()) continue;
                     if (base == "column") {
                         bs.column = hexc(v.get<std::string>().c_str());
+                        continue;
+                    }
+                    if (base == "curb_pic") {
+                        if (const auto f = buildSprites.find(v.get<std::string>()); f != buildSprites.end()) bs.curbPic = f->second;
                         continue;
                     }
                     if (base == "curb") {
@@ -3580,8 +3638,8 @@ struct Window::Impl : Ctx {
                 }
             // LR-185: a stone border round the floors' outer edge (a plinth under the walls, a step at a porch)
             const Json S = V3J.value("solids", Json::object());
-            const double out = S.value("curb_out_m", 0.26), in = S.value("curb_in_m", 0.06), ch = S.value("curb_h_m", 0.12);
-            if (out > 0) {
+            const double outFull = S.value("curb_out_m", 0.26), outSide = std::min(outFull, S.value("curb_side_m", 0.15)), in = S.value("curb_in_m", 0.06), ch = S.value("curb_h_m", 0.12);
+            if (outFull > 0) {
                 std::unordered_set<long long> cells;
                 auto key = [](int x, int y) { return (long long)x * 1000003LL + y; };
                 seen.clear();
@@ -3612,29 +3670,46 @@ struct Window::Impl : Ctx {
                                     if (isIn(x + sdx[d], y + sdy[d])) continue;
                                     // the side from a to b, the outside to the right of nothing in particular: n is the outward normal
                                     const double nx = sdx[d], ny = sdy[d], ax0 = d == 1 ? x + 1 : x, ay0 = d == 2 ? y + 1 : y;
+                                    // a side seen edge-on keeps a narrow ledge (hidden under its wall): a wide one reads as a pale strip up the wall
+                                    const bool edgeOn = std::abs(nx * tvx + ny * tvy) < 0.3;
+                                    const double out = edgeOn ? outSide : outFull, outP = edgeOn ? outFull : outSide;
                                     const bool hz = d == 0 || d == 2;
                                     // the corners: reach out where the border turns outward, stay where the next cell carries it on
                                     const int px = hz ? 1 : 0, py = hz ? 0 : 1;
                                     const bool prevOn = isIn(x - px, y - py) && !isIn(x - px + sdx[d], y - py + sdy[d]);
                                     const bool nextOn = isIn(x + px, y + py) && !isIn(x + px + sdx[d], y + py + sdy[d]);
-                                    const double e0 = prevOn ? 0 : isIn(x - px + sdx[d], y - py + sdy[d]) ? in : -out;
-                                    const double e1 = nextOn ? 1 : isIn(x + px + sdx[d], y + py + sdy[d]) ? 1 - in : 1 + out;
+                                    const double e0 = prevOn ? 0 : isIn(x - px + sdx[d], y - py + sdy[d]) ? in : -outP;
+                                    const double e1 = nextOn ? 1 : isIn(x + px + sdx[d], y + py + sdy[d]) ? 1 - in : 1 + outP;
                                     const double sx0 = ax0 + px * e0, sy0 = ay0 + py * e0, sx1 = ax0 + px * e1, sy1 = ay0 + py * e1;
                                     const double g0 = groundH(sx0, sy0), g1 = groundH(sx1, sy1);
+                                    // the picture's stretch for this piece: it runs on along the border by the world's metres
+                                    const SDL_FRect& cp = bs->second.curbPic;
+                                    const double along0 = hz ? sx0 : sy0, len = (hz ? sx1 - sx0 : sy1 - sy0);
+                                    const double ppmC = cp.w / 2.0;
+                                    double cu0 = (along0 - std::floor(along0 / 2.0) * 2.0) * ppmC, cu1 = cu0 + len * ppmC;
+                                    if (cu1 > cp.w) cu0 = std::max(0.0, cu0 - (cu1 - cp.w)), cu1 = cp.w;
+                                    const float topRows = cp.h * 10.0f / 16.0f;
                                     if (pass == 0) {
                                         if (nx * tvx + ny * tvy <= 0.02) continue;
                                         const double q[4][3] = {{sx0 + nx * out, sy0 + ny * out, g0 + ch}, {sx1 + nx * out, sy1 + ny * out, g1 + ch},
                                                                 {sx1 + nx * out, sy1 + ny * out, g1 - 0.05}, {sx0 + nx * out, sy0 + ny * out, g0 - 0.05}};
-                                        quad3(q, side, nullptr, 1.0f);
+                                        if (cp.w > 0) {
+                                            const Sprite sp{buildTex, SDL_FRect{cp.x + float(cu0), cp.y + topRows, float(cu1 - cu0), cp.h - topRows}};
+                                            quad3(q, ui::Colour(1, 1, 1, 1), &sp, 1.0f);
+                                        } else quad3(q, side, nullptr, 1.0f);
                                     } else {
                                         const double q[4][3] = {{sx0 - nx * in, sy0 - ny * in, g0 + ch}, {sx1 - nx * in, sy1 - ny * in, g1 + ch},
                                                                 {sx1 + nx * out, sy1 + ny * out, g1 + ch}, {sx0 + nx * out, sy0 + ny * out, g0 + ch}};
-                                        quad3(q, top, nullptr, 1.0f);
-                                        // the joints between the stones, by the metre
-                                        const double jw = 0.03;
-                                        const double jq[4][3] = {{sx0 - nx * in, sy0 - ny * in, g0 + ch}, {sx0 - nx * in + px * jw, sy0 - ny * in + py * jw, g0 + ch},
-                                                                 {sx0 + nx * out + px * jw, sy0 + ny * out + py * jw, g0 + ch}, {sx0 + nx * out, sy0 + ny * out, g0 + ch}};
-                                        if (prevOn && ((x * 3 + y * 5 + d) % 3 != 0)) quad3(jq, edge, nullptr, 1.0f);
+                                        if (cp.w > 0) {
+                                            const Sprite sp{buildTex, SDL_FRect{cp.x + float(cu0), cp.y, float(cu1 - cu0), topRows}};
+                                            quad3(q, ui::Colour(1, 1, 1, 1), &sp, 1.0f);
+                                        } else {
+                                            quad3(q, top, nullptr, 1.0f);
+                                            const double jw = 0.03;
+                                            const double jq[4][3] = {{sx0 - nx * in, sy0 - ny * in, g0 + ch}, {sx0 - nx * in + px * jw, sy0 - ny * in + py * jw, g0 + ch},
+                                                                     {sx0 + nx * out + px * jw, sy0 + ny * out + py * jw, g0 + ch}, {sx0 + nx * out, sy0 + ny * out, g0 + ch}};
+                                            if (prevOn && ((x * 3 + y * 5 + d) % 3 != 0)) quad3(jq, edge, nullptr, 1.0f);
+                                        }
                                     }
                                 }
                 }
@@ -4102,7 +4177,7 @@ struct Window::Impl : Ctx {
         for (const Face& f : faces) {
             // LR-185: an aged house's outer faces carry the panel time has worked on (the shaded sides the mossier one)
             const std::vector<SDL_FRect>& ag = f.side >= 2 && !bm.agedShade.empty() ? bm.agedShade : bm.aged;
-            const bool old = b.aged && b.built && !ag.empty() && (f.nx + f.ny > 0) != b.flip && ag[0].h == face.h;
+            const bool old = b.aged && b.built && !ag.empty() && (!f.along || (f.nx + f.ny > 0) != b.flip) && ag[0].h == face.h;   // a wall's end lies in its neighbour's outer face
             const SDL_FRect fc = old ? ag[(b.seed >> 3) % ag.size()] : face;
             if (f.nx * tvx + f.ny * tvy <= 0.02) continue;
             const float light = buildSideLight[f.side];
@@ -4114,7 +4189,7 @@ struct Window::Impl : Ctx {
                 if (c1 - c0 < 1e-6) return;
                 const double px0 = alongX ? c0 : f.ax, py0 = alongX ? f.ay : c0, px1 = alongX ? c1 : f.ax, py1 = alongX ? f.ay : c1;
                 const double q[4][3] = {{px0, py0, b.base + h1}, {px1, py1, b.base + h1}, {px1, py1, b.base + h0}, {px0, py0, b.base + h0}};
-                const Sprite sp{buildTex, src};
+                const Sprite sp{litTex(f.side), src};
                 quad3(q, ui::Colour(1, 1, 1, b.alpha), &sp, light);
             };
             const bool alongX = std::abs(f.ny) > 0.5;
@@ -4124,7 +4199,6 @@ struct Window::Impl : Ctx {
             const double cu = c0 + (old ? double((b.seed >> 5) % 6) : 0.0);   // every aged house starts elsewhere along the long panel
             double u0 = (cu - std::floor(cu / wrap) * wrap) * ppm, u1 = u0 + (c1 - c0) * ppm;
             if (u1 > fc.w) u0 = std::max(0.0, u0 - (u1 - fc.w)), u1 = fc.w;
-            if (!f.along) u0 = 0, u1 = std::min(double(fc.w), (c1 - c0) * ppm);   // an end: the panel's edge
             part(c0, c1, 0, hShow, SDL_FRect{fc.x + float(u0), fc.y + fc.h - float(hShow * ppm), float(u1 - u0), float(hShow * ppm)});
             if (f.along && H >= texH - 0.2) {   // LR-181: the eave's shadow under the roof, the wall's foot darkening the ground
                 const double es = buildDetails.value("eave_shade_m", 0.4), fs = buildDetails.value("foot_shade_m", 0.3);
@@ -4360,6 +4434,7 @@ struct Window::Impl : Ctx {
         const BuildCover cover = bcIt != buildCovers.end() ? bcIt->second : BuildCover{};
         const ui::Colour fascia = bcIt != buildCovers.end() ? cover.fascia : col(sprites.colour('C'));
         const float edgePx = float(buildDetails.value("edge_px", 0.0));
+        const double backShade = buildDetails.value("back_shade", 1.0);
         const double fasciaM = buildDetails.value("fascia_m", 0.2);
         const std::uint32_t bh = hash2(int(r.building & 0xffff), int((r.building >> 16) & 0xffff), 1811u);
         const float tint = 1.0f + float(buildDetails.value("tint", 0.0)) * (float(bh & 0xff) / 127.5f - 1.0f);   // LR-181: every house's roof a touch lighter or darker
@@ -4390,15 +4465,19 @@ struct Window::Impl : Ctx {
                 const bool main = std::abs(c00.h - c11.h) >= std::abs(c10.h - c01.h);
                 const int tri[2][3] = {{main ? 0 : 1, main ? 1 : 2, main ? 2 : 3}, {main ? 0 : 1, main ? 2 : 3, main ? 3 : 0}};
                 SDL_Vertex v[6];
+                int triSide[2] = {0, 0};
                 for (int t = 0; t < 2; ++t) {
                     const Corner &p0 = *cs[tri[t][0]], &p1 = *cs[tri[t][1]], &p2 = *cs[tri[t][2]];
                     const double ax = gi[tri[t][1]] - gi[tri[t][0]], ay = gj[tri[t][1]] - gj[tri[t][0]], az = (p1.h - p0.h) * 2 * v3.vk, bx = gi[tri[t][2]] - gi[tri[t][0]], by = gj[tri[t][2]] - gj[tri[t][0]], bz = (p2.h - p0.h) * 2 * v3.vk;
                     double nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
                     if (nz < 0) nx = -nx, ny = -ny, nz = -nz;
-                    const float l = float(std::clamp((0.5 + 0.55 * v3.shade(nx, ny, nz)) * tint, 0.0, 1.0));   // softer than the ground: a roof keeps its colour in the shade
+                    // LR-185: a slope that falls away from the viewer is seen from behind its ridge: darker, so the turn reads
+                    const double away = -(nx * tvx + ny * tvy) / std::max(1e-9, std::sqrt(nx * nx + ny * ny + nz * nz));
+                    const float l = float(std::clamp((0.5 + 0.55 * v3.shade(nx, ny, nz)) * tint * (away > 0.05 ? backShade : 1.0), 0.0, 1.0));   // softer than the ground: a roof keeps its colour in the shade
                     // the slope runs down along (nx, ny): the texture's rows lie across it
                     const bool alongY = std::abs(ny) >= std::abs(nx);
                     const int sgn = (alongY ? ny : nx) >= 0 ? 1 : -1;
+                    triSide[t] = alongY ? (sgn > 0 ? 0 : 2) : (sgn > 0 ? 1 : 3);
                     int amin = 1 << 30, smin = 1 << 30;
                     for (int q = 0; q < 4; ++q) amin = std::min(amin, alongY ? gi[q] : gj[q]), smin = std::min(smin, sgn * (alongY ? gj[q] : gi[q]));
                     const int aper = std::max(4, int(std::lround(tile.src.w / (buildPpm / 2))));   // half-metres in the covering's run along the eave
@@ -4434,7 +4513,10 @@ struct Window::Impl : Ctx {
                     for (int m = 0; m < 6; ++m) u[m] = v[m], u[m].position.y += 1.0f;
                     SDL_RenderGeometry(ren, tile.tex, u, 6, nullptr, 0);
                 }
-                SDL_RenderGeometry(ren, tile.tex, v, 6, nullptr, 0);
+                if (atlasTile && tile.tex == buildTex && buildLit[0]) {   // LR-185: each slope lit by the covering's own relief
+                    SDL_RenderGeometry(ren, litTex(triSide[0]), v, 3, nullptr, 0);
+                    SDL_RenderGeometry(ren, litTex(triSide[1]), v + 3, 3, nullptr, 0);
+                } else SDL_RenderGeometry(ren, tile.tex, v, 6, nullptr, 0);
             }
             if (roofAged) {   // LR-185: moss and dark tiles here and there, more of the moss low by the eave
                 const bool lowCell = (c00.h + c10.h + c11.h + c01.h) / 4 - hLow < 0.8;
