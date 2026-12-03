@@ -27,6 +27,8 @@ WALLS = {
     "norse": {"a": ("m", "roof_b"), "b": ("t", "roof_a"), "c": ("m", "roof_b"), "of": {"log": "c", "plank": "a", "daub": "b", "stone": "b", "brick": "b"}},
     "steppe": {"a": ("t", "roof_a"), "b": ("m", "roof_b"), "c": ("t", "roof_a"), "of": {"log": "a", "plank": "a", "daub": "c", "stone": "a", "brick": "a"}},
 }
+# LR-184: the posts of a porch by the belt (marble, painted sandstone, palm trunk, timber)
+COLUMNS = {"hellenic": "#e6dccb", "nilotic": "#d8b684", "mesopotamian": "#b07e4a", "forest": "#7a5230", "norse": "#6b4a2c", "steppe": "#8a6238"}
 # an object type -> the generic thing and the set's own (the index in <set>_furniture)
 G = "generic"
 FURN = {
@@ -61,18 +63,29 @@ def load(*p):
 
 
 def panel(t, mode):
-    """the 2 m x 2 m wall picture grown to the 2 m x 3 m panel"""
+    """the 2 m x 2 m wall picture grown to the 2 m x 3 m panel: a half more of its own rows above
+    (mode t: the plinth stays below), below (b) or in the middle (m). LR-184: the cut is where the
+    rows run on best (a course onto a course), not at a fixed half."""
     w, h = t.size
-    out = Image.new("RGBA", (w, h * 3 // 2))
-    if mode == "t":
-        out.paste(t.crop((0, 0, w, h // 2)), (0, 0))
-        out.paste(t, (0, h // 2))
-    elif mode == "b":
+    a = np.array(t.convert("RGB")).astype(float)
+    k, add = 6, h // 2
+
+    def cost(i, j):   # rows i.. after rows ..j: how alike they are to the picture's own run
+        return sum(np.abs(a[i + d] - a[j + d]).mean() for d in range(k) if i + d < h and j + d < h)
+
+    out = Image.new("RGBA", (w, h + add))
+    if mode == "t":   # rows [d-add, d) above, then the whole: row d-1 runs into row 0
+        d = min(range(add, h - k), key=lambda d: cost(d, 0) + abs(d - add) * 0.02)
+        out.paste(t.crop((0, d - add, w, d)), (0, 0))
+        out.paste(t, (0, add))
+    elif mode == "b":   # the whole, then rows [e, e+add): rows before e are like the last rows
+        e = min(range(k, h - add + 1), key=lambda e: cost(e - k, h - k))
         out.paste(t, (0, 0))
-        out.paste(t.crop((0, h // 2, w, h)), (0, h))
-    else:
-        out.paste(t.crop((0, 0, w, h * 3 // 4)), (0, 0))
-        out.paste(t.crop((0, h // 4, w, h)), (0, h * 3 // 4))
+        out.paste(t.crop((0, e, w, e + add)), (0, h))
+    else:   # rows [0, c), then rows [c-add, h): row c-1 runs into row c-add
+        c = min(range(add + k, h - k), key=lambda c: cost(c, c - add) + abs(c - h * 3 // 4) * 0.02)
+        out.paste(t.crop((0, 0, w, c)), (0, 0))
+        out.paste(t.crop((0, c - add, w, h)), (0, c))
     return out
 
 
@@ -118,7 +131,7 @@ def main():
     data["px_per_m"] = PX
     data["_doc"] += (" LR-182: атлас собирает tools/content_gen/vibe_art/pack.py (32 px на метр): к прежним материалам добавлены наборы поясов сеттинга"
                      " (исходники нарисованы через codex, tools/content_gen/vibe_art/raw2). style_sets: стиль построек культуры (build_style) -> набор;"
-                     " sets: набор -> какой материал набора заменяет базовый (log, plank, daub, stone, brick), пол комнат (floor);"
+                     " sets: набор -> какой материал набора заменяет базовый (log, plank, daub, stone, brick), пол комнат (floor), цвет столбов веранды (column);"
                      " у материала набора свои door и window (картинка, размер по ней).")
     data["style_sets"] = STYLE_SETS
     data["sets"] = {}
@@ -129,7 +142,7 @@ def main():
             data["covers"][f"{s}_{r}"] = {"ridge": mean_hex(t, 1.22), "valley": mean_hex(t, 0.5), "fascia": mean_hex(t, 0.62)}
         for o in ("door", "window", "floor"):
             items.append((f"{s}_{o}", load("out2", s, o + ".png")))
-        ent = {"floor": f"{s}_floor"}
+        ent = {"floor": f"{s}_floor", "column": COLUMNS[s]}
         for k in ("a", "b", "c"):
             mode, roof = WALLS[s][k]
             t = load("out2", s, f"wall_{k}.png")
