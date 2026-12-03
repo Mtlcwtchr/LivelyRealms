@@ -4122,6 +4122,22 @@ struct Window::Impl : Ctx {
     // LR-185: a shot's gallery of the trees from parts: every kit (or those named, comma separated) in a row, seeds along it
     void drawTreeGallery(const std::string& which, double sc) {
         fill(0, 0, float(W), float(H), hexc("#5d7a3a"));
+        if (which.rfind("art:", 0) == 0) {   // the drawn things whose names start so, in rows at the game's scale
+            std::vector<std::string> ns;
+            for (const auto& [n, r] : artSprites)
+                if (n.rfind(which.substr(4), 0) == 0) ns.push_back(n);
+            std::sort(ns.begin(), ns.end());
+            float x = 40, y = 200, rowH = 0;
+            const float k = float(T / artPpm) * float(sc);
+            for (const auto& n : ns) {
+                const SDL_FRect& r = artSprites.at(n);
+                if (x + r.w * k > float(W) - 120) x = 40, y += rowH + 12, rowH = 0;
+                const SDL_FRect d{x, y, r.w * k, r.h * k};
+                SDL_RenderTexture(ren, artTex, &r, &d);
+                x += r.w * k + 14, rowH = std::max(rowH, r.h * k);
+            }
+            return;
+        }
         std::vector<std::string> names;
         for (const auto& [n, k] : treeKits)
             if (which == "1" || which == "all" || ("," + which + ",").find("," + n + ",") != std::string::npos) names.push_back(n);

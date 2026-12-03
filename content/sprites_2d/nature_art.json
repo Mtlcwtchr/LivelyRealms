@@ -589,17 +589,125 @@
     7
    ],
    "core": [
-    "na_mountain_rock_pile",
-    "na_mountain_boulder"
+    "rk_foot_0",
+    "rk_foot_1",
+    "rk_foot_2",
+    "rk_foot_3"
    ],
    "rim": [
+    "na_mountain_rock_pile",
+    "na_mountain_boulder",
     "na_mountain_scree",
     "na_mountain_boulder",
     "up_rock1",
     "up_rock2",
     "up_pebbles1"
    ],
-   "shadow": true
+   "shadow": true,
+   "sets": {
+    "hellenic": {
+     "core": [
+      "rk_foot_hellenic_0",
+      "rk_foot_hellenic_1",
+      "rk_foot_0",
+      "rk_foot_1"
+     ],
+     "rim": [
+      "na_mountain_rock_pile",
+      "na_mountain_boulder",
+      "na_mountain_scree",
+      "na_mountain_boulder",
+      "up_rock1",
+      "up_rock2",
+      "up_pebbles1"
+     ]
+    },
+    "nilotic": {
+     "core": [
+      "rk_foot_nilotic_0",
+      "rk_foot_nilotic_1",
+      "rk_foot_0",
+      "rk_foot_1"
+     ],
+     "rim": [
+      "na_mountain_rock_pile",
+      "na_mountain_boulder",
+      "na_mountain_scree",
+      "na_mountain_boulder",
+      "up_rock1",
+      "up_rock2",
+      "up_pebbles1"
+     ]
+    },
+    "mesopotamian": {
+     "core": [
+      "rk_foot_mesopotamian_0",
+      "rk_foot_mesopotamian_1",
+      "rk_foot_0",
+      "rk_foot_1"
+     ],
+     "rim": [
+      "na_mountain_rock_pile",
+      "na_mountain_boulder",
+      "na_mountain_scree",
+      "na_mountain_boulder",
+      "up_rock1",
+      "up_rock2",
+      "up_pebbles1"
+     ]
+    },
+    "forest": {
+     "core": [
+      "rk_foot_forest_0",
+      "rk_foot_forest_1",
+      "rk_foot_0",
+      "rk_foot_1"
+     ],
+     "rim": [
+      "na_mountain_rock_pile",
+      "na_mountain_boulder",
+      "na_mountain_scree",
+      "na_mountain_boulder",
+      "up_rock1",
+      "up_rock2",
+      "up_pebbles1"
+     ]
+    },
+    "norse": {
+     "core": [
+      "rk_foot_norse_0",
+      "rk_foot_norse_1",
+      "rk_foot_0",
+      "rk_foot_1"
+     ],
+     "rim": [
+      "na_mountain_rock_pile",
+      "na_mountain_boulder",
+      "na_mountain_scree",
+      "na_mountain_boulder",
+      "up_rock1",
+      "up_rock2",
+      "up_pebbles1"
+     ]
+    },
+    "steppe": {
+     "core": [
+      "rk_foot_steppe_0",
+      "rk_foot_steppe_1",
+      "rk_foot_0",
+      "rk_foot_1"
+     ],
+     "rim": [
+      "na_mountain_rock_pile",
+      "na_mountain_boulder",
+      "na_mountain_scree",
+      "na_mountain_boulder",
+      "up_rock1",
+      "up_rock2",
+      "up_pebbles1"
+     ]
+    }
+   }
   },
   {
    "name": "slope_scree",
@@ -617,12 +725,18 @@
    ],
    "face_south": true,
    "core": [
-    "na_mountain_boulder_emb0",
-    "na_mountain_boulder_emb1",
-    "na_mountain_rock_pile_emb0",
-    "na_mountain_rock_pile_emb1"
+    "rk_slope_0_emb0",
+    "rk_slope_0_emb1",
+    "rk_slope_1_emb0",
+    "rk_slope_1_emb1",
+    "rk_slope_2_emb0",
+    "rk_slope_2_emb1",
+    "rk_slope_3_emb0",
+    "rk_slope_3_emb1"
    ],
    "rim": [
+    "na_mountain_boulder_emb0",
+    "na_mountain_boulder_emb1",
     "na_mountain_scree",
     "up_rock1",
     "up_rock2",
@@ -645,12 +759,18 @@
     3
    ],
    "core": [
-    "na_mountain_crag_small_emb0",
-    "na_mountain_crag_small_emb1",
-    "na_mountain_crag_big_emb0",
-    "na_mountain_crag_big_emb1"
+    "rk_cliff_0_emb0",
+    "rk_cliff_0_emb1",
+    "rk_cliff_1_emb0",
+    "rk_cliff_1_emb1",
+    "rk_cliff_2_emb0",
+    "rk_cliff_2_emb1",
+    "rk_cliff_3_emb0",
+    "rk_cliff_3_emb1"
    ],
    "rim": [
+    "na_mountain_crag_small_emb0",
+    "na_mountain_crag_small_emb1",
     "na_mountain_boulder_emb0",
     "na_mountain_boulder_emb1",
     "na_mountain_scree"
@@ -673,12 +793,18 @@
     4
    ],
    "core": [
-    "na_mountain_boulder_emb0",
-    "na_mountain_boulder_emb1",
-    "na_mountain_rock_pile_emb0",
-    "na_mountain_rock_pile_emb1"
+    "rk_slope_0_emb0",
+    "rk_slope_0_emb1",
+    "rk_slope_1_emb0",
+    "rk_slope_1_emb1",
+    "rk_slope_2_emb0",
+    "rk_slope_2_emb1",
+    "rk_slope_3_emb0",
+    "rk_slope_3_emb1"
    ],
    "rim": [
+    "na_mountain_boulder_emb0",
+    "na_mountain_boulder_emb1",
     "up_rock1",
     "up_pebbles1"
    ]
@@ -744,6 +870,10 @@
     4
    ],
    "core": [
+    "rk_snow_0",
+    "rk_snow_1",
+    "rk_snow_2",
+    "rk_snow_3",
     "na_mountain_crag_snow"
    ],
    "rim": [
@@ -790,9 +920,13 @@
     4
    ],
    "core": [
-    "na_forest_boulder"
+    "rk_flat_0",
+    "rk_flat_1",
+    "rk_flat_2",
+    "rk_flat_3"
    ],
    "rim": [
+    "na_forest_boulder",
     "up_rock1",
     "up_pebbles1",
     "up_pebbles2"
@@ -800,9 +934,13 @@
    "sets": {
     "hellenic": {
      "core": [
-      "na_mediterranean_boulder"
+      "rk_flat_hellenic_0",
+      "rk_flat_hellenic_1",
+      "rk_flat_hellenic_2",
+      "rk_flat_hellenic_3"
      ],
      "rim": [
+      "na_mediterranean_boulder",
       "up_rock1",
       "up_pebbles1",
       "na_mediterranean_thyme"
@@ -810,30 +948,42 @@
     },
     "nilotic": {
      "core": [
-      "na_nile_boulder",
-      "na_nile_mound"
+      "rk_flat_nilotic_0",
+      "rk_flat_nilotic_1",
+      "rk_flat_nilotic_2",
+      "rk_flat_nilotic_3"
      ],
      "rim": [
+      "na_nile_boulder",
+      "na_nile_mound",
       "up_pebbles1",
       "up_pebbles2"
      ]
     },
     "mesopotamian": {
      "core": [
-      "na_nile_boulder",
-      "na_nile_mound"
+      "rk_flat_mesopotamian_0",
+      "rk_flat_mesopotamian_1",
+      "rk_flat_mesopotamian_2",
+      "rk_flat_mesopotamian_3"
      ],
      "rim": [
+      "na_nile_boulder",
+      "na_nile_mound",
       "up_pebbles1",
       "up_pebbles2"
      ]
     },
     "norse": {
      "core": [
-      "na_north_boulder",
-      "na_north_moss_stones"
+      "rk_flat_norse_0",
+      "rk_flat_norse_1",
+      "rk_flat_norse_2",
+      "rk_flat_norse_3"
      ],
      "rim": [
+      "na_north_boulder",
+      "na_north_moss_stones",
       "na_north_moss_stones",
       "na_north_lingon",
       "up_rock1"
@@ -841,9 +991,13 @@
     },
     "steppe": {
      "core": [
-      "na_steppe_kurgan_stone"
+      "rk_flat_steppe_0",
+      "rk_flat_steppe_1",
+      "rk_flat_steppe_2",
+      "rk_flat_steppe_3"
      ],
      "rim": [
+      "na_steppe_kurgan_stone",
       "up_rock1",
       "up_pebbles1",
       "na_steppe_feather_small"
@@ -1870,765 +2024,1197 @@
    "w": 32,
    "h": 38
   },
-  "na_mountain_crag_big_emb0": {
+  "rk_flat_0": {
    "x": 390,
    "y": 692,
+   "w": 38,
+   "h": 21
+  },
+  "rk_flat_1": {
+   "x": 429,
+   "y": 692,
+   "w": 31,
+   "h": 22
+  },
+  "rk_flat_2": {
+   "x": 461,
+   "y": 692,
+   "w": 45,
+   "h": 32
+  },
+  "rk_flat_3": {
+   "x": 507,
+   "y": 692,
+   "w": 48,
+   "h": 36
+  },
+  "rk_foot_0": {
+   "x": 556,
+   "y": 692,
+   "w": 28,
+   "h": 28
+  },
+  "rk_foot_1": {
+   "x": 585,
+   "y": 692,
+   "w": 28,
+   "h": 23
+  },
+  "rk_foot_2": {
+   "x": 614,
+   "y": 692,
+   "w": 22,
+   "h": 17
+  },
+  "rk_foot_3": {
+   "x": 637,
+   "y": 692,
+   "w": 39,
+   "h": 39
+  },
+  "rk_slope_0": {
+   "x": 677,
+   "y": 692,
+   "w": 30,
+   "h": 15
+  },
+  "rk_slope_1": {
+   "x": 708,
+   "y": 692,
+   "w": 30,
+   "h": 16
+  },
+  "rk_slope_2": {
+   "x": 739,
+   "y": 692,
+   "w": 44,
+   "h": 20
+  },
+  "rk_slope_3": {
+   "x": 784,
+   "y": 692,
+   "w": 40,
+   "h": 22
+  },
+  "rk_cliff_0": {
+   "x": 825,
+   "y": 692,
+   "w": 34,
+   "h": 68
+  },
+  "rk_cliff_1": {
+   "x": 860,
+   "y": 692,
+   "w": 26,
+   "h": 44
+  },
+  "rk_cliff_2": {
+   "x": 887,
+   "y": 692,
+   "w": 33,
+   "h": 53
+  },
+  "rk_cliff_3": {
+   "x": 921,
+   "y": 692,
+   "w": 31,
+   "h": 62
+  },
+  "rk_snow_0": {
+   "x": 953,
+   "y": 692,
+   "w": 42,
+   "h": 30
+  },
+  "rk_snow_1": {
+   "x": 996,
+   "y": 692,
+   "w": 35,
+   "h": 24
+  },
+  "rk_snow_2": {
+   "x": 1032,
+   "y": 692,
+   "w": 35,
+   "h": 23
+  },
+  "rk_snow_3": {
+   "x": 1068,
+   "y": 692,
+   "w": 32,
+   "h": 21
+  },
+  "rk_flat_hellenic_0": {
+   "x": 1101,
+   "y": 692,
+   "w": 34,
+   "h": 26
+  },
+  "rk_flat_hellenic_1": {
+   "x": 1136,
+   "y": 692,
+   "w": 35,
+   "h": 21
+  },
+  "rk_flat_hellenic_2": {
+   "x": 1172,
+   "y": 692,
+   "w": 32,
+   "h": 19
+  },
+  "rk_flat_hellenic_3": {
+   "x": 1205,
+   "y": 692,
+   "w": 38,
+   "h": 28
+  },
+  "rk_foot_hellenic_0": {
+   "x": 1244,
+   "y": 692,
+   "w": 30,
+   "h": 23
+  },
+  "rk_foot_hellenic_1": {
+   "x": 1275,
+   "y": 692,
+   "w": 34,
+   "h": 28
+  },
+  "rk_flat_nilotic_0": {
+   "x": 1310,
+   "y": 692,
+   "w": 30,
+   "h": 17
+  },
+  "rk_flat_nilotic_1": {
+   "x": 1341,
+   "y": 692,
+   "w": 28,
+   "h": 17
+  },
+  "rk_flat_nilotic_2": {
+   "x": 1370,
+   "y": 692,
+   "w": 47,
+   "h": 35
+  },
+  "rk_flat_nilotic_3": {
+   "x": 1418,
+   "y": 692,
+   "w": 41,
+   "h": 26
+  },
+  "rk_foot_nilotic_0": {
+   "x": 1460,
+   "y": 692,
+   "w": 38,
+   "h": 31
+  },
+  "rk_foot_nilotic_1": {
+   "x": 1499,
+   "y": 692,
+   "w": 35,
+   "h": 31
+  },
+  "rk_flat_mesopotamian_0": {
+   "x": 1535,
+   "y": 692,
+   "w": 32,
+   "h": 19
+  },
+  "rk_flat_mesopotamian_1": {
+   "x": 1568,
+   "y": 692,
+   "w": 41,
+   "h": 30
+  },
+  "rk_flat_mesopotamian_2": {
+   "x": 1610,
+   "y": 692,
+   "w": 49,
+   "h": 35
+  },
+  "rk_flat_mesopotamian_3": {
+   "x": 1660,
+   "y": 692,
+   "w": 32,
+   "h": 21
+  },
+  "rk_foot_mesopotamian_0": {
+   "x": 1693,
+   "y": 692,
+   "w": 35,
+   "h": 38
+  },
+  "rk_foot_mesopotamian_1": {
+   "x": 1729,
+   "y": 692,
+   "w": 28,
+   "h": 24
+  },
+  "rk_flat_forest_0": {
+   "x": 1758,
+   "y": 692,
+   "w": 48,
+   "h": 34
+  },
+  "rk_flat_forest_1": {
+   "x": 1807,
+   "y": 692,
+   "w": 42,
+   "h": 30
+  },
+  "rk_flat_forest_2": {
+   "x": 1850,
+   "y": 692,
+   "w": 40,
+   "h": 24
+  },
+  "rk_flat_forest_3": {
+   "x": 1891,
+   "y": 692,
+   "w": 38,
+   "h": 28
+  },
+  "rk_foot_forest_0": {
+   "x": 1930,
+   "y": 692,
+   "w": 23,
+   "h": 21
+  },
+  "rk_foot_forest_1": {
+   "x": 1954,
+   "y": 692,
+   "w": 42,
+   "h": 38
+  },
+  "rk_flat_norse_0": {
+   "x": 1997,
+   "y": 692,
+   "w": 36,
+   "h": 25
+  },
+  "rk_flat_norse_1": {
+   "x": 1,
+   "y": 821,
+   "w": 48,
+   "h": 29
+  },
+  "rk_flat_norse_2": {
+   "x": 50,
+   "y": 821,
+   "w": 36,
+   "h": 22
+  },
+  "rk_flat_norse_3": {
+   "x": 87,
+   "y": 821,
+   "w": 44,
+   "h": 27
+  },
+  "rk_foot_norse_0": {
+   "x": 132,
+   "y": 821,
+   "w": 19,
+   "h": 21
+  },
+  "rk_foot_norse_1": {
+   "x": 152,
+   "y": 821,
+   "w": 24,
+   "h": 19
+  },
+  "rk_flat_steppe_0": {
+   "x": 177,
+   "y": 821,
+   "w": 33,
+   "h": 21
+  },
+  "rk_flat_steppe_1": {
+   "x": 211,
+   "y": 821,
+   "w": 35,
+   "h": 24
+  },
+  "rk_flat_steppe_2": {
+   "x": 247,
+   "y": 821,
+   "w": 31,
+   "h": 21
+  },
+  "rk_flat_steppe_3": {
+   "x": 279,
+   "y": 821,
+   "w": 35,
+   "h": 20
+  },
+  "rk_foot_steppe_0": {
+   "x": 315,
+   "y": 821,
+   "w": 35,
+   "h": 26
+  },
+  "rk_foot_steppe_1": {
+   "x": 351,
+   "y": 821,
+   "w": 19,
+   "h": 15
+  },
+  "na_mountain_crag_big_emb0": {
+   "x": 371,
+   "y": 821,
    "w": 119,
    "h": 128
   },
   "na_mountain_crag_big_emb1": {
-   "x": 510,
-   "y": 692,
+   "x": 491,
+   "y": 821,
    "w": 117,
    "h": 118
   },
   "na_mountain_crag_small_emb0": {
-   "x": 628,
-   "y": 692,
+   "x": 609,
+   "y": 821,
    "w": 76,
    "h": 68
   },
   "na_mountain_crag_small_emb1": {
-   "x": 705,
-   "y": 692,
+   "x": 686,
+   "y": 821,
    "w": 76,
    "h": 63
   },
   "na_mountain_rock_pile_emb0": {
-   "x": 782,
-   "y": 692,
+   "x": 763,
+   "y": 821,
    "w": 26,
    "h": 38
   },
   "na_mountain_rock_pile_emb1": {
-   "x": 809,
-   "y": 692,
+   "x": 790,
+   "y": 821,
    "w": 30,
    "h": 43
   },
   "na_mountain_boulder_emb0": {
-   "x": 840,
-   "y": 692,
+   "x": 821,
+   "y": 821,
    "w": 42,
    "h": 40
   },
   "na_mountain_boulder_emb1": {
-   "x": 883,
-   "y": 692,
+   "x": 864,
+   "y": 821,
    "w": 42,
    "h": 43
   },
+  "rk_slope_0_emb0": {
+   "x": 907,
+   "y": 821,
+   "w": 30,
+   "h": 16
+  },
+  "rk_slope_0_emb1": {
+   "x": 938,
+   "y": 821,
+   "w": 29,
+   "h": 13
+  },
+  "rk_slope_1_emb0": {
+   "x": 968,
+   "y": 821,
+   "w": 30,
+   "h": 16
+  },
+  "rk_slope_1_emb1": {
+   "x": 999,
+   "y": 821,
+   "w": 30,
+   "h": 16
+  },
+  "rk_slope_2_emb0": {
+   "x": 1030,
+   "y": 821,
+   "w": 44,
+   "h": 21
+  },
+  "rk_slope_2_emb1": {
+   "x": 1075,
+   "y": 821,
+   "w": 44,
+   "h": 21
+  },
+  "rk_slope_3_emb0": {
+   "x": 1120,
+   "y": 821,
+   "w": 40,
+   "h": 20
+  },
+  "rk_slope_3_emb1": {
+   "x": 1161,
+   "y": 821,
+   "w": 40,
+   "h": 22
+  },
+  "rk_cliff_0_emb0": {
+   "x": 1202,
+   "y": 821,
+   "w": 34,
+   "h": 65
+  },
+  "rk_cliff_0_emb1": {
+   "x": 1237,
+   "y": 821,
+   "w": 34,
+   "h": 69
+  },
+  "rk_cliff_1_emb0": {
+   "x": 1272,
+   "y": 821,
+   "w": 26,
+   "h": 45
+  },
+  "rk_cliff_1_emb1": {
+   "x": 1299,
+   "y": 821,
+   "w": 26,
+   "h": 48
+  },
+  "rk_cliff_2_emb0": {
+   "x": 1326,
+   "y": 821,
+   "w": 32,
+   "h": 58
+  },
+  "rk_cliff_2_emb1": {
+   "x": 1359,
+   "y": 821,
+   "w": 32,
+   "h": 50
+  },
+  "rk_cliff_3_emb0": {
+   "x": 1392,
+   "y": 821,
+   "w": 31,
+   "h": 63
+  },
+  "rk_cliff_3_emb1": {
+   "x": 1424,
+   "y": 821,
+   "w": 31,
+   "h": 65
+  },
   "kit_oak_trunk0": {
-   "x": 926,
-   "y": 692,
+   "x": 1456,
+   "y": 821,
    "w": 56,
    "h": 89
   },
   "kit_oak_trunk1": {
-   "x": 983,
-   "y": 692,
+   "x": 1513,
+   "y": 821,
    "w": 80,
    "h": 88
   },
   "kit_oak_trunk2": {
-   "x": 1064,
-   "y": 692,
+   "x": 1594,
+   "y": 821,
    "w": 67,
    "h": 88
   },
   "kit_oak_trunk3": {
-   "x": 1132,
-   "y": 692,
+   "x": 1662,
+   "y": 821,
    "w": 94,
    "h": 88
   },
   "kit_oak_bough0": {
-   "x": 1227,
-   "y": 692,
+   "x": 1757,
+   "y": 821,
    "w": 99,
    "h": 51
   },
   "kit_oak_bough1": {
-   "x": 1327,
-   "y": 692,
+   "x": 1857,
+   "y": 821,
    "w": 102,
    "h": 51
   },
   "kit_oak_bough2": {
-   "x": 1430,
-   "y": 692,
+   "x": 1960,
+   "y": 821,
    "w": 44,
    "h": 65
   },
   "kit_oak_bough3": {
-   "x": 1475,
-   "y": 692,
+   "x": 1,
+   "y": 950,
    "w": 79,
    "h": 57
   },
   "kit_oak_clump0": {
-   "x": 1555,
-   "y": 692,
+   "x": 81,
+   "y": 950,
    "w": 115,
    "h": 100
   },
   "kit_oak_clump1": {
-   "x": 1671,
-   "y": 692,
+   "x": 197,
+   "y": 950,
    "w": 88,
    "h": 72
   },
   "kit_oak_clump2": {
-   "x": 1760,
-   "y": 692,
+   "x": 286,
+   "y": 950,
    "w": 57,
    "h": 47
   },
   "kit_oak_clump3": {
-   "x": 1818,
-   "y": 692,
+   "x": 344,
+   "y": 950,
    "w": 93,
    "h": 65
   },
   "kit_birch_trunk0": {
-   "x": 1912,
-   "y": 692,
+   "x": 438,
+   "y": 950,
    "w": 17,
    "h": 151
   },
   "kit_birch_trunk1": {
-   "x": 1930,
-   "y": 692,
+   "x": 456,
+   "y": 950,
    "w": 17,
    "h": 161
   },
   "kit_birch_trunk2": {
-   "x": 1948,
-   "y": 692,
+   "x": 474,
+   "y": 950,
    "w": 17,
    "h": 171
   },
   "kit_birch_clump0": {
-   "x": 1966,
-   "y": 692,
+   "x": 492,
+   "y": 950,
    "w": 81,
    "h": 91
   },
   "kit_birch_clump1": {
-   "x": 1,
-   "y": 864,
+   "x": 574,
+   "y": 950,
    "w": 41,
    "h": 38
   },
   "kit_birch_clump2": {
-   "x": 43,
-   "y": 864,
+   "x": 616,
+   "y": 950,
    "w": 48,
    "h": 40
   },
   "kit_birch_clump3": {
-   "x": 92,
-   "y": 864,
+   "x": 665,
+   "y": 950,
    "w": 56,
    "h": 48
   },
   "kit_birch_bough0": {
-   "x": 149,
-   "y": 864,
+   "x": 722,
+   "y": 950,
    "w": 40,
    "h": 10
   },
   "kit_birch_bough1": {
-   "x": 190,
-   "y": 864,
+   "x": 763,
+   "y": 950,
    "w": 33,
    "h": 10
   },
   "kit_birch_bough2": {
-   "x": 224,
-   "y": 864,
+   "x": 797,
+   "y": 950,
    "w": 32,
    "h": 10
   },
   "kit_olive_trunk0": {
-   "x": 257,
-   "y": 864,
+   "x": 830,
+   "y": 950,
    "w": 61,
    "h": 63
   },
   "kit_olive_trunk1": {
-   "x": 319,
-   "y": 864,
+   "x": 892,
+   "y": 950,
    "w": 61,
    "h": 71
   },
   "kit_olive_trunk2": {
-   "x": 381,
-   "y": 864,
+   "x": 954,
+   "y": 950,
    "w": 61,
    "h": 79
   },
   "kit_olive_clump0": {
-   "x": 443,
-   "y": 864,
+   "x": 1016,
+   "y": 950,
    "w": 98,
    "h": 55
   },
   "kit_olive_clump1": {
-   "x": 542,
-   "y": 864,
+   "x": 1115,
+   "y": 950,
    "w": 42,
    "h": 33
   },
   "kit_olive_clump2": {
-   "x": 585,
-   "y": 864,
+   "x": 1158,
+   "y": 950,
    "w": 54,
    "h": 38
   },
   "kit_olive_clump3": {
-   "x": 640,
-   "y": 864,
+   "x": 1213,
+   "y": 950,
    "w": 58,
    "h": 44
   },
   "kit_olive_bough0": {
-   "x": 699,
-   "y": 864,
+   "x": 1272,
+   "y": 950,
    "w": 48,
    "h": 30
   },
   "kit_olive_bough1": {
-   "x": 748,
-   "y": 864,
+   "x": 1321,
+   "y": 950,
    "w": 48,
    "h": 30
   },
   "kit_olive_bough2": {
-   "x": 797,
-   "y": 864,
+   "x": 1370,
+   "y": 950,
    "w": 48,
    "h": 30
   },
   "kit_linden_trunk0": {
-   "x": 846,
-   "y": 864,
+   "x": 1419,
+   "y": 950,
    "w": 47,
    "h": 79
   },
   "kit_linden_trunk1": {
-   "x": 894,
-   "y": 864,
+   "x": 1467,
+   "y": 950,
    "w": 47,
    "h": 87
   },
   "kit_linden_trunk2": {
-   "x": 942,
-   "y": 864,
+   "x": 1515,
+   "y": 950,
    "w": 47,
    "h": 95
   },
   "kit_linden_clump0": {
-   "x": 990,
-   "y": 864,
+   "x": 1563,
+   "y": 950,
    "w": 120,
    "h": 107
   },
   "kit_linden_clump1": {
-   "x": 1111,
-   "y": 864,
+   "x": 1684,
+   "y": 950,
    "w": 58,
    "h": 43
   },
   "kit_linden_clump2": {
-   "x": 1170,
-   "y": 864,
+   "x": 1743,
+   "y": 950,
    "w": 61,
    "h": 58
   },
   "kit_linden_clump3": {
-   "x": 1232,
-   "y": 864,
+   "x": 1805,
+   "y": 950,
    "w": 70,
    "h": 62
   },
   "kit_linden_bough0": {
-   "x": 1303,
-   "y": 864,
+   "x": 1876,
+   "y": 950,
    "w": 62,
    "h": 38
   },
   "kit_linden_bough1": {
-   "x": 1366,
-   "y": 864,
+   "x": 1939,
+   "y": 950,
    "w": 62,
    "h": 38
   },
   "kit_linden_bough2": {
-   "x": 1429,
-   "y": 864,
+   "x": 1,
+   "y": 1122,
    "w": 65,
    "h": 38
   },
   "kit_fruit_trunk0": {
-   "x": 1495,
-   "y": 864,
+   "x": 67,
+   "y": 1122,
    "w": 37,
    "h": 53
   },
   "kit_fruit_trunk1": {
-   "x": 1533,
-   "y": 864,
+   "x": 105,
+   "y": 1122,
    "w": 37,
    "h": 59
   },
   "kit_fruit_trunk2": {
-   "x": 1571,
-   "y": 864,
+   "x": 143,
+   "y": 1122,
    "w": 37,
    "h": 65
   },
   "kit_fruit_clump0": {
-   "x": 1609,
-   "y": 864,
+   "x": 181,
+   "y": 1122,
    "w": 87,
    "h": 74
   },
   "kit_fruit_clump1": {
-   "x": 1697,
-   "y": 864,
+   "x": 269,
+   "y": 1122,
    "w": 35,
    "h": 35
   },
   "kit_fruit_clump2": {
-   "x": 1733,
-   "y": 864,
+   "x": 305,
+   "y": 1122,
    "w": 44,
    "h": 42
   },
   "kit_fruit_clump3": {
-   "x": 1778,
-   "y": 864,
+   "x": 350,
+   "y": 1122,
    "w": 50,
    "h": 45
   },
   "kit_fruit_bough0": {
-   "x": 1829,
-   "y": 864,
+   "x": 401,
+   "y": 1122,
    "w": 62,
    "h": 38
   },
   "kit_fruit_bough1": {
-   "x": 1892,
-   "y": 864,
+   "x": 464,
+   "y": 1122,
    "w": 62,
    "h": 38
   },
   "kit_fruit_bough2": {
-   "x": 1955,
-   "y": 864,
+   "x": 527,
+   "y": 1122,
    "w": 62,
    "h": 38
   },
   "kit_spruce_trunk0": {
-   "x": 2018,
-   "y": 864,
+   "x": 590,
+   "y": 1122,
    "w": 19,
    "h": 231
   },
   "kit_spruce_trunk1": {
-   "x": 1,
-   "y": 1096,
+   "x": 610,
+   "y": 1122,
    "w": 19,
    "h": 243
   },
   "kit_spruce_clump0": {
-   "x": 21,
-   "y": 1096,
+   "x": 630,
+   "y": 1122,
    "w": 137,
    "h": 85
   },
   "kit_spruce_clump1": {
-   "x": 159,
-   "y": 1096,
+   "x": 768,
+   "y": 1122,
    "w": 125,
    "h": 78
   },
   "kit_spruce_clump2": {
-   "x": 285,
-   "y": 1096,
+   "x": 894,
+   "y": 1122,
    "w": 113,
    "h": 70
   },
   "kit_spruce_clump3": {
-   "x": 399,
-   "y": 1096,
+   "x": 1008,
+   "y": 1122,
    "w": 101,
    "h": 63
   },
   "kit_spruce_clump4": {
-   "x": 501,
-   "y": 1096,
+   "x": 1110,
+   "y": 1122,
    "w": 89,
    "h": 55
   },
   "kit_spruce_clump5": {
-   "x": 591,
-   "y": 1096,
+   "x": 1200,
+   "y": 1122,
    "w": 77,
    "h": 49
   },
   "kit_spruce_clump6": {
-   "x": 669,
-   "y": 1096,
+   "x": 1278,
+   "y": 1122,
    "w": 65,
    "h": 42
   },
   "kit_spruce_clump7": {
-   "x": 735,
-   "y": 1096,
+   "x": 1344,
+   "y": 1122,
    "w": 53,
    "h": 33
   },
   "kit_spruce_clump8": {
-   "x": 789,
-   "y": 1096,
+   "x": 1398,
+   "y": 1122,
    "w": 41,
    "h": 27
   },
   "kit_spruce_clump9": {
-   "x": 831,
-   "y": 1096,
+   "x": 1440,
+   "y": 1122,
    "w": 29,
    "h": 19
   },
   "kit_spruce_clump10": {
-   "x": 861,
-   "y": 1096,
+   "x": 1470,
+   "y": 1122,
    "w": 15,
    "h": 31
   },
   "kit_pine_trunk0": {
-   "x": 877,
-   "y": 1096,
+   "x": 1486,
+   "y": 1122,
    "w": 29,
    "h": 171
   },
   "kit_pine_trunk1": {
-   "x": 907,
-   "y": 1096,
+   "x": 1516,
+   "y": 1122,
    "w": 25,
    "h": 185
   },
   "kit_pine_trunk2": {
-   "x": 933,
-   "y": 1096,
+   "x": 1542,
+   "y": 1122,
    "w": 25,
    "h": 199
   },
   "kit_pine_clump0": {
-   "x": 959,
-   "y": 1096,
+   "x": 1568,
+   "y": 1122,
    "w": 96,
    "h": 52
   },
   "kit_pine_clump1": {
-   "x": 1056,
-   "y": 1096,
+   "x": 1665,
+   "y": 1122,
    "w": 48,
    "h": 28
   },
   "kit_pine_clump2": {
-   "x": 1105,
-   "y": 1096,
+   "x": 1714,
+   "y": 1122,
    "w": 50,
    "h": 27
   },
   "kit_pine_clump3": {
-   "x": 1156,
-   "y": 1096,
+   "x": 1765,
+   "y": 1122,
    "w": 61,
    "h": 36
   },
   "kit_pine_bough0": {
-   "x": 1218,
-   "y": 1096,
+   "x": 1827,
+   "y": 1122,
    "w": 42,
    "h": 23
   },
   "kit_pine_bough1": {
-   "x": 1261,
-   "y": 1096,
+   "x": 1870,
+   "y": 1122,
    "w": 42,
    "h": 23
   },
   "kit_pine_bough2": {
-   "x": 1304,
-   "y": 1096,
+   "x": 1913,
+   "y": 1122,
    "w": 42,
    "h": 23
   },
   "kit_cypress_trunk0": {
-   "x": 1347,
-   "y": 1096,
+   "x": 1956,
+   "y": 1122,
    "w": 17,
    "h": 41
   },
   "kit_cypress_clump0": {
-   "x": 1365,
-   "y": 1096,
+   "x": 1974,
+   "y": 1122,
    "w": 49,
    "h": 171
   },
   "kit_cypress_clump1": {
-   "x": 1415,
-   "y": 1096,
+   "x": 1,
+   "y": 1366,
    "w": 37,
    "h": 91
   },
   "kit_cypress_clump2": {
-   "x": 1453,
-   "y": 1096,
+   "x": 39,
+   "y": 1366,
    "w": 32,
    "h": 76
   },
   "kit_cypress_clump3": {
-   "x": 1486,
-   "y": 1096,
+   "x": 72,
+   "y": 1366,
    "w": 28,
    "h": 61
   },
   "kit_palm_trunk0": {
-   "x": 1515,
-   "y": 1096,
+   "x": 101,
+   "y": 1366,
    "w": 30,
    "h": 221
   },
   "kit_palm_trunk1": {
-   "x": 1546,
-   "y": 1096,
+   "x": 132,
+   "y": 1366,
    "w": 33,
    "h": 237
   },
   "kit_palm_trunk2": {
-   "x": 1580,
-   "y": 1096,
+   "x": 166,
+   "y": 1366,
    "w": 23,
    "h": 253
   },
   "kit_palm_clump0": {
-   "x": 1604,
-   "y": 1096,
+   "x": 190,
+   "y": 1366,
    "w": 18,
    "h": 13
   },
   "kit_palm_bough0": {
-   "x": 1623,
-   "y": 1096,
+   "x": 209,
+   "y": 1366,
    "w": 94,
    "h": 100
   },
   "kit_palm_bough1": {
-   "x": 1718,
-   "y": 1096,
+   "x": 304,
+   "y": 1366,
    "w": 94,
    "h": 100
   },
   "kit_palm_bough2": {
-   "x": 1813,
-   "y": 1096,
+   "x": 399,
+   "y": 1366,
    "w": 94,
    "h": 100
   },
   "kit_palm_bough3": {
-   "x": 1908,
-   "y": 1096,
+   "x": 494,
+   "y": 1366,
    "w": 94,
    "h": 100
   },
   "kit_palm_bough4": {
-   "x": 1,
-   "y": 1350,
+   "x": 589,
+   "y": 1366,
    "w": 94,
    "h": 100
   },
   "kit_palm_bough5": {
-   "x": 96,
-   "y": 1350,
+   "x": 684,
+   "y": 1366,
    "w": 94,
    "h": 100
   },
   "kit_bush_clump0": {
-   "x": 191,
-   "y": 1350,
+   "x": 779,
+   "y": 1366,
    "w": 60,
    "h": 37
   },
   "kit_bush_clump1": {
-   "x": 252,
-   "y": 1350,
+   "x": 840,
+   "y": 1366,
    "w": 28,
    "h": 20
   },
   "kit_bush_clump2": {
-   "x": 281,
-   "y": 1350,
+   "x": 869,
+   "y": 1366,
    "w": 38,
    "h": 29
   },
   "kit_bush_clump3": {
-   "x": 320,
-   "y": 1350,
+   "x": 908,
+   "y": 1366,
    "w": 42,
    "h": 37
   },
   "kit_acacia_dead_trunk0": {
-   "x": 363,
-   "y": 1350,
+   "x": 951,
+   "y": 1366,
    "w": 64,
    "h": 101
   },
   "kit_acacia_dead_trunk1": {
-   "x": 428,
-   "y": 1350,
+   "x": 1016,
+   "y": 1366,
    "w": 56,
    "h": 111
   },
   "kit_acacia_dead_trunk2": {
-   "x": 485,
-   "y": 1350,
+   "x": 1073,
+   "y": 1366,
    "w": 68,
    "h": 121
   },
   "kit_acacia_dead_bough0": {
-   "x": 554,
-   "y": 1350,
+   "x": 1142,
+   "y": 1366,
    "w": 56,
    "h": 42
   },
   "kit_acacia_dead_bough1": {
-   "x": 611,
-   "y": 1350,
+   "x": 1199,
+   "y": 1366,
    "w": 42,
    "h": 17
   },
   "kit_acacia_dead_bough2": {
-   "x": 654,
-   "y": 1350,
+   "x": 1242,
+   "y": 1366,
    "w": 68,
    "h": 42
   },
   "kit_acacia_dead_bough3": {
-   "x": 723,
-   "y": 1350,
+   "x": 1311,
+   "y": 1366,
    "w": 49,
    "h": 17
   },
   "gr_0": {
-   "x": 773,
-   "y": 1350,
+   "x": 1361,
+   "y": 1366,
    "w": 16,
    "h": 15
   },
   "gr_1": {
-   "x": 790,
-   "y": 1350,
+   "x": 1378,
+   "y": 1366,
    "w": 16,
    "h": 15
   },
   "gr_2": {
-   "x": 807,
-   "y": 1350,
+   "x": 1395,
+   "y": 1366,
    "w": 16,
    "h": 15
   },
   "gr_3": {
-   "x": 824,
-   "y": 1350,
+   "x": 1412,
+   "y": 1366,
    "w": 16,
    "h": 15
   },
   "gr_4": {
-   "x": 841,
-   "y": 1350,
+   "x": 1429,
+   "y": 1366,
    "w": 16,
    "h": 15
   },
   "gr_5": {
-   "x": 858,
-   "y": 1350,
+   "x": 1446,
+   "y": 1366,
    "w": 16,
    "h": 15
   },
   "gr_6": {
-   "x": 875,
-   "y": 1350,
+   "x": 1463,
+   "y": 1366,
    "w": 16,
    "h": 15
   },
   "gr_7": {
-   "x": 892,
-   "y": 1350,
+   "x": 1480,
+   "y": 1366,
    "w": 16,
    "h": 15
   },
   "gr_8": {
-   "x": 909,
-   "y": 1350,
+   "x": 1497,
+   "y": 1366,
    "w": 16,
    "h": 15
   },
   "gr_9": {
-   "x": 926,
-   "y": 1350,
+   "x": 1514,
+   "y": 1366,
    "w": 16,
    "h": 15
   },
   "gr_10": {
-   "x": 943,
-   "y": 1350,
+   "x": 1531,
+   "y": 1366,
    "w": 16,
    "h": 15
   },
   "gr_11": {
-   "x": 960,
-   "y": 1350,
+   "x": 1548,
+   "y": 1366,
    "w": 16,
    "h": 15
   },
   "gf_0": {
-   "x": 977,
-   "y": 1350,
+   "x": 1565,
+   "y": 1366,
    "w": 12,
    "h": 13
   },
   "gf_1": {
-   "x": 990,
-   "y": 1350,
+   "x": 1578,
+   "y": 1366,
    "w": 12,
    "h": 13
   },
   "gf_2": {
-   "x": 1003,
-   "y": 1350,
+   "x": 1591,
+   "y": 1366,
    "w": 12,
    "h": 13
   },
   "gf_3": {
-   "x": 1016,
-   "y": 1350,
+   "x": 1604,
+   "y": 1366,
    "w": 12,
    "h": 13
   },
   "gf_4": {
-   "x": 1029,
-   "y": 1350,
+   "x": 1617,
+   "y": 1366,
    "w": 12,
    "h": 13
   },
   "gf_5": {
-   "x": 1042,
-   "y": 1350,
+   "x": 1630,
+   "y": 1366,
    "w": 12,
    "h": 13
   }
