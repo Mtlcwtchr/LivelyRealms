@@ -160,51 +160,129 @@ def build_item(lpc, images, key, mf, root, kind):
     return out
 
 
+# The sim's kinds (content/ai/species.json) -> the sheet that draws them
+ALIAS = {'ox': 'cattle', 'hens': 'chicken', 'goats': 'goat', 'pony': 'horse', 'mule': 'donkey', 'war_wolf': 'wolf'}
+# Until codex draws an_<kind>: earlier sheets, some recoloured (coat -> rgb, dark parts darkened by k)
+FALLBACK = {'sheep': ('sheep.png', None), 'wild_horse': ('horse_walk.png', None),
+            'horse': ('horse_walk.png', ((112, 64, 36), 0.45)), 'aurochs': ('an_cattle.png', ((58, 40, 30), 0.6))}
+
+
+def recolour(a, coat, k):
+    """The coat (above the median light) to `coat`, keeping the tone ranks; dark parts darker by k."""
+    rgb = a[..., :3].astype(float); on = a[..., 3] > 0
+    l = lum(rgb); med = np.median(l[on]) if on.any() else 128
+    out = a.copy()
+    light = on & (l >= med * 0.72)
+    f = (l / max(med, 1))[..., None]
+    out[..., :3][light] = np.clip(np.array(coat)[None, :] * f[light], 0, 255).astype(np.uint8)
+    darkm = on & ~light
+    out[..., :3][darkm] = np.clip(rgb[darkm] * k, 0, 255).astype(np.uint8)
+    return out
+
+
 def build_animal(kind, dst):
     p = os.path.join(H, 'raw', f'an_{kind}.png')
+    tint = None
+    if not os.path.exists(p) and kind in FALLBACK:
+        p, tint = os.path.join(H, 'raw', FALLBACK[kind][0]), FALLBACK[kind][1]
     if not os.path.exists(p): return None
     im = Image.open(p)
     cell = im.height // 4
     fr = cell // 4
     a = load_raw(p)
+    if tint: a = recolour(a, *tint)
     Image.fromarray(a, 'RGBA').save(os.path.join(dst, f'{kind}.png'))
     # feet: the lowest opaque row in the side rows
     ys = np.nonzero(a[3 * fr:4 * fr, :, 3].any(1))[0]
     return {'file': f'animals2d/{kind}.png', 'frame': fr, 'cols': a.shape[1] // fr, 'foot': int(ys.max()) if len(ys) else fr - 2}
 
 
+def biggest(m):
+    """The largest 8-connected part of the mask."""
+    lab = np.zeros(m.shape, int); best, bn, n = 0, 0, 0
+    for y0, x0 in np.argwhere(m):
+        if lab[y0, x0]: continue
+        n += 1; st = [(y0, x0)]; lab[y0, x0] = n; cnt = 0
+        while st:
+            y, x = st.pop(); cnt += 1
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    q, r = y + dy, x + dx
+                    if 0 <= q < m.shape[0] and 0 <= r < m.shape[1] and m[q, r] and not lab[q, r]:
+                        lab[q, r] = n; st.append((q, r))
+        if cnt > bn: best, bn = n, cnt
+    return lab == best
+
+
 def build_centaur(lpc, root):
-    """raw/centaur_horse.png (codex's edit of ref_centaur_m: our centaur with a new horse body) -> the horse layers
-    horse_bg/fg (coat) and horsed_bg/fg (dark) in root/gen/ (N: in front of the man, else behind, as lpc_own.py)."""
-    p = os.path.join(H, 'raw', 'centaur_horse.png')
+    """The centaur's horse from codex's horse (raw/horse_walk.png: rows N W S E, stand + walk 1-4, 96x96): its head
+    and neck are cut away and the body moved under our man's hips (as lpc2d.json places him). -> horse_bg/fg
+    (coat) and horsed_bg/fg (dark parts) in root/gen/ (N: in front of the man, else behind, as lpc_own.py)."""
+    p = os.path.join(H, 'raw', 'horse_walk.png')
     if not os.path.exists(p): return False
     FF = 96
-    new = load_raw(p)
+    hs = load_raw(p)
     spec = R.find(L.specs(), R.PICK['ref_centaur_m'])
-    ref = rgba(R.sheet(lpc, spec, scale=1))
     pc = L.LPC['peoples']['centaur']; keep = pc.get('wear')
     pc['wear'] = []
     lpc.styled.clear()
     man = rgba(R.sheet(lpc, spec, scale=1))
     pc['wear'] = keep
-    same = (np.abs(new[..., :3].astype(int) - ref[..., :3].astype(int)).sum(-1) <= 30)
-    horse = (new[..., 3] > 0) & ~((man[..., 3] > 0) & same)
-    rgb = new[..., :3].astype(float)
-    inner = horse & (lum(rgb) >= 48)
-    th = np.median(lum(rgb)[inner]) * 0.72 if inner.any() else 80
-    dark = horse & (lum(rgb) < th)
-    # outline pixels stay with the part they border: dark parts take their outline, the coat the rest
-    out = {}
-    for nm, m in (('horse', horse & ~dark), ('horsed', dark)):
-        a = new.copy(); a[~m] = 0
-        out[nm] = a
-    walk_cols = WALK_COLS
-    for nm, a in out.items():
+    lpc.styled.clear()
+    body = np.zeros_like(hs)
+    for r, side in enumerate('NWSE'):
+        st = hs[r * FF:(r + 1) * FF, :FF, 3] > 0
+        mm = man[r * FF:(r + 1) * FF, :FF, 3] > 0
+        mys, mxs = np.nonzero(mm)
+        hip_y, man_x0, man_x1 = mys.max(), mxs.min(), mxs.max()
+        wid = st.sum(1)
+        if side in 'NS':
+            top = int(np.argmax(wid >= 0.7 * wid.max()))          # the shoulders / the rump: the body's top
+            cx = int(np.nonzero(st[top])[0].mean())
+            dx, dy = (man_x0 + man_x1) // 2 - cx, hip_y - 7 - top
+            cut = lambda y, x: y < top + 2
+        else:
+            cols = np.nonzero(st.any(0))[0]
+            topy = np.array([np.argmax(st[:, x]) if st[:, x].any() else FF for x in range(FF)])
+            mid = cols[len(cols) // 3: 2 * len(cols) // 3]
+            back = int(np.median(topy[mid]))
+            front = 1 if side == 'E' else -1
+            xs = mid[::front] if front > 0 else mid[::-1]
+            wx = int(mid[-1] if front > 0 else mid[0])
+            for x in (range(int(mid[len(mid) // 2]), FF) if front > 0 else range(int(mid[len(mid) // 2]), -1, -1)):
+                if topy[x] < back - 3: wx = x; break
+            # the man's front on the horse's breast: the body under him, nothing sticking out ahead
+            band = st.copy(); band[:back, :] = False; band[back + 10:, :] = False
+            for y, x in np.argwhere(band):
+                if front * (x - wx) >= -1 and y < back: band[y, x] = False
+            bx = np.nonzero(band.any(0))[0]
+            chest = int(bx.max() if front > 0 else bx.min())
+            dx, dy = (man_x1 if front > 0 else man_x0) - chest - front, hip_y - 4 - back
+            leg_y = back + 16
+            cut = (lambda wx, front, back: lambda y, x: front * (x - wx) >= -1 and y < back)(wx, front, back)
+        for c in range(5):
+            fr = hs[r * FF:(r + 1) * FF, c * FF:(c + 1) * FF].copy()
+            for y, x in np.argwhere(fr[..., 3] > 0):
+                if cut(y, x): fr[y, x] = 0
+            if side in 'EW':   # the head, cut off from the body with its neck, goes too
+                fr[~biggest(fr[..., 3] > 0)] = 0
+            sh = np.zeros_like(fr)
+            ys, xs = np.nonzero(fr[..., 3] > 0)
+            ty, tx = ys + dy, xs + dx
+            ok = (ty >= 0) & (ty < FF) & (tx >= 0) & (tx < FF)
+            sh[ty[ok], tx[ok]] = fr[ys[ok], xs[ok]]
+            body[r * FF:(r + 1) * FF, c * FF:(c + 1) * FF] = sh
+    rgb = body[..., :3].astype(float); on = body[..., 3] > 0
+    inner = on & (lum(rgb) >= 48)
+    th = np.median(lum(rgb)[inner]) * 0.55 if inner.any() else 60
+    dark = on & (lum(rgb) < th)
+    for nm, m in (('horse', on & ~dark), ('horsed', dark)):
+        a = body.copy(); a[~m] = 0
         for lay in ('bg', 'fg'):
             W = np.zeros((4 * FF, 9 * FF, 4), np.uint8); S = np.zeros((4 * FF, 6 * FF, 4), np.uint8)
             for r in range(4):
                 if (r == 0) != (lay == 'fg'): continue   # row 0 is N
-                for i, c in enumerate(walk_cols): W[r * FF:(r + 1) * FF, i * FF:(i + 1) * FF] = a[r * FF:(r + 1) * FF, c * FF:(c + 1) * FF]
+                for i, c in enumerate(WALK_COLS): W[r * FF:(r + 1) * FF, i * FF:(i + 1) * FF] = a[r * FF:(r + 1) * FF, c * FF:(c + 1) * FF]
                 for i in range(6): S[r * FF:(r + 1) * FF, i * FF:(i + 1) * FF] = a[r * FF:(r + 1) * FF, 0:FF]
             d = os.path.join(root, 'gen', f'{nm}_{lay}'); os.makedirs(d, exist_ok=True)
             Image.fromarray(W, 'RGBA').save(os.path.join(d, 'walk.png'))
@@ -251,6 +329,9 @@ def main():
         if cen:
             for k in ('horse_bg', 'horsed_bg', 'horse_fg', 'horsed_fg'):
                 D['layers'][k]['paths'] = {mf: {an_: f'gen/{k}/{an_}.png' for an_ in ('walk', 'slash')} for mf in 'mf'}
+            for p_ in ('centaur', 'steppe_centaur'):   # the walk bob is in codex's horse now
+                if p_ in D['peoples'] and 'bob' in D['peoples'][p_]:
+                    D['peoples'][p_]['bob'] = {an_: {sd: [0] * len(v) for sd, v in b_.items()} for an_, b_ in D['peoples'][p_]['bob'].items()}
         D['_doc_gen'] = ('LR-183: наряды и инструменты, нарисованные codex (tools/content_gen/char_art, build.py пишет листы в '
                          'root/gen/ и этот раздел). gen.outfits[наряд][m|f] и gen.tools[предмет][m|f]: [[слой, цвет]] вместо '
                          'outfits/tools, если лист первого слоя есть; под нарядом остаётся bare (бельё).')
@@ -258,6 +339,7 @@ def main():
         aj = os.path.join(REPO, 'content', 'sprites_2d', 'animals2d.json')
         json.dump({'_doc': 'LR-183: животные codex: rows N W S E, cols stand, walk 1-4, graze; foot: строка копыт в кадре',
                    'poses': {'stand': [0], 'walk': [1, 2, 3, 4], 'graze': [5]}, 'rows': {'N': 0, 'W': 1, 'S': 2, 'E': 3},
+                   'alias': {k: v for k, v in ALIAS.items() if v in an and k not in an},
                    'animals': an}, open(aj, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 
 

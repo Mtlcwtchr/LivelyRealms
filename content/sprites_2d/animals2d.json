@@ -20,9 +20,37 @@
   "S": 2,
   "E": 3
  },
+ "alias": {
+  "ox": "cattle",
+  "pony": "horse"
+ },
  "animals": {
+  "sheep": {
+   "file": "animals2d/sheep.png",
+   "frame": 64,
+   "cols": 6,
+   "foot": 57
+  },
+  "horse": {
+   "file": "animals2d/horse.png",
+   "frame": 96,
+   "cols": 5,
+   "foot": 89
+  },
+  "wild_horse": {
+   "file": "animals2d/wild_horse.png",
+   "frame": 96,
+   "cols": 5,
+   "foot": 89
+  },
   "cattle": {
    "file": "animals2d/cattle.png",
+   "frame": 96,
+   "cols": 6,
+   "foot": 89
+  },
+  "aurochs": {
+   "file": "animals2d/aurochs.png",
    "frame": 96,
    "cols": 6,
    "foot": 89

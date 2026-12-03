@@ -395,6 +395,7 @@ struct Window::Impl : Ctx {
     std::string shotPath;
     double shotAfter = 6.0;
     int selectIndex = -1;
+    std::string focusSp;   // LR-183: LR_2D_FOCUS_SP, a beast kind for a shot
 
     // ======================================================================
     std::string L(const std::string& k, const std::map<std::string, std::string>& args = {}) const override {
@@ -807,9 +808,12 @@ struct Window::Impl : Ctx {
     // stand, walk 1..4, graze), `n` x `n` art pixels, its feet on row `foot`; empty: none
     std::map<std::string, std::shared_ptr<Pixels>> animImg;   // sheet file -> the whole sheet (size: width; rows follow)
     Sprite animalArt(const std::string& sp, char face, int col, int& n, int& foot) {
-        const Json& all = ANIM2D.contains("animals") && ANIM2D["animals"].is_object() ? ANIM2D["animals"] : Json::object();
-        if (sp.empty() || !all.contains(sp)) return Sprite{};
-        const Json& a = all[sp];
+        static const Json none = Json::object();
+        const Json& all = ANIM2D.contains("animals") && ANIM2D["animals"].is_object() ? ANIM2D["animals"] : none;
+        const Json& alias = ANIM2D.contains("alias") && ANIM2D["alias"].is_object() ? ANIM2D["alias"] : none;
+        const std::string kind = all.contains(sp) ? sp : alias.contains(sp) && alias[sp].is_string() ? alias[sp].get<std::string>() : sp;
+        if (sp.empty() || !all.contains(kind)) return Sprite{};
+        const Json& a = all[kind];
         n = int(num(a, "frame", 64)), foot = int(num(a, "foot", n - 2));
         const int cols = int(num(a, "cols", 6));
         const Json& rows = ANIM2D.value("rows", Json::object());
@@ -5335,6 +5339,24 @@ struct Window::Impl : Ctx {
         }
     }
     void shotScript(double elapsed) {
+        if (!focusSp.empty() && !people.empty()) {   // LR-183: shots of a beast (LR_2D_FOCUS_SP): the camera on the nearest of that kind
+            const Json* best = nullptr;
+            double bd = 1e300;
+            for (const Json& p : people)
+                if (str(p, "sp") == focusSp && flag(p, "alive")) {
+                    const double d = std::hypot(num(p, "x") - camX, num(p, "y") - camY);
+                    if (d < bd) bd = d, best = &p;
+                }
+            if (best) camX = num(*best, "x"), camY = num(*best, "y"), follow = false, selectIndex = -1, camPinned = true;
+            else {
+                std::set<std::string> kinds;
+                for (const Json& p : people) if (!str(p, "sp").empty()) kinds.insert(str(p, "sp"));
+                std::string all;
+                for (const auto& k : kinds) all += k + " ";
+                std::cerr << "window: no " << focusSp << " to look at; beasts: " << all << std::endl;
+            }
+            focusSp.clear();
+        }
         if (selectIndex >= 0 && selId < 0 && !people.empty()) {
             std::vector<const Json*> humans;
             for (const Json& p : people)
@@ -5373,6 +5395,7 @@ struct Window::Impl : Ctx {
         if (const char* s = SDL_getenv("LR_2D_HIDE_NUDITY")) hideNudity = *s == '1';   // LR-165
         if (const char* s = SDL_getenv("LR_2D_SHOT_AFTER")) shotAfter = std::atof(s);
         if (const char* s = SDL_getenv("LR_2D_SELECT")) selectIndex = std::atoi(s);
+        if (const char* s = SDL_getenv("LR_2D_FOCUS_SP")) focusSp = s;
         if (const char* s = SDL_getenv("LR_2D_ZOOM")) farZoom = std::atoi(s) == 0, zoom = std::clamp(std::atoi(s), 1, 3);
         if (const char* s = SDL_getenv("LR_2D_YAW")) v3.yaw = v3.yawTo = std::atof(s) * 3.14159265358979 / 180.0;   // LR-178: shots
         if (const char* s = SDL_getenv("LR_2D_FLAT"); s && *s == '1') v3.enabled = false;

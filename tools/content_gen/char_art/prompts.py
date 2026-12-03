@@ -128,6 +128,9 @@ A = {
  "aurochs": ("a wild aurochs bull (huge, black-brown with a pale dorsal stripe, long forward-curving horns), shoulder higher than "
              "the human's shoulder", 96),
  "yak": ("a domestic yak (long shaggy black and white hair hanging to the ground, short horns), shoulder about chest high", 96),
+ "donkey": ("a domestic donkey (grey-brown, pale muzzle and belly, long ears, dark cross on the shoulders), shoulder about "
+            "chest high to the human", 96),
+ "hare": ("a brown hare (long ears, long hind legs), small, about ankle-to-shin high, drawn a little larger for readability", 64),
  "wild_yak": ("a wild yak (huge, long shaggy black hair, long upward-curving horns), shoulder higher than the human's head", 96),
 }
 for a, (d, F) in A.items():
