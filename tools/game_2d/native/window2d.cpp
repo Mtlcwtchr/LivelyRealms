@@ -270,6 +270,16 @@ struct Window::Impl : Ctx {
     Json CLIFFS = Json::object();   // LR-156: cliffs2d.json (rules + tiles)
     View3d v3;                      // LR-178: the 3D view (view3d.json)
     Json PAINT = Json::object();    // LR-179: terrain_paint.json (the ground painted as one terrain)
+    // LR-179: walls3d.json + its atlas: wall modules rendered from 3D models from 8 sides
+    struct WallView {
+        SDL_FRect src{};
+        float ax = 0, ay = 0;
+    };
+    std::map<std::string, std::array<WallView, 8>> wallMods;   // "<material>_<kind>"
+    std::map<std::string, SDL_FRect> wallTex;                  // seamless textures of the atlas (roofs)
+    SDL_Texture* wallsTex = nullptr;
+    double wallModH = 3.0;
+    int wallViewSign = -1, wallViewOffset = 0;
     Json NATURE = Json::object();   // LR-179: nature2d.json (upright sprites, tall, scatter)
     Json V3J = Json::object();      // LR-179: view3d.json as read (walls, roofs)
     struct ScatterRule {
@@ -1195,6 +1205,7 @@ struct Window::Impl : Ctx {
         CLIFFS = parseOr(readText(dir / "cliffs2d.json"), Json::object());   // LR-156: cliffs of the relief
         V3J = parseOr(readText(dir / "view3d.json"), Json::object());
         loadView3d(V3J);   // LR-178: the 3D view
+        loadWalls3d(dir);   // LR-179: wall modules as billboards
         PAINT = parseOr(readText(dir / "terrain_paint.json"), Json::object());   // LR-179: the painted terrain
         loadPaint();
         NATURE = parseOr(readText(dir / "nature2d.json"), Json::object());   // LR-179: upright nature, scatter
@@ -1283,6 +1294,55 @@ struct Window::Impl : Ctx {
         auto h = [&](int a, int b) { return double(hash2(a, b, seed) & 0xffff) / 65535.0; };
         const double a = h(xi, yi) + (h(xi + 1, yi) - h(xi, yi)) * u, b = h(xi, yi + 1) + (h(xi + 1, yi + 1) - h(xi, yi + 1)) * u;
         return a + (b - a) * v;
+    }
+    // LR-179: the wall modules' atlas (walls3d.json, walls3d.png); without it walls stay boxes
+    void loadWalls3d(const std::filesystem::path& dir) {
+        wallMods.clear();
+        wallTex.clear();
+        if (wallsTex) SDL_DestroyTexture(wallsTex), wallsTex = nullptr;
+        const Json j = parseOr(readText(dir / "walls3d.json"), Json::object());
+        if (!j.is_object() || !j.contains("modules") || !j.value("enabled", true)) return;
+        SDL_Surface* sf = IMG_Load((dir / j.value("image", std::string("walls3d.png"))).string().c_str());
+        if (!sf) return;
+        wallsTex = SDL_CreateTextureFromSurface(ren, sf);
+        SDL_DestroySurface(sf);
+        if (!wallsTex) return;
+        SDL_SetTextureScaleMode(wallsTex, SDL_SCALEMODE_NEAREST);
+        SDL_SetTextureBlendMode(wallsTex, SDL_BLENDMODE_BLEND);
+        wallModH = j.value("height_m", 3.0);
+        wallViewSign = j.value("view_sign", -1) < 0 ? -1 : 1;
+        wallViewOffset = j.value("view_offset", 0);
+        auto rect = [](const Json& r) { return SDL_FRect{float(r.value("x", 0.0)), float(r.value("y", 0.0)), float(r.value("w", 0.0)), float(r.value("h", 0.0))}; };
+        for (const auto& [name, m] : j["modules"].items()) {
+            if (!m.is_object() || !m.contains("views") || !m["views"].is_array() || m["views"].size() != 8) continue;
+            std::array<WallView, 8> vs;
+            for (std::size_t k = 0; k < 8; ++k) {
+                const Json& v = m["views"][k];
+                vs[k].src = rect(v), vs[k].ax = float(v.value("ax", 0.0)), vs[k].ay = float(v.value("ay", 0.0));
+            }
+            wallMods[name] = vs;
+        }
+        if (j.contains("textures") && j["textures"].is_object())
+            for (const auto& [name, t] : j["textures"].items())
+                if (t.is_object()) wallTex[name] = rect(t);
+    }
+    // the wall module's two nearest views for the camera's turn and the blend between them
+    // (0: only the first, the camera at rest); false without the atlas
+    bool wallViews(const std::string& material, int kind, bool hz, const WallView*& v0, const WallView*& v1, float& blend) const {
+        if (!wallsTex) return false;
+        const double q = v3.yaw / (3.14159265358979 / 4);
+        static const char* kinds[3] = {"_wall", "_door", "_window"};
+        auto it = wallMods.find(material + kinds[std::clamp(kind, 0, 2)]);
+        if (it == wallMods.end()) it = wallMods.find(material + "_wall");
+        if (it == wallMods.end()) it = wallMods.find(std::string("wood") + kinds[std::clamp(kind, 0, 2)]);
+        if (it == wallMods.end()) return false;
+        auto at = [&](int turn) { return &it->second[std::size_t(((wallViewSign * (turn + (hz ? 0 : 2)) + wallViewOffset) % 8 + 8) % 8)]; };
+        const int lo = int(std::floor(q));
+        const double t = q - lo;
+        if (t < 0.02) v0 = v1 = at(lo), blend = 0;
+        else if (t > 0.98) v0 = v1 = at(lo + 1), blend = 0;
+        else v0 = at(lo), v1 = at(lo + 1), blend = float(t);
+        return true;
     }
     // --- LR-179: the ground painted as one continuous terrain (terrain_paint.json) ------------
     struct PaintMat {
@@ -2587,6 +2647,8 @@ struct Window::Impl : Ctx {
         double x0 = 0, y0 = 0, x1 = 0, y1 = 0, base = 0, top = 0;
         char a = 'n', b = 'N';   // the material's two palette letters
         int kind = 0;            // 0 wall, 1 door, 2 window
+        const char* material = "wood";   // the module's material (walls3d.json)
+        bool full = false;       // a built wall at its whole height (a module's sprite fits)
         bool hz = true, first = false, last = false;
         float alpha = 1.0f;
     };
@@ -2621,8 +2683,8 @@ struct Window::Impl : Ctx {
                 if (!seenEdge.insert(((long long)(ex * 4) * 400009LL + (long long)(ey * 4)) * 2 + (hz ? 1 : 0)).second) continue;
                 const std::string piece = str(e, "piece"), kind = str(e, "kind");
                 WallBox proto;
-                if (piece.find("daub") != std::string::npos) proto.a = 'w', proto.b = 'e';
-                else if (piece.find("stone") != std::string::npos) proto.a = 'W', proto.b = 'M';
+                if (piece.find("daub") != std::string::npos) proto.a = 'w', proto.b = 'e', proto.material = "daub";
+                else if (piece.find("stone") != std::string::npos) proto.a = 'W', proto.b = 'M', proto.material = "stone";
                 proto.kind = kind == "door" ? 1 : kind == "window" ? 2 : 0;
                 proto.hz = hz;
                 const bool built = flag(e, "built");
@@ -2632,6 +2694,7 @@ struct Window::Impl : Ctx {
                 for (const auto& r : openRooms)
                     if (mx >= r[0] && mx <= r[2] && my >= r[1] && my <= r[3]) low = true;
                 const double hM = !built ? planM : low ? openM : wallM;
+                proto.full = built && !low;
                 const int n = std::max(1, int(std::ceil(len - 1e-6)));
                 for (int i = 0; i < n; ++i) {
                     WallBox b = proto;
@@ -2686,6 +2749,24 @@ struct Window::Impl : Ctx {
     }
     // a wall piece: the side faces turned to the viewer, then its top; a door's leaf, a window's pane on the faces
     void drawWallBox(const WallBox& b) {
+        if (b.full) {   // LR-179: the module's billboard; in a turn the two nearest views cross-fade
+            const WallView *w0 = nullptr, *w1 = nullptr;
+            float blend = 0;
+            if (wallViews(b.material, b.kind, b.hz, w0, w1, blend)) {
+                float sx, sy;
+                v3.project((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, b.base, sx, sy);
+                const float k = float(scale());
+                auto put = [&](const WallView* wv, float alpha) {
+                    const SDL_FRect dst{std::round(sx - wv->ax * k), std::round(sy - wv->ay * k), wv->src.w * k, wv->src.h * k};
+                    SDL_SetTextureAlphaModFloat(wallsTex, alpha);
+                    SDL_RenderTexture(ren, wallsTex, &wv->src, &dst);
+                };
+                put(w0, b.alpha);
+                if (blend > 0) put(w1, b.alpha * blend);
+                SDL_SetTextureAlphaModFloat(wallsTex, 1.0f);
+                return;
+            }
+        }
         double tvx, tvy;   // towards the viewer, in the world
         v3.screenDirToWorld(0, 1, tvx, tvy);
         const ui::Colour ca = col(sprites.colour(b.a), b.alpha), cb = col(sprites.colour(b.b), b.alpha), out = kOut.withAlpha(b.alpha);
@@ -2733,7 +2814,9 @@ struct Window::Impl : Ctx {
     void drawRoofSolid(const RoofSolid& r) {
         const Json S = V3J.value("solids", Json::object());
         const double rise = S.value("roof_rise_m", 1.8), eave = S.value("roof_eave_m", 0.35);
-        const Sprite tile = sprite("tl_roof");
+        Sprite tile = sprite("tl_roof");
+        bool atlasTile = false;
+        if (const auto wt = wallTex.find(S.value("roof_texture", std::string("roof_tile"))); wallsTex && wt != wallTex.end()) tile = Sprite{wallsTex, wt->second}, atlasTile = true;
         const double x0 = r.x0 - eave, y0 = r.y0 - eave, x1 = r.x1 + eave, y1 = r.y1 + eave;
         const double half = std::max(0.5, std::min(x1 - x0, y1 - y0) / 2);
         auto hAt = [&](double x, double y) {
@@ -2756,7 +2839,12 @@ struct Window::Impl : Ctx {
             const double gx = (hAt(mx + 0.4, my) - hAt(mx - 0.4, my)) / 0.8, gy = (hAt(mx, my + 0.4) - hAt(mx, my - 0.4)) / 0.8;
             const float light = float(std::clamp(v3.shade(-gx, -gy, 1.0) * 1.08, 0.0, 1.0));
             const double q[4][3] = {{c.ax, c.ay, hAt(c.ax, c.ay)}, {c.bx, c.ay, hAt(c.bx, c.ay)}, {c.bx, c.by, hAt(c.bx, c.by)}, {c.ax, c.by, hAt(c.ax, c.by)}};
-            quad3(q, ui::Colour(1, 1, 1, 1), &tile, light);
+            Sprite part = tile;
+            if (atlasTile) {   // a 2 m texture: the cell takes its quarter
+                const int ix = ((int(std::floor(c.ax)) % 2) + 2) % 2, iy = ((int(std::floor(c.ay)) % 2) + 2) % 2;
+                part.src = SDL_FRect{tile.src.x + ix * tile.src.w / 2, tile.src.y + iy * tile.src.h / 2, tile.src.w / 2, tile.src.h / 2};
+            }
+            quad3(q, ui::Colour(1, 1, 1, 1), &part, light);
         }
         // the eave's dark edge towards the viewer
         double tvx, tvy;
