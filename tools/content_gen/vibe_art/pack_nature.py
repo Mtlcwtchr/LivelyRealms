@@ -303,8 +303,13 @@ CODEX_KITS = {
     "fruit": {"sheet": "linden_fruit", "trunks": [0, 1, 2], "boughs": [4, 5, 6, 7], "clumps": [10, 8], "h": 92},
     "spruce": {"sheet": "spruce", "trunks": [0, 1], "clumps": [4, 5, 6, 7, 8, 9, 10, 11], "h": 236},
     "pine": {"sheet": "pine", "trunks": [0, 1, 3], "boughs": [4, 5, 6, 7], "clumps": [8, 9, 10, 11], "h": 184},
-    "cypress": {"sheet": "cypress_palm", "trunks": [3], "clumps": [1], "h": 190, "ref": "clumps", "trunks_k": 0.45, "trunks_w": 0.7, "clumps_w": 0.55},
-    "palm": {"sheet": "cypress_palm", "trunks": [4, 5, 6], "boughs": [8, 9, 10, 11], "clumps": [7], "h": 236, "clumps_k": 0.25, "boughs_k": 0.6, "trunks_w": 0.6},
+    # the cypress: codex's whole columns (trees_cypress_palm row 1) on a short trunk; the palm: a trunk of the parts sheet
+    # under the crown cut from codex's whole palms (the top clumps_crop of each picture); clumps_h — the clumps' own height
+    "cypress": {"sheet": "cypress_palm", "trunks": [3], "h": 22, "trunks_w": 0.7, "clumps_from": "trees_cypress_palm", "clumps": [0, 1, 2],
+                "clumps_h": 190},
+    "palm": {"sheet": "cypress_palm", "trunks": [4, 5, 6], "h": 210, "trunks_w": 0.55, "form": "crown_high",
+             "clumps_from": "trees_cypress_palm", "clumps": [4, 5, 6, 7], "clumps_crop": 0.42, "clumps_h": 96},
+    "acacia": {"sheet": "acacia_dead", "trunks": [8, 9], "h": 120, "form": "crown_high", "clumps": [4, 5, 6, 7], "clumps_k": 1.25},
     "bush": {"sheet": "bush", "trunks": [], "clumps": [4, 5, 6, 7], "h": 62, "ref": "clumps"},
     "acacia_dead": {"sheet": "acacia_dead", "trunks": [0, 1, 2, 3, 8, 9], "boughs": [11], "clumps": [], "h": 110},
 }
@@ -312,17 +317,26 @@ CODEX_KITS = {
 
 def codex_kit(kind, lay, items):
     """a kit from a codex sheet by CODEX_KITS: the parts sliced by the grid, scaled together, named kit_<kind>_<part><i>"""
-    form, _, size, sway = kit_parts.kit(kind, 4000 + kit_parts.KINDS.index(kind))
-    cells = dict(grid_things(os.path.join(HERE, "raw4", f"parts_{lay['sheet']}.png"), [f"c{k}" for k in range(12)]))
+    form, _, size, sway = kit_parts.kit(kind if kind in kit_parts.KINDS else "pine", 4000 + (kit_parts.KINDS.index(kind) if kind in kit_parts.KINDS else 99))
+    form = lay.get("form", form)
+    cut = lambda sheet: dict(grid_things(os.path.join(HERE, "raw4", f"{sheet}.png"), [f"c{k}" for k in range(12)]))
+    cells = cut(f"parts_{lay['sheet']}")
     ref = [cells[f"c{i}"].height for i in lay[lay.get("ref", "trunks")] if f"c{i}" in cells]
     k = lay["h"] / (sorted(ref)[len(ref) // 2] if ref else 300)
     ent = {"form": form, "trunks": [], "boughs": [], "clumps": [], "size": size, "sway_m": sway}
     for part in ("trunks", "boughs", "clumps"):
+        src, kpart = cells, k
+        if lay.get(part + "_from"):   # the part from another sheet, cropped, scaled to its own height
+            src = cut(lay[part + "_from"])
+            if lay.get(part + "_crop"):
+                src = {n: im.crop((0, 0, im.width, max(2, round(im.height * lay[part + "_crop"])))) for n, im in src.items()}
+            hs = sorted(src[f"c{i}"].height for i in lay[part] if f"c{i}" in src)
+            kpart = lay.get(part + "_h", 100) / (hs[len(hs) // 2] if hs else 300)
         for j, i in enumerate(lay.get(part, [])):
-            im = cells.get(f"c{i}")
+            im = src.get(f"c{i}")
             if im is None:
                 continue
-            kp = k * lay.get(part + "_k", 1.0)   # a part drawn too big beside the others (the palm's dates)
+            kp = kpart * lay.get(part + "_k", 1.0)   # a part drawn too big beside the others
             a = np.array(im)   # the magenta's fringe left round thin leaves: off
             fr = (a[..., 0].astype(int) - a[..., 1] > 60) & (a[..., 2].astype(int) - a[..., 1] > 60)
             a[fr, 3] = 0
@@ -435,8 +449,8 @@ WHOLE_SHEET = os.path.join(HERE, "raw4", "trees_cypress_palm.png")
 WHOLE = {"na_mediterranean_cypress": [(0, 6.5), (1, 6.0), (2, 4.5), (3, 2.6)],
          "na_nile_date_palm": [(4, 8.0), (5, 6.5), (6, 7.0), (7, 3.2), (10, 3.0)],
          "na_nile_doum_palm": [(8, 7.0), (9, 7.0), (11, 2.2)]}
-if os.path.exists(WHOLE_SHEET):
-    KITS = [k for k in KITS if k not in ("cypress", "palm")]
+WHOLE = {}   # LR-185: off: the whole pictures did not move with the wind; the sheet feeds the cypress and palm kits instead
+KITS += ["acacia"]
 
 
 def whole_trees():
@@ -463,6 +477,17 @@ KIT_SWAP = {"oak": [f"na_forest_oak"], "birch": ["na_forest_birch"], "olive": ["
             "linden": ["na_forest_linden"], "fruit": ["na_forest_rowan", "na_mediterranean_fig"], "spruce": ["na_forest_spruce"],
             "pine": ["na_forest_pine"], "cypress": ["na_mediterranean_cypress"], "palm": ["na_nile_date_palm"],
             "bush": ["na_forest_hazel"], "acacia_dead": ["na_steppe_dead_tree"]}
+# LR-185 (03.12, «убери не наши динамичные деревья»): no whole tree pictures any more, every tree is a kit (it bends
+# and flutters in the wind); the old pictures go to the nearest kit
+KIT_SWAP["cypress"] = ["na_mediterranean_cypress"]
+KIT_SWAP["palm"] = ["na_nile_date_palm", "na_nile_doum_palm"]
+KIT_SWAP["pine"] += ["na_mediterranean_stone_pine", "na_mountain_pine", "na_north_pine_gnarled"]
+KIT_SWAP["spruce"] += ["na_north_spruce_snow"]
+KIT_SWAP["bush"] += ["na_mediterranean_laurel", "na_mountain_juniper", "na_north_juniper", "na_north_dwarf_birch", "na_nile_tamarisk"]
+KIT_SWAP["linden"] += ["na_nile_sycomore"]
+KIT_SWAP["oak"] += ["na_steppe_elm"]
+KIT_SWAP["acacia_dead"] += ["na_mountain_snag"]
+KIT_SWAP["acacia"] = ["na_nile_acacia"]
 KIT_SCALE = 0.30   # raw px -> art px (a trunk about 2.2 m)
 
 
@@ -584,6 +609,10 @@ def main():
                 sw(l)
     for l in TALL.values():
         sw(l)
+    for r in CLUSTERS:   # the clusters' trees too (a krummholz ledge, a grove's rim)
+        sw(r["core"]), sw(r["rim"])
+        for e in r.get("sets", {}).values():
+            sw(e["core"]), sw(e["rim"])
     for e in FORESTS["sets"].values():   # a grove leads with a kind by its place in the list: one entry a kind here
         for l in e.values():
             l[:] = [expand[n][0] if n in expand else n for n in l]
