@@ -265,6 +265,14 @@ def embedded(im, seed):
 
 
 KITS = ["oak"]
+# LR-185: the kinds whose parts are drawn by code for now (kit_parts.py) till codex draws them (raw4/parts_<kind>.png)
+import kit_parts  # noqa: E402
+KITS += [k for k in kit_parts.KINDS if k not in KITS]
+# the whole picture a kit takes the place of in the scatter and the sim's things
+KIT_SWAP = {"oak": [f"na_forest_oak"], "birch": ["na_forest_birch"], "olive": ["na_mediterranean_olive_old", "na_mediterranean_olive_young"],
+            "linden": ["na_forest_linden"], "fruit": ["na_forest_rowan", "na_mediterranean_fig"], "spruce": ["na_forest_spruce"],
+            "pine": ["na_forest_pine"], "cypress": ["na_mediterranean_cypress"], "palm": ["na_nile_date_palm"],
+            "bush": ["na_forest_hazel"], "acacia_dead": ["na_steppe_dead_tree"]}
 KIT_SCALE = 0.30   # raw px -> art px (a trunk about 2.2 m)
 
 
@@ -337,19 +345,31 @@ def main():
     kits = {}
     for kind in KITS:   # LR-185: the parts of the trees assembled in the window
         pth = os.path.join(HERE, "raw4", f"parts_{kind}.png")
-        if not os.path.exists(pth):
-            continue
-        pn = [f"trunk{k}" for k in range(4)] + [f"bough{k}" for k in range(4)] + [f"clump{k}" for k in range(4)]
-        ent = {"trunks": [], "boughs": [], "clumps": [], "size": [0.8, 1.15], "sway_m": 0.06}
-        for name, im in grid_things(pth, pn):
-            part = quant(im.resize((max(2, round(im.width * KIT_SCALE)), max(2, round(im.height * KIT_SCALE))), Image.Resampling.BOX), 28)
-            full = f"kit_{kind}_{name}"
-            items.append((full, part))
-            if name.startswith("bough"):
-                al = np.array(part)[..., 3] > 0
-                ent["boughs"].append({"name": full, "thick": "right" if al[:, al.shape[1] // 2:].sum() > al[:, : al.shape[1] // 2].sum() else "left"})
-            else:
-                ent["trunks" if name.startswith("trunk") else "clumps"].append(full)
+        if os.path.exists(pth):
+            pn = [f"trunk{k}" for k in range(4)] + [f"bough{k}" for k in range(4)] + [f"clump{k}" for k in range(4)]
+            ent = {"form": "round", "trunks": [], "boughs": [], "clumps": [], "size": [0.8, 1.15], "sway_m": 0.06}
+            for name, im in grid_things(pth, pn):
+                part = quant(im.resize((max(2, round(im.width * KIT_SCALE)), max(2, round(im.height * KIT_SCALE))), Image.Resampling.BOX), 28)
+                full = f"kit_{kind}_{name}"
+                items.append((full, part))
+                if name.startswith("bough"):
+                    al = np.array(part)[..., 3] > 0
+                    ent["boughs"].append({"name": full, "thick": "right" if al[:, al.shape[1] // 2:].sum() > al[:, : al.shape[1] // 2].sum() else "left"})
+                else:
+                    ent["trunks" if name.startswith("trunk") else "clumps"].append(full)
+        else:
+            form, parts, size, sway = kit_parts.kit(kind, 4000 + kit_parts.KINDS.index(kind))
+            ent = {"form": form, "trunks": [], "boughs": [], "clumps": [], "size": size, "sway_m": sway, "stand_in": True}
+            for part_kind in ("trunks", "clumps"):
+                for i, im in enumerate(parts[part_kind]):
+                    full = f"kit_{kind}_{part_kind[:-1]}{i}"
+                    items.append((full, quant(im, 28)))
+                    ent[part_kind].append(full)
+            ent["trunk_top"] = [round(kit_parts.top_dx(im), 1) for im in parts["trunks"]]
+            for i, (im, right) in enumerate(parts["boughs"]):
+                full = f"kit_{kind}_bough{i}"
+                items.append((full, quant(im, 28)))
+                ent["boughs"].append({"name": full, "thick": "right" if right else "left"})
         kits[kind] = ent
     for k in range(GRASS_VARIANTS):
         items.append((f"gr_{k}", tuft(k)))
@@ -357,7 +377,7 @@ def main():
         items.append((f"gf_{k}", flower(k)))
     im, rects = atlas(items, 2048)
     im.save(os.path.join(SPR, "nature_art.png"))
-    swap = {f"na_{F}_oak": "kit:oak"} if "oak" in kits else {}
+    swap = {n: f"kit:{k}" for k, names in KIT_SWAP.items() if k in kits for n in names}
 
     def sw(lst):
         lst[:] = [swap.get(n, n) for n in lst]
@@ -392,7 +412,8 @@ def main():
            " mouse: то же под курсором (трава расступается, видно, что под ней), ease_s — за сколько секунд догоняет курсор."
            " flowers: цветущие пучки gf_* в своих цветах, доля у земли — flowers; tone_patch_m — размер пятен тона;"
            " ниже thin_below_px_per_m рисуется каждый второй пучок."
-           " kits (LR-185): деревья из частей: trunks — стволы, boughs — сучья (thick — с какой стороны толстый конец), clumps — шапки листвы (первая — главная масса кроны),"
+           " kits (LR-185): деревья из частей: form — как собирать (round крона шапками, crown_high крона наверху высокого ствола, tier ярусы хвои снизу вверх,"
+           " column колонна кипариса, palm вайи от макушки, bush куст без ствола, bare голые сучья), stand_in — части временные (kit_parts.py), пока codex не нарисует свои; trunk_top — где верх ствола от середины картинки (px); trunks — стволы, boughs — сучья (у пальмы вайи) (thick — с какой стороны толстый конец), clumps — шапки листвы (первая — главная масса кроны),"
            " size — разброс роста, sway_m — качание кроны; в pick, tall дерево набора пишется как kit:<имя>, окно собирает каждое дерево по его зерну."
            " clusters: кучки по месту: grounds — покрашенные земли, where — flat (ровное место), foot (подножие склона или обрыва), slope (склон), cliff (отвес), any;"
            " every_m — шаг решётки центров, chance — доля клеток решётки с кучкой, count — от и до штук в радиусе radius_m, core — что в середине, rim — что по краю,"

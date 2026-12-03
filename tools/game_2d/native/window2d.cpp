@@ -564,8 +564,11 @@ struct Window::Impl : Ctx {
     // LR-185: trees assembled from parts (nature_art.json kits): a trunk, boughs, clumps of foliage; every tree its own by a seed
     struct TreeKit {
         std::vector<SDL_FRect> trunks, clumps;
+        std::vector<float> trunkTop;   // LR-185: the top of each trunk from its picture's middle (art px)
         std::vector<std::pair<SDL_FRect, bool>> boughs;   // the picture, its thick end on the right
         double sizeLo = 0.8, sizeHi = 1.15, sway = 0.06;
+        int form = 0;   // LR-185: 0 round, 1 crown_high, 2 tier, 3 column, 4 palm, 5 bush, 6 bare
+        SDL_FRect mass() const { return !clumps.empty() ? clumps[0] : !trunks.empty() ? trunks[0] : SDL_FRect{0, 0, 32, 32}; }
     };
     struct TreePart {
         SDL_FRect src;
@@ -592,6 +595,10 @@ struct Window::Impl : Ctx {
         };
         auto R = [&](int n) { return std::min(n - 1, int(U(0, n))); };
         std::vector<TreePart> out;
+        if (k.form >= 1) {
+            shapeTree(k, out, U, R);
+            return treeCache[key] = std::move(out);
+        }
         const SDL_FRect tr = k.trunks[std::size_t(R(int(k.trunks.size())))];
         const bool tflip = U(0, 1) < 0.5;
         const double tk = U(k.sizeLo, k.sizeHi) * U(0.9, 1.1), tw = tr.w * tk, th = tr.h * tk * U(0.95, 1.25);
@@ -628,6 +635,115 @@ struct Window::Impl : Ctx {
             for (std::size_t i = 0; i < front.size(); ++i) clump({1, 2, 2, 3}, tk * U(0.6, 0.9), 0.96 + 0.04 * double(i) / double(std::max<std::size_t>(1, front.size())), front[i].second, front[i].first);
         }
         return treeCache[key] = std::move(out);
+    }
+    // LR-185: the other forms of a tree: a crown high on a bare trunk (pine), tiers of a spruce from the foot up,
+    // a cypress's column, a palm's fronds from its top, a bush with no trunk, bare boughs (a dead tree)
+    template <class FU, class FR>
+    void shapeTree(const TreeKit& k, std::vector<TreePart>& out, FU& U, FR& R) {
+        const double tk = U(k.sizeLo, k.sizeHi) * U(0.9, 1.1);
+        double th = 0, topX = 0;
+        SDL_FRect tr{0, 0, 0, 0};
+        const bool flipT = U(0, 1) < 0.5;
+        if (!k.trunks.empty()) {
+            const std::size_t ti = std::size_t(R(int(k.trunks.size())));
+            tr = k.trunks[ti];
+            th = tr.h * tk;
+            topX = (ti < k.trunkTop.size() ? k.trunkTop[ti] : 0.0) * tk * (flipT ? -1 : 1);   // the crown hangs on the trunk's top
+        }
+        auto part = [&](const SDL_FRect& r, double kk, double x, double y, double shade, bool crown, bool flip) {
+            out.push_back({r, float(x), float(y), float(r.w * kk), float(r.h * kk), flip, float(std::min(1.0, shade)), crown});
+        };
+        auto pickC = [&](int lo, int hi) {   // a clump among [lo, hi)
+            lo = std::min(lo, int(k.clumps.size()) - 1), hi = std::clamp(hi, lo + 1, int(k.clumps.size()));
+            return k.clumps[std::size_t(lo + R(hi - lo))];
+        };
+        auto trunkPart = [&]() { if (th > 0) part(tr, tk, 0, th / 2, 1.0, false, flipT); };
+        auto boughs = [&](int n, double lo, double hi, double kk) {
+            for (int i = 0; i < n && !k.boughs.empty(); ++i) {
+                const auto& [b, thickRight] = k.boughs[std::size_t(R(int(k.boughs.size())))];
+                const bool left = (U(0, 1) < 0.5) == (i % 2 == 0);
+                const double bk = tk * U(kk * 0.8, kk * 1.1), bw = b.w * bk, cy = th * U(lo, hi);
+                part(b, bk, left ? 3 - bw / 2 : -3 + bw / 2, cy, 0.88, false, thickRight != left);
+            }
+        };
+        switch (k.form) {
+        case 1: {   // a crown high on a bare trunk: a few flat masses at the top
+            boughs(2 + R(2), 0.6, 0.85, 0.9);
+            trunkPart();
+            if (k.clumps.empty()) break;
+            const SDL_FRect m = k.clumps[0];
+            const double cy = th * U(0.9, 0.98), cx = topX + U(-3, 3);
+            for (int i = 0, n = 3 + R(3); i < n; ++i)
+                part(pickC(1, 4), tk * U(0.75, 1.0), cx + U(-0.45, 0.45) * m.w * tk, cy + U(0.0, 0.35) * m.h * tk, 0.8, true, U(0, 1) < 0.5);
+            part(m, tk * U(0.9, 1.1), cx, cy, 0.94, true, U(0, 1) < 0.5);
+            for (int i = 0, n = 1 + R(3); i < n; ++i)
+                part(pickC(1, 4), tk * U(0.6, 0.85), cx + U(-0.5, 0.5) * m.w * tk, cy - U(0.05, 0.3) * m.h * tk, 1.0, true, U(0, 1) < 0.5);
+            break;
+        }
+        case 2: {   // tiers: the widest at the foot of the crown, each next narrower and higher; the tip on top
+            trunkPart();
+            const int nt = int(k.clumps.size()) - 1;
+            if (nt < 1) break;
+            const double base = th * U(0.08, 0.14), top = th * U(0.95, 1.02);
+            const int skip = R(2);   // a younger tree loses its lowest tier
+            const int n = nt - skip;
+            for (int i = 0; i < n; ++i) {
+                const SDL_FRect c = k.clumps[std::size_t(i + skip)];
+                const double f = double(i) / std::max(1, n - 1), y = base + (top - base) * f;
+                part(c, tk * U(0.92, 1.08), topX * f + U(-1.5, 1.5), y, 0.82 + 0.18 * f, true, U(0, 1) < 0.5);
+            }
+            const SDL_FRect tip = k.clumps[std::size_t(nt)];
+            part(tip, tk, topX, top + tip.h * tk * 0.35, 1.0, true, false);
+            break;
+        }
+        case 3: {   // a column: the main flame on a short trunk, lesser ones along its sides
+            trunkPart();
+            if (k.clumps.empty()) break;
+            const SDL_FRect m = k.clumps[0];
+            const double kk = tk * U(0.9, 1.15), mh = m.h * kk, cy = th * 0.6 + mh / 2;
+            for (int i = 0, n = 1 + R(3); i < n; ++i) {
+                const SDL_FRect c = pickC(1, 4);
+                part(c, kk * U(0.8, 1.0), U(-0.28, 0.28) * m.w * kk, cy - mh * U(0.0, 0.3), 0.8, true, U(0, 1) < 0.5);
+            }
+            part(m, kk, 0, cy, 0.95, true, U(0, 1) < 0.5);
+            break;
+        }
+        case 4: {   // a palm: fronds from the top of the trunk, the back ones darker, the heart over them
+            if (th <= 0) break;
+            const int n = 5 + R(4);
+            std::vector<std::pair<int, bool>> fr;   // which, to the left
+            for (int i = 0; i < n && !k.boughs.empty(); ++i) fr.push_back({R(int(k.boughs.size())), i % 2 == 0});
+            trunkPart();
+            for (int pass = 0; pass < 2; ++pass)
+                for (std::size_t i = 0; i < fr.size(); ++i) {
+                    if (int(i % 3 == 0) != (1 - pass)) continue;   // a third behind, then the rest in front
+                    const auto& [b, thickRight] = k.boughs[std::size_t(fr[i].first)];
+                    const bool left = fr[i].second;
+                    const double bk = tk * U(0.8, 1.05), bw = b.w * bk, bh = b.h * bk;
+                    (void)bh;   // a frond's base sits in the middle of its picture's height
+                    const double cx = topX + (left ? -bw / 2 + 2 : bw / 2 - 2), cy = th - 1 + U(-2, 2);
+                    part(b, bk, cx, cy, pass == 0 ? 0.78 : 1.0, true, thickRight != left);
+                }
+            if (!k.clumps.empty()) part(k.clumps[0], tk, topX, th - 2, 1.0, true, false);
+            break;
+        }
+        case 5: {   // a bush: masses on the ground, the main in the middle
+            if (k.clumps.empty()) break;
+            const SDL_FRect m = k.clumps[0];
+            const double kk = tk, mh = m.h * kk;
+            for (int i = 0, n = 2 + R(3); i < n; ++i)
+                part(pickC(1, 4), kk * U(0.7, 1.0), U(-0.45, 0.45) * m.w * kk, mh * U(0.45, 0.75), 0.8, true, U(0, 1) < 0.5);
+            part(m, kk, 0, mh * 0.48, 0.94, true, U(0, 1) < 0.5);
+            for (int i = 0, n = 1 + R(3); i < n; ++i)
+                part(pickC(1, 4), kk * U(0.55, 0.8), U(-0.5, 0.5) * m.w * kk, mh * U(0.25, 0.45), 1.0, true, U(0, 1) < 0.5);
+            break;
+        }
+        case 6:   // bare: boughs off a forked trunk
+            boughs(3 + R(3), 0.55, 0.95, 0.75);
+            trunkPart();
+            break;
+        default: break;
+        }
     }
     // a tree of a kit with its foot at (sx, sy): the crown's clumps sway a little, each on its own beat
     void drawTree(const std::string& name, const TreeKit& k, std::uint32_t seed, float sx, float sy, float sc, double wx, double wy) {
@@ -1106,7 +1222,7 @@ struct Window::Impl : Ctx {
 
     // --- pictures ------------------------------------------------------------------------
     Sprite sprite(const std::string& name, const Json& recolour = Json()) {
-        if (const TreeKit* k = kitOf(name)) return Sprite{artTex, k->clumps[0]};   // its size and shadow: the crown's mass
+        if (const TreeKit* k = kitOf(name)) return Sprite{artTex, k->mass()};   // its size and shadow: the crown's mass
         if (const auto a = artSprites.find(name); a != artSprites.end()) return Sprite{artTex, a->second};
         std::string k = "s:" + name;
         std::map<char, char> rc;
@@ -1850,15 +1966,24 @@ struct Window::Impl : Ctx {
                     return true;
                 };
                 SDL_FRect r;
-                for (const auto& n : e.value("trunks", Json::array()))
-                    if (rect(n, r)) k.trunks.push_back(r);
+                const Json tops = e.value("trunk_top", Json::array());
+                std::size_t ti = 0;
+                for (const auto& n : e.value("trunks", Json::array())) {
+                    if (rect(n, r)) k.trunks.push_back(r), k.trunkTop.push_back(ti < tops.size() && tops[ti].is_number() ? tops[ti].get<float>() : 0.0f);
+                    ++ti;
+                }
                 for (const auto& n : e.value("clumps", Json::array()))
                     if (rect(n, r)) k.clumps.push_back(r);
                 for (const auto& b : e.value("boughs", Json::array()))
                     if (b.is_object() && rect(b.value("name", Json()), r)) k.boughs.push_back({r, b.value("thick", std::string("left")) == "right"});
                 if (const Json sz = e.value("size", Json::array()); sz.is_array() && sz.size() >= 2) k.sizeLo = sz[0].get<double>(), k.sizeHi = sz[1].get<double>();
                 k.sway = e.value("sway_m", k.sway);
-                if (!k.trunks.empty() && !k.clumps.empty()) treeKits[name] = std::move(k);
+                static const char* forms[7] = {"round", "crown_high", "tier", "column", "palm", "bush", "bare"};
+                const std::string fm = e.value("form", std::string("round"));
+                for (int q = 0; q < 7; ++q)
+                    if (fm == forms[q]) k.form = q;
+                const bool ok = k.form == 5 ? !k.clumps.empty() : k.form == 6 ? !k.trunks.empty() : !k.trunks.empty() && !k.clumps.empty();
+                if (ok) treeKits[name] = std::move(k);
             }
         }
         grassCfg = GrassCfg{};
@@ -3992,6 +4117,26 @@ struct Window::Impl : Ctx {
         guard("drawOverheads", [&] { drawOverheads(sc); });
         guard("drawBubbles", [&] { drawBubbles(sc); });
         if (!atmos.enabled) guard("drawNight", [&] { drawNight(); });
+        if (const char* g = SDL_getenv("LR_2D_TREE_GALLERY")) guard("treeGallery", [&] { drawTreeGallery(g, sc); });
+    }
+    // LR-185: a shot's gallery of the trees from parts: every kit (or those named, comma separated) in a row, seeds along it
+    void drawTreeGallery(const std::string& which, double sc) {
+        fill(0, 0, float(W), float(H), hexc("#5d7a3a"));
+        std::vector<std::string> names;
+        for (const auto& [n, k] : treeKits)
+            if (which == "1" || which == "all" || ("," + which + ",").find("," + n + ",") != std::string::npos) names.push_back(n);
+        std::sort(names.begin(), names.end());
+        if (names.empty()) return;
+        const int per = 6;
+        const float rowH = float(H) / float(names.size() + 0.3), colW = float(W) / float(per + 1);
+        const float k = rowH / float(8.5 * T);
+        (void)sc;
+        for (std::size_t r = 0; r < names.size(); ++r) {
+            const TreeKit& kit = treeKits.at(names[r]);
+            const float y = rowH * float(r + 1) + rowH * 0.15f;
+            text(6, y - 14, names[r], hexc("#f4ecd8"), 12);
+            for (int c = 0; c < per; ++c) drawTree("kit:" + names[r], kit, std::uint32_t(1000 + r * 97 + c * 13), colW * float(c + 1), y - k, k, 0, 0);
+        }
     }
     // --- LR-178: the ground in 3D ------------------------------------------------------------
     struct Tri3d {
