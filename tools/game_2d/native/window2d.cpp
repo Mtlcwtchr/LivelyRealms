@@ -311,8 +311,6 @@ struct Window::Impl : Ctx {
         ui::Colour ridge{0.8f, 0.6f, 0.4f, 1.0f}, valley{0.2f, 0.12f, 0.08f, 1.0f}, fascia{0.3f, 0.18f, 0.1f, 1.0f};
         std::vector<std::string> aged;   // LR-185: the covering time has worked on (sprites)
         std::string finial;   // LR-185: what crowns the ridge's ends: knob, cross or nothing
-        SDL_FRect eavePic{0, 0, 0, 0};   // LR-185: the eave's strip (2 m long), hung eaveM below the eave instead of the fascia board
-        double eaveM = 0;
     };
     std::map<std::string, BuildCover> buildCovers;   // LR-181: a covering's ridge, valley and fascia colours
     Json buildDetails = Json::object();
@@ -2464,8 +2462,6 @@ struct Window::Impl : Ctx {
                 bc.valley = hexc(c.value("valley", std::string("#30201a")).c_str());
                 bc.fascia = hexc(c.value("fascia", std::string("#4a2e1c")).c_str());
                 bc.finial = c.value("finial", std::string());
-                if (const auto ep = buildSprites.find(c.value("eave_pic", std::string())); ep != buildSprites.end())
-                    bc.eavePic = ep->second, bc.eaveM = std::max(0.05, c.value("eave_m", 0.3));
                 for (const auto& a : c.value("aged", Json::array()))
                     if (a.is_string() && buildSprites.count(a.get<std::string>())) bc.aged.push_back(a.get<std::string>());
                 buildCovers[name] = bc;
@@ -5571,19 +5567,6 @@ struct Window::Impl : Ctx {
                     continue;
                 }
                 const bool verge = std::abs(sd.a->h - sd.b->h) > 1e-4;   // a gable's sloping edge: its barge board
-                if (!verge && cover.eavePic.w > 0 && buildTex) {   // LR-185: the covering's own edge hangs over the eave (codex's strip)
-                    const Corner *p0 = sd.a, *p1 = sd.b;
-                    const bool hz = std::abs(p1->x - p0->x) >= std::abs(p1->y - p0->y);
-                    if ((hz ? p1->x : p1->y) < (hz ? p0->x : p0->y)) std::swap(p0, p1);
-                    const double a0 = hz ? p0->x : p0->y, len = (hz ? p1->x : p1->y) - a0, ppmE = cover.eavePic.w / 2.0;
-                    double u0 = (a0 - std::floor(a0 / 2.0) * 2.0) * ppmE, u1 = u0 + len * ppmE;
-                    if (u1 > cover.eavePic.w) u0 = std::max(0.0, u0 - (u1 - cover.eavePic.w)), u1 = cover.eavePic.w;
-                    const double hang = cover.eaveM;
-                    const double q[4][3] = {{p0->x, p0->y, p0->h + 0.02}, {p1->x, p1->y, p1->h + 0.02}, {p1->x, p1->y, p1->h + 0.02 - hang}, {p0->x, p0->y, p0->h + 0.02 - hang}};
-                    const Sprite sp{buildTex, SDL_FRect{cover.eavePic.x + float(u0), cover.eavePic.y, float(u1 - u0), cover.eavePic.h}};
-                    quad3(q, ui::Colour(1, 1, 1, 1), &sp, std::clamp(0.95f * tint, 0.0f, 1.0f));
-                    continue;
-                }
                 const double q[4][3] = {{sd.a->x, sd.a->y, sd.a->h}, {sd.b->x, sd.b->y, sd.b->h}, {sd.b->x, sd.b->y, sd.b->h - fasciaM}, {sd.a->x, sd.a->y, sd.a->h - fasciaM}};
                 quad3(q, verge ? board : fascia, nullptr, 1.0f);
                 if (edgePx > 0) {

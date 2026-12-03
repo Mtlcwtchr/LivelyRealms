@@ -142,9 +142,7 @@ def curb_strip(hexc, seed):
 # LR-185: codex's narrow strips (raw6/trim_<name>.png: one seamless band on magenta)
 TRIM_CURB = {"hellenic": "kerb_stone", "nilotic": "kerb_brick", "mesopotamian": "kerb_brick", "forest": "kerb_stone", "norse": "kerb_stone", "steppe": "kerb_stone"}
 TRIM_CURB_TINT = {"forest", "norse", "steppe"}   # the hellenic limestone darkened to the belt's own stone
-# a covering -> its eave's strip and its rows (the strip hangs that many art pixels below the eave)
-TRIM_EAVE = {"roof_tile": ("roof_eave_tile", 9), "roof_shingle": ("roof_eave_shingle", 8), "roof_thatch": ("roof_eave_thatch", 11),
-             "hellenic": ("roof_eave_tile", 9), "forest": ("roof_eave_thatch", 11), "norse": ("roof_eave_shingle", 8), "steppe": ("roof_eave_thatch", 11)}
+
 
 
 def trim_band(name):
@@ -359,8 +357,7 @@ def main():
                      " LR-185: aged и aged_shade у материала — панели состаренной стены (солнечная и теневая сторона, втрое длиннее обычной), aged у покрытия —"
                      " состаренная кровля; их делает weather.py по маскам (рельеф картинки, швы, высота над землёй, потёки от свеса, шум): грязь и мох в швах и у земли,"
                      " потёки, сколы и трещины с освещением по нормалям. Стареют дома из decals.json share. covers.<покрытие>.finial — навершие на концах конька"
-                     " двускатной крыши (knob, cross, none); eave_pic и eave_m у покрытия — полоса свеса (codex, raw6/trim_*: черепичный край, солома, гонт),"
-                     " висит на eave_m ниже свеса вместо карнизной доски; бортик вокруг полов (curb_pic) тоже из полос codex (raw6/trim_kerb_*); details: cap_outline_px обводка конька и рёбер, edge_px линии по краям ската, fascia_m высота карнизной"
+                     " двускатной крыши (knob, cross, none); бортик вокруг полов (curb_pic) из полос codex (raw6/trim_kerb_*); details: cap_outline_px обводка конька и рёбер, edge_px линии по краям ската, fascia_m высота карнизной"
                      " доски, verge_board во сколько ветровая доска светлее, slope_grade тон ската от свеса к коньку, finial_m высота навершия, back_shade тон ската, уходящего от зрителя."
                      " columns: колонны веранды по набору: sides граней ствола, r0/r1 радиус ствола у подножия и вверху (в полуширинах столба),"
                      " base и cap — кольца базы и капители снизу вверх (r0, r1, h в метрах, sides, mat: shaft, trim, stone — бортик, col — цвет column; k — тон),"
@@ -393,14 +390,6 @@ def main():
         for base, k in WALLS[s]["of"].items():
             ent[base] = f"{s}_{k}"
         data["sets"][s] = ent
-    # LR-185: the eaves' strips (codex): a covering of the set (or a base one) hangs its own edge below the eave
-    for c, e in data["covers"].items():
-        te = TRIM_EAVE.get(c) or TRIM_EAVE.get(c.split("_")[0])
-        band = trim_band(te[0]) if te else None
-        if band is None:
-            continue
-        items.append((f"{c}_eave", trim_strip(band, 64, te[1])))
-        e["eave_pic"], e["eave_m"] = f"{c}_eave", round(te[1] / PX, 3)
     # LR-185: what time leaves, by masks (weather.py): every wall's panel three panels long, for the sunny
     # and for the shaded sides, every covering two tiles by two
     byname = dict(items)
