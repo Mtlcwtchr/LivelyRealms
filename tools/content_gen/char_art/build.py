@@ -257,7 +257,16 @@ def build_centaur(lpc, root):
                 if front * (x - wx) >= -1 and y < back: band[y, x] = False
             bx = np.nonzero(band.any(0))[0]
             chest = int(bx.max() if front > 0 else bx.min())
-            dx, dy = (man_x1 if front > 0 else man_x0) - chest - front, hip_y - 4 - back
+            # the man's torso stands over the front legs (the user, 03.12): the front leg pair's middle under his hips
+            low = st[back + 14:, :]
+            lx = np.nonzero(low.any(0))[0]
+            runs = np.split(lx, np.nonzero(np.diff(lx) > 1)[0] + 1)
+            leg = runs[-1] if front > 0 else runs[0]
+            if len(runs) > 1 and len(leg) < 3: leg = runs[-2] if front > 0 else runs[1]
+            hip = mm[max(0, hip_y - 8):hip_y + 1]
+            hx = np.nonzero(hip.any(0))[0]
+            man_cx = (hx.min() + hx.max()) / 2
+            dx, dy = int(round(man_cx - leg.mean())), hip_y - 4 - back
             leg_y = back + 16
             cut = (lambda wx, front, back: lambda y, x: front * (x - wx) >= -1 and y < back)(wx, front, back)
         for c in range(5):
@@ -271,6 +280,11 @@ def build_centaur(lpc, root):
             ty, tx = ys + dy, xs + dx
             ok = (ty >= 0) & (ty < FF) & (tx >= 0) & (tx < FF)
             sh[ty[ok], tx[ok]] = fr[ys[ok], xs[ok]]
+            if side in 'EW':   # the breast slopes forward from the man's belly, nothing boxy ahead of him
+                mf_ = hx.max() if front > 0 else hx.min()
+                for y, x in np.argwhere(sh[..., 3] > 0):
+                    if front * (x - mf_) > max(0, y - hip_y + 2) * 0.7: sh[y, x] = 0
+                sh[~biggest(sh[..., 3] > 0)] = 0
             body[r * FF:(r + 1) * FF, c * FF:(c + 1) * FF] = sh
     rgb = body[..., :3].astype(float); on = body[..., 3] > 0
     inner = on & (lum(rgb) >= 48)
