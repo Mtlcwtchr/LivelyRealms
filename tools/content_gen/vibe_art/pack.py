@@ -139,7 +139,7 @@ def main():
         for r in ("roof_a", "roof_b"):
             t = load("out2", s, r + ".png")
             items.append((f"{s}_{r}", twice_down(t)))
-            data["covers"][f"{s}_{r}"] = {"ridge": mean_hex(t, 1.22), "valley": mean_hex(t, 0.5), "fascia": mean_hex(t, 0.62)}
+            data["covers"][f"{s}_{r}"] = {"ridge": mean_hex(t, 1.22), "valley": mean_hex(t, 0.5), "fascia": mean_hex(t, 0.62), "finial": FINIALS[s]}
         for o in ("door", "window", "floor"):
             items.append((f"{s}_{o}", load("out2", s, o + ".png")))
         ent = {"floor": f"{s}_floor", "column": COLUMNS[s]}

@@ -299,6 +299,7 @@ struct Window::Impl : Ctx {
     double buildPlainShare = 0.0;
     struct BuildCover {
         ui::Colour ridge{0.8f, 0.6f, 0.4f, 1.0f}, valley{0.2f, 0.12f, 0.08f, 1.0f}, fascia{0.3f, 0.18f, 0.1f, 1.0f};
+        std::string finial;   // LR-185: what crowns the ridge's ends: knob, cross or nothing
     };
     std::map<std::string, BuildCover> buildCovers;   // LR-181: a covering's ridge, valley and fascia colours
     Json buildDetails = Json::object();
@@ -1569,6 +1570,7 @@ struct Window::Impl : Ctx {
                 bc.ridge = hexc(c.value("ridge", std::string("#d0a070")).c_str());
                 bc.valley = hexc(c.value("valley", std::string("#30201a")).c_str());
                 bc.fascia = hexc(c.value("fascia", std::string("#4a2e1c")).c_str());
+                bc.finial = c.value("finial", std::string());
                 buildCovers[name] = bc;
             }
         buildDetails = j.value("details", Json::object());
@@ -3797,10 +3799,25 @@ struct Window::Impl : Ctx {
         const auto bcIt = buildCovers.find(r.cover);
         const BuildCover cover = bcIt != buildCovers.end() ? bcIt->second : BuildCover{};
         const ui::Colour fascia = bcIt != buildCovers.end() ? cover.fascia : col(sprites.colour('C'));
+        const float edgePx = float(buildDetails.value("edge_px", 0.0));
+        const double fasciaM = buildDetails.value("fascia_m", 0.2);
         const std::uint32_t bh = hash2(int(r.building & 0xffff), int((r.building >> 16) & 0xffff), 1811u);
         const float tint = 1.0f + float(buildDetails.value("tint", 0.0)) * (float(bh & 0xff) / 127.5f - 1.0f);   // LR-181: every house's roof a touch lighter or darker
         float tw = 1, th = 1;
         SDL_GetTextureSize(tile.tex, &tw, &th);
+        // LR-185: the slope a little darker at the eave and lighter at the ridge
+        double hTop = r.base;
+        for (const Corner& q : cor) hTop = std::max(hTop, q.h);
+        const double hLow = r.base - 0.15, gradK = buildDetails.value("slope_grade", 0.0);
+        auto grade = [&](double h) { return float(1.0 + gradK * (std::clamp((h - hLow) / std::max(0.5, hTop - hLow), 0.0, 1.0) - 0.55)); };
+        auto tone = [](const ui::Colour& c, float k) { return ui::Colour{std::min(1.0f, c.r * k), std::min(1.0f, c.g * k), std::min(1.0f, c.b * k), c.a}; };
+        const ui::Colour board = tone(fascia, float(buildDetails.value("verge_board", 1.0))), lip = tone(cover.ridge, 0.92f), under = tone(fascia, 0.55f);
+        struct Seg {
+            double x0, y0, h0, x1, y1, h1;
+            float px;
+            ui::Colour c;
+        };
+        std::vector<Seg> lines;   // the edges' lines, drawn over the whole covering
         for (const Cell& c : cells) {
             const Corner &c00 = C(c.x, c.y), &c10 = C(c.x + 1, c.y), &c11 = C(c.x + 1, c.y + 1), &c01 = C(c.x, c.y + 1);
             // two triangles split along the diagonal that climbs most (a hip or a valley
@@ -3846,7 +3863,8 @@ struct Window::Impl : Ctx {
                         } else {
                             o.tex_coord = {(tile.src.x + ((q == 1 || q == 2) ? tile.src.w : 0)) / tw, (tile.src.y + (q >= 2 ? tile.src.h : 0)) / th};
                         }
-                        o.color = {l, l, l, 1.0f};
+                        const float lg = std::min(1.0f, l * grade(cs[q]->h));
+                        o.color = {lg, lg, lg, 1.0f};
                     }
                 }
                 {   // LR-184: the same a pixel lower first, so no hairline shows between the cells
@@ -3862,35 +3880,84 @@ struct Window::Impl : Ctx {
                 const Corner *a, *b;
             } sides[4] = {{0, 1, &c01, &c11}, {0, -1, &c10, &c00}, {1, 0, &c11, &c10}, {-1, 0, &c00, &c01}};
             for (const auto& sd : sides) {
-                if (roofed(c.x + sd.dx, c.y + sd.dy) || sd.dx * tvx + sd.dy * tvy <= 0.02) continue;
-                const double q[4][3] = {{sd.a->x, sd.a->y, sd.a->h}, {sd.b->x, sd.b->y, sd.b->h}, {sd.b->x, sd.b->y, sd.b->h - 0.2}, {sd.a->x, sd.a->y, sd.a->h - 0.2}};
-                quad3(q, fascia, nullptr, 1.0f);
+                if (roofed(c.x + sd.dx, c.y + sd.dy)) continue;
+                if (sd.dx * tvx + sd.dy * tvy <= 0.02) {   // LR-185: the far and the side edges: a dark line closes the outline
+                    if (edgePx > 0) lines.push_back({sd.a->x, sd.a->y, sd.a->h, sd.b->x, sd.b->y, sd.b->h, edgePx, under});
+                    continue;
+                }
+                const bool verge = std::abs(sd.a->h - sd.b->h) > 1e-4;   // a gable's sloping edge: its barge board
+                const double q[4][3] = {{sd.a->x, sd.a->y, sd.a->h}, {sd.b->x, sd.b->y, sd.b->h}, {sd.b->x, sd.b->y, sd.b->h - fasciaM}, {sd.a->x, sd.a->y, sd.a->h - fasciaM}};
+                quad3(q, verge ? board : fascia, nullptr, 1.0f);
+                if (edgePx > 0) {
+                    lines.push_back({sd.a->x, sd.a->y, sd.a->h - fasciaM, sd.b->x, sd.b->y, sd.b->h - fasciaM, edgePx, under});
+                    lines.push_back({sd.a->x, sd.a->y, sd.a->h, sd.b->x, sd.b->y, sd.b->h, edgePx, verge ? tone(board, 1.25f) : lip});
+                }
             }
         }
         // LR-181: the ridge's cap, the hips' and the valleys' lines over the covering
         if (bcIt != buildCovers.end()) {
             const float ridgePx = float(buildDetails.value("ridge_px", 2.0)), hipPx = float(buildDetails.value("hip_px", 1.0));
+            const float linePx = float(buildDetails.value("cap_outline_px", 0.0));
             const double eps = 1e-4;
             auto inside = [&](int i, int j) { return i >= 0 && j >= 0 && i <= W && j <= H; };
             auto ridgeAt = [&](int i, int j, bool hz) {   // the corner tops its neighbours across the edge
                 const int ax = hz ? 0 : 1, ay = hz ? 1 : 0;
                 return inside(i - ax, j - ay) && inside(i + ax, j + ay) && C(i - ax, j - ay).h < C(i, j).h - eps && C(i + ax, j + ay).h < C(i, j).h - eps;
             };
+            std::vector<Seg> caps;
+            std::map<std::pair<int, int>, int> ridgeEnds;   // a ridge's corner -> how many of its pieces meet there
             for (int j = 0; j <= H; ++j)
                 for (int i = 0; i <= W; ++i) {
-                    if (i < W && (roofed(i, j - 1) || roofed(i, j)) && ridgeAt(i, j, true) && ridgeAt(i + 1, j, true)) seg3(C(i, j).x, C(i, j).y, C(i, j).h + 0.04, C(i + 1, j).x, C(i + 1, j).y, C(i + 1, j).h + 0.04, ridgePx, cover.ridge);
-                    if (j < H && (roofed(i - 1, j) || roofed(i, j)) && ridgeAt(i, j, false) && ridgeAt(i, j + 1, false)) seg3(C(i, j).x, C(i, j).y, C(i, j).h + 0.04, C(i, j + 1).x, C(i, j + 1).y, C(i, j + 1).h + 0.04, ridgePx, cover.ridge);
+                    if (i < W && (roofed(i, j - 1) || roofed(i, j)) && ridgeAt(i, j, true) && ridgeAt(i + 1, j, true)) {
+                        caps.push_back({C(i, j).x, C(i, j).y, C(i, j).h + 0.04, C(i + 1, j).x, C(i + 1, j).y, C(i + 1, j).h + 0.04, ridgePx, cover.ridge});
+                        ++ridgeEnds[{i, j}], ++ridgeEnds[{i + 1, j}];
+                    }
+                    if (j < H && (roofed(i - 1, j) || roofed(i, j)) && ridgeAt(i, j, false) && ridgeAt(i, j + 1, false)) {
+                        caps.push_back({C(i, j).x, C(i, j).y, C(i, j).h + 0.04, C(i, j + 1).x, C(i, j + 1).y, C(i, j + 1).h + 0.04, ridgePx, cover.ridge});
+                        ++ridgeEnds[{i, j}], ++ridgeEnds[{i, j + 1}];
+                    }
                 }
+            const std::size_t nRidge = caps.size();
             for (const Cell& c : cells) {
                 const Corner* cs[4] = {&C(c.x, c.y), &C(c.x + 1, c.y), &C(c.x + 1, c.y + 1), &C(c.x, c.y + 1)};
                 for (int q = 0; q < 4; ++q) {
                     const Corner &p = *cs[q], &o = *cs[(q + 2) % 4], &a = *cs[(q + 1) % 4], &b2 = *cs[(q + 3) % 4];
                     if (std::abs(a.h - b2.h) > eps) continue;
-                    if (p.h > a.h + eps && o.h <= a.h + eps) seg3(o.x, o.y, o.h + 0.03, p.x, p.y, p.h + 0.03, hipPx, cover.ridge);          // a hip climbs to p
-                    else if (p.h < a.h - eps && std::abs(o.h - a.h) < eps) seg3(p.x, p.y, p.h + 0.02, o.x, o.y, o.h + 0.02, hipPx, cover.valley);   // a valley runs down to p
+                    if (p.h > a.h + eps && o.h <= a.h + eps) caps.push_back({o.x, o.y, o.h + 0.03, p.x, p.y, p.h + 0.03, hipPx, cover.ridge});          // a hip climbs to p
+                    else if (p.h < a.h - eps && std::abs(o.h - a.h) < eps) lines.push_back({p.x, p.y, p.h + 0.02, o.x, o.y, o.h + 0.02, hipPx, cover.valley});   // a valley runs down to p
                 }
             }
-        }
+            // LR-185: the edges' lines, then the caps: a dark outline under each, the cap over it, the joints of the ridge's tiles
+            for (const Seg& g : lines) seg3(g.x0, g.y0, g.h0, g.x1, g.y1, g.h1, g.px, g.c);
+            if (linePx > 0)
+                for (const Seg& g : caps) seg3(g.x0, g.y0, g.h0, g.x1, g.y1, g.h1, g.px + 2 * linePx, cover.valley);
+            for (const Seg& g : caps) seg3(g.x0, g.y0, g.h0, g.x1, g.y1, g.h1, g.px, g.c);
+            if (linePx > 0)
+                for (std::size_t k = 0; k < nRidge; ++k) {
+                    const Seg& g = caps[k];
+                    const double t = 0.12;
+                    seg3(g.x0, g.y0, g.h0, g.x0 + (g.x1 - g.x0) * t, g.y0 + (g.y1 - g.y0) * t, g.h0, g.px, tone(cover.ridge, 0.72f));
+                }
+            // what crowns the ridge's ends
+            if (const double fm = buildDetails.value("finial_m", 0.0); fm > 0 && !cover.finial.empty() && cover.finial != "none")
+                for (const auto& [ij, n] : ridgeEnds) {
+                    if (n != 1) continue;
+                    const Corner& p = C(ij.first, ij.second);
+                    if (cover.finial == "cross" && gable) {   // the barge boards cross over the gable's top
+                        const double dx = gable == 2 ? fm : 0, dy = gable == 1 ? fm : 0;
+                        const bool end = gable == 1 ? ij.first == 0 || ij.first == W : ij.second == 0 || ij.second == H;
+                        if (!end) continue;
+                        for (int sgn = -1; sgn <= 1; sgn += 2) {
+                            seg3(p.x - sgn * dx * 0.3, p.y - sgn * dy * 0.3, p.h - slope * fm * 0.3, p.x + sgn * dx, p.y + sgn * dy, p.h + slope * fm + 0.1, 2.0f + 2 * linePx, under);
+                            seg3(p.x - sgn * dx * 0.3, p.y - sgn * dy * 0.3, p.h - slope * fm * 0.3, p.x + sgn * dx, p.y + sgn * dy, p.h + slope * fm + 0.1, 2.0f, tone(board, 1.2f));
+                        }
+                    } else {
+                        seg3(p.x, p.y, p.h, p.x, p.y, p.h + fm, 3.0f + 2 * linePx, cover.valley);
+                        seg3(p.x, p.y, p.h, p.x, p.y, p.h + fm - 0.03, 3.0f, cover.ridge);
+                    }
+                }
+        } else
+            for (const Seg& g : lines) seg3(g.x0, g.y0, g.h0, g.x1, g.y1, g.h1, g.px, g.c);
         // LR-181: a chimney through the slope on the viewer's side of the ridge, with its smoke
         const Json CH = buildDetails.value("chimney", Json::object());
         if (buildTex && r.wallMat >= 0 && r.wallMat < int(buildMats.size()) && buildMats[std::size_t(r.wallMat)].chimney.w > 0 && (hash2(int(r.building & 0xffff) * 7 + 3, int((r.building >> 16) & 0xffff) + 11, 1812u) % 1000) < CH.value("share", 0.0) * 1000) {

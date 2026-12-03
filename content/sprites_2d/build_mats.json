@@ -262,82 +262,81 @@
   "roof_tile": {
    "ridge": "#d67a4c",
    "valley": "#4a1a12",
-   "fascia": "#5a2a1a"
+   "fascia": "#5a2a1a", "finial": "knob"
   },
   "roof_shingle": {
    "ridge": "#a28456",
    "valley": "#241810",
-   "fascia": "#3e2c1c"
+   "fascia": "#3e2c1c", "finial": "knob"
   },
   "roof_thatch": {
    "ridge": "#e6d68a",
    "valley": "#4a3a18",
-   "fascia": "#6e5a24"
+   "fascia": "#6e5a24", "finial": "knob"
   },
   "hellenic_roof_a": {
    "ridge": "#f5763d",
    "valley": "#643019",
-   "fascia": "#7c3c1f"
+   "fascia": "#7c3c1f", "finial": "knob"
   },
   "hellenic_roof_b": {
    "ridge": "#ef9d57",
    "valley": "#624023",
-   "fascia": "#794f2c"
+   "fascia": "#794f2c", "finial": "knob"
   },
   "nilotic_roof_a": {
    "ridge": "#eb9c4e",
    "valley": "#603f1f",
-   "fascia": "#774f27"
+   "fascia": "#774f27", "finial": "none"
   },
   "nilotic_roof_b": {
    "ridge": "#ad9341",
    "valley": "#473c1a",
-   "fascia": "#584b21"
+   "fascia": "#584b21", "finial": "none"
   },
   "mesopotamian_roof_a": {
    "ridge": "#e89650",
    "valley": "#5f3d21",
-   "fascia": "#754c29"
+   "fascia": "#754c29", "finial": "none"
   },
   "mesopotamian_roof_b": {
    "ridge": "#e99d44",
    "valley": "#5f401b",
-   "fascia": "#764f22"
+   "fascia": "#764f22", "finial": "none"
   },
   "forest_roof_a": {
    "ridge": "#db933d",
    "valley": "#593c19",
-   "fascia": "#6f4a1f"
+   "fascia": "#6f4a1f", "finial": "cross"
   },
   "forest_roof_b": {
    "ridge": "#816b1a",
    "valley": "#352c0a",
-   "fascia": "#41360d"
+   "fascia": "#41360d", "finial": "cross"
   },
   "norse_roof_a": {
    "ridge": "#766722",
    "valley": "#302a0e",
-   "fascia": "#3c3411"
+   "fascia": "#3c3411", "finial": "cross"
   },
   "norse_roof_b": {
    "ridge": "#98663f",
    "valley": "#3e2a1a",
-   "fascia": "#4d3420"
+   "fascia": "#4d3420", "finial": "cross"
   },
   "steppe_roof_a": {
    "ridge": "#ffcc92",
    "valley": "#6c533c",
-   "fascia": "#86684a"
+   "fascia": "#86684a", "finial": "knob"
   },
   "steppe_roof_b": {
    "ridge": "#d88653",
    "valley": "#583722",
-   "fascia": "#6d442a"
+   "fascia": "#6d442a", "finial": "knob"
   }
  },
  "details": {
-  "ridge_px": 2,
-  "hip_px": 1,
+  "ridge_px": 3, "hip_px": 2, "cap_outline_px": 1, "edge_px": 1, "fascia_m": 0.24, "verge_board": 1.7, "slope_grade": 0.22, "finial_m": 0.35,
   "tint": 0.07,
   "eave_shade_m": 0.4,
   "eave_shade": 0.28,
