@@ -2826,52 +2826,109 @@ struct Window::Impl : Ctx {
         const double t[4][3] = {{b.x0, b.y0, b.top}, {b.x1, b.y0, b.top}, {b.x1, b.y1, b.top}, {b.x0, b.y1, b.top}};
         quad3(t, cb, nullptr, 0.8f);
     }
-    // a hip roof over the building's box: every cell a tile quad at the roof's height, lit by its slope
+    // a hip roof over the building's cells, whatever their outline: a corner's height is its
+    // distance into the roof (the largest square of roof cells round it) times the slope, so
+    // slopes, ridges, hips and valleys follow the plan (an L, a T, a yard); the outer corners
+    // reach out to the eave
     void drawRoofSolid(const RoofSolid& r) {
         const Json S = V3J.value("solids", Json::object());
-        const double rise = S.value("roof_rise_m", 1.8), eave = S.value("roof_eave_m", 0.35);
+        const double slope = S.value("roof_slope", 0.7), eave = S.value("roof_eave_m", 0.35), maxRise = S.value("roof_rise_max_m", 4.0);
         Sprite tile = sprite("tl_roof");
         bool atlasTile = false;
         if (const auto wt = wallTex.find(S.value("roof_texture", std::string("roof_tile"))); wallsTex && wt != wallTex.end()) tile = Sprite{wallsTex, wt->second}, atlasTile = true;
-        const double x0 = r.x0 - eave, y0 = r.y0 - eave, x1 = r.x1 + eave, y1 = r.y1 + eave;
-        const double half = std::max(0.5, std::min(x1 - x0, y1 - y0) / 2);
-        auto hAt = [&](double x, double y) {
-            const double d = std::min({x - x0, x1 - x, y - y0, y1 - y});
-            return r.base - 0.15 + rise * std::clamp(d / half, 0.0, 1.0);
+        const int X0 = int(std::floor(r.x0)), Y0 = int(std::floor(r.y0)), W = std::max(1, int(std::ceil(r.x1)) - X0), H = std::max(1, int(std::ceil(r.y1)) - Y0);
+        std::vector<char> in(std::size_t(W) * std::size_t(H), 0);
+        for (const auto& [cx, cy] : r.cells)
+            if (cx >= X0 && cy >= Y0 && cx < X0 + W && cy < Y0 + H) in[std::size_t(cy - Y0) * W + (cx - X0)] = 1;
+        auto roofed = [&](int x, int y) { return x >= 0 && y >= 0 && x < W && y < H && in[std::size_t(y) * W + x]; };
+        // a corner (i, j) of the cells' grid: its depth into the roof and where its vertex stands
+        struct Corner {
+            double x = 0, y = 0, h = 0;
         };
+        std::vector<Corner> cor(std::size_t(W + 1) * std::size_t(H + 1));
+        for (int j = 0; j <= H; ++j)
+            for (int i = 0; i <= W; ++i) {
+                int d = 0;
+                for (;; ++d) {
+                    bool all = true;
+                    for (int y = j - d - 1; y <= j + d && all; ++y)
+                        for (int x = i - d - 1; x <= i + d && all; ++x) all = roofed(x, y);
+                    if (!all) break;
+                }
+                Corner& c = cor[std::size_t(j) * (W + 1) + i];
+                c.x = X0 + i, c.y = Y0 + j;
+                c.h = r.base - 0.15 + std::min(maxRise, slope * d);
+                if (d == 0) {   // on the outline: out to the eave, away from the roof's cells round it
+                    const bool a = roofed(i - 1, j - 1), b2 = roofed(i, j - 1), c2 = roofed(i - 1, j), e = roofed(i, j);
+                    const int ox = ((a || c2) ? 0 : -1) + ((b2 || e) ? 0 : 1) + ((a || c2) && (b2 || e) ? 0 : 0);
+                    const int oy = ((a || b2) ? 0 : -1) + ((c2 || e) ? 0 : 1);
+                    // a side of the outline moves straight out; an outer corner out both ways; an inner corner stays
+                    const int n = int(a) + int(b2) + int(c2) + int(e);
+                    if (n == 1) c.x += eave * (a || c2 ? 1 : -1), c.y += eave * (a || b2 ? 1 : -1);
+                    else if (n == 2) c.x += eave * ox, c.y += eave * oy;
+                    if (n <= 2) c.h -= slope * eave;
+                }
+            }
+        auto C = [&](int i, int j) -> const Corner& { return cor[std::size_t(j) * (W + 1) + i]; };
         struct Cell {
-            double depth, ax, ay, bx, by;
+            double depth;
+            int x, y;
         };
         std::vector<Cell> cells;
-        for (const auto& [cx, cy] : r.cells) {
-            // the outer cells reach out to the eave
-            const double ax = cx <= r.x0 ? x0 : cx, ay = cy <= r.y0 ? y0 : cy, bx = cx + 1 >= r.x1 ? x1 : cx + 1, by = cy + 1 >= r.y1 ? y1 : cy + 1;
-            cells.push_back({v3.depth((ax + bx) / 2, (ay + by) / 2, hAt((ax + bx) / 2, (ay + by) / 2)), ax, ay, bx, by});
-        }
+        for (int y = 0; y < H; ++y)
+            for (int x = 0; x < W; ++x)
+                if (roofed(x, y)) {
+                    const double hm = (C(x, y).h + C(x + 1, y).h + C(x, y + 1).h + C(x + 1, y + 1).h) / 4;
+                    cells.push_back({v3.depth(X0 + x + 0.5, Y0 + y + 0.5, hm), x, y});
+                }
         std::sort(cells.begin(), cells.end(), [](const Cell& a, const Cell& b) { return a.depth < b.depth; });
-        for (const Cell& c : cells) {
-            const double mx = (c.ax + c.bx) / 2, my = (c.ay + c.by) / 2;
-            // the slope's normal from the heights round the middle
-            const double gx = (hAt(mx + 0.4, my) - hAt(mx - 0.4, my)) / 0.8, gy = (hAt(mx, my + 0.4) - hAt(mx, my - 0.4)) / 0.8;
-            const float light = float(std::clamp(v3.shade(-gx, -gy, 1.0) * 1.08, 0.0, 1.0));
-            const double q[4][3] = {{c.ax, c.ay, hAt(c.ax, c.ay)}, {c.bx, c.ay, hAt(c.bx, c.ay)}, {c.bx, c.by, hAt(c.bx, c.by)}, {c.ax, c.by, hAt(c.ax, c.by)}};
-            Sprite part = tile;
-            if (atlasTile) {   // a 2 m texture: the cell takes its quarter
-                const int ix = ((int(std::floor(c.ax)) % 2) + 2) % 2, iy = ((int(std::floor(c.ay)) % 2) + 2) % 2;
-                part.src = SDL_FRect{tile.src.x + ix * tile.src.w / 2, tile.src.y + iy * tile.src.h / 2, tile.src.w / 2, tile.src.h / 2};
-            }
-            quad3(q, ui::Colour(1, 1, 1, 1), &part, light);
-        }
-        // the eave's dark edge towards the viewer
         double tvx, tvy;
         v3.screenDirToWorld(0, 1, tvx, tvy);
-        const double e[4][4] = {{x0, y1, x1, y1}, {x1, y0, x0, y0}, {x1, y1, x1, y0}, {x0, y0, x0, y1}};
-        const double en[4][2] = {{0, 1}, {0, -1}, {1, 0}, {-1, 0}};
-        for (int k = 0; k < 4; ++k) {
-            if (en[k][0] * tvx + en[k][1] * tvy <= 0.02) continue;
-            const double hb = r.base - 0.15;
-            const double q[4][3] = {{e[k][0], e[k][1], hb}, {e[k][2], e[k][3], hb}, {e[k][2], e[k][3], hb - 0.18}, {e[k][0], e[k][1], hb - 0.18}};
-            quad3(q, col(sprites.colour('C')), nullptr, 1.0f);
+        const ui::Colour fascia = col(sprites.colour('C'));
+        for (const Cell& c : cells) {
+            const Corner &c00 = C(c.x, c.y), &c10 = C(c.x + 1, c.y), &c11 = C(c.x + 1, c.y + 1), &c01 = C(c.x, c.y + 1);
+            Sprite part = tile;
+            if (atlasTile) {   // a 2 m texture: the cell takes its quarter
+                const int ix = (((X0 + c.x) % 2) + 2) % 2, iy = (((Y0 + c.y) % 2) + 2) % 2;
+                part.src = SDL_FRect{tile.src.x + ix * tile.src.w / 2, tile.src.y + iy * tile.src.h / 2, tile.src.w / 2, tile.src.h / 2};
+            }
+            // two triangles split along the diagonal that climbs most (a hip or a valley
+            // runs along it), each lit by its own slope
+            {
+                const Corner* cs[4] = {&c00, &c10, &c11, &c01};
+                float tw = 1, th = 1;
+                SDL_GetTextureSize(part.tex, &tw, &th);
+                const float us[4] = {part.src.x, part.src.x + part.src.w, part.src.x + part.src.w, part.src.x};
+                const float vs[4] = {part.src.y, part.src.y, part.src.y + part.src.h, part.src.y + part.src.h};
+                const bool main = std::abs(c00.h - c11.h) >= std::abs(c10.h - c01.h);
+                const int tri[2][3] = {{main ? 0 : 1, main ? 1 : 2, main ? 2 : 3}, {main ? 0 : 1, main ? 2 : 3, main ? 3 : 0}};
+                SDL_Vertex v[6];
+                for (int t = 0; t < 2; ++t) {
+                    const Corner &p0 = *cs[tri[t][0]], &p1 = *cs[tri[t][1]], &p2 = *cs[tri[t][2]];
+                    const double ax = p1.x - p0.x, ay = p1.y - p0.y, az = (p1.h - p0.h) * v3.vk, bx = p2.x - p0.x, by = p2.y - p0.y, bz = (p2.h - p0.h) * v3.vk;
+                    double nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+                    if (nz < 0) nx = -nx, ny = -ny, nz = -nz;
+                    const float l = float(std::clamp(0.5 + 0.55 * v3.shade(nx, ny, nz), 0.0, 1.0));   // softer than the ground: a roof keeps its colour in the shade
+                    for (int m = 0; m < 3; ++m) {
+                        const int q = tri[t][m];
+                        SDL_Vertex& o = v[t * 3 + m];
+                        v3.project(cs[q]->x, cs[q]->y, cs[q]->h, o.position.x, o.position.y);
+                        o.tex_coord = {us[q] / tw, vs[q] / th};
+                        o.color = {l, l, l, 1.0f};
+                    }
+                }
+                SDL_RenderGeometry(ren, part.tex, v, 6, nullptr, 0);
+            }
+            // the eave's dark edge on the outline's sides turned to the viewer
+            const struct {
+                int dx, dy;
+                const Corner *a, *b;
+            } sides[4] = {{0, 1, &c01, &c11}, {0, -1, &c10, &c00}, {1, 0, &c11, &c10}, {-1, 0, &c00, &c01}};
+            for (const auto& sd : sides) {
+                if (roofed(c.x + sd.dx, c.y + sd.dy) || sd.dx * tvx + sd.dy * tvy <= 0.02) continue;
+                const double q[4][3] = {{sd.a->x, sd.a->y, sd.a->h}, {sd.b->x, sd.b->y, sd.b->h}, {sd.b->x, sd.b->y, sd.b->h - 0.2}, {sd.a->x, sd.a->y, sd.a->h - 0.2}};
+                quad3(q, fascia, nullptr, 1.0f);
+            }
         }
     }
     // a 1 m sprite laid on the ground at the cell (x, y)
