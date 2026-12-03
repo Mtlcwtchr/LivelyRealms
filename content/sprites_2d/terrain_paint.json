@@ -295,7 +295,8 @@
    "sand"
   ],
   "onto": [
-   "road"
+   "road",
+   "field"
   ]
  },
  "wear": {
@@ -304,5 +305,23 @@
   "crack": 0.6,
   "dirt_mat": "soil",
   "moss_mat": "grass"
+ },
+ "tile_images": {
+  "_doc": "LR-185: мощёные земли текстурой: tiles — спрайт тайла -> кусок image (x, y, w — квадрат), period_m — сколько метров он покрывает; покраска 3D-рельефа кладёт его по мировым координатам (земли из edges.onto), износ идёт по его швам. Делает tools/content_gen/gen_ground_tiles.py из листов codex vibe_art/raw5.",
+  "image": "ground_tiles.png",
+  "tiles": {
+   "tl_road": {
+    "x": 0,
+    "y": 0,
+    "w": 96,
+    "period_m": 6
+   },
+   "tl_field": {
+    "x": 96,
+    "y": 0,
+    "w": 96,
+    "period_m": 6
+   }
+  }
  }
 }
