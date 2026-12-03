@@ -651,6 +651,7 @@ Json candidatesJson(const World& w, const ViewText& t, const Character& dead, co
         for (const auto& v : h.votes) (v.lean >= 0 ? yes : no)++;
         Json pts = Json::array();
         auto pt = [&](const char* m, const std::string& text, const char* tone) { pts.push_back({{"m", m}, {"text", text}, {"tone", tone}}); };
+        if (h.kin == "named") pt("+", loc("ui2d.dyn.pt.named"), "good");
         if (h.standing == "law") pt("+", loc("ui2d.dyn.pt.law"), "good");
         if (h.standing == "custom") pt("-", loc("ui2d.dyn.pt.custom." + h.why), "bad");
         if (h.standing == "council" || (!h.votes.empty() && no > 0))

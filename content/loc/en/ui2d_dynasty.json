@@ -65,5 +65,6 @@
  "chronicle.succession.council": "The kin council gave {who}'s hearth to {heir}",
  "chronicle.succession.custom": "{heir} took {who}'s hearth against the custom",
  "chronicle.succession.council_no": "The kin council would not take {heir} as head after {who}",
- "chronicle.succession.named": "{who} named {heir} the heir"
+ "chronicle.succession.named": "{who} named {heir} the heir",
+ "ui2d.dyn.pt.named": "Named heir by the head"
 }

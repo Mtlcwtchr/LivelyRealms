@@ -65,5 +65,6 @@
  "chronicle.succession.council": "Совет рода отдал очаг {who} — {heir}",
  "chronicle.succession.custom": "{heir} взял очаг {who} против обычая",
  "chronicle.succession.council_no": "Совет рода не принял {heir} главой после {who}",
- "chronicle.succession.named": "{who} назвал наследником {heir}"
+ "chronicle.succession.named": "{who} назвал наследником {heir}",
+ "ui2d.dyn.pt.named": "Назван главой наследником"
 }
