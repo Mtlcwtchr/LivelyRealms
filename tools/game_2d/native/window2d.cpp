@@ -299,6 +299,7 @@ struct Window::Impl : Ctx {
     double buildPlainShare = 0.0;
     struct BuildCover {
         ui::Colour ridge{0.8f, 0.6f, 0.4f, 1.0f}, valley{0.2f, 0.12f, 0.08f, 1.0f}, fascia{0.3f, 0.18f, 0.1f, 1.0f};
+        std::string finial;   // LR-185: what crowns the ridge's ends: knob, cross or nothing
     };
     std::map<std::string, BuildCover> buildCovers;   // LR-181: a covering's ridge, valley and fascia colours
     Json buildDetails = Json::object();
@@ -320,6 +321,50 @@ struct Window::Impl : Ctx {
     std::map<std::string, std::map<std::string, FurnPic>> furnThings;   // object type -> set -> pictures
     double furnPpm = 32.0, furnFoot = 0.4;
     SDL_Texture* buildTex = nullptr;
+    // LR-185: decals.json: what time leaves on the buildings (moss, dirt, drips, cracks, chips, ivy)
+    struct DecalRule {
+        std::vector<SDL_FRect> pics;
+        int at = 0;   // 0 the foot, 1 under the eave, 2 the middle
+        double chance = 0, north = 0, low = 0, lift = 0;
+        float alpha = 1;
+    };
+    std::vector<DecalRule> decalWalls, decalRoofs;
+    SDL_Texture* decalTex = nullptr;
+    double decalPpm = 32, decalShare = 1;
+    void loadDecals(const std::filesystem::path& dir) {
+        decalWalls.clear(), decalRoofs.clear();
+        if (decalTex) SDL_DestroyTexture(decalTex), decalTex = nullptr;
+        const Json j = parseOr(readText(dir / "decals.json"), Json::object());
+        if (!j.is_object() || !j.contains("sprites") || !j.value("enabled", true)) return;
+        SDL_Surface* sf = IMG_Load((dir / j.value("image", std::string("decals.png"))).string().c_str());
+        if (!sf) return;
+        decalTex = SDL_CreateTextureFromSurface(ren, sf);
+        SDL_DestroySurface(sf);
+        if (!decalTex) return;
+        SDL_SetTextureScaleMode(decalTex, SDL_SCALEMODE_NEAREST);
+        SDL_SetTextureBlendMode(decalTex, SDL_BLENDMODE_BLEND);
+        decalPpm = std::max(1.0, j.value("px_per_m", 32.0)), decalShare = j.value("share", 1.0);
+        auto rules = [&](const char* key, std::vector<DecalRule>& out) {
+            for (const auto& e : j.value(key, Json::array())) {
+                if (!e.is_object()) continue;
+                DecalRule r;
+                const std::string kind = e.value("kind", std::string()), at = e.value("at", std::string("foot"));
+                for (int k = 0;; ++k) {
+                    const auto it = j["sprites"].find(kind + std::to_string(k));
+                    if (it == j["sprites"].end() || !it->is_object()) break;
+                    r.pics.push_back(SDL_FRect{float(it->value("x", 0.0)), float(it->value("y", 0.0)), float(it->value("w", 0.0)), float(it->value("h", 0.0))});
+                }
+                if (r.pics.empty()) continue;
+                r.at = at == "top" ? 1 : at == "mid" ? 2 : 0;
+                r.chance = e.value("chance", 0.0), r.north = e.value("north", 0.0), r.low = e.value("low", 0.0), r.lift = e.value("lift_m", 0.0), r.alpha = float(e.value("alpha", 1.0));
+                out.push_back(std::move(r));
+            }
+        };
+        rules("walls", decalWalls), rules("roofs", decalRoofs);
+    }
+    bool aged(long long building) const {   // the houses time has touched (the others stay clean)
+        return decalTex && double(hash2(int(building & 0xffff), int((building >> 16) & 0xffff), 1850u) % 1000) < decalShare * 1000;
+    }
     float buildSideLight[4] = {1.0f, 0.8f, 0.62f, 0.9f};   // south, east, north, west
     // LR-179: walls3d.json + its atlas: wall modules rendered from 3D models from 8 sides
     struct WallView {
@@ -1571,6 +1616,7 @@ struct Window::Impl : Ctx {
         loadView3d(V3J);   // LR-178: the 3D view
         loadWalls3d(dir);   // LR-179: wall modules as billboards
         loadBuildMats(dir);   // LR-180: materials of the procedural buildings
+        loadDecals(dir);
         PAINT = parseOr(readText(dir / "terrain_paint.json"), Json::object());   // LR-179: the painted terrain
         paintDir = dir;
         loadPaint();
@@ -1865,6 +1911,7 @@ struct Window::Impl : Ctx {
                 bc.ridge = hexc(c.value("ridge", std::string("#d0a070")).c_str());
                 bc.valley = hexc(c.value("valley", std::string("#30201a")).c_str());
                 bc.fascia = hexc(c.value("fascia", std::string("#4a2e1c")).c_str());
+                bc.finial = c.value("finial", std::string());
                 buildCovers[name] = bc;
             }
         buildDetails = j.value("details", Json::object());
@@ -2053,6 +2100,8 @@ struct Window::Impl : Ctx {
     std::vector<int> edgeRank;            // by the material: the higher lies over the lower; -1 takes no part
     std::vector<std::uint8_t> edgeSoft;   // by the material: it thins out in scattered pixels, without a lip
     std::vector<std::uint8_t> edgeOnto;   // by the ground's index: a tiled ground the land may overhang
+    double wearDirt = 0, wearMoss = 0, wearCrack = 0;   // LR-185: what time left on the paved ground
+    int wearDirtMat = -1, wearMossMat = -1;
     bool painted3d() const { return paintOn && use3d(); }
     void loadPaint() {
         paintMats.clear();
@@ -2125,6 +2174,11 @@ struct Window::Impl : Ctx {
             for (const auto& n : ed.value("onto", Json::array()))
                 for (std::size_t g = 0; g < names.size(); ++g)
                     if (names[g] == n) edgeOnto[g] = 1;
+        }
+        {
+            const Json wr = PAINT.value("wear", Json::object());
+            wearDirt = wr.value("dirt", 0.0), wearMoss = wr.value("moss", 0.0), wearCrack = wr.value("crack", 0.0);
+            wearDirtMat = of(wr.value("dirt_mat", std::string("soil"))), wearMossMat = of(wr.value("moss_mat", std::string("grass")));
         }
         const Json r = PAINT.value("rock", Json::object()), sn = PAINT.value("snow", Json::object());
         rockSlope = r.value("slope", 0.5), rockNoise = r.value("noise", 0.3), rockNoiseM = std::max(0.5, r.value("noise_m", 7.0));
@@ -2275,10 +2329,31 @@ struct Window::Impl : Ctx {
                             const double dd = std::hypot(ddx, ddy) * (edgeSoft[std::size_t(m2)] ? 1.0 : 0.999);   // the turf wins a tie
                             if (dd < best) best = dd, bm = m2;
                         }
-                    if (bm < 0) continue;
-                    const double reach = edgeOver * (0.25 + 1.5 * noise2(wx / edgeNoiseM, wy / edgeNoiseM, 95u)) * (edgeSoft[std::size_t(bm)] ? 1.6 : 1.0);
-                    if (best >= reach) continue;
-                    if (edgeSoft[std::size_t(bm)] && double(hash2(x0 * P + px, y0 * P + py, 96u) & 0xffff) / 65535.0 > 1.0 - best / reach) continue;
+                    const double reach = bm < 0 ? 0 : edgeOver * (0.25 + 1.5 * noise2(wx / edgeNoiseM, wy / edgeNoiseM, 95u)) * (edgeSoft[std::size_t(bm)] ? 1.6 : 1.0);
+                    bool take = bm >= 0 && best < reach;
+                    if (take && edgeSoft[std::size_t(bm)] && double(hash2(x0 * P + px, y0 * P + py, 96u) & 0xffff) / 65535.0 > 1.0 - best / reach) take = false;
+                    if (!take) {   // the paving's own wear: dirt trodden in, moss in the joints, cracks
+                        const std::uint32_t hw = hash2(x0 * P + px, y0 * P + py, 97u);
+                        const double rnd = double(hw & 0xffff) / 65535.0;
+                        std::uint32_t outc = 0;
+                        if (wearCrack > 0 && fbm(wx / 6.0, wy / 6.0, 98u) > 1.0 - 0.45 * wearCrack && std::abs(noise2(wx / 1.6, wy / 1.6, 99u) - 0.5) < 0.012) outc = 0xb41a140eu;
+                        if (!outc && wearMoss > 0 && wearMossMat >= 0) {
+                            const double mn = fbm(wx / 1.1 + 31, wy / 1.1 - 9, 100u), lim = 1.0 - 0.42 * wearMoss;
+                            if (mn > lim && rnd < (mn - lim) * 9) {
+                                const auto& rp = paintMats[std::size_t(wearMossMat)].ramp;
+                                outc = rp[std::min(rp.size() - 1, std::size_t((hw >> 16) % 3))];
+                            }
+                        }
+                        if (!outc && wearDirt > 0 && wearDirtMat >= 0) {
+                            const double dn = fbm(wx / 2.2 - 13, wy / 2.2 + 5, 101u), lim = 1.0 - 0.45 * wearDirt;
+                            if (dn > lim && rnd < (dn - lim) * 7) {
+                                const auto& rp = paintMats[std::size_t(wearDirtMat)].ramp;
+                                outc = rp[std::min(rp.size() - 1, rp.size() / 2 + std::size_t((hw >> 16) & 1))];
+                            }
+                        }
+                        if (outc) buf[std::size_t(py) * PW + px] = outc;
+                        continue;
+                    }
                     ownMat = bm, over = true;
                 }
                 const std::size_t hi0 = std::size_t(py + 1) * HW + std::size_t(px + 1);
@@ -3730,6 +3805,7 @@ struct Window::Impl : Ctx {
         bool built = true;
         bool hz = true, first = false, last = false;
         float alpha = 1.0f;
+        bool aged = false;       // LR-185: time left its marks on this house
         bool column = false;     // LR-184: a porch's post: a shaft with a base and a capital
         ui::Colour colC{};
     };
@@ -3798,6 +3874,7 @@ struct Window::Impl : Ctx {
                 proto.mat = buildTex ? buildMatIn(setAt(mx, my), buildMatOf(piece)) : -1;
                 proto.built = built;
                 proto.seed = hash2(int(bld & 0xffff), int((bld >> 16) & 0xffff), 180u);
+                proto.aged = bld >= 0 && aged(bld);
                 proto.edgeMid = (hz ? ex : ey) + len / 2, proto.edgeLen = len;
                 if (bld >= 0 && proto.mat >= 0) matVotes[bld][proto.mat] += int(std::ceil(len));
                 const int n = std::max(1, int(std::ceil(len - 1e-6)));
@@ -4043,6 +4120,26 @@ struct Window::Impl : Ctx {
                 const double q2[4][3] = {{f.ax, f.ay, b.base}, {f.bx, f.by, b.base}, {f.bx + f.nx * fs, f.by + f.ny * fs, b.base}, {f.ax + f.nx * fs, f.ay + f.ny * fs, b.base}};
                 quad3(q2, ui::Colour(0, 0, 0, fa * b.alpha), nullptr, 1.0f);
             }
+            if (f.along && b.built && b.aged && b.kind != 1 && H >= texH - 0.2 && (f.nx + f.ny > 0) != b.flip) {   // LR-185: what time left on the outer face
+                const int cell = int(std::floor((c0 + c1) / 2)), ri0 = alongX ? 0 : 7;
+                for (std::size_t ri = 0; ri < decalWalls.size(); ++ri) {
+                    const DecalRule& dr = decalWalls[ri];
+                    if (b.kind == 2 && dr.at != 0) continue;   // a window keeps its wall clean above the foot
+                    const std::uint32_t hs = hash2(cell * 4 + f.side, int(b.seed & 0x7fff) + int(ri) * 131 + ri0, 1851u);
+                    if (double(hs & 0xffff) / 65535.0 >= dr.chance + (f.side >= 2 ? dr.north : 0.0)) continue;
+                    const SDL_FRect pic = dr.pics[(hs >> 16) % dr.pics.size()];
+                    const double w = pic.w / decalPpm, h = std::min(H, pic.h / decalPpm);
+                    if (w > c1 - c0 + 1e-6) continue;
+                    const double a0 = c0 + (c1 - c0 - w) * double((hs >> 20) & 0xff) / 255.0;
+                    const double h0 = dr.at == 0 ? std::min(dr.lift, H - h) : dr.at == 1 ? std::max(0.0, H - h - dr.lift) : 0.4 + std::max(0.0, H - 0.9 - h) * double((hs >> 24) & 0xff) / 255.0;
+                    const double px0 = alongX ? a0 : f.ax, py0 = alongX ? f.ay : a0, px1 = alongX ? a0 + w : f.ax, py1 = alongX ? f.ay : a0 + w;
+                    const double q[4][3] = {{px0, py0, b.base + h0 + h}, {px1, py1, b.base + h0 + h}, {px1, py1, b.base + h0}, {px0, py0, b.base + h0}};
+                    const float hp = float(h * decalPpm);
+                    // the foot's decals keep their lower rows, the eave's their upper ones
+                    const Sprite sp{decalTex, SDL_FRect{pic.x, dr.at == 0 ? pic.y + pic.h - hp : pic.y, pic.w, hp}};
+                    quad3(q, ui::Colour(1, 1, 1, dr.alpha * b.alpha), &sp, std::min(1.0f, light + 0.1f));
+                }
+            }
             if (f.along && bm.post.w > 0) {   // LR-181: the corner post / quoins at the wall's ends
                 const double pw = bm.post.w / ppm;
                 const SDL_FRect ps{bm.post.x, bm.post.y + bm.post.h - float(hShow * ppm), bm.post.w, float(hShow * ppm)};
@@ -4245,10 +4342,26 @@ struct Window::Impl : Ctx {
         const auto bcIt = buildCovers.find(r.cover);
         const BuildCover cover = bcIt != buildCovers.end() ? bcIt->second : BuildCover{};
         const ui::Colour fascia = bcIt != buildCovers.end() ? cover.fascia : col(sprites.colour('C'));
+        const float edgePx = float(buildDetails.value("edge_px", 0.0));
+        const double fasciaM = buildDetails.value("fascia_m", 0.2);
         const std::uint32_t bh = hash2(int(r.building & 0xffff), int((r.building >> 16) & 0xffff), 1811u);
         const float tint = 1.0f + float(buildDetails.value("tint", 0.0)) * (float(bh & 0xff) / 127.5f - 1.0f);   // LR-181: every house's roof a touch lighter or darker
         float tw = 1, th = 1;
         SDL_GetTextureSize(tile.tex, &tw, &th);
+        // LR-185: the slope a little darker at the eave and lighter at the ridge
+        double hTop = r.base;
+        for (const Corner& q : cor) hTop = std::max(hTop, q.h);
+        const double hLow = r.base - 0.15, gradK = buildDetails.value("slope_grade", 0.0);
+        auto grade = [&](double h) { return float(1.0 + gradK * (std::clamp((h - hLow) / std::max(0.5, hTop - hLow), 0.0, 1.0) - 0.55)); };
+        auto tone = [](const ui::Colour& c, float k) { return ui::Colour{std::min(1.0f, c.r * k), std::min(1.0f, c.g * k), std::min(1.0f, c.b * k), c.a}; };
+        const ui::Colour board = tone(fascia, float(buildDetails.value("verge_board", 1.0))), lip = tone(cover.ridge, 0.92f), under = tone(fascia, 0.55f);
+        struct Seg {
+            double x0, y0, h0, x1, y1, h1;
+            float px;
+            ui::Colour c;
+        };
+        std::vector<Seg> lines;   // the edges' lines, drawn over the whole covering
+        const bool roofAged = aged(r.building) && !decalRoofs.empty();
         for (const Cell& c : cells) {
             const Corner &c00 = C(c.x, c.y), &c10 = C(c.x + 1, c.y), &c11 = C(c.x + 1, c.y + 1), &c01 = C(c.x, c.y + 1);
             // two triangles split along the diagonal that climbs most (a hip or a valley
@@ -4294,7 +4407,8 @@ struct Window::Impl : Ctx {
                         } else {
                             o.tex_coord = {(tile.src.x + ((q == 1 || q == 2) ? tile.src.w : 0)) / tw, (tile.src.y + (q >= 2 ? tile.src.h : 0)) / th};
                         }
-                        o.color = {l, l, l, 1.0f};
+                        const float lg = std::min(1.0f, l * grade(cs[q]->h));
+                        o.color = {lg, lg, lg, 1.0f};
                     }
                 }
                 {   // LR-184: the same a pixel lower first, so no hairline shows between the cells
@@ -4304,41 +4418,110 @@ struct Window::Impl : Ctx {
                 }
                 SDL_RenderGeometry(ren, tile.tex, v, 6, nullptr, 0);
             }
+            if (roofAged) {   // LR-185: moss and dark tiles here and there, more of the moss low by the eave
+                const bool lowCell = (c00.h + c10.h + c11.h + c01.h) / 4 - hLow < 0.8;
+                float dw = 1, dh = 1;
+                SDL_GetTextureSize(decalTex, &dw, &dh);
+                for (std::size_t ri = 0; ri < decalRoofs.size(); ++ri) {
+                    const DecalRule& dr = decalRoofs[ri];
+                    const std::uint32_t hs = hash2(X0 * 2 + c.x, Y0 * 2 + c.y, 1860u + std::uint32_t(ri));
+                    if (double(hs & 0xffff) / 65535.0 >= dr.chance + (lowCell ? dr.low : 0.0)) continue;
+                    const SDL_FRect pic = dr.pics[(hs >> 16) % dr.pics.size()];
+                    const Corner* cs[4] = {&c00, &c10, &c11, &c01};
+                    SDL_Vertex dv[4];
+                    for (int q = 0; q < 4; ++q) {
+                        v3.project(cs[q]->x, cs[q]->y, cs[q]->h, dv[q].position.x, dv[q].position.y);
+                        dv[q].tex_coord = {(pic.x + ((q == 1 || q == 2) ? pic.w : 0)) / dw, (pic.y + (q >= 2 ? pic.h : 0)) / dh};
+                        dv[q].color = {0.92f, 0.92f, 0.92f, dr.alpha};
+                    }
+                    static const int di[6] = {0, 1, 2, 0, 2, 3};
+                    SDL_RenderGeometry(ren, decalTex, dv, 4, di, 6);
+                }
+            }
             // the eave's dark edge on the outline's sides turned to the viewer
             const struct {
                 int dx, dy;
                 const Corner *a, *b;
             } sides[4] = {{0, 1, &c01, &c11}, {0, -1, &c10, &c00}, {1, 0, &c11, &c10}, {-1, 0, &c00, &c01}};
             for (const auto& sd : sides) {
-                if (roofed(c.x + sd.dx, c.y + sd.dy) || sd.dx * tvx + sd.dy * tvy <= 0.02) continue;
-                const double q[4][3] = {{sd.a->x, sd.a->y, sd.a->h}, {sd.b->x, sd.b->y, sd.b->h}, {sd.b->x, sd.b->y, sd.b->h - 0.2}, {sd.a->x, sd.a->y, sd.a->h - 0.2}};
-                quad3(q, fascia, nullptr, 1.0f);
+                if (roofed(c.x + sd.dx, c.y + sd.dy)) continue;
+                if (sd.dx * tvx + sd.dy * tvy <= 0.02) {   // LR-185: the far and the side edges: a dark line closes the outline
+                    if (edgePx > 0) lines.push_back({sd.a->x, sd.a->y, sd.a->h, sd.b->x, sd.b->y, sd.b->h, edgePx, under});
+                    continue;
+                }
+                const bool verge = std::abs(sd.a->h - sd.b->h) > 1e-4;   // a gable's sloping edge: its barge board
+                const double q[4][3] = {{sd.a->x, sd.a->y, sd.a->h}, {sd.b->x, sd.b->y, sd.b->h}, {sd.b->x, sd.b->y, sd.b->h - fasciaM}, {sd.a->x, sd.a->y, sd.a->h - fasciaM}};
+                quad3(q, verge ? board : fascia, nullptr, 1.0f);
+                if (edgePx > 0) {
+                    lines.push_back({sd.a->x, sd.a->y, sd.a->h - fasciaM, sd.b->x, sd.b->y, sd.b->h - fasciaM, edgePx, under});
+                    lines.push_back({sd.a->x, sd.a->y, sd.a->h, sd.b->x, sd.b->y, sd.b->h, edgePx, verge ? tone(board, 1.25f) : lip});
+                }
             }
         }
         // LR-181: the ridge's cap, the hips' and the valleys' lines over the covering
         if (bcIt != buildCovers.end()) {
             const float ridgePx = float(buildDetails.value("ridge_px", 2.0)), hipPx = float(buildDetails.value("hip_px", 1.0));
+            const float linePx = float(buildDetails.value("cap_outline_px", 0.0));
             const double eps = 1e-4;
             auto inside = [&](int i, int j) { return i >= 0 && j >= 0 && i <= W && j <= H; };
             auto ridgeAt = [&](int i, int j, bool hz) {   // the corner tops its neighbours across the edge
                 const int ax = hz ? 0 : 1, ay = hz ? 1 : 0;
                 return inside(i - ax, j - ay) && inside(i + ax, j + ay) && C(i - ax, j - ay).h < C(i, j).h - eps && C(i + ax, j + ay).h < C(i, j).h - eps;
             };
+            std::vector<Seg> caps;
+            std::map<std::pair<int, int>, int> ridgeEnds;   // a ridge's corner -> how many of its pieces meet there
             for (int j = 0; j <= H; ++j)
                 for (int i = 0; i <= W; ++i) {
-                    if (i < W && (roofed(i, j - 1) || roofed(i, j)) && ridgeAt(i, j, true) && ridgeAt(i + 1, j, true)) seg3(C(i, j).x, C(i, j).y, C(i, j).h + 0.04, C(i + 1, j).x, C(i + 1, j).y, C(i + 1, j).h + 0.04, ridgePx, cover.ridge);
-                    if (j < H && (roofed(i - 1, j) || roofed(i, j)) && ridgeAt(i, j, false) && ridgeAt(i, j + 1, false)) seg3(C(i, j).x, C(i, j).y, C(i, j).h + 0.04, C(i, j + 1).x, C(i, j + 1).y, C(i, j + 1).h + 0.04, ridgePx, cover.ridge);
+                    if (i < W && (roofed(i, j - 1) || roofed(i, j)) && ridgeAt(i, j, true) && ridgeAt(i + 1, j, true)) {
+                        caps.push_back({C(i, j).x, C(i, j).y, C(i, j).h + 0.04, C(i + 1, j).x, C(i + 1, j).y, C(i + 1, j).h + 0.04, ridgePx, cover.ridge});
+                        ++ridgeEnds[{i, j}], ++ridgeEnds[{i + 1, j}];
+                    }
+                    if (j < H && (roofed(i - 1, j) || roofed(i, j)) && ridgeAt(i, j, false) && ridgeAt(i, j + 1, false)) {
+                        caps.push_back({C(i, j).x, C(i, j).y, C(i, j).h + 0.04, C(i, j + 1).x, C(i, j + 1).y, C(i, j + 1).h + 0.04, ridgePx, cover.ridge});
+                        ++ridgeEnds[{i, j}], ++ridgeEnds[{i, j + 1}];
+                    }
                 }
+            const std::size_t nRidge = caps.size();
             for (const Cell& c : cells) {
                 const Corner* cs[4] = {&C(c.x, c.y), &C(c.x + 1, c.y), &C(c.x + 1, c.y + 1), &C(c.x, c.y + 1)};
                 for (int q = 0; q < 4; ++q) {
                     const Corner &p = *cs[q], &o = *cs[(q + 2) % 4], &a = *cs[(q + 1) % 4], &b2 = *cs[(q + 3) % 4];
                     if (std::abs(a.h - b2.h) > eps) continue;
-                    if (p.h > a.h + eps && o.h <= a.h + eps) seg3(o.x, o.y, o.h + 0.03, p.x, p.y, p.h + 0.03, hipPx, cover.ridge);          // a hip climbs to p
-                    else if (p.h < a.h - eps && std::abs(o.h - a.h) < eps) seg3(p.x, p.y, p.h + 0.02, o.x, o.y, o.h + 0.02, hipPx, cover.valley);   // a valley runs down to p
+                    if (p.h > a.h + eps && o.h <= a.h + eps) caps.push_back({o.x, o.y, o.h + 0.03, p.x, p.y, p.h + 0.03, hipPx, cover.ridge});          // a hip climbs to p
+                    else if (p.h < a.h - eps && std::abs(o.h - a.h) < eps) lines.push_back({p.x, p.y, p.h + 0.02, o.x, o.y, o.h + 0.02, hipPx, cover.valley});   // a valley runs down to p
                 }
             }
-        }
+            // LR-185: the edges' lines, then the caps: a dark outline under each, the cap over it, the joints of the ridge's tiles
+            for (const Seg& g : lines) seg3(g.x0, g.y0, g.h0, g.x1, g.y1, g.h1, g.px, g.c);
+            if (linePx > 0)
+                for (const Seg& g : caps) seg3(g.x0, g.y0, g.h0, g.x1, g.y1, g.h1, g.px + 2 * linePx, cover.valley);
+            for (const Seg& g : caps) seg3(g.x0, g.y0, g.h0, g.x1, g.y1, g.h1, g.px, g.c);
+            if (linePx > 0)
+                for (std::size_t k = 0; k < nRidge; ++k) {
+                    const Seg& g = caps[k];
+                    const double t = 0.12;
+                    seg3(g.x0, g.y0, g.h0, g.x0 + (g.x1 - g.x0) * t, g.y0 + (g.y1 - g.y0) * t, g.h0, g.px, tone(cover.ridge, 0.72f));
+                }
+            // what crowns the ridge's ends
+            if (const double fm = buildDetails.value("finial_m", 0.0); fm > 0 && !cover.finial.empty() && cover.finial != "none")
+                for (const auto& [ij, n] : ridgeEnds) {
+                    if (n != 1 || !gable) continue;   // a hip's ridge ends in its hips
+                    const Corner& p = C(ij.first, ij.second);
+                    if (cover.finial == "cross" && gable) {   // the barge boards cross over the gable's top
+                        const double dx = gable == 2 ? fm : 0, dy = gable == 1 ? fm : 0;
+                        const bool end = gable == 1 ? ij.first == 0 || ij.first == W : ij.second == 0 || ij.second == H;
+                        if (!end) continue;
+                        for (int sgn = -1; sgn <= 1; sgn += 2) {
+                            seg3(p.x - sgn * dx * 0.3, p.y - sgn * dy * 0.3, p.h - slope * fm * 0.3, p.x + sgn * dx, p.y + sgn * dy, p.h + slope * fm + 0.1, 2.0f + 2 * linePx, under);
+                            seg3(p.x - sgn * dx * 0.3, p.y - sgn * dy * 0.3, p.h - slope * fm * 0.3, p.x + sgn * dx, p.y + sgn * dy, p.h + slope * fm + 0.1, 2.0f, tone(board, 1.2f));
+                        }
+                    } else {
+                        seg3(p.x, p.y, p.h, p.x, p.y, p.h + fm, 3.0f + 2 * linePx, cover.valley);
+                        seg3(p.x, p.y, p.h, p.x, p.y, p.h + fm - 0.03, 3.0f, cover.ridge);
+                    }
+                }
+        } else
+            for (const Seg& g : lines) seg3(g.x0, g.y0, g.h0, g.x1, g.y1, g.h1, g.px, g.c);
         // LR-181: a chimney through the slope on the viewer's side of the ridge, with its smoke
         const Json CH = buildDetails.value("chimney", Json::object());
         if (buildTex && r.wallMat >= 0 && r.wallMat < int(buildMats.size()) && buildMats[std::size_t(r.wallMat)].chimney.w > 0 && (hash2(int(r.building & 0xffff) * 7 + 3, int((r.building >> 16) & 0xffff) + 11, 1812u) % 1000) < CH.value("share", 0.0) * 1000) {
