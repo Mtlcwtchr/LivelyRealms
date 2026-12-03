@@ -213,7 +213,7 @@ struct Chunk {
     // LR-184: the thick grass: a tuft's foot, its picture, its colour and its own beat in the wind
     struct Tuft {
         float x = 0, y = 0, r = 1, g = 1, b = 1, ph = 0;
-        std::uint8_t spr = 0;
+        std::uint8_t spr = 0, flower = 0;
     };
     std::vector<Tuft> grass;
 };
@@ -339,14 +339,15 @@ struct Window::Impl : Ctx {
     std::unordered_map<std::string, std::vector<std::string>> tallOf;         // object type -> upright sprites
     std::map<std::string, std::unordered_map<std::string, std::vector<std::string>>> tallOfSet;   // LR-184: set -> type -> sprites
     struct GrassLand {
-        double k = 1;
+        double k = 1, flowers = 0;
         std::vector<ui::Colour> cols;
     };
     struct GrassCfg {   // LR-184: nature_art.json "grass"
         bool on = false;
         double perM2 = 5, ppm = 16, minPx = 12, swayM = 0.05, swayHz = 0.45, gustM = 0.16, gustSpeed = 3, gustScale = 7, dirX = 1, dirY = 0.35;
         double bendR = 0.75, bendPush = 0.26, bendSquash = 0.5;
-        std::vector<SDL_FRect> spr;
+        double mouseR = 1.7, mousePush = 0.75, mouseSquash = 0.8, mouseEase = 0.12, thinPx = 0, toneM = 6;
+        std::vector<SDL_FRect> spr, flowers;
         std::unordered_map<std::string, GrassLand> grounds;
         std::map<std::string, std::unordered_map<std::string, GrassLand>> sets;
     } grassCfg;
@@ -361,6 +362,8 @@ struct Window::Impl : Ctx {
     };
     std::vector<GrassBand> grassBands;
     std::unordered_map<long long, std::vector<std::pair<float, float>>> grassFeet;   // who walks where, by the cell
+    double grassMx = 0, grassMy = 0, grassMk = 0, grassMt = 0;   // LR-185: the pointer parting the grass (eased), its strength
+    std::unordered_map<long long, std::vector<std::uint8_t>> paintCells;   // LR-185: the painted land by the cell: 0 the ground's own, 1 rock, 2 snow, 3 bare earth
     Json NART = Json::object();     // LR-184: nature_art.json (drawn nature by the belts of the setting)
     SDL_Texture* artTex = nullptr;
     SDL_Texture* grassTex = nullptr;   // the same picture again: the tufts are coloured by their vertices, the sprites are not
@@ -1373,6 +1376,12 @@ struct Window::Impl : Ctx {
         c.gustSpeed = w.value("gust_speed_m", c.gustSpeed), c.gustScale = std::max(0.5, w.value("gust_scale_m", c.gustScale));
         if (w.contains("dir") && w["dir"].is_array() && w["dir"].size() >= 2) c.dirX = w["dir"][0].get<double>(), c.dirY = w["dir"][1].get<double>();
         c.bendR = std::max(0.05, bd.value("radius_m", c.bendR)), c.bendPush = bd.value("push_m", c.bendPush), c.bendSquash = bd.value("squash", c.bendSquash);
+        const Json ms = g.value("mouse", Json::object());
+        c.mouseR = ms.value("radius_m", 0.0), c.mousePush = ms.value("push_m", c.mousePush), c.mouseSquash = ms.value("squash", c.mouseSquash), c.mouseEase = std::max(0.01, ms.value("ease_s", c.mouseEase));
+        c.thinPx = g.value("thin_below_px_per_m", 0.0), c.toneM = std::max(1.0, g.value("tone_patch_m", c.toneM));
+        for (const auto& n : g.value("flowers", Json::array()))
+            if (n.is_string())
+                if (const auto a = artSprites.find(n.get<std::string>()); a != artSprites.end()) c.flowers.push_back(a->second);
         for (const auto& n : g.value("sprites", Json::array()))
             if (n.is_string())
                 if (const auto a = artSprites.find(n.get<std::string>()); a != artSprites.end()) c.spr.push_back(a->second);
@@ -1380,7 +1389,7 @@ struct Window::Impl : Ctx {
             if (!m.is_object()) return;
             for (const auto& [name, e] : m.items()) {
                 GrassLand l;
-                l.k = e.value("k", 1.0);
+                l.k = e.value("k", 1.0), l.flowers = e.value("flowers", 0.0);
                 for (const auto& h : e.value("colours", Json::array()))
                     if (h.is_string()) l.cols.push_back(hexc(h.get<std::string>().c_str()));
                 if (!l.cols.empty() && l.k > 0) out[name] = std::move(l);
@@ -1837,6 +1846,7 @@ struct Window::Impl : Ctx {
             return (a * a * 2 + b * b) / 3;
         };
         std::vector<std::uint32_t> buf(std::size_t(PW) * std::size_t(PH), 0u);
+        std::vector<std::uint8_t> cellMat(std::size_t(w) * std::size_t(h), 0);
         const double step = 1.0 / P;
         for (int py = 0; py < PH; ++py)
             for (int px = 0; px < PW; ++px) {
@@ -1874,6 +1884,7 @@ struct Window::Impl : Ctx {
                     }
                     if (sn > 0 && slope * (1.0 + rn) <= snowSteep) mat = paintSnow, rim = std::min(sn, (snowSteep - slope * (1.0 + rn)) * 3.0);
                 }
+                if (px % P == P / 2 && py % P == P / 2) cellMat[std::size_t(cyl) * w + cxl] = mat == paintSnow ? 2 : mat == paintRock ? 1 : (mat == paintEarth && mat != ownMat) ? 3 : 0;
                 const PaintMat& pm = paintMats[std::size_t(mat)];
                 // the light: the slope (with the material's facets) against the sun
                 double nx = -gx * v3.vk, ny = -gy * v3.vk;
@@ -1905,7 +1916,10 @@ struct Window::Impl : Ctx {
                 if (pm.rim > 0 && rim < pm.rim) k = mat == paintSnow ? std::max(0, k - 2) : 0;
                 buf[std::size_t(py) * PW + px] = pm.ramp[std::size_t(std::clamp(k, 0, n - 1))];
             }
-        (void)c;
+        {   // LR-185: what grows follows the painted land
+            auto& pc = paintCells[(long long)int(std::floor(double(x0) / CH)) * 65536 + int(std::floor(double(y0) / CH))];
+            if (pc != cellMat) pc = std::move(cellMat), const_cast<Chunk&>(c).scattered = false;
+        }
         SDL_Texture* t = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, PW, PH);
         if (!t) return;
         SDL_UpdateTexture(t, nullptr, buf.data(), PW * 4);
@@ -1946,6 +1960,11 @@ struct Window::Impl : Ctx {
                 if (th.is_array() && th.size() >= 4) mark(th[2].get<double>() + clear - 0.6, th[3].get<double>() + clear - 0.6, th[2].get<double>() - clear + 0.6, th[3].get<double>() - clear + 0.6);
         }
         const std::string& placeSet = setAt(x0 + w / 2.0, y0 + h / 2.0);   // LR-184: the belt's own plants
+        const auto pcIt = paintCells.find((long long)(x0 / CH) * 65536 + y0 / CH);
+        const std::vector<std::uint8_t>* pcells = pcIt != paintCells.end() && pcIt->second.size() == std::size_t(w * h) ? &pcIt->second : nullptr;
+        const std::vector<ScatterRule>* paintedRules[4] = {nullptr, nullptr, nullptr, nullptr};
+        for (int q = 1; q < 4; ++q)
+            if (const auto it = scatterRules.find(q == 1 ? "rock" : q == 2 ? "snow" : "dirt"); it != scatterRules.end()) paintedRules[q] = &it->second;
         if (grassCfg.on) {   // LR-184: the thick grass: tufts on every cell of a grassy land outside the rooms
             std::vector<std::uint8_t> inside(std::size_t(w * h), 0);
             for (const auto& [k, o] : chunks) {
@@ -1970,7 +1989,8 @@ struct Window::Impl : Ctx {
                     const int g = ground[i] - 97;
                     if (g < 0 || g >= int(land.size()) || !land[std::size_t(g)] || inside[i]) continue;
                     if (i < crop.size() && crop[i] != '.') continue;
-                    if (hpg != heights.end()) {
+                    if (pcells && (*pcells)[i]) continue;   // rock, snow, bare earth
+                    if (!pcells && hpg != heights.end()) {
                         const HeightPatch& H = hpg->second;
                         if (std::hypot(double(H.at(x + 1, y)) - H.at(x, y), double(H.at(x, y + 1)) - H.at(x, y)) > 0.55) continue;   // rock shows there
                     }
@@ -1985,9 +2005,17 @@ struct Window::Impl : Ctx {
                         Chunk::Tuft t;
                         t.x = float(X + double(hh & 0xff) / 255.0), t.y = float(Y + double((hh >> 8) & 0xff) / 255.0);
                         t.spr = std::uint8_t((hh >> 16) % grassCfg.spr.size());
-                        const ui::Colour& cc = L.cols[std::size_t((hh >> 20) % L.cols.size())];
-                        const float lk = 0.9f + 0.2f * float((hh >> 24) & 0xf) / 15.0f;
-                        t.r = std::min(1.0f, cc.r * lk), t.g = std::min(1.0f, cc.g * lk), t.b = std::min(1.0f, cc.b * lk);
+                        if (!grassCfg.flowers.empty() && double(hash2(X + q * 31, Y - q * 17, seed + 1860u) & 0xffff) / 65536.0 < L.flowers) {
+                            t.flower = 1, t.spr = std::uint8_t((hh >> 16) % grassCfg.flowers.size());
+                            t.ph = float((hh >> 4) & 0xff) / 255.0f * 6.2832f;
+                            c.grass.push_back(t);
+                            continue;
+                        }
+                        // the tone drifts in patches (lighter and darker sweeps of the field), a little of its own on each tuft
+                        const double tn = std::clamp(noise2(t.x / grassCfg.toneM, t.y / grassCfg.toneM, seed * 13u + 3u) * 1.5 - 0.25 + (double((hh >> 20) & 0xff) / 255.0 - 0.5) * 0.45, 0.0, 0.999) * double(L.cols.size() - 1);
+                        const ui::Colour &c0 = L.cols[std::size_t(tn)], &c1 = L.cols[std::min(L.cols.size() - 1, std::size_t(tn) + 1)];
+                        const float fr = float(tn - std::floor(tn));
+                        t.r = c0.r + (c1.r - c0.r) * fr, t.g = c0.g + (c1.g - c0.g) * fr, t.b = c0.b + (c1.b - c0.b) * fr;
                         t.ph = float((hh >> 4) & 0xff) / 255.0f * 6.2832f;
                         c.grass.push_back(t);
                     }
@@ -2001,7 +2029,10 @@ struct Window::Impl : Ctx {
             for (int x = 0; x < w; ++x) {
                 const std::size_t i = std::size_t(y * w + x);
                 const int g = ground[i] - 97;
-                if (g < 0 || g >= int(byGround.size()) || !byGround[std::size_t(g)] || busy[i]) continue;
+                if (g < 0 || g >= int(byGround.size()) || busy[i]) continue;
+                const int pm = pcells && g < int(paintOfGround.size()) && paintOfGround[std::size_t(g)] >= 0 ? (*pcells)[i] : 0;
+                const std::vector<ScatterRule>* rulesHere = pm ? paintedRules[pm] : byGround[std::size_t(g)];
+                if (!rulesHere) continue;
                 if (i < crop.size() && crop[i] != '.') continue;
                 const int X = x0 + x, Y = y0 + y;
                 double slope = 0;
@@ -2012,7 +2043,7 @@ struct Window::Impl : Ctx {
                 // one draw a cell: the rules take their shares of it in turn
                 double u = double(hash2(X, Y, seed) & 0xffffff) / double(0x1000000);
                 int ri = 0;
-                for (const ScatterRule& r : *byGround[std::size_t(g)]) {
+                for (const ScatterRule& r : *rulesHere) {
                     ++ri;
                     if (slope < r.slopeMin || slope > r.slopeMax) continue;
                     // clumps: the density swings between 0 and twice its mean with a noise of the rule's own
@@ -2851,7 +2882,10 @@ struct Window::Impl : Ctx {
             for (const auto& [cx, cy] : vc) {
                 const auto it = chunks.find(std::to_string(cx) + "," + std::to_string(cy));
                 if (it == chunks.end()) continue;
+                const bool thin = v3.tp < grassCfg.thinPx;
+                std::size_t ti = 0;
                 for (const Chunk::Tuft& t : it->second.grass) {
+                    if (thin && (ti++ & 1)) continue;
                     if (t.x < wx0 || t.x > wx1 || t.y < wy0 || t.y > wy1) continue;
                     const double gh = groundH(t.x, t.y), d = v3.depth(t.x, t.y, gh);
                     const long long key = (long long)std::floor(d * 2);
@@ -2868,6 +2902,22 @@ struct Window::Impl : Ctx {
                     gb.x0 = std::min(gb.x0, a.sx - 8), gb.x1 = std::max(gb.x1, a.sx + 8), gb.y0 = std::min(gb.y0, a.sy - 12), gb.y1 = std::max(gb.y1, a.sy);
                     gb.at.push_back(a);
                 }
+            }
+            {   // LR-185: the pointer parts the grass; the parting follows it softly and closes when it leaves
+                const double now = nowMs() / 1000.0, dt = std::clamp(now - grassMt, 0.0, 0.25), a = 1.0 - std::exp(-dt / grassCfg.mouseEase);
+                grassMt = now;
+                bool on = haveHover && grassCfg.mouseR > 0;
+                double hx = hoverX, hy = hoverY;
+                static const char* fake = SDL_getenv("LR_2D_GRASS_MOUSE");   // shots: the pointer "dx,dy" metres from the camera
+                if (fake && grassCfg.mouseR > 0) {
+                    double dx = 0, dy = 0;
+                    if (std::sscanf(fake, "%lf,%lf", &dx, &dy) == 2) hx = camX + dx, hy = camY + dy, on = true;
+                }
+                if (on) {
+                    if (grassMk < 0.02) grassMx = hx, grassMy = hy;
+                    grassMx += (hx - grassMx) * a, grassMy += (hy - grassMy) * a;
+                }
+                grassMk += ((on ? 1.0 : 0.0) - grassMk) * a;
             }
             grassFeet.clear();
             for (const Json& p : people)
@@ -3252,10 +3302,10 @@ struct Window::Impl : Ctx {
         const float k = float(v3.tp / c.ppm);
         for (const GrassBand::At& a : gb.at) {
             const Chunk::Tuft& u = *a.t;
-            const SDL_FRect& src = c.spr[u.spr];
+            const SDL_FRect& src = u.flower ? c.flowers[u.spr] : c.spr[u.spr];
             const double gust = noise2((u.x - wxd * t * c.gustSpeed) / c.gustScale, (u.y - wyd * t * c.gustSpeed) / c.gustScale, 1841u) - 0.35;
             const double lean = c.swayM * std::sin(t * 6.2832 * c.swayHz + u.ph) + c.gustM * std::max(0.0, gust) * 1.6;
-            double ox = wxd * lean, oy = wyd * lean, hk = 1.0;
+            double ox = wxd * lean, oy = wyd * lean, hk = 1.0, dark = 0.0;
             const int fx = int(std::floor(u.x)), fy = int(std::floor(u.y));
             if (!grassFeet.empty())
                 for (int dy = -1; dy <= 1; ++dy)
@@ -3270,12 +3320,24 @@ struct Window::Impl : Ctx {
                             hk = std::min(hk, 1.0 - c.bendSquash * p);
                         }
                     }
+            if (grassMk > 0.01) {
+                const double ex = u.x - grassMx, ey = u.y - grassMy, d = std::hypot(ex, ey);
+                if (d < c.mouseR) {
+                    double p = 1.0 - d / c.mouseR;
+                    p = p * p * (3 - 2 * p) * grassMk;   // soft at the rim, flat in the middle
+                    const double inv = d > 1e-4 ? 1.0 / d : 0.0;
+                    ox += ex * inv * c.mousePush * p, oy += ey * inv * c.mousePush * p;
+                    hk = std::min(hk, 1.0 - c.mouseSquash * p);
+                    dark = p * 0.28;   // the parted blades lie in their neighbours' shade
+                }
+            }
             const double hm = src.h / c.ppm * hk;
             float tx, ty;
             v3.project(u.x + ox, u.y + oy, a.h + hm, tx, ty);
             tx = std::round(tx), ty = std::round(ty);
             const float bx = std::round(a.sx), by = std::round(a.sy), hw = src.w * k / 2;
-            const SDL_FColor col{u.r, u.g, u.b, 1.0f};
+            const float dk = float(1.0 - dark);
+            const SDL_FColor col = u.flower ? SDL_FColor{dk, dk, dk, 1} : SDL_FColor{u.r * dk, u.g * dk, u.b * dk, 1.0f};
             const int v0 = int(vb.size());
             const float u0 = (src.x + 0.01f) / tw, u1 = (src.x + src.w - 0.01f) / tw, w0 = (src.y + 0.01f) / th, w1 = (src.y + src.h - 0.01f) / th;
             vb.push_back({{tx - hw, ty}, col, {u0, w0}});
