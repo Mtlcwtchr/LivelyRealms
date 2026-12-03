@@ -13,10 +13,12 @@ ui::Colour hex(const char* h, float a) {
     const Rgba c = parseHex(h);
     return ui::Colour::rgb(int(c >> 16 & 0xff), int(c >> 8 & 0xff), int(c & 0xff), a);
 }
-const ui::Colour walnut = hex("#3a2416"), walnutD = hex("#24160c"), bronze = hex("#b08a4a"), bronzeL = hex("#e0c080"),
+ui::Colour walnut = hex("#3a2416"), walnutD = hex("#24160c"), bronze = hex("#b08a4a"), bronzeL = hex("#e0c080"),
                  leather = hex("#4a2e1c"), leatherD = hex("#2e1c10"), parch = hex("#e8d8b0"), parchD = hex("#c8b488"),
                  ink = hex("#3a2414"), gold = hex("#e8c060"), text = hex("#efe2c4"), dim = hex("#b8a07a"), bad = hex("#b83a28"),
                  mid = hex("#c89a30"), good = hex("#5a9a3a"), player = hex("#c03028"), out = hex("#1a1410");
+ui::Colour panel = walnut, panel2 = leather, fd = out, fl = bronze, acc = gold, acc2 = bronzeL, onAcc = ink, warn = mid,
+           magic = hex("#9fc7e8");
 ui::Colour tone(double v) { return v < 0.3 ? bad : v < 0.6 ? mid : good; }
 } // namespace pal
 
@@ -132,7 +134,8 @@ void Screens::openScreen(const std::string& id) {
 }
 
 std::vector<std::pair<std::string, std::string>> Screens::columnScreens() const {
-    return {{"sheet", "C"}, {"dynasty", "Y"}, {"colony", "O"}, {"build", "B"}, {"map", "M"}, {"culture", "V"}, {"workshop", "K"}, {"chronicle", "J"}, {"menu", "Esc"}};
+    // LR-177: R the kin (Y now the roofs), N the culture and U the workshop (V and K are the rail's)
+    return {{"sheet", "C"}, {"dynasty", "R"}, {"colony", "O"}, {"build", "B"}, {"map", "M"}, {"culture", "N"}, {"workshop", "U"}, {"chronicle", "J"}, {"menu", "Esc"}};
 }
 
 void Screens::start() { open("menu"); }
@@ -199,27 +202,39 @@ void Screens::draw() {
     const float U = c_.u(), W = c_.screenW(), H = c_.screenH();
     Win& w = *stack_.back();
     // the darkened map; a click on it closes the window
-    c_.fill(0, 0, W, H, ui::Colour(0, 0, 0, 0.45f));
-    const float pad = 12 * U, headH = 40 * U;
-    const float fw = std::min(W - 40 * U, w.wantW > 0 ? w.wantW : std::max(420 * U, W * w.width));
+    if (w.dim) c_.fill(0, 0, W, H, ui::Colour(0, 0, 0, 0.45f));
+    // LR-177: the theme's ornament strip across the top of the frame, the head under it
+    const lr::client2d::Theme2d& th = c_.theme();
+    const float ornK = std::max(1.0f, std::round(float(th.ornamentScale) * U));
+    const float orn = th.ornamentH() > 0 ? float(th.ornamentH()) * ornK + 6 * U : 0;
+    const float pad = 12 * U, headH = 40 * U + orn;
+    const float fw = w.place.w > 0 ? std::round(w.place.w * U) : std::min(W - 40 * U, w.wantW > 0 ? w.wantW : std::max(420 * U, W * w.width));
     const float fullH = std::min(H - 40 * U, std::max(300 * U, H * w.height));
     const float fh = std::min(H - 40 * U, w.fitH > 0 ? std::max(160 * U, w.fitH + headH + 10 * U + pad) : fullH);
     // a fitted window keeps its top where the full one has it: tabs do not jump as it hugs
-    const float top = w.autoFit ? std::round((H - fullH) / 2) : std::round((H - fh) / 2);
-    const ui::Rect box{std::round((W - fw) / 2), top, std::round(fw), std::round(fh)};
+    const float top = w.autoFit && w.place.w <= 0 ? std::round((H - fullH) / 2) : std::round((H - fh) / 2);
+    ui::Rect box{std::round((W - fw) / 2), top, std::round(fw), std::round(fh)};
+    // LR-177: a design place; h < 0: its bottom at y, as tall as the content
+    if (w.place.w > 0 && w.place.h < 0) box = {std::round(w.place.x * U), std::round(w.place.y * U - fh), std::round(w.place.w * U), std::round(fh)};
+    else if (w.place.w > 0) box = {std::round(w.place.x * U), std::round(w.place.y * U), std::round(w.place.w * U), std::round(w.place.h * U)};
     const bool outside = in.pressed && !box.contains(in.mouseX, in.mouseY);
     g.claim({0, 0, W, H});
     c_.carved(box);
-    // the head: title, tabs, close
-    c_.text(box.x + pad, box.y + 10 * U, w.title, pal::gold, 20 * U, true);
-    float tx = box.x + pad + c_.textW(w.title, 20 * U) + 20 * U;
+    if (orn > 0) {
+        const float inset = float(th.border) * U + 6 * U;
+        c_.ornament(box.x + inset, box.y + inset, box.w - 2 * inset);
+    }
+    const float hy = box.y + orn;
+    // the head: title (the theme's heading face), tabs, close
+    c_.head(box.x + pad, hy + 8 * U, w.title, pal::text, 24 * U);
+    float tx = box.x + pad + c_.headW(w.title, 24 * U) + 20 * U;
     int ti = 0;
     for (const auto& [id, label] : w.tabs) {
         const float tw = c_.textW(label, 14 * U) + 24 * U;
-        if (g.toggle(ui::widgetId("win.tab", ti++), {tx, box.y + 8 * U, tw, 28 * U}, label, w.tab == id)) w.tab = id;
+        if (g.toggle(ui::widgetId("win.tab", ti++), {tx, hy + 8 * U, tw, 28 * U}, label, w.tab == id)) w.tab = id;
         tx += tw + 4 * U;
     }
-    if (g.button(ui::widgetId("win.close"), {box.right() - pad - 30 * U, box.y + 8 * U, 30 * U, 28 * U}, "X")) w.closing = true;
+    if (g.button(ui::widgetId("win.close"), {box.right() - pad - 30 * U, hy + 8 * U, 30 * U, 28 * U}, "X")) w.closing = true;
     c_.fill(box.x + pad, box.y + headH + 2 * U, box.w - 2 * pad, std::max(1.0f, U), pal::bronze);
     const ui::Rect body{box.x + pad, box.y + headH + 10 * U, box.w - 2 * pad, box.h - headH - 10 * U - pad};
     if (w.autoFit) {

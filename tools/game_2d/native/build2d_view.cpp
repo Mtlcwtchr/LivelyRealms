@@ -534,165 +534,259 @@ void buildDrawWorld(Ctx& c, Screens&) {
     }
 }
 
-// the tool panel over the map (top left); true when the pointer is over it
+// LR-177: the build drawer of the design "Game v2" (right of the map, in the culture theme).
+// No catalogue of ready buildings: tabs of walls, floors, doors, furniture, work stations
+// (hud_v2.json build.stations, by what a piece makes) and templates - the room types of
+// rooms.json with what must stand inside. A room gets its type by its contents, so the drawer
+// shows the room under the pointer live (/api/build/room): what it is and what it would become.
+// "Needed" is what the builders will bring (a note only). Kin help only when asked.
+namespace {
+struct Drawer {
+    std::string tab = "walls", tmpl;
+    Json room;
+    std::string roomKey;
+    std::set<long long> asked;
+} D;
+
+const char* TABS[] = {"walls", "floors", "doors", "furniture", "stations", "templates"};
+
+bool isStation(Ctx& c, const std::string& makes) {
+    for (const auto& s : c.hudV2().value("build", Json::object()).value("stations", Json::array()))
+        if (s.is_string() && s.get<std::string>() == makes) return true;
+    return false;
+}
+
+std::string objName(const std::string& id) {
+    for (const auto& p : jarr(B.cat, "pieces"))
+        if (jstr(p, "makes") == id) return jstr(p, "name");
+    return id;
+}
+
+// a row of the list: a left mark when chosen; true on a click
+bool listRow(Ctx& c, const ui::Rect& r, const std::string& name, const std::string& note, bool on) {
+    const float U = c.u();
+    const ui::Input& in = c.input();
+    const bool hot = r.contains(in.mouseX, in.mouseY);
+    if (on || hot) c.fill(r.x, r.y, r.w, r.h, on ? pal::panel2 : ui::Colour(1, 1, 1, 0.06f));
+    if (on) c.fill(r.x, r.y, 4 * U, r.h, pal::acc);
+    c.text(r.x + 12 * U, r.y + (r.h - c.textH(17 * U)) / 2, c.fit(name, r.w - 24 * U - c.textW(note, 12 * U), 17 * U), pal::text, 17 * U);
+    if (!note.empty()) c.text(r.right() - 8 * U - c.textW(note, 12 * U), r.y + (r.h - c.textH(12 * U)) / 2, note, pal::dim, 12 * U);
+    return hot && in.pressed;
+}
+
+// a small chip button (materials, options); true on a click
+bool chip(Ctx& c, float& x, float y, const std::string& label, bool on) {
+    const float U = c.u(), w = c.textW(label, 15 * U) + 18 * U, h = 26 * U;
+    const ui::Rect r{x, y, w, h};
+    const ui::Input& in = c.input();
+    c.fill(r.x, r.y, r.w, r.h, on ? pal::acc : pal::panel2);
+    c.text(r.x + 9 * U, r.y + (h - c.textH(15 * U)) / 2, label, on ? pal::onAcc : pal::text, 15 * U);
+    x += w + 4 * U;
+    return r.contains(in.mouseX, in.mouseY) && in.pressed;
+}
+
+void roomHint(Ctx& c) {
+    if (!B.hover) return;
+    const std::string key = std::to_string(int(std::floor(B.hx / cellM()))) + "," + std::to_string(int(std::floor(B.hy / cellM()))) + "," + std::to_string(B.z);
+    if (key == D.roomKey) return;
+    D.roomKey = key;
+    D.room = c.get("/api/build/room?dx=" + std::to_string(long(std::lround(B.hx * 10))) + "&dy=" + std::to_string(long(std::lround(B.hy * 10))) + "&z=" + std::to_string(B.z));
+}
+
+} // namespace
+
 void buildPanel(Ctx& c, Screens& s) {
     if (!B.on || !B.cat.is_object()) return;
     const float U = c.u();
-    ui::Ui& g = c.gui();
-    const float pw = std::min(c.mapW() - 20 * U, 600 * U), x0 = 10 * U, y0 = 10 * U, pad = 8 * U;
-    // height grows with what is shown; drawn after measuring by a first pass is overkill: estimate
-    float h = B.panelBottom > y0 ? B.panelBottom - y0 : 4 * 34 * U + 130 * U;   // as tall as last frame's contents
-    const ui::Rect box{x0, y0, pw, h};
-    c.carved(box);
-    float x = x0 + pad, y = y0 + pad;
-    c.text(x, y + 4 * U, c.L("ui2d.screen.build"), pal::gold, 18 * U, true);
-    float hx = x + c.textW(c.L("ui2d.screen.build"), 18 * U) + 16 * U;
-    if (g.toggle(ui::widgetId("bb.for", 0), {hx, y, 110 * U, 28 * U}, c.L("ui2d.build.for.self"), !B.forTown)) B.forTown = false, repreview(c);
-    if (g.toggle(ui::widgetId("bb.for", 1), {hx + 114 * U, y, 120 * U, 28 * U}, c.L("ui2d.build.for.town"), B.forTown)) B.forTown = true, repreview(c);
-    if (g.button(ui::widgetId("bb.close"), {box.right() - pad - 30 * U, y, 30 * U, 28 * U}, "X")) openBuild(c, s);
-    y += 34 * U;
-    // tools
+    const float w = std::round(440 * U), x0 = std::round(c.screenW() - 96 * U - w), y0 = std::round(120 * U);
+    const float h = std::max(300 * U, B.panelBottom > y0 ? B.panelBottom - y0 : 600 * U);
+    const ui::Rect box{x0, y0, w, h};
+    c.panel(box);
+    const float inset = float(c.theme().border) * U, pad = 18 * U, x = x0 + pad, iw = w - 2 * pad;
+    float y = y0 + inset + 6 * U;
+    y += c.ornament(x0 + inset + 6 * U, y, w - 2 * (inset + 6 * U)) + 12 * U;
+    c.head(x, y, c.L("ui2d.screen.build"), pal::text, 28 * U);
     {
-        const float bw = (pw - 2 * pad - 8 * 4 * U) / 9;
-        for (int i = 0; i < 9; ++i)
-            if (g.toggle(ui::widgetId("bb.tool", i), {x + i * (bw + 4 * U), y, bw, 30 * U}, c.fit(c.L(std::string("ui2d.build.tool.") + TOOLS[i]), bw - 6 * U, 12 * U),
-                         B.tool == TOOLS[i]))
-                pick(c, TOOLS[i]);
+        const ui::Rect xr{box.right() - pad - 24 * U, y, 24 * U, 24 * U};
+        c.text(xr.x + 6 * U, xr.y + 4 * U, "X", pal::dim, 14 * U);
+        if (c.input().pressed && xr.contains(c.input().mouseX, c.input().mouseY)) {
+            openBuild(c, s);
+            return;
+        }
+    }
+    y += 40 * U;
+    // the tabs
+    {
+        float tx = x;
+        for (const char* t : TABS) {
+            const std::string label = c.L(std::string("ui2d.hv.build.tab.") + t);
+            const float tw = c.textW(label, 15 * U) + 18 * U;
+            if (tx + tw > x + iw) tx = x, y += 30 * U;
+            if (chip(c, tx, y, label, D.tab == t)) {
+                D.tab = t;
+                if (D.tab == "walls" && B.tool != "room" && B.tool != "wall" && B.tool != "window" && B.tool != "pillar" && B.tool != "roof") pick(c, "room");
+                if (D.tab == "floors") pick(c, "floor");
+                if (D.tab == "doors") pick(c, "door");
+                if (D.tab == "templates") pick(c, "room");
+            }
+        }
         y += 36 * U;
     }
-    // material, roof
+    // the list of the tab
+    const float rowH = 30 * U;
+    std::string cost, note;
+    if (D.tab == "walls" || D.tab == "floors" || D.tab == "doors") {
+        std::vector<const char*> tools;
+        if (D.tab == "walls") tools = {"room", "wall", "window", "pillar", "roof"};
+        else if (D.tab == "floors") tools = {"floor"};
+        else tools = {"door"};
+        for (const char* t : tools) {
+            if (listRow(c, {x, y, iw, rowH}, c.L(std::string("ui2d.build.tool.") + t), "", B.tool == t)) pick(c, t);
+            y += rowH + 2 * U;
+        }
+        note = c.L("ui2d.build.tip." + B.tool);
+    } else if (D.tab == "furniture" || D.tab == "stations") {
+        const bool st = D.tab == "stations";
+        const Json objs = c.map2d().value("objects", Json::object());
+        const ui::Rect list{x, y, iw, std::min(8.0f, 99.0f) * (rowH + 2 * U)};
+        ui::Ui& g = c.gui();
+        const ui::Rect in = g.beginScroll(ui::widgetId("bd.things", st ? 1 : 0), list);
+        float yy = in.y;
+        for (const auto& p : jarr(B.cat, "pieces")) {
+            if (jstr(p, "slot") != "thing" || isStation(c, jstr(p, "makes")) != st) continue;
+            const ui::Rect r{in.x, yy, in.w, rowH};
+            const bool on = B.tool == "thing" && B.thing == jstr(p, "id");
+            if (listRow(c, {r.x + 28 * U, r.y, r.w - 28 * U, r.h}, jstr(p, "name"), "", on) && list.contains(c.input().mouseX, c.input().mouseY))
+                B.thing = jstr(p, "id"), pick(c, "thing");
+            const Json look = objs.contains(jstr(p, "makes")) ? objs[jstr(p, "makes")] : objs.value("_default", Json::object());
+            c.spriteAt(jstr(look, "sprite"), look.value("recolour", Json()), r.x, r.y + (rowH - 24 * U) / 2, 24 * U);
+            if (on) cost = costText(jarr(p, "cost"));
+            yy += rowH + 2 * U;
+        }
+        g.endScroll(yy);
+        y = list.bottom() + 6 * U;
+        note = c.L("ui2d.hv.build.thing_note");
+    } else {   // templates: the room types and what must stand inside
+        for (const auto& r : jarr(B.cat, "rooms")) {
+            if (listRow(c, {x, y, iw, rowH}, jstr(r, "name"), jflag(r, "closed") ? c.L("ui2d.hv.build.closed") : "", D.tmpl == jstr(r, "id")))
+                D.tmpl = D.tmpl == jstr(r, "id") ? "" : jstr(r, "id"), pick(c, "room");
+            y += rowH + 2 * U;
+            if (y > c.screenH() - 420 * U) break;
+        }
+        for (const auto& r : jarr(B.cat, "rooms"))
+            if (jstr(r, "id") == D.tmpl) {
+                std::string need;
+                for (const auto& n : jarr(r, "needs")) {
+                    std::string any;
+                    for (const auto& a : jarr(n, "any")) any += (any.empty() ? "" : " / ") + objName(a.get<std::string>());
+                    if (jnum(n, "n", 1) > 1) any += " x" + jstr(n, "n");
+                    need += (need.empty() ? "" : ", ") + any;
+                }
+                note = c.L("ui2d.hv.build.inside", {{"what", need}});
+            }
+        if (D.tmpl.empty()) note = c.L("ui2d.hv.build.tmpl_tip");
+    }
+    // the options: material, roof, storey, turn, whose, strike
     {
         float bx = x;
-        auto btn = [&](const std::string& label, bool on, int id) {
-            const float bw = c.textW(label, 12 * U) + 18 * U;
-            const bool hit = g.toggle(ui::widgetId("bb.row", id), {bx, y, bw, 28 * U}, label, on);
-            bx += bw + 4 * U;
-            return hit;
-        };
         const std::string t = B.tool;
         if (t == "room" || t == "wall" || t == "door" || t == "window" || t == "roof")
-            for (const char* m : {"log", "daub", "stone"})
-                if (btn(c.L(std::string("ui2d.build.mat.") + m), B.material == m, int(m[0]))) B.material = m, repreview(c);
-        if (t == "room" || t == "roof") {
-            bx += 8 * U;
-            int k = 0;
+            for (const char* m : {"log", "daub", "stone"}) {
+                if (bx + c.textW(c.L(std::string("ui2d.build.mat.") + m), 15 * U) + 18 * U > x + iw) bx = x, y += 30 * U;
+                if (chip(c, bx, y, c.L(std::string("ui2d.build.mat.") + m), B.material == m)) B.material = m, repreview(c);
+            }
+        if (t == "room" || t == "roof")
             for (const auto& p : jarr(B.cat, "pieces"))
-                if (jstr(p, "cat") == "roof" && btn(jstr(p, "name"), B.roof == jstr(p, "id"), 200 + k++)) B.roof = jstr(p, "id"), repreview(c);
-        }
-        if (t == "room" && btn(c.L(B.roofed ? "ui2d.build.roofed" : "ui2d.build.open"), B.roofed, 300)) B.roofed = !B.roofed, repreview(c);
-        y += 34 * U;
-    }
-    // storey, turn, colony
-    {
-        c.text(x, y + 6 * U, c.L("ui2d.build.storey", {{"n", std::to_string(B.z)}}), pal::text, 14 * U);
-        float bx = x + 90 * U;
-        if (g.button(ui::widgetId("bb.zdown"), {bx, y, 30 * U, 28 * U}, "-")) B.z = std::max(0, B.z - 1), repreview(c);
-        if (g.button(ui::widgetId("bb.zup"), {bx + 34 * U, y, 30 * U, 28 * U}, "+")) B.z = std::min(4, B.z + 1), repreview(c);
-        bx += 76 * U;
+                if (jstr(p, "cat") == "roof") {
+                    if (bx + c.textW(jstr(p, "name"), 15 * U) + 18 * U > x + iw) bx = x, y += 30 * U;
+                    if (chip(c, bx, y, jstr(p, "name"), B.roof == jstr(p, "id"))) B.roof = jstr(p, "id"), repreview(c);
+                }
+        if (bx > x) bx = x, y += 30 * U;
+        if (t == "room" && chip(c, bx, y, c.L(B.roofed ? "ui2d.build.roofed" : "ui2d.build.open"), B.roofed)) B.roofed = !B.roofed, repreview(c);
+        if (chip(c, bx, y, "-", false)) B.z = std::max(0, B.z - 1), repreview(c);
+        c.text(bx, y + 5 * U, c.L("ui2d.build.storey", {{"n", std::to_string(B.z)}}), pal::text, 15 * U);
+        bx += c.textW(c.L("ui2d.build.storey", {{"n", std::to_string(B.z)}}), 15 * U) + 6 * U;
+        if (chip(c, bx, y, "+", false)) B.z = std::min(4, B.z + 1), repreview(c);
         if (B.tool == "room" || B.tool == "thing") {
             static const char* ARROWS[] = {"^", ">", "v", "<"};
-            const std::string label = c.L("ui2d.build.turn") + " " + ARROWS[B.tool == "room" ? B.side : B.rot];
-            const float bw = c.textW(label, 13 * U) + 20 * U;
-            if (g.button(ui::widgetId("bb.turn"), {bx, y, bw, 28 * U}, label)) turn(c);
-            bx += bw + 6 * U;
+            if (chip(c, bx, y, c.L("ui2d.build.turn") + " " + ARROWS[B.tool == "room" ? B.side : B.rot], false)) turn(c);
         }
-        if (g.button(ui::widgetId("bb.colony"), {bx, y, 120 * U, 28 * U}, c.L("ui2d.screen.colony"))) s.open("colony");
+        bx = x, y += 30 * U;
+        if (chip(c, bx, y, c.L("ui2d.build.for.self"), !B.forTown)) B.forTown = false, repreview(c);
+        if (chip(c, bx, y, c.L("ui2d.build.for.town"), B.forTown)) B.forTown = true, repreview(c);
+        if (chip(c, bx, y, c.L("ui2d.build.tool.remove"), B.tool == "remove")) pick(c, B.tool == "remove" ? "room" : "remove");
         y += 34 * U;
     }
-    // furniture by the rooms it makes
-    if (B.tool == "thing") {
-        std::map<std::string, const Json*> byObj;
-        for (const auto& p : jarr(B.cat, "pieces"))
-            if (jstr(p, "slot") == "thing") byObj[jstr(p, "makes")] = &p;
-        std::set<std::string> used;
-        float bx = x;
-        int gi = 0;
-        std::vector<std::string> openList;
-        auto groupBtn = [&](const std::string& id, const std::string& name) {
-            const float bw = c.textW(name, 12 * U) + 16 * U;
-            if (bx + bw > box.right() - pad) bx = x, y += 30 * U;
-            if (g.toggle(ui::widgetId("bb.group", gi++), {bx, y, bw, 26 * U}, name, B.thingGroup == id)) B.thingGroup = B.thingGroup == id ? "" : id;
-            bx += bw + 4 * U;
-        };
-        for (const auto& r : jarr(B.cat, "rooms")) {
-            std::vector<std::string> list;
-            for (const auto& n : jarr(r, "needs"))
-                for (const auto& o : jarr(n, "any"))
-                    if (byObj.count(o.get<std::string>()) && std::find(list.begin(), list.end(), o.get<std::string>()) == list.end()) list.push_back(o.get<std::string>());
-            if (list.empty()) continue;
-            groupBtn(jstr(r, "id"), jstr(r, "name"));
-            if (B.thingGroup == jstr(r, "id")) openList = list;
-            for (const auto& o : list) used.insert(o);
-        }
-        std::vector<std::string> rest;
-        for (const auto& [o, p] : byObj)
-            if (!used.count(o)) rest.push_back(o);
-        if (!rest.empty()) {
-            groupBtn("_other", c.L("ui2d.build.other"));
-            if (B.thingGroup == "_other") openList = rest;
-        }
-        y += 32 * U;
-        bx = x;
-        int ti = 0;
-        const Json objs = c.map2d().value("objects", Json::object());
-        for (const auto& o : openList) {
-            const Json& p = *byObj[o];
-            const float bw = 136 * U;
-            if (bx + bw > box.right() - pad) bx = x, y += 34 * U;
-            const ui::Rect br{bx, y, bw, 30 * U};
-            const bool on = B.thing == jstr(p, "id");
-            if (g.selectable(ui::widgetId("bb.thing", ti++), br, on)) B.thing = jstr(p, "id"), pick(c, "thing");
-            c.fill(br.x, br.y, br.w, br.h, on ? pal::leather : pal::walnutD);
-            c.frame(br.x, br.y, br.w, br.h, on ? pal::gold : pal::bronze.withAlpha(0.6f), U);
-            const Json look = objs.contains(o) ? objs[o] : objs.value("_default", Json::object());
-            c.spriteAt(jstr(look, "sprite"), look.value("recolour", Json()), br.x + 3 * U, br.y + 3 * U, 24 * U);
-            c.text(br.x + 30 * U, br.y + 7 * U, c.fit(jstr(p, "name"), bw - 34 * U, 12 * U), pal::text, 12 * U);
-            bx += bw + 4 * U;
-        }
-        y += 36 * U;
-        for (const auto& p : jarr(B.cat, "pieces"))
-            if (jstr(p, "id") == B.thing) {
-                c.text(x, y, c.fit(c.L("ui2d.build.thing_now", {{"what", jstr(p, "name")}}) + " · " + costText(jarr(p, "cost")), pw - 2 * pad, 12 * U), pal::dim, 12 * U);
-                y += 20 * U;
-            }
-    }
-    // the tip, what the stroke would do, what the plan waits for
-    std::vector<std::string> info = {c.L("ui2d.build.tip." + B.tool)};
-    if (B.preview.is_object() && B.preview.contains("pieces")) {
-        if (B.tool == "remove") {
-            std::string s2 = c.L("ui2d.build.will_remove", {{"n", jstr(B.preview, "ok")}});
-            if (jnum(B.preview, "bad") > 0) s2 += " · " + c.L("ui2d.build.not_yours", {{"n", jstr(B.preview, "bad")}});
-            info.push_back(s2);
-        } else {
-            info.push_back(jnum(B.preview, "bad") > 0
-                               ? c.L("ui2d.build.can_bad", {{"n", jstr(B.preview, "ok")}, {"bad", jstr(B.preview, "bad")}, {"why", why(c, jstr(B.preview, "why"))}})
-                               : c.L("ui2d.build.can", {{"n", jstr(B.preview, "ok")}}));
-            if (!jarr(B.preview, "cost").empty()) info.push_back(c.L("ui2d.build.will_bring") + ": " + costText(jarr(B.preview, "cost")));
-        }
-    } else info.push_back(c.L("ui2d.build.free"));
+    // needed (what the builders bring) and the note
     {
-        int n = 0, ready = 0;
-        std::map<std::string, int> lack;
-        for (const auto& p : B.plan) {
-            const std::string who = jstr(p, "who");
-            if (jflag(p, "built") || (who != "mine" && who != "settlement")) continue;
-            ++n;
-            if (jarr(p, "lack").empty() && jflag(p, "ready")) ++ready;
-            for (const auto& l : jarr(p, "lack")) lack[jstr(l, "name")] += int(jnum(l, "n"));
-        }
-        if (n > 0) {
-            std::string s2 = c.L("ui2d.build.sites", {{"n", std::to_string(n)}, {"ready", std::to_string(ready)}});
-            if (!lack.empty()) {
-                s2 += " · " + c.L("ui2d.build.lack") + ": ";
-                bool first = true;
-                for (const auto& [k, v] : lack) s2 += (first ? "" : ", ") + k + " " + std::to_string(v), first = false;
+        std::vector<std::string> lines;
+        if (B.preview.is_object() && B.preview.contains("pieces")) {
+            if (B.tool == "remove") lines.push_back(c.L("ui2d.build.will_remove", {{"n", jstr(B.preview, "ok")}}));
+            else {
+                if (!jarr(B.preview, "cost").empty()) cost = costText(jarr(B.preview, "cost"));
+                if (jnum(B.preview, "bad") > 0)
+                    lines.push_back(c.L("ui2d.build.can_bad", {{"n", jstr(B.preview, "ok")}, {"bad", jstr(B.preview, "bad")}, {"why", why(c, jstr(B.preview, "why"))}}));
             }
-            info.push_back(s2);
+        }
+        const std::string needL = c.L("ui2d.hv.build.need") + " ";
+        std::vector<std::string> rows;
+        for (const auto& l : c.wrap(needL + (cost.empty() ? c.L("ui2d.build.free") : cost), iw - 24 * U, 15 * U)) rows.push_back(l);
+        std::vector<std::string> dimRows;
+        for (const auto& l : lines)
+            for (const auto& r : c.wrap(l, iw - 24 * U, 15 * U)) dimRows.push_back(r);
+        if (!note.empty())
+            for (const auto& r : c.wrap(note, iw - 24 * U, 15 * U)) dimRows.push_back(r);
+        const float lh = c.textH(15 * U) + 3 * U, bh = float(rows.size() + dimRows.size()) * lh + 20 * U;
+        c.fill(x, y, iw, bh, pal::panel2);
+        float ty = y + 10 * U;
+        for (const auto& r : rows) c.text(x + 12 * U, ty, r, pal::text, 15 * U), ty += lh;
+        for (const auto& r : dimRows) c.text(x + 12 * U, ty, r, pal::dim, 15 * U), ty += lh;
+        y += bh + 10 * U;
+    }
+    // the room under the pointer: what it is and what it would become
+    roomHint(c);
+    if (D.room.is_object() && jflag(D.room, "room")) {
+        std::string head = jflag(D.room, "purpose") ? c.L("ui2d.hv.build.room_is", {{"name", jstr(D.room, "name")}}) : c.L("ui2d.hv.build.room_none");
+        for (const auto& l : c.wrap(head, iw, 15 * U)) c.text(x, y, l, pal::acc, 15 * U), y += c.textH(15 * U) + 3 * U;
+        for (const auto& n : jarr(D.room, "next")) {
+            std::string miss;
+            for (const auto& m : jarr(n, "missing")) miss += (miss.empty() ? "" : ", ") + m.get<std::string>();
+            for (const auto& l : c.wrap(c.L("ui2d.hv.build.room_next", {{"name", jstr(n, "name")}, {"what", miss}}), iw, 14 * U))
+                c.text(x, y, l, pal::dim, 14 * U), y += c.textH(14 * U) + 2 * U;
+        }
+        y += 8 * U;
+    }
+    // the kin's help, only when asked
+    if (const Json* mp = c.person(c.meId())) {
+        const std::string fam = jstr(*mp, "fam"), act = c.hudV2().value("build", Json::object()).value("help_act", std::string("ask_help"));
+        std::vector<const Json*> kin;
+        for (const Json& p : c.peopleList())
+            if (jid(p, "id") != c.meId() && jstr(p, "sp").empty() && jflag(p, "alive") && !fam.empty() && jstr(p, "fam") == fam && jnum(p, "age") >= 12)
+                kin.push_back(&p);
+        if (!kin.empty()) {
+            c.text(x, y, c.L("ui2d.hv.build.help"), pal::dim, 15 * U);
+            y += 24 * U;
+            int n = 0;
+            for (const Json* k : kin) {
+                if (n++ >= 4) break;
+                const long long id = jid(*k, "id");
+                c.text(x, y + 3 * U, c.fit(jstr(*k, "name"), iw - 130 * U, 16 * U), pal::text, 16 * U);
+                const bool done = D.asked.count(id) > 0;
+                const std::string bl = c.L(done ? "ui2d.hv.build.asked" : "ui2d.hv.build.ask");
+                const ui::Rect br{x + iw - 110 * U, y, 110 * U, 24 * U};
+                c.fill(br.x, br.y, br.w, br.h, done ? pal::panel2 : pal::acc);
+                c.text(br.x + (br.w - c.textW(bl, 14 * U)) / 2, br.y + (br.h - c.textH(14 * U)) / 2, bl, done ? pal::dim : pal::onAcc, 14 * U);
+                if (!done && c.input().pressed && br.contains(c.input().mouseX, c.input().mouseY)) {
+                    D.asked.insert(id);
+                    c.cmdToast({{"op", "cmd"}, {"type", "perform"}, {"args", {{"id", c.meId()}, {"interaction", act}, {"target", id}}}});
+                }
+                y += 28 * U;
+            }
         }
     }
-    y += c.parchLines(x, y, pw - 2 * pad, info, 12 * U) + pad;
-    B.panelBottom = y;
-    g.claim({x0, y0, pw, y - y0});
+    y += 10 * U;
+    B.panelBottom = std::min(y, c.screenH() - 20 * U);
+    c.gui().claim(box);
 }
 
 bool buildMapInput(Ctx& c, Screens&, double wx, double wy, const ui::Input& in, bool overUi) {

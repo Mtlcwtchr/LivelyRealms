@@ -1,0 +1,101 @@
+{
+ "_doc": "LR-177: культурная тема 2D-клиента (дизайн Game v2, gdd/ui/client_2d/design_v2/aq.js). Читает src/client2d/theme2d.cpp, горячая перезагрузка. colours: токены рамок и текста; frame: толщины в пикселях макета 1920x1080; ornament: полоса узора буквами rows и цветом каждой буквы; texture: плитка w x h из прямоугольников [x,y,w,h,цвет] поверх panel; fonts.head: шрифт заголовков из assets/fonts; words: слова культуры ключами локализации; belts/cultures: кто её носит (культура важнее пояса).",
+ "kind": "culture_theme",
+ "id": "assyrian",
+ "name": "ui2d.theme.assyrian",
+ "belts": [
+  "mesopotamia"
+ ],
+ "cultures": [],
+ "colours": {
+  "panel": "#16234a",
+  "panel2": "#1f305f",
+  "ink": "#f2e8cc",
+  "dim": "#a8b2cf",
+  "fd": "#070d22",
+  "fl": "#d9a441",
+  "acc": "#e9b54a",
+  "acc2": "#f5efe0",
+  "on_acc": "#0a1128",
+  "good": "#9fcf8a",
+  "bad": "#ef6a55",
+  "warn": "#f0c95a",
+  "magic": "#c9a8f0"
+ },
+ "frame": {
+  "border": 4,
+  "inner": 3,
+  "seam": 3,
+  "shadow": 8,
+  "shadow_alpha": 0.45
+ },
+ "fonts": {
+  "head": "AlegreyaSC-Medium.ttf",
+  "head_spacing": 0.03,
+  "label": "Tiny5-Regular.ttf"
+ },
+ "ornament": {
+  "scale": 3,
+  "rows": [
+   "++++++++++",
+   "..........",
+   "....o.....",
+   "..o.o.o...",
+   "...ooo....",
+   ".oooxooo..",
+   "...ooo....",
+   "..o.o.o...",
+   "....o.....",
+   "..........",
+   "++++++++++"
+  ],
+  "colours": {
+   "+": "#d9a441",
+   "o": "#f5efe0",
+   "x": "#d9a441",
+   ".": "#1d3a7a"
+  }
+ },
+ "texture": {
+  "w": 16,
+  "h": 8,
+  "scale": 3,
+  "rects": [
+   [
+    0,
+    0,
+    16,
+    1,
+    "rgba(0,0,0,.22)"
+   ],
+   [
+    0,
+    0,
+    1,
+    4,
+    "rgba(0,0,0,.22)"
+   ],
+   [
+    0,
+    4,
+    16,
+    1,
+    "rgba(0,0,0,.22)"
+   ],
+   [
+    8,
+    4,
+    1,
+    4,
+    "rgba(0,0,0,.22)"
+   ]
+  ]
+ },
+ "words": {
+  "house": "ui2d.word.assyrian.house",
+  "settlement": "ui2d.word.assyrian.settlement",
+  "ruler": "ui2d.word.assyrian.ruler",
+  "council": "ui2d.word.assyrian.council",
+  "glory": "ui2d.word.assyrian.glory"
+ }
+}

@@ -734,6 +734,10 @@ void dispatch(App& a, Reply& s, const std::string& method, const std::string& pa
         } else if (path.rfind("/api/build/catalog", 0) == 0) {
             // AL-94: the build mode (tools/game_2d/web/build.js): the palette
             respond(s, 200, "application/json", c2::catalogJson(*a.world, a.text).dump());
+        } else if (path.rfind("/api/build/room", 0) == 0) {
+            // LR-177: the build drawer's hint of the room at (dx, dy) decimetres, storey z
+            respond(s, 200, "application/json",
+                    c2::roomHintJson(*a.world, a.text, intParam(path, "dx", 0) / 10.0, intParam(path, "dy", 0) / 10.0, intParam(path, "z", 0)).dump());
         } else if (path.rfind("/api/build/plan", 0) == 0) {
             const int x = intParam(path, "x", 0), y = intParam(path, "y", 0);
             const int w = std::clamp(intParam(path, "w", 128), 1, 512), h = std::clamp(intParam(path, "h", 128), 1, 512);

@@ -1,0 +1,98 @@
+{
+ "_doc": "LR-177: культурная тема 2D-клиента (дизайн Game v2, gdd/ui/client_2d/design_v2/aq.js). Читает src/client2d/theme2d.cpp, горячая перезагрузка. colours: токены рамок и текста; frame: толщины в пикселях макета 1920x1080; ornament: полоса узора буквами rows и цветом каждой буквы; texture: плитка w x h из прямоугольников [x,y,w,h,цвет] поверх panel; fonts.head: шрифт заголовков из assets/fonts; words: слова культуры ключами локализации; belts/cultures: кто её носит (культура важнее пояса).",
+ "kind": "culture_theme",
+ "id": "steppe",
+ "name": "ui2d.theme.steppe",
+ "belts": [
+  "steppe"
+ ],
+ "cultures": [],
+ "colours": {
+  "panel": "#28140f",
+  "panel2": "#391c15",
+  "ink": "#f2e0c0",
+  "dim": "#c29e7c",
+  "fd": "#100605",
+  "fl": "#b8862f",
+  "acc": "#e0a43a",
+  "acc2": "#d9573a",
+  "on_acc": "#120807",
+  "good": "#a7c46a",
+  "bad": "#f06a48",
+  "warn": "#f0c060",
+  "magic": "#8fd0c8"
+ },
+ "frame": {
+  "border": 4,
+  "inner": 3,
+  "seam": 3,
+  "shadow": 8,
+  "shadow_alpha": 0.45
+ },
+ "fonts": {
+  "head": "RuslanDisplay-Regular.ttf",
+  "head_spacing": 0.02,
+  "label": "Tiny5-Regular.ttf"
+ },
+ "ornament": {
+  "scale": 3,
+  "rows": [
+   "gggggggg",
+   ".gggggg.",
+   "..gggg..",
+   "...gg...",
+   "........",
+   "...rr...",
+   "..rrrr..",
+   ".rrrrrr.",
+   "rrrrrrrr"
+  ],
+  "colours": {
+   "g": "#c9963a",
+   "r": "#b0402a",
+   ".": "#1a0a07"
+  }
+ },
+ "texture": {
+  "w": 6,
+  "h": 6,
+  "scale": 2,
+  "rects": [
+   [
+    1,
+    1,
+    1,
+    1,
+    "rgba(255,220,180,.05)"
+   ],
+   [
+    4,
+    3,
+    1,
+    1,
+    "rgba(0,0,0,.18)"
+   ],
+   [
+    2,
+    5,
+    1,
+    1,
+    "rgba(255,220,180,.04)"
+   ],
+   [
+    5,
+    0,
+    1,
+    1,
+    "rgba(0,0,0,.14)"
+   ]
+  ]
+ },
+ "words": {
+  "house": "ui2d.word.steppe.house",
+  "settlement": "ui2d.word.steppe.settlement",
+  "ruler": "ui2d.word.steppe.ruler",
+  "council": "ui2d.word.steppe.council",
+  "glory": "ui2d.word.steppe.glory"
+ }
+}
