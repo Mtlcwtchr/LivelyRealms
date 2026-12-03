@@ -1,34 +1,9 @@
 {
- "_doc": "LR-184: природа пиксель-артом по поясам сеттинга (исходники нарисованы через codex, tools/content_gen/vibe_art/raw3; сборка pack_nature.py, правьте там). sprites: картинки в nature_art.png, px_per_m пикселей на метр, вещь стоит на середине нижней строки. scatter_ground заменяет россыпь nature2d.json по землям: у правила pick — что растёт везде, sets — что растёт в поясе (набор ближайшего поселения, как у построек: build_mats.json style_sets); остальные поля как в nature2d.json. tall / tall_sets: какими картинками стоят объекты сима по типу (и по набору). Имена up_* — прежние спрайты nature2d.json. grass: густая трава: per_m2 пучков на квадратный метр (умножается на k земли), sprites — пучки gr_* в тонах белого, красятся цветами земли (grounds: земля сима -> k и colours; sets: то же по набору пояса); ниже min_px_per_m пикселей на метр трава не рисуется; wind: качание (sway_m, sway_hz) и порывы, бегущие по полю (gust_m, gust_speed_m, gust_scale_m, dir); bend: под ногами в радиусе radius_m трава отклоняется на push_m и приседает на долю squash.",
+ "_doc": "LR-184: природа пиксель-артом по поясам сеттинга (исходники нарисованы через codex, tools/content_gen/vibe_art/raw3; сборка pack_nature.py, правьте там). sprites: картинки в nature_art.png, px_per_m пикселей на метр, вещь стоит на середине нижней строки. scatter_ground заменяет россыпь nature2d.json по землям: у правила pick — что растёт везде, sets — что растёт в поясе (набор ближайшего поселения, как у построек: build_mats.json style_sets); остальные поля как в nature2d.json. tall / tall_sets: какими картинками стоят объекты сима по типу (и по набору). Имена up_* — прежние спрайты nature2d.json. grass: густая трава: per_m2 пучков на квадратный метр (умножается на k земли), sprites — пучки gr_* в тонах белого, красятся цветами земли (grounds: земля сима -> k и colours; sets: то же по набору пояса); ниже min_px_per_m пикселей на метр трава не рисуется; wind: качание (sway_m, sway_hz) и порывы, бегущие по полю (gust_m, gust_speed_m, gust_scale_m, dir); bend: под ногами в радиусе radius_m трава отклоняется на push_m и приседает на долю squash; mouse: то же под курсором (трава расступается, видно, что под ней), ease_s — за сколько секунд догоняет курсор. flowers: цветущие пучки gf_* в своих цветах, доля у земли — flowers; tone_patch_m — размер пятен тона; ниже thin_below_px_per_m рисуется каждый второй пучок. LR-185: россыпь идёт по покрашенной земле рельефа (скала rock, снег snow — как в terrain_paint.json), у правил slope_max.",
  "image": "nature_art.png",
  "px_per_m": 32,
  "scatter_ground": {
   "grass": [
-   {
-    "pick": [
-     "up_tuft1",
-     "up_tuft2",
-     "up_tuft3"
-    ],
-    "n": 90,
-    "clump": 0.5
-   },
-   {
-    "pick": [
-     "up_tuft_tall"
-    ],
-    "n": 22,
-    "clump": 0.8
-   },
-   {
-    "pick": [
-     "up_flowers_y",
-     "up_flowers_w",
-     "up_flowers_r"
-    ],
-    "n": 16,
-    "clump": 0.9
-   },
    {
     "pick": [
      "na_forest_raspberry",
@@ -69,7 +44,8 @@
       "na_steppe_tumbleweed",
       "na_steppe_feather_big"
      ]
-    }
+    },
+    "slope_max": 0.6
    },
    {
     "pick": [
@@ -100,7 +76,8 @@
       "na_steppe_ox_skull",
       "na_steppe_stone_baba"
      ]
-    }
+    },
+    "slope_max": 0.6
    },
    {
     "pick": [
@@ -145,7 +122,8 @@
       "na_steppe_dead_tree",
       "na_steppe_rosehip"
      ]
-    }
+    },
+    "slope_max": 0.38
    },
    {
     "pick": [
@@ -154,30 +132,11 @@
     ],
     "n": 1.2,
     "clump": 0.4,
-    "slope_min": 0.12
+    "slope_min": 0.12,
+    "slope_max": 0.6
    }
   ],
   "meadow": [
-   {
-    "pick": [
-     "up_tuft1",
-     "up_tuft2",
-     "up_tuft3",
-     "up_tuft_tall"
-    ],
-    "n": 130,
-    "clump": 0.5
-   },
-   {
-    "pick": [
-     "up_flowers_y",
-     "up_flowers_w",
-     "up_flowers_r",
-     "up_flowers_v"
-    ],
-    "n": 45,
-    "clump": 0.9
-   },
    {
     "pick": [
      "na_forest_raspberry",
@@ -206,7 +165,8 @@
       "na_steppe_wormwood",
       "na_steppe_thistle"
      ]
-    }
+    },
+    "slope_max": 0.6
    },
    {
     "pick": [
@@ -221,7 +181,8 @@
      "steppe": [
       "na_steppe_kurgan_stone"
      ]
-    }
+    },
+    "slope_max": 0.6
    }
   ],
   "forest": [
@@ -272,7 +233,8 @@
       "na_forest_birch",
       "na_forest_oak"
      ]
-    }
+    },
+    "slope_max": 0.38
    },
    {
     "pick": [
@@ -299,7 +261,8 @@
      "steppe": [
       "na_steppe_rosehip"
      ]
-    }
+    },
+    "slope_max": 0.38
    },
    {
     "pick": [
@@ -323,7 +286,8 @@
       "na_steppe_feather_small",
       "up_tuft_dark"
      ]
-    }
+    },
+    "slope_max": 0.6
    },
    {
     "pick": [
@@ -345,7 +309,8 @@
       "na_north_heather",
       "na_north_lingon"
      ]
-    }
+    },
+    "slope_max": 0.6
    },
    {
     "pick": [
@@ -370,7 +335,8 @@
       "na_forest_log",
       "na_forest_stump"
      ]
-    }
+    },
+    "slope_max": 0.6
    }
   ],
   "marsh": [
@@ -391,7 +357,8 @@
       "na_nile_reed",
       "na_nile_papyrus"
      ]
-    }
+    },
+    "slope_max": 0.6
    },
    {
     "pick": [
@@ -405,7 +372,8 @@
       "na_nile_lotus",
       "up_tuft_dark"
      ]
-    }
+    },
+    "slope_max": 0.6
    },
    {
     "pick": [
@@ -417,7 +385,8 @@
      "nilotic": [
       "na_nile_tamarisk"
      ]
-    }
+    },
+    "slope_max": 0.6
    }
   ],
   "sand": [
@@ -428,7 +397,8 @@
      "up_rock1"
     ],
     "n": 12,
-    "clump": 0.4
+    "clump": 0.4,
+    "slope_max": 0.6
    },
    {
     "pick": [
@@ -446,7 +416,8 @@
       "na_steppe_tumbleweed",
       "na_steppe_wormwood"
      ]
-    }
+    },
+    "slope_max": 0.6
    },
    {
     "pick": [
@@ -454,7 +425,8 @@
      "na_nile_mound"
     ],
     "n": 2,
-    "clump": 0.4
+    "clump": 0.4,
+    "slope_max": 0.6
    },
    {
     "pick": [
@@ -473,7 +445,8 @@
      "steppe": [
       "na_steppe_dead_tree"
      ]
-    }
+    },
+    "slope_max": 0.38
    }
   ],
   "dirt": [
@@ -483,14 +456,16 @@
      "up_pebbles2"
     ],
     "n": 10,
-    "clump": 0.3
+    "clump": 0.3,
+    "slope_max": 0.6
    },
    {
     "pick": [
      "up_tuft_dry"
     ],
     "n": 12,
-    "clump": 0.6
+    "clump": 0.6,
+    "slope_max": 0.6
    }
   ],
   "rock": [
@@ -502,29 +477,30 @@
      "up_pebbles1",
      "up_pebbles2"
     ],
-    "n": 55,
-    "clump": 0.4
+    "n": 30,
+    "clump": 0.5,
+    "slope_max": 1.1
    },
    {
     "pick": [
      "na_mountain_boulder",
      "na_mountain_rock_pile",
-     "na_mountain_scree",
-     "na_mountain_crag_small"
+     "na_mountain_scree"
     ],
-    "n": 22,
-    "clump": 0.5,
+    "n": 8,
+    "clump": 0.7,
+    "slope_max": 0.9,
     "shadow": true
    },
    {
     "pick": [
+     "na_mountain_crag_small",
      "na_mountain_crag_big",
-     "na_mountain_spire",
-     "na_mountain_crag_small"
+     "na_mountain_spire"
     ],
-    "n": 6,
-    "clump": 0.7,
-    "slope_min": 0.5,
+    "n": 2,
+    "clump": 0.9,
+    "slope_max": 0.8,
     "shadow": true
    },
    {
@@ -533,26 +509,27 @@
      "na_mountain_juniper",
      "na_mountain_snag"
     ],
-    "n": 7,
-    "clump": 0.8,
-    "slope_max": 0.9,
+    "n": 3,
+    "clump": 0.9,
+    "slope_max": 0.75,
     "shadow": true
    },
    {
     "pick": [
      "na_mountain_edelweiss",
-     "up_tuft_dry",
-     "up_shrub_dry"
+     "up_tuft_dry"
     ],
-    "n": 24,
-    "clump": 0.7
+    "n": 14,
+    "clump": 0.8,
+    "slope_max": 1.0
    },
    {
     "pick": [
      "na_mountain_crystals"
     ],
-    "n": 0.4,
-    "clump": 0.9
+    "n": 0.3,
+    "clump": 0.9,
+    "slope_max": 0.8
    }
   ],
   "snow": [
@@ -560,27 +537,34 @@
     "pick": [
      "up_rock_snow"
     ],
-    "n": 18,
-    "clump": 0.5
+    "n": 8,
+    "clump": 0.7,
+    "slope_max": 0.6
    },
    {
     "pick": [
-     "na_mountain_crag_snow",
-     "na_north_ice",
-     "na_north_snowdrift",
-     "na_north_boulder"
+     "na_mountain_crag_snow"
     ],
-    "n": 8,
-    "clump": 0.5,
+    "n": 1.5,
+    "clump": 0.9,
+    "slope_max": 0.5,
     "shadow": true
+   },
+   {
+    "pick": [
+     "na_north_ice"
+    ],
+    "n": 0.6,
+    "clump": 0.9,
+    "slope_max": 0.4
    },
    {
     "pick": [
      "na_north_spruce_snow"
     ],
-    "n": 1.5,
-    "clump": 0.9,
-    "slope_max": 0.6,
+    "n": 2,
+    "clump": 0.95,
+    "slope_max": 0.45,
     "shadow": true
    }
   ]
@@ -710,9 +694,10 @@
   }
  },
  "grass": {
-  "per_m2": 5,
+  "per_m2": 10,
   "px_per_m": 16,
   "min_px_per_m": 12,
+  "thin_below_px_per_m": 15,
   "sprites": [
    "gr_0",
    "gr_1",
@@ -721,12 +706,25 @@
    "gr_4",
    "gr_5",
    "gr_6",
-   "gr_7"
+   "gr_7",
+   "gr_8",
+   "gr_9",
+   "gr_10",
+   "gr_11"
   ],
+  "flowers": [
+   "gf_0",
+   "gf_1",
+   "gf_2",
+   "gf_3",
+   "gf_4",
+   "gf_5"
+  ],
+  "tone_patch_m": 6.0,
   "wind": {
    "sway_m": 0.05,
    "sway_hz": 0.45,
-   "gust_m": 0.16,
+   "gust_m": 0.2,
    "gust_speed_m": 3.0,
    "gust_scale_m": 7.0,
    "dir": [
@@ -736,32 +734,43 @@
   },
   "bend": {
    "radius_m": 0.75,
-   "push_m": 0.26,
-   "squash": 0.5
+   "push_m": 0.28,
+   "squash": 0.55
+  },
+  "mouse": {
+   "radius_m": 1.9,
+   "push_m": 0.95,
+   "squash": 0.92,
+   "ease_s": 0.12
   },
   "grounds": {
    "grass": {
     "k": 1.0,
+    "flowers": 0.012,
     "colours": [
+     "#3f7d2e",
      "#519334",
      "#66a83c",
      "#7fbc48",
-     "#66a83c"
+     "#98c654"
     ]
    },
    "meadow": {
-    "k": 1.15,
+    "k": 1.2,
+    "flowers": 0.06,
     "colours": [
+     "#529034",
      "#6aa63c",
      "#86ba48",
      "#a8cc58",
-     "#86ba48",
-     "#c2cf62"
+     "#c2d066"
     ]
    },
    "forest": {
-    "k": 0.5,
+    "k": 0.45,
+    "flowers": 0.004,
     "colours": [
+     "#275626",
      "#346c2c",
      "#438234",
      "#55963c"
@@ -769,7 +778,9 @@
    },
    "marsh": {
     "k": 0.8,
+    "flowers": 0.0,
     "colours": [
+     "#3c5e32",
      "#50723a",
      "#688644",
      "#829a50"
@@ -780,57 +791,69 @@
    "steppe": {
     "grass": {
      "k": 1.1,
+     "flowers": 0.02,
      "colours": [
-      "#8aa246",
-      "#a8b254",
-      "#c8c268",
-      "#d8cc7a"
+      "#7a963e",
+      "#96aa4a",
+      "#b4b85a",
+      "#d0c670",
+      "#e0d088"
      ]
     },
     "meadow": {
-     "k": 1.2,
+     "k": 1.25,
+     "flowers": 0.05,
      "colours": [
-      "#a8b254",
-      "#c8c268",
-      "#dcd084"
+      "#96aa4a",
+      "#b4b85a",
+      "#d0c670",
+      "#e2d48c"
      ]
     }
    },
    "nilotic": {
     "grass": {
      "k": 0.8,
+     "flowers": 0.008,
      "colours": [
-      "#6a9a38",
-      "#86ac44",
-      "#a4be54"
+      "#588a34",
+      "#6e9e3c",
+      "#8ab048",
+      "#a8c058"
      ]
     }
    },
    "mesopotamian": {
     "grass": {
      "k": 0.7,
+     "flowers": 0.008,
      "colours": [
-      "#7a9a3c",
-      "#98ac4a",
-      "#b4b85a"
+      "#688c38",
+      "#84a044",
+      "#a0b052",
+      "#bcbc62"
      ]
     }
    },
    "hellenic": {
     "grass": {
-     "k": 0.9,
+     "k": 0.95,
+     "flowers": 0.02,
      "colours": [
+      "#467f30",
       "#5c9636",
       "#78aa40",
       "#96bc50",
-      "#b0c060"
+      "#b4c463"
      ]
     }
    },
    "norse": {
     "grass": {
      "k": 0.9,
+     "flowers": 0.006,
      "colours": [
+      "#3a6e34",
       "#4a8238",
       "#5c9644",
       "#74a852"
@@ -1275,50 +1298,110 @@
   "gr_0": {
    "x": 390,
    "y": 692,
-   "w": 12,
-   "h": 11
+   "w": 16,
+   "h": 15
   },
   "gr_1": {
-   "x": 403,
+   "x": 407,
    "y": 692,
-   "w": 12,
-   "h": 11
+   "w": 16,
+   "h": 15
   },
   "gr_2": {
-   "x": 416,
+   "x": 424,
    "y": 692,
-   "w": 12,
-   "h": 11
+   "w": 16,
+   "h": 15
   },
   "gr_3": {
-   "x": 429,
+   "x": 441,
    "y": 692,
-   "w": 12,
-   "h": 11
+   "w": 16,
+   "h": 15
   },
   "gr_4": {
-   "x": 442,
+   "x": 458,
    "y": 692,
-   "w": 12,
-   "h": 11
+   "w": 16,
+   "h": 15
   },
   "gr_5": {
-   "x": 455,
+   "x": 475,
    "y": 692,
-   "w": 12,
-   "h": 11
+   "w": 16,
+   "h": 15
   },
   "gr_6": {
-   "x": 468,
+   "x": 492,
    "y": 692,
-   "w": 12,
-   "h": 11
+   "w": 16,
+   "h": 15
   },
   "gr_7": {
-   "x": 481,
+   "x": 509,
+   "y": 692,
+   "w": 16,
+   "h": 15
+  },
+  "gr_8": {
+   "x": 526,
+   "y": 692,
+   "w": 16,
+   "h": 15
+  },
+  "gr_9": {
+   "x": 543,
+   "y": 692,
+   "w": 16,
+   "h": 15
+  },
+  "gr_10": {
+   "x": 560,
+   "y": 692,
+   "w": 16,
+   "h": 15
+  },
+  "gr_11": {
+   "x": 577,
+   "y": 692,
+   "w": 16,
+   "h": 15
+  },
+  "gf_0": {
+   "x": 594,
    "y": 692,
    "w": 12,
-   "h": 11
+   "h": 13
+  },
+  "gf_1": {
+   "x": 607,
+   "y": 692,
+   "w": 12,
+   "h": 13
+  },
+  "gf_2": {
+   "x": 620,
+   "y": 692,
+   "w": 12,
+   "h": 13
+  },
+  "gf_3": {
+   "x": 633,
+   "y": 692,
+   "w": 12,
+   "h": 13
+  },
+  "gf_4": {
+   "x": 646,
+   "y": 692,
+   "w": 12,
+   "h": 13
+  },
+  "gf_5": {
+   "x": 659,
+   "y": 692,
+   "w": 12,
+   "h": 13
   }
  }
 }

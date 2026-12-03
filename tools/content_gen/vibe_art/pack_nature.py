@@ -118,50 +118,115 @@ TALL_SETS = {
 }
 
 
+# LR-185: where things may stand. The window scatters by the PAINTED land (rock and snow of the relief,
+# not only the sim's ground), so trees keep to gentle ground and cliffs carry little.
+for _g in ("grass", "meadow"):   # the thick grass took the place of the old tufts and flowers
+    SCATTER[_g] = [r for r in SCATTER[_g] if not all(n.startswith(("up_tuft", "up_flowers")) for n in r["pick"])]
+for _g, _rules in SCATTER.items():
+    for _r in _rules:
+        _r.setdefault("slope_max", 0.38 if _r.get("shadow") else 0.6)
+SCATTER["rock"] = [
+    {"pick": ["up_rock1", "up_rock2", "up_rock3", "up_pebbles1", "up_pebbles2"], "n": 30, "clump": 0.5, "slope_max": 1.1},
+    {"pick": N(MT, "boulder", "rock_pile", "scree"), "n": 8, "clump": 0.7, "slope_max": 0.9, "shadow": True},
+    {"pick": N(MT, "crag_small", "crag_big", "spire"), "n": 2, "clump": 0.9, "slope_max": 0.8, "shadow": True},
+    {"pick": N(MT, "pine", "juniper", "snag"), "n": 3, "clump": 0.9, "slope_max": 0.75, "shadow": True},
+    {"pick": N(MT, "edelweiss") + ["up_tuft_dry"], "n": 14, "clump": 0.8, "slope_max": 1.0},
+    {"pick": N(MT, "crystals"), "n": 0.3, "clump": 0.9, "slope_max": 0.8},
+]
+SCATTER["snow"] = [
+    {"pick": ["up_rock_snow"], "n": 8, "clump": 0.7, "slope_max": 0.6},
+    {"pick": N(MT, "crag_snow"), "n": 1.5, "clump": 0.9, "slope_max": 0.5, "shadow": True},
+    {"pick": N(NO, "ice"), "n": 0.6, "clump": 0.9, "slope_max": 0.4},
+    {"pick": N(NO, "spruce_snow"), "n": 2, "clump": 0.95, "slope_max": 0.45, "shadow": True},
+]
+
 # LR-184: the thick grass. Tufts are drawn here in tones of white (dark at the foot, light at the
 # tips) and coloured in the window by the ground's own tones, so one set serves every land.
-GRASS_VARIANTS = 8
+GRASS_VARIANTS = 12
+FLOWER_VARIANTS = 6
 GRASS = {
-    "per_m2": 5, "px_per_m": 16, "min_px_per_m": 12, "sprites": [f"gr_{k}" for k in range(GRASS_VARIANTS)],
-    "wind": {"sway_m": 0.05, "sway_hz": 0.45, "gust_m": 0.16, "gust_speed_m": 3.0, "gust_scale_m": 7.0, "dir": [1.0, 0.35]},
-    "bend": {"radius_m": 0.75, "push_m": 0.26, "squash": 0.5},
+    "per_m2": 10, "px_per_m": 16, "min_px_per_m": 12, "thin_below_px_per_m": 15,
+    "sprites": [f"gr_{k}" for k in range(GRASS_VARIANTS)], "flowers": [f"gf_{k}" for k in range(FLOWER_VARIANTS)],
+    "tone_patch_m": 6.0,
+    "wind": {"sway_m": 0.05, "sway_hz": 0.45, "gust_m": 0.2, "gust_speed_m": 3.0, "gust_scale_m": 7.0, "dir": [1.0, 0.35]},
+    "bend": {"radius_m": 0.75, "push_m": 0.28, "squash": 0.55},
+    "mouse": {"radius_m": 1.9, "push_m": 0.95, "squash": 0.92, "ease_s": 0.12},
     "grounds": {
-        "grass": {"k": 1.0, "colours": ["#519334", "#66a83c", "#7fbc48", "#66a83c"]},
-        "meadow": {"k": 1.15, "colours": ["#6aa63c", "#86ba48", "#a8cc58", "#86ba48", "#c2cf62"]},
-        "forest": {"k": 0.5, "colours": ["#346c2c", "#438234", "#55963c"]},
-        "marsh": {"k": 0.8, "colours": ["#50723a", "#688644", "#829a50"]},
+        "grass": {"k": 1.0, "flowers": 0.012, "colours": ["#3f7d2e", "#519334", "#66a83c", "#7fbc48", "#98c654"]},
+        "meadow": {"k": 1.2, "flowers": 0.06, "colours": ["#529034", "#6aa63c", "#86ba48", "#a8cc58", "#c2d066"]},
+        "forest": {"k": 0.45, "flowers": 0.004, "colours": ["#275626", "#346c2c", "#438234", "#55963c"]},
+        "marsh": {"k": 0.8, "flowers": 0.0, "colours": ["#3c5e32", "#50723a", "#688644", "#829a50"]},
     },
-    "sets": {"steppe": {"grass": {"k": 1.1, "colours": ["#8aa246", "#a8b254", "#c8c268", "#d8cc7a"]}, "meadow": {"k": 1.2, "colours": ["#a8b254", "#c8c268", "#dcd084"]}},
-             "nilotic": {"grass": {"k": 0.8, "colours": ["#6a9a38", "#86ac44", "#a4be54"]}},
-             "mesopotamian": {"grass": {"k": 0.7, "colours": ["#7a9a3c", "#98ac4a", "#b4b85a"]}},
-             "hellenic": {"grass": {"k": 0.9, "colours": ["#5c9636", "#78aa40", "#96bc50", "#b0c060"]}},
-             "norse": {"grass": {"k": 0.9, "colours": ["#4a8238", "#5c9644", "#74a852"]}}},
+    "sets": {"steppe": {"grass": {"k": 1.1, "flowers": 0.02, "colours": ["#7a963e", "#96aa4a", "#b4b85a", "#d0c670", "#e0d088"]},
+                        "meadow": {"k": 1.25, "flowers": 0.05, "colours": ["#96aa4a", "#b4b85a", "#d0c670", "#e2d48c"]}},
+             "nilotic": {"grass": {"k": 0.8, "flowers": 0.008, "colours": ["#588a34", "#6e9e3c", "#8ab048", "#a8c058"]}},
+             "mesopotamian": {"grass": {"k": 0.7, "flowers": 0.008, "colours": ["#688c38", "#84a044", "#a0b052", "#bcbc62"]}},
+             "hellenic": {"grass": {"k": 0.95, "flowers": 0.02, "colours": ["#467f30", "#5c9636", "#78aa40", "#96bc50", "#b4c463"]}},
+             "norse": {"grass": {"k": 0.9, "flowers": 0.006, "colours": ["#3a6e34", "#4a8238", "#5c9644", "#74a852"]}}},
 }
 
 
+def _blades(rnd, W, H, n, lo, hi, spread, tall=1.0):
+    """blades as (length, foot x, lean, tone), the long ones first"""
+    out = []
+    for i in range(n):
+        x0 = (W - 1) / 2 + rnd.uniform(-spread, spread)
+        ln = min(H - 1, rnd.uniform(lo, hi) * tall)
+        lean = (x0 - (W - 1) / 2) * rnd.uniform(0.25, 0.8) + rnd.uniform(-1.5, 1.5)
+        out.append((ln, x0, lean, rnd.choice([0.84, 0.92, 1.0])))
+    return sorted(out, reverse=True)
+
+
 def tuft(k):
-    """a tuft of blades, 12 x 11 px at 16 px a metre: every blade a 1 px curve from the foot, lighter upward"""
+    """a thick tuft, 16 x 15 px at 16 px a metre: many 1 px blades fanning from a dense dark foot, lighter
+    upward, in tones of white (the window colours it). Every fourth is tall with seed heads, every fourth low and wide."""
     import random
-    rnd = random.Random(1840 + k)
-    W, H = 12, 11
+    rnd = random.Random(1850 + k)
+    W, H = 16, 15
     a = np.zeros((H, W, 4), dtype=np.uint8)
-    tall = k % 4 == 3
-    blades = []
-    for i in range(rnd.randint(5, 7)):
-        x0 = 5.5 + rnd.uniform(-3.0, 3.0)
-        ln = rnd.uniform(4.5, 7.0) * (1.4 if tall else 1.0)
-        lean = (x0 - 5.5) * rnd.uniform(0.3, 0.9) + rnd.uniform(-1.2, 1.2)
-        blades.append((ln, x0, lean, rnd.choice([0.86, 0.93, 1.0])))
-    blades.sort()
-    for ln, x0, lean, tone in reversed(blades):   # the long ones behind, the short in front
-        ln = min(ln, H - 1)
+    kind = k % 4   # 0, 1 plain; 2 low and wide; 3 tall with heads
+    blades = _blades(rnd, W, H, rnd.randint(9, 12), 5.0 if kind != 2 else 3.5, 9.0 if kind != 2 else 6.0, 4.6 if kind != 2 else 6.0, 1.45 if kind == 3 else 1.0)
+    for ln, x0, lean, tone in blades:
         for y in range(int(round(ln)) + 1):
             t = y / max(1.0, ln)
             x = int(round(x0 + lean * t * t))
             if not (0 <= x < W):
                 continue
-            v = [0.5, 0.64, 0.8, 1.0][min(3, int(t * 3.6))] * tone
+            v = [0.42, 0.55, 0.7, 0.85, 1.0][min(4, int(t * 4.6))] * tone
             a[H - 1 - y, x] = (int(255 * v),) * 3 + (255,)
+        if kind == 3 and rnd.random() < 0.6:   # a seed head: two light pixels at the tip
+            x = int(round(x0 + lean)); y = H - 1 - int(round(ln))
+            for dx, dy in ((0, 0), (0, -1), (1 if lean >= 0 else -1, 0)):
+                if 0 <= x + dx < W and 0 <= y + dy < H:
+                    a[y + dy, x + dx] = (255, 255, 255, 255)
+    for x in range(W):   # the foot is one dark mass
+        if a[H - 1, x, 3] or (0 < x < W - 1 and a[H - 1, x - 1, 3] and a[H - 1, x + 1, 3]):
+            a[H - 1, x] = (100, 100, 100, 255)
+    return Image.fromarray(a, "RGBA")
+
+
+FLOWERS = [("#f2d14a", "#fff3a8"), ("#f4f0e6", "#ffffff"), ("#d8483c", "#f28a6a"), ("#8a6ad0", "#c0a8f0"), ("#e88ab8", "#fbc8dc"), ("#5a8ae0", "#a8c8f8")]
+
+
+def flower(k):
+    """a flowering tuft in its own colours (not tinted): green stems, two to four heads"""
+    import random
+    rnd = random.Random(1870 + k)
+    W, H = 12, 13
+    a = np.zeros((H, W, 4), dtype=np.uint8)
+    pet, lit = [tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in FLOWERS[k % len(FLOWERS)]]
+    for ln, x0, lean, tone in _blades(rnd, W, H, rnd.randint(4, 6), 4.0, 9.0, 3.5):
+        for y in range(int(round(ln)) + 1):
+            t = y / max(1.0, ln)
+            x = int(round(x0 + lean * t * t))
+            if 0 <= x < W:
+                g = [(47, 100, 40), (63, 125, 46), (81, 147, 52)][min(2, int(t * 3))]
+                a[H - 1 - y, x] = g + (255,)
+        if rnd.random() < 0.75:
+            x = int(round(x0 + lean)); y = H - 1 - int(round(ln))
+            for dx, dy, c in ((0, 0, lit), (1, 0, pet), (-1, 0, pet), (0, -1, pet), (0, 1, pet)):
+                if 0 <= x + dx < W and 0 <= y + dy < H:
+                    a[y + dy, x + dx] = c + (255,)
     return Image.fromarray(a, "RGBA")
 
 
@@ -176,6 +241,8 @@ def main():
             items.append((f"na_{sheet}_{name}", quant(im.resize((w, h), Image.Resampling.BOX), 28)))
     for k in range(GRASS_VARIANTS):
         items.append((f"gr_{k}", tuft(k)))
+    for k in range(FLOWER_VARIANTS):
+        items.append((f"gf_{k}", flower(k)))
     im, rects = atlas(items, 2048)
     im.save(os.path.join(SPR, "nature_art.png"))
     names = set(rects)
@@ -192,7 +259,11 @@ def main():
            " grass: густая трава: per_m2 пучков на квадратный метр (умножается на k земли), sprites — пучки gr_* в тонах белого, красятся цветами земли"
            " (grounds: земля сима -> k и colours; sets: то же по набору пояса); ниже min_px_per_m пикселей на метр трава не рисуется;"
            " wind: качание (sway_m, sway_hz) и порывы, бегущие по полю (gust_m, gust_speed_m, gust_scale_m, dir);"
-           " bend: под ногами в радиусе radius_m трава отклоняется на push_m и приседает на долю squash.")
+           " bend: под ногами в радиусе radius_m трава отклоняется на push_m и приседает на долю squash;"
+           " mouse: то же под курсором (трава расступается, видно, что под ней), ease_s — за сколько секунд догоняет курсор."
+           " flowers: цветущие пучки gf_* в своих цветах, доля у земли — flowers; tone_patch_m — размер пятен тона;"
+           " ниже thin_below_px_per_m рисуется каждый второй пучок."
+           " LR-185: россыпь идёт по покрашенной земле рельефа (скала rock, снег snow — как в terrain_paint.json), у правил slope_max.")
     with open(os.path.join(SPR, "nature_art.json"), "w", encoding="utf-8") as f:
         json.dump({"_doc": doc, "image": "nature_art.png", "px_per_m": PX, "scatter_ground": SCATTER, "tall": TALL, "tall_sets": TALL_SETS, "grass": GRASS, "sprites": rects},
                   f, ensure_ascii=False, indent=1)
