@@ -24,7 +24,9 @@
   "ox": "cattle",
   "hens": "chicken",
   "goats": "goat",
-  "pony": "horse"
+  "pony": "horse",
+  "mule": "donkey",
+  "war_wolf": "wolf"
  },
  "animals": {
   "sheep": {
@@ -47,6 +49,12 @@
    "foot": 83,
    "credits": "Daniel Eddeland (daneeklu), LPC style farm animals, CC-BY 3.0, https://opengameart.org/content/lpc-style-farm-animals"
   },
+  "boar": {
+   "file": "animals2d/boar.png",
+   "frame": 64,
+   "cols": 6,
+   "foot": 60
+  },
   "chicken": {
    "file": "animals2d/chicken.png",
    "frame": 32,
@@ -54,16 +62,46 @@
    "foot": 29,
    "credits": "Daniel Eddeland (daneeklu), LPC style farm animals, CC-BY 3.0, https://opengameart.org/content/lpc-style-farm-animals"
   },
+  "wolf": {
+   "file": "animals2d/wolf.png",
+   "frame": 64,
+   "cols": 6,
+   "foot": 60
+  },
+  "shepherd_dog": {
+   "file": "animals2d/shepherd_dog.png",
+   "frame": 64,
+   "cols": 6,
+   "foot": 60
+  },
+  "deer": {
+   "file": "animals2d/deer.png",
+   "frame": 96,
+   "cols": 6,
+   "foot": 89
+  },
+  "moose": {
+   "file": "animals2d/moose.png",
+   "frame": 96,
+   "cols": 6,
+   "foot": 89
+  },
+  "bear": {
+   "file": "animals2d/bear.png",
+   "frame": 96,
+   "cols": 6,
+   "foot": 89
+  },
   "horse": {
    "file": "animals2d/horse.png",
    "frame": 96,
-   "cols": 5,
+   "cols": 6,
    "foot": 89
   },
   "wild_horse": {
    "file": "animals2d/wild_horse.png",
    "frame": 96,
-   "cols": 5,
+   "cols": 6,
    "foot": 89
   },
   "cattle": {
@@ -77,6 +115,90 @@
    "frame": 96,
    "cols": 6,
    "foot": 89
+  },
+  "yak": {
+   "file": "animals2d/yak.png",
+   "frame": 96,
+   "cols": 6,
+   "foot": 89
+  },
+  "donkey": {
+   "file": "animals2d/donkey.png",
+   "frame": 96,
+   "cols": 6,
+   "foot": 89
+  },
+  "hare": {
+   "file": "animals2d/hare.png",
+   "frame": 64,
+   "cols": 6,
+   "foot": 61
+  },
+  "wild_yak": {
+   "file": "animals2d/wild_yak.png",
+   "frame": 96,
+   "cols": 6,
+   "foot": 89
+  },
+  "fox": {
+   "file": "animals2d/fox.png",
+   "frame": 64,
+   "cols": 6,
+   "foot": 60
+  },
+  "squirrel": {
+   "file": "animals2d/squirrel.png",
+   "frame": 64,
+   "cols": 6,
+   "foot": 61
+  },
+  "hedgehog": {
+   "file": "animals2d/hedgehog.png",
+   "frame": 64,
+   "cols": 6,
+   "foot": 60
+  },
+  "badger": {
+   "file": "animals2d/badger.png",
+   "frame": 64,
+   "cols": 6,
+   "foot": 60
+  },
+  "roe_deer": {
+   "file": "animals2d/roe_deer.png",
+   "frame": 64,
+   "cols": 6,
+   "foot": 60
+  },
+  "rabbit": {
+   "file": "animals2d/rabbit.png",
+   "frame": 64,
+   "cols": 6,
+   "foot": 60
+  },
+  "duck": {
+   "file": "animals2d/duck.png",
+   "frame": 64,
+   "cols": 6,
+   "foot": 59
+  },
+  "goose": {
+   "file": "animals2d/goose.png",
+   "frame": 64,
+   "cols": 6,
+   "foot": 62
+  },
+  "cat": {
+   "file": "animals2d/cat.png",
+   "frame": 64,
+   "cols": 6,
+   "foot": 54
+  },
+  "lynx": {
+   "file": "animals2d/lynx.png",
+   "frame": 64,
+   "cols": 6,
+   "foot": 59
   }
  }
 }
