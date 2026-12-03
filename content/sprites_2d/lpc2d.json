@@ -70,7 +70,8 @@
   "leaf": "#4e8a3b",
   "antler": "#b59b72",
   "white": "#f4efe6",
-  "fallback": "#e6dcc4"
+  "fallback": "#e6dcc4",
+  "lapis": "#2a4a8a"
  },
  "peoples": {
   "hellene": {},
@@ -92,6 +93,406 @@
   "alv": {
    "add": [
     "ears_long"
+   ]
+  },
+  "orc": {
+   "head": "head_orc",
+   "adult_only": true,
+   "t": {
+    "sx": 1.08,
+    "sy": 1.04
+   }
+  },
+  "half_orc": {
+   "add": [
+    "ears_medium"
+   ],
+   "t": {
+    "sx": 1.04
+   }
+  },
+  "goblin": {
+   "head": "head_goblin",
+   "adult_only": true,
+   "t": {
+    "sx": 0.95,
+    "sy": 0.95,
+    "body_sy": 0.72
+   }
+  },
+  "troll": {
+   "head": "head_troll",
+   "adult_only": true,
+   "t": {
+    "sx": 1.04
+   }
+  },
+  "ogre": {
+   "t": {
+    "sx": 1.06,
+    "sy": 1.04
+   }
+  },
+  "dwarf": {
+   "t": {
+    "sx": 1.12,
+    "body_sy": 0.7
+   }
+  },
+  "satyr": {
+   "add": [
+    "ears_medium"
+   ],
+   "drop": [
+    "skirt",
+    "skirt_long",
+    "skirt_legion",
+    "pants",
+    "pantaloons",
+    "shorts",
+    "sandals",
+    "boots",
+    "boots_fold",
+    "shoes"
+   ],
+   "clip": "clip_feet",
+   "wear": [
+    [
+     "goat_legs",
+     "fur"
+    ],
+    [
+     "hooves",
+     "dark"
+    ],
+    [
+     "horns_curled",
+     "antler"
+    ]
+   ],
+   "adult_only": true
+  },
+  "cyclops": {
+   "head": "head_cyclops",
+   "adult_only": true,
+   "t": {
+    "sx": 1.08,
+    "sy": 1.05
+   }
+  },
+  "minotaur": {
+   "head": "head_bull",
+   "adult_only": true,
+   "wear": [
+    [
+     "horns_bull",
+     "antler"
+    ]
+   ],
+   "t": {
+    "sx": 1.1,
+    "sy": 1.05
+   }
+  },
+  "centaur": {
+   "frame": 96,
+   "anchor": [
+    48,
+    88
+   ],
+   "at": {
+    "S": [
+     16,
+     8
+    ],
+    "N": [
+     16,
+     2
+    ],
+    "E": [
+     31,
+     5
+    ],
+    "W": [
+     1,
+     5
+    ]
+   },
+   "bob": {
+    "walk": {
+     "N": [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "W": [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "S": [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "E": [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ]
+    },
+    "slash": {
+     "N": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "W": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "S": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "E": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   },
+   "clip": "clip_legs",
+   "drop": [
+    "skirt",
+    "skirt_long",
+    "skirt_legion",
+    "pants",
+    "pantaloons",
+    "shorts",
+    "sandals",
+    "boots",
+    "boots_fold",
+    "shoes"
+   ],
+   "wear": [
+    [
+     "horse_bg",
+     "coat"
+    ],
+    [
+     "horsed_bg",
+     "coat_d"
+    ],
+    [
+     "horse_fg",
+     "coat"
+    ],
+    [
+     "horsed_fg",
+     "coat_d"
+    ]
+   ],
+   "adult_only": true
+  },
+  "steppe_centaur": {
+   "frame": 96,
+   "anchor": [
+    48,
+    88
+   ],
+   "at": {
+    "S": [
+     16,
+     8
+    ],
+    "N": [
+     16,
+     2
+    ],
+    "E": [
+     31,
+     5
+    ],
+    "W": [
+     1,
+     5
+    ]
+   },
+   "bob": {
+    "walk": {
+     "N": [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "W": [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "S": [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ],
+     "E": [
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0
+     ]
+    },
+    "slash": {
+     "N": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "W": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "S": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "E": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   },
+   "clip": "clip_legs",
+   "drop": [
+    "skirt",
+    "skirt_long",
+    "skirt_legion",
+    "pants",
+    "pantaloons",
+    "shorts",
+    "sandals",
+    "boots",
+    "boots_fold",
+    "shoes"
+   ],
+   "wear": [
+    [
+     "horse_bg",
+     "coat"
+    ],
+    [
+     "horsed_bg",
+     "coat_d"
+    ],
+    [
+     "horse_fg",
+     "coat"
+    ],
+    [
+     "horsed_fg",
+     "coat_d"
+    ]
+   ],
+   "adult_only": true
+  },
+  "nymph": {
+   "add": [
+    "ears_medium"
+   ],
+   "wear": [
+    [
+     "wreath",
+     "band"
+    ],
+    [
+     "wreath_flowers",
+     "petal"
+    ]
+   ]
+  },
+  "vila": {
+   "wear": [
+    [
+     "wreath_flowers",
+     "petal"
+    ]
    ]
   }
  },
@@ -212,22 +613,26 @@
      "c2"
     ],
     [
+     "wreath",
+     "leaf"
+    ],
+    [
      "sandals",
      "leather"
     ]
    ],
    "f": [
     [
-     "dress",
+     "peplos",
      "c"
     ],
     [
-     "sash",
+     "peplos_trim",
      "gold"
     ],
     [
-     "headband",
-     "gold"
+     "wreath",
+     "leaf"
     ],
     [
      "sandals",
@@ -293,7 +698,8 @@
    "m": [
     [
      "sleeveless",
-     "c"
+     "c",
+     "hide"
     ],
     [
      "skirt",
@@ -302,12 +708,17 @@
     [
      "sandals",
      "leather"
+    ],
+    [
+     "wreath",
+     "leaf"
     ]
    ],
    "f": [
     [
      "tunic",
-     "c"
+     "c",
+     "hide"
     ],
     [
      "skirt",
@@ -316,36 +727,40 @@
     [
      "sandals",
      "leather"
+    ],
+    [
+     "wreath",
+     "leaf"
     ]
    ]
   },
   "south_exomis": {
    "m": [
     [
-     "sleeveless",
-     "c"
-    ],
-    [
-     "skirt",
+     "exomis",
      "c"
     ],
     [
      "belt",
      "felt"
+    ],
+    [
+     "sandals",
+     "leather"
     ]
    ],
    "f": [
     [
-     "tunic",
-     "c"
-    ],
-    [
-     "skirt",
+     "exomis",
      "c"
     ],
     [
      "belt",
      "felt"
+    ],
+    [
+     "sandals",
+     "leather"
     ]
    ]
   },
@@ -420,26 +835,35 @@
   "south_nebris": {
    "m": [
     [
-     "sleeveless",
-     "c"
-    ],
-    [
      "skirt",
      "c*0.8"
     ],
     [
-     "belt",
-     "leather"
+     "wrap",
+     "c"
+    ],
+    [
+     "wrap_spots",
+     "white"
+    ],
+    [
+     "wreath",
+     "leaf"
     ]
    ],
    "f": [
     [
      "tunic",
-     "c"
+     "c",
+     "hide"
     ],
     [
      "skirt",
      "c*0.8"
+    ],
+    [
+     "wreath",
+     "leaf"
     ]
    ]
   },
@@ -606,6 +1030,10 @@
     [
      "boots",
      "dark"
+    ],
+    [
+     "hood",
+     "c*1.2"
     ]
    ],
    "f": [
@@ -628,18 +1056,26 @@
     [
      "necklace",
      "antler"
+    ],
+    [
+     "hood",
+     "c*1.2"
     ]
    ]
   },
   "north_hide": {
    "m": [
     [
-     "sleeveless",
+     "pants",
+     "c*0.8"
+    ],
+    [
+     "exomis",
      "c"
     ],
     [
-     "pants",
-     "c*0.8"
+     "belt",
+     "dark"
     ],
     [
      "boots_fold",
@@ -648,12 +1084,16 @@
    ],
    "f": [
     [
-     "tunic",
+     "exomis",
      "c"
     ],
     [
      "skirt",
      "c*0.8"
+    ],
+    [
+     "belt",
+     "dark"
     ],
     [
      "boots_fold",
@@ -686,12 +1126,12 @@
      "linen"
     ],
     [
-     "bodice",
+     "sarafan",
      "c"
     ],
     [
-     "skirt_long",
-     "c"
+     "sarafan_trim",
+     "gold"
     ],
     [
      "shoes",
@@ -846,24 +1286,36 @@
      "c"
     ],
     [
-     "headband",
+     "wreath",
      "leaf"
+    ],
+    [
+     "wreath_flowers",
+     "petal"
     ]
    ]
   },
   "steppe_kaftan": {
    "m": [
     [
-     "shirt_long",
+     "pantaloons",
+     "dark"
+    ],
+    [
+     "kaftan",
      "c"
+    ],
+    [
+     "kaftan_trim",
+     "gold"
     ],
     [
      "sash",
      "gold"
     ],
     [
-     "pantaloons",
-     "dark"
+     "bashlyk",
+     "c*0.7"
     ],
     [
      "boots",
@@ -872,12 +1324,16 @@
    ],
    "f": [
     [
-     "blouse_long",
+     "skirt_long",
+     "c*0.7"
+    ],
+    [
+     "kaftan",
      "c"
     ],
     [
-     "skirt_long",
-     "c*0.7"
+     "kaftan_trim",
+     "gold"
     ],
     [
      "sash",
@@ -892,20 +1348,28 @@
   "steppe_fur": {
    "m": [
     [
-     "shirt_long",
-     "c"
-    ],
-    [
      "pantaloons",
      "dark"
     ],
     [
-     "cape",
-     "c*0.75"
+     "kaftan",
+     "c"
     ],
     [
-     "cape_bg",
-     "c*0.75"
+     "kaftan_trim",
+     "fr"
+    ],
+    [
+     "belt",
+     "dark"
+    ],
+    [
+     "fur_cap",
+     "c*0.8"
+    ],
+    [
+     "fur_cap_trim",
+     "fr"
     ],
     [
      "boots",
@@ -914,20 +1378,28 @@
    ],
    "f": [
     [
-     "blouse_long",
+     "pantaloons",
+     "dark"
+    ],
+    [
+     "kaftan",
      "c"
     ],
     [
-     "skirt_long",
+     "kaftan_trim",
+     "fr"
+    ],
+    [
+     "belt",
+     "dark"
+    ],
+    [
+     "fur_cap",
      "c*0.8"
     ],
     [
-     "cape",
-     "c*0.75"
-    ],
-    [
-     "cape_bg",
-     "c*0.75"
+     "fur_cap_trim",
+     "fr"
     ],
     [
      "boots",
@@ -1046,7 +1518,7 @@
   "nile_shenti": {
    "m": [
     [
-     "skirt",
+     "shenti",
      "c"
     ],
     [
@@ -1064,6 +1536,14 @@
      "c"
     ],
     [
+     "usekh",
+     "lapis"
+    ],
+    [
+     "usekh_trim",
+     "gold"
+    ],
+    [
      "sandals",
      "leather"
     ]
@@ -1076,12 +1556,16 @@
      "c"
     ],
     [
-     "skirt",
+     "shenti",
      "c"
     ],
     [
-     "necklace",
+     "usekh",
      "lapis"
+    ],
+    [
+     "usekh_trim",
+     "gold"
     ],
     [
      "sandals",
@@ -1094,8 +1578,12 @@
      "c"
     ],
     [
-     "necklace",
+     "usekh",
      "lapis"
+    ],
+    [
+     "usekh_trim",
+     "gold"
     ],
     [
      "sandals",
@@ -1106,7 +1594,7 @@
   "nile_guard": {
    "m": [
     [
-     "skirt",
+     "shenti",
      "c"
     ],
     [
@@ -1118,8 +1606,12 @@
      "st2"
     ],
     [
-     "headband",
+     "nemes",
      "st1"
+    ],
+    [
+     "nemes_stripes",
+     "st2"
     ],
     [
      "sandals",
@@ -1129,10 +1621,11 @@
    "f": [
     [
      "tunic",
-     "c"
+     "c",
+     "hide"
     ],
     [
-     "skirt",
+     "shenti",
      "c"
     ],
     [
@@ -1141,6 +1634,14 @@
     ],
     [
      "bracers",
+     "st2"
+    ],
+    [
+     "nemes",
+     "st1"
+    ],
+    [
+     "nemes_stripes",
      "st2"
     ],
     [
@@ -1152,24 +1653,24 @@
   "nile_priest": {
    "m": [
     [
-     "shirt_short",
+     "shenti",
      "c"
     ],
     [
-     "skirt",
-     "c"
-    ],
-    [
-     "cape",
+     "wrap",
      "pard"
     ],
     [
-     "cape_bg",
-     "pard"
+     "wrap_spots",
+     "dark"
     ],
     [
-     "necklace",
+     "usekh",
      "lapis"
+    ],
+    [
+     "usekh_trim",
+     "gold"
     ],
     [
      "sandals",
@@ -1182,16 +1683,20 @@
      "c"
     ],
     [
-     "cape",
+     "wrap",
      "pard"
     ],
     [
-     "cape_bg",
-     "pard"
+     "wrap_spots",
+     "dark"
     ],
     [
-     "necklace",
+     "usekh",
      "lapis"
+    ],
+    [
+     "usekh_trim",
+     "gold"
     ],
     [
      "sandals",
@@ -1210,7 +1715,8 @@
   "f": [
    [
     "tunic",
-    "linen"
+    "linen",
+    "hide"
    ],
    [
     "skirt",
@@ -2119,6 +2625,1514 @@
     "hat/helmet/pointed"
    ],
    "z": 135
+  },
+  "head_orc": {
+   "paths": {
+    "m": {
+     "walk": "own/head_orc_m/walk.png",
+     "slash": "own/head_orc_m/slash.png"
+    },
+    "f": {
+     "walk": "own/head_orc_f/walk.png",
+     "slash": "own/head_orc_f/slash.png"
+    }
+   },
+   "z": 100,
+   "credits": [
+    "own",
+    "head/heads/orc/male",
+    "head/heads/orc/female"
+   ],
+   "eyes": true
+  },
+  "head_goblin": {
+   "paths": {
+    "m": {
+     "walk": "own/head_goblin/walk.png",
+     "slash": "own/head_goblin/slash.png"
+    },
+    "f": {
+     "walk": "own/head_goblin/walk.png",
+     "slash": "own/head_goblin/slash.png"
+    }
+   },
+   "z": 100,
+   "credits": [
+    "own",
+    "head/heads/goblin"
+   ],
+   "eyes": true
+  },
+  "head_troll": {
+   "paths": {
+    "m": {
+     "walk": "own/head_troll/walk.png",
+     "slash": "own/head_troll/slash.png"
+    },
+    "f": {
+     "walk": "own/head_troll/walk.png",
+     "slash": "own/head_troll/slash.png"
+    }
+   },
+   "z": 100,
+   "credits": [
+    "own",
+    "head/heads/troll"
+   ],
+   "eyes": true
+  },
+  "horns_curled": {
+   "paths": {
+    "m": {
+     "walk": "head/horns/curled/adult/walk.png",
+     "slash": "head/horns/curled/adult/slash.png"
+    },
+    "f": {
+     "walk": "head/horns/curled/adult/walk.png",
+     "slash": "head/horns/curled/adult/slash.png"
+    }
+   },
+   "z": 127,
+   "credits": [
+    "head/horns/curled"
+   ]
+  },
+  "hood": {
+   "paths": {
+    "m": {
+     "walk": "hat/cloth/hood/adult/walk.png",
+     "slash": "hat/cloth/hood/adult/slash.png"
+    },
+    "f": {
+     "walk": "hat/cloth/hood/adult/walk.png",
+     "slash": "hat/cloth/hood/adult/slash.png"
+    }
+   },
+   "z": 128,
+   "credits": [
+    "hat/cloth/hood"
+   ]
+  },
+  "goat_legs": {
+   "paths": {
+    "m": {
+     "walk": "own/goat_legs/walk.png",
+     "slash": "own/goat_legs/slash.png"
+    }
+   },
+   "z": 12,
+   "credits": [
+    "own"
+   ]
+  },
+  "hooves": {
+   "paths": {
+    "m": {
+     "walk": "own/hooves/walk.png",
+     "slash": "own/hooves/slash.png"
+    }
+   },
+   "z": 13,
+   "credits": [
+    "own"
+   ]
+  },
+  "clip_feet": {
+   "paths": {
+    "m": {
+     "walk": "own/clip_feet/walk.png",
+     "slash": "own/clip_feet/slash.png"
+    }
+   },
+   "z": 0,
+   "credits": [
+    "own"
+   ]
+  },
+  "head_cyclops": {
+   "paths": {
+    "m": {
+     "walk": "own/head_cyclops_m/walk.png",
+     "slash": "own/head_cyclops_m/slash.png"
+    },
+    "f": {
+     "walk": "own/head_cyclops_f/walk.png",
+     "slash": "own/head_cyclops_f/slash.png"
+    }
+   },
+   "z": 100,
+   "credits": [
+    "own",
+    "head/heads/human/male",
+    "head/heads/human/female"
+   ],
+   "eyes": true
+  },
+  "head_bull": {
+   "paths": {
+    "m": {
+     "walk": "own/head_bull/walk.png",
+     "slash": "own/head_bull/slash.png"
+    },
+    "f": {
+     "walk": "own/head_bull/walk.png",
+     "slash": "own/head_bull/slash.png"
+    }
+   },
+   "z": 100,
+   "credits": [
+    "own"
+   ],
+   "eyes": true
+  },
+  "horns_bull": {
+   "paths": {
+    "m": {
+     "walk": "own/horns_bull/walk.png",
+     "slash": "own/horns_bull/slash.png"
+    },
+    "f": {
+     "walk": "own/horns_bull/walk.png",
+     "slash": "own/horns_bull/slash.png"
+    }
+   },
+   "z": 127,
+   "credits": [
+    "own"
+   ]
+  },
+  "horse_bg": {
+   "paths": {
+    "m": {
+     "walk": "own/horse_bg/walk.png",
+     "slash": "own/horse_bg/slash.png"
+    },
+    "f": {
+     "walk": "own/horse_bg/walk.png",
+     "slash": "own/horse_bg/slash.png"
+    }
+   },
+   "z": 3,
+   "credits": [
+    "own"
+   ],
+   "frame": 96
+  },
+  "horsed_bg": {
+   "paths": {
+    "m": {
+     "walk": "own/horsed_bg/walk.png",
+     "slash": "own/horsed_bg/slash.png"
+    },
+    "f": {
+     "walk": "own/horsed_bg/walk.png",
+     "slash": "own/horsed_bg/slash.png"
+    }
+   },
+   "z": 4,
+   "credits": [
+    "own"
+   ],
+   "frame": 96
+  },
+  "horse_fg": {
+   "paths": {
+    "m": {
+     "walk": "own/horse_fg/walk.png",
+     "slash": "own/horse_fg/slash.png"
+    },
+    "f": {
+     "walk": "own/horse_fg/walk.png",
+     "slash": "own/horse_fg/slash.png"
+    }
+   },
+   "z": 90,
+   "credits": [
+    "own"
+   ],
+   "frame": 96
+  },
+  "horsed_fg": {
+   "paths": {
+    "m": {
+     "walk": "own/horsed_fg/walk.png",
+     "slash": "own/horsed_fg/slash.png"
+    },
+    "f": {
+     "walk": "own/horsed_fg/walk.png",
+     "slash": "own/horsed_fg/slash.png"
+    }
+   },
+   "z": 91,
+   "credits": [
+    "own"
+   ],
+   "frame": 96
+  },
+  "clip_legs": {
+   "paths": {
+    "m": {
+     "walk": "own/clip_legs_m/walk.png",
+     "slash": "own/clip_legs_m/slash.png"
+    },
+    "f": {
+     "walk": "own/clip_legs_f/walk.png",
+     "slash": "own/clip_legs_f/slash.png"
+    }
+   },
+   "z": 0,
+   "credits": [
+    "own"
+   ]
+  },
+  "exomis": {
+   "paths": {
+    "m": {
+     "walk": "own/exomis_m/walk.png",
+     "slash": "own/exomis_m/slash.png"
+    },
+    "f": {
+     "walk": "own/exomis_f/walk.png",
+     "slash": "own/exomis_f/slash.png"
+    }
+   },
+   "z": 36,
+   "credits": [
+    "own"
+   ]
+  },
+  "wrap": {
+   "paths": {
+    "m": {
+     "walk": "own/wrap_m/walk.png",
+     "slash": "own/wrap_m/slash.png"
+    },
+    "f": {
+     "walk": "own/wrap_f/walk.png",
+     "slash": "own/wrap_f/slash.png"
+    }
+   },
+   "z": 56,
+   "credits": [
+    "own"
+   ]
+  },
+  "wrap_spots": {
+   "paths": {
+    "m": {
+     "walk": "own/wrap_spots_m/walk.png",
+     "slash": "own/wrap_spots_m/slash.png"
+    },
+    "f": {
+     "walk": "own/wrap_spots_f/walk.png",
+     "slash": "own/wrap_spots_f/slash.png"
+    }
+   },
+   "z": 57,
+   "credits": [
+    "own"
+   ]
+  },
+  "kaftan": {
+   "paths": {
+    "m": {
+     "walk": "own/kaftan_m/walk.png",
+     "slash": "own/kaftan_m/slash.png"
+    },
+    "f": {
+     "walk": "own/kaftan_f/walk.png",
+     "slash": "own/kaftan_f/slash.png"
+    }
+   },
+   "z": 46,
+   "credits": [
+    "own"
+   ]
+  },
+  "kaftan_trim": {
+   "paths": {
+    "m": {
+     "walk": "own/kaftan_trim_m/walk.png",
+     "slash": "own/kaftan_trim_m/slash.png"
+    },
+    "f": {
+     "walk": "own/kaftan_trim_f/walk.png",
+     "slash": "own/kaftan_trim_f/slash.png"
+    }
+   },
+   "z": 47,
+   "credits": [
+    "own"
+   ]
+  },
+  "shenti": {
+   "paths": {
+    "m": {
+     "walk": "own/shenti_m/walk.png",
+     "slash": "own/shenti_m/slash.png"
+    },
+    "f": {
+     "walk": "own/shenti_f/walk.png",
+     "slash": "own/shenti_f/slash.png"
+    }
+   },
+   "z": 21,
+   "credits": [
+    "own"
+   ]
+  },
+  "usekh": {
+   "paths": {
+    "m": {
+     "walk": "own/usekh_m/walk.png",
+     "slash": "own/usekh_m/slash.png"
+    },
+    "f": {
+     "walk": "own/usekh_f/walk.png",
+     "slash": "own/usekh_f/slash.png"
+    }
+   },
+   "z": 82,
+   "credits": [
+    "own"
+   ]
+  },
+  "usekh_trim": {
+   "paths": {
+    "m": {
+     "walk": "own/usekh_trim_m/walk.png",
+     "slash": "own/usekh_trim_m/slash.png"
+    },
+    "f": {
+     "walk": "own/usekh_trim_f/walk.png",
+     "slash": "own/usekh_trim_f/slash.png"
+    }
+   },
+   "z": 83,
+   "credits": [
+    "own"
+   ]
+  },
+  "peplos": {
+   "paths": {
+    "f": {
+     "walk": "own/peplos/walk.png",
+     "slash": "own/peplos/slash.png"
+    }
+   },
+   "z": 31,
+   "credits": [
+    "own"
+   ]
+  },
+  "peplos_trim": {
+   "paths": {
+    "f": {
+     "walk": "own/peplos_trim/walk.png",
+     "slash": "own/peplos_trim/slash.png"
+    }
+   },
+   "z": 32,
+   "credits": [
+    "own"
+   ]
+  },
+  "sarafan": {
+   "paths": {
+    "f": {
+     "walk": "own/sarafan/walk.png",
+     "slash": "own/sarafan/slash.png"
+    }
+   },
+   "z": 46,
+   "credits": [
+    "own"
+   ]
+  },
+  "sarafan_trim": {
+   "paths": {
+    "f": {
+     "walk": "own/sarafan_trim/walk.png",
+     "slash": "own/sarafan_trim/slash.png"
+    }
+   },
+   "z": 47,
+   "credits": [
+    "own"
+   ]
+  },
+  "wreath": {
+   "paths": {
+    "m": {
+     "walk": "own/wreath/walk.png",
+     "slash": "own/wreath/slash.png"
+    },
+    "f": {
+     "walk": "own/wreath/walk.png",
+     "slash": "own/wreath/slash.png"
+    }
+   },
+   "z": 129,
+   "credits": [
+    "own"
+   ]
+  },
+  "wreath_flowers": {
+   "paths": {
+    "m": {
+     "walk": "own/wreath_flowers/walk.png",
+     "slash": "own/wreath_flowers/slash.png"
+    },
+    "f": {
+     "walk": "own/wreath_flowers/walk.png",
+     "slash": "own/wreath_flowers/slash.png"
+    }
+   },
+   "z": 130,
+   "credits": [
+    "own"
+   ]
+  },
+  "fur_cap": {
+   "paths": {
+    "m": {
+     "walk": "own/fur_cap/walk.png",
+     "slash": "own/fur_cap/slash.png"
+    },
+    "f": {
+     "walk": "own/fur_cap/walk.png",
+     "slash": "own/fur_cap/slash.png"
+    }
+   },
+   "z": 131,
+   "credits": [
+    "own"
+   ]
+  },
+  "fur_cap_trim": {
+   "paths": {
+    "m": {
+     "walk": "own/fur_cap_trim/walk.png",
+     "slash": "own/fur_cap_trim/slash.png"
+    },
+    "f": {
+     "walk": "own/fur_cap_trim/walk.png",
+     "slash": "own/fur_cap_trim/slash.png"
+    }
+   },
+   "z": 132,
+   "credits": [
+    "own"
+   ]
+  },
+  "nemes": {
+   "paths": {
+    "m": {
+     "walk": "own/nemes/walk.png",
+     "slash": "own/nemes/slash.png"
+    },
+    "f": {
+     "walk": "own/nemes/walk.png",
+     "slash": "own/nemes/slash.png"
+    }
+   },
+   "z": 131,
+   "credits": [
+    "own"
+   ]
+  },
+  "nemes_stripes": {
+   "paths": {
+    "m": {
+     "walk": "own/nemes_stripes/walk.png",
+     "slash": "own/nemes_stripes/slash.png"
+    },
+    "f": {
+     "walk": "own/nemes_stripes/walk.png",
+     "slash": "own/nemes_stripes/slash.png"
+    }
+   },
+   "z": 132,
+   "credits": [
+    "own"
+   ]
+  },
+  "bashlyk": {
+   "paths": {
+    "m": {
+     "walk": "own/bashlyk/walk.png",
+     "slash": "own/bashlyk/slash.png"
+    },
+    "f": {
+     "walk": "own/bashlyk/walk.png",
+     "slash": "own/bashlyk/slash.png"
+    }
+   },
+   "z": 128,
+   "credits": [
+    "own",
+    "hat/cloth/hood"
+   ]
+  },
+  "tool_spear_w": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_spear_w_m/walk.png",
+     "slash": "own/tool_spear_w_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_spear_w_f/walk.png",
+     "slash": "own/tool_spear_w_f/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_spear_m": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_spear_m_m/walk.png",
+     "slash": "own/tool_spear_m_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_spear_m_f/walk.png",
+     "slash": "own/tool_spear_m_f/slash.png"
+    }
+   },
+   "z": 141,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_spear_g": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_spear_g_m/walk.png",
+     "slash": "own/tool_spear_g_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_spear_g_f/walk.png",
+     "slash": "own/tool_spear_g_f/slash.png"
+    }
+   },
+   "z": 142,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_hammer_w": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_hammer_w_m/walk.png",
+     "slash": "own/tool_hammer_w_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_hammer_w_f/walk.png",
+     "slash": "own/tool_hammer_w_f/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_hammer_m": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_hammer_m_m/walk.png",
+     "slash": "own/tool_hammer_m_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_hammer_m_f/walk.png",
+     "slash": "own/tool_hammer_m_f/slash.png"
+    }
+   },
+   "z": 141,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_hammer_g": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_hammer_g_m/walk.png",
+     "slash": "own/tool_hammer_g_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_hammer_g_f/walk.png",
+     "slash": "own/tool_hammer_g_f/slash.png"
+    }
+   },
+   "z": 142,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_staff_w": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_staff_w_m/walk.png",
+     "slash": "own/tool_staff_w_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_staff_w_f/walk.png",
+     "slash": "own/tool_staff_w_f/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_staff_m": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_staff_m_m/walk.png",
+     "slash": "own/tool_staff_m_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_staff_m_f/walk.png",
+     "slash": "own/tool_staff_m_f/slash.png"
+    }
+   },
+   "z": 141,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_staff_g": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_staff_g_m/walk.png",
+     "slash": "own/tool_staff_g_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_staff_g_f/walk.png",
+     "slash": "own/tool_staff_g_f/slash.png"
+    }
+   },
+   "z": 142,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_bread_w": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_bread_w_m/walk.png",
+     "slash": "own/tool_bread_w_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_bread_w_f/walk.png",
+     "slash": "own/tool_bread_w_f/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_bread_m": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_bread_m_m/walk.png",
+     "slash": "own/tool_bread_m_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_bread_m_f/walk.png",
+     "slash": "own/tool_bread_m_f/slash.png"
+    }
+   },
+   "z": 141,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_bread_g": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_bread_g_m/walk.png",
+     "slash": "own/tool_bread_g_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_bread_g_f/walk.png",
+     "slash": "own/tool_bread_g_f/slash.png"
+    }
+   },
+   "z": 142,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_sickle_w": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_sickle_w_m/walk.png",
+     "slash": "own/tool_sickle_w_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_sickle_w_f/walk.png",
+     "slash": "own/tool_sickle_w_f/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_sickle_m": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_sickle_m_m/walk.png",
+     "slash": "own/tool_sickle_m_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_sickle_m_f/walk.png",
+     "slash": "own/tool_sickle_m_f/slash.png"
+    }
+   },
+   "z": 141,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_sickle_g": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_sickle_g_m/walk.png",
+     "slash": "own/tool_sickle_g_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_sickle_g_f/walk.png",
+     "slash": "own/tool_sickle_g_f/slash.png"
+    }
+   },
+   "z": 142,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_axe_w": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_axe_w_m/walk.png",
+     "slash": "own/tool_axe_w_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_axe_w_f/walk.png",
+     "slash": "own/tool_axe_w_f/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_axe_m": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_axe_m_m/walk.png",
+     "slash": "own/tool_axe_m_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_axe_m_f/walk.png",
+     "slash": "own/tool_axe_m_f/slash.png"
+    }
+   },
+   "z": 141,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_axe_g": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_axe_g_m/walk.png",
+     "slash": "own/tool_axe_g_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_axe_g_f/walk.png",
+     "slash": "own/tool_axe_g_f/slash.png"
+    }
+   },
+   "z": 142,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_knife_w": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_knife_w_m/walk.png",
+     "slash": "own/tool_knife_w_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_knife_w_f/walk.png",
+     "slash": "own/tool_knife_w_f/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_knife_m": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_knife_m_m/walk.png",
+     "slash": "own/tool_knife_m_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_knife_m_f/walk.png",
+     "slash": "own/tool_knife_m_f/slash.png"
+    }
+   },
+   "z": 141,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_knife_g": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_knife_g_m/walk.png",
+     "slash": "own/tool_knife_g_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_knife_g_f/walk.png",
+     "slash": "own/tool_knife_g_f/slash.png"
+    }
+   },
+   "z": 142,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_sword_w": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_sword_w_m/walk.png",
+     "slash": "own/tool_sword_w_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_sword_w_f/walk.png",
+     "slash": "own/tool_sword_w_f/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_sword_m": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_sword_m_m/walk.png",
+     "slash": "own/tool_sword_m_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_sword_m_f/walk.png",
+     "slash": "own/tool_sword_m_f/slash.png"
+    }
+   },
+   "z": 141,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_sword_g": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_sword_g_m/walk.png",
+     "slash": "own/tool_sword_g_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_sword_g_f/walk.png",
+     "slash": "own/tool_sword_g_f/slash.png"
+    }
+   },
+   "z": 142,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_bow_w": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_bow_w_m/walk.png",
+     "slash": "own/tool_bow_w_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_bow_w_f/walk.png",
+     "slash": "own/tool_bow_w_f/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_bow_m": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_bow_m_m/walk.png",
+     "slash": "own/tool_bow_m_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_bow_m_f/walk.png",
+     "slash": "own/tool_bow_m_f/slash.png"
+    }
+   },
+   "z": 141,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_bow_g": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_bow_g_m/walk.png",
+     "slash": "own/tool_bow_g_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_bow_g_f/walk.png",
+     "slash": "own/tool_bow_g_f/slash.png"
+    }
+   },
+   "z": 142,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_stick_w": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_stick_w_m/walk.png",
+     "slash": "own/tool_stick_w_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_stick_w_f/walk.png",
+     "slash": "own/tool_stick_w_f/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_stick_m": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_stick_m_m/walk.png",
+     "slash": "own/tool_stick_m_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_stick_m_f/walk.png",
+     "slash": "own/tool_stick_m_f/slash.png"
+    }
+   },
+   "z": 141,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_stick_g": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_stick_g_m/walk.png",
+     "slash": "own/tool_stick_g_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_stick_g_f/walk.png",
+     "slash": "own/tool_stick_g_f/slash.png"
+    }
+   },
+   "z": 142,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_pick_w": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_pick_w_m/walk.png",
+     "slash": "own/tool_pick_w_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_pick_w_f/walk.png",
+     "slash": "own/tool_pick_w_f/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_pick_m": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_pick_m_m/walk.png",
+     "slash": "own/tool_pick_m_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_pick_m_f/walk.png",
+     "slash": "own/tool_pick_m_f/slash.png"
+    }
+   },
+   "z": 141,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_pick_g": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_pick_g_m/walk.png",
+     "slash": "own/tool_pick_g_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_pick_g_f/walk.png",
+     "slash": "own/tool_pick_g_f/slash.png"
+    }
+   },
+   "z": 142,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_spade_w": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_spade_w_m/walk.png",
+     "slash": "own/tool_spade_w_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_spade_w_f/walk.png",
+     "slash": "own/tool_spade_w_f/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_spade_m": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_spade_m_m/walk.png",
+     "slash": "own/tool_spade_m_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_spade_m_f/walk.png",
+     "slash": "own/tool_spade_m_f/slash.png"
+    }
+   },
+   "z": 141,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_spade_g": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_spade_g_m/walk.png",
+     "slash": "own/tool_spade_g_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_spade_g_f/walk.png",
+     "slash": "own/tool_spade_g_f/slash.png"
+    }
+   },
+   "z": 142,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_fork_w": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_fork_w_m/walk.png",
+     "slash": "own/tool_fork_w_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_fork_w_f/walk.png",
+     "slash": "own/tool_fork_w_f/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_fork_m": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_fork_m_m/walk.png",
+     "slash": "own/tool_fork_m_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_fork_m_f/walk.png",
+     "slash": "own/tool_fork_m_f/slash.png"
+    }
+   },
+   "z": 141,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_fork_g": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_fork_g_m/walk.png",
+     "slash": "own/tool_fork_g_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_fork_g_f/walk.png",
+     "slash": "own/tool_fork_g_f/slash.png"
+    }
+   },
+   "z": 142,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_rod_w": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_rod_w_m/walk.png",
+     "slash": "own/tool_rod_w_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_rod_w_f/walk.png",
+     "slash": "own/tool_rod_w_f/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_rod_m": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_rod_m_m/walk.png",
+     "slash": "own/tool_rod_m_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_rod_m_f/walk.png",
+     "slash": "own/tool_rod_m_f/slash.png"
+    }
+   },
+   "z": 141,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_rod_g": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_rod_g_m/walk.png",
+     "slash": "own/tool_rod_g_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_rod_g_f/walk.png",
+     "slash": "own/tool_rod_g_f/slash.png"
+    }
+   },
+   "z": 142,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_needle_w": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_needle_w_m/walk.png",
+     "slash": "own/tool_needle_w_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_needle_w_f/walk.png",
+     "slash": "own/tool_needle_w_f/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_needle_m": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_needle_m_m/walk.png",
+     "slash": "own/tool_needle_m_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_needle_m_f/walk.png",
+     "slash": "own/tool_needle_m_f/slash.png"
+    }
+   },
+   "z": 141,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_needle_g": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_needle_g_m/walk.png",
+     "slash": "own/tool_needle_g_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_needle_g_f/walk.png",
+     "slash": "own/tool_needle_g_f/slash.png"
+    }
+   },
+   "z": 142,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_spindle_w": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_spindle_w_m/walk.png",
+     "slash": "own/tool_spindle_w_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_spindle_w_f/walk.png",
+     "slash": "own/tool_spindle_w_f/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_spindle_m": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_spindle_m_m/walk.png",
+     "slash": "own/tool_spindle_m_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_spindle_m_f/walk.png",
+     "slash": "own/tool_spindle_m_f/slash.png"
+    }
+   },
+   "z": 141,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_spindle_g": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_spindle_g_m/walk.png",
+     "slash": "own/tool_spindle_g_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_spindle_g_f/walk.png",
+     "slash": "own/tool_spindle_g_f/slash.png"
+    }
+   },
+   "z": 142,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_saw_w": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_saw_w_m/walk.png",
+     "slash": "own/tool_saw_w_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_saw_w_f/walk.png",
+     "slash": "own/tool_saw_w_f/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_saw_m": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_saw_m_m/walk.png",
+     "slash": "own/tool_saw_m_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_saw_m_f/walk.png",
+     "slash": "own/tool_saw_m_f/slash.png"
+    }
+   },
+   "z": 141,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_saw_g": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_saw_g_m/walk.png",
+     "slash": "own/tool_saw_g_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_saw_g_f/walk.png",
+     "slash": "own/tool_saw_g_f/slash.png"
+    }
+   },
+   "z": 142,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_torch_w": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_torch_w_m/walk.png",
+     "slash": "own/tool_torch_w_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_torch_w_f/walk.png",
+     "slash": "own/tool_torch_w_f/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_torch_m": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_torch_m_m/walk.png",
+     "slash": "own/tool_torch_m_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_torch_m_f/walk.png",
+     "slash": "own/tool_torch_m_f/slash.png"
+    }
+   },
+   "z": 141,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_torch_g": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_torch_g_m/walk.png",
+     "slash": "own/tool_torch_g_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_torch_g_f/walk.png",
+     "slash": "own/tool_torch_g_f/slash.png"
+    }
+   },
+   "z": 142,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_basket_w": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_basket_w_m/walk.png",
+     "slash": "own/tool_basket_w_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_basket_w_f/walk.png",
+     "slash": "own/tool_basket_w_f/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_basket_m": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_basket_m_m/walk.png",
+     "slash": "own/tool_basket_m_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_basket_m_f/walk.png",
+     "slash": "own/tool_basket_m_f/slash.png"
+    }
+   },
+   "z": 141,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_basket_g": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_basket_g_m/walk.png",
+     "slash": "own/tool_basket_g_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_basket_g_f/walk.png",
+     "slash": "own/tool_basket_g_f/slash.png"
+    }
+   },
+   "z": 142,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_bucket_w": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_bucket_w_m/walk.png",
+     "slash": "own/tool_bucket_w_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_bucket_w_f/walk.png",
+     "slash": "own/tool_bucket_w_f/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_bucket_m": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_bucket_m_m/walk.png",
+     "slash": "own/tool_bucket_m_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_bucket_m_f/walk.png",
+     "slash": "own/tool_bucket_m_f/slash.png"
+    }
+   },
+   "z": 141,
+   "credits": [
+    "own"
+   ]
+  },
+  "tool_bucket_g": {
+   "paths": {
+    "m": {
+     "walk": "own/tool_bucket_g_m/walk.png",
+     "slash": "own/tool_bucket_g_m/slash.png"
+    },
+    "f": {
+     "walk": "own/tool_bucket_g_f/walk.png",
+     "slash": "own/tool_bucket_g_f/slash.png"
+    }
+   },
+   "z": 142,
+   "credits": [
+    "own"
+   ]
   }
  },
  "credits": {
@@ -3382,6 +5396,405 @@
     "https://opengameart.org/content/lpc-pirates"
    ],
    "notes": ""
+  },
+  "own": {
+   "authors": [
+    "LivelyRealms"
+   ],
+   "license": "CC0",
+   "licenses": [
+    "CC0"
+   ],
+   "urls": [],
+   "notes": "drawn by tools/game_2d/lpc_own.py; some are cut from the LPC layers named beside it"
+  },
+  "head/heads/orc/male": {
+   "authors": [
+    "bluecarrot16",
+    "Matthew Krohn (makrohn)",
+    "Stephen Challener (Redshrike)",
+    "Zi Ye"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-character-bases",
+    "https://opengameart.org/content/lpc-male-sheets"
+   ],
+   "notes": ""
+  },
+  "head/heads/orc/female": {
+   "authors": [
+    "bluecarrot16",
+    "Matthew Krohn (makrohn)",
+    "Marcel van de Steeg (MadMarcel)",
+    "Stephen Challener (Redshrike)"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-character-bases",
+    "https://opengameart.org/content/lpc-ladies"
+   ],
+   "notes": ""
+  },
+  "head/heads/goblin": {
+   "authors": [
+    "bluecarrot16",
+    "Stephen Challener (Redshrike)",
+    "William.Thomsponj"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-goblin",
+    "https://opengameart.org/content/lpc-folk"
+   ],
+   "notes": ""
+  },
+  "head/heads/troll": {
+   "authors": [
+    "bluecarrot16",
+    "AntumDeluge",
+    "Tuomo Untinen (reemax)"
+   ],
+   "license": "CC-BY 3.0",
+   "licenses": [
+    "CC-BY 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/trolls-0",
+    "https://opengameart.org/content/lpc-folk"
+   ],
+   "notes": ""
+  },
+  "hat/cloth/hood": {
+   "authors": [
+    "Johannes Sjölund (wulax)",
+    "JaidynReiman"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-medieval-fantasy-character-sprites",
+    "https://opengameart.org/content/lpc-expanded-hats-facial-helmets"
+   ],
+   "notes": ""
+  },
+  "head/horns/curled": {
+   "authors": [
+    "Nila122"
+   ],
+   "license": "OGA-BY 3.0",
+   "licenses": [
+    "OGA-BY 3.0"
+   ],
+   "urls": [
+    "https://opengameart.org/content/lpc-lizard-headgear"
+   ],
+   "notes": ""
   }
- }
+ },
+ "tools": {
+  "spear": [
+   [
+    "tool_spear_w",
+    "#8a6a48"
+   ],
+   [
+    "tool_spear_m",
+    "silver"
+   ],
+   [
+    "tool_spear_g",
+    "gold"
+   ]
+  ],
+  "hammer": [
+   [
+    "tool_hammer_w",
+    "#8a6a48"
+   ],
+   [
+    "tool_hammer_m",
+    "silver"
+   ],
+   [
+    "tool_hammer_g",
+    "gold"
+   ]
+  ],
+  "staff": [
+   [
+    "tool_staff_w",
+    "#8a6a48"
+   ],
+   [
+    "tool_staff_m",
+    "silver"
+   ],
+   [
+    "tool_staff_g",
+    "gold"
+   ]
+  ],
+  "bread": [
+   [
+    "tool_bread_w",
+    "#8a6a48"
+   ],
+   [
+    "tool_bread_m",
+    "silver"
+   ],
+   [
+    "tool_bread_g",
+    "#d89848"
+   ]
+  ],
+  "sickle": [
+   [
+    "tool_sickle_w",
+    "#8a6a48"
+   ],
+   [
+    "tool_sickle_m",
+    "silver"
+   ],
+   [
+    "tool_sickle_g",
+    "gold"
+   ]
+  ],
+  "axe": [
+   [
+    "tool_axe_w",
+    "#8a6a48"
+   ],
+   [
+    "tool_axe_m",
+    "silver"
+   ],
+   [
+    "tool_axe_g",
+    "gold"
+   ]
+  ],
+  "knife": [
+   [
+    "tool_knife_w",
+    "#8a6a48"
+   ],
+   [
+    "tool_knife_m",
+    "silver"
+   ],
+   [
+    "tool_knife_g",
+    "gold"
+   ]
+  ],
+  "sword": [
+   [
+    "tool_sword_w",
+    "#8a6a48"
+   ],
+   [
+    "tool_sword_m",
+    "silver"
+   ],
+   [
+    "tool_sword_g",
+    "bronze"
+   ]
+  ],
+  "bow": [
+   [
+    "tool_bow_w",
+    "#8a6a48"
+   ],
+   [
+    "tool_bow_m",
+    "silver"
+   ],
+   [
+    "tool_bow_g",
+    "gold"
+   ]
+  ],
+  "stick": [
+   [
+    "tool_stick_w",
+    "#8a6a48"
+   ],
+   [
+    "tool_stick_m",
+    "silver"
+   ],
+   [
+    "tool_stick_g",
+    "gold"
+   ]
+  ],
+  "pick": [
+   [
+    "tool_pick_w",
+    "#8a6a48"
+   ],
+   [
+    "tool_pick_m",
+    "silver"
+   ],
+   [
+    "tool_pick_g",
+    "gold"
+   ]
+  ],
+  "spade": [
+   [
+    "tool_spade_w",
+    "#8a6a48"
+   ],
+   [
+    "tool_spade_m",
+    "silver"
+   ],
+   [
+    "tool_spade_g",
+    "gold"
+   ]
+  ],
+  "fork": [
+   [
+    "tool_fork_w",
+    "#8a6a48"
+   ],
+   [
+    "tool_fork_m",
+    "silver"
+   ],
+   [
+    "tool_fork_g",
+    "gold"
+   ]
+  ],
+  "rod": [
+   [
+    "tool_rod_w",
+    "#8a6a48"
+   ],
+   [
+    "tool_rod_m",
+    "silver"
+   ],
+   [
+    "tool_rod_g",
+    "gold"
+   ]
+  ],
+  "needle": [
+   [
+    "tool_needle_w",
+    "#8a6a48"
+   ],
+   [
+    "tool_needle_m",
+    "silver"
+   ],
+   [
+    "tool_needle_g",
+    "gold"
+   ]
+  ],
+  "spindle": [
+   [
+    "tool_spindle_w",
+    "#8a6a48"
+   ],
+   [
+    "tool_spindle_m",
+    "silver"
+   ],
+   [
+    "tool_spindle_g",
+    "linen"
+   ]
+  ],
+  "saw": [
+   [
+    "tool_saw_w",
+    "#8a6a48"
+   ],
+   [
+    "tool_saw_m",
+    "silver"
+   ],
+   [
+    "tool_saw_g",
+    "gold"
+   ]
+  ],
+  "torch": [
+   [
+    "tool_torch_w",
+    "#8a6a48"
+   ],
+   [
+    "tool_torch_m",
+    "silver"
+   ],
+   [
+    "tool_torch_g",
+    "#f0a030"
+   ]
+  ],
+  "basket": [
+   [
+    "tool_basket_w",
+    "#8a6a48"
+   ],
+   [
+    "tool_basket_m",
+    "silver"
+   ],
+   [
+    "tool_basket_g",
+    "gold"
+   ]
+  ],
+  "bucket": [
+   [
+    "tool_bucket_w",
+    "#8a6a48"
+   ],
+   [
+    "tool_bucket_m",
+    "silver"
+   ],
+   [
+    "tool_bucket_g",
+    "gold"
+   ]
+  ]
+ },
+ "own_sources": [
+  "head/heads/orc/male/walk.png",
+  "head/heads/orc/male/slash.png",
+  "head/heads/orc/female/walk.png",
+  "head/heads/orc/female/slash.png",
+  "head/heads/goblin/adult/walk.png",
+  "head/heads/goblin/adult/slash.png",
+  "head/heads/troll/adult/walk.png",
+  "head/heads/troll/adult/slash.png"
+ ],
+ "_doc_own": "LR-176: свои слои (paths own/...) рисует tools/game_2d/lpc_own.py из листов LPC в root (нужны Pillow и numpy); lpc_fetch.py качает и их исходники own_sources и сам запускает генератор. Народ: head (слой вместо head), drop (слои наряда, которые не надеваются), wear [[слой, цвет]] (всегда надето), clip (слой-маска: что стереть у слоёв человека, кроме wear и инструмента), adult_only (ребёнка рисует старая фигура), t {sx, sy: растяжение при выводе; body_sy: сжатие тела ниже шеи}, frame/anchor/at {сторона: [dx, dy]}/bob {anim: {сторона: [dy по кадрам]}}: большой кадр (кентавр 96), куда ставится кадр человека. Слой: frame (если не 64). tools: предмет figures2d.json tools -> [[слой, цвет]], рисуется, если лист есть. Цвета народа: fur, coat, coat_d (figures2d.json fur, coats).",
+ "_doc_nudity": "LR-176: нагота по умолчанию показана (несексуализированная, как в античном искусстве): запись наряда [слой, цвет, \"hide\"] надевается только при скрытой наготе (figures2d.json hide_nudity: true, либо LR_2D_HIDE_NUDITY=1). Так помечен верх там, где по наряду грудь открыта (south_light, south_nebris, nile_guard, bare). Ребёнок всегда в child_outfit."
 }

@@ -118,6 +118,9 @@ People in the 2D client are built from layers of the [Universal LPC Spritesheet 
   - https://opengameart.org/content/lpc-female-orcogregoblintroll-base-walkcycle
   - https://github.com/makrohn/Universal-LPC-spritesheet/commit/f50007cb47c235d8896cafae7a613f0b6a9a09a8?short_path=02b86d4#diff-02b86d45789a3e3e8e79519c7d17d15c9e6ecc9b4ddecb1bcd8dfbbaef430b75
   - https://opengameart.org/content/lpc-expanded-hats-facial-helmets
+- **hat/cloth/hood** (OGA-BY 3.0): Johannes Sjölund (wulax), JaidynReiman
+  - https://opengameart.org/content/lpc-medieval-fantasy-character-sprites
+  - https://opengameart.org/content/lpc-expanded-hats-facial-helmets
 - **hat/headband/tied** (OGA-BY 3.0): Nila122
   - https://opengameart.org/content/lpc-lizard-headgear
   - https://opengameart.org/content/lpc-expanded-hats-facial-helmets
@@ -135,6 +138,9 @@ People in the 2D client are built from layers of the [Universal LPC Spritesheet 
   - http://opengameart.org/content/lpc-clothing-updates
 - **head/ears/medium** (OGA-BY 3.0+): JaidynReiman
   - https://opengameart.org/content/lpc-new-elven-ear-variants
+- **head/heads/goblin** (OGA-BY 3.0): bluecarrot16, Stephen Challener (Redshrike), William.Thomsponj
+  - https://opengameart.org/content/lpc-goblin
+  - https://opengameart.org/content/lpc-folk
 - **head/heads/human/child** (OGA-BY 3.0): Stephen Challener (Redshrike), kheftel, bluecarrot16
   - https://opengameart.org/content/
   - https://opengameart.org/content/lpc-child-standing-template
@@ -145,6 +151,17 @@ People in the 2D client are built from layers of the [Universal LPC Spritesheet 
 - **head/heads/human/male** (OGA-BY 3.0): bluecarrot16, Benjamin K. Smith (BenCreating), Stephen Challener (Redshrike)
   - https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
   - https://opengameart.org/content/lpc-character-bases
+- **head/heads/orc/female** (OGA-BY 3.0): bluecarrot16, Matthew Krohn (makrohn), Marcel van de Steeg (MadMarcel), Stephen Challener (Redshrike)
+  - https://opengameart.org/content/lpc-character-bases
+  - https://opengameart.org/content/lpc-ladies
+- **head/heads/orc/male** (OGA-BY 3.0): bluecarrot16, Matthew Krohn (makrohn), Stephen Challener (Redshrike), Zi Ye
+  - https://opengameart.org/content/lpc-character-bases
+  - https://opengameart.org/content/lpc-male-sheets
+- **head/heads/troll** (CC-BY 3.0): bluecarrot16, AntumDeluge, Tuomo Untinen (reemax)
+  - https://opengameart.org/content/trolls-0
+  - https://opengameart.org/content/lpc-folk
+- **head/horns/curled** (OGA-BY 3.0): Nila122
+  - https://opengameart.org/content/lpc-lizard-headgear
 - **legs/pantaloons** (OGA-BY 3.0): Nila122, JaidynReiman, Johannes Sjölund (wulax), Stephen Challener (Redshrike)
   - https://opengameart.org/content/lpc-pirates
   - https://opengameart.org/content/more-lpc-clothes-and-hair
@@ -183,6 +200,7 @@ People in the 2D client are built from layers of the [Universal LPC Spritesheet 
   - http://opengameart.org/content/lpc-clothing-updates
 - **neck/necklace/beaded_large** (CC0): bluecarrot16
   - https://opengameart.org/content/lpc-jewelry
+- **own** (CC0): LivelyRealms
 - **shoulders/legion** (OGA-BY 3.0): Nila122
   - https://opengameart.org/content/lpc-roman-armor
 - **torso/armour/leather** (OGA-BY 3.0): Johannes Sjölund (wulax), bluecarrot16, JaidynReiman

@@ -41,8 +41,11 @@ struct LpcPlace {
     float ax = 32, ay = 61;
     double worldPx = 1.0 / 3.0;
     int portX = 16, portY = 8, portSize = 32;
+    float sx = 1, sy = 1;   // LR-176: the people's stretch when blitted (lpc2d.json peoples t)
 };
 LpcPlace lpcPlace();
+// LR-176: the same for one person: a people may have its own frame (a centaur: 96), feet and stretch.
+LpcPlace lpcPlace(const FigureSpec& spec);
 
 // One sheet restyled: its pixels and which of them are outline (filled in at composing).
 struct LpcSheet {

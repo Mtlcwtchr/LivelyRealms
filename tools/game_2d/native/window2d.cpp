@@ -937,9 +937,9 @@ struct Window::Impl : Ctx {
         const Json& F = figureData();
         const Json& P = F["peoples"].contains(f.people) ? F["peoples"][f.people] : Json::object();
         if (lpcCovers(f)) {   // LR-175: the LPC frame, the feet at lpc2d.json anchor (every side has its own row)
-            const LpcPlace L = lpcPlace();
+            const LpcPlace L = lpcPlace(f);   // LR-176: the people's own frame, feet and stretch
             const float u = sc * float(L.worldPx) * float(P.value("scale", 1.0)) * heightK(p);
-            return {sx - (L.ax + 0.5f) * u, sy - (L.ay + 0.5f) * u, float(L.frame) * u, float(L.frame) * u};
+            return {sx - (L.ax + 0.5f) * u * L.sx, sy - (L.ay + 0.5f) * u * L.sy, float(L.frame) * u * L.sx, float(L.frame) * u * L.sy};
         }
         const Json& cv = F.value(P.value("cen", false) ? "canvas_cen" : "canvas", Json::object());
         const float n = float(std::max(cv.value("w", 96), cv.value("h", 96)));
@@ -2570,7 +2570,7 @@ struct Window::Impl : Ctx {
         if (FigureSpec fig; figureSpec(p, fig)) {   // LR-165: the head and shoulders of the figure
             Sprite img = figureSprite(fig, 'S', PawnPose{});
             if (img && lpcCovers(fig)) {   // LR-175: the head square of the LPC frame
-                const LpcPlace L = lpcPlace();
+                const LpcPlace L = lpcPlace(fig);
                 img.src.x += float(L.portX), img.src.y += float(L.portY);
                 img.src.w = img.src.h = float(L.portSize);
                 blit(img, x, y, size, size);

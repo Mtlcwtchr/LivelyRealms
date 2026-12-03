@@ -83,6 +83,10 @@ Colours coloursOf(const FigureSpec& spec, const Json& P) {
     C["skin"] = !spec.skin.empty() ? hexRgb(spec.skin) : fromList(sub(P, "skins"), v, "#d09a70");
     C["hair"] = !spec.hairColour.empty() ? hexRgb(spec.hairColour) : fromList(sub(P, "hairs"), v + 1, "#3a2418");
     C["iris"] = fromList(sub(P, "irises"), v, "#4a3a2a");
+    // LR-176: the fur of a satyr, the coat of a centaur (figures2d.json fur, coats)
+    if (const std::string fur = pickStr(sub(P, "fur"), v); !fur.empty()) C["fur"] = hexRgb(fur);
+    if (const Json* co = pick(sub(P, "coats"), v); co && co->is_array() && co->size() >= 2 && (*co)[0].is_string() && (*co)[1].is_string())
+        C["coat"] = hexRgb((*co)[0].get<std::string>()), C["coat_d"] = hexRgb((*co)[1].get<std::string>());
     table(sub(P, "colours"));
     const Json& outfits = sub(F, "outfits");
     const Json* Op = !spec.outfit.empty() && outfits.contains(spec.outfit) ? &outfits[spec.outfit] : nullptr;
@@ -120,7 +124,11 @@ struct Plan {
     std::string body;   // m | f | c
     std::vector<Part> parts;
     Rgb iris;
+    std::set<std::string> free;   // LR-176: layers the people's clip mask leaves whole (wear, the tool)
+    const Json* people = nullptr; // lpc2d.json peoples[..] of an adult (a child: none of its extras)
 };
+const LpcImage* rawImage(const std::string& file);
+std::string fileOf(const std::string& layer, const std::string& body, const std::string& anim);
 std::string aliasOf(const char* table, const std::string& s) {
     const Json& v = sub(sub(figureData(), table), s.c_str());
     return v.is_string() ? v.get<std::string>() : s;
@@ -136,12 +144,19 @@ Plan planOf(const FigureSpec& spec) {
     const bool fem = psex == "f" ? true : psex == "m" ? false : spec.fem;
     const std::string mf = fem ? "f" : "m";
     pl.body = spec.child ? "c" : mf;
+    const Json& pp = lp[spec.people];
+    if (spec.child && pp.value("adult_only", false)) return pl;   // LR-176: the child keeps the old figure
+    if (!spec.child) pl.people = &pp;
+    std::set<std::string> drop;
+    if (!spec.child) for (const auto& d : sub(pp, "drop")) if (d.is_string()) drop.insert(d.get<std::string>());
+    const std::string head = spec.child ? std::string() : pp.value("head", std::string());
     const Colours C = coloursOf(spec, P);
     pl.iris = C.count("iris") ? C.at("iris") : Rgb{74, 58, 42};
     const Json& layers = sub(D(), "layers");
     std::size_t order = 0;
-    auto add = [&](const std::string& layer, const std::string& colour) {
-        if (!layers.contains(layer)) return;
+    auto add = [&](const std::string& layerIn, const std::string& colour) {
+        const std::string layer = layerIn == "head" && !head.empty() ? head : layerIn;
+        if (drop.count(layer) || !layers.contains(layer)) return;
         const Json& L = layers[layer];
         if (!sub(L, "paths").contains(pl.body)) return;   // no such part for this body: left out
         pl.parts.push_back({layer, colourRef(colour, C), L.value("z", 50), order++});
@@ -149,7 +164,8 @@ Plan planOf(const FigureSpec& spec) {
     auto addList = [&](const Json& list) {
         if (!list.is_array()) return;
         for (const auto& e : list)
-            if (e.is_array() && e.size() >= 2 && e[0].is_string() && e[1].is_string()) add(e[0].get<std::string>(), e[1].get<std::string>());
+            if (e.is_array() && e.size() >= 2 && e[0].is_string() && e[1].is_string() && (e.size() < 3 || spec.hide))   // a third "hide": worn only with nudity hidden
+                add(e[0].get<std::string>(), e[1].get<std::string>());
     };
     for (const auto& b : sub(D(), "base")) if (b.is_string()) add(b.get<std::string>(), "skin");
     for (const auto& b : sub(lp[spec.people], "add")) if (b.is_string()) add(b.get<std::string>(), "skin");
@@ -179,6 +195,17 @@ Plan planOf(const FigureSpec& spec) {
         const Json& outfits = sub(D(), "outfits");
         if (!outfits.contains(spec.outfit)) return pl;   // an outfit LPC can't dress: the old figure
         addList(sub(outfits[spec.outfit], mf.c_str()));
+    }
+    if (!spec.child) {   // LR-176: what the people always wears, and the tool in the hand when its sheets are there
+        drop.clear();
+        for (const auto& e : sub(pp, "wear"))
+            if (e.is_array() && e.size() >= 2 && e[0].is_string() && e[1].is_string()) add(e[0].get<std::string>(), e[1].get<std::string>()), pl.free.insert(e[0].get<std::string>());
+        if (!spec.tool.empty())
+            for (const auto& e : sub(sub(D(), "tools"), spec.tool.c_str())) {
+                if (!(e.is_array() && e.size() >= 2 && e[0].is_string() && e[1].is_string())) continue;
+                const std::string l = e[0].get<std::string>(), f = fileOf(l, pl.body, "walk");
+                if (!f.empty() && rawImage(f)) add(l, e[1].get<std::string>()), pl.free.insert(l);
+            }
     }
     std::stable_sort(pl.parts.begin(), pl.parts.end(), [](const Part& a, const Part& b) { return a.z != b.z ? a.z < b.z : a.order < b.order; });
     pl.ok = true;
@@ -276,6 +303,22 @@ void setLpcLoader(LpcLoader l) {
 }
 bool lpcOn() { return D().contains("layers") && D().value("enabled", true) && bool(loader()); }
 
+LpcPlace lpcPlace(const FigureSpec& spec) {
+    LpcPlace p = lpcPlace();
+    const Json& lp = sub(D(), "peoples");
+    if (spec.child || !lp.contains(spec.people)) return p;
+    const Json& pp = lp[spec.people];
+    const Json& t = sub(pp, "t");
+    p.sx = float(t.value("sx", 1.0)), p.sy = float(t.value("sy", 1.0));
+    if (const int ff = pp.value("frame", p.frame); ff != p.frame) {
+        p.frame = ff;
+        if (const Json& at = sub(sub(pp, "at"), "S"); at.is_array() && at.size() >= 2) p.portX += at[0].get<int>(), p.portY += at[1].get<int>();
+        if (const Json& a = sub(pp, "anchor"); a.is_array() && a.size() >= 2) p.ax = a[0].get<float>(), p.ay = a[1].get<float>();
+    } else if (const double ks = t.value("body_sy", 1.0); ks != 1)
+        p.portY += int(std::floor((p.ay + 1 - 33) * (1 - ks) + 0.5));
+    return p;
+}
+
 LpcPlace lpcPlace() {
     LpcPlace p;
     p.frame = D().value("frame", 64);
@@ -302,7 +345,7 @@ Pixels lpcPixels(const FigureSpec& spec, char side, const PawnPose& pose) {
     Pixels out;
     if (!lpcCovers(spec)) return out;
     const Plan pl = planOf(spec);
-    const int F = D().value("frame", 64);
+    int F = D().value("frame", 64);
     // the pose: walking by the step, at work the blow by the swing, else standing
     const Json& poses = sub(D(), "poses");
     auto choose = [&](const char* name, int i, std::string& anim, int& frame) {
@@ -326,15 +369,46 @@ Pixels lpcPixels(const FigureSpec& spec, char side, const PawnPose& pose) {
     }
     const Json& rows = sub(D(), "rows");
     const int row = rows.value(std::string(1, side), side == 'N' ? 0 : side == 'W' ? 1 : side == 'E' ? 3 : 2);
+    // LR-176: a people with a bigger picture (a centaur: 96) puts the human frame into it at `at` (+ the gait's bob)
+    static const Json noPeople = Json::object();
+    const Json& pp = pl.people ? *pl.people : noPeople;
+    const int HF = F;
+    const int FF = pp.value("frame", HF);
+    int atX = 0, atY = 0;
+    if (FF != HF) {
+        const Json& at = sub(sub(pp, "at"), std::string(1, side).c_str());
+        if (at.is_array() && at.size() >= 2) atX = at[0].get<int>(), atY = at[1].get<int>();
+        const Json& bl = sub(sub(sub(pp, "bob"), anim.c_str()), std::string(1, side).c_str());
+        if (bl.is_array() && std::size_t(frame) < bl.size()) atY += bl[std::size_t(frame)].get<int>();
+    }
+    std::vector<std::uint8_t> clip;   // the people's mask: what is wiped from the human layers
+    if (const std::string cl_ = pp.value("clip", std::string()); !cl_.empty())
+        if (const std::string cf = fileOf(cl_, pl.body, anim); !cf.empty())
+            if (const LpcImage* ci = rawImage(cf); ci && frame * HF + HF <= ci->w && row * HF + HF <= ci->h) {
+                clip.assign(std::size_t(HF * HF), 0);
+                for (int y = 0; y < HF; ++y)
+                    for (int x = 0; x < HF; ++x) clip[std::size_t(y * HF + x)] = (ci->px[std::size_t((row * HF + y) * ci->w + frame * HF + x)] >> 24) != 0;
+            }
+    F = FF;
     out.size = F;
     out.px.assign(std::size_t(F * F), 0);
     std::vector<std::uint8_t> line(std::size_t(F * F), 0);
-    for (const LpcSheet* s : sheets) {
-        const int x0 = frame * F, y0 = row * F;
-        if (x0 + F > s->w || y0 + F > s->h) continue;   // the sheet is shorter: the part is left out
-        for (int y = 0; y < F; ++y)
-            for (int x = 0; x < F; ++x) {
-                const std::size_t si = std::size_t((y0 + y) * s->w + x0 + x), di = std::size_t(y * F + x);
+    for (std::size_t pi = 0; pi < sheets.size(); ++pi) {
+        const LpcSheet* s = sheets[pi];
+        const std::string& layer = pl.parts[pi].layer;
+        const int lf = sub(sub(D(), "layers"), layer.c_str()).value("frame", HF);
+        const int x0 = frame * lf, y0 = row * lf;
+        if (x0 + lf > s->w || y0 + lf > s->h) continue;   // the sheet is shorter: the part is left out
+        const int ox = lf == F ? 0 : atX, oy = lf == F ? 0 : atY;
+        const bool cut = !clip.empty() && lf == HF && !pl.free.count(layer);
+        for (int y = 0; y < lf; ++y) {
+            const int ty = y + oy;
+            if (ty < 0 || ty >= F) continue;
+            for (int x = 0; x < lf; ++x) {
+                const int tx = x + ox;
+                if (tx < 0 || tx >= F) continue;
+                if (cut && clip[std::size_t(y * lf + x)]) continue;
+                const std::size_t si = std::size_t((y0 + y) * s->w + x0 + x), di = std::size_t(ty * F + tx);
                 const Rgba p = s->px[si];
                 const int sa = int(p >> 24);
                 if (sa == 0) continue;
@@ -348,6 +422,7 @@ Pixels lpcPixels(const FigureSpec& spec, char side, const PawnPose& pose) {
                 auto mix = [&](int s1, int d1) { return cl((s1 * sa + d1 * da * (255 - sa) / 255.0) / a); };
                 out.px[di] = packA({mix(sc.r, dc.r), mix(sc.g, dc.g), mix(sc.b, dc.b)}, cl(a));
             }
+        }
     }
     // the outline takes the darkened colour of the part next to it (most often seen, first by order)
     const double k = D().value("outline_k", 0.36);
@@ -375,6 +450,32 @@ Pixels lpcPixels(const FigureSpec& spec, char side, const PawnPose& pose) {
             for (int j = 0; j < n; ++j) if (cnt[j] > best) best = cnt[j], c = rgbOf(seen[j]);
             out.px[i] = packA(cool(sh(c, k)), int(before[i] >> 24));
         }
+    // LR-176: the body below the neck squeezed toward the feet (dwarf, goblin); the head stays whole
+    const double ks = sub(pp, "t").value("body_sy", 1.0);
+    if (ks != 1 && F == HF) {
+        int ny = -1;
+        if (const std::string bf = fileOf("body", pl.body, anim); !bf.empty())
+            if (const LpcImage* bi = rawImage(bf); bi && frame * F + F <= bi->w && row * F + F <= bi->h)
+                for (int y = 0; y < F && ny < 0; ++y)
+                    for (int x = 0; x < F; ++x)
+                        if ((bi->px[std::size_t((row * F + y) * bi->w + frame * F + x)] >> 24) != 0) { ny = y + 1; break; }
+        if (ny >= 0) {
+            int ay = 61;
+            if (const Json& a = sub(D(), "anchor"); a.is_array() && a.size() >= 2) ay = a[1].get<int>();
+            const int base = ay + 1;
+            const double lim = (base - ny) * ks;
+            std::vector<Rgba> sq(out.px.size(), 0);
+            for (int y = 0; y < F; ++y) {
+                int sy = y;
+                if (y < base) {
+                    const int d = base - y;
+                    sy = int(std::floor((d <= lim ? base - d / ks : ny - (d - lim)) + 0.5));
+                }
+                if (sy >= 0 && sy < F) std::copy(out.px.begin() + sy * F, out.px.begin() + sy * F + F, sq.begin() + y * F);
+            }
+            out.px = std::move(sq);
+        }
+    }
     return out;
 }
 
