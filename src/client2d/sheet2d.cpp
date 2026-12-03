@@ -3,11 +3,15 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
 #include <set>
 
 #include "sim/ai.hpp"
 #include "sim/captivity.hpp"
 #include "sim/culture.hpp"
+#include "sim/data_fs.hpp"
+#include "sim/pantheon.hpp"
+#include "sim/stamina.hpp"
 #include "sim/gear.hpp"
 #include "sim/trade.hpp"
 
@@ -97,6 +101,235 @@ Json memJson(const World& w, const ViewText& t, const Character& c, const Memory
             {"who", m.who}};
 }
 
+
+// LR-187: a data file beside content/ai (content/<rel>), read again when the data changes
+const Json& contentFile(const World& w, const std::string& rel) {
+    static std::map<std::string, std::pair<std::string, Json>> cache;
+    const std::string k = data::cacheKey(w.content().dir);
+    auto& e = cache[rel];
+    if (e.first != k || e.second.is_null()) {
+        e.first = k;
+        try {
+            e.second = data::readJsonOr((std::filesystem::path(w.content().dir).parent_path() / rel).string(), Json::object());
+        } catch (...) {
+            e.second = Json::object();
+        }
+        if (!e.second.is_object()) e.second = Json::object();
+    }
+    return e.second;
+}
+
+const Json& member(const Json& j, const char* k) {
+    static const Json kNull;
+    return j.is_object() && j.contains(k) ? j[k] : kNull;
+}
+
+// a copy of the person with one cause of a lower stamina cap taken away (hero.json cap_reasons)
+void applySet(Character& c, const Json& set) {
+    if (!set.is_object()) return;
+    for (const auto& [k, v] : set.items()) {
+        if (!v.is_number()) continue;
+        const double x = v.get<double>();
+        if (k == "body.fatigue") c.body.fatigue = x;
+        else if (k == "body.health") c.body.health = x;
+        else if (k == "body.blood") c.body.blood = x;
+        else if (k.rfind("need.", 0) == 0) c.needs[k.substr(5)] = x;
+        else if (k.rfind("attr.", 0) == 0) c.attrs[k.substr(5)] = x;
+    }
+}
+
+// LR-187: the hero sheet (design Hero.dc.html): the body by zones, ills, the stamina and why
+// its cap is lower, what acts cost, the gods' favour, the ten gear places with protection,
+// warmth and the stamina the armour takes, the traits of the blood
+Json heroJson(const World& w, const ViewText& t, const Character& c) {
+    const Content& ct = w.content();
+    const Json& R = contentFile(w, "ui/hero.json");
+    const Json& WJ = contentFile(w, "combat/wounds.json");
+    const Json& AJ = contentFile(w, "combat/armor.json");
+    const Json& BJ = contentFile(w, "combat/sim_bridge.json");
+    Json h = Json::object();
+    // --- the body: each zone's share left (an unhealed wound takes dmg * left / total) --------
+    std::map<std::string, int> sevIdx;
+    {
+        int i = 0;
+        for (const auto& s : member(WJ, "severity")) sevIdx[s.value("id", std::string())] = i++;
+    }
+    Json doll = Json::array();
+    for (const auto& z : member(R, "doll")) {
+        const std::string zone = z.value("zone", std::string());
+        const Json& zh = member(WJ, "zone_hp");
+        const double hp = zh.is_object() && zh.contains(zone) && zh[zone].is_number() ? zh[zone].get<double>() : 50.0;
+        double lost = 0;
+        for (const Wound& wd : c.wounds)
+            if (wd.zone == zone) lost += wd.dmg * (wd.daysTotal > 0 ? wd.daysLeft / wd.daysTotal : 1.0);
+        bool injured = false;
+        for (const Injury& in : c.injuries) injured = injured || in.zone == zone;
+        Json e = z;
+        e["name"] = textOr(t, "ui2d.sheet.zone." + zone, zone);
+        e["hp"] = r2(std::clamp(1.0 - lost / std::max(1.0, hp), 0.0, 1.0));
+        e["injured"] = injured;
+        doll.push_back(e);
+    }
+    h["doll"] = doll;
+    int pain = 0;
+    for (const Wound& wd : c.wounds) pain = std::max(pain, (sevIdx.count(wd.severity) ? sevIdx[wd.severity] : 0) + 1);
+    h["pain"] = textOr(t, "ui2d.hero.pain." + std::to_string(std::min(pain, 4)), std::to_string(pain));
+    h["blood"] = r2(std::clamp(c.body.blood / 100.0, 0.0, 1.0));
+    Json ills = Json::array();
+    for (const Wound& wd : c.wounds) {
+        std::string d = t.loc && t.loc->has(t.lang, "ui2d.hero.heals") ? t.loc->text(t.lang, "ui2d.hero.heals", {{"n", std::to_string(int(std::ceil(wd.daysLeft)))}}) : "";
+        if (wd.bleeding) d += (d.empty() ? "" : " · ") + textOr(t, "ui2d.sheet.bleeding", "bleeding");
+        if (wd.infected) d += (d.empty() ? "" : " · ") + textOr(t, "ui2d.sheet.infected", "infected");
+        const int si = sevIdx.count(wd.severity) ? sevIdx[wd.severity] : 0;
+        ills.push_back({{"name", textOr(t, "ui2d.sheet.sev." + wd.severity, wd.severity) + ": " + textOr(t, "ui2d.sheet.zone." + wd.zone, wd.zone)},
+                        {"desc", d},
+                        {"tone", si >= 2 ? "bad" : "warn"}});
+    }
+    for (const Injury& in : c.injuries)
+        ills.push_back({{"name", textOr(t, "ui2d.sheet.injury." + in.kind, in.kind) + ": " + textOr(t, "ui2d.sheet.zone." + in.zone, in.zone)},
+                        {"desc", textOr(t, "ui2d.hero.lasting", "")},
+                        {"tone", "bad"}});
+    h["ills"] = ills;
+
+    // --- the stamina: now, the cap, the cap with every cause taken away, the causes -----------
+    const double cap = staminaCap(ct, c);
+    Character all = c;
+    Json reasons = Json::array();
+    for (const auto& r : member(R, "cap_reasons")) {
+        Character x = c;
+        applySet(x, member(r, "set"));
+        applySet(all, member(r, "set"));
+        const double loss = staminaCap(ct, x) - cap;
+        if (loss >= 0.5) {
+            const std::string id = r.value("id", std::string());
+            reasons.push_back({{"id", id}, {"name", textOr(t, "ui2d.hero.cap." + id, id)}, {"v", -std::round(loss)}});
+        }
+    }
+    const double full = std::max(cap, staminaCap(ct, all));
+    h["stamina"] = {{"cur", std::round(c.body.stamina < 0 ? cap : std::min(cap, c.body.stamina))},
+                    {"max", std::round(cap)},
+                    {"full", std::round(full)},
+                    {"reasons", reasons}};
+    Json costs = Json::array();
+    if (const StaminaRules* sr = staminaRules(ct))
+        for (const auto& k : member(R, "costs")) {
+            double v = 0;
+            bool has = false;
+            auto from = [&](const std::map<std::string, double>& m, const char* key) {
+                if (has || !k.contains(key)) return;
+                auto it = m.find(k[key].get<std::string>());
+                if (it != m.end()) v = it->second, has = true;
+            };
+            from(sr->byAct, "act");
+            from(sr->byCategory, "category");
+            from(sr->byFsm, "fsm");
+            if (!has && k.contains("move")) {
+                const std::string m = k["move"].get<std::string>();
+                if (m == "run_per_s") v = sr->move.runPerS, has = true;
+                else if (m == "walk_per_s") v = sr->move.walkPerS, has = true;
+            }
+            if (!has) continue;
+            const std::string id = k.value("id", std::string());
+            costs.push_back({{"id", id}, {"name", textOr(t, "ui2d.hero.cost." + id, id)}, {"v", -v}});
+        }
+    h["costs"] = costs;
+
+    // --- the gods of the person's faith and their favour toward them --------------------------
+    Json gods = Json::array();
+    if (!c.isAnimal()) {
+        const CultureRules& cr = cultureRules(ct);
+        if (const FaithDef* f = cr.faithDef(faithOf(w, c))) {
+            const PantheonRules& pr = pantheonRules(ct);
+            for (const auto& g : f->deities) {
+                const std::string name = pr.lik(g.id) ? textOr(t, "god." + g.id + ".name", g.id)
+                                                      : textOr(t, "faith." + faithOf(w, c) + ".god." + g.id + ".name", g.id);
+                gods.push_back({{"id", g.id}, {"name", name}, {"favor", r2(favorOf(w, c.id, g.id))}});
+                if (gods.size() >= 4) break;
+            }
+        }
+    }
+    h["gods"] = gods;
+
+    // --- the ten gear places ------------------------------------------------------------------
+    const GearRules* G = gearRules(ct);
+    std::vector<std::string> weapons, shields;
+    for (const auto& x : member(BJ, "weapon_items"))
+        if (x.is_string() && c.inventory.count(x.get<std::string>())) weapons.push_back(x.get<std::string>());
+    if (const Json& so = member(BJ, "shield_of_item"); so.is_object())
+        for (const auto& [it, v] : so.items())
+            if (c.inventory.count(it)) shields.push_back(it);
+    std::vector<std::string> charms;
+    for (const auto& x : member(R, "charms"))
+        if (x.is_string() && c.inventory.count(x.get<std::string>())) charms.push_back(x.get<std::string>());
+    double protS = 0, warmth = 0, stamPen = 0;
+    auto place = [&](const Json& def) {
+        const std::string id = def.value("id", std::string());
+        std::string item;
+        if (def.contains("worn"))
+            for (const auto& sl : def["worn"])
+                if (item.empty()) {
+                    auto it = c.worn.find(sl.get<std::string>());
+                    if (it != c.worn.end()) item = it->second;
+                }
+        if (def.contains("carried")) {
+            const std::string kind = def["carried"].get<std::string>();
+            const std::size_t n = std::size_t(def.value("nth", 0));
+            const auto& v = kind == "weapon" ? weapons : kind == "shield" ? shields : charms;
+            if (n < v.size()) item = v[n];
+        }
+        const std::string layer = member(R, "layer_of").value(id, std::string());
+        Json e = {{"id", id}, {"glyph", def.value("glyph", std::string("eye"))}, {"slot", textOr(t, "ui2d.hero.slot." + id, id)},
+                  {"layer", layer}, {"layerName", textOr(t, "ui2d.hero.layer." + layer, layer)}, {"item", item},
+                  {"name", item.empty() ? "" : t.name("item", item)}};
+        if (!item.empty()) {
+            if (G) {
+                e["kg"] = r2(G->item(item).kg);
+                e["warmth"] = r2(G->item(item).warmth);
+                warmth += G->item(item).warmth;
+            }
+            const Json& ao = member(BJ, "armor_of_item");
+            if (ao.is_object() && ao.contains(item)) {
+                const Json& a = member(AJ, ao[item].get<std::string>().c_str());
+                const Json& pen = member(a, "pen");
+                const Json& tr = member(a, "trans");
+                auto p = [](const Json& j, const char* k) { return j.is_object() && j.contains(k) ? j[k].get<double>() : 1.0; };
+                const int s = int(std::lround((1 - p(pen, "slash")) * 10)), th = int(std::lround((1 - p(pen, "thrust")) * 10)),
+                          b = int(std::lround((1 - p(tr, "blunt")) * 10));
+                e["prot"] = {s, b, th};
+                protS += s + b + th;
+                if (a.contains("stamina_pen") && a["stamina_pen"].is_number()) {
+                    e["stamPen"] = r2(a["stamina_pen"].get<double>());
+                    stamPen += 1 - a["stamina_pen"].get<double>();
+                }
+            }
+        }
+        return e;
+    };
+    Json left = Json::array(), right = Json::array();
+    for (const auto& d : member(R, "equip_left")) left.push_back(place(d));
+    for (const auto& d : member(R, "equip_right")) right.push_back(place(d));
+    h["equip_left"] = left;
+    h["equip_right"] = right;
+    h["prot"] = protS;
+    h["warmth"] = r2(warmth);
+    h["armorPen"] = -std::round(stamPen * 100);
+
+    // --- the traits of the blood: an inheritable trait a parent carries too ------------------
+    Json legacy = Json::array();
+    for (const auto& tr : c.traits) {
+        auto it = ct.traits.find(tr);
+        if (it == ct.traits.end() || it->second.inherit <= 0) continue;
+        for (EntityId pid : {c.status.mother, c.status.father}) {
+            const Character* par = w.character(pid);
+            if (!par || std::find(par->traits.begin(), par->traits.end(), tr) == par->traits.end()) continue;
+            legacy.push_back({{"id", tr}, {"name", t.name("trait", tr)}, {"from", nameOf(t, *par)},
+                              {"who", pid == c.status.mother ? "mother" : "father"}});
+            break;
+        }
+    }
+    h["legacy"] = legacy;
+    return h;
+}
 } // namespace
 
 std::string memoryText(const World& w, const ViewText& t, const Character& self, const MemoryEntry& m) {
@@ -398,6 +631,7 @@ Json sheetJson(const World& w, const ViewText& t, EntityId id) {
     }
     ch["log"] = log;
     d["chronicle"] = ch;
+    if (!c.isAnimal()) d["hero"] = heroJson(w, t, c);   // LR-187
     return d;
 }
 
