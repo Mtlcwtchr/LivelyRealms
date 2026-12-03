@@ -56,6 +56,7 @@ struct GovCulture {
     std::vector<std::string> belts, cultures, offices, sphere, decree;
     std::vector<GovLock> locks;
     std::map<std::string, double> custom;
+    Json succession;   // LR-188: the law of succession (sim/succession.hpp)
     bool isDefault = false;
 };
 struct GovVoteRules {

@@ -42,5 +42,6 @@
  "custom": {
   "militia": 4
  },
- "custom_why": "gov.assyrian.custom"
+ "custom_why": "gov.assyrian.custom",
+  "succession": {"id": "assyrian", "law": "gov.succ.law.assyrian", "order": ["named", "children", "siblings", "spouse", "kin"], "children": "sons", "minors": true, "majority": 16, "regent": ["uncle", "mother", "eldest_kin"], "funeral": "gov.succ.funeral.assyrian", "council": {"pass": 0.5, "size": 7, "law": 0.3, "custom": -0.3, "adult": 0.1, "minor": -0.15, "affinity": 0.6, "respect": 0.4}, "custom_hurt": 0.15}
 }

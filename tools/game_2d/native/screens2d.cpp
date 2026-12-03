@@ -118,6 +118,7 @@ void Screens::open(const std::string& id, const Json& args) {
     else if (id == "colony") openColony(c_, *this);
     else if (id == "settle") openSettle(c_, *this);   // LR-186: the settlement window (V)
     else if (id == "dynasty") openDynasty(c_, *this);
+    else if (id == "death") openDeath(c_, *this, args.is_number() ? args.get<long long>() : -1);   // LR-188
     else if (id == "map") openWorldMap(c_, *this);
     else if (id == "culture") openCulture(c_, *this, args.is_number() ? args.get<long long>() : -1);
     else if (id == "inspect") openInspect(c_, *this, args.is_number() ? args.get<long long>() : c_.selected());
@@ -202,6 +203,12 @@ void Screens::draw() {
     ui::Input& in = c_.input();
     const float U = c_.u(), W = c_.screenW(), H = c_.screenH();
     Win& w = *stack_.back();
+    if (w.bare) {   // LR-188: a whole screen of its own
+        g.claim({0, 0, W, H});
+        if (w.render) w.render(c_, w, {0, 0, W, H});
+        ++w.frames;
+        return;
+    }
     // the darkened map; a click on it closes the window
     if (w.dim) c_.fill(0, 0, W, H, ui::Colour(0, 0, 0, 0.45f));
     // LR-177: the theme's ornament strip across the top of the frame, the head under it
