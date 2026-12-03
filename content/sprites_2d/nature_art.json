@@ -1,102 +1,10 @@
 {
- "_doc": "LR-184: природа пиксель-артом по поясам сеттинга (исходники нарисованы через codex, tools/content_gen/vibe_art/raw3; сборка pack_nature.py, правьте там). sprites: картинки в nature_art.png, px_per_m пикселей на метр, вещь стоит на середине нижней строки. scatter_ground заменяет россыпь nature2d.json по землям: у правила pick — что растёт везде, sets — что растёт в поясе (набор ближайшего поселения, как у построек: build_mats.json style_sets); остальные поля как в nature2d.json. tall / tall_sets: какими картинками стоят объекты сима по типу (и по набору). Имена up_* — прежние спрайты nature2d.json. grass: густая трава: per_m2 пучков на квадратный метр (умножается на k земли), sprites — пучки gr_* в тонах белого, красятся цветами земли (grounds: земля сима -> k и colours; sets: то же по набору пояса); ниже min_px_per_m пикселей на метр трава не рисуется; wind: качание (sway_m, sway_hz) и порывы, бегущие по полю (gust_m, gust_speed_m, gust_scale_m, dir); bend: под ногами в радиусе radius_m трава отклоняется на push_m и приседает на долю squash; mouse: то же под курсором (трава расступается, видно, что под ней), ease_s — за сколько секунд догоняет курсор. flowers: цветущие пучки gf_* в своих цветах, доля у земли — flowers; tone_patch_m — размер пятен тона; ниже thin_below_px_per_m рисуется каждый второй пучок. kits (LR-185): деревья из частей: form — как собирать (round крона шапками, crown_high крона наверху высокого ствола, tier ярусы хвои снизу вверх, column колонна кипариса, palm вайи от макушки, bush куст без ствола, bare голые сучья), stand_in — части временные (kit_parts.py), пока codex не нарисует свои; trunk_top — где верх ствола от середины картинки (px); trunks — стволы, boughs — сучья (у пальмы вайи) (thick — с какой стороны толстый конец), clumps — шапки листвы (первая — главная масса кроны), size — разброс роста, sway_m — качание кроны; в pick, tall дерево набора пишется как kit:<имя>, окно собирает каждое дерево по его зерну. clusters: кучки по месту: grounds — покрашенные земли, where — flat (ровное место), foot (подножие склона или обрыва), slope (склон), cliff (отвес), any; every_m — шаг решётки центров, chance — доля клеток решётки с кучкой, count — от и до штук в радиусе radius_m, core — что в середине, rim — что по краю, face_south — только склоны, падающие к зрителю; sets — свои core и rim у набора пояса. LR-185: россыпь идёт по покрашенной земле рельефа (скала rock, снег snow — как в terrain_paint.json), у правил slope_max.",
+ "_doc": "LR-184: природа пиксель-артом по поясам сеттинга (исходники нарисованы через codex, tools/content_gen/vibe_art/raw3; сборка pack_nature.py, правьте там). sprites: картинки в nature_art.png, px_per_m пикселей на метр, вещь стоит на середине нижней строки. scatter_ground заменяет россыпь nature2d.json по землям: у правила pick — что растёт везде, sets — что растёт в поясе (набор ближайшего поселения, как у построек: build_mats.json style_sets); остальные поля как в nature2d.json. tall / tall_sets: какими картинками стоят объекты сима по типу (и по набору). Имена up_* — прежние спрайты nature2d.json. grass: густая трава: per_m2 пучков на квадратный метр (умножается на k земли), sprites — пучки gr_* в тонах белого, красятся цветами земли (grounds: земля сима -> k и colours; sets: то же по набору пояса); ниже min_px_per_m пикселей на метр трава не рисуется; wind: качание (sway_m, sway_hz) и порывы, бегущие по полю (gust_m, gust_speed_m, gust_scale_m, dir); bend: под ногами в радиусе radius_m трава отклоняется на push_m и приседает на долю squash; mouse: то же под курсором (трава расступается, видно, что под ней), ease_s — за сколько секунд догоняет курсор. flowers: цветущие пучки gf_* в своих цветах, доля у земли — flowers; tone_patch_m — размер пятен тона; ниже thin_below_px_per_m рисуется каждый второй пучок. kits (LR-185): деревья из частей: form — как собирать (round крона шапками, crown_high крона наверху высокого ствола, tier ярусы хвои снизу вверх, column колонна кипариса, palm вайи от макушки, bush куст без ствола, bare голые сучья), stand_in — части временные (kit_parts.py), пока codex не нарисует свои; trunk_top — где верх ствола от середины картинки (px); trunks — стволы, boughs — сучья (у пальмы вайи) (thick — с какой стороны толстый конец), clumps — шапки листвы (первая — главная масса кроны), size — разброс роста, sway_m — качание кроны; в pick, tall дерево набора пишется как kit:<имя>, окно собирает каждое дерево по его зерну. clusters: кучки по месту: grounds — покрашенные земли, where — flat (ровное место), foot (подножие склона или обрыва), slope (склон), cliff (отвес), any; every_m — шаг решётки центров, chance — доля клеток решётки с кучкой, count — от и до штук в радиусе radius_m, core — что в середине, rim — что по краю, face_south — только склоны, падающие к зрителю; sets — свои core и rim у набора пояса. forests (LR-185): леса по картам плотности, см. FORESTS в pack_nature.py: плотность = земля (grounds) x поляны (шум рощ, clear_lo..clear_hi), дерево на решётке step_m, если хэш ниже плотности, склон не круче slope_max и земля в edge_m ровная; bands — доли высоты снега (low, mid, high, krumm); у рощи grove_m главная порода (lead) и вторая (second); shrubs — кусты, гуще всего на опушке. LR-185: россыпь идёт по покрашенной земле рельефа (скала rock, снег snow — как в terrain_paint.json), у правил slope_max.",
  "image": "nature_art.png",
  "normal_light": 0.8,
  "px_per_m": 32,
  "scatter_ground": {
-  "grass": [
-   {
-    "pick": [
-     "na_forest_raspberry",
-     "kit:bush",
-     "na_forest_fern"
-    ],
-    "n": 9,
-    "clump": 0.7,
-    "sets": {
-     "hellenic": [
-      "na_mediterranean_myrtle",
-      "na_mediterranean_oleander",
-      "na_mediterranean_thyme",
-      "na_mediterranean_agave",
-      "na_mediterranean_thyme"
-     ],
-     "nilotic": [
-      "na_nile_henna",
-      "na_nile_thornbush"
-     ],
-     "mesopotamian": [
-      "na_nile_henna",
-      "na_nile_thornbush",
-      "na_nile_tamarisk"
-     ],
-     "norse": [
-      "na_north_heather",
-      "na_north_juniper",
-      "na_north_lingon",
-      "na_north_dwarf_birch"
-     ],
-     "steppe": [
-      "na_steppe_wormwood",
-      "na_steppe_feather_big",
-      "na_steppe_feather_small",
-      "na_steppe_thistle",
-      "na_steppe_tulips",
-      "na_steppe_tumbleweed",
-      "na_steppe_feather_big"
-     ]
-    },
-    "slope_max": 0.6
-   },
-   {
-    "pick": [
-     "kit:oak",
-     "kit:birch",
-     "kit:linden",
-     "kit:fruit"
-    ],
-    "n": 3,
-    "clump": 1.0,
-    "shadow": true,
-    "sets": {
-     "hellenic": [
-      "kit:olive",
-      "kit:olive",
-      "kit:cypress",
-      "na_mediterranean_laurel",
-      "kit:fruit",
-      "kit:olive",
-      "na_mediterranean_stone_pine"
-     ],
-     "nilotic": [
-      "kit:palm",
-      "na_nile_doum_palm",
-      "na_nile_acacia",
-      "na_nile_sycomore",
-      "na_nile_tamarisk"
-     ],
-     "mesopotamian": [
-      "kit:palm",
-      "na_nile_tamarisk",
-      "na_nile_acacia"
-     ],
-     "norse": [
-      "na_north_pine_gnarled",
-      "kit:spruce",
-      "kit:pine",
-      "kit:birch"
-     ],
-     "steppe": [
-      "na_steppe_elm",
-      "kit:acacia_dead",
-      "na_steppe_rosehip"
-     ]
-    },
-    "clear_below": 0.42,
-    "space_m": 2.0,
-    "slope_max": 0.38
-   }
-  ],
+  "grass": [],
   "meadow": [
    {
     "pick": [
@@ -133,90 +41,6 @@
   "forest": [
    {
     "pick": [
-     "kit:oak",
-     "kit:birch",
-     "kit:spruce",
-     "kit:pine",
-     "kit:linden",
-     "kit:fruit",
-     "kit:oak"
-    ],
-    "n": 30,
-    "clump": 1.0,
-    "shadow": true,
-    "sets": {
-     "hellenic": [
-      "kit:cypress",
-      "kit:olive",
-      "kit:olive",
-      "na_mediterranean_laurel",
-      "kit:cypress",
-      "kit:olive",
-      "kit:oak",
-      "na_mediterranean_stone_pine"
-     ],
-     "nilotic": [
-      "na_nile_sycomore",
-      "na_nile_acacia",
-      "kit:palm",
-      "na_nile_tamarisk",
-      "na_nile_doum_palm"
-     ],
-     "mesopotamian": [
-      "kit:palm",
-      "na_nile_tamarisk",
-      "na_nile_acacia",
-      "na_nile_sycomore"
-     ],
-     "norse": [
-      "kit:spruce",
-      "kit:pine",
-      "kit:spruce",
-      "kit:birch",
-      "kit:spruce",
-      "na_north_pine_gnarled"
-     ],
-     "steppe": [
-      "na_steppe_elm",
-      "kit:birch",
-      "kit:oak"
-     ]
-    },
-    "clear_below": 0.36,
-    "space_m": 1.6,
-    "slope_max": 0.38
-   },
-   {
-    "pick": [
-     "kit:bush",
-     "kit:fruit"
-    ],
-    "n": 9,
-    "clump": 0.6,
-    "shadow": true,
-    "sets": {
-     "hellenic": [
-      "na_mediterranean_laurel",
-      "kit:fruit",
-      "na_mediterranean_oleander"
-     ],
-     "nilotic": [
-      "na_nile_tamarisk",
-      "na_nile_henna"
-     ],
-     "norse": [
-      "na_north_juniper",
-      "na_north_dwarf_birch"
-     ],
-     "steppe": [
-      "na_steppe_rosehip"
-     ]
-    },
-    "clear_below": 0.3,
-    "slope_max": 0.38
-   },
-   {
-    "pick": [
      "na_forest_fern",
      "na_forest_fern",
      "up_tuft_dark"
@@ -236,29 +60,6 @@
      "steppe": [
       "na_steppe_feather_small",
       "up_tuft_dark"
-     ]
-    },
-    "slope_max": 0.6
-   },
-   {
-    "pick": [
-     "na_forest_raspberry",
-     "kit:bush"
-    ],
-    "n": 9,
-    "clump": 0.6,
-    "sets": {
-     "hellenic": [
-      "na_mediterranean_myrtle",
-      "na_mediterranean_oleander"
-     ],
-     "nilotic": [
-      "na_nile_henna",
-      "na_nile_thornbush"
-     ],
-     "norse": [
-      "na_north_heather",
-      "na_north_lingon"
      ]
     },
     "slope_max": 0.6
@@ -1038,6 +839,188 @@
    ]
   }
  ],
+ "forests": {
+  "step_m": 5.5,
+  "jitter": 0.85,
+  "grove_m": 28,
+  "noise_m": 38,
+  "clear_lo": 0.4,
+  "clear_hi": 0.5,
+  "slope_max": 0.6,
+  "edge_m": 2.2,
+  "size": [
+   0.62,
+   1.12
+  ],
+  "lead": 0.7,
+  "second": 0.2,
+  "grounds": {
+   "forest": 1.0,
+   "grass": 0.55,
+   "meadow": 0.3
+  },
+  "bands": [
+   0.4,
+   0.7,
+   0.9,
+   1.05
+  ],
+  "shrubs": {
+   "step_m": 1.9,
+   "base": 0.08,
+   "edge": 0.75,
+   "near_tree_m": 1.4
+  },
+  "sets": {
+   "default": {
+    "low": [
+     "kit:oak",
+     "kit:linden",
+     "kit:birch",
+     "kit:fruit"
+    ],
+    "mid": [
+     "kit:birch",
+     "kit:pine",
+     "kit:spruce",
+     "kit:oak"
+    ],
+    "high": [
+     "kit:spruce",
+     "kit:pine"
+    ],
+    "krumm": [
+     "na_north_juniper",
+     "na_north_dwarf_birch",
+     "na_mountain_pine"
+    ],
+    "shrubs": [
+     "kit:bush",
+     "na_forest_raspberry"
+    ]
+   },
+   "hellenic": {
+    "low": [
+     "kit:olive",
+     "kit:cypress",
+     "na_mediterranean_laurel",
+     "kit:olive",
+     "kit:oak"
+    ],
+    "mid": [
+     "na_mediterranean_stone_pine",
+     "kit:cypress",
+     "kit:pine",
+     "kit:oak"
+    ],
+    "high": [
+     "kit:pine",
+     "kit:spruce"
+    ],
+    "krumm": [
+     "na_mountain_juniper",
+     "na_mountain_pine"
+    ],
+    "shrubs": [
+     "na_mediterranean_myrtle",
+     "na_mediterranean_oleander",
+     "na_mediterranean_laurel"
+    ]
+   },
+   "nilotic": {
+    "low": [
+     "kit:palm",
+     "na_nile_sycomore",
+     "na_nile_acacia",
+     "na_nile_doum_palm"
+    ],
+    "mid": [
+     "na_nile_acacia",
+     "na_nile_tamarisk",
+     "na_nile_sycomore"
+    ],
+    "high": [
+     "na_nile_tamarisk",
+     "na_nile_acacia"
+    ],
+    "krumm": [
+     "na_mountain_juniper"
+    ],
+    "shrubs": [
+     "na_nile_henna",
+     "na_nile_thornbush"
+    ]
+   },
+   "mesopotamian": {
+    "low": [
+     "kit:palm",
+     "na_nile_tamarisk",
+     "na_nile_sycomore"
+    ],
+    "mid": [
+     "na_nile_tamarisk",
+     "na_nile_acacia"
+    ],
+    "high": [
+     "na_nile_acacia"
+    ],
+    "krumm": [
+     "na_mountain_juniper"
+    ],
+    "shrubs": [
+     "na_nile_henna",
+     "na_nile_thornbush"
+    ]
+   },
+   "norse": {
+    "low": [
+     "kit:birch",
+     "kit:spruce",
+     "kit:pine"
+    ],
+    "mid": [
+     "kit:spruce",
+     "kit:pine",
+     "na_north_pine_gnarled"
+    ],
+    "high": [
+     "kit:spruce",
+     "na_north_pine_gnarled"
+    ],
+    "krumm": [
+     "na_north_juniper",
+     "na_north_dwarf_birch"
+    ],
+    "shrubs": [
+     "na_north_juniper",
+     "na_north_heather",
+     "na_north_lingon"
+    ]
+   },
+   "steppe": {
+    "low": [
+     "na_steppe_elm",
+     "kit:birch",
+     "kit:oak"
+    ],
+    "mid": [
+     "kit:birch",
+     "kit:pine",
+     "na_steppe_elm"
+    ],
+    "high": [
+     "kit:pine"
+    ],
+    "krumm": [
+     "na_mountain_juniper"
+    ],
+    "shrubs": [
+     "na_steppe_rosehip",
+     "na_steppe_wormwood"
+    ]
+   }
+  }
+ },
  "kits": {
   "oak": {
    "form": "round",
