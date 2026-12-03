@@ -139,6 +139,136 @@ def curb_strip(hexc, seed):
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGB").convert("RGBA")
 
 
+def _rgb(h):
+    return np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], float)
+
+
+# LR-185: the porch's columns by the belt: how many faces round the shaft, its radius at the foot and the top
+# (times the post's half width), the rings of the base and of the capital from the foot up (r0 at the ring's
+# foot, r1 at its top, its height in metres, its faces, its picture: shaft, trim, stone (the curb) or col)
+COLUMN_STYLES = {
+    "hellenic": {"sides": 12, "r0": 1.0, "r1": 0.84,
+                 "base": [{"r0": 1.6, "r1": 1.6, "h": 0.1, "sides": 4, "mat": "stone"}, {"r0": 1.25, "r1": 1.12, "h": 0.06, "mat": "trim"}],
+                 "cap": [{"r0": 0.88, "r1": 0.92, "h": 0.05, "mat": "trim", "k": 0.82}, {"r0": 0.95, "r1": 1.45, "h": 0.1, "mat": "trim"},
+                         {"r0": 1.62, "r1": 1.62, "h": 0.08, "sides": 4, "mat": "trim"}]},
+    "nilotic": {"sides": 8, "r0": 0.82, "r1": 1.0,
+                "base": [{"r0": 1.45, "r1": 1.35, "h": 0.08, "sides": 12, "mat": "stone"}],
+                "cap": [{"r0": 1.03, "r1": 1.03, "h": 0.1, "mat": "trim"}, {"r0": 1.0, "r1": 1.6, "h": 0.22, "sides": 8, "mat": "trim"},
+                        {"r0": 1.6, "r1": 1.2, "h": 0.07, "sides": 8, "mat": "trim", "k": 0.9}, {"r0": 0.95, "r1": 0.95, "h": 0.07, "sides": 4, "mat": "col"}]},
+    "mesopotamian": {"sides": 12, "r0": 1.05, "r1": 0.95,
+                     "base": [{"r0": 1.6, "r1": 1.6, "h": 0.16, "sides": 4, "mat": "stone"}],
+                     "cap": [{"r0": 1.08, "r1": 1.08, "h": 0.07, "mat": "trim"}, {"r0": 1.5, "r1": 1.5, "h": 0.1, "sides": 4, "mat": "col"}]},
+    "forest": {"sides": 4, "r0": 1.0, "r1": 1.0,
+               "base": [{"r0": 1.7, "r1": 1.45, "h": 0.09, "sides": 6, "mat": "stone"}],
+               "cap": [{"r0": 1.0, "r1": 1.38, "h": 0.12, "sides": 4, "mat": "trim"}]},
+    "norse": {"sides": 8, "r0": 1.05, "r1": 0.95,
+              "base": [{"r0": 1.75, "r1": 1.4, "h": 0.11, "sides": 7, "mat": "stone"}],
+              "cap": [{"r0": 0.98, "r1": 0.98, "h": 0.2, "mat": "trim"}, {"r0": 1.4, "r1": 1.62, "h": 0.06, "sides": 4, "mat": "col"}]},
+    "steppe": {"sides": 6, "r0": 1.0, "r1": 0.92,
+               "base": [{"r0": 1.4, "r1": 1.3, "h": 0.06, "sides": 6, "mat": "stone"}],
+               "cap": [{"r0": 0.95, "r1": 0.95, "h": 0.13, "mat": "trim"}, {"r0": 1.32, "r1": 1.32, "h": 0.06, "sides": 4, "mat": "col"}]},
+}
+
+
+def column_pics(s, seed):
+    """LR-185: a column's pictures: the shaft unrolled round its girth (48 px for the whole turn, 128 rows from
+    the capital down) and the trim of its rings (48 x 16): fluted marble, a bundle of painted papyrus stems,
+    the cone mosaic of the mud-brick halls, hewn timber with its grain (carved below the head in the north)"""
+    rng = np.random.default_rng(seed)
+    W, H = 48, 128
+    base = _rgb(COLUMNS[s])
+    sh = np.ones((H, W, 3)) * base
+    tr = np.ones((16, W, 3)) * base
+    grain = rng.normal(1.0, 0.025, (H, W))
+    if s == "hellenic":
+        prof = [0.74, 0.96, 1.08, 1.02]                      # a flute: its arris, the lit side, the hollow
+        for x in range(W):
+            sh[:, x] *= prof[x % 4]
+        veins = np.cumsum(rng.normal(0, 0.6, (H, 3)), axis=0)
+        for v in veins.T:                                    # faint grey veins wander down the marble
+            xs = (np.arange(H) * 0 + rng.integers(0, W) + v).astype(int) % W
+            sh[np.arange(H), xs] *= 0.93
+        sh *= grain[..., None]
+        tr *= rng.normal(1.0, 0.02, (16, W))[..., None]
+        tr[7] *= 0.8                                         # an incised line round the echinus
+    elif s == "nilotic":
+        stems = 8
+        prof = np.array([0.74, 0.92, 1.06, 1.12, 1.0, 0.8])  # six columns of pixels per stem: round to the eye
+        for x in range(W):
+            sh[:, x] *= prof[x % 6]
+        sh *= grain[..., None]
+        bands = [("#2e5c8a", 3), ("#d8b684", 1), ("#a3402c", 3), ("#d8b684", 1), ("#2e5c8a", 3), ("#d8b684", 1), ("#c79a3a", 2)]
+        y = 2
+        for c, n in bands:                                   # the bindings under the capital
+            for _ in range(n):
+                sh[y] = _rgb(c) * prof[np.arange(W) % 6][:, None]
+                y += 1
+        for x in range(W):                                   # the capital: petals of the open papyrus
+            k = x % 6
+            col = _rgb("#3f7a5c") if k in (1, 2, 3) else _rgb("#2e5c8a") if k == 4 else _rgb("#d8b684")
+            tr[:, x] = col * (0.85 + 0.25 * (k in (2, 3)))
+        tr[:3] = _rgb("#a3402c")
+        tr[13:] = _rgb("#c79a3a")
+        del stems
+    elif s == "mesopotamian":
+        cols = {"r": _rgb("#9c3b28"), "k": _rgb("#2a2420"), "w": _rgb("#e8dcc0")}
+        sh = np.ones((H + 3, W, 3)) * base
+        for y in range(0, H, 3):                             # clay cones, their painted heads in zigzags
+            for x in range(0, W, 3):
+                band = ((y // 3) + abs(((x // 3) % 8) - 4)) % 6
+                c = cols["r"] if band < 2 else cols["k"] if band < 4 else cols["w"]
+                sh[y:y + 3, x:x + 3] = c * 0.86
+                sh[y + 1, x + 1] = c * 1.12
+                sh[y:y + 3, x + 2] *= 0.8
+                sh[y + 2, x:x + 3] *= 0.8
+        sh = sh[:H] * grain[..., None]
+        tr[:] = _rgb("#2a2420")
+        for x in range(1, W, 4):
+            tr[6:10, x:x + 2] = cols["w"]
+        tr[0] *= 1.3
+        tr[15] *= 0.7
+    else:                                                    # timber: the grain runs down the post
+        streak = np.cumsum(rng.normal(0, 0.35, (W,)))
+        for x in range(W):
+            sh[:, x] *= 1.0 + 0.06 * np.sin(x * 1.7 + streak[x]) + rng.normal(0, 0.03)
+        for _ in range(60):                                  # dark streaks of the grain
+            x, y0 = int(rng.integers(0, W)), int(rng.integers(0, H))
+            sh[y0:y0 + int(rng.integers(6, 30)), x] *= 0.8
+        for _ in range(3):                                   # knots
+            x, y = int(rng.integers(2, W - 3)), int(rng.integers(30, H - 4))
+            sh[y - 2:y + 3, x - 1:x + 2] *= 0.62
+            sh[y, x] *= 0.7
+        for _ in range(2):                                   # checks: the drying cracks
+            x, y0 = int(rng.integers(0, W)), int(rng.integers(20, H - 40))
+            sh[y0:y0 + int(rng.integers(14, 40)), x] *= 0.5
+        sh *= grain[..., None]
+        tr *= 0.86
+        tr *= rng.normal(1.0, 0.04, (16, W))[..., None]
+        tr[0] *= 1.25
+        if s == "norse":                                     # an interlace carved under the head
+            for y in range(4, 20):
+                for x in range(W):
+                    if (x + y) % 8 in (0, 1) or (x - y) % 8 in (0, 1):
+                        sh[y, x] *= 0.62
+                    elif (x + y) % 8 == 2 or (x - y) % 8 == 2:
+                        sh[y, x] *= 1.12
+            for x in range(W):
+                if (x // 2) % 2 == 0:
+                    tr[4:12, x] *= 0.7
+        if s == "steppe":                                    # painted: a red post with a white-and-blue band
+            sh[2:14] = sh[2:14] / base * _rgb("#a3402c")
+            for x in range(W):
+                for y in range(5, 11):
+                    if abs((x % 8) - 4) < (y - 4):
+                        sh[y, x] = _rgb("#e8dcc0") * 0.95
+            tr[:] = tr / base * _rgb("#2e5c8a")
+            tr[0], tr[15] = _rgb("#e8dcc0"), _rgb("#e8dcc0") * 0.8
+    if s in ("forest",):                                     # the adze's facets near the head of a hewn post
+        sh[0:2] *= 0.85
+    pic = lambda a: Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGB").convert("RGBA")
+    return pic(sh), pic(tr)
+
+
 def mean_hex(t, k=1.0):
     a = np.array(t.convert("RGB")).reshape(-1, 3).mean(axis=0) * k
     return "#%02x%02x%02x" % tuple(int(max(0, min(255, v))) for v in a)
@@ -181,6 +311,9 @@ def main():
                      " потёки, сколы и трещины с освещением по нормалям. Стареют дома из decals.json share. covers.<покрытие>.finial — навершие на концах конька"
                      " двускатной крыши (knob, cross, none); details: cap_outline_px обводка конька и рёбер, edge_px линии по краям ската, fascia_m высота карнизной"
                      " доски, verge_board во сколько ветровая доска светлее, slope_grade тон ската от свеса к коньку, finial_m высота навершия, back_shade тон ската, уходящего от зрителя."
+                     " columns: колонны веранды по набору: sides граней ствола, r0/r1 радиус ствола у подножия и вверху (в полуширинах столба),"
+                     " base и cap — кольца базы и капители снизу вверх (r0, r1, h в метрах, sides, mat: shaft, trim, stone — бортик, col — цвет column; k — тон),"
+                     " pic — ствол развёрнутый по окружности (48 px на оборот, строки от капители вниз), trim — картинка колец, tops — цвет верхних граней колец."
                      " Карты нормалей: tools/content_gen/gen_normals_2d.py делает <атлас>_n.png из самих картинок (запускать после pack.py); normal_light — сила света"
                      " по нормалям на стенах и кровле (окно при загрузке собирает по копии атласа на каждую сторону света; 0 выключает).")
     data["style_sets"] = STYLE_SETS
@@ -194,6 +327,11 @@ def main():
             items.append((f"{s}_{o}", load("out2", s, o + ".png")))
         items.append((f"{s}_curb", curb_strip(CURBS[s], SETS.index(s) + 185)))
         ent = {"floor": f"{s}_floor", "column": COLUMNS[s], "curb": CURBS[s], "curb_pic": f"{s}_curb"}
+        csh, ctr = column_pics(s, SETS.index(s) + 1850)
+        items += [(f"{s}_column", csh), (f"{s}_column_trim", ctr)]
+        data.setdefault("columns", {})[s] = dict(COLUMN_STYLES[s], pic=f"{s}_column", trim=f"{s}_column_trim",
+                                                 tops={"shaft": mean_hex(csh.crop((0, 0, 48, 8)), 1.1), "trim": mean_hex(ctr, 1.1),
+                                                       "stone": CURBS[s], "col": COLUMNS[s]})
         for k in ("a", "b", "c"):
             mode, roof = WALLS[s][k]
             t = load("out2", s, f"wall_{k}.png")
