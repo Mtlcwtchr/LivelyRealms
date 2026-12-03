@@ -255,7 +255,7 @@ def main():
            " Картинка ставится стоймя на клетку объекта: низ на foot_m метра южнее центра клетки. Объекты без записи рисуются прежними значками."
            " style_sets и наборы берутся из build_mats.json. Правка подхватывается при запуске окна.")
     with open(os.path.join(SPR, "furniture2d.json"), "w", encoding="utf-8") as f:
-        json.dump({"_doc": doc, "image": "furniture2d.png", "px_per_m": PX, "foot_m": 0.4, "things": things, "views": views, "sprites": rects}, f, ensure_ascii=False, indent=1)
+        json.dump({"_doc": doc, "image": "furniture2d.png", "normal_light": 0.9, "px_per_m": PX, "foot_m": 0.4, "things": things, "views": views, "sprites": rects}, f, ensure_ascii=False, indent=1)
         f.write("\n")
     print("furniture2d", im.size, len(rects))
 
