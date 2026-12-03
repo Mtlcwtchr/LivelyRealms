@@ -207,6 +207,8 @@ struct Chunk {
         float x = 0, y = 0;
         const std::string* sprite = nullptr;   // a name kept by the rules
         bool shadow = false;
+        bool snow = false, flip = false;       // LR-185: in the snows (the snowy pictures); mirrored
+        float scale = 1.0f;                    // LR-185: its own size, so the same picture does not repeat
     };
     std::vector<Decor> decor;
     bool scattered = false;
@@ -377,7 +379,39 @@ struct Window::Impl : Ctx {
         }
         bool on() const { return base && nrm && strength > 0 && base->w == nrm->w && base->h == nrm->h; }
     };
-    PropLit artLit, furnLit;
+    PropLit artLit, furnLit, snowLit;
+    // LR-185: the nature atlas again with snow on everything that faces the sky (caps on crowns, tiers, rocks),
+    // the rest a little frosted; things standing in the snows are drawn from it
+    SDL_Texture* artSnowTex = nullptr;
+    SDL_Texture* treeSnowTex = nullptr;
+    static void snowify(SDL_Surface* s) {
+        if (!s) return;
+        auto at = [&](int x, int y) -> std::uint32_t& { return reinterpret_cast<std::uint32_t*>(static_cast<std::uint8_t*>(s->pixels) + std::size_t(y) * std::size_t(s->pitch))[x]; };
+        const std::uint32_t tones[4] = {0xfff6f9fcu, 0xffdde6efu, 0xffbcc8d6u, 0xff98a6b8u};   // lit top .. the cap's shaded edge
+        std::vector<std::uint8_t> was(std::size_t(s->w) * std::size_t(s->h));
+        for (int y = 0; y < s->h; ++y)
+            for (int x = 0; x < s->w; ++x) was[std::size_t(y) * s->w + x] = (at(x, y) >> 24) > 0;
+        auto op = [&](int x, int y) { return x >= 0 && y >= 0 && x < s->w && y < s->h && was[std::size_t(y) * s->w + x]; };
+        for (int y = 0; y < s->h; ++y)
+            for (int x = 0; x < s->w; ++x) {
+                if (!op(x, y)) continue;
+                std::uint32_t& c = at(x, y);
+                // frost: a little toward a cold grey
+                const auto ch = [&](int sh, double cold) { return std::uint32_t(std::clamp(double((c >> sh) & 0xff) * 0.82 + cold * 0.18, 0.0, 255.0)); };
+                std::uint32_t outc = (c & 0xff000000u) | (ch(16, 196) << 16) | (ch(8, 206) << 8) | ch(0, 220);
+                // snow lies where the sky is above: the depth below the nearest open pixel up the column
+                int d = 0;
+                while (d < 8 && op(x, y - d - 1)) ++d;
+                const std::uint32_t hh = (std::uint32_t(x) * 73856093u) ^ (std::uint32_t(y) * 19349663u);
+                const int depth = 5 + int(hh % 3u) - (op(x - 1, y - 1) && op(x + 1, y - 1) ? 0 : 1);   // thinner on steep sides
+                if (d < depth && !(d == 0 && !op(x - 1, y) && !op(x + 1, y))) {   // not on a lone pixel's tip
+                    int k = d == 0 ? 0 : d == depth - 1 ? 3 : d == depth - 2 ? 2 : int(hh % 2u);
+                    if (!op(x - 1, y) || x % 7 == 0) k = std::min(3, k + 1);   // the left side catches the sun, the rest a shade down
+                    outc = (c & 0xff000000u) | (tones[std::clamp(k - (op(x + 1, y) ? 0 : 0), 0, 3)] & 0x00ffffffu);
+                }
+                c = outc;
+            }
+    }
     int propLitStep = -1000;
     // the picture as a texture the lit pixels can be written to; its normal map beside it ("<image>_n.png")
     SDL_Texture* propTexture(const std::filesystem::path& dir, const Json& j, const char* defImage, SDL_Surface* s, PropLit& pl) {
@@ -403,7 +437,7 @@ struct Window::Impl : Ctx {
         return t;
     }
     void lightProps() {
-        if (!artLit.on() && !furnLit.on()) return;
+        if (!artLit.on() && !furnLit.on() && !snowLit.on()) return;
         const int step = int(std::lround(v3.yaw / (3.14159265358979 / 4)));
         if (step == propLitStep) return;
         propLitStep = step;
@@ -419,6 +453,11 @@ struct Window::Impl : Ctx {
             relight(artLit.base, artLit.nrm, a, u, o, L, artLit.strength, out);
             SDL_UpdateTexture(artTex, nullptr, out.data(), artLit.base->w * 4);
             if (treeTex) SDL_UpdateTexture(treeTex, nullptr, out.data(), artLit.base->w * 4);
+        }
+        if (snowLit.on() && artSnowTex) {
+            relight(snowLit.base, snowLit.nrm, a, u, o, L, snowLit.strength, out);
+            SDL_UpdateTexture(artSnowTex, nullptr, out.data(), snowLit.base->w * 4);
+            if (treeSnowTex) SDL_UpdateTexture(treeSnowTex, nullptr, out.data(), snowLit.base->w * 4);
         }
         if (furnLit.on() && furnTex) {
             relight(furnLit.base, furnLit.nrm, a, u, o, L, furnLit.strength, out);
@@ -512,6 +551,9 @@ struct Window::Impl : Ctx {
         std::map<std::string, std::vector<std::string>> pickBy;   // LR-184: by the set of the place
         double n = 0, clump = 0, slopeMin = -1, slopeMax = 1e9;
         bool shadow = false;
+        double clearBelow = 0;   // LR-185: where the grove's noise is under this, a clearing (nothing of the rule)
+        double space = 0;        // LR-185: no other thing within so many metres (a tree's crown); 0: its own cell
+        double edge = 0;         // LR-185: the ground within so many metres stays level (no crown over a drop)
     };
     // LR-185: things placed in clusters by where they lie: on the flat, at a slope's foot, on a slope, on a cliff
     struct ClusterRule {
@@ -693,7 +735,7 @@ struct Window::Impl : Ctx {
                 part(c, tk * U(0.92, 1.08), topX * f + U(-1.5, 1.5), y, 0.82 + 0.18 * f, true, U(0, 1) < 0.5);
             }
             const SDL_FRect tip = k.clumps[std::size_t(nt)];
-            part(tip, tk, topX, top + tip.h * tk * 0.35, 1.0, true, false);
+            part(tip, tk, topX, std::max(top, th) + tip.h * tk * 0.3, 1.0, true, false);   // over the trunk's top
             break;
         }
         case 3: {   // a column: the main flame on a short trunk, lesser ones along its sides
@@ -746,7 +788,8 @@ struct Window::Impl : Ctx {
         }
     }
     // a tree of a kit with its foot at (sx, sy): the crown's clumps sway a little, each on its own beat
-    void drawTree(const std::string& name, const TreeKit& k, std::uint32_t seed, float sx, float sy, float sc, double wx, double wy) {
+    void drawTree(const std::string& name, const TreeKit& k, std::uint32_t seed, float sx, float sy, float sc, double wx, double wy, bool snow = false) {
+        SDL_Texture* tt = snow && treeSnowTex ? treeSnowTex : treeTex;
         const float u = sc * float(T / artPpm);
         const double t = nowMs() / 1000.0;
         const double gust = std::max(0.0, noise2((wx - t * 3.0) / 7.0, (wy - t * 1.0) / 7.0, 1841u) - 0.35);
@@ -757,14 +800,22 @@ struct Window::Impl : Ctx {
             if (p.crown) ox = float((std::sin(t * 2.2 + double(seed % 97) + i * 1.7) * 0.35 + gust * 2.2) * k.sway * artPpm) * (p.y / 60.0f);
             const SDL_FRect dst{std::round(sx + (p.x + ox - p.w / 2) * u), std::round(sy + sc - (p.y + p.h / 2) * u), std::round(p.w * u), std::round(p.h * u)};
             const Uint8 c = Uint8(std::clamp(p.shade, 0.0f, 1.0f) * 255.0f);
-            SDL_SetTextureColorMod(treeTex, c, c, c);
-            SDL_RenderTextureRotated(ren, treeTex, &p.src, &dst, 0.0, nullptr, p.flip ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
+            SDL_SetTextureColorMod(tt, c, c, c);
+            SDL_RenderTextureRotated(ren, tt, &p.src, &dst, 0.0, nullptr, p.flip ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
         }
     }
     static std::uint32_t seedAt(double x, double y) { return hash2(int(std::floor(x * 8)), int(std::floor(y * 8)), 1855u); }
     bool hasSprite(const std::string& n) const { return kitOf(n) || artSprites.count(n) || sprites.has(n); }
     // art pixels of the 16 px/m grid in one pixel of the sprite
-    float spK(const Sprite& sp) const { return sp.tex && sp.tex == artTex ? float(T / artPpm) : 1.0f; }
+    float spK(const Sprite& sp) const { return sp.tex && (sp.tex == artTex || sp.tex == artSnowTex) ? float(T / artPpm) : 1.0f; }
+    // LR-185: the painted land at a point is snow
+    bool snowyAt(double x, double y) const {
+        const int gx = int(std::floor(x)), gy = int(std::floor(y)), cx = int(std::floor(double(gx) / CH)), cy = int(std::floor(double(gy) / CH));
+        const auto it = paintCells.find((long long)cx * 65536 + cy);
+        if (it == paintCells.end()) return false;
+        const std::size_t i = std::size_t((gy - cy * CH) * CH + (gx - cx * CH));
+        return i < it->second.size() && it->second[i] == 2;
+    }
     std::unordered_map<long long, HeightPatch> heights;   // LR-178: by chunk (cx * 65536 + cy)
     bool yawSet = false;
     double hLo = 0, hHi = 0;        // the heights round the camera (for the view ray)
@@ -1932,11 +1983,26 @@ struct Window::Impl : Ctx {
         if (artTex) SDL_DestroyTexture(artTex), artTex = nullptr;
         if (grassTex) SDL_DestroyTexture(grassTex), grassTex = nullptr;
         if (treeTex) SDL_DestroyTexture(treeTex), treeTex = nullptr;
+        if (artSnowTex) SDL_DestroyTexture(artSnowTex), artSnowTex = nullptr;
+        if (treeSnowTex) SDL_DestroyTexture(treeSnowTex), treeSnowTex = nullptr;
         treeKits.clear(), treeCache.clear();
         NART = parseOr(readText(dir / "nature_art.json"), Json::object());
         if (!NART.is_object() || !NART.contains("sprites")) return;
         if (SDL_Surface* s = IMG_Load((dir / NART.value("image", std::string("nature_art.png"))).string().c_str())) {
             artTex = propTexture(dir, NART, "nature_art.png", s, artLit);
+            snowLit.drop();
+            if (SDL_Surface* sb = SDL_ConvertSurface(s, SDL_PIXELFORMAT_ARGB8888)) {   // LR-185: the snowy copy
+                snowify(sb);
+                for (SDL_Texture** t : {&artSnowTex, &treeSnowTex}) {
+                    *t = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, sb->w, sb->h);
+                    if (*t) {
+                        SDL_UpdateTexture(*t, nullptr, sb->pixels, sb->pitch);
+                        SDL_SetTextureScaleMode(*t, SDL_SCALEMODE_NEAREST), SDL_SetTextureBlendMode(*t, SDL_BLENDMODE_BLEND);
+                    }
+                }
+                if (artLit.on()) snowLit.base = sb, snowLit.nrm = SDL_ConvertSurface(artLit.nrm, SDL_PIXELFORMAT_ARGB8888), snowLit.strength = artLit.strength;
+                else SDL_DestroySurface(sb);
+            }
             grassTex = SDL_CreateTextureFromSurface(ren, s);
             treeTex = artTex ? SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, s->w, s->h) : nullptr;
             if (treeTex) {
@@ -2049,6 +2115,9 @@ struct Window::Impl : Ctx {
                 q.slopeMin = r.value("slope_min", -1.0);
                 q.slopeMax = r.value("slope_max", 1e9);
                 q.shadow = r.value("shadow", false);
+                q.clearBelow = r.value("clear_below", 0.0);
+                q.space = r.value("space_m", q.shadow ? 1.0 : 0.0);
+                q.edge = r.value("edge_m", q.shadow ? 1.8 : 0.0);
                 if (!q.pick.empty() && q.n > 0) scatterRules[g].push_back(std::move(q));
             }
         }
@@ -2979,7 +3048,8 @@ struct Window::Impl : Ctx {
                     if (slope < r.slopeMin || slope > r.slopeMax) continue;
                     // clumps: the density swings between 0 and twice its mean with a noise of the rule's own
                     const double nz = noise2(X / clumpM, Y / clumpM, seed * 31u + std::uint32_t(ri) * 977u);
-                    const double k = 1.0 + r.clump * (std::clamp((nz - 0.5) * 3.2, -1.0, 1.0));
+                    double k = 1.0 + r.clump * (std::clamp((nz - 0.5) * 3.2, -1.0, 1.0));
+                    if (nz < r.clearBelow) k = 0;   // LR-185: a clearing between the groves
                     const double share = r.n / 1000.0 * k;
                     if (u < share) {
                         const std::uint32_t hh = hash2(X, Y, seed + 7u + std::uint32_t(ri));
@@ -2989,10 +3059,28 @@ struct Window::Impl : Ctx {
                         const auto ps = r.pickBy.find(placeSet);
                         const std::vector<std::string>& pick = ps != r.pickBy.end() ? ps->second : r.pick;
                         if (pick.empty()) break;
+                        if (r.edge > 0) {   // LR-185: no crown over a drop or against a rise: the ground round it stays level
+                            const double h0 = groundH(d.x, d.y);
+                            bool level = true;
+                            for (int q = 0; q < 8 && level; ++q) {
+                                const double ax = std::cos(q * 0.7854), ay = std::sin(q * 0.7854);
+                                level = std::abs(groundH(d.x + ax * r.edge, d.y + ay * r.edge) - h0) < 0.75 && std::abs(groundH(d.x + ax * r.edge * 0.5, d.y + ay * r.edge * 0.5) - h0) < 0.4;
+                            }
+                            if (!level) break;
+                        }
                         d.sprite = &pick[std::size_t((hh >> 16) % pick.size())];
                         d.shadow = r.shadow;
+                        d.snow = snowyAt(d.x, d.y) || pm == 2;
+                        d.flip = (hh >> 24) & 1;
+                        d.scale = float(0.82 + 0.33 * double((hh >> 25) & 0x7f) / 127.0);
                         c.decor.push_back(d);
                         busy[i] = 2;
+                        if (r.space > 0) {   // the crown keeps its room
+                            const int rr = int(std::ceil(r.space));
+                            for (int dy = -rr; dy <= rr; ++dy)
+                                for (int dx = -rr; dx <= rr; ++dx)
+                                    if (x + dx >= 0 && y + dy >= 0 && x + dx < w && y + dy < h && dx * dx + dy * dy <= r.space * r.space + 0.5) busy[std::size_t((y + dy) * w + x + dx)] = 2;
+                        }
                         break;
                     }
                     u -= share;
@@ -3050,6 +3138,9 @@ struct Window::Impl : Ctx {
                         d.x = float(px), d.y = float(py);
                         d.sprite = &from[std::size_t((hm >> 8) % from.size())];
                         d.shadow = r.shadow;
+                        d.snow = snowyAt(px, py) || landAt(i) == "snow";
+                        d.flip = (hm >> 28) & 1;
+                        d.scale = float(0.85 + 0.3 * double((hm >> 20) & 0xff) / 255.0);
                         c.decor.push_back(d);
                         busy[i] = 2;
                     }
@@ -4092,11 +4183,14 @@ struct Window::Impl : Ctx {
                 float fx, fy;
                 toScreen(it.wx, it.wy, fx, fy);
                 if (const TreeKit* k = kitOf(*it.decor->sprite)) {
-                    drawTree(*it.decor->sprite, *k, seedAt(it.wx, it.wy), fx, fy, float(sc), it.wx, it.wy);
+                    drawTree(*it.decor->sprite, *k, seedAt(it.wx, it.wy), fx, fy, float(sc), it.wx, it.wy, it.decor->snow);
                 } else {
-                    const Sprite sp = sprite(*it.decor->sprite);
-                    const SDL_FRect d = uprightRect(sp, fx, fy, float(sc));
-                    blit(sp, d.x, d.y, d.w, d.h);
+                    Sprite sp = sprite(*it.decor->sprite);
+                    if (it.decor->snow && sp.tex == artTex && artSnowTex) sp.tex = artSnowTex;
+                    const SDL_FRect d = uprightRect(sp, fx, fy, float(sc) * it.decor->scale);
+                    const SDL_FRect dd{d.x, d.y + float(sc) - float(sc) * it.decor->scale, d.w, d.h};   // the foot stays where it was
+                    if (sp.tex == artTex || sp.tex == artSnowTex) SDL_RenderTextureRotated(ren, sp.tex, &sp.src, &dd, 0.0, nullptr, it.decor->flip ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
+                    else blit(sp, dd.x, dd.y, dd.w, dd.h);
                 }
             } else if (it.kind == 2) guard("wall", [&] { drawWallBox(wallBoxes[it.idx]); });
             else if (it.kind == 3) guard("roof", [&] { drawRoofSolid(roofSolids[it.idx]); });
@@ -4120,8 +4214,10 @@ struct Window::Impl : Ctx {
         if (const char* g = SDL_getenv("LR_2D_TREE_GALLERY")) guard("treeGallery", [&] { drawTreeGallery(g, sc); });
     }
     // LR-185: a shot's gallery of the trees from parts: every kit (or those named, comma separated) in a row, seeds along it
-    void drawTreeGallery(const std::string& which, double sc) {
-        fill(0, 0, float(W), float(H), hexc("#5d7a3a"));
+    void drawTreeGallery(const std::string& which0, double sc) {
+        const bool snow = which0.rfind("snow:", 0) == 0;   // the snowy pictures
+        const std::string which = snow ? which0.substr(5) : which0;
+        fill(0, 0, float(W), float(H), snow ? hexc("#c8d2dc") : hexc("#5d7a3a"));
         if (which.rfind("art:", 0) == 0) {   // the drawn things whose names start so, in rows at the game's scale
             std::vector<std::string> ns;
             for (const auto& [n, r] : artSprites)
@@ -4133,7 +4229,7 @@ struct Window::Impl : Ctx {
                 const SDL_FRect& r = artSprites.at(n);
                 if (x + r.w * k > float(W) - 120) x = 40, y += rowH + 12, rowH = 0;
                 const SDL_FRect d{x, y, r.w * k, r.h * k};
-                SDL_RenderTexture(ren, artTex, &r, &d);
+                SDL_RenderTexture(ren, snow && artSnowTex ? artSnowTex : artTex, &r, &d);
                 x += r.w * k + 14, rowH = std::max(rowH, r.h * k);
             }
             return;
@@ -4151,7 +4247,7 @@ struct Window::Impl : Ctx {
             const TreeKit& kit = treeKits.at(names[r]);
             const float y = rowH * float(r + 1) + rowH * 0.15f;
             text(6, y - 14, names[r], hexc("#f4ecd8"), 12);
-            for (int c = 0; c < per; ++c) drawTree("kit:" + names[r], kit, std::uint32_t(1000 + r * 97 + c * 13), colW * float(c + 1), y - k, k, 0, 0);
+            for (int c = 0; c < per; ++c) drawTree("kit:" + names[r], kit, std::uint32_t(1000 + r * 97 + c * 13), colW * float(c + 1), y - k, k, 0, 0, snow);
         }
     }
     // --- LR-178: the ground in 3D ------------------------------------------------------------
@@ -5252,11 +5348,13 @@ struct Window::Impl : Ctx {
         }
         if (use3d())   // LR-179: a tree, a bush stand upright
             if (const std::string* tn = tallSprite(type, th[0].get<long long>(), th[2].get<double>(), th[3].get<double>())) {
+                const bool snow = snowyAt(th[2].get<double>(), th[3].get<double>());
                 if (const TreeKit* k = kitOf(*tn)) {
-                    drawTree(*tn, *k, std::uint32_t(th[0].get<long long>()) * 2246822519u + 7u, sx, sy, float(sc), th[2].get<double>(), th[3].get<double>());
+                    drawTree(*tn, *k, std::uint32_t(th[0].get<long long>()) * 2246822519u + 7u, sx, sy, float(sc), th[2].get<double>(), th[3].get<double>(), snow);
                     return;
                 }
-                const Sprite up = sprite(*tn);
+                Sprite up = sprite(*tn);
+                if (snow && up.tex == artTex && artSnowTex) up.tex = artSnowTex;
                 const SDL_FRect d = uprightRect(up, sx, sy, float(sc));
                 blit(up, d.x, d.y, d.w, d.h);
                 return;

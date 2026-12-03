@@ -120,6 +120,25 @@ TALL_SETS = {
 }
 
 
+# LR-185 (03.12, «всего подряд насрали»): groves with clearings between them, fewer and more mixed trees, a thinner
+# undergrowth; the big umbrella pine is a rare one. clear_below: the grove's noise under it is a clearing;
+# space_m: the crown's room; edge_m: the ground round a tree stays level (no crown hanging over a drop).
+for _r in SCATTER["forest"]:
+    if _r.get("shadow") and "oak" in _r["pick"][0]:
+        _r.update(n=30, clump=1.0, clear_below=0.36, space_m=1.6)
+        _r["sets"]["hellenic"] = N(M, "cypress", "olive_old", "olive_young", "laurel", "cypress", "olive_old") + N(F, "oak") + N(M, "stone_pine")
+        _r["sets"]["norse"] = N(F, "spruce", "pine", "spruce", "birch", "spruce") + N(NO, "pine_gnarled")
+    elif _r.get("shadow"):
+        _r.update(n=9, clear_below=0.3)
+    elif "fern" in _r["pick"][0]:
+        _r.update(n=45)
+    elif "raspberry" in _r["pick"][0]:
+        _r.update(n=9)
+for _r in SCATTER["grass"]:
+    if _r.get("shadow"):
+        _r.update(n=3, clump=1.0, clear_below=0.42, space_m=2.0)
+        _r["sets"]["hellenic"] = N(M, "olive_old", "olive_young", "cypress", "laurel", "fig", "olive_old", "stone_pine")
+
 # LR-185: where things may stand. The window scatters by the PAINTED land (rock and snow of the relief,
 # not only the sim's ground), so trees keep to gentle ground and cliffs carry little.
 for _g in ("grass", "meadow"):   # the thick grass took the place of the old tufts and flowers
