@@ -35,7 +35,66 @@ P = {
    + GRID + " In the side rows the horse is seen fully from the side, in the north row from behind, in the south row "
    "from the front, as LPC animals are drawn. " + COMMON + " Save it as PNG at ./raw/horse_walk.png."),
 }
-REFS = {"peplos_edit": "ref/ref_hellene_f.png", "peplos_design": "ref/ref_hellene_f.png", "horse_walk": "ref/ref_centaur_m.png"}
+
+# ---- pass 2 (approved 03.12): clothing / tools as an EDIT of our bald base sheets, cut out as a layer ----
+CLEAN = ("Clothing style: large simple readable shapes, plain cloth fields with 3 tones, folds as a few clean dark lines; "
+         "ornament ONLY as one thin border at hems or edges, never all-over patterns or noise. ")
+WORK_GRID = ("The sheet is strictly a grid of 4 rows x 2 columns of equal cells. Rows top to bottom: facing north (away), "
+             "west (left), south (towards the viewer), east (right). Columns: two frames of a working swing (arm raised, arm down).")
+def edit(base, out, what, grid, extra=""):
+    return ("Use your built-in image generation tool to EDIT the attached reference sprite sheet " + base + " (keep its exact "
+            "size and grid). It is our LPC 64x64 body sheet scaled x4: keep the same bald body, head, skin, poses and the exact "
+            "same position of every pixel of the figure in every cell; ADD ONLY " + what + ". Do not add hair, hats or a "
+            "background. " + extra + grid + " " + CLEAN + COMMON + " Save it as PNG at ./raw/" + out + ".png.")
+OUTFITS = {
+ "peplos_f": ("base_f", "an ancient Greek Doric peplos of saffron-yellow wool reaching the ankles, with a folded overfold "
+              "(apoptygma) to the waist, belted with a cord, pinned on both shoulders with small bronze fibulae, one thin "
+              "dark red border at the hem and overfold edge, simple leather sandals"),
+ "shenti_m": ("base_m", "an ancient Egyptian outfit: a white pleated linen shenti kilt to the knee wrapped at the waist with a "
+              "tied linen belt, a broad usekh collar of blue lapis, red carnelian and gold bead rows on the bare chest, "
+              "simple papyrus sandals"),
+ "kaftan_m": ("base_m", "a Scythian steppe outfit: a knee-length wrap-over leather-and-wool kaftan in deep red, edged with "
+              "fur trim and a row of small sewn gold plaques along the front edge, a leather belt, loose dark trousers "
+              "tucked into soft felt boots"),
+ "apron_f":  ("base_f", "an Iron Age Norse women's outfit: a long plain linen underdress to the ankles with long sleeves, "
+              "over it a blue-green wool apron dress (hangerok) held by shoulder straps and two oval bronze tortoise "
+              "brooches with a short string of glass beads between them, simple leather turnshoes"),
+}
+TOOLS = {
+ "axe_m": ("base_m", "a Bronze Age socketed axe with a short wooden haft held in the right hand (in the walk cycle it hangs "
+           "down in the hand at the side, in the work frames it is raised and swung); nothing else"),
+}
+for k, (b, what) in {**OUTFITS, **TOOLS}.items():
+    P[k + "_walk"] = edit(f"{b}_walk.png", k + "_walk", what, GRID)
+    P[k + "_work"] = edit(f"{b}_work.png", k + "_work", what, WORK_GRID,
+                          f"The second attached image raw/{k}_walk.png shows the same item already drawn on the walk sheet: "
+                          "match its colours, shapes and details exactly. ")
+ANIMAL_GRID = ("The sheet is strictly a grid of 4 rows x 6 columns of equal cells. Rows top to bottom: facing away from the "
+               "viewer (north, seen from behind), facing left (west, full side view), facing the viewer (south, seen from "
+               "the front), facing right (east, full side view). Columns left to right: standing, 4 frames of a walk cycle, "
+               "grazing with the head down to the ground. Same size in every cell, hooves on one baseline, centred.")
+def animal(out, what, frame):
+    return ("Use your built-in image generation tool to create ONE image: a pixel-art animal sprite sheet of " + what + ". "
+            f"Each cell is a {frame}x{frame} sprite frame scaled x4 ({frame*4}x{frame*4} px per cell). Match the attached "
+            "horse_walk.png exactly in style, outline, shading and pixel size, and the attached ref_hellene_m.png (an adult "
+            "human, 64x64 frames x4) for the scale against a person. " + ANIMAL_GRID + " " + COMMON +
+            " Save it as PNG at ./raw/" + out + ".png.")
+P["sheep"] = animal("sheep", "an ancient domestic sheep (small, hairy-woolled, light cream fleece, dark brown face and legs, "
+                    "small curled horns), shoulder height about 0.65 m, about knee-to-hip high to the human", 64)
+P["cattle"] = animal("cattle", "Bronze Age domestic cattle (a sturdy reddish-brown cow with long lyre-shaped horns, lighter "
+                     "muzzle, dark tail tuft), shoulder height about 1.3 m, chest high to the human", 96)
+P["centaur_horse"] = ("Use your built-in image generation tool to EDIT the attached reference sprite sheet ref_centaur_m.png "
+    "(keep its exact size and grid; each cell is a 96x96 frame scaled x4). Keep the human upper body, head, hair, arms and "
+    "its exact pixel positions unchanged; REDRAW ONLY the horse body below the waist as the dun Bronze Age horse from the "
+    "attached horse_walk.png (same coat, dark dorsal stripe, dark legs, dark tail, same style and shading), with the same leg "
+    "poses per cell as in the reference, the human waist blending into the horse withers. " + GRID + " " + COMMON +
+    " Save it as PNG at ./raw/centaur_horse.png.")
+REFS = {"peplos_edit": "ref/ref_hellene_f.png", "peplos_design": "ref/ref_hellene_f.png", "horse_walk": "ref/ref_centaur_m.png",
+        "sheep": "ref/ref_hellene_m.png raw/horse_walk.png", "cattle": "ref/ref_hellene_m.png raw/horse_walk.png",
+        "centaur_horse": "ref/ref_centaur_m.png raw/horse_walk.png"}
+for k, (b, _) in {**OUTFITS, **TOOLS}.items():
+    REFS[k + "_walk"] = f"ref/{b}_walk.png"
+    REFS[k + "_work"] = f"ref/{b}_work.png raw/{k}_walk.png"
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--ref"]: print(REFS[sys.argv[2]])

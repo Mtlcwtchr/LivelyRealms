@@ -7,6 +7,12 @@ import lpc_sheet as L
 from PIL import Image
 
 POSES = [{'step': -1}, {'step': 0}, {'step': 1}, {'step': 2}, {'step': 3}]
+WORK = [{'step': -1, 'work': 1, 'swing': 0}, {'step': -1, 'work': 1, 'swing': 1}]
+# LR-183 pass 2: bald, in the underwear of lpc2d.json "bare": the clothing is cut out as the difference
+BASE = {
+    'base_m': dict(people='human', culture='', slot='daily', outfit='', fem=False, child=False, v=0, hair='bald', beard='none'),
+    'base_f': dict(people='human', culture='', slot='daily', outfit='', fem=True, child=False, v=0, hair='bald'),
+}
 PICK = {
     'ref_hellene_f': dict(people='hellene', slot='daily', fem=True),
     'ref_hellene_m': dict(people='hellene', slot='daily', fem=False),
@@ -18,12 +24,13 @@ def find(S, kw):
     return next(s for s in S if all(s.get(k) == v for k, v in kw.items()) and not s.get('tool'))
 
 
-def sheet(lpc, s, scale=4):
+def sheet(lpc, s, scale=4, poses=None):
+    poses = poses or POSES
     pc = lpc.place(s)
     F = pc['frame']
-    out = Image.new('RGBA', (F * len(POSES), F * 4), (255, 0, 255, 255))
+    out = Image.new('RGBA', (F * len(poses), F * 4), (255, 0, 255, 255))
     for r, side in enumerate('NWSE'):
-        for c, pose in enumerate(POSES):
+        for c, pose in enumerate(poses):
             px = lpc.frame(s, side, pose)
             if px is None: continue
             im = Image.new('RGBA', (F, F)); im.putdata(px)
@@ -39,6 +46,11 @@ def main():
         p = os.path.join(out, name + '.png')
         sheet(lpc, find(S, kw)).convert('RGB').save(p)
         print(p)
+    for name, s in BASE.items():
+        for kind, poses in (('walk', POSES), ('work', WORK)):
+            p = os.path.join(out, f'{name}_{kind}.png')
+            sheet(lpc, s, poses=poses).convert('RGB').save(p)
+            print(p)
 
 
 if __name__ == '__main__':

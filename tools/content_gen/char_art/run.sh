@@ -3,5 +3,5 @@
 mkdir -p raw logs
 p="$(python prompts.py "$1")"
 ref="$(python prompts.py --ref "$1")"
-codex exec --skip-git-repo-check -s workspace-write "$p" -i "$ref" > "logs/$1.log" 2>&1
+codex exec --skip-git-repo-check -s workspace-write "$p" -i $ref > "logs/$1.log" 2>&1
 echo "$1 exit $?" >> logs/done.txt
