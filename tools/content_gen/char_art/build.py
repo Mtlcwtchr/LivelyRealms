@@ -304,7 +304,8 @@ def build_centaur(lpc, root):
             bx = np.nonzero(band.any(0))[0]
             chest = int(bx.max() if front > 0 else bx.min())
             # the man's torso stands over the front legs (the user, 03.12): the front leg pair's middle under his hips
-            low = st[back + 14:, :]
+            fy = int(np.nonzero(st.any(1))[0].max())
+            low = st[fy - 10:fy + 1, :]   # the legs only, under the belly
             lx = np.nonzero(low.any(0))[0]
             runs = np.split(lx, np.nonzero(np.diff(lx) > 1)[0] + 1)
             leg = runs[-1] if front > 0 else runs[0]
