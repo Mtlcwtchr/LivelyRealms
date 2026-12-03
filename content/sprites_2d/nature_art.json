@@ -1,5 +1,5 @@
 {
- "_doc": "LR-184: природа пиксель-артом по поясам сеттинга (исходники нарисованы через codex, tools/content_gen/vibe_art/raw3; сборка pack_nature.py, правьте там). sprites: картинки в nature_art.png, px_per_m пикселей на метр, вещь стоит на середине нижней строки. scatter_ground заменяет россыпь nature2d.json по землям: у правила pick — что растёт везде, sets — что растёт в поясе (набор ближайшего поселения, как у построек: build_mats.json style_sets); остальные поля как в nature2d.json. tall / tall_sets: какими картинками стоят объекты сима по типу (и по набору). Имена up_* — прежние спрайты nature2d.json. grass: густая трава: per_m2 пучков на квадратный метр (умножается на k земли), sprites — пучки gr_* в тонах белого, красятся цветами земли (grounds: земля сима -> k и colours; sets: то же по набору пояса); ниже min_px_per_m пикселей на метр трава не рисуется; wind: качание (sway_m, sway_hz) и порывы, бегущие по полю (gust_m, gust_speed_m, gust_scale_m, dir); bend: под ногами в радиусе radius_m трава отклоняется на push_m и приседает на долю squash; mouse: то же под курсором (трава расступается, видно, что под ней), ease_s — за сколько секунд догоняет курсор. flowers: цветущие пучки gf_* в своих цветах, доля у земли — flowers; tone_patch_m — размер пятен тона; ниже thin_below_px_per_m рисуется каждый второй пучок. LR-185: россыпь идёт по покрашенной земле рельефа (скала rock, снег snow — как в terrain_paint.json), у правил slope_max.",
+ "_doc": "LR-184: природа пиксель-артом по поясам сеттинга (исходники нарисованы через codex, tools/content_gen/vibe_art/raw3; сборка pack_nature.py, правьте там). sprites: картинки в nature_art.png, px_per_m пикселей на метр, вещь стоит на середине нижней строки. scatter_ground заменяет россыпь nature2d.json по землям: у правила pick — что растёт везде, sets — что растёт в поясе (набор ближайшего поселения, как у построек: build_mats.json style_sets); остальные поля как в nature2d.json. tall / tall_sets: какими картинками стоят объекты сима по типу (и по набору). Имена up_* — прежние спрайты nature2d.json. grass: густая трава: per_m2 пучков на квадратный метр (умножается на k земли), sprites — пучки gr_* в тонах белого, красятся цветами земли (grounds: земля сима -> k и colours; sets: то же по набору пояса); ниже min_px_per_m пикселей на метр трава не рисуется; wind: качание (sway_m, sway_hz) и порывы, бегущие по полю (gust_m, gust_speed_m, gust_scale_m, dir); bend: под ногами в радиусе radius_m трава отклоняется на push_m и приседает на долю squash; mouse: то же под курсором (трава расступается, видно, что под ней), ease_s — за сколько секунд догоняет курсор. flowers: цветущие пучки gf_* в своих цветах, доля у земли — flowers; tone_patch_m — размер пятен тона; ниже thin_below_px_per_m рисуется каждый второй пучок. clusters: кучки по месту: grounds — покрашенные земли, where — flat (ровное место), foot (подножие склона или обрыва), slope (склон), cliff (отвес), any; every_m — шаг решётки центров, chance — доля клеток решётки с кучкой, count — от и до штук в радиусе radius_m, core — что в середине, rim — что по краю, face_south — только склоны, падающие к зрителю; sets — свои core и rim у набора пояса. LR-185: россыпь идёт по покрашенной земле рельефа (скала rock, снег snow — как в terrain_paint.json), у правил slope_max.",
  "image": "nature_art.png",
  "px_per_m": 32,
  "scatter_ground": {
@@ -49,38 +49,6 @@
    },
    {
     "pick": [
-     "na_forest_boulder",
-     "na_forest_stump"
-    ],
-    "n": 4,
-    "clump": 0.3,
-    "sets": {
-     "hellenic": [
-      "na_mediterranean_boulder"
-     ],
-     "nilotic": [
-      "na_nile_boulder",
-      "na_nile_mound"
-     ],
-     "mesopotamian": [
-      "na_nile_boulder",
-      "na_nile_mound"
-     ],
-     "norse": [
-      "na_north_boulder",
-      "na_north_moss_stones",
-      "na_north_runestone"
-     ],
-     "steppe": [
-      "na_steppe_kurgan_stone",
-      "na_steppe_ox_skull",
-      "na_steppe_stone_baba"
-     ]
-    },
-    "slope_max": 0.6
-   },
-   {
-    "pick": [
      "na_forest_oak",
      "na_forest_birch",
      "na_forest_linden",
@@ -124,16 +92,6 @@
      ]
     },
     "slope_max": 0.38
-   },
-   {
-    "pick": [
-     "na_mountain_boulder",
-     "na_mountain_rock_pile"
-    ],
-    "n": 1.2,
-    "clump": 0.4,
-    "slope_min": 0.12,
-    "slope_max": 0.6
    }
   ],
   "meadow": [
@@ -164,22 +122,6 @@
       "na_steppe_feather_small",
       "na_steppe_wormwood",
       "na_steppe_thistle"
-     ]
-    },
-    "slope_max": 0.6
-   },
-   {
-    "pick": [
-     "na_forest_boulder"
-    ],
-    "n": 2,
-    "clump": 0.3,
-    "sets": {
-     "hellenic": [
-      "na_mediterranean_boulder"
-     ],
-     "steppe": [
-      "na_steppe_kurgan_stone"
      ]
     },
     "slope_max": 0.6
@@ -483,53 +425,12 @@
    },
    {
     "pick": [
-     "na_mountain_boulder",
-     "na_mountain_rock_pile",
-     "na_mountain_scree"
-    ],
-    "n": 8,
-    "clump": 0.7,
-    "slope_max": 0.9,
-    "shadow": true
-   },
-   {
-    "pick": [
-     "na_mountain_crag_small",
-     "na_mountain_crag_big",
-     "na_mountain_spire"
-    ],
-    "n": 2,
-    "clump": 0.9,
-    "slope_max": 0.8,
-    "shadow": true
-   },
-   {
-    "pick": [
-     "na_mountain_pine",
-     "na_mountain_juniper",
-     "na_mountain_snag"
-    ],
-    "n": 3,
-    "clump": 0.9,
-    "slope_max": 0.75,
-    "shadow": true
-   },
-   {
-    "pick": [
      "na_mountain_edelweiss",
      "up_tuft_dry"
     ],
     "n": 14,
     "clump": 0.8,
     "slope_max": 1.0
-   },
-   {
-    "pick": [
-     "na_mountain_crystals"
-    ],
-    "n": 0.3,
-    "clump": 0.9,
-    "slope_max": 0.8
    }
   ],
   "snow": [
@@ -540,32 +441,6 @@
     "n": 8,
     "clump": 0.7,
     "slope_max": 0.6
-   },
-   {
-    "pick": [
-     "na_mountain_crag_snow"
-    ],
-    "n": 1.5,
-    "clump": 0.9,
-    "slope_max": 0.5,
-    "shadow": true
-   },
-   {
-    "pick": [
-     "na_north_ice"
-    ],
-    "n": 0.6,
-    "clump": 0.9,
-    "slope_max": 0.4
-   },
-   {
-    "pick": [
-     "na_north_spruce_snow"
-    ],
-    "n": 2,
-    "clump": 0.95,
-    "slope_max": 0.45,
-    "shadow": true
    }
   ]
  },
@@ -693,6 +568,279 @@
    ]
   }
  },
+ "clusters": [
+  {
+   "name": "talus",
+   "grounds": [
+    "grass",
+    "meadow",
+    "forest",
+    "dirt",
+    "rock",
+    "sand"
+   ],
+   "where": "foot",
+   "every_m": 9,
+   "chance": 0.7,
+   "radius_m": 3.5,
+   "count": [
+    3,
+    7
+   ],
+   "core": [
+    "na_mountain_rock_pile",
+    "na_mountain_boulder"
+   ],
+   "rim": [
+    "na_mountain_scree",
+    "na_mountain_boulder",
+    "up_rock1",
+    "up_rock2",
+    "up_pebbles1"
+   ],
+   "shadow": true
+  },
+  {
+   "name": "slope_scree",
+   "grounds": [
+    "rock",
+    "dirt"
+   ],
+   "where": "slope",
+   "every_m": 11,
+   "chance": 0.55,
+   "radius_m": 4.0,
+   "count": [
+    3,
+    6
+   ],
+   "core": [
+    "na_mountain_scree"
+   ],
+   "rim": [
+    "up_rock1",
+    "up_rock2",
+    "up_rock3",
+    "up_pebbles1",
+    "up_pebbles2"
+   ]
+  },
+  {
+   "name": "ledge_crags",
+   "grounds": [
+    "rock"
+   ],
+   "where": "slope",
+   "face_south": true,
+   "every_m": 16,
+   "chance": 0.45,
+   "radius_m": 3.0,
+   "count": [
+    1,
+    3
+   ],
+   "core": [
+    "na_mountain_crag_small",
+    "na_mountain_crag_big"
+   ],
+   "rim": [
+    "na_mountain_scree"
+   ],
+   "shadow": true
+  },
+  {
+   "name": "summit_spires",
+   "grounds": [
+    "rock"
+   ],
+   "where": "flat",
+   "every_m": 22,
+   "chance": 0.4,
+   "radius_m": 3.0,
+   "count": [
+    1,
+    3
+   ],
+   "core": [
+    "na_mountain_spire",
+    "na_mountain_crag_big"
+   ],
+   "rim": [
+    "na_mountain_boulder",
+    "na_mountain_crag_small"
+   ],
+   "shadow": true
+  },
+  {
+   "name": "mountain_pines",
+   "grounds": [
+    "rock",
+    "dirt"
+   ],
+   "where": "flat",
+   "every_m": 18,
+   "chance": 0.4,
+   "radius_m": 4.0,
+   "count": [
+    1,
+    4
+   ],
+   "core": [
+    "na_mountain_pine"
+   ],
+   "rim": [
+    "na_mountain_juniper",
+    "na_mountain_snag",
+    "na_mountain_edelweiss"
+   ],
+   "shadow": true
+  },
+  {
+   "name": "snow_rocks",
+   "grounds": [
+    "snow"
+   ],
+   "where": "flat",
+   "every_m": 20,
+   "chance": 0.4,
+   "radius_m": 3.5,
+   "count": [
+    1,
+    4
+   ],
+   "core": [
+    "na_mountain_crag_snow"
+   ],
+   "rim": [
+    "up_rock_snow",
+    "na_north_snowdrift"
+   ],
+   "shadow": true
+  },
+  {
+   "name": "snow_foot",
+   "grounds": [
+    "snow"
+   ],
+   "where": "foot",
+   "every_m": 12,
+   "chance": 0.5,
+   "radius_m": 3.0,
+   "count": [
+    2,
+    5
+   ],
+   "core": [
+    "na_north_snowdrift",
+    "na_north_boulder"
+   ],
+   "rim": [
+    "up_rock_snow",
+    "na_north_ice"
+   ]
+  },
+  {
+   "name": "field_boulders",
+   "grounds": [
+    "grass",
+    "meadow",
+    "forest"
+   ],
+   "where": "flat",
+   "every_m": 34,
+   "chance": 0.35,
+   "radius_m": 2.5,
+   "count": [
+    1,
+    4
+   ],
+   "core": [
+    "na_forest_boulder"
+   ],
+   "rim": [
+    "up_rock1",
+    "up_pebbles1",
+    "up_pebbles2"
+   ],
+   "sets": {
+    "hellenic": {
+     "core": [
+      "na_mediterranean_boulder"
+     ],
+     "rim": [
+      "up_rock1",
+      "up_pebbles1",
+      "na_mediterranean_thyme"
+     ]
+    },
+    "nilotic": {
+     "core": [
+      "na_nile_boulder",
+      "na_nile_mound"
+     ],
+     "rim": [
+      "up_pebbles1",
+      "up_pebbles2"
+     ]
+    },
+    "mesopotamian": {
+     "core": [
+      "na_nile_boulder",
+      "na_nile_mound"
+     ],
+     "rim": [
+      "up_pebbles1",
+      "up_pebbles2"
+     ]
+    },
+    "norse": {
+     "core": [
+      "na_north_boulder",
+      "na_north_moss_stones"
+     ],
+     "rim": [
+      "na_north_moss_stones",
+      "na_north_lingon",
+      "up_rock1"
+     ]
+    },
+    "steppe": {
+     "core": [
+      "na_steppe_kurgan_stone"
+     ],
+     "rim": [
+      "up_rock1",
+      "up_pebbles1",
+      "na_steppe_feather_small"
+     ]
+    }
+   }
+  },
+  {
+   "name": "hidden_pebbles",
+   "grounds": [
+    "grass",
+    "meadow"
+   ],
+   "where": "flat",
+   "every_m": 10,
+   "chance": 0.5,
+   "radius_m": 1.6,
+   "count": [
+    2,
+    5
+   ],
+   "core": [
+    "up_pebbles1",
+    "up_pebbles2"
+   ],
+   "rim": [
+    "up_pebbles1",
+    "up_pebbles2",
+    "up_rock1"
+   ]
+  }
+ ],
  "grass": {
   "per_m2": 10,
   "px_per_m": 16,

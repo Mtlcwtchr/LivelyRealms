@@ -335,6 +335,19 @@ struct Window::Impl : Ctx {
         double n = 0, clump = 0, slopeMin = -1, slopeMax = 1e9;
         bool shadow = false;
     };
+    // LR-185: things placed in clusters by where they lie: on the flat, at a slope's foot, on a slope, on a cliff
+    struct ClusterRule {
+        std::vector<std::string> grounds;   // the painted land's names
+        int where = 0;                      // 0 flat, 1 foot, 2 slope, 3 cliff, -1 anywhere
+        bool faceSouth = false;             // only slopes that fall toward the viewer (the pictures are drawn so)
+        double every = 20, chance = 0.5, radius = 4;
+        int cmin = 3, cmax = 6;
+        std::vector<std::string> core, rim;
+        std::map<std::string, std::pair<std::vector<std::string>, std::vector<std::string>>> sets;
+        bool shadow = false;
+        std::uint32_t seed = 0;
+    };
+    std::vector<ClusterRule> clusterRules;
     std::unordered_map<std::string, std::vector<ScatterRule>> scatterRules;   // by ground name
     std::unordered_map<std::string, std::vector<std::string>> tallOf;         // object type -> upright sprites
     std::map<std::string, std::unordered_map<std::string, std::vector<std::string>>> tallOfSet;   // LR-184: set -> type -> sprites
@@ -1432,6 +1445,27 @@ struct Window::Impl : Ctx {
                 if (!q.pick.empty() && q.n > 0) scatterRules[g].push_back(std::move(q));
             }
         }
+        clusterRules.clear();
+        if (art && NART.contains("clusters") && NART["clusters"].is_array()) {
+            std::uint32_t k = 0;
+            for (const auto& r : NART["clusters"]) {
+                ClusterRule q;
+                q.seed = 1850u + 97u * k++;
+                for (const auto& g : r.value("grounds", Json::array()))
+                    if (g.is_string()) q.grounds.push_back(g.get<std::string>());
+                const std::string wh = r.value("where", std::string("flat"));
+                q.where = wh == "foot" ? 1 : wh == "slope" ? 2 : wh == "cliff" ? 3 : wh == "any" ? -1 : 0;
+                q.faceSouth = r.value("face_south", false);
+                q.every = std::max(2.0, r.value("every_m", 20.0)), q.chance = r.value("chance", 0.5), q.radius = std::max(0.5, r.value("radius_m", 4.0));
+                if (const Json c = r.value("count", Json::array()); c.is_array() && c.size() >= 2) q.cmin = c[0].get<int>(), q.cmax = std::max(q.cmin, c[1].get<int>());
+                q.core = names(r.value("core", Json::array())), q.rim = names(r.value("rim", Json::array()));
+                if (r.contains("sets") && r["sets"].is_object())
+                    for (const auto& [set, e] : r["sets"].items())
+                        if (e.is_object()) q.sets[set] = {names(e.value("core", Json::array())), names(e.value("rim", Json::array()))};
+                q.shadow = r.value("shadow", false);
+                if (!q.grounds.empty() && (!q.core.empty() || !q.rim.empty() || !q.sets.empty())) clusterRules.push_back(std::move(q));
+            }
+        }
         Json tall = NATURE.value("tall", Json::object());
         if (art && NART.contains("tall") && NART["tall"].is_object())
             for (const auto& [type, list] : NART["tall"].items()) tall[type] = list;
@@ -2061,11 +2095,69 @@ struct Window::Impl : Ctx {
                         d.sprite = &pick[std::size_t((hh >> 16) % pick.size())];
                         d.shadow = r.shadow;
                         c.decor.push_back(d);
+                        busy[i] = 2;
                         break;
                     }
                     u -= share;
                 }
             }
+        // LR-185: clusters. A lattice of the world gives the centres (so a cluster crosses chunk borders whole),
+        // the members fall round a centre, the large ones in the middle; each lies only where its kind lies.
+        auto landAt = [&](std::size_t i) -> std::string {
+            const int g = ground[i] - 97;
+            if (g < 0 || g >= int(names.size())) return {};
+            const int pm = pcells && g < int(paintOfGround.size()) && paintOfGround[std::size_t(g)] >= 0 ? (*pcells)[i] : 0;
+            return pm == 1 ? "rock" : pm == 2 ? "snow" : pm == 3 ? "dirt" : names[std::size_t(g)].get<std::string>();
+        };
+        auto whereAt = [&](double x, double y, bool& south) {
+            const double hc = groundH(x, y), gx = (groundH(x + 1, y) - groundH(x - 1, y)) / 2, gy = (groundH(x, y + 1) - groundH(x, y - 1)) / 2, sl = std::hypot(gx, gy);
+            south = gy < 0 && std::abs(gy) >= std::abs(gx) * 0.7;
+            if (sl > 0.95) return 3;
+            if (sl > 0.3) return 2;
+            for (int k = 0; k < 8; ++k) {
+                const double ax = std::cos(k * 0.7854), ay = std::sin(k * 0.7854);
+                if (groundH(x + ax * 2.5, y + ay * 2.5) - hc > 1.3 || groundH(x + ax * 4.5, y + ay * 4.5) - hc > 2.6) return 1;
+            }
+            return 0;
+        };
+        for (const ClusterRule& r : clusterRules) {
+            const auto bs = r.sets.find(placeSet);
+            const std::vector<std::string>& core = bs != r.sets.end() && !bs->second.first.empty() ? bs->second.first : r.core;
+            const std::vector<std::string>& rim = bs != r.sets.end() && !bs->second.second.empty() ? bs->second.second : (r.rim.empty() ? core : r.rim);
+            if (core.empty() && rim.empty()) continue;
+            const int ix0 = int(std::floor((x0 - r.radius) / r.every)), ix1 = int(std::floor((x0 + w + r.radius) / r.every));
+            const int iy0 = int(std::floor((y0 - r.radius) / r.every)), iy1 = int(std::floor((y0 + h + r.radius) / r.every));
+            for (int iy = iy0; iy <= iy1; ++iy)
+                for (int ix = ix0; ix <= ix1; ++ix) {
+                    const std::uint32_t hc = hash2(ix, iy, seed * 7u + r.seed);
+                    if (double(hc & 0xffff) / 65536.0 >= r.chance) continue;
+                    const double cx = (ix + 0.15 + 0.7 * double((hc >> 16) & 0xff) / 255.0) * r.every, cy = (iy + 0.15 + 0.7 * double((hc >> 24) & 0xff) / 255.0) * r.every;
+                    const std::uint32_t hn = hash2(ix * 3 + 1, iy * 5 + 2, seed + r.seed);
+                    const int n = r.cmin + int(hn % std::uint32_t(r.cmax - r.cmin + 1));
+                    for (int m = 0; m < n; ++m) {
+                        const std::uint32_t hm = hash2(ix * 31 + m * 3, iy * 17 + m * 7, seed + r.seed + 1u);
+                        const double uu = double(hm & 0xffff) / 65536.0, ang = double((hm >> 16) & 0xffff) / 65536.0 * 6.2832;
+                        const double rr = m == 0 ? 0.0 : r.radius * std::pow(uu, 0.7);
+                        const double px = cx + std::cos(ang) * rr, py = cy + std::sin(ang) * rr;
+                        const int lx = int(std::floor(px)) - x0, ly = int(std::floor(py)) - y0;
+                        if (lx < 0 || ly < 0 || lx >= w || ly >= h) continue;
+                        const std::size_t i = std::size_t(ly * w + lx);
+                        if (busy[i] || (i < crop.size() && crop[i] != '.')) continue;
+                        if (std::find(r.grounds.begin(), r.grounds.end(), landAt(i)) == r.grounds.end()) continue;
+                        bool south = false;
+                        const int wh = whereAt(px, py, south);
+                        if (r.where >= 0 && wh != r.where) continue;
+                        if (r.faceSouth && !south) continue;
+                        const std::vector<std::string>& from = (rr < r.radius * 0.4 && !core.empty()) || rim.empty() ? core : rim;
+                        Chunk::Decor d;
+                        d.x = float(px), d.y = float(py);
+                        d.sprite = &from[std::size_t((hm >> 8) % from.size())];
+                        d.shadow = r.shadow;
+                        c.decor.push_back(d);
+                        busy[i] = 2;
+                    }
+                }
+        }
     }
     // LR-178: view3d.json (keeps the camera's turn)
     void loadView3d(const Json& j) {
