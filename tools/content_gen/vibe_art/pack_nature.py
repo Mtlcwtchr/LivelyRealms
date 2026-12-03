@@ -5,6 +5,7 @@ its width follows the picture. The json also carries the scatter rules and the u
 of the sim's things by the belt's set (the window lays them over nature2d.json).
 python3 tools/content_gen/vibe_art/pack_nature.py      (needs Pillow, numpy, scipy)"""
 import json
+import zlib
 import numpy as np, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from slice import PX, quant, blobs  # noqa: E402
@@ -148,13 +149,22 @@ SCATTER["snow"] = [r for r in SCATTER["snow"] if r["pick"][0].startswith("up_")]
 for _g in ("grass", "meadow", "forest"):   # boulders come in clusters now
     SCATTER[_g] = [r for r in SCATTER[_g] if "boulder" not in r["pick"][0] and "rock_pile" not in r["pick"][0]]
 GREEN = ["grass", "meadow", "forest"]
+
+
+def EMB(*names):   # the rocks grown into a slope (made in embedded())
+    return [f"na_{MT}_{n}_emb{v}" for n in names for v in range(2)]
+
+
 CLUSTERS = [
     {"name": "talus", "grounds": GREEN + ["dirt", "rock", "sand"], "where": "foot", "every_m": 9, "chance": 0.7, "radius_m": 3.5, "count": [3, 7],
      "core": N(MT, "rock_pile", "boulder"), "rim": N(MT, "scree", "boulder") + ["up_rock1", "up_rock2", "up_pebbles1"], "shadow": True},
     {"name": "slope_scree", "grounds": ["rock", "dirt"], "where": "slope", "every_m": 11, "chance": 0.55, "radius_m": 4.0, "count": [3, 6],
-     "core": N(MT, "scree"), "rim": ["up_rock1", "up_rock2", "up_rock3", "up_pebbles1", "up_pebbles2"]},
+     "face_south": True,
+     "core": EMB("boulder", "rock_pile"), "rim": N(MT, "scree") + ["up_rock1", "up_rock2", "up_pebbles1", "up_pebbles2"]},
     {"name": "ledge_crags", "grounds": ["rock"], "where": "slope", "face_south": True, "every_m": 16, "chance": 0.45, "radius_m": 3.0, "count": [1, 3],
-     "core": N(MT, "crag_small", "crag_big"), "rim": N(MT, "scree"), "shadow": True},
+     "core": EMB("crag_small", "crag_big"), "rim": EMB("boulder") + N(MT, "scree")},
+    {"name": "green_slope_rocks", "grounds": GREEN, "where": "slope", "face_south": True, "every_m": 14, "chance": 0.5, "radius_m": 3.0, "count": [1, 4],
+     "core": EMB("boulder", "rock_pile"), "rim": ["up_rock1", "up_pebbles1"]},
     {"name": "summit_spires", "grounds": ["rock"], "where": "flat", "every_m": 22, "chance": 0.4, "radius_m": 3.0, "count": [1, 3],
      "core": N(MT, "spire", "crag_big"), "rim": N(MT, "boulder", "crag_small"), "shadow": True},
     {"name": "mountain_pines", "grounds": ["rock", "dirt"], "where": "flat", "every_m": 18, "chance": 0.4, "radius_m": 4.0, "count": [1, 4],
@@ -209,6 +219,48 @@ def _blades(rnd, W, H, n, lo, hi, spread, tall=1.0):
         lean = (x0 - (W - 1) / 2) * rnd.uniform(0.25, 0.8) + rnd.uniform(-1.5, 1.5)
         out.append((ln, x0, lean, rnd.choice([0.84, 0.92, 1.0])))
     return sorted(out, reverse=True)
+
+
+EMBED = set(N(MT, "boulder", "rock_pile", "crag_small", "crag_big"))
+
+
+def embedded(im, seed):
+    """a rock that grows out of a slope falling toward the viewer: its foot is sunk (the lower part breaks up into
+    the ground with a ragged edge, no flat base) and a streak of scree runs down from it"""
+    import random
+    rnd = random.Random(seed)
+    if rnd.random() < 0.5:
+        im = im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    a = np.array(im.convert("RGBA"))
+    H, W = a.shape[:2]
+    cut = int(H * rnd.uniform(0.58, 0.7))            # below this the rock goes into the ground
+    edge = np.zeros(W)
+    v = 0.0
+    for x in range(W):                               # a ragged line, lower at the sides (the slope wraps the rock)
+        v = v * 0.7 + rnd.uniform(-1.6, 1.6)
+        edge[x] = cut + v + 0.12 * H * (abs(x - W / 2) / (W / 2)) ** 2 * rnd.choice([1, 1, -0.3])
+    out = np.zeros((cut + int(H * 0.45), W, 4), dtype=np.uint8)
+    for x in range(W):
+        e = int(edge[x])
+        col = a[: min(H, max(0, e)), x]
+        out[: len(col), x] = col
+        if 2 < e <= H and col.shape[0] and col[-1, 3]:   # the buried edge lies in shade
+            for d in (1, 2):
+                if e - d >= 0 and out[e - d, x, 3]:
+                    out[e - d, x, :3] = (out[e - d, x, :3] * (0.62 if d == 1 else 0.8)).astype(np.uint8)
+    solid = a[a[..., 3] > 0][:, :3]
+    tones = [tuple(int(c) for c in np.percentile(solid, q, axis=0)) for q in (20, 50, 80)]
+    for _ in range(int(W * 0.5)):                    # scree below, thinning downward
+        x = int(rnd.gauss(W / 2, W / 4.5))
+        t = rnd.random() ** 1.6
+        y = int(cut + 2 + t * H * 0.4)
+        if 0 <= x < W - 1 and y < out.shape[0] - 1 and not out[y, x, 3]:
+            out[y, x] = tones[rnd.choice([1, 2])] + (255,)
+            if rnd.random() < 0.5:
+                out[y, x + 1] = tones[1] + (255,)
+            out[y + 1, x] = tones[0] + (255,)
+    t = Image.fromarray(out, "RGBA")
+    return t.crop(t.getbbox())
 
 
 def tuft(k):
@@ -273,6 +325,10 @@ def main():
             h = max(4, round(hm[name] * PX))
             w = max(4, round(im.width * h / im.height))
             items.append((f"na_{sheet}_{name}", quant(im.resize((w, h), Image.Resampling.BOX), 28)))
+    for name, im in list(items):   # LR-185: the same rocks grown into a slope
+        if name in EMBED:
+            for v in range(2):
+                items.append((f"{name}_emb{v}", embedded(im, zlib.crc32(name.encode()) % 1000 + v)))
     for k in range(GRASS_VARIANTS):
         items.append((f"gr_{k}", tuft(k)))
     for k in range(FLOWER_VARIANTS):
@@ -280,6 +336,9 @@ def main():
     im, rects = atlas(items, 2048)
     im.save(os.path.join(SPR, "nature_art.png"))
     names = set(rects)
+    for r in CLUSTERS:
+        for n in r["core"] + r["rim"]:
+            assert n in names or n.startswith("up_"), n
     for g, rules in SCATTER.items():
         for r in rules:
             for lst in [r["pick"]] + list(r.get("sets", {}).values()):
