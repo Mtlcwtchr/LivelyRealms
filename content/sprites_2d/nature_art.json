@@ -1,5 +1,5 @@
 {
- "_doc": "LR-184: природа пиксель-артом по поясам сеттинга (исходники нарисованы через codex, tools/content_gen/vibe_art/raw3; сборка pack_nature.py, правьте там). sprites: картинки в nature_art.png, px_per_m пикселей на метр, вещь стоит на середине нижней строки. scatter_ground заменяет россыпь nature2d.json по землям: у правила pick — что растёт везде, sets — что растёт в поясе (набор ближайшего поселения, как у построек: build_mats.json style_sets); остальные поля как в nature2d.json. tall / tall_sets: какими картинками стоят объекты сима по типу (и по набору). Имена up_* — прежние спрайты nature2d.json. grass: густая трава: per_m2 пучков на квадратный метр (умножается на k земли), sprites — пучки gr_* в тонах белого, красятся цветами земли (grounds: земля сима -> k и colours; sets: то же по набору пояса); ниже min_px_per_m пикселей на метр трава не рисуется; wind: качание (sway_m, sway_hz) и порывы, бегущие по полю (gust_m, gust_speed_m, gust_scale_m, dir); bend: под ногами в радиусе radius_m трава отклоняется на push_m и приседает на долю squash; mouse: то же под курсором (трава расступается, видно, что под ней), ease_s — за сколько секунд догоняет курсор. flowers: цветущие пучки gf_* в своих цветах, доля у земли — flowers; tone_patch_m — размер пятен тона; ниже thin_below_px_per_m рисуется каждый второй пучок. clusters: кучки по месту: grounds — покрашенные земли, where — flat (ровное место), foot (подножие склона или обрыва), slope (склон), cliff (отвес), any; every_m — шаг решётки центров, chance — доля клеток решётки с кучкой, count — от и до штук в радиусе radius_m, core — что в середине, rim — что по краю, face_south — только склоны, падающие к зрителю; sets — свои core и rim у набора пояса. LR-185: россыпь идёт по покрашенной земле рельефа (скала rock, снег snow — как в terrain_paint.json), у правил slope_max.",
+ "_doc": "LR-184: природа пиксель-артом по поясам сеттинга (исходники нарисованы через codex, tools/content_gen/vibe_art/raw3; сборка pack_nature.py, правьте там). sprites: картинки в nature_art.png, px_per_m пикселей на метр, вещь стоит на середине нижней строки. scatter_ground заменяет россыпь nature2d.json по землям: у правила pick — что растёт везде, sets — что растёт в поясе (набор ближайшего поселения, как у построек: build_mats.json style_sets); остальные поля как в nature2d.json. tall / tall_sets: какими картинками стоят объекты сима по типу (и по набору). Имена up_* — прежние спрайты nature2d.json. grass: густая трава: per_m2 пучков на квадратный метр (умножается на k земли), sprites — пучки gr_* в тонах белого, красятся цветами земли (grounds: земля сима -> k и colours; sets: то же по набору пояса); ниже min_px_per_m пикселей на метр трава не рисуется; wind: качание (sway_m, sway_hz) и порывы, бегущие по полю (gust_m, gust_speed_m, gust_scale_m, dir); bend: под ногами в радиусе radius_m трава отклоняется на push_m и приседает на долю squash; mouse: то же под курсором (трава расступается, видно, что под ней), ease_s — за сколько секунд догоняет курсор. flowers: цветущие пучки gf_* в своих цветах, доля у земли — flowers; tone_patch_m — размер пятен тона; ниже thin_below_px_per_m рисуется каждый второй пучок. kits (LR-185): деревья из частей: trunks — стволы, boughs — сучья (thick — с какой стороны толстый конец), clumps — шапки листвы (первая — главная масса кроны), size — разброс роста, sway_m — качание кроны; в pick, tall дерево набора пишется как kit:<имя>, окно собирает каждое дерево по его зерну. clusters: кучки по месту: grounds — покрашенные земли, where — flat (ровное место), foot (подножие склона или обрыва), slope (склон), cliff (отвес), any; every_m — шаг решётки центров, chance — доля клеток решётки с кучкой, count — от и до штук в радиусе radius_m, core — что в середине, rim — что по краю, face_south — только склоны, падающие к зрителю; sets — свои core и rim у набора пояса. LR-185: россыпь идёт по покрашенной земле рельефа (скала rock, снег snow — как в terrain_paint.json), у правил slope_max.",
  "image": "nature_art.png",
  "px_per_m": 32,
  "scatter_ground": {
@@ -49,7 +49,7 @@
    },
    {
     "pick": [
-     "na_forest_oak",
+     "kit:oak",
      "na_forest_birch",
      "na_forest_linden",
      "na_forest_rowan"
@@ -130,13 +130,13 @@
   "forest": [
    {
     "pick": [
-     "na_forest_oak",
+     "kit:oak",
      "na_forest_birch",
      "na_forest_spruce",
      "na_forest_pine",
      "na_forest_linden",
      "na_forest_rowan",
-     "na_forest_oak"
+     "kit:oak"
     ],
     "n": 55,
     "clump": 0.6,
@@ -148,7 +148,7 @@
       "na_mediterranean_olive_old",
       "na_mediterranean_laurel",
       "na_mediterranean_stone_pine",
-      "na_forest_oak"
+      "kit:oak"
      ],
      "nilotic": [
       "na_nile_sycomore",
@@ -173,7 +173,7 @@
      "steppe": [
       "na_steppe_elm",
       "na_forest_birch",
-      "na_forest_oak"
+      "kit:oak"
      ]
     },
     "slope_max": 0.38
@@ -446,7 +446,7 @@
  },
  "tall": {
   "tree": [
-   "na_forest_oak",
+   "kit:oak",
    "na_forest_birch",
    "na_forest_linden"
   ],
@@ -458,7 +458,7 @@
    "na_forest_rowan"
   ],
   "oak_grove": [
-   "na_forest_oak",
+   "kit:oak",
    "na_forest_linden"
   ],
   "berry_bush": [
@@ -875,6 +875,45 @@
    ]
   }
  ],
+ "kits": {
+  "oak": {
+   "trunks": [
+    "kit_oak_trunk0",
+    "kit_oak_trunk1",
+    "kit_oak_trunk2",
+    "kit_oak_trunk3"
+   ],
+   "boughs": [
+    {
+     "name": "kit_oak_bough0",
+     "thick": "right"
+    },
+    {
+     "name": "kit_oak_bough1",
+     "thick": "left"
+    },
+    {
+     "name": "kit_oak_bough2",
+     "thick": "left"
+    },
+    {
+     "name": "kit_oak_bough3",
+     "thick": "left"
+    }
+   ],
+   "clumps": [
+    "kit_oak_clump0",
+    "kit_oak_clump1",
+    "kit_oak_clump2",
+    "kit_oak_clump3"
+   ],
+   "size": [
+    0.8,
+    1.15
+   ],
+   "sway_m": 0.06
+  }
+ },
  "grass": {
   "per_m2": 10,
   "px_per_m": 16,
@@ -1525,111 +1564,183 @@
    "w": 42,
    "h": 43
   },
-  "gr_0": {
+  "kit_oak_trunk0": {
    "x": 926,
+   "y": 692,
+   "w": 56,
+   "h": 89
+  },
+  "kit_oak_trunk1": {
+   "x": 983,
+   "y": 692,
+   "w": 80,
+   "h": 88
+  },
+  "kit_oak_trunk2": {
+   "x": 1064,
+   "y": 692,
+   "w": 67,
+   "h": 88
+  },
+  "kit_oak_trunk3": {
+   "x": 1132,
+   "y": 692,
+   "w": 94,
+   "h": 88
+  },
+  "kit_oak_bough0": {
+   "x": 1227,
+   "y": 692,
+   "w": 99,
+   "h": 51
+  },
+  "kit_oak_bough1": {
+   "x": 1327,
+   "y": 692,
+   "w": 102,
+   "h": 51
+  },
+  "kit_oak_bough2": {
+   "x": 1430,
+   "y": 692,
+   "w": 44,
+   "h": 65
+  },
+  "kit_oak_bough3": {
+   "x": 1475,
+   "y": 692,
+   "w": 79,
+   "h": 57
+  },
+  "kit_oak_clump0": {
+   "x": 1555,
+   "y": 692,
+   "w": 115,
+   "h": 100
+  },
+  "kit_oak_clump1": {
+   "x": 1671,
+   "y": 692,
+   "w": 88,
+   "h": 72
+  },
+  "kit_oak_clump2": {
+   "x": 1760,
+   "y": 692,
+   "w": 57,
+   "h": 47
+  },
+  "kit_oak_clump3": {
+   "x": 1818,
+   "y": 692,
+   "w": 93,
+   "h": 65
+  },
+  "gr_0": {
+   "x": 1912,
    "y": 692,
    "w": 16,
    "h": 15
   },
   "gr_1": {
-   "x": 943,
+   "x": 1929,
    "y": 692,
    "w": 16,
    "h": 15
   },
   "gr_2": {
-   "x": 960,
+   "x": 1946,
    "y": 692,
    "w": 16,
    "h": 15
   },
   "gr_3": {
-   "x": 977,
+   "x": 1963,
    "y": 692,
    "w": 16,
    "h": 15
   },
   "gr_4": {
-   "x": 994,
+   "x": 1980,
    "y": 692,
    "w": 16,
    "h": 15
   },
   "gr_5": {
-   "x": 1011,
+   "x": 1997,
    "y": 692,
    "w": 16,
    "h": 15
   },
   "gr_6": {
-   "x": 1028,
+   "x": 2014,
    "y": 692,
    "w": 16,
    "h": 15
   },
   "gr_7": {
-   "x": 1045,
+   "x": 2031,
    "y": 692,
    "w": 16,
    "h": 15
   },
   "gr_8": {
-   "x": 1062,
-   "y": 692,
+   "x": 1,
+   "y": 821,
    "w": 16,
    "h": 15
   },
   "gr_9": {
-   "x": 1079,
-   "y": 692,
+   "x": 18,
+   "y": 821,
    "w": 16,
    "h": 15
   },
   "gr_10": {
-   "x": 1096,
-   "y": 692,
+   "x": 35,
+   "y": 821,
    "w": 16,
    "h": 15
   },
   "gr_11": {
-   "x": 1113,
-   "y": 692,
+   "x": 52,
+   "y": 821,
    "w": 16,
    "h": 15
   },
   "gf_0": {
-   "x": 1130,
-   "y": 692,
+   "x": 69,
+   "y": 821,
    "w": 12,
    "h": 13
   },
   "gf_1": {
-   "x": 1143,
-   "y": 692,
+   "x": 82,
+   "y": 821,
    "w": 12,
    "h": 13
   },
   "gf_2": {
-   "x": 1156,
-   "y": 692,
+   "x": 95,
+   "y": 821,
    "w": 12,
    "h": 13
   },
   "gf_3": {
-   "x": 1169,
-   "y": 692,
+   "x": 108,
+   "y": 821,
    "w": 12,
    "h": 13
   },
   "gf_4": {
-   "x": 1182,
-   "y": 692,
+   "x": 121,
+   "y": 821,
    "w": 12,
    "h": 13
   },
   "gf_5": {
-   "x": 1195,
-   "y": 692,
+   "x": 134,
+   "y": 821,
    "w": 12,
    "h": 13
   }

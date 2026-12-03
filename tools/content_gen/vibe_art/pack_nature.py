@@ -8,6 +8,7 @@ import json
 import zlib
 import numpy as np, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from slice2 import grid_things  # noqa: E402
 from slice import PX, quant, blobs  # noqa: E402
 from pack import atlas, SPR  # noqa: E402
 from PIL import Image
@@ -263,6 +264,10 @@ def embedded(im, seed):
     return t.crop(t.getbbox())
 
 
+KITS = ["oak"]
+KIT_SCALE = 0.30   # raw px -> art px (a trunk about 2.2 m)
+
+
 def tuft(k):
     """a thick tuft, 16 x 15 px at 16 px a metre: many 1 px blades fanning from a dense dark foot, lighter
     upward, in tones of white (the window colours it). Every fourth is tall with seed heads, every fourth low and wide."""
@@ -329,21 +334,52 @@ def main():
         if name in EMBED:
             for v in range(2):
                 items.append((f"{name}_emb{v}", embedded(im, zlib.crc32(name.encode()) % 1000 + v)))
+    kits = {}
+    for kind in KITS:   # LR-185: the parts of the trees assembled in the window
+        pth = os.path.join(HERE, "raw4", f"parts_{kind}.png")
+        if not os.path.exists(pth):
+            continue
+        pn = [f"trunk{k}" for k in range(4)] + [f"bough{k}" for k in range(4)] + [f"clump{k}" for k in range(4)]
+        ent = {"trunks": [], "boughs": [], "clumps": [], "size": [0.8, 1.15], "sway_m": 0.06}
+        for name, im in grid_things(pth, pn):
+            part = quant(im.resize((max(2, round(im.width * KIT_SCALE)), max(2, round(im.height * KIT_SCALE))), Image.Resampling.BOX), 28)
+            full = f"kit_{kind}_{name}"
+            items.append((full, part))
+            if name.startswith("bough"):
+                al = np.array(part)[..., 3] > 0
+                ent["boughs"].append({"name": full, "thick": "right" if al[:, al.shape[1] // 2:].sum() > al[:, : al.shape[1] // 2].sum() else "left"})
+            else:
+                ent["trunks" if name.startswith("trunk") else "clumps"].append(full)
+        kits[kind] = ent
     for k in range(GRASS_VARIANTS):
         items.append((f"gr_{k}", tuft(k)))
     for k in range(FLOWER_VARIANTS):
         items.append((f"gf_{k}", flower(k)))
     im, rects = atlas(items, 2048)
     im.save(os.path.join(SPR, "nature_art.png"))
+    swap = {f"na_{F}_oak": "kit:oak"} if "oak" in kits else {}
+
+    def sw(lst):
+        lst[:] = [swap.get(n, n) for n in lst]
+    for rules in SCATTER.values():
+        for r in rules:
+            sw(r["pick"])
+            for l in r.get("sets", {}).values():
+                sw(l)
+    for l in TALL.values():
+        sw(l)
+    for m in TALL_SETS.values():
+        for l in m.values():
+            sw(l)
     names = set(rects)
     for r in CLUSTERS:
         for n in r["core"] + r["rim"]:
-            assert n in names or n.startswith("up_"), n
+            assert n in names or n.startswith(("up_", "kit:")), n
     for g, rules in SCATTER.items():
         for r in rules:
             for lst in [r["pick"]] + list(r.get("sets", {}).values()):
                 for n in lst:
-                    assert n in names or n.startswith("up_"), n
+                    assert n in names or n.startswith(("up_", "kit:")), n
     doc = ("LR-184: природа пиксель-артом по поясам сеттинга (исходники нарисованы через codex, tools/content_gen/vibe_art/raw3; сборка pack_nature.py, правьте там)."
            " sprites: картинки в nature_art.png, px_per_m пикселей на метр, вещь стоит на середине нижней строки."
            " scatter_ground заменяет россыпь nature2d.json по землям: у правила pick — что растёт везде, sets — что растёт в поясе"
@@ -356,12 +392,14 @@ def main():
            " mouse: то же под курсором (трава расступается, видно, что под ней), ease_s — за сколько секунд догоняет курсор."
            " flowers: цветущие пучки gf_* в своих цветах, доля у земли — flowers; tone_patch_m — размер пятен тона;"
            " ниже thin_below_px_per_m рисуется каждый второй пучок."
+           " kits (LR-185): деревья из частей: trunks — стволы, boughs — сучья (thick — с какой стороны толстый конец), clumps — шапки листвы (первая — главная масса кроны),"
+           " size — разброс роста, sway_m — качание кроны; в pick, tall дерево набора пишется как kit:<имя>, окно собирает каждое дерево по его зерну."
            " clusters: кучки по месту: grounds — покрашенные земли, where — flat (ровное место), foot (подножие склона или обрыва), slope (склон), cliff (отвес), any;"
            " every_m — шаг решётки центров, chance — доля клеток решётки с кучкой, count — от и до штук в радиусе radius_m, core — что в середине, rim — что по краю,"
            " face_south — только склоны, падающие к зрителю; sets — свои core и rim у набора пояса."
            " LR-185: россыпь идёт по покрашенной земле рельефа (скала rock, снег snow — как в terrain_paint.json), у правил slope_max.")
     with open(os.path.join(SPR, "nature_art.json"), "w", encoding="utf-8") as f:
-        json.dump({"_doc": doc, "image": "nature_art.png", "px_per_m": PX, "scatter_ground": SCATTER, "tall": TALL, "tall_sets": TALL_SETS, "clusters": CLUSTERS, "grass": GRASS, "sprites": rects},
+        json.dump({"_doc": doc, "image": "nature_art.png", "px_per_m": PX, "scatter_ground": SCATTER, "tall": TALL, "tall_sets": TALL_SETS, "clusters": CLUSTERS, "kits": kits, "grass": GRASS, "sprites": rects},
                   f, ensure_ascii=False, indent=1)
         f.write("\n")
     print("nature_art", im.size, len(rects))

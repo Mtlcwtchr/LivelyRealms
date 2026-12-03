@@ -29,6 +29,7 @@ WALLS = {
 }
 # LR-184: the posts of a porch by the belt (marble, painted sandstone, palm trunk, timber)
 COLUMNS = {"hellenic": "#e6dccb", "nilotic": "#d8b684", "mesopotamian": "#b07e4a", "forest": "#7a5230", "norse": "#6b4a2c", "steppe": "#8a6238"}
+CURBS = {"hellenic": "#cfc6b4", "nilotic": "#c4a274", "mesopotamian": "#9c6e44", "forest": "#8a8478", "norse": "#7c7a76", "steppe": "#948a78"}   # LR-185: the stone border round the floors
 # an object type -> the generic thing and the set's own (the index in <set>_furniture)
 G = "generic"
 FURN = {
@@ -131,7 +132,7 @@ def main():
     data["px_per_m"] = PX
     data["_doc"] += (" LR-182: атлас собирает tools/content_gen/vibe_art/pack.py (32 px на метр): к прежним материалам добавлены наборы поясов сеттинга"
                      " (исходники нарисованы через codex, tools/content_gen/vibe_art/raw2). style_sets: стиль построек культуры (build_style) -> набор;"
-                     " sets: набор -> какой материал набора заменяет базовый (log, plank, daub, stone, brick), пол комнат (floor), цвет столбов веранды (column);"
+                     " sets: набор -> какой материал набора заменяет базовый (log, plank, daub, stone, brick), пол комнат (floor), цвет столбов веранды (column), цвет каменного бортика вокруг полов (curb);"
                      " у материала набора свои door и window (картинка, размер по ней).")
     data["style_sets"] = STYLE_SETS
     data["sets"] = {}
@@ -142,7 +143,7 @@ def main():
             data["covers"][f"{s}_{r}"] = {"ridge": mean_hex(t, 1.22), "valley": mean_hex(t, 0.5), "fascia": mean_hex(t, 0.62), "finial": FINIALS[s]}
         for o in ("door", "window", "floor"):
             items.append((f"{s}_{o}", load("out2", s, o + ".png")))
-        ent = {"floor": f"{s}_floor", "column": COLUMNS[s]}
+        ent = {"floor": f"{s}_floor", "column": COLUMNS[s], "curb": CURBS[s]}
         for k in ("a", "b", "c"):
             mode, roof = WALLS[s][k]
             t = load("out2", s, f"wall_{k}.png")
