@@ -341,6 +341,13 @@ def codex_kit(kind, lay, items):
     return ent
 
 
+# LR-185: the trees and bushes in the grass's wind: bend — how far the top goes in a full gust, a share of the height;
+# sway — the slow sway of its own (sway_hz); flutter_m — the leaves' own flutter at the top (flutter_hz);
+# still — the pictures that do not move (by a part of the name)
+TREE_WIND = {"bend": 0.045, "sway": 0.012, "sway_hz": 0.32, "flutter_m": 0.035, "flutter_hz": 1.3,
+             "still": ["boulder", "rock", "rk_", "stone", "crag", "spire", "scree", "pile", "stump", "log", "skull", "mound",
+                       "ice", "snowdrift", "crystal", "baba", "kurgan", "pebble", "emb", "snag", "tumbleweed"]}
+
 GRASS_VARIANTS = 12
 FLOWER_VARIANTS = 6
 GRASS = {
@@ -614,9 +621,10 @@ def main():
            " every_m — шаг решётки центров, chance — доля клеток решётки с кучкой, count — от и до штук в радиусе radius_m, core — что в середине, rim — что по краю,"
            " face_south — только склоны, падающие к зрителю; sets — свои core и rim у набора пояса."
            " forests (LR-185): леса по картам плотности, см. FORESTS в pack_nature.py: плотность = земля (grounds) x поляны (шум рощ, clear_lo..clear_hi), дерево на решётке step_m, если хэш ниже плотности, склон не круче slope_max и земля в edge_m ровная; bands — доли высоты снега (low, mid, high, krumm); у рощи grove_m главная порода (lead) и вторая (second); shrubs — кусты, гуще всего на опушке."
+           " tree_wind (LR-185): деревья и кусты на ветру травы: bend — насколько верх уходит в полный порыв (доля высоты), sway/sway_hz — своё медленное качание, flutter_m/flutter_hz — дрожь листвы у верха, still — что не шевелится (часть имени)."
            " LR-185: россыпь идёт по покрашенной земле рельефа (скала rock, снег snow — как в terrain_paint.json), у правил slope_max.")
     with open(os.path.join(SPR, "nature_art.json"), "w", encoding="utf-8") as f:
-        json.dump({"_doc": doc, "image": "nature_art.png", "normal_light": 0.8, "px_per_m": PX, "scatter_ground": SCATTER, "tall": TALL, "tall_sets": TALL_SETS, "clusters": CLUSTERS, "forests": FORESTS, "kits": kits, "grass": GRASS, "sprites": rects},
+        json.dump({"_doc": doc, "image": "nature_art.png", "normal_light": 0.8, "px_per_m": PX, "scatter_ground": SCATTER, "tall": TALL, "tall_sets": TALL_SETS, "clusters": CLUSTERS, "forests": FORESTS, "tree_wind": TREE_WIND, "kits": kits, "grass": GRASS, "sprites": rects},
                   f, ensure_ascii=False, indent=1)
         f.write("\n")
     print("nature_art", im.size, len(rects))

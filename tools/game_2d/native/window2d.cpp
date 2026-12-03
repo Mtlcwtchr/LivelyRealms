@@ -597,6 +597,11 @@ struct Window::Impl : Ctx {
         std::unordered_map<std::string, GrassLand> grounds;
         std::map<std::string, std::unordered_map<std::string, GrassLand>> sets;
     } grassCfg;
+    struct TreeWind {   // LR-185: nature_art.json "tree_wind": crowns bend and flutter in the grass's own wind
+        bool on = true;
+        double bend = 0.045, sway = 0.012, swayHz = 0.32, flutter = 0.035, flutterHz = 1.3;
+        std::vector<std::string> still;   // pictures that do not move (rocks, stumps): substrings of the name
+    } treeWind;
     struct GrassBand {
         struct At {
             const Chunk::Tuft* t;
@@ -800,21 +805,92 @@ struct Window::Impl : Ctx {
         default: break;
         }
     }
-    // a tree of a kit with its foot at (sx, sy): the crown's clumps sway a little, each on its own beat
-    void drawTree(const std::string& name, const TreeKit& k, std::uint32_t seed, float sx, float sy, float sc, double wx, double wy, bool snow = false) {
+    // LR-185: the wind at a point: the grass's gusts running over the land (0..~0.65) and a slow sway of the thing's own (-1..1)
+    void windAt(double x, double y, double ph, double& gust, double& sway, double& dx, double& dy) const {
+        const GrassCfg& c = grassCfg;
+        const double t = nowMs() / 1000.0, dl = std::max(1e-6, std::hypot(c.dirX, c.dirY));
+        dx = c.dirX / dl, dy = c.dirY / dl;
+        gust = std::max(0.0, noise2((x - dx * t * c.gustSpeed) / c.gustScale, (y - dy * t * c.gustSpeed) / c.gustScale, 1841u) - 0.35);
+        sway = std::sin(t * 6.2832 * treeWind.swayHz + ph);
+    }
+    // a picture bent by the wind as a strip mesh: its foot (screen y footY) holds, a point h screen px above it moves
+    // by lean(h) to the side; crown parts also flutter a little on their own beat
+    template <class Lean>
+    void drawBent(SDL_Texture* tex, const SDL_FRect& src, const SDL_FRect& dst, bool flip, Uint8 shade, Lean lean) {
+        float tw = 1, th = 1;
+        SDL_GetTextureSize(tex, &tw, &th);
+        static std::vector<SDL_Vertex> vb;
+        static std::vector<int> ib;
+        vb.clear(), ib.clear();
+        const int rows = std::clamp(int(dst.h / 6.0f), 2, 10);
+        const float c = shade / 255.0f;
+        float u0 = (src.x + 0.01f) / tw, u1 = (src.x + src.w - 0.01f) / tw;
+        if (flip) std::swap(u0, u1);
+        for (int r = 0; r <= rows; ++r) {
+            const float f = float(r) / float(rows), y = dst.y + dst.h * f, v = (src.y + 0.01f + (src.h - 0.02f) * f) / th;
+            const float ox = std::round(lean(y));
+            vb.push_back({{std::round(dst.x) + ox, std::round(y)}, {c, c, c, 1}, {u0, v}});
+            vb.push_back({{std::round(dst.x + dst.w) + ox, std::round(y)}, {c, c, c, 1}, {u1, v}});
+            if (r) {
+                const int a = 2 * (r - 1);
+                for (const int q : {a, a + 1, a + 3, a, a + 3, a + 2}) ib.push_back(q);
+            }
+        }
+        SDL_SetTextureColorMod(tex, 255, 255, 255);
+        SDL_RenderGeometry(ren, tex, vb.data(), int(vb.size()), ib.data(), int(ib.size()));
+    }
+    bool stillPicture(const std::string& n) const {
+        for (const auto& s : treeWind.still)
+            if (n.find(s) != std::string::npos) return true;
+        return false;
+    }
+    // a drawn picture standing upright (a whole tree, a bush) bent by the wind over its height
+    void drawUprightWind(const Sprite& sp, const SDL_FRect& d, bool flip, double wx, double wy, std::uint32_t seed, const std::string& name) {
+        if (!treeWind.on || stillPicture(name) || d.h < 6) {
+            SDL_RenderTextureRotated(ren, sp.tex, &sp.src, &d, 0.0, nullptr, flip ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
+            return;
+        }
+        double gust, sway, dx, dy;
+        windAt(wx, wy, double(seed % 628) / 100.0, gust, sway, dx, dy);
+        const float foot = d.y + d.h, pxm = float(v3.tp);   // screen px a metre
+        const double hm = d.h / pxm;                         // the picture's height, m
+        const double top = (treeWind.sway * sway + treeWind.bend * gust * 2.2) * hm * dx * pxm;   // the top's shift, px
+        const double t = nowMs() / 1000.0, ph = double(seed % 97);
+        drawBent(sp.tex, sp.src, d, flip, 255, [&](float y) {
+            const double v = std::clamp(double(foot - y) / std::max(1.0f, d.h), 0.0, 1.0);
+            return float(top * std::pow(v, 1.6) + treeWind.flutter * pxm * v * v * std::sin(t * 6.2832 * treeWind.flutterHz + ph + y * 0.08) * (0.4 + gust * 2));
+        });
+    }
+    // a tree of a kit with its foot at (sx, sy): the whole tree bends with the wind from its foot (trunk and crown
+    // together, so the crown stays on its trunk), the crown's clumps also flutter each on its own beat
+    void drawTree(const std::string& name, const TreeKit& k, std::uint32_t seed, float sx, float sy, float sc, double wx, double wy, bool snow = false, float scale = 1.0f) {
         SDL_Texture* tt = snow && treeSnowTex ? treeSnowTex : treeTex;
-        const float u = sc * float(T / artPpm);
+        const float u = sc * scale * float(T / artPpm), foot = sy + sc;
         const double t = nowMs() / 1000.0;
-        const double gust = std::max(0.0, noise2((wx - t * 3.0) / 7.0, (wy - t * 1.0) / 7.0, 1841u) - 0.35);
+        double gust = 0, sway = 0, dx = 1, dy = 0;
+        windAt(wx, wy, double(seed % 628) / 100.0, gust, sway, dx, dy);
+        const std::vector<TreePart>& parts = treeParts(name, k, seed);
+        float hpx = 1;   // the tree's height on screen
+        for (const TreePart& p : parts) hpx = std::max(hpx, (p.y + p.h / 2) * u);
+        const float pxm = sc * float(T);   // screen px a metre
+        const double kk = std::max(0.3, k.sway / 0.06);   // the kit's own suppleness (a spruce stiffer than a birch)
+        const double top = treeWind.on ? (treeWind.sway * sway + treeWind.bend * gust * 2.2) * (hpx / pxm) * dx * pxm * kk : 0.0;
+        auto bend = [&](float y) { const double v = std::clamp(double(foot - y) / hpx, 0.0, 1.0); return top * std::pow(v, 1.6); };
         std::uint32_t i = 0;
-        for (const TreePart& p : treeParts(name, k, seed)) {
+        for (const TreePart& p : parts) {
             ++i;
-            float ox = 0;
-            if (p.crown) ox = float((std::sin(t * 2.2 + double(seed % 97) + i * 1.7) * 0.35 + gust * 2.2) * k.sway * artPpm) * (p.y / 60.0f);
-            const SDL_FRect dst{std::round(sx + (p.x + ox - p.w / 2) * u), std::round(sy + sc - (p.y + p.h / 2) * u), std::round(p.w * u), std::round(p.h * u)};
+            const SDL_FRect dst{std::round(sx + (p.x - p.w / 2) * u), std::round(foot - (p.y + p.h / 2) * u), std::round(p.w * u), std::round(p.h * u)};
             const Uint8 c = Uint8(std::clamp(p.shade, 0.0f, 1.0f) * 255.0f);
-            SDL_SetTextureColorMod(tt, c, c, c);
-            SDL_RenderTextureRotated(ren, tt, &p.src, &dst, 0.0, nullptr, p.flip ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
+            if (!treeWind.on || dst.h < 4) {
+                SDL_SetTextureColorMod(tt, c, c, c);
+                SDL_RenderTextureRotated(ren, tt, &p.src, &dst, 0.0, nullptr, p.flip ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
+                continue;
+            }
+            const double fl = p.crown ? treeWind.flutter * pxm * kk * (0.4 + gust * 2) : 0.0, ph = double(seed % 97) + i * 1.7;
+            drawBent(tt, p.src, dst, p.flip, c, [&](float y) {
+                const double v = std::clamp(double(foot - y) / hpx, 0.0, 1.0);
+                return float(bend(y) + fl * v * std::sin(t * 6.2832 * treeWind.flutterHz + ph));
+            });
         }
     }
     static std::uint32_t seedAt(double x, double y) { return hash2(int(std::floor(x * 8)), int(std::floor(y * 8)), 1855u); }
@@ -2074,6 +2150,14 @@ struct Window::Impl : Ctx {
         if (!g.is_object() || g.empty()) return;
         GrassCfg& c = grassCfg;
         c.perM2 = g.value("per_m2", c.perM2), c.ppm = std::max(1.0, g.value("px_per_m", c.ppm)), c.minPx = g.value("min_px_per_m", c.minPx);
+        if (const Json tw = NART.value("tree_wind", Json::object()); tw.is_object()) {
+            TreeWind& q = treeWind;
+            q.on = tw.value("enabled", true), q.bend = tw.value("bend", q.bend), q.sway = tw.value("sway", q.sway), q.swayHz = tw.value("sway_hz", q.swayHz);
+            q.flutter = tw.value("flutter_m", q.flutter), q.flutterHz = tw.value("flutter_hz", q.flutterHz);
+            q.still.clear();
+            for (const auto& n : tw.value("still", Json::array()))
+                if (n.is_string()) q.still.push_back(n.get<std::string>());
+        }
         const Json w = g.value("wind", Json::object()), bd = g.value("bend", Json::object());
         c.swayM = w.value("sway_m", c.swayM), c.swayHz = w.value("sway_hz", c.swayHz), c.gustM = w.value("gust_m", c.gustM);
         c.gustSpeed = w.value("gust_speed_m", c.gustSpeed), c.gustScale = std::max(0.5, w.value("gust_scale_m", c.gustScale));
@@ -4382,13 +4466,13 @@ struct Window::Impl : Ctx {
                 float fx, fy;
                 toScreen(it.wx, it.wy, fx, fy);
                 if (const TreeKit* k = kitOf(*it.decor->sprite)) {
-                    drawTree(*it.decor->sprite, *k, seedAt(it.wx, it.wy), fx, fy, float(sc), it.wx, it.wy, it.decor->snow);
+                    drawTree(*it.decor->sprite, *k, seedAt(it.wx, it.wy), fx, fy, float(sc), it.wx, it.wy, it.decor->snow, it.decor->scale);
                 } else {
                     Sprite sp = sprite(*it.decor->sprite);
                     if (it.decor->snow && sp.tex == artTex && artSnowTex) sp.tex = artSnowTex;
                     const SDL_FRect d = uprightRect(sp, fx, fy, float(sc) * it.decor->scale);
                     const SDL_FRect dd{d.x, d.y + float(sc) - float(sc) * it.decor->scale, d.w, d.h};   // the foot stays where it was
-                    if (sp.tex == artTex || sp.tex == artSnowTex) SDL_RenderTextureRotated(ren, sp.tex, &sp.src, &dd, 0.0, nullptr, it.decor->flip ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
+                    if (sp.tex == artTex || sp.tex == artSnowTex) drawUprightWind(sp, dd, it.decor->flip, it.wx, it.wy, seedAt(it.wx, it.wy), *it.decor->sprite);
                     else blit(sp, dd.x, dd.y, dd.w, dd.h);
                 }
             } else if (it.kind == 2) guard("wall", [&] { drawWallBox(wallBoxes[it.idx]); });
@@ -5555,7 +5639,8 @@ struct Window::Impl : Ctx {
                 Sprite up = sprite(*tn);
                 if (snow && up.tex == artTex && artSnowTex) up.tex = artSnowTex;
                 const SDL_FRect d = uprightRect(up, sx, sy, float(sc));
-                blit(up, d.x, d.y, d.w, d.h);
+                if (up.tex == artTex || up.tex == artSnowTex) drawUprightWind(up, d, false, th[2].get<double>(), th[3].get<double>(), std::uint32_t(th[0].get<long long>()), *tn);
+                else blit(up, d.x, d.y, d.w, d.h);
                 return;
             }
         if (furnTex)   // LR-182: furniture and household things in the set of the place
@@ -7829,13 +7914,23 @@ struct Window::Impl : Ctx {
             ui.end();
             guard("input", [&] { worldInput(); });
             if (!shotPath.empty() && (t - start) / 1000 > shotAfter) {
+                // LR-185: LR_2D_SHOT_FRAMES=n shots LR_2D_SHOT_STEP seconds apart (<path>_00.png ...), for a moving picture
+                static int frames = SDL_getenv("LR_2D_SHOT_FRAMES") ? std::max(1, std::atoi(SDL_getenv("LR_2D_SHOT_FRAMES"))) : 1, frame = 0;
+                static double step = SDL_getenv("LR_2D_SHOT_STEP") ? std::atof(SDL_getenv("LR_2D_SHOT_STEP")) : 0.15;
+                std::string path = shotPath;
+                if (frames > 1) {
+                    char sfx[16];
+                    std::snprintf(sfx, sizeof sfx, "_%02d.png", frame);
+                    path = shotPath.substr(0, shotPath.size() > 4 ? shotPath.size() - 4 : shotPath.size()) + sfx;
+                }
                 if (SDL_Surface* s = SDL_RenderReadPixels(ren, nullptr)) {
-                    if (!IMG_SavePNG(s, shotPath.c_str())) std::cerr << "shot: " << SDL_GetError() << "\n";
-                    else std::cout << "shot " << shotPath << std::endl;
+                    if (!IMG_SavePNG(s, path.c_str())) std::cerr << "shot: " << SDL_GetError() << "\n";
+                    else std::cout << "shot " << path << std::endl;
                     SDL_DestroySurface(s);
                 }
-                shotPath.clear();
-                if (const char* q = SDL_getenv("LR_2D_SHOT_QUIT"); q && *q == '1') {
+                if (++frame < frames) shotAfter += step;
+                else shotPath.clear();
+                if (const char* q = SDL_getenv("LR_2D_SHOT_QUIT"); shotPath.empty() && q && *q == '1') {
                     post("/api/quit", {{"autosave", false}});
                 }
             }
