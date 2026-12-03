@@ -275,6 +275,8 @@ struct Window::Impl : Ctx {
         std::string name, roof;
         std::vector<SDL_FRect> faces;
         SDL_FRect gable{0, 0, 0, 0};   // the gable end's panel (w 0 = the wall's own)
+        SDL_FRect post{0, 0, 0, 0};    // LR-181: the corner post / quoins at a wall's ends
+        SDL_FRect chimney{0, 0, 0, 0}; // the chimney's masonry
         ui::Colour top{0.4f, 0.3f, 0.2f, 1.0f};
     };
     struct BuildOpening {
@@ -286,7 +288,13 @@ struct Window::Impl : Ctx {
     std::vector<std::pair<std::string, int>> buildPieces;   // a substring of the piece's name -> material
     int buildDefaultMat = -1;
     std::map<std::string, SDL_FRect> buildSprites;
-    BuildOpening buildDoor, buildWindow;
+    BuildOpening buildDoor, buildWindow, buildWindowPlain;
+    double buildPlainShare = 0.0;
+    struct BuildCover {
+        ui::Colour ridge{0.8f, 0.6f, 0.4f, 1.0f}, valley{0.2f, 0.12f, 0.08f, 1.0f}, fascia{0.3f, 0.18f, 0.1f, 1.0f};
+    };
+    std::map<std::string, BuildCover> buildCovers;   // LR-181: a covering's ridge, valley and fascia colours
+    Json buildDetails = Json::object();
     SDL_Texture* buildTex = nullptr;
     float buildSideLight[4] = {1.0f, 0.8f, 0.62f, 0.9f};   // south, east, north, west
     // LR-179: walls3d.json + its atlas: wall modules rendered from 3D models from 8 sides
@@ -1350,6 +1358,8 @@ struct Window::Impl : Ctx {
             if (bm.faces.empty()) continue;
             bm.top = hexc(m.value("top", std::string("#6a4426")).c_str());
             if (const auto it = buildSprites.find(m.value("gable", std::string())); it != buildSprites.end()) bm.gable = it->second;
+            if (const auto it = buildSprites.find(m.value("post", std::string())); it != buildSprites.end()) bm.post = it->second;
+            if (const auto it = buildSprites.find(m.value("chimney", std::string())); it != buildSprites.end()) bm.chimney = it->second;
             idx[name] = int(buildMats.size());
             buildMats.push_back(bm);
         }
@@ -1372,6 +1382,24 @@ struct Window::Impl : Ctx {
         };
         opening("door", buildDoor);
         opening("window", buildWindow);
+        buildWindowPlain = buildWindow;
+        {
+            const Json q = j.value("openings", Json::object()).value("window", Json::object());
+            buildPlainShare = q.value("plain_share", 0.0);
+            if (const auto it = buildSprites.find(q.value("plain", std::string())); it != buildSprites.end()) buildWindowPlain.src = it->second;
+            else buildPlainShare = 0;
+        }
+        buildCovers.clear();
+        if (j.contains("covers") && j["covers"].is_object())
+            for (const auto& [name, c] : j["covers"].items()) {
+                if (!c.is_object()) continue;
+                BuildCover bc;
+                bc.ridge = hexc(c.value("ridge", std::string("#d0a070")).c_str());
+                bc.valley = hexc(c.value("valley", std::string("#30201a")).c_str());
+                bc.fascia = hexc(c.value("fascia", std::string("#4a2e1c")).c_str());
+                buildCovers[name] = bc;
+            }
+        buildDetails = j.value("details", Json::object());
         const Json sl = j.value("side_light", Json::object());
         static const char* sides[4] = {"south", "east", "north", "west"};
         for (int k = 0; k < 4; ++k) buildSideLight[k] = float(sl.value(sides[k], double(buildSideLight[k])));
@@ -2924,8 +2952,22 @@ struct Window::Impl : Ctx {
             if (u1 > face.w) u0 = std::max(0.0, u0 - (u1 - face.w)), u1 = face.w;
             if (!f.along) u0 = 0, u1 = std::min(double(face.w), (c1 - c0) * ppm);   // an end: the panel's edge
             part(c0, c1, 0, hShow, SDL_FRect{face.x + float(u0), face.y + face.h - float(hShow * ppm), float(u1 - u0), float(hShow * ppm)});
+            if (f.along && H >= texH - 0.2) {   // LR-181: the eave's shadow under the roof, the wall's foot darkening the ground
+                const double es = buildDetails.value("eave_shade_m", 0.4), fs = buildDetails.value("foot_shade_m", 0.3);
+                const float ea = float(buildDetails.value("eave_shade", 0.28)), fa = float(buildDetails.value("foot_shade", 0.2));
+                const double q1[4][3] = {{f.ax, f.ay, b.base + H}, {f.bx, f.by, b.base + H}, {f.bx, f.by, b.base + H - es}, {f.ax, f.ay, b.base + H - es}};
+                quad3(q1, ui::Colour(0, 0, 0, ea * b.alpha), nullptr, 1.0f);
+                const double q2[4][3] = {{f.ax, f.ay, b.base}, {f.bx, f.by, b.base}, {f.bx + f.nx * fs, f.by + f.ny * fs, b.base}, {f.ax + f.nx * fs, f.ay + f.ny * fs, b.base}};
+                quad3(q2, ui::Colour(0, 0, 0, fa * b.alpha), nullptr, 1.0f);
+            }
+            if (f.along && bm.post.w > 0) {   // LR-181: the corner post / quoins at the wall's ends
+                const double pw = bm.post.w / ppm;
+                const SDL_FRect ps{bm.post.x, bm.post.y + bm.post.h - float(hShow * ppm), bm.post.w, float(hShow * ppm)};
+                if (b.first) part(c0, c0 + pw, 0, hShow, ps);
+                if (b.last) part(c1 - pw, c1, 0, hShow, SDL_FRect{ps.x + ps.w, ps.y, -ps.w, ps.h});
+            }
             if (!f.along || b.kind == 0) continue;
-            const BuildOpening& o = b.kind == 1 ? buildDoor : buildWindow;
+            const BuildOpening& o = b.kind == 1 ? buildDoor : ((b.seed >> 8) % 1000 < buildPlainShare * 1000 ? buildWindowPlain : buildWindow);
             if (!o.ok || H < o.sill + 0.3) continue;
             // the opening over the edge's middle: this piece shows its share of it
             const double w = std::min(o.w, b.edgeLen), oc0 = b.edgeMid - w / 2, oc1 = b.edgeMid + w / 2;
@@ -3116,7 +3158,11 @@ struct Window::Impl : Ctx {
                     cells.push_back({v3.depth(X0 + x * 0.5 + 0.25, Y0 + y * 0.5 + 0.25, hm), x, y});
                 }
         std::sort(cells.begin(), cells.end(), [](const Cell& a, const Cell& b) { return a.depth < b.depth; });
-        const ui::Colour fascia = col(sprites.colour('C'));
+        const auto bcIt = buildCovers.find(r.cover);
+        const BuildCover cover = bcIt != buildCovers.end() ? bcIt->second : BuildCover{};
+        const ui::Colour fascia = bcIt != buildCovers.end() ? cover.fascia : col(sprites.colour('C'));
+        const std::uint32_t bh = hash2(int(r.building & 0xffff), int((r.building >> 16) & 0xffff), 1811u);
+        const float tint = 1.0f + float(buildDetails.value("tint", 0.0)) * (float(bh & 0xff) / 127.5f - 1.0f);   // LR-181: every house's roof a touch lighter or darker
         float tw = 1, th = 1;
         SDL_GetTextureSize(tile.tex, &tw, &th);
         for (const Cell& c : cells) {
@@ -3135,7 +3181,7 @@ struct Window::Impl : Ctx {
                     const double ax = gi[tri[t][1]] - gi[tri[t][0]], ay = gj[tri[t][1]] - gj[tri[t][0]], az = (p1.h - p0.h) * 2 * v3.vk, bx = gi[tri[t][2]] - gi[tri[t][0]], by = gj[tri[t][2]] - gj[tri[t][0]], bz = (p2.h - p0.h) * 2 * v3.vk;
                     double nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
                     if (nz < 0) nx = -nx, ny = -ny, nz = -nz;
-                    const float l = float(std::clamp(0.5 + 0.55 * v3.shade(nx, ny, nz), 0.0, 1.0));   // softer than the ground: a roof keeps its colour in the shade
+                    const float l = float(std::clamp((0.5 + 0.55 * v3.shade(nx, ny, nz)) * tint, 0.0, 1.0));   // softer than the ground: a roof keeps its colour in the shade
                     // the slope runs down along (nx, ny): the texture's rows lie across it
                     const bool alongY = std::abs(ny) >= std::abs(nx);
                     const int sgn = (alongY ? ny : nx) >= 0 ? 1 : -1;
@@ -3180,6 +3226,96 @@ struct Window::Impl : Ctx {
                 quad3(q, fascia, nullptr, 1.0f);
             }
         }
+        // LR-181: the ridge's cap, the hips' and the valleys' lines over the covering
+        if (bcIt != buildCovers.end()) {
+            const float ridgePx = float(buildDetails.value("ridge_px", 2.0)), hipPx = float(buildDetails.value("hip_px", 1.0));
+            const double eps = 1e-4;
+            auto inside = [&](int i, int j) { return i >= 0 && j >= 0 && i <= W && j <= H; };
+            auto ridgeAt = [&](int i, int j, bool hz) {   // the corner tops its neighbours across the edge
+                const int ax = hz ? 0 : 1, ay = hz ? 1 : 0;
+                return inside(i - ax, j - ay) && inside(i + ax, j + ay) && C(i - ax, j - ay).h < C(i, j).h - eps && C(i + ax, j + ay).h < C(i, j).h - eps;
+            };
+            for (int j = 0; j <= H; ++j)
+                for (int i = 0; i <= W; ++i) {
+                    if (i < W && (roofed(i, j - 1) || roofed(i, j)) && ridgeAt(i, j, true) && ridgeAt(i + 1, j, true)) seg3(C(i, j).x, C(i, j).y, C(i, j).h + 0.04, C(i + 1, j).x, C(i + 1, j).y, C(i + 1, j).h + 0.04, ridgePx, cover.ridge);
+                    if (j < H && (roofed(i - 1, j) || roofed(i, j)) && ridgeAt(i, j, false) && ridgeAt(i, j + 1, false)) seg3(C(i, j).x, C(i, j).y, C(i, j).h + 0.04, C(i, j + 1).x, C(i, j + 1).y, C(i, j + 1).h + 0.04, ridgePx, cover.ridge);
+                }
+            for (const Cell& c : cells) {
+                const Corner* cs[4] = {&C(c.x, c.y), &C(c.x + 1, c.y), &C(c.x + 1, c.y + 1), &C(c.x, c.y + 1)};
+                for (int q = 0; q < 4; ++q) {
+                    const Corner &p = *cs[q], &o = *cs[(q + 2) % 4], &a = *cs[(q + 1) % 4], &b2 = *cs[(q + 3) % 4];
+                    if (std::abs(a.h - b2.h) > eps) continue;
+                    if (p.h > a.h + eps && o.h <= a.h + eps) seg3(o.x, o.y, o.h + 0.03, p.x, p.y, p.h + 0.03, hipPx, cover.ridge);          // a hip climbs to p
+                    else if (p.h < a.h - eps && std::abs(o.h - a.h) < eps) seg3(p.x, p.y, p.h + 0.02, o.x, o.y, o.h + 0.02, hipPx, cover.valley);   // a valley runs down to p
+                }
+            }
+        }
+        // LR-181: a chimney through the slope on the viewer's side of the ridge, with its smoke
+        const Json CH = buildDetails.value("chimney", Json::object());
+        if (buildTex && r.wallMat >= 0 && r.wallMat < int(buildMats.size()) && buildMats[std::size_t(r.wallMat)].chimney.w > 0 && (hash2(int(r.building & 0xffff) * 7 + 3, int((r.building >> 16) & 0xffff) + 11, 1812u) % 1000) < CH.value("share", 0.0) * 1000) {
+            const SDL_FRect src = buildMats[std::size_t(r.wallMat)].chimney;
+            const double cw = CH.value("w_m", 0.6), rise = CH.value("rise_m", 1.3);
+            // a place a third along the house, a step from the middle towards the viewer
+            const double along = ((bh >> 18) & 1) ? 0.3 : 0.7;
+            const bool ridgeEW = gable ? gable == 1 : W1 >= H1;
+            const double off = CH.value("off_ridge_m", 0.9);
+            double px = X0 + W1 * (ridgeEW ? along : 0.5), py = Y0 + H1 * (ridgeEW ? 0.5 : along);
+            // off the ridge: down the slope turned to the viewer (or, seen along the ridge, to either side)
+            if (ridgeEW) py += (std::abs(tvy) > 0.3 ? (tvy > 0 ? off : -off) : (((bh >> 19) & 1) ? off : -off));
+            else px += (std::abs(tvx) > 0.3 ? (tvx > 0 ? off : -off) : (((bh >> 19) & 1) ? off : -off));
+            px = std::floor(px * 2) / 2 + 0.25, py = std::floor(py * 2) / 2 + 0.25;   // a half-cell's middle
+            const int ci = int(std::floor((px - X0) * 2)), cj = int(std::floor((py - Y0) * 2));
+            if (roofed(ci, cj) && roofed(ci - 1, cj) && roofed(ci + 1, cj) && roofed(ci, cj - 1) && roofed(ci, cj + 1)) {
+                const double hr = (C(ci, cj).h + C(ci + 1, cj).h + C(ci, cj + 1).h + C(ci + 1, cj + 1).h) / 4;
+                const double x0 = px - cw / 2, x1 = px + cw / 2, y0 = py - cw / 2, y1 = py + cw / 2, zb = hr - 0.4, zt = hr + rise;
+                const double hh = std::min(double(src.h) / 16.0, zt - zb);
+                const Sprite sp{buildTex, SDL_FRect{src.x, src.y, src.w, float(hh * 16.0)}};
+                struct F {
+                    double ax, ay, bx, by, nx, ny;
+                    int side;
+                };
+                const F fs[4] = {{x0, y1, x1, y1, 0, 1, 0}, {x1, y0, x0, y0, 0, -1, 2}, {x1, y1, x1, y0, 1, 0, 1}, {x0, y0, x0, y1, -1, 0, 3}};
+                for (const F& f : fs) {
+                    if (f.nx * tvx + f.ny * tvy <= 0.02) continue;
+                    const double q[4][3] = {{f.ax, f.ay, zt}, {f.bx, f.by, zt}, {f.bx, f.by, zt - hh}, {f.ax, f.ay, zt - hh}};
+                    quad3(q, ui::Colour(1, 1, 1, 1), &sp, buildSideLight[f.side]);
+                }
+                const double t[4][3] = {{x0, y0, zt}, {x1, y0, zt}, {x1, y1, zt}, {x0, y1, zt}};
+                quad3(t, ui::Colour(0.62f, 0.58f, 0.52f, 1.0f), nullptr, 1.0f);
+                const double in = cw * 0.22;
+                const double t2[4][3] = {{x0 + in, y0 + in, zt}, {x1 - in, y0 + in, zt}, {x1 - in, y1 - in, zt}, {x0 + in, y1 - in, zt}};
+                quad3(t2, ui::Colour(0.1f, 0.08f, 0.07f, 1.0f), nullptr, 1.0f);
+                if (CH.value("smoke", true)) {
+                    const int n = std::clamp(CH.value("smoke_puffs", 5), 1, 12);
+                    const double up = CH.value("smoke_rise_m", 2.6), now = double(SDL_GetTicks()) / 1000.0;
+                    const ui::Colour sc = hexc(CH.value("smoke_colour", std::string("#e8e4dc")).c_str());
+                    for (int k = 0; k < n; ++k) {
+                        const double ph = std::fmod(now * 0.22 + double(k) / n + double(bh & 0xff) / 255.0, 1.0);
+                        float sx, sy;
+                        v3.project(px, py, zt + 0.15 + up * ph, sx, sy);
+                        const float u = float(scale()), sz = std::round(2.0f + 5.0f * float(ph)) * u;
+                        const float dx = std::round(float(std::sin(ph * 5.0 + k * 1.7) * 2.0 + ph * 6.0)) * u;
+                        SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+                        SDL_SetRenderDrawColorFloat(ren, sc.r, sc.g, sc.b, float((1.0 - ph) * 0.55));
+                        const SDL_FRect pr{std::round(sx + dx - sz / 2), std::round(sy - sz / 2), sz, sz};
+                        SDL_RenderFillRect(ren, &pr);
+                    }
+                }
+            }
+        }
+    }
+    // LR-181: a line between two world points, `px` art pixels thick on the screen
+    void seg3(double x0, double y0, double h0, double x1, double y1, double h1, float px, const ui::Colour& c) {
+        float ax, ay, bx, by;
+        v3.project(x0, y0, h0, ax, ay), v3.project(x1, y1, h1, bx, by);
+        const float dx = bx - ax, dy = by - ay, len = std::sqrt(dx * dx + dy * dy);
+        if (len < 1e-3f) return;
+        const float w = px * float(scale()) / 2, nx = -dy / len * w, ny = dx / len * w;
+        SDL_Vertex v[4];
+        const float xs[4] = {ax + nx, bx + nx, bx - nx, ax - nx}, ys[4] = {ay + ny, by + ny, by - ny, ay - ny};
+        for (int k = 0; k < 4; ++k) v[k].position = {xs[k], ys[k]}, v[k].tex_coord = {0, 0}, v[k].color = {c.r, c.g, c.b, c.a};
+        static const int idx[6] = {0, 1, 2, 0, 2, 3};
+        SDL_RenderGeometry(ren, nullptr, v, 4, idx, 6);
     }
     // a 1 m sprite laid on the ground at the cell (x, y)
     void groundTile(const Sprite& sp, double x, double y) {
