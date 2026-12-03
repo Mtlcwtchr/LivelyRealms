@@ -1,5 +1,5 @@
 {
- "_doc": "LR-184: природа пиксель-артом по поясам сеттинга (исходники нарисованы через codex, tools/content_gen/vibe_art/raw3; сборка pack_nature.py, правьте там). sprites: картинки в nature_art.png, px_per_m пикселей на метр, вещь стоит на середине нижней строки. scatter_ground заменяет россыпь nature2d.json по землям: у правила pick — что растёт везде, sets — что растёт в поясе (набор ближайшего поселения, как у построек: build_mats.json style_sets); остальные поля как в nature2d.json. tall / tall_sets: какими картинками стоят объекты сима по типу (и по набору). Имена up_* — прежние спрайты nature2d.json. grass: густая трава: per_m2 пучков на квадратный метр (умножается на k земли), sprites — пучки gr_* в тонах белого, красятся цветами земли (grounds: земля сима -> k и colours; sets: то же по набору пояса); ниже min_px_per_m пикселей на метр трава не рисуется; wind: качание (sway_m, sway_hz) и порывы, бегущие по полю (gust_m, gust_speed_m, gust_scale_m, dir); bend: под ногами в радиусе radius_m трава отклоняется на push_m и приседает на долю squash; mouse: то же под курсором (трава расступается, видно, что под ней), ease_s — за сколько секунд догоняет курсор. flowers: цветущие пучки gf_* в своих цветах, доля у земли — flowers; tone_patch_m — размер пятен тона; ниже thin_below_px_per_m рисуется каждый второй пучок. kits (LR-185): деревья из частей: trunks — стволы, boughs — сучья (thick — с какой стороны толстый конец), clumps — шапки листвы (первая — главная масса кроны), size — разброс роста, sway_m — качание кроны; в pick, tall дерево набора пишется как kit:<имя>, окно собирает каждое дерево по его зерну. clusters: кучки по месту: grounds — покрашенные земли, where — flat (ровное место), foot (подножие склона или обрыва), slope (склон), cliff (отвес), any; every_m — шаг решётки центров, chance — доля клеток решётки с кучкой, count — от и до штук в радиусе radius_m, core — что в середине, rim — что по краю, face_south — только склоны, падающие к зрителю; sets — свои core и rim у набора пояса. LR-185: россыпь идёт по покрашенной земле рельефа (скала rock, снег snow — как в terrain_paint.json), у правил slope_max.",
+ "_doc": "LR-184: природа пиксель-артом по поясам сеттинга (исходники нарисованы через codex, tools/content_gen/vibe_art/raw3; сборка pack_nature.py, правьте там). sprites: картинки в nature_art.png, px_per_m пикселей на метр, вещь стоит на середине нижней строки. scatter_ground заменяет россыпь nature2d.json по землям: у правила pick — что растёт везде, sets — что растёт в поясе (набор ближайшего поселения, как у построек: build_mats.json style_sets); остальные поля как в nature2d.json. tall / tall_sets: какими картинками стоят объекты сима по типу (и по набору). Имена up_* — прежние спрайты nature2d.json. grass: густая трава: per_m2 пучков на квадратный метр (умножается на k земли), sprites — пучки gr_* в тонах белого, красятся цветами земли (grounds: земля сима -> k и colours; sets: то же по набору пояса); ниже min_px_per_m пикселей на метр трава не рисуется; wind: качание (sway_m, sway_hz) и порывы, бегущие по полю (gust_m, gust_speed_m, gust_scale_m, dir); bend: под ногами в радиусе radius_m трава отклоняется на push_m и приседает на долю squash; mouse: то же под курсором (трава расступается, видно, что под ней), ease_s — за сколько секунд догоняет курсор. flowers: цветущие пучки gf_* в своих цветах, доля у земли — flowers; tone_patch_m — размер пятен тона; ниже thin_below_px_per_m рисуется каждый второй пучок. kits (LR-185): деревья из частей: form — как собирать (round крона шапками, crown_high крона наверху высокого ствола, tier ярусы хвои снизу вверх, column колонна кипариса, palm вайи от макушки, bush куст без ствола, bare голые сучья), stand_in — части временные (kit_parts.py), пока codex не нарисует свои; trunk_top — где верх ствола от середины картинки (px); trunks — стволы, boughs — сучья (у пальмы вайи) (thick — с какой стороны толстый конец), clumps — шапки листвы (первая — главная масса кроны), size — разброс роста, sway_m — качание кроны; в pick, tall дерево набора пишется как kit:<имя>, окно собирает каждое дерево по его зерну. clusters: кучки по месту: grounds — покрашенные земли, where — flat (ровное место), foot (подножие склона или обрыва), slope (склон), cliff (отвес), any; every_m — шаг решётки центров, chance — доля клеток решётки с кучкой, count — от и до штук в радиусе radius_m, core — что в середине, rim — что по краю, face_south — только склоны, падающие к зрителю; sets — свои core и rim у набора пояса. LR-185: россыпь идёт по покрашенной земле рельефа (скала rock, снег snow — как в terrain_paint.json), у правил slope_max.",
  "image": "nature_art.png",
  "normal_light": 0.8,
  "px_per_m": 32,
@@ -8,7 +8,7 @@
    {
     "pick": [
      "na_forest_raspberry",
-     "na_forest_hazel",
+     "kit:bush",
      "na_forest_fern"
     ],
     "n": 9,
@@ -51,44 +51,44 @@
    {
     "pick": [
      "kit:oak",
-     "na_forest_birch",
-     "na_forest_linden",
-     "na_forest_rowan"
+     "kit:birch",
+     "kit:linden",
+     "kit:fruit"
     ],
     "n": 4,
     "clump": 0.85,
     "shadow": true,
     "sets": {
      "hellenic": [
-      "na_mediterranean_olive_old",
-      "na_mediterranean_olive_young",
-      "na_mediterranean_cypress",
+      "kit:olive",
+      "kit:olive",
+      "kit:cypress",
       "na_mediterranean_stone_pine",
       "na_mediterranean_laurel",
-      "na_mediterranean_fig",
-      "na_mediterranean_olive_old"
+      "kit:fruit",
+      "kit:olive"
      ],
      "nilotic": [
-      "na_nile_date_palm",
+      "kit:palm",
       "na_nile_doum_palm",
       "na_nile_acacia",
       "na_nile_sycomore",
       "na_nile_tamarisk"
      ],
      "mesopotamian": [
-      "na_nile_date_palm",
+      "kit:palm",
       "na_nile_tamarisk",
       "na_nile_acacia"
      ],
      "norse": [
       "na_north_pine_gnarled",
-      "na_forest_spruce",
-      "na_forest_pine",
-      "na_forest_birch"
+      "kit:spruce",
+      "kit:pine",
+      "kit:birch"
      ],
      "steppe": [
       "na_steppe_elm",
-      "na_steppe_dead_tree",
+      "kit:acacia_dead",
       "na_steppe_rosehip"
      ]
     },
@@ -132,11 +132,11 @@
    {
     "pick": [
      "kit:oak",
-     "na_forest_birch",
-     "na_forest_spruce",
-     "na_forest_pine",
-     "na_forest_linden",
-     "na_forest_rowan",
+     "kit:birch",
+     "kit:spruce",
+     "kit:pine",
+     "kit:linden",
+     "kit:fruit",
      "kit:oak"
     ],
     "n": 55,
@@ -145,8 +145,8 @@
     "sets": {
      "hellenic": [
       "na_mediterranean_stone_pine",
-      "na_mediterranean_cypress",
-      "na_mediterranean_olive_old",
+      "kit:cypress",
+      "kit:olive",
       "na_mediterranean_laurel",
       "na_mediterranean_stone_pine",
       "kit:oak"
@@ -154,26 +154,26 @@
      "nilotic": [
       "na_nile_sycomore",
       "na_nile_acacia",
-      "na_nile_date_palm",
+      "kit:palm",
       "na_nile_tamarisk",
       "na_nile_doum_palm"
      ],
      "mesopotamian": [
-      "na_nile_date_palm",
+      "kit:palm",
       "na_nile_tamarisk",
       "na_nile_acacia",
       "na_nile_sycomore"
      ],
      "norse": [
-      "na_forest_spruce",
-      "na_forest_pine",
-      "na_forest_spruce",
-      "na_forest_birch",
+      "kit:spruce",
+      "kit:pine",
+      "kit:spruce",
+      "kit:birch",
       "na_north_pine_gnarled"
      ],
      "steppe": [
       "na_steppe_elm",
-      "na_forest_birch",
+      "kit:birch",
       "kit:oak"
      ]
     },
@@ -181,8 +181,8 @@
    },
    {
     "pick": [
-     "na_forest_hazel",
-     "na_forest_rowan"
+     "kit:bush",
+     "kit:fruit"
     ],
     "n": 14,
     "clump": 0.6,
@@ -190,7 +190,7 @@
     "sets": {
      "hellenic": [
       "na_mediterranean_laurel",
-      "na_mediterranean_fig",
+      "kit:fruit",
       "na_mediterranean_oleander"
      ],
      "nilotic": [
@@ -235,7 +235,7 @@
    {
     "pick": [
      "na_forest_raspberry",
-     "na_forest_hazel"
+     "kit:bush"
     ],
     "n": 16,
     "clump": 0.6,
@@ -373,7 +373,7 @@
    },
    {
     "pick": [
-     "na_nile_date_palm",
+     "kit:palm",
      "na_nile_doum_palm",
      "na_nile_acacia"
     ],
@@ -386,7 +386,7 @@
       "na_mediterranean_boulder"
      ],
      "steppe": [
-      "na_steppe_dead_tree"
+      "kit:acacia_dead"
      ]
     },
     "slope_max": 0.38
@@ -448,47 +448,47 @@
  "tall": {
   "tree": [
    "kit:oak",
-   "na_forest_birch",
-   "na_forest_linden"
+   "kit:birch",
+   "kit:linden"
   ],
   "pine_tree": [
-   "na_forest_spruce",
-   "na_forest_pine"
+   "kit:spruce",
+   "kit:pine"
   ],
   "fruit_tree": [
-   "na_forest_rowan"
+   "kit:fruit"
   ],
   "oak_grove": [
    "kit:oak",
-   "na_forest_linden"
+   "kit:linden"
   ],
   "berry_bush": [
    "na_forest_raspberry"
   ],
   "hazel_thicket": [
-   "na_forest_hazel"
+   "kit:bush"
   ],
   "bee_tree": [
-   "na_forest_linden"
+   "kit:linden"
   ]
  },
  "tall_sets": {
   "hellenic": {
    "tree": [
-    "na_mediterranean_olive_old",
-    "na_mediterranean_olive_young",
-    "na_mediterranean_cypress"
+    "kit:olive",
+    "kit:olive",
+    "kit:cypress"
    ],
    "pine_tree": [
     "na_mediterranean_stone_pine",
-    "na_mediterranean_cypress"
+    "kit:cypress"
    ],
    "fruit_tree": [
-    "na_mediterranean_fig",
-    "na_mediterranean_olive_young"
+    "kit:fruit",
+    "kit:olive"
    ],
    "oak_grove": [
-    "na_mediterranean_olive_old",
+    "kit:olive",
     "na_mediterranean_laurel"
    ],
    "berry_bush": [
@@ -508,7 +508,7 @@
     "na_nile_tamarisk"
    ],
    "fruit_tree": [
-    "na_nile_date_palm"
+    "kit:palm"
    ],
    "oak_grove": [
     "na_nile_sycomore"
@@ -526,21 +526,21 @@
     "na_nile_acacia"
    ],
    "fruit_tree": [
-    "na_nile_date_palm"
+    "kit:palm"
    ],
    "oak_grove": [
-    "na_nile_date_palm",
+    "kit:palm",
     "na_nile_sycomore"
    ]
   },
   "norse": {
    "tree": [
-    "na_forest_birch",
-    "na_forest_pine",
+    "kit:birch",
+    "kit:pine",
     "na_north_pine_gnarled"
    ],
    "fruit_tree": [
-    "na_forest_rowan"
+    "kit:fruit"
    ],
    "berry_bush": [
     "na_north_lingon",
@@ -556,7 +556,7 @@
    ],
    "pine_tree": [
     "na_steppe_elm",
-    "na_steppe_dead_tree"
+    "kit:acacia_dead"
    ],
    "fruit_tree": [
     "na_steppe_rosehip"
@@ -878,6 +878,7 @@
  ],
  "kits": {
   "oak": {
+   "form": "round",
    "trunks": [
     "kit_oak_trunk0",
     "kit_oak_trunk1",
@@ -913,6 +914,358 @@
     1.15
    ],
    "sway_m": 0.06
+  },
+  "birch": {
+   "form": "round",
+   "trunks": [
+    "kit_birch_trunk0",
+    "kit_birch_trunk1",
+    "kit_birch_trunk2"
+   ],
+   "boughs": [
+    {
+     "name": "kit_birch_bough0",
+     "thick": "left"
+    },
+    {
+     "name": "kit_birch_bough1",
+     "thick": "left"
+    },
+    {
+     "name": "kit_birch_bough2",
+     "thick": "left"
+    }
+   ],
+   "clumps": [
+    "kit_birch_clump0",
+    "kit_birch_clump1",
+    "kit_birch_clump2",
+    "kit_birch_clump3"
+   ],
+   "size": [
+    0.85,
+    1.15
+   ],
+   "sway_m": 0.06,
+   "stand_in": true,
+   "trunk_top": [
+    -2.5,
+    -4.5,
+    -3.5
+   ]
+  },
+  "olive": {
+   "form": "round",
+   "trunks": [
+    "kit_olive_trunk0",
+    "kit_olive_trunk1",
+    "kit_olive_trunk2"
+   ],
+   "boughs": [
+    {
+     "name": "kit_olive_bough0",
+     "thick": "left"
+    },
+    {
+     "name": "kit_olive_bough1",
+     "thick": "left"
+    },
+    {
+     "name": "kit_olive_bough2",
+     "thick": "left"
+    }
+   ],
+   "clumps": [
+    "kit_olive_clump0",
+    "kit_olive_clump1",
+    "kit_olive_clump2",
+    "kit_olive_clump3"
+   ],
+   "size": [
+    0.75,
+    1.1
+   ],
+   "sway_m": 0.06,
+   "stand_in": true,
+   "trunk_top": [
+    -7.5,
+    23.0,
+    2.5
+   ]
+  },
+  "linden": {
+   "form": "round",
+   "trunks": [
+    "kit_linden_trunk0",
+    "kit_linden_trunk1",
+    "kit_linden_trunk2"
+   ],
+   "boughs": [
+    {
+     "name": "kit_linden_bough0",
+     "thick": "left"
+    },
+    {
+     "name": "kit_linden_bough1",
+     "thick": "left"
+    },
+    {
+     "name": "kit_linden_bough2",
+     "thick": "left"
+    }
+   ],
+   "clumps": [
+    "kit_linden_clump0",
+    "kit_linden_clump1",
+    "kit_linden_clump2",
+    "kit_linden_clump3"
+   ],
+   "size": [
+    0.85,
+    1.15
+   ],
+   "sway_m": 0.06,
+   "stand_in": true,
+   "trunk_top": [
+    2.5,
+    2.5,
+    2.5
+   ]
+  },
+  "fruit": {
+   "form": "round",
+   "trunks": [
+    "kit_fruit_trunk0",
+    "kit_fruit_trunk1",
+    "kit_fruit_trunk2"
+   ],
+   "boughs": [
+    {
+     "name": "kit_fruit_bough0",
+     "thick": "left"
+    },
+    {
+     "name": "kit_fruit_bough1",
+     "thick": "left"
+    },
+    {
+     "name": "kit_fruit_bough2",
+     "thick": "left"
+    }
+   ],
+   "clumps": [
+    "kit_fruit_clump0",
+    "kit_fruit_clump1",
+    "kit_fruit_clump2",
+    "kit_fruit_clump3"
+   ],
+   "size": [
+    0.8,
+    1.1
+   ],
+   "sway_m": 0.06,
+   "stand_in": true,
+   "trunk_top": [
+    -1.0,
+    1.0,
+    -3.5
+   ]
+  },
+  "spruce": {
+   "form": "tier",
+   "trunks": [
+    "kit_spruce_trunk0",
+    "kit_spruce_trunk1"
+   ],
+   "boughs": [],
+   "clumps": [
+    "kit_spruce_clump0",
+    "kit_spruce_clump1",
+    "kit_spruce_clump2",
+    "kit_spruce_clump3",
+    "kit_spruce_clump4",
+    "kit_spruce_clump5",
+    "kit_spruce_clump6",
+    "kit_spruce_clump7",
+    "kit_spruce_clump8",
+    "kit_spruce_clump9",
+    "kit_spruce_clump10"
+   ],
+   "size": [
+    0.85,
+    1.15
+   ],
+   "sway_m": 0.03,
+   "stand_in": true,
+   "trunk_top": [
+    -0.5,
+    -0.5
+   ]
+  },
+  "pine": {
+   "form": "crown_high",
+   "trunks": [
+    "kit_pine_trunk0",
+    "kit_pine_trunk1",
+    "kit_pine_trunk2"
+   ],
+   "boughs": [
+    {
+     "name": "kit_pine_bough0",
+     "thick": "left"
+    },
+    {
+     "name": "kit_pine_bough1",
+     "thick": "left"
+    },
+    {
+     "name": "kit_pine_bough2",
+     "thick": "left"
+    }
+   ],
+   "clumps": [
+    "kit_pine_clump0",
+    "kit_pine_clump1",
+    "kit_pine_clump2",
+    "kit_pine_clump3"
+   ],
+   "size": [
+    0.85,
+    1.15
+   ],
+   "sway_m": 0.06,
+   "stand_in": true,
+   "trunk_top": [
+    9.0,
+    3.5,
+    2.0
+   ]
+  },
+  "cypress": {
+   "form": "column",
+   "trunks": [
+    "kit_cypress_trunk0"
+   ],
+   "boughs": [],
+   "clumps": [
+    "kit_cypress_clump0",
+    "kit_cypress_clump1",
+    "kit_cypress_clump2",
+    "kit_cypress_clump3"
+   ],
+   "size": [
+    0.85,
+    1.15
+   ],
+   "sway_m": 0.03,
+   "stand_in": true,
+   "trunk_top": [
+    -0.5
+   ]
+  },
+  "palm": {
+   "form": "palm",
+   "trunks": [
+    "kit_palm_trunk0",
+    "kit_palm_trunk1",
+    "kit_palm_trunk2"
+   ],
+   "boughs": [
+    {
+     "name": "kit_palm_bough0",
+     "thick": "left"
+    },
+    {
+     "name": "kit_palm_bough1",
+     "thick": "left"
+    },
+    {
+     "name": "kit_palm_bough2",
+     "thick": "left"
+    },
+    {
+     "name": "kit_palm_bough3",
+     "thick": "left"
+    },
+    {
+     "name": "kit_palm_bough4",
+     "thick": "left"
+    },
+    {
+     "name": "kit_palm_bough5",
+     "thick": "left"
+    }
+   ],
+   "clumps": [
+    "kit_palm_clump0"
+   ],
+   "size": [
+    0.85,
+    1.15
+   ],
+   "sway_m": 0.05,
+   "stand_in": true,
+   "trunk_top": [
+    -11.0,
+    -13.0,
+    -6.0
+   ]
+  },
+  "bush": {
+   "form": "bush",
+   "trunks": [],
+   "boughs": [],
+   "clumps": [
+    "kit_bush_clump0",
+    "kit_bush_clump1",
+    "kit_bush_clump2",
+    "kit_bush_clump3"
+   ],
+   "size": [
+    0.7,
+    1.2
+   ],
+   "sway_m": 0.04,
+   "stand_in": true,
+   "trunk_top": []
+  },
+  "acacia_dead": {
+   "form": "bare",
+   "trunks": [
+    "kit_acacia_dead_trunk0",
+    "kit_acacia_dead_trunk1",
+    "kit_acacia_dead_trunk2"
+   ],
+   "boughs": [
+    {
+     "name": "kit_acacia_dead_bough0",
+     "thick": "left"
+    },
+    {
+     "name": "kit_acacia_dead_bough1",
+     "thick": "left"
+    },
+    {
+     "name": "kit_acacia_dead_bough2",
+     "thick": "left"
+    },
+    {
+     "name": "kit_acacia_dead_bough3",
+     "thick": "left"
+    }
+   ],
+   "clumps": [],
+   "size": [
+    0.85,
+    1.15
+   ],
+   "sway_m": 0.0,
+   "stand_in": true,
+   "trunk_top": [
+    26.5,
+    22.5,
+    28.5
+   ]
   }
  },
  "grass": {
@@ -1637,111 +1990,645 @@
    "w": 93,
    "h": 65
   },
-  "gr_0": {
+  "kit_birch_trunk0": {
    "x": 1912,
    "y": 692,
+   "w": 17,
+   "h": 151
+  },
+  "kit_birch_trunk1": {
+   "x": 1930,
+   "y": 692,
+   "w": 17,
+   "h": 161
+  },
+  "kit_birch_trunk2": {
+   "x": 1948,
+   "y": 692,
+   "w": 17,
+   "h": 171
+  },
+  "kit_birch_clump0": {
+   "x": 1966,
+   "y": 692,
+   "w": 81,
+   "h": 91
+  },
+  "kit_birch_clump1": {
+   "x": 1,
+   "y": 864,
+   "w": 41,
+   "h": 38
+  },
+  "kit_birch_clump2": {
+   "x": 43,
+   "y": 864,
+   "w": 48,
+   "h": 40
+  },
+  "kit_birch_clump3": {
+   "x": 92,
+   "y": 864,
+   "w": 56,
+   "h": 48
+  },
+  "kit_birch_bough0": {
+   "x": 149,
+   "y": 864,
+   "w": 40,
+   "h": 10
+  },
+  "kit_birch_bough1": {
+   "x": 190,
+   "y": 864,
+   "w": 33,
+   "h": 10
+  },
+  "kit_birch_bough2": {
+   "x": 224,
+   "y": 864,
+   "w": 32,
+   "h": 10
+  },
+  "kit_olive_trunk0": {
+   "x": 257,
+   "y": 864,
+   "w": 61,
+   "h": 63
+  },
+  "kit_olive_trunk1": {
+   "x": 319,
+   "y": 864,
+   "w": 61,
+   "h": 71
+  },
+  "kit_olive_trunk2": {
+   "x": 381,
+   "y": 864,
+   "w": 61,
+   "h": 79
+  },
+  "kit_olive_clump0": {
+   "x": 443,
+   "y": 864,
+   "w": 98,
+   "h": 55
+  },
+  "kit_olive_clump1": {
+   "x": 542,
+   "y": 864,
+   "w": 42,
+   "h": 33
+  },
+  "kit_olive_clump2": {
+   "x": 585,
+   "y": 864,
+   "w": 54,
+   "h": 38
+  },
+  "kit_olive_clump3": {
+   "x": 640,
+   "y": 864,
+   "w": 58,
+   "h": 44
+  },
+  "kit_olive_bough0": {
+   "x": 699,
+   "y": 864,
+   "w": 48,
+   "h": 30
+  },
+  "kit_olive_bough1": {
+   "x": 748,
+   "y": 864,
+   "w": 48,
+   "h": 30
+  },
+  "kit_olive_bough2": {
+   "x": 797,
+   "y": 864,
+   "w": 48,
+   "h": 30
+  },
+  "kit_linden_trunk0": {
+   "x": 846,
+   "y": 864,
+   "w": 47,
+   "h": 79
+  },
+  "kit_linden_trunk1": {
+   "x": 894,
+   "y": 864,
+   "w": 47,
+   "h": 87
+  },
+  "kit_linden_trunk2": {
+   "x": 942,
+   "y": 864,
+   "w": 47,
+   "h": 95
+  },
+  "kit_linden_clump0": {
+   "x": 990,
+   "y": 864,
+   "w": 120,
+   "h": 107
+  },
+  "kit_linden_clump1": {
+   "x": 1111,
+   "y": 864,
+   "w": 58,
+   "h": 43
+  },
+  "kit_linden_clump2": {
+   "x": 1170,
+   "y": 864,
+   "w": 61,
+   "h": 58
+  },
+  "kit_linden_clump3": {
+   "x": 1232,
+   "y": 864,
+   "w": 70,
+   "h": 62
+  },
+  "kit_linden_bough0": {
+   "x": 1303,
+   "y": 864,
+   "w": 62,
+   "h": 38
+  },
+  "kit_linden_bough1": {
+   "x": 1366,
+   "y": 864,
+   "w": 62,
+   "h": 38
+  },
+  "kit_linden_bough2": {
+   "x": 1429,
+   "y": 864,
+   "w": 65,
+   "h": 38
+  },
+  "kit_fruit_trunk0": {
+   "x": 1495,
+   "y": 864,
+   "w": 37,
+   "h": 53
+  },
+  "kit_fruit_trunk1": {
+   "x": 1533,
+   "y": 864,
+   "w": 37,
+   "h": 59
+  },
+  "kit_fruit_trunk2": {
+   "x": 1571,
+   "y": 864,
+   "w": 37,
+   "h": 65
+  },
+  "kit_fruit_clump0": {
+   "x": 1609,
+   "y": 864,
+   "w": 87,
+   "h": 74
+  },
+  "kit_fruit_clump1": {
+   "x": 1697,
+   "y": 864,
+   "w": 35,
+   "h": 35
+  },
+  "kit_fruit_clump2": {
+   "x": 1733,
+   "y": 864,
+   "w": 44,
+   "h": 42
+  },
+  "kit_fruit_clump3": {
+   "x": 1778,
+   "y": 864,
+   "w": 50,
+   "h": 45
+  },
+  "kit_fruit_bough0": {
+   "x": 1829,
+   "y": 864,
+   "w": 62,
+   "h": 38
+  },
+  "kit_fruit_bough1": {
+   "x": 1892,
+   "y": 864,
+   "w": 62,
+   "h": 38
+  },
+  "kit_fruit_bough2": {
+   "x": 1955,
+   "y": 864,
+   "w": 62,
+   "h": 38
+  },
+  "kit_spruce_trunk0": {
+   "x": 2018,
+   "y": 864,
+   "w": 19,
+   "h": 231
+  },
+  "kit_spruce_trunk1": {
+   "x": 1,
+   "y": 1096,
+   "w": 19,
+   "h": 243
+  },
+  "kit_spruce_clump0": {
+   "x": 21,
+   "y": 1096,
+   "w": 137,
+   "h": 85
+  },
+  "kit_spruce_clump1": {
+   "x": 159,
+   "y": 1096,
+   "w": 125,
+   "h": 78
+  },
+  "kit_spruce_clump2": {
+   "x": 285,
+   "y": 1096,
+   "w": 113,
+   "h": 70
+  },
+  "kit_spruce_clump3": {
+   "x": 399,
+   "y": 1096,
+   "w": 101,
+   "h": 63
+  },
+  "kit_spruce_clump4": {
+   "x": 501,
+   "y": 1096,
+   "w": 89,
+   "h": 55
+  },
+  "kit_spruce_clump5": {
+   "x": 591,
+   "y": 1096,
+   "w": 77,
+   "h": 49
+  },
+  "kit_spruce_clump6": {
+   "x": 669,
+   "y": 1096,
+   "w": 65,
+   "h": 42
+  },
+  "kit_spruce_clump7": {
+   "x": 735,
+   "y": 1096,
+   "w": 53,
+   "h": 33
+  },
+  "kit_spruce_clump8": {
+   "x": 789,
+   "y": 1096,
+   "w": 41,
+   "h": 27
+  },
+  "kit_spruce_clump9": {
+   "x": 831,
+   "y": 1096,
+   "w": 29,
+   "h": 19
+  },
+  "kit_spruce_clump10": {
+   "x": 861,
+   "y": 1096,
+   "w": 15,
+   "h": 31
+  },
+  "kit_pine_trunk0": {
+   "x": 877,
+   "y": 1096,
+   "w": 29,
+   "h": 171
+  },
+  "kit_pine_trunk1": {
+   "x": 907,
+   "y": 1096,
+   "w": 25,
+   "h": 185
+  },
+  "kit_pine_trunk2": {
+   "x": 933,
+   "y": 1096,
+   "w": 25,
+   "h": 199
+  },
+  "kit_pine_clump0": {
+   "x": 959,
+   "y": 1096,
+   "w": 96,
+   "h": 52
+  },
+  "kit_pine_clump1": {
+   "x": 1056,
+   "y": 1096,
+   "w": 48,
+   "h": 28
+  },
+  "kit_pine_clump2": {
+   "x": 1105,
+   "y": 1096,
+   "w": 50,
+   "h": 27
+  },
+  "kit_pine_clump3": {
+   "x": 1156,
+   "y": 1096,
+   "w": 61,
+   "h": 36
+  },
+  "kit_pine_bough0": {
+   "x": 1218,
+   "y": 1096,
+   "w": 42,
+   "h": 23
+  },
+  "kit_pine_bough1": {
+   "x": 1261,
+   "y": 1096,
+   "w": 42,
+   "h": 23
+  },
+  "kit_pine_bough2": {
+   "x": 1304,
+   "y": 1096,
+   "w": 42,
+   "h": 23
+  },
+  "kit_cypress_trunk0": {
+   "x": 1347,
+   "y": 1096,
+   "w": 17,
+   "h": 41
+  },
+  "kit_cypress_clump0": {
+   "x": 1365,
+   "y": 1096,
+   "w": 49,
+   "h": 171
+  },
+  "kit_cypress_clump1": {
+   "x": 1415,
+   "y": 1096,
+   "w": 37,
+   "h": 91
+  },
+  "kit_cypress_clump2": {
+   "x": 1453,
+   "y": 1096,
+   "w": 32,
+   "h": 76
+  },
+  "kit_cypress_clump3": {
+   "x": 1486,
+   "y": 1096,
+   "w": 28,
+   "h": 61
+  },
+  "kit_palm_trunk0": {
+   "x": 1515,
+   "y": 1096,
+   "w": 30,
+   "h": 221
+  },
+  "kit_palm_trunk1": {
+   "x": 1546,
+   "y": 1096,
+   "w": 33,
+   "h": 237
+  },
+  "kit_palm_trunk2": {
+   "x": 1580,
+   "y": 1096,
+   "w": 23,
+   "h": 253
+  },
+  "kit_palm_clump0": {
+   "x": 1604,
+   "y": 1096,
+   "w": 18,
+   "h": 13
+  },
+  "kit_palm_bough0": {
+   "x": 1623,
+   "y": 1096,
+   "w": 94,
+   "h": 100
+  },
+  "kit_palm_bough1": {
+   "x": 1718,
+   "y": 1096,
+   "w": 94,
+   "h": 100
+  },
+  "kit_palm_bough2": {
+   "x": 1813,
+   "y": 1096,
+   "w": 94,
+   "h": 100
+  },
+  "kit_palm_bough3": {
+   "x": 1908,
+   "y": 1096,
+   "w": 94,
+   "h": 100
+  },
+  "kit_palm_bough4": {
+   "x": 1,
+   "y": 1350,
+   "w": 94,
+   "h": 100
+  },
+  "kit_palm_bough5": {
+   "x": 96,
+   "y": 1350,
+   "w": 94,
+   "h": 100
+  },
+  "kit_bush_clump0": {
+   "x": 191,
+   "y": 1350,
+   "w": 60,
+   "h": 37
+  },
+  "kit_bush_clump1": {
+   "x": 252,
+   "y": 1350,
+   "w": 28,
+   "h": 20
+  },
+  "kit_bush_clump2": {
+   "x": 281,
+   "y": 1350,
+   "w": 38,
+   "h": 29
+  },
+  "kit_bush_clump3": {
+   "x": 320,
+   "y": 1350,
+   "w": 42,
+   "h": 37
+  },
+  "kit_acacia_dead_trunk0": {
+   "x": 363,
+   "y": 1350,
+   "w": 64,
+   "h": 101
+  },
+  "kit_acacia_dead_trunk1": {
+   "x": 428,
+   "y": 1350,
+   "w": 56,
+   "h": 111
+  },
+  "kit_acacia_dead_trunk2": {
+   "x": 485,
+   "y": 1350,
+   "w": 68,
+   "h": 121
+  },
+  "kit_acacia_dead_bough0": {
+   "x": 554,
+   "y": 1350,
+   "w": 56,
+   "h": 42
+  },
+  "kit_acacia_dead_bough1": {
+   "x": 611,
+   "y": 1350,
+   "w": 42,
+   "h": 17
+  },
+  "kit_acacia_dead_bough2": {
+   "x": 654,
+   "y": 1350,
+   "w": 68,
+   "h": 42
+  },
+  "kit_acacia_dead_bough3": {
+   "x": 723,
+   "y": 1350,
+   "w": 49,
+   "h": 17
+  },
+  "gr_0": {
+   "x": 773,
+   "y": 1350,
    "w": 16,
    "h": 15
   },
   "gr_1": {
-   "x": 1929,
-   "y": 692,
+   "x": 790,
+   "y": 1350,
    "w": 16,
    "h": 15
   },
   "gr_2": {
-   "x": 1946,
-   "y": 692,
+   "x": 807,
+   "y": 1350,
    "w": 16,
    "h": 15
   },
   "gr_3": {
-   "x": 1963,
-   "y": 692,
+   "x": 824,
+   "y": 1350,
    "w": 16,
    "h": 15
   },
   "gr_4": {
-   "x": 1980,
-   "y": 692,
+   "x": 841,
+   "y": 1350,
    "w": 16,
    "h": 15
   },
   "gr_5": {
-   "x": 1997,
-   "y": 692,
+   "x": 858,
+   "y": 1350,
    "w": 16,
    "h": 15
   },
   "gr_6": {
-   "x": 2014,
-   "y": 692,
+   "x": 875,
+   "y": 1350,
    "w": 16,
    "h": 15
   },
   "gr_7": {
-   "x": 2031,
-   "y": 692,
+   "x": 892,
+   "y": 1350,
    "w": 16,
    "h": 15
   },
   "gr_8": {
-   "x": 1,
-   "y": 821,
+   "x": 909,
+   "y": 1350,
    "w": 16,
    "h": 15
   },
   "gr_9": {
-   "x": 18,
-   "y": 821,
+   "x": 926,
+   "y": 1350,
    "w": 16,
    "h": 15
   },
   "gr_10": {
-   "x": 35,
-   "y": 821,
+   "x": 943,
+   "y": 1350,
    "w": 16,
    "h": 15
   },
   "gr_11": {
-   "x": 52,
-   "y": 821,
+   "x": 960,
+   "y": 1350,
    "w": 16,
    "h": 15
   },
   "gf_0": {
-   "x": 69,
-   "y": 821,
+   "x": 977,
+   "y": 1350,
    "w": 12,
    "h": 13
   },
   "gf_1": {
-   "x": 82,
-   "y": 821,
+   "x": 990,
+   "y": 1350,
    "w": 12,
    "h": 13
   },
   "gf_2": {
-   "x": 95,
-   "y": 821,
+   "x": 1003,
+   "y": 1350,
    "w": 12,
    "h": 13
   },
   "gf_3": {
-   "x": 108,
-   "y": 821,
+   "x": 1016,
+   "y": 1350,
    "w": 12,
    "h": 13
   },
   "gf_4": {
-   "x": 121,
-   "y": 821,
+   "x": 1029,
+   "y": 1350,
    "w": 12,
    "h": 13
   },
   "gf_5": {
-   "x": 134,
-   "y": 821,
+   "x": 1042,
+   "y": 1350,
    "w": 12,
    "h": 13
   }
