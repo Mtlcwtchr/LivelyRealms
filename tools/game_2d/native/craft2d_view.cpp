@@ -7,6 +7,10 @@
 //      (a click on a token on the piece takes it off)
 //   D: the helper - a wish, the designs that answer it, their chain, the step that
 //      can start now laid on the bench.
+// LR-190 (LR-177 stage 3): the bench after the design Workshop.dc.html - free craft, no recipes in
+// the window: the stations near as tabs (and "by hand"), what is at hand, the piece with its heat
+// and forecast bars, the acts of the tab, the shapes and ways, what comes out, what was done, the
+// strength. The recipe book and the helper by wish are no longer shown (the sim keeps them).
 // One main button: "Make" held (E or the mouse). Reads POST /api/workshop
 // {draft, wish, texts}; acts with craft_attempt / craft_fast / craft_inspect / craft_repair, alchemy_drink / alchemy_use_rune.
 #include <algorithm>
@@ -227,64 +231,217 @@ struct Craft {
         act("craft_attempt", d);
     }
 
-    // --- the bench ------------------------------------------------------------------------
+    // --- the bench (LR-190, design Workshop.dc.html): no recipes, only material, fire and hands ---
+    // the stations near as tabs ("" = by hand), then: what is at hand | the piece and the acts | what comes out
+    float B(float n) const { return std::max(1.0f, std::round(n * c.u())); }
+    bool overR(const ui::Rect& r) const { return r.contains(c.input().mouseX, c.input().mouseY); }
+    bool clickR(const ui::Rect& r) const { return c.input().pressed && overR(r); }
+    void boxed(const ui::Rect& r, const ui::Colour& fillC, const ui::Colour& line, float t) {
+        if (fillC.a <= 0) {
+            c.frame(r.x, r.y, r.w, r.h, line, t);
+            return;
+        }
+        c.fill(r.x, r.y, r.w, r.h, line);
+        c.fill(r.x + t, r.y + t, r.w - 2 * t, r.h - 2 * t, fillC);
+    }
+    void label(float x, float y, const std::string& s) { c.text(x, y, s, pal::acc, 13 * c.u()); }
+    void well(const ui::Rect& r, double v, const ui::Colour& col) {
+        const float b = B(2);
+        c.fill(r.x, r.y, r.w, r.h, pal::fd);
+        c.fill(r.x + b, r.y + b, r.w - 2 * b, r.h - 2 * b, ui::Colour(0, 0, 0, 0.4f));
+        c.fill(r.x + b, r.y + b, std::round((r.w - 2 * b) * float(std::clamp(v, 0.0, 1.0))), r.h - 2 * b, col);
+    }
+    std::string station() const { return w.data.value("station", std::string()); }
+    // a process belongs to the tab: by hand (no station), or to the tab's station
+    bool inTab(const Json& p) const {
+        const Json& st = jarr(p, "stations");
+        if (station().empty()) return st.empty();
+        for (const auto& s : st)
+            if (s == station()) return true;
+        return false;
+    }
+
+    void tabs(const ui::Rect& head) {
+        const float U = c.u();
+        std::vector<std::pair<std::string, std::string>> list = {{"", L("ui2d.craft.by_hand")}};
+        for (const auto& st : jarr(ws(), "stations")) list.push_back({jstr(st, "id"), jstr(st, "name")});
+        list.push_back({"#things", L("ui2d.craft.tab.things")});
+        float x = head.right();
+        const float th = 44 * U;
+        for (auto it = list.rbegin(); it != list.rend(); ++it) {
+            const auto& [id, name] = *it;
+            const bool on = id == "#things" ? w.tab == "things" : (w.tab != "things" && id == station());
+            const float tw = 16 * U + 24 * U + 8 * U + c.textW(name, 18 * U) + 16 * U;
+            x -= tw;
+            const ui::Rect r{x, head.bottom() - th, tw, th};
+            const float b = B(3);
+            c.fill(r.x, r.y, r.w, r.h, pal::fd);
+            c.fill(r.x + b, r.y + b, r.w - 2 * b, r.h - b, on ? pal::panel2 : pal::panel);
+            if (!on) c.fill(r.x + b, r.y + b, r.w - 2 * b, r.h - b, ui::Colour(0, 0, 0, overR(r) ? 0.1f : 0.2f));
+            if (id.empty()) c.glyph("hand", r.x + 16 * U, r.y + 10 * U, 24 * U, on ? pal::acc : pal::dim, pal::fl);
+            else if (id == "#things") c.glyph("bag", r.x + 16 * U, r.y + 10 * U, 24 * U, on ? pal::acc : pal::dim, pal::fl);
+            else stationIcon(id, name, r.x + 16 * U, r.y + 10 * U, 24 * U);
+            c.text(r.x + 48 * U, r.y + (r.h - c.textH(18 * U)) / 2, name, on ? pal::acc : pal::dim, 18 * U);
+            if (clickR(r)) {
+                if (id == "#things") w.tab = "things";
+                else {
+                    w.tab = "bench";
+                    if (id != station()) {
+                        w.data["station"] = id;
+                        w.data["draft"] = Json::object();
+                        load();
+                    }
+                }
+            }
+            x -= 4 * U;
+        }
+    }
+
     void bench(const ui::Rect& r) {
         const float U = c.u();
-        const float lw = std::round(r.w * 0.25f), rw = std::round(r.w * 0.24f), gap = 10 * U;
-        left({r.x, r.y, lw, r.h});
-        ring({r.x + lw + gap, r.y, r.w - lw - rw - 2 * gap, r.h});
-        right({r.right() - rw, r.y, rw, r.h});
+        const float lw = 330 * U, rw = 360 * U;
+        c.fill(r.x - 12 * U, r.y, lw + 12 * U, r.h + 12 * U, ui::Colour(0, 0, 0, 0.12f));
+        c.fill(r.x + lw, r.y, B(3), r.h + 12 * U, pal::fd);
+        c.fill(r.right() - rw, r.y, B(3), r.h + 12 * U, pal::fd);
+        left({r.x + 10 * U, r.y + 16 * U, lw - 26 * U, r.h - 16 * U});
+        middle({r.x + lw + 24 * U, r.y + 18 * U, r.w - lw - rw - 48 * U, r.h - 18 * U});
+        right({r.right() - rw + 22 * U, r.y + 16 * U, rw - 34 * U, r.h - 16 * U});
     }
+
+    // --- what is at hand: a click lays it on the piece -------------------------------------------
     void left(const ui::Rect& r) {
         const float U = c.u();
         ui::Ui& g = c.gui();
+        label(r.x, r.y, L("ui2d.craft.at_hand"));
+        std::map<std::string, int> used;
+        for (const auto& [k, v] : draft().value("slots", Json::object()).items())
+            for (const auto& rr : v) ++used[rr.get<std::string>()];
+        Json all = Json::array();
+        for (const char* k : {"materials", "made"})
+            for (const auto& t : jarr(ws(), k)) all.push_back(t);
+        if (all.empty()) c.text(r.x, r.y + 28 * U, L("ui2d.craft.bag_empty"), pal::dim, 14 * U);
+        const ui::Rect in = g.beginScroll(ui::widgetId("ws.hand"), {r.x, r.y + 24 * U, r.w, r.h - 24 * U});
+        float y = in.y;
+        int k = 0;
+        for (const auto& t : all) {
+            const std::string ref = jstr(t, "ref");
+            const int left = (jnum(t, "n") > 0 ? int(jnum(t, "n")) : 1) - used[ref];
+            const ui::Rect row{in.x, y, in.w, 52 * U};
+            const bool magic = ref.rfind("made:", 0) == 0 && t.contains("rune") && t["rune"].is_object();
+            boxed(row, overR(row) && left > 0 ? ui::Colour(1, 1, 1, 0.06f) : ui::Colour(0, 0, 0, 0), magic ? pal::magic : pal::fd, B(2));
+            c.fill(row.x + 6 * U, row.y + 6 * U, 40 * U, 40 * U, ui::Colour(0, 0, 0, 0.22f));
+            thingIcon(t, row.x + 11 * U, row.y + 11 * U, 30 * U);
+            c.text(row.x + 56 * U, row.y + 6 * U, c.fit(jstr(t, "name"), row.w - 110 * U, 16 * U), left > 0 ? pal::text : pal::dim, 16 * U);
+            std::string kind = jstr(t, "tier");
+            if (t.contains("know") && t["know"].is_number()) kind = L("ui2d.craft.know", {{"n", std::to_string(pct(jnum(t, "know")))}});
+            if (kind.empty()) kind = ref.rfind("made:", 0) == 0 ? L("ui2d.craft.made_thing") : L("ui2d.craft.material");
+            c.text(row.x + 56 * U, row.y + 28 * U, c.fit(kind, row.w - 110 * U, 13 * U), pal::dim, 13 * U);
+            const std::string q = jnum(t, "n") > 0 ? std::to_string(left) : "1";
+            c.text(row.right() - 8 * U - c.textW(q, 14 * U), row.y + 16 * U, q, pal::text, 14 * U);
+            if (left <= 0) c.fill(row.x, row.y, row.w, row.h, ui::Colour(0, 0, 0, 0.35f));
+            if (g.selectable(ui::widgetId("ws.handrow", k), row, false) && left > 0) {
+                g.endScroll(row.bottom());
+                putRef(ref);
+                return;
+            }
+            y += 56 * U;
+            ++k;
+        }
+        g.endScroll(y);
+    }
+
+    // --- the piece, its forecast, the acts, the shapes and ways --------------------------------
+    void middle(const ui::Rect& r) {
+        const float U = c.u();
+        ui::Ui& g = c.gui();
         ui::Input& in = c.input();
-        const Json& s = ws();
+        const std::string cur = jstr(draft(), "process");
+        const Json* p = proc(cur);
+        const Json f = ws().value("forecast", Json());
+        // the piece: the first thing laid on it, glowing with the heat
+        const ui::Rect vis{r.x, r.y, 220 * U, 220 * U};
+        const int hm = int(jnum(ws(), "heat_max"));
+        if (heat() > 0 && hm > 0) {
+            const float k = float(heat()) / float(hm);
+            for (int i = 3; i >= 1; --i)
+                c.fill(vis.x - float(i) * 4 * U, vis.y - float(i) * 4 * U, vis.w + float(i) * 8 * U, vis.h + float(i) * 8 * U,
+                       ui::Colour(1.0f, 0.5f, 0.15f, 0.08f * k));
+        }
+        boxed(vis, ui::Colour(0, 0, 0, 0.28f), pal::fd, B(3));
+        std::string first;
+        for (const auto& [k, v] : draft().value("slots", Json::object()).items())
+            if (first.empty() && v.is_array() && !v.empty()) first = v[0].get<std::string>();
+        if (const Json* t = first.empty() ? nullptr : thing(first)) thingIcon(*t, vis.x + 26 * U, vis.y + 26 * U, 168 * U);
+        else c.glyph(station().empty() ? "hand" : "anvil", vis.x + 50 * U, vis.y + 50 * U, 120 * U, pal::dim, pal::panel2, 0.35f);
+        c.text(vis.x + 8 * U, vis.bottom() - 20 * U, c.fit(p ? jstr(*p, "name") : L("ui2d.craft.pick_short"), vis.w - 16 * U, 12 * U), pal::dim, 12 * U);
+        // the blank: the slots with their tokens (a click takes one off), then the forecast as bars
+        const float bx = vis.right() + 22 * U, bw = r.right() - bx;
         float y = r.y;
-        c.text(r.x, y, L("ui2d.craft.stations"), pal::gold, 15 * U, true);
+        label(bx, y, L("ui2d.craft.blank"));
         y += 22 * U;
-        const Json& st = jarr(s, "stations");
-        const float boxH = std::max(80 * U, std::min(170 * U, 60 * U * float((st.size() + 2) / 3)));
-        c.fill(r.x, y, r.w, boxH, pal::leatherD.withAlpha(0.85f));
-        c.frame(r.x, y, r.w, boxH, pal::bronze.withAlpha(0.6f), U);
-        if (st.empty()) {
-            float yy = y + 6 * U;
-            for (const auto& row : c.wrap(L("ui2d.craft.no_station"), r.w - 12 * U, 12 * U)) {
-                c.text(r.x + 6 * U, yy, row, pal::dim, 12 * U);
-                yy += 17 * U;
+        c.head(bx, y, c.fit(p ? (f.is_object() && !jstr(f, "likely").empty() ? jstr(f, "likely") : jstr(*p, "name")) : L("ui2d.craft.pick_short"), bw, 30 * U),
+               pal::text, 30 * U);
+        y += 40 * U;
+        if (p) {
+            Json slots = jarr(*p, "slots");
+            if (slots.empty()) slots = Json::array({{{"id", "work"}, {"name", T("hud.craft.slot.work")}}});
+            int si = 0;
+            for (const auto& sl : slots) {
+                const std::string sid = jstr(sl, "id");
+                Json& refs = draft()["slots"][sid];
+                if (!refs.is_array()) refs = Json::array();
+                c.text(bx, y + 6 * U, c.fit(jstr(sl, "name"), 110 * U, 14 * U), pal::dim, 14 * U);
+                float tx = bx + 120 * U;
+                int removeAt = -1;
+                for (std::size_t k = 0; k < refs.size(); ++k) {
+                    const ui::Rect tr{tx, y, 28 * U, 28 * U};
+                    if (tr.right() > r.right()) break;
+                    boxed(tr, ui::Colour(0, 0, 0, 0.25f), pal::fd, B(2));
+                    const Json* t = thing(refs[k].get<std::string>());
+                    thingIcon(t ? *t : Json{{"shape", "lump"}, {"name", "?"}}, tr.x + 2 * U, tr.y + 2 * U, tr.w - 4 * U);
+                    if (g.selectable(ui::widgetId("ws.tok", si * 100 + int(k)), tr, false)) removeAt = int(k);
+                    tx += tr.w + 4 * U;
+                }
+                if (refs.empty()) c.text(tx, y + 6 * U, L("ui2d.craft.piece_empty"), pal::dim.withAlpha(0.6f), 13 * U);
+                if (removeAt >= 0) {
+                    refs.erase(std::size_t(removeAt));
+                    load();
+                    return;
+                }
+                y += 34 * U;
+                ++si;
             }
         }
-        int i = 0;
-        const float cw = (r.w - 8 * U) / 3;
-        bool overHot = false;
-        for (const auto& sn : st) {
-            const float sx = r.x + 4 * U + (i % 3) * cw, sy = y + 4 * U + (i / 3) * 60 * U;
-            if (sy + 56 * U > y + boxH) break;
-            stationIcon(jstr(sn, "id"), jstr(sn, "name"), sx + (cw - 36 * U) / 2, sy, 36 * U);
-            c.textC(sx + cw / 2, sy + 38 * U, c.fit(jstr(sn, "name"), cw - 4 * U, 11 * U), pal::text, 11 * U);
-            if (jnum(sn, "temp_max") > 0 && ui::Rect{sx, sy, cw, 56 * U}.contains(in.mouseX, in.mouseY)) overHot = true;
-            ++i;
+        // the forecast as the design's bars: quality, ruin, a flaw, the heat
+        auto barRow = [&](const std::string& n, double v, const ui::Colour& col, const std::string& val) {
+            c.text(bx, y, c.fit(n, 116 * U, 15 * U), pal::dim, 15 * U);
+            well({bx + 126 * U, y + 3 * U, bw - 226 * U, 12 * U}, v, col);
+            c.text(r.right() - c.textW(val, 13 * U), y + 1 * U, val, col, 13 * U);
+            y += 24 * U;
+        };
+        if (f.is_object() && jflag(f, "can")) {
+            const bool sure = jnum(f, "certainty") >= 0.5;
+            barRow(L("ui2d.craft.q"), jnum(f, "q"), pal::acc, jstr(f, "tier"));
+            barRow(L("ui2d.craft.ruin"), jnum(f, "ruin"), pal::bad, sure ? std::to_string(pct(jnum(f, "ruin"))) + "%" : "~" + std::to_string(int(std::lround(pct(jnum(f, "ruin")) / 10.0) * 10)) + "%");
+            barRow(L("ui2d.craft.flaw"), jnum(f, "flaw"), pal::warn, sure ? std::to_string(pct(jnum(f, "flaw"))) + "%" : "?");
         }
-        y += boxH + 8 * U;
-        // the heat gauge
-        const int hm = int(jnum(s, "heat_max"));
-        c.text(r.x, y, L("ui2d.craft.heat"), pal::gold, 14 * U, true);
+        // the heat: cells to click, the wheel over them
         if (hm > 0) {
-            const float hx = r.x + 50 * U, cellW = std::min(22 * U, (r.w - 110 * U) / hm);
-            const ui::Rect cells{hx, y, cellW * hm, 18 * U};
+            c.text(bx, y, L("ui2d.craft.heat"), pal::dim, 15 * U);
+            const float hx = bx + 126 * U, cellW = std::min(24 * U, (bw - 226 * U) / float(hm));
             for (int k = 1; k <= hm; ++k) {
-                const ui::Rect cr{hx + (k - 1) * cellW, y, cellW - 2 * U, 18 * U};
+                const ui::Rect cr{hx + float(k - 1) * cellW, y + 1 * U, cellW - 2 * U, 16 * U};
                 const double t = double(k) / hm;
                 const ui::Colour on = t > 0.66 ? pal::hex("#f8e060") : t > 0.33 ? pal::hex("#f08020") : pal::hex("#a03a10");
-                c.fill(cr.x, cr.y, cr.w, cr.h, k <= heat() ? on : pal::walnutD);
-                c.frame(cr.x, cr.y, cr.w, cr.h, pal::out, 1);
+                c.fill(cr.x, cr.y, cr.w, cr.h, k <= heat() ? on : ui::Colour(0, 0, 0, 0.4f));
+                c.frame(cr.x, cr.y, cr.w, cr.h, pal::fd, 1);
                 if (g.selectable(ui::widgetId("ws.heat", k), cr, false)) {
                     w.data["heat"] = heat() == k ? k - 1 : k;
                     load();
                 }
             }
-            c.text(cells.right() + 6 * U, y, std::to_string(heat()) + " / " + std::to_string(hm), pal::dim, 12 * U);
-            if ((cells.contains(in.mouseX, in.mouseY) || overHot) && in.wheel != 0) {
+            const ui::Rect cells{hx, y, cellW * float(hm), 18 * U};
+            if (cells.contains(in.mouseX, in.mouseY) && in.wheel != 0) {
                 const int n = std::clamp(heat() + (in.wheel > 0 ? 1 : -1), 0, hm);
                 in.wheel = 0;
                 if (n != heat()) {
@@ -292,271 +449,181 @@ struct Craft {
                     load();
                 }
             }
-        } else c.text(r.x + 50 * U, y + 2 * U, L("ui2d.craft.heat_none"), pal::dim, 12 * U);
-        y += 28 * U;
-        // the last outcome (only what happened since the window opened)
-        if (s.contains("last") && s["last"].is_object() && jnum(s["last"], "seq") > jnum(w.data, "seq0")) {
-            const Json& l = s["last"];
-            std::vector<std::string> ls = {L("ui2d.craft.result") + ": " + jstr(l, "head") + (jstr(l, "what").empty() ? "" : ": " + jstr(l, "what"))};
-            if (!jstr(l, "tier").empty()) ls.push_back(jstr(l, "tier"));
-            std::string links;
-            for (const auto& k : jarr(l, "links")) links += (links.empty() ? "" : " · ") + jstr(k, "name") + " " + std::to_string(pct(jnum(k, "q")));
-            if (!links.empty()) ls.push_back(links);
-            if (!jstr(l, "weak").empty()) ls.push_back(jstr(l, "weak"));
-            std::string flaws;
-            for (const auto& f : jarr(l, "flaws"))
-                if (f.is_string()) flaws += (flaws.empty() ? "" : ", ") + f.get<std::string>();
-            if (!flaws.empty()) ls.push_back(flaws);
-            if (jflag(l, "breakthrough")) ls.push_back(T("hud.craft.breakthrough") + (jstr(l, "recipe_name").empty() ? "" : " · " + jstr(l, "recipe_name")));
-            y += c.parchLines(r.x, y, r.w, ls, 12 * U) + 8 * U;
+            const std::string hv = std::to_string(heat()) + " / " + std::to_string(hm);
+            c.text(r.right() - c.textW(hv, 13 * U), y + 1 * U, hv, pal::text, 13 * U);
+            y += 24 * U;
         }
-        // the short book: mastered first; a mastered one is made from memory on a click
-        c.text(r.x, y, T("hud.craft.book"), pal::gold, 14 * U, true);
+        // --- the acts of this tab: four a row; a dim one says why ---
+        y = std::max(y, vis.bottom()) + 16 * U;
+        label(r.x, y, L("ui2d.craft.acts"));
         y += 22 * U;
-        Json recipes = jarr(s, "recipes");
-        if (recipes.empty()) {
-            for (const auto& row : c.wrap(T("hud.craft.book_empty"), r.w, 12 * U)) {
-                c.text(r.x, y, row, pal::dim, 12 * U);
-                y += 17 * U;
-            }
-            return;
-        }
-        std::stable_sort(recipes.begin(), recipes.end(), [](const Json& a, const Json& b) {
-            if (jflag(a, "master") != jflag(b, "master")) return jflag(a, "master");
-            return jnum(a, "mastery") > jnum(b, "mastery");
-        });
-        int k = 0;
-        for (const auto& rc : recipes) {
-            if (k >= 8 || y > r.bottom() - 24 * U) break;
-            const bool go = jflag(rc, "master") && jflag(rc, "can");
-            const ui::Rect row{r.x, y, r.w, 24 * U};
-            if (g.selectable(ui::widgetId("ws.short", k), row, false) && go) act("craft_fast", {{"recipe", jstr(rc, "id")}, {"count", 1}});
-            thingIcon({{"item", jstr(rc, "item")}, {"form", jstr(rc, "form")}, {"shape", "lump"}, {"name", jstr(rc, "name")}}, r.x + 2 * U, y + 2 * U, 20 * U);
-            const std::string tag = jflag(rc, "master") ? L("ui2d.craft.book_master")
-                                                        : L("ui2d.craft.book_fragment", {{"known", jstr(rc, "known")}, {"total", jstr(rc, "total")}});
-            c.text(r.x + 28 * U, y + 4 * U, c.fit(jstr(rc, "name"), r.w - 130 * U, 13 * U), go ? pal::gold : pal::text, 13 * U);
-            c.text(r.right() - c.textW(tag, 11 * U), y + 5 * U, tag, pal::dim, 11 * U);
-            y += 26 * U;
-            ++k;
-        }
-    }
-    void ring(const ui::Rect& r) {
-        const float U = c.u();
-        ui::Ui& g = c.gui();
-        ui::Input& in = c.input();
-        const Json& s = ws();
-        c.fill(r.x, r.y, r.w, r.h, pal::leatherD.withAlpha(0.6f));
-        c.frame(r.x, r.y, r.w, r.h, pal::bronze.withAlpha(0.5f), U);
-        const float bagH = 120 * U, chipsH = 64 * U;
-        const float ringH = r.h - bagH - chipsH;
-        const float cx = r.x + r.w / 2, cy = r.y + ringH / 2, R = std::min(r.w, ringH) / 2 - 34 * U;
-        for (int k = 0; k < 120; ++k) {
-            if (k % 3 == 2) continue;
-            const double a = k * 2 * 3.14159265 / 120;
-            c.fill(cx + R * float(std::cos(a)) - U, cy + R * float(std::sin(a)) - U, 2.5f * U, 2.5f * U, pal::bronze);
-        }
-        const Json& procs = jarr(s, "processes");
-        const std::string cur = jstr(draft(), "process");
+        const float aw = (r.w - 18 * U) / 4, ah = 46 * U;
         int i = 0;
-        std::string tip;
-        for (const auto& p : procs) {
-            const double a = double(i) / std::max<std::size_t>(1, procs.size()) * 2 * 3.14159265 - 3.14159265 / 2;
-            const float bs = 46 * U;
-            const ui::Rect b{cx + R * float(std::cos(a)) - bs / 2, cy + R * float(std::sin(a)) - bs / 2, bs, bs};
-            const bool avail = jflag(p, "available"), on = jstr(p, "id") == cur;
-            const std::string ptip =
-                T("hud.craft.proc_tip", {{"name", jstr(p, "name")}, {"time", jstr(p, "time")}}) + (avail ? "" : " · " + jstr(p, "need"));
-            // AL-109: a picture of the process, the name and why not in the tooltip (a dim one can still be picked)
-            if (iconButton(ui::widgetId("ws.proc", i), b, processIcon(jstr(p, "id")), ptip, true, on)) pickProcess(jstr(p, "id"));
-            if (!avail) c.fill(b.x, b.y, b.w, b.h, ui::Colour(0, 0, 0, 0.35f));
-            if (b.contains(in.mouseX, in.mouseY)) tip = ptip;
+        for (const auto& pr : jarr(ws(), "processes")) {
+            if (!inTab(pr)) continue;
+            const ui::Rect b{r.x + float(i % 4) * (aw + 6 * U), y + float(i / 4) * (ah + 6 * U), aw, ah};
+            if (b.bottom() > r.bottom() - 70 * U) break;
+            const bool avail = jflag(pr, "available"), on = jstr(pr, "id") == cur;
+            boxed(b, on ? pal::acc : pal::panel2, pal::fd, B(2));
+            if (overR(b)) c.fill(b.x, b.y, b.w, b.h, ui::Colour(1, 1, 1, 0.08f));
+            const std::string ic = processIcon(jstr(pr, "id"));
+            if (ic.empty() || !c.spriteAt(ic, Json(), b.x + 8 * U, b.y + 10 * U, 26 * U, avail ? 1.0f : 0.45f))
+                c.glyph("hammer", b.x + 8 * U, b.y + 10 * U, 26 * U, on ? pal::onAcc : pal::text, pal::fl, avail ? 1.0f : 0.45f);
+            c.text(b.x + 42 * U, b.y + 6 * U, c.fit(jstr(pr, "name"), b.w - 48 * U, 16 * U), on ? pal::onAcc : avail ? pal::text : pal::dim, 16 * U);
+            const std::string sub = avail ? L("ui2d.craft.minutes", {{"n", std::to_string(int(jnum(pr, "time") * 10))}}) : jstr(pr, "need");
+            c.text(b.x + 42 * U, b.y + 26 * U, c.fit(sub, b.w - 48 * U, 11 * U), on ? pal::onAcc : pal::dim, 11 * U);
+            if (!avail) c.fill(b.x, b.y, b.w, b.h, ui::Colour(0, 0, 0, 0.3f));
+            if (overR(b)) hover = T("hud.craft.proc_tip", {{"name", jstr(pr, "name")}, {"time", jstr(pr, "time")}}) + (avail ? "" : " · " + jstr(pr, "need"));
+            if (clickR(b)) {
+                if (avail) pickProcess(jstr(pr, "id"));
+                else w.data["note"] = jstr(pr, "need");
+                return;
+            }
             ++i;
         }
-        // the piece in the middle: the chosen process's slots
-        const float ps = std::min(184 * U, R * 1.15f);
-        const ui::Rect piece{cx - ps / 2, cy - ps / 2, ps, ps};
-        c.fill(piece.x, piece.y, piece.w, piece.h, ui::Colour(0, 0, 0, 0.3f));
-        c.frame(piece.x, piece.y, piece.w, piece.h, pal::bronze.withAlpha(0.7f), 2 * U);
-        const Json* p = proc(cur);
-        if (!p) {
-            float yy = piece.y + ps / 2 - 20 * U;
-            for (const auto& row : c.wrap(L("ui2d.craft.pick"), ps - 16 * U, 13 * U)) {
-                c.textC(cx, yy, row, pal::dim, 13 * U);
-                yy += 18 * U;
-            }
-        } else {
-            c.textC(cx, piece.y + 6 * U, c.fit(jstr(*p, "name"), ps - 8 * U, 14 * U), pal::gold, 14 * U, true);
-            Json slots = jarr(*p, "slots");
-            if (slots.empty()) slots = Json::array({{{"id", "work"}, {"name", T("hud.craft.slot.work")}}});
-            float yy = piece.y + 28 * U;
-            const float sh = std::min(52 * U, (ps - 34 * U) / slots.size());
-            int si = 0;
-            for (const auto& sl : slots) {
-                const std::string sid = jstr(sl, "id");
-                Json& refs = draft()["slots"][sid];
-                if (!refs.is_array()) refs = Json::array();
-                c.text(piece.x + 6 * U, yy, c.fit(jstr(sl, "name"), ps - 12 * U, 11 * U), pal::dim, 11 * U);
-                float tx = piece.x + 6 * U;
-                int removeAt = -1;
-                for (std::size_t k = 0; k < refs.size(); ++k) {
-                    const ui::Rect tr{tx, yy + 15 * U, sh - 18 * U, sh - 18 * U};
-                    if (tr.right() > piece.right() - 4 * U) break;
-                    const Json* t = thing(refs[k].get<std::string>());
-                    thingIcon(t ? *t : Json{{"shape", "lump"}, {"name", "?"}}, tr.x, tr.y, tr.w);
-                    if (g.selectable(ui::widgetId("ws.tok", si * 100 + int(k)), tr, false)) removeAt = int(k);
-                    tx += tr.w + 3 * U;
-                }
-                if (refs.empty()) c.text(piece.x + 6 * U, yy + 18 * U, L("ui2d.craft.piece_empty"), pal::dim.withAlpha(0.6f), 12 * U);
-                if (removeAt >= 0) {
-                    refs.erase(std::size_t(removeAt));
-                    load();
-                    return;
-                }
-                yy += sh;
-                ++si;
-            }
-            if (piece.contains(in.mouseX, in.mouseY) && in.wheel != 0) {   // the wheel over the piece: its length
-                draft()["len"] = std::clamp(int(jnum(draft(), "len")) + (in.wheel > 0 ? 1 : -1), 0, 12);
-                in.wheel = 0;
-                load();
-                return;
-            }
-            if (piece.contains(in.mouseX, in.mouseY))
-                tip = jnum(draft(), "len") > 0 ? T("hud.craft.len_tip", {{"n", jstr(draft(), "len")}}) : T("hud.craft.len_default");
-        }
-        // target shapes and ways
-        float y = r.y + ringH + 4 * U;
-        float x = r.x + 8 * U;
+        if (i == 0) c.text(r.x, y, L("ui2d.craft.no_acts"), pal::dim, 15 * U);
+        y += float((i + 3) / 4) * (ah + 6 * U) + 8 * U;
+        // the shapes and the ways of the chosen act
         if (p) {
-            std::string first;
-            for (const auto& [k, v] : draft().value("slots", Json::object()).items())
-                if (first.empty() && v.is_array() && !v.empty()) first = v[0].get<std::string>();
+            float x = r.x;
+            auto chips = [&](const std::string& title, const Json& list, const char* key, int base) {
+                if (list.empty()) return false;
+                c.text(x, y + 4 * U, title, pal::dim, 15 * U);
+                x += c.textW(title, 15 * U) + 8 * U;
+                int k = 0;
+                for (const auto& sh : list) {
+                    const std::string nm = jstr(sh, "name");
+                    const float cw = c.textW(nm, 15 * U) + 20 * U;
+                    if (x + cw > r.right()) x = r.x, y += 30 * U;
+                    const bool on = jstr(draft(), key) == jstr(sh, "id");
+                    const ui::Rect cr{x, y, cw, 26 * U};
+                    boxed(cr, on ? pal::acc : ui::Colour(0, 0, 0, 0), pal::fd, B(2));
+                    c.text(cr.x + 10 * U, cr.y + 4 * U, nm, on ? pal::onAcc : pal::text, 15 * U);
+                    if (g.selectable(ui::widgetId("ws.chip", base + k), cr, on)) {
+                        draft()[key] = on ? "" : jstr(sh, "id");
+                        load();
+                        return true;
+                    }
+                    x += cw + 6 * U;
+                    ++k;
+                }
+                x += 14 * U;
+                return false;
+            };
             const Json* t = first.empty() ? nullptr : thing(first);
             const Json shapes = t ? p->value("targets", Json::object()).value(jstr(*t, "shape"), Json::array()) : Json::array();
-            int k = 0;
-            auto chip = [&](const std::string& label, bool on, int id) {
-                const float bw = c.textW(label, 12 * U) + 18 * U;
-                if (x + bw > r.right() - 8 * U) x = r.x + 8 * U, y += 28 * U;
-                const bool hit = g.toggle(ui::widgetId("ws.chip", id), {x, y, bw, 24 * U}, label, on);
-                x += bw + 4 * U;
-                return hit;
-            };
-            if (!shapes.empty()) {
-                c.text(x, y + 4 * U, L("ui2d.craft.target"), pal::gold, 12 * U);
-                x += c.textW(L("ui2d.craft.target"), 12 * U) + 8 * U;
-                for (const auto& sh : shapes)
-                    if (chip(jstr(sh, "name"), jstr(draft(), "shape") == jstr(sh, "id"), k++)) {
-                        draft()["shape"] = jstr(draft(), "shape") == jstr(sh, "id") ? "" : jstr(sh, "id");
-                        load();
-                        return;
-                    }
-            }
-            if (!jarr(*p, "modes").empty()) {
-                c.text(x, y + 4 * U, L("ui2d.craft.mode"), pal::gold, 12 * U);
-                x += c.textW(L("ui2d.craft.mode"), 12 * U) + 8 * U;
-                for (const auto& m : jarr(*p, "modes"))
-                    if (chip(jstr(m, "name"), jstr(draft(), "mode") == jstr(m, "id"), 100 + k++)) {
-                        draft()["mode"] = jstr(draft(), "mode") == jstr(m, "id") ? "" : jstr(m, "id");
-                        load();
-                        return;
-                    }
-            }
-            if (jnum(draft(), "len") > 0) c.text(x, y + 4 * U, L("ui2d.craft.len") + " " + jstr(draft(), "len"), pal::dim, 12 * U);
+            if (chips(L("ui2d.craft.target"), shapes, "shape", 0)) return;
+            if (chips(L("ui2d.craft.mode"), jarr(*p, "modes"), "mode", 100)) return;
+            y += 34 * U;
         }
-        // the bag
-        const float by = r.bottom() - bagH;
-        c.text(r.x + 8 * U, by, tip.empty() ? L("ui2d.craft.bag") : tip, tip.empty() ? pal::gold : pal::text, 13 * U, tip.empty());
-        std::map<std::string, int> used;
-        for (const auto& [k, v] : draft().value("slots", Json::object()).items())
-            for (const auto& rr : v) ++used[rr.get<std::string>()];
-        Json all = Json::array();
-        for (const char* k : {"materials", "made"})
-            for (const auto& t : jarr(s, k)) all.push_back(t);
-        if (all.empty()) c.text(r.x + 8 * U, by + 26 * U, L("ui2d.craft.bag_empty"), pal::dim, 12 * U);
-        const ui::Rect bag = g.beginScroll(ui::widgetId("ws.bag"), {r.x + 6 * U, by + 22 * U, r.w - 12 * U, bagH - 26 * U});
-        const float ts = 44 * U;
-        const int cols = std::max(1, int((bag.w + 4 * U) / (ts + 4 * U)));
-        int k = 0;
-        for (const auto& t : all) {
-            const std::string ref = jstr(t, "ref");
-            const int left = (jnum(t, "n") > 0 ? int(jnum(t, "n")) : 1) - used[ref];
-            const ui::Rect tr{bag.x + (k % cols) * (ts + 4 * U), bag.y + (k / cols) * (ts + 4 * U), ts, ts};
-            const bool hit = g.selectable(ui::widgetId("ws.bagtok", k), tr, false);
-            c.fill(tr.x, tr.y, tr.w, tr.h, ref.rfind("made:", 0) == 0 ? pal::leather : pal::walnutD);
-            c.frame(tr.x, tr.y, tr.w, tr.h, pal::bronze.withAlpha(left > 0 ? 0.8f : 0.25f), U);
-            thingIcon(t, tr.x + 6 * U, tr.y + 4 * U, ts - 12 * U);
-            if (jnum(t, "n") > 1) c.text(tr.right() - c.textW(std::to_string(left), 11 * U) - 3 * U, tr.y + 1 * U, std::to_string(left), pal::text, 11 * U, true);
-            if (t.contains("know") && t["know"].is_number()) c.fill(tr.x + 2 * U, tr.bottom() - 4 * U, (tr.w - 4 * U) * float(std::clamp(jnum(t, "know"), 0.0, 1.0)), 2 * U, pal::gold);
-            if (left <= 0) c.fill(tr.x, tr.y, tr.w, tr.h, ui::Colour(0, 0, 0, 0.5f));
-            if (tr.contains(in.mouseX, in.mouseY)) {
-                std::string tt = jstr(t, "name");
-                if (t.contains("know") && t["know"].is_number()) tt += " · " + L("ui2d.craft.know", {{"n", std::to_string(pct(jnum(t, "know")))}});
-                if (!jstr(t, "tier").empty()) tt += " · " + jstr(t, "tier");
-                c.fill(r.x + 8 * U, by - 2 * U, r.w - 16 * U, 20 * U, pal::leatherD);
-                c.text(r.x + 8 * U, by, c.fit(tt, r.w - 16 * U, 13 * U), pal::text, 13 * U);
-            }
-            if (hit && left > 0) {
-                g.endScroll(tr.bottom());
-                putRef(ref);
-                return;
-            }
-            ++k;
-        }
-        g.endScroll(bag.y + ((k + cols - 1) / cols) * (ts + 4 * U));
+        // the note: why not, or what the last click could not do
+        std::string note = jstr(w.data, "note");
+        if (note.empty() && f.is_object() && !jflag(f, "can")) note = jstr(f, "why");
+        c.text(r.x, r.bottom() - 24 * U, c.fit(note, r.w, 15 * U), pal::warn, 15 * U);
     }
+
+    // --- what comes out, what was done, the strength, make and reset ----------------------------
     void right(const ui::Rect& r) {
         const float U = c.u();
         ui::Ui& g = c.gui();
         ui::Input& in = c.input();
         const Json f = ws().value("forecast", Json());
-        std::vector<std::string> ls;
         bool can = false;
-        if (!f.is_object()) ls.push_back(T("hud.craft.sheet_none"));
-        else if (!jflag(f, "can")) ls.push_back(jstr(f, "why").empty() ? "…" : jstr(f, "why"));
-        else {
-            can = true;
-            const bool sure = jnum(f, "certainty") >= 0.5;
-            ls.push_back(L("ui2d.craft.q") + ": " + (jstr(f, "likely").empty() ? T("hud.craft.unknown_form") : jstr(f, "likely")) + ", " + jstr(f, "tier"));
-            ls.push_back(L("ui2d.craft.ruin") + ": " + (sure ? std::to_string(pct(jnum(f, "ruin"))) + "%" : "~" + std::to_string(int(std::lround(pct(jnum(f, "ruin")) / 10.0) * 10)) + "%"));
-            ls.push_back(L("ui2d.craft.flaw") + ": " + (sure ? std::to_string(pct(jnum(f, "flaw"))) + "%" : "?"));
-            ls.push_back(L("ui2d.craft.time") + ": " + L("ui2d.craft.minutes", {{"n", std::to_string(int(jnum(f, "time") * 10))}}));
-            ls.push_back(L(sure ? "ui2d.craft.sure" : "ui2d.craft.vague"));
+        float y = r.y;
+        {
+            std::vector<std::pair<std::string, ui::Colour>> fx;
+            std::string out;
+            if (!f.is_object()) out = L("ui2d.craft.pick_hint");
+            else if (!jflag(f, "can")) out = jstr(f, "why").empty() ? "…" : jstr(f, "why");
+            else {
+                can = true;
+                const bool sure = jnum(f, "certainty") >= 0.5;
+                out = (jstr(f, "likely").empty() ? T("hud.craft.unknown_form") : jstr(f, "likely")) + ", " + jstr(f, "tier");
+                fx.push_back({L("ui2d.craft.time") + ": " + L("ui2d.craft.minutes", {{"n", std::to_string(int(jnum(f, "time") * 10))}}), pal::text});
+                if (jnum(f, "ruin") > 0.15) fx.push_back({L("ui2d.craft.risk_ruin"), pal::bad});
+                fx.push_back({L(sure ? "ui2d.craft.sure" : "ui2d.craft.vague"), sure ? pal::good : pal::magic});
+            }
+            const auto rows = c.wrap(out, r.w - 28 * U, 19 * U);
+            const float h = 14 * U + 22 * U + float(rows.size()) * 24 * U + float(fx.size()) * 21 * U + 12 * U;
+            c.fill(r.x, y, r.w, h, pal::panel2);
+            label(r.x + 14 * U, y + 12 * U, L("ui2d.craft.comes_out"));
+            float yy = y + 36 * U;
+            for (const auto& row : rows) c.head(r.x + 14 * U, yy, row, pal::text, 19 * U), yy += 24 * U;
+            for (const auto& [n, col] : fx) c.text(r.x + 14 * U, yy, c.fit(n, r.w - 28 * U, 15 * U), col, 15 * U), yy += 21 * U;
+            y += h + 14 * U;
         }
-        c.text(r.x, r.y, L("ui2d.craft.forecast"), pal::gold, 15 * U, true);
-        float y = r.y + 24 * U;
-        y += c.parchLines(r.x, y, r.w, ls, 13 * U) + 6 * U;
-        if (can) {   // the quality band
-            const ui::Rect q{r.x, y, r.w, 10 * U};
-            c.fill(q.x, q.y, q.w, q.h, pal::leatherD);
-            const double lo = std::clamp(jnum(f, "q") - jnum(f, "spread"), 0.0, 1.0), wd = std::max(0.02, 2 * jnum(f, "spread"));
-            c.fill(q.x + q.w * float(lo), q.y, q.w * float(std::min(wd, 1 - lo)), q.h, pal::gold);
-            c.frame(q.x, q.y, q.w, q.h, pal::out, 1);
-            y += 18 * U;
+        // done: the outcomes since the window opened, newest first
+        label(r.x, y, L("ui2d.craft.done_log"));
+        y += 22 * U;
+        {
+            const Json& s = ws();
+            if (s.contains("last") && s["last"].is_object() && jnum(s["last"], "seq") > jnum(w.data, "seq0")) {
+                const Json& l = s["last"];
+                Json& log = w.data["log"];
+                if (!log.is_array()) log = Json::array();
+                const double seq = jnum(l, "seq");
+                if (log.empty() || jnum(log.back(), "seq") != seq) {
+                    std::string line = jstr(l, "head") + (jstr(l, "what").empty() ? "" : ": " + jstr(l, "what"));
+                    if (!jstr(l, "tier").empty()) line += ", " + jstr(l, "tier");
+                    const bool bad = !jarr(l, "flaws").empty() || jstr(l, "head").find('!') != std::string::npos;
+                    log.push_back({{"seq", seq}, {"text", line}, {"bad", bad}});
+                }
+            }
+            const Json& log = jarr(w.data, "log");
+            if (log.empty()) c.text(r.x, y, L("ui2d.craft.nothing_yet"), pal::dim, 15 * U), y += 22 * U;
+            int n = int(log.size());
+            for (int k = n - 1; k >= 0 && y < r.bottom() - 110 * U; --k) {
+                const Json& e = log[std::size_t(k)];
+                c.text(r.x, y, c.fit(std::to_string(k + 1) + ". " + jstr(e, "text"), r.w, 15 * U), jflag(e, "bad") ? pal::bad : pal::text, 15 * U);
+                y += 22 * U;
+            }
         }
-        // clear | make (held)
-        const float bh = 44 * U;
-        if (iconButton(ui::widgetId("ws.clear"), {r.x, y, 44 * U, bh}, actionIcon("clear"), L("ui2d.craft.clear"))) {
+        // the strength: the led one's stamina against its cap
+        {
+            const float sy = r.bottom() - 98 * U;
+            c.glyph("bolt", r.x, sy - 2 * U, 20 * U, pal::text, pal::acc);
+            double cur = 1, cap = 1;
+            if (const Json* me = c.person(c.meId())) {
+                if (jnum(*me, "stamina_max") > 0) {
+                    cap = std::min(1.0, jnum(*me, "stamina_max") / 100.0);
+                    cur = std::min(cap, jnum(*me, "stamina") / 100.0);
+                } else cap = cur = 1 - jnum(*me, "fatigue");
+            }
+            const ui::Rect sb{r.x + 28 * U, sy, r.w - 90 * U, 12 * U};
+            c.fill(sb.x, sb.y, sb.w, sb.h, pal::fd);
+            c.fill(sb.x + B(2), sb.y + B(2), sb.w - 2 * B(2), sb.h - 2 * B(2), ui::Colour(0, 0, 0, 0.45f));
+            c.fill(sb.x + B(2), sb.y + B(2), (sb.w - 2 * B(2)) * float(cap), sb.h - 2 * B(2), pal::panel2);
+            c.fill(sb.x + B(2), sb.y + B(2), (sb.w - 2 * B(2)) * float(cur), sb.h - 2 * B(2), pal::good);
+            const std::string sv = std::to_string(int(std::lround(cur * 100))) + "/" + std::to_string(int(std::lround(cap * 100)));
+            c.text(r.right() - c.textW(sv, 13 * U), sy - 1 * U, sv, pal::text, 13 * U);
+        }
+        // make (held, or E) and reset
+        const float bh = 48 * U, by = r.bottom() - bh;
+        const std::string rs = L("ui2d.craft.reset");
+        const float rw2 = c.textW(rs, 16 * U) + 28 * U;
+        const ui::Rect mk{r.x, by, r.w - rw2 - 6 * U, bh}, rb{r.right() - rw2, by, rw2, bh};
+        boxed(rb, pal::panel2, pal::fd, B(3));
+        c.textC(rb.x + rb.w / 2, rb.y + (rb.h - c.textH(16 * U)) / 2, rs, pal::text, 16 * U);
+        if (clickR(rb)) {
             w.data["draft"] = Json::object();
+            w.data["note"] = "";
             load();
         }
-        const ui::Rect mk{r.x + 50 * U, y, r.w - 50 * U, bh};
         const bool keyE = SDL_GetKeyboardState(nullptr)[SDL_SCANCODE_E] && !g.typing();
         if (can && mk.contains(in.mouseX, in.mouseY) && in.pressed) w.data["holdAt"] = now();
         if (can && keyE && jnum(w.data, "holdAt") <= 0) w.data["holdAt"] = now();
         const bool holding = jnum(w.data, "holdAt") > 0 && (keyE || (in.down && mk.contains(in.mouseX, in.mouseY)));
         if (!holding) w.data["holdAt"] = 0.0;
         const double k = holding ? std::min(1.0, (now() - jnum(w.data, "holdAt")) / kHoldMs) : 0.0;
-        c.fill(mk.x, mk.y, mk.w, mk.h, can ? pal::leather : pal::walnutD);
-        c.fill(mk.x, mk.y, mk.w * float(k), mk.h, pal::gold.withAlpha(0.6f));
-        c.frame(mk.x, mk.y, mk.w, mk.h, can ? pal::gold : pal::bronze.withAlpha(0.4f), 2 * U);
-        // AL-109: the make icon; the words (hold E) in the tooltip
-        const float is = 32 * U;
-        if (!c.spriteAt(actionIcon("make"), Json(), mk.x + (mk.w - is) / 2, mk.y + (mk.h - is) / 2, is, can ? 1.0f : 0.35f))
-            c.textC(mk.x + mk.w / 2, mk.y + (mk.h - c.textH(15 * U)) / 2, L("ui2d.craft.hold"), can ? pal::text : pal::dim, 15 * U);
-        if (mk.contains(in.mouseX, in.mouseY)) hover = L("ui2d.craft.hold") + (can || !f.is_object() ? "" : " · " + jstr(f, "why"));
+        boxed(mk, can ? pal::acc : pal::panel2, pal::fd, B(3));
+        c.fill(mk.x + B(3), mk.y + B(3), (mk.w - 2 * B(3)) * float(k), mk.h - 2 * B(3), ui::Colour(1, 1, 1, 0.25f));
+        const std::string mt = L("ui2d.craft.make_hold");
+        c.textC(mk.x + mk.w / 2, mk.y + (mk.h - c.textH(18 * U)) / 2, c.fit(mt, mk.w - 12 * U, 18 * U), can ? pal::onAcc : pal::dim, 18 * U);
+        if (mk.contains(in.mouseX, in.mouseY) && !can && f.is_object()) hover = jstr(f, "why");
         g.claim(mk);
         if (holding && k >= 1) {
             w.data["holdAt"] = -1.0;   // not again until let go
+            w.data["note"] = "";
             attempt();
         }
         if (!keyE && !in.down && jnum(w.data, "holdAt") < 0) w.data["holdAt"] = 0.0;
@@ -746,23 +813,26 @@ void openWorkshop(Ctx& c, Screens& s) {
     auto w = std::make_unique<Win>();
     w->id = "workshop";
     w->title = c.L("ui2d.screen.workshop");
-    for (const char* t : {"bench", "book", "things", "helper"}) w->tabs.push_back({t, c.L(std::string("ui2d.craft.tab.") + t)});
     w->tab = "bench";
-    w->width = 0.92f;
-    w->height = 0.9f;
-    w->autoFit = true;   // LR-143
+    w->place = {210, 120, 1500, 840};   // LR-190: the design's place (Workshop.dc.html)
     w->data = {{"draft", Json::object()}, {"wish", ""}, {"heat", -1}, {"tx", Json::object()}, {"holdAt", 0.0}};
     Craft{c, *w}.load(SDL_getenv("LR_2D_KIT") ? Json{{"kit", true}} : Json::object());
+    if (const Json& st = jarr(w->data["ws"], "stations"); !st.empty()) w->data["station"] = jstr(st[0], "id");   // LR-190: the first station near
     w->render = [](Ctx& c, Win& w, const ui::Rect& body) {
         Craft cr{c, w};
         if (!cr.ws().is_object()) {
             c.parchLines(body.x, body.y, body.w, {c.L("ui2d.craft.nobody")}, 14 * c.u());
             return;
         }
-        if (w.tab == "book") cr.book(body);
-        else if (w.tab == "things") cr.things(body);
-        else if (w.tab == "helper") cr.helper(body);
-        else cr.bench(body);
+        const float U = c.u();
+        // the head: what is made here, the stations' tabs, a 3px line under them
+        const float lineY = body.y + 62 * U;
+        c.text(body.x, body.y + 6 * U, c.fit(c.L("ui2d.craft.free_line"), body.w * 0.5f, 16 * U), pal::dim, 16 * U);
+        cr.tabs({body.x + body.w * 0.4f, body.y, body.w * 0.6f, lineY - body.y});
+        c.fill(body.x - 12 * U, lineY, body.w + 24 * U, std::max(1.0f, std::round(3 * U)), pal::fd);
+        const ui::Rect page{body.x, lineY + std::round(3 * U), body.w, body.bottom() - lineY - std::round(3 * U)};
+        if (w.tab == "things") cr.things({page.x + 16 * U, page.y + 16 * U, page.w - 32 * U, page.h - 16 * U});
+        else cr.bench(page);
         cr.drawTip(body);
     };
     w->onPoll = [](Ctx& c, Win& w) {
