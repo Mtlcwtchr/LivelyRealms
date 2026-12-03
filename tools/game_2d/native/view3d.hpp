@@ -4,6 +4,9 @@
 // The camera is orthographic: it looks down at `pitch` from the horizontal and turns round
 // the vertical by `yaw`, so a pixel sprite keeps its size anywhere on the screen. With
 // pitch 90 and yaw 0 the mapping is the flat 2D one.
+// LR-180: the oblique view (ground_px, height_px set): a metre of the ground and a metre of
+// height both take a whole number of art pixels down the screen (the classic RPG view from
+// the south: square ground tiles, upright walls), pitch then only names the look.
 //
 // Settings: content/sprites_2d/view3d.json (read by window2d.cpp, hot reload).
 
@@ -17,6 +20,7 @@ struct View3d {
     bool enabled = true;          // the 3D view is on (V toggles it; the glyph mode is always flat)
     double pitchDeg = 56.0;       // the camera's angle down from the horizontal
     double vk = 1.4;              // vertical scale of the relief on the screen
+    double oblGround = 0, oblHeight = 0;   // LR-180: > 0 = the oblique view: a metre along the view / up, in metres of the screen
     double stepDeg = 45.0;        // one turn of the camera (the keys)
     double turnDegS = 240.0;      // how fast the camera turns to its new yaw
     double light[3] = {-0.45, -0.55, 0.70};   // towards the sun: world x, world y (south +), up
@@ -27,12 +31,15 @@ struct View3d {
     double camX = 0, camY = 0, camH = 0, tp = 32;
     float cx = 0, cy = 0;           // the map area's centre on the screen
     double c = 1, s = 0, sp = 1, cp = 0;
+    double pR = 1, pH = 0, dR = 0, dH = 1;   // the screen's down per metre along the view / per metre up; the depth's weights
 
     void setFrame(double x, double y, double h, double tilePx, float centreX, float centreY) {
         camX = x, camY = y, camH = h, tp = tilePx, cx = centreX, cy = centreY;
         c = std::cos(yaw), s = std::sin(yaw);
         const double p = std::clamp(pitchDeg, 20.0, 90.0) * 3.14159265358979 / 180.0;
         sp = std::sin(p), cp = std::cos(p);
+        pR = sp, pH = vk * cp, dR = cp, dH = vk * sp;
+        if (oblGround > 0 && oblHeight > 0) sp = pR = oblGround, pH = oblHeight, dR = oblHeight, dH = oblGround, cp = oblHeight / std::max(1e-6, vk);
     }
     void turn(int dir) { yawTo += double(dir) * stepDeg * 3.14159265358979 / 180.0; }
     // the yaw eases to yawTo; true while it still moves
@@ -44,18 +51,18 @@ struct View3d {
     }
     // world (x, y, height) -> screen
     void project(double wx, double wy, double h, float& sx, float& sy) const {
-        const double dx = wx - camX, dy = wy - camY, rx = dx * c - dy * s, ry = dx * s + dy * c, z = (h - camH) * vk;
+        const double dx = wx - camX, dy = wy - camY, rx = dx * c - dy * s, ry = dx * s + dy * c;
         sx = float(rx * tp + cx);
-        sy = float((ry * sp - z * cp) * tp + cy);
+        sy = float((ry * pR - (h - camH) * pH) * tp + cy);
     }
     // nearer to the viewer = larger
     double depth(double wx, double wy, double h) const {
-        const double dx = wx - camX, dy = wy - camY, ry = dx * s + dy * c, z = (h - camH) * vk;
-        return ry * cp + z * sp;
+        const double dx = wx - camX, dy = wy - camY, ry = dx * s + dy * c;
+        return ry * dR + (h - camH) * dH;
     }
     // the point at height h under the screen point
     void unprojectAt(double sx, double sy, double h, double& wx, double& wy) const {
-        const double rx = (sx - cx) / tp, z = (h - camH) * vk, ry = ((sy - cy) / tp + z * cp) / sp;
+        const double rx = (sx - cx) / tp, ry = ((sy - cy) / tp + (h - camH) * pH) / pR;
         wx = camX + rx * c + ry * s;
         wy = camY - rx * s + ry * c;
     }
@@ -63,7 +70,7 @@ struct View3d {
     // first point below the ground is the hit (the nearest one seen)
     template <class HeightAt>
     void unproject(double sx, double sy, double hLo, double hHi, const HeightAt& heightAt, double& wx, double& wy) const {
-        if (cp < 1e-3 || hHi <= hLo) {
+        if (pH < 1e-3 || hHi <= hLo) {
             unprojectAt(sx, sy, hLo, wx, wy);
             return;
         }
