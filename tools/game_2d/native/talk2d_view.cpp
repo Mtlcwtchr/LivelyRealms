@@ -641,6 +641,10 @@ void openTalk(Ctx& c, Screens& s, long long target, bool trade) {
     w->autoFit = true;   // LR-143
     if (!trade) {
         w->id = "talk";
+        // LR-177 (design "Game v2"): the talk is a band at the bottom over the undarkened map
+        w->place = {330, 1050, 1260, -1};
+        w->dim = false;
+        w->height = 0.6f;
         w->data = {{"id", target}, {"tone", ""}, {"sphere", ""}};
         loadTalk(c, *w);
         talkTitle(c, *w);

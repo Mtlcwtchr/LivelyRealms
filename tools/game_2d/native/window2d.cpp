@@ -130,12 +130,12 @@ long long ident(const Json& j, const char* k) {
 ui::Colour col(Rgba c, float a = 1.0f) { return ui::Colour::rgb(int(c >> 16 & 0xff), int(c >> 8 & 0xff), int(c & 0xff), a); }
 ui::Colour hexc(const char* h, float a = 1.0f) { return col(parseHex(h), a); }
 
-// The frame's colours (tools/game_2d/web/style.css: "Резной рубеж").
-const ui::Colour kWalnut = hexc("#3a2416"), kWalnutD = hexc("#24160c"), kBronze = hexc("#b08a4a"),
-                 kBronzeL = hexc("#e0c080"), kLeather = hexc("#4a2e1c"), kLeatherD = hexc("#2e1c10"),
-                 kParch = hexc("#e8d8b0"), kInk = hexc("#3a2414"), kGold = hexc("#e8c060"), kText = hexc("#efe2c4"),
-                 kDim = hexc("#b8a07a"), kBad = hexc("#b83a28"), kMid = hexc("#c89a30"), kGood = hexc("#5a9a3a"),
-                 kPlayer = hexc("#c03028"), kOut = hexc("#1a1410");
+// The frame's colours (tools/game_2d/web/style.css: "Резной рубеж"); LR-177: the palette of
+// ctx2d.hpp, which the culture theme sets (applyTheme)
+const ui::Colour &kWalnut = pal::walnut, &kWalnutD = pal::walnutD, &kBronze = pal::bronze, &kBronzeL = pal::bronzeL,
+                 &kLeather = pal::leather, &kLeatherD = pal::leatherD, &kParch = pal::parch, &kInk = pal::ink, &kGold = pal::gold,
+                 &kText = pal::text, &kDim = pal::dim, &kBad = pal::bad, &kMid = pal::mid, &kGood = pal::good,
+                 &kPlayer = pal::player, &kOut = pal::out;
 
 ui::Colour tone(double v) { return v < 0.3 ? kBad : v < 0.6 ? kMid : kGood; }
 
@@ -289,6 +289,15 @@ struct Window::Impl : Ctx {
     std::uint64_t dataGen = 0;   // LR-142: the data generation the sprites and the map rules were read at
     bool selectedMe = false;
 
+    // --- LR-177: the culture theme and the HUD v2 ---------------------------------------
+    lr::client2d::ThemeBook themes;
+    lr::client2d::Theme2d theme0 = lr::client2d::themeFromJson(Json::object());   // the wood, when no theme loads
+    const lr::client2d::Theme2d* th = nullptr;
+    std::string themeId, themeForce;   // themeForce: LR_2D_THEME (shots)
+    Json HV2 = Json::object(), HV2I = Json::object();   // content/ui/hud_v2.json, sprites_2d/hud_v2_icons.json
+    std::map<std::string, std::shared_ptr<ui::FontFace>> headFaces;
+    bool useV2 = true;   // LR_2D_HUD=v1: the LR-137 column and bar
+
     // --- leading ------------------------------------------------------------------
     std::vector<std::pair<double, double>> path;
     double lastSteer = 0, lastMove = 0;
@@ -306,7 +315,7 @@ struct Window::Impl : Ctx {
     double toastUntil = 0;
     std::unordered_map<long long, Bubble> bubbles;
     std::deque<std::pair<std::string, double>> lines;
-    bool menuOpen = false;
+    bool menuOpen = false, menuAsk = false;   // menuAsk: LR-177, "Ask..." opened (the acts on the person)
     float menuX = 0, menuY = 0;
     std::string menuTitle;
     long long menuTarget = -1;
@@ -451,6 +460,7 @@ struct Window::Impl : Ctx {
         actsRe.clear();
         hidden.clear();
         camX = camY = 0;
+        hudV2Reset();   // LR-177
         loadStatic();
         if (view.is_object() && view.contains("x") && view["x"].is_number()) {
             camX = view["x"].get<double>();
@@ -461,8 +471,8 @@ struct Window::Impl : Ctx {
     }
 
     // --- view math ---------------------------------------------------------------------
-    float mapW() const override { return float(W) - sideW(); }
-    float mapH() const override { return float(H) - barH(); }
+    float mapW() const override { return float(W) - (useV2 ? 0 : sideW()); }   // LR-177: v2 floats over the whole map
+    float mapH() const override { return float(H) - (useV2 ? 0 : barH()); }
     float sideW() const { return std::round(300 * U); }
     float barH() const { return std::round(32 * U); }
     double dpr() const { return std::max(1.0, std::round(double(U))); }
@@ -533,6 +543,10 @@ struct Window::Impl : Ctx {
     }
     // a carved frame: an outline, a bronze bevel lit from the top left, a dark seam, grained walnut
     void carved(const ui::Rect& r) override {
+        if (th) {   // LR-177: the culture theme's frame
+            panel(r);
+            return;
+        }
         const float p = px();
         fill(r.x, r.y, r.w, r.h, kOut);
         fill(r.x + p, r.y + p, r.w - 2 * p, r.h - 2 * p, kBronze);
@@ -1061,6 +1075,163 @@ struct Window::Impl : Ctx {
         }
     }
 
+    // --- LR-177: the culture themes --------------------------------------------------------
+    void loadThemes() {
+        std::vector<Json> files;
+        for (const auto& p : lr::sim::data::listPaths(root / "content/ui/themes")) files.push_back(parseOr(readText(p), Json()));
+        const Json regions = parseOr(readText(root / "content/ai/regional/regions.json"), Json::object());
+        themes = lr::client2d::ThemeBook::make(files, regions);
+        HV2 = parseOr(readText(root / "content/ui/hud_v2.json"), Json::object());
+        HV2I = parseOr(readText(root / "content/sprites_2d/hud_v2_icons.json"), Json::object());
+        th = nullptr;
+        themeId.clear();   // applied again on the next frame
+    }
+    static ui::Colour tc(lr::client2d::Rgba32 v, float a = 1.0f) {
+        return ui::Colour::rgb(int(v >> 24 & 0xff), int(v >> 16 & 0xff), int(v >> 8 & 0xff), float(v & 0xff) / 255.0f * a);
+    }
+    static ui::Colour mixc(const ui::Colour& a, const ui::Colour& b, float k) {
+        return ui::Colour(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, 1.0f);
+    }
+    // the theme of the led person's culture (else the selected one's; LR_2D_THEME names one)
+    void pickTheme() {
+        if (themes.empty()) return;
+        const lr::client2d::Theme2d* t = nullptr;
+        if (!themeForce.empty()) t = themes.find(themeForce);
+        if (!t) {
+            const Json* p = person(me >= 0 ? me : selId);
+            t = themes.forCulture(p ? str(*p, "cul") : std::string());
+        }
+        if (!t || (t == th && t->id == themeId)) return;
+        applyTheme(*t);
+    }
+    void applyTheme(const lr::client2d::Theme2d& t) {
+        th = &t;
+        themeId = t.id;
+        auto k = [&](const char* n) { return tc(t.colour(n)); };
+        pal::panel = k("panel"), pal::panel2 = k("panel2"), pal::fd = k("fd"), pal::fl = k("fl"), pal::acc = k("acc"), pal::acc2 = k("acc2");
+        pal::onAcc = k("on_acc"), pal::warn = k("warn"), pal::magic = k("magic");
+        pal::walnut = pal::panel;
+        pal::walnutD = mixc(pal::panel, pal::fd, 0.45f);
+        pal::leather = pal::panel2;
+        pal::leatherD = mixc(pal::panel2, pal::fd, 0.4f);
+        pal::bronze = pal::fl;
+        pal::bronzeL = mixc(pal::fl, ui::Colour(1, 1, 1, 1), 0.35f);
+        pal::gold = pal::acc;
+        pal::text = k("ink");
+        pal::dim = k("dim");
+        pal::bad = k("bad");
+        pal::good = k("good");
+        pal::mid = pal::warn;
+        pal::out = pal::fd;
+        // the heading face of the culture (assets/fonts); the pixel face when it is missing
+        fontBold = fontFace;
+        if (!t.headFont.empty()) {
+            auto it = headFaces.find(t.headFont);
+            if (it == headFaces.end()) it = headFaces.emplace(t.headFont, ui::FontFace::load(root / "assets/fonts" / t.headFont)).first;
+            if (it->second) fontBold = it->second;
+        }
+        if (fontFace) ui.setFont(fontFace, fontBold, 15.0f * U, 1.0f);
+        skin();
+        std::cout << "window: theme " << t.id << std::endl;
+    }
+    const lr::client2d::Theme2d& theme() const override { return th ? *th : theme0; }
+    std::string word(const std::string& w) const override {
+        const auto it = theme().words.find(w);
+        return it == theme().words.end() ? w : L(it->second);
+    }
+    const Json& hudV2() const override { return HV2; }
+    // a picture of pixels into the atlas once (the theme's tiles and icons)
+    Sprite pixelSprite(const std::string& key, int w, int h, const std::function<Rgba(int, int)>& at) {
+        if (const Sprite* s = atlas.find(key)) return *s;
+        Pixels p;
+        p.size = std::max(w, h);
+        p.px.assign(std::size_t(p.size) * std::size_t(p.size), 0);
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) p.px[std::size_t(y) * std::size_t(p.size) + std::size_t(x)] = at(x, y);
+        return atlas.put(key, p);
+    }
+    static Rgba argb(lr::client2d::Rgba32 v) { return (v & 0xff) << 24 | v >> 8; }
+    // `s` (its top left w x h art pixels) tiled over r at `k` screen pixels an art pixel
+    void tile(const Sprite& s, int w, int h, float k, const ui::Rect& r) {
+        if (!s) return;
+        const float tw = float(w) * k, thh = float(h) * k;
+        for (float y = r.y; y < r.bottom() - 0.5f; y += thh)
+            for (float x = r.x; x < r.right() - 0.5f; x += tw) {
+                const float cw = std::min(tw, r.right() - x), ch = std::min(thh, r.bottom() - y);
+                Sprite part = s;
+                part.src.w = float(w) * cw / tw;
+                part.src.h = float(h) * ch / thh;
+                blit(part, x, y, cw, ch);
+            }
+    }
+    // the themed frame (design: a dark border, a lit line of the frame colour, a dark seam, the
+    // panel with its texture, a drop shadow under it)
+    void panel(const ui::Rect& r0) override {
+        const lr::client2d::Theme2d& t = theme();
+        const ui::Rect r{std::round(r0.x), std::round(r0.y), std::round(r0.w), std::round(r0.h)};
+        const float b = std::round(float(t.border) * U), i = std::round(float(t.inner) * U), s = std::round(float(t.seam) * U);
+        if (t.shadow > 0) fill(r.x, r.bottom(), r.w, std::round(float(t.shadow) * U), ui::Colour(0, 0, 0, t.shadowAlpha));
+        fill(r.x, r.y, r.w, r.h, pal::fd);
+        fill(r.x + b, r.y + b, r.w - 2 * b, r.h - 2 * b, pal::fl);
+        fill(r.x + b + i, r.y + b + i, r.w - 2 * (b + i), r.h - 2 * (b + i), pal::fd);
+        const ui::Rect in{r.x + b + i + s, r.y + b + i + s, r.w - 2 * (b + i + s), r.h - 2 * (b + i + s)};
+        fill(in.x, in.y, in.w, in.h, pal::panel);
+        // the design's texture lies under the inner lines too: from the border in
+        if (!t.texture.empty()) {
+            const Sprite tx = pixelSprite("tt:" + t.id, t.texW, t.texH, [&](int x, int y) {
+                // the rects composed over each other ("over"), as the page draws them
+                float ra = 0, rr = 0, rg = 0, rb = 0;
+                for (const auto& q : t.texture)
+                    if (x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h) {
+                        const float a = float(q.c & 0xff) / 255.0f;
+                        rr = float(q.c >> 24 & 0xff) * a + rr * (1 - a), rg = float(q.c >> 16 & 0xff) * a + rg * (1 - a);
+                        rb = float(q.c >> 8 & 0xff) * a + rb * (1 - a), ra = a + ra * (1 - a);
+                    }
+                if (ra <= 0) return Rgba(0);
+                return Rgba(std::lround(ra * 255)) << 24 | Rgba(std::lround(rr / ra)) << 16 | Rgba(std::lround(rg / ra)) << 8 | Rgba(std::lround(rb / ra));
+            });
+            tile(tx, t.texW, t.texH, std::max(1.0f, std::round(float(t.texScale) * U)), in);
+        }
+        ui.claim(r);
+    }
+    float ornament(float x, float y, float w) override {
+        const lr::client2d::Theme2d& t = theme();
+        if (t.ornament.empty()) return 0;
+        const float k = std::max(1.0f, std::round(float(t.ornamentScale) * U));
+        const Sprite s = pixelSprite("to:" + t.id, t.ornamentW(), t.ornamentH(), [&](int x, int y) {
+            const auto it = t.ornamentColours.find(t.ornament[std::size_t(y)][std::size_t(x)]);
+            return it == t.ornamentColours.end() ? Rgba(0) : argb(it->second);
+        });
+        const float h = float(t.ornamentH()) * k;
+        tile(s, t.ornamentW(), t.ornamentH(), k, {std::round(x), std::round(y), std::round(w), h});
+        return h;
+    }
+    void glyph(const std::string& icon, float x, float y, float size, const ui::Colour& c1, const ui::Colour& c2, float alpha = 1.0f) override {
+        const Json& all = HV2I.value("icons", Json::object());
+        const Json* rows = all.contains(icon) ? &all[icon] : all.contains("eye") ? &all["eye"] : nullptr;
+        if (!rows || !rows->is_array()) return;
+        auto hex8 = [](const ui::Colour& c) {
+            char b[16];
+            std::snprintf(b, sizeof b, "%02x%02x%02x%02x", int(c.r * 255), int(c.g * 255), int(c.b * 255), int(c.a * 255));
+            return std::string(b);
+        };
+        const int n = int(rows->size()), top = std::max(0, (12 - n) / 2);   // shorter icons sit in the middle
+        const Rgba a1 = Rgba(std::lround(c1.a * 255)) << 24 | Rgba(std::lround(c1.r * 255)) << 16 | Rgba(std::lround(c1.g * 255)) << 8 | Rgba(std::lround(c1.b * 255));
+        const Rgba a2 = Rgba(std::lround(c2.a * 255)) << 24 | Rgba(std::lround(c2.r * 255)) << 16 | Rgba(std::lround(c2.g * 255)) << 8 | Rgba(std::lround(c2.b * 255));
+        const Sprite s = pixelSprite("tg:" + icon + hex8(c1) + hex8(c2), 12, 12, [&](int px, int py) {
+            const int ry = py - top;
+            if (ry < 0 || ry >= n || !(*rows)[std::size_t(ry)].is_string()) return Rgba(0);
+            const std::string& row = (*rows)[std::size_t(ry)].get_ref<const std::string&>();
+            const char ch = std::size_t(px) < row.size() ? row[std::size_t(px)] : '.';
+            return ch == '#' ? a1 : ch == '+' ? a2 : Rgba(0);
+        });
+        // whole art pixels: the size snapped to a multiple of 12 (at least 12), centred
+        const float k = std::max(1.0f, std::round(size / 12.0f)), sz = 12 * k;
+        blit(s, std::round(x + (size - sz) / 2), std::round(y + (size - sz) / 2), sz, sz, alpha);
+    }
+    void head(float x, float y, const std::string& s, const ui::Colour& c, float px) override { ui.text(x, y, s, c, fs(px), true); }
+    float headW(const std::string& s, float px) const override { return ui.textWidth(s, fs(px), true); }
+
     void loadStatic() {
         ST = get("/api/static");
         if (!ST.is_object()) ST = Json::object();
@@ -1087,6 +1258,7 @@ struct Window::Impl : Ctx {
         sprites.merge(HUD);
         WLOOK = parseOr(readText(dir / "worldmap2d.json"), Json::object());   // LR-153: the world map
         sprites.merge(WLOOK);
+        loadThemes();   // LR-177
         for (const auto& a : MAP.value("acts", Json::array()))
             if (a.is_array() && a.size() >= 2) try {
                     actsRe.push_back({std::regex(a[0].get<std::string>(), std::regex::ECMAScript), a[1].get<std::string>()});
@@ -1103,6 +1275,16 @@ struct Window::Impl : Ctx {
                 if (str(s, "mode") == "full") break;
             }
         slots = {Slot{"act", "chat", true}, Slot{"goal", "eat"}, Slot{"goal", "drink"}, Slot{"goal", "rest"}, Slot{}, Slot{}, Slot{}, Slot{}};
+        if (useV2) {   // LR-177: the bar holds the special acts of hud_v2.json (prayer, draughts, salve...)
+            slots = {};
+            std::size_t i = 0;
+            for (const auto& h : HV2.value("hotbar", Json::array())) {
+                if (i >= slots.size()) break;
+                const Json& acts = arr(h, "acts");
+                if (!acts.empty() && acts[0].is_string()) slots[i] = Slot{"act", acts[0].get<std::string>(), false};
+                ++i;
+            }
+        }
     }
 
     // LR-142: the content was reloaded (a JSON changed on disk): read the sprites, the map rules
@@ -3119,6 +3301,35 @@ struct Window::Impl : Ctx {
         tipText.clear();
         const double t = nowMs();
         guard("fightBanner", [&] { fights.drawBanner(*this, t); });   // LR-152
+        if (useV2) {   // LR-177: the design "Game v2" (hud2d_view.cpp)
+            HudFeed f;
+            f.card = me >= 0 ? (selId == me ? selCard : meCard) : selCard;
+            f.clock = clock;
+            f.tps = tps;
+            f.paused = paused;
+            f.now = t;
+            f.said.assign(lines.begin(), lines.end());
+            f.toast = toastText;
+            f.toastUntil = toastUntil;
+            f.setTps = [this](double v) {
+                if (v <= 0) {
+                    if (!paused) togglePause();
+                    return;
+                }
+                if (paused) togglePause();
+                tps = v;
+                cmd({{"op", "speed"}, {"tps", tps}});
+            };
+            f.personMenu = [this](long long id, float x, float y) {
+                const Json* p = person(id);
+                openMenu(id == me ? -1 : id, id == me ? L("ui2d.self") : p ? str(*p, "name") : std::string(), x, y);
+            };
+            drawHudV2(*this, *screens, f);
+            if (tipText.empty()) tipText = f.tip;
+            drawHotbarV2();
+            drawMenu();
+            return;
+        }
         // toast
         if (t < toastUntil && !toastText.empty()) {
             const float px = 15 * U, w = textW(toastText, px) + 28 * U, h = textH(px) + 12 * U;
@@ -3198,9 +3409,212 @@ struct Window::Impl : Ctx {
         }
         drawMenu();
     }
+    // LR-177: the bar of special acts (design "Game v2" hotbar): the hud_v2.json slots with their
+    // icons, the number key top left; a slot the sim says one cannot use now is dimmed, its why
+    // in the hint. Acts pinned from the menu follow the special ones. Hidden while one talks.
+    void drawHotbarV2() {
+        if (me < 0 || screens->isOpen("talk") || screens->isOpen("trade")) return;
+        const Json& defs = HV2.value("hotbar", Json::array());
+        int n = int(std::min<std::size_t>(defs.size(), slots.size()));
+        for (int i = n; i < int(slots.size()); ++i)
+            if (!slots[std::size_t(i)].id.empty()) n = i + 1;
+        if (n <= 0) return;
+        const float sw = std::round(54 * U), gap = std::round(4 * U), pad = std::round(6 * U) + float(theme().border + theme().inner + theme().seam) * U;
+        const float total = float(n) * sw + float(n - 1) * gap;
+        const ui::Rect box{std::round(float(W) / 2 - total / 2 - pad), std::round(float(H) - 24 * U - sw - 2 * pad), std::round(total + 2 * pad), std::round(sw + 2 * pad)};
+        panel(box);
+        const float b = std::max(1.0f, std::round(2 * U));
+        // the act going on, over the bar
+        if (const Json* mp = person(me); mp && mp->contains("prog") && (*mp)["prog"].is_number() && !str(*mp, "act").empty()) {
+            const float gw = 200 * U, cy = box.y - 18 * U;
+            const std::string act = str(*mp, "act");
+            text(float(W) / 2 - gw / 2 - textW(act, 14 * U) - 8 * U, cy - 6 * U, act, pal::text, 14 * U, true);
+            gauge({float(W) / 2 - gw / 2, cy, gw, 4 * px()}, num(*mp, "prog"), pal::acc);
+        }
+        for (int i = 0; i < n; ++i) {
+            const ui::Rect r{box.x + pad + float(i) * (sw + gap), box.y + pad, sw, sw};
+            const Slot& s = slots[std::size_t(i)];
+            const Json c = i < int(checked.size()) ? checked[std::size_t(i)] : Json();
+            const bool off = s.id.empty() || (c.is_object() && !flag(c, "can"));
+            fill(r.x, r.y, r.w, r.h, pal::fd);
+            fill(r.x + b, r.y + b, r.w - 2 * b, r.h - 2 * b, off ? pal::fd : pal::panel2);
+            const Json def = i < int(defs.size()) ? defs[std::size_t(i)] : Json::object();
+            std::string name = c.is_object() && !str(c, "name").empty() ? str(c, "name") : def.contains("name") ? L(str(def, "name")) : s.id;
+            if (!str(def, "icon").empty())
+                glyph(str(def, "icon"), r.x + (sw - 32 * U) / 2, r.y + (sw - 32 * U) / 2, 32 * U, pal::text, i == 0 ? pal::acc : pal::fl, off ? 0.35f : 1.0f);
+            else
+                for (const auto& [re, sp] : actsRe)
+                    if (std::regex_search(s.id, re)) {
+                        blit(sprite(sp), r.x + (sw - 32 * U) / 2, r.y + (sw - 32 * U) / 2, 32 * U, 32 * U, off ? 0.35f : 1.0f);
+                        break;
+                    }
+            text(r.x + 4 * U, r.y + 2 * U, std::to_string(i + 1), pal::dim, 11 * U);
+            ui.claim(r);
+            if (r.contains(in.mouseX, in.mouseY)) {
+                tipText = std::to_string(i + 1) + ": " + name + (off && c.is_object() && !str(c, "why").empty() ? " (" + str(c, "why") + ")" : "");
+                if (!screens->any()) {
+                    if (in.pressed) useSlot(i);
+                    if (in.rightPressed && i >= int(defs.size())) {
+                        slots[std::size_t(i)] = Slot{};
+                        checkBar();
+                    }
+                }
+            }
+        }
+    }
+    // LR-177: the hint by the pointer (v2 has no bottom bar to show it)
+    void drawTip() {
+        if (tipText.empty()) return;
+        const float px0 = 15 * U, w = std::min(float(W) * 0.4f, textW(tipText, px0) + 20 * U), h = textH(px0) + 12 * U;
+        float x = in.mouseX + 18 * U, y = in.mouseY + 20 * U;
+        if (x + w > float(W) - 4 * U) x = in.mouseX - w - 10 * U;
+        if (y + h > float(H) - 4 * U) y = in.mouseY - h - 10 * U;
+        fill(x, y, w, h, pal::fd);
+        fill(x + U, y + U, w - 2 * U, h - 2 * U, pal::panel);
+        text(x + 10 * U, y + 6 * U, ui.fit(tipText, w - 20 * U, fs(px0)), pal::text, px0);
+    }
     float sh_dock() const { return 44 * U; }
+    // LR-177: the context menu of the design "Game v2": a themed card with the name and a line of
+    // who it is; on a person Talk (T), Trade, Ask... (opens the acts on them), Play as (only one's
+    // own kin, LR-138), Inspect; on oneself or a thing the acts at once
+    void drawMenuV2() {
+        const float w = std::round(340 * U), rowH = std::round(34 * U), fr = float(theme().border + theme().inner + theme().seam) * U;
+        const float pad = std::round(6 * U) + fr;
+        const Json* tp = menuTarget >= 0 ? person(menuTarget) : nullptr;
+        const bool withPerson = tp && str(*tp, "sp").empty();
+        const Json* mp = person(me);
+        const bool kin = withPerson && mp && !str(*mp, "fam").empty() && str(*tp, "fam") == str(*mp, "fam") && flag(*tp, "alive");
+        std::string sub;
+        if (withPerson) {
+            sub = std::to_string(int(num(*tp, "age")));
+            if (!str(*tp, "fam").empty()) sub += " · " + str(*tp, "fam");
+            sub += " · " + actOf(*tp);
+        }
+        struct Row {
+            std::string icon, name, hint;
+            ui::Colour col;
+            int kind;   // 0 talk 1 trade 2 ask 3 play 4 inspect 10+i act i
+            float indent = 0;
+        };
+        std::vector<Row> rows;
+        const bool showActs = !withPerson || menuAsk;
+        if (withPerson) {
+            rows.push_back({"talk", L("ui2d.talk.open"), "T", pal::text, 0});
+            rows.push_back({"coin", L("ui2d.talk.trade"), "", pal::text, 1});
+            rows.push_back({"hand", L("ui2d.hv.ask"), menuAsk ? "v" : ">", pal::text, 2});
+        }
+        if (showActs) {
+            int i = 0;
+            for (const auto& a : menuActs) {
+                const float mins = float(num(a, "minutes"));
+                const std::string tm = mins <= 0 ? "" : mins >= 60 ? L("ui2d.hours", {{"n", std::to_string(int(std::lround(mins / 60)))}}) : L("ui2d.minutes", {{"n", std::to_string(int(mins))}});
+                rows.push_back({"", str(a, "name"), tm, flag(a, "can") ? pal::text : pal::dim, 10 + i++, withPerson ? 22 * U : 0});
+            }
+            if (menuActs.empty()) rows.push_back({"cross", L("ui2d.no_acts"), "", pal::dim, -1, withPerson ? 22 * U : 0});
+        }
+        if (withPerson) {
+            if (kin) rows.push_back({"hero", L("ui2d.hv.play_as", {{"name", str(*tp, "name")}}), "", pal::acc, 3});
+            rows.push_back({"eye", L("ui2d.insp.open"), "", pal::text, 4});
+        }
+        const float headH = 30 * U + (sub.empty() ? 0 : 20 * U) + 10 * U;
+        const float listMax = float(H) - 40 * U - headH - 2 * pad;
+        const float h = std::round(headH + std::min(listMax, float(rows.size()) * rowH) + 2 * pad);
+        const float x = std::round(std::min(menuX + 14 * U, float(W) - w - 10 * U)), y = std::round(std::max(10 * U, std::min(menuY - 10 * U, float(H) - h - 10 * U)));
+        const ui::Rect box{x, y, w, h};
+        panel(box);
+        head(x + pad + 4 * U, y + pad + 2 * U, ui.fit(menuTitle, w - 2 * pad, fs(21 * U), true), pal::text, 21 * U);
+        if (!sub.empty()) text(x + pad + 4 * U, y + pad + 30 * U, ui.fit(sub, w - 2 * pad - 8 * U, fs(14 * U)), pal::dim, 14 * U);
+        fill(x + pad, y + pad + headH - 6 * U, w - 2 * pad, std::round(2 * U), pal::fd);
+        const ui::Rect listR{x + pad, y + pad + headH, w - 2 * pad, h - headH - 2 * pad};
+        const ui::Rect c = ui.beginScroll(ui::widgetId("menu2.rows"), listR);
+        float yy = c.y;
+        int pick = -100;
+        bool pinPick = false;
+        for (std::size_t k = 0; k < rows.size(); ++k) {
+            const Row& r = rows[k];
+            const ui::Rect rr{c.x, yy, c.w, rowH};
+            const bool hot = rr.contains(in.mouseX, in.mouseY) && listR.contains(in.mouseX, in.mouseY);
+            if (hot) fill(rr.x, rr.y, rr.w, rr.h, ui::Colour(1, 1, 1, 0.08f));
+            float tx = rr.x + 8 * U + r.indent;
+            if (!r.icon.empty()) glyph(r.icon, tx, rr.y + (rowH - 22 * U) / 2, 22 * U, r.col, pal::fl);
+            else if (r.kind >= 10) {
+                for (const auto& [re, sp] : actsRe)
+                    if (std::regex_search(str(menuActs[std::size_t(r.kind - 10)], "id"), re)) {
+                        blit(sprite(sp), tx - 2 * U, rr.y + (rowH - 26 * U) / 2, 26 * U, 26 * U, r.col.a < 1 || !flag(menuActs[std::size_t(r.kind - 10)], "can") ? 0.45f : 1.0f);
+                        break;
+                    }
+            }
+            tx += 32 * U;
+            const float hw = r.hint.empty() ? 0 : textW(r.hint, 11 * U) + 8 * U;
+            const float pinW = r.kind >= 10 ? 20 * U : 0;
+            text(tx, rr.y + (rowH - textH(17 * U)) / 2, ui.fit(r.name, rr.right() - tx - hw - pinW - 6 * U, fs(17 * U)), r.col, 17 * U);
+            if (!r.hint.empty()) text(rr.right() - pinW - hw, rr.y + (rowH - textH(11 * U)) / 2, r.hint, pal::dim, 11 * U);
+            if (r.kind >= 10) {
+                const ui::Rect pin{rr.right() - pinW, rr.y, pinW, rowH};
+                text(pin.x + 4 * U, rr.y + (rowH - textH(15 * U)) / 2, "+", pin.contains(in.mouseX, in.mouseY) ? pal::acc : pal::dim, 15 * U);
+                if (hot && in.pressed && pin.contains(in.mouseX, in.mouseY)) pinPick = true;
+                if (hot && !str(menuActs[std::size_t(r.kind - 10)], "why").empty() && !flag(menuActs[std::size_t(r.kind - 10)], "can"))
+                    tipText = str(menuActs[std::size_t(r.kind - 10)], "why");
+            }
+            if (hot && in.pressed) pick = r.kind;
+            yy += rowH;
+        }
+        ui.endScroll(yy);
+        const long long target = menuTarget;
+        if (pick == 0 || pick == 1) {
+            menuOpen = false;
+            screens->open(pick == 0 ? "talk" : "trade", Json(target));
+            return;
+        }
+        if (pick == 2) {
+            menuAsk = !menuAsk;
+            return;
+        }
+        if (pick == 3) {
+            menuOpen = false;
+            cmdToast({{"op", "cmd"}, {"type", "take_control"}, {"args", {{"id", target}}}});
+            poll();
+            return;
+        }
+        if (pick == 4) {
+            menuOpen = false;
+            screens->open("inspect", Json(target));
+            return;
+        }
+        if (pick >= 10) {
+            const Json a = menuActs[std::size_t(pick - 10)];
+            if (pinPick) {
+                pinToBar(Slot{"act", str(a, "id"), withPerson});
+                return;
+            }
+            if (!flag(a, "can")) return;
+            if (a.contains("choices") && a["choices"].is_array()) {   // LR-123: the choices replace the list
+                Json list = Json::array();
+                for (Json ch : a["choices"]) {
+                    ch["minutes"] = a.value("minutes", 0);
+                    list.push_back(ch);
+                }
+                menuActs = list;
+                menuTitle = str(a, "name");
+                return;
+            }
+            menuOpen = false;
+            if (!str(a, "cmd").empty()) {   // LR-122: put on / take off
+                cmdToast({{"op", "cmd"}, {"type", str(a, "cmd")}, {"args", {{"id", me}, {"item", str(a, "item")}}}});
+                poll();
+                return;
+            }
+            perform(str(a, "id"), target);
+            return;
+        }
+        if (in.pressed && !box.contains(in.mouseX, in.mouseY)) menuOpen = false;
+    }
     void drawMenu() {
         if (!menuOpen) return;
+        if (useV2) {
+            drawMenuV2();
+            return;
+        }
         const float w = 340 * U, rowH = 40 * U, pad = 8 * U;
         std::size_t n = menuActs.size();
         const bool withPerson = menuTarget >= 0 && person(menuTarget) && str(*person(menuTarget), "sp").empty();
@@ -3315,6 +3729,7 @@ struct Window::Impl : Ctx {
         menuTitle = title;
         menuX = sx, menuY = sy;
         menuOpen = true;
+        menuAsk = false;
     }
     void perform(const std::string& id, long long target) {
         path.clear();
@@ -3377,6 +3792,11 @@ struct Window::Impl : Ctx {
             toggleFullscreen();
             return true;
         }
+        // LR-177: the rail's keys and Esc for a drawer come before the screens' letters
+        if (useV2 && screens && !(SDL_GetModState() & (SDL_KMOD_CTRL | SDL_KMOD_ALT)) && hudV2Key(*this, *screens, sc)) {
+            menuOpen = false;
+            return true;
+        }
         if (screens && screens->key(sc, SDL_GetModState())) {
             menuOpen = false;
             return true;
@@ -3396,8 +3816,8 @@ struct Window::Impl : Ctx {
             return true;
         case SDL_SCANCODE_SPACE: togglePause(); return true;
         case SDL_SCANCODE_Z: zoom = zoom % 3 + 1; return true;
-        case SDL_SCANCODE_R: cycleRoofs(); return true;
-        case SDL_SCANCODE_G: glyphs = !glyphs; return true;
+        case SDL_SCANCODE_Y: cycleRoofs(); return true;     // LR-177: R is the kin, G the gods
+        case SDL_SCANCODE_F3: glyphs = !glyphs; return true;
         case SDL_SCANCODE_F: follow = !follow && (selId >= 0 || me >= 0); return true;
         case SDL_SCANCODE_F11: toggleFullscreen(); return true;
         case SDL_SCANCODE_ESCAPE:
@@ -3668,6 +4088,8 @@ struct Window::Impl : Ctx {
 
     void run(Host& h) {
         host = &h;
+        if (const char* s = SDL_getenv("LR_2D_HUD")) useV2 = std::string(s) != "v1";   // LR-177
+        if (const char* s = SDL_getenv("LR_2D_THEME")) themeForce = s;
         loadingFrame("");
         loadStatic();
         dataGen = lr::sim::data::generation();
@@ -3695,6 +4117,7 @@ struct Window::Impl : Ctx {
             screens->open(o, a);
             if (const char* t = SDL_getenv("LR_2D_TAB"); t && screens->top()) screens->top()->tab = t;
         }
+        if (const char* d = SDL_getenv("LR_2D_DRAWER")) hudV2Drawer(d);   // LR-177: a shot of a drawer
         const double start = nowMs();
         lastFrame = start;
         while (!host->quitting()) {
@@ -3718,12 +4141,16 @@ struct Window::Impl : Ctx {
             shotScript((t - start) / 1000);
             SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
             SDL_RenderClear(ren);
+            guard("theme", [&] { pickTheme(); });   // LR-177: the led person's culture
             ui.begin(in, W, H);
             guard("map", [&] { drawMap(); });
             guard("overlay", [&] { drawOverlay(); });
-            guard("side", [&] { drawSide(); });
-            guard("bar", [&] { drawBar(); });
+            if (!useV2) {
+                guard("side", [&] { drawSide(); });
+                guard("bar", [&] { drawBar(); });
+            }
             guard("screens", [&] { screens->draw(); });
+            if (useV2) guard("tip", [&] { drawTip(); });
             ui.end();
             guard("input", [&] { worldInput(); });
             if (!shotPath.empty() && (t - start) / 1000 > shotAfter) {

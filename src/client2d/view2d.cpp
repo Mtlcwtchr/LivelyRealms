@@ -294,6 +294,7 @@ Json personJson(const World& w, const ViewText& t, EntityId id) {
               {"winded", c.body.winded},
               {"mood", r2(c.mood(w.now()))},
               {"role", c.status.role},
+              {"roleName", c.status.role.empty() ? std::string() : t.name("household_role", c.status.role)},   // LR-177: the plate's epithet
               {"occ", c.occupation},
               {"pl", c.controller.isPlayer()},
               {"pid", c.controller.isPlayer() ? c.controller.playerId : 0},   // LR-160: whose person

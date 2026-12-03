@@ -1,0 +1,34 @@
+{
+ "_doc": "LR-177: HUD v2 2D-клиента (дизайн Game v2, gdd/ui/client_2d/design_v2). Читают tools/game_2d/native/hud2d_view.cpp и window2d.cpp, горячая перезагрузка. rail: колонка иконок справа (icon из sprites_2d/hud_v2_icons.json, key - клавиша, screen - окно (tab - его вкладка) или drawer - выдвижная панель journal|gods; name - ключ строки). hotbar: панель особых действий внизу (1..N): act - взаимодействие сима на себе, первое из списка, которое есть; icon - иконка. speeds: скорости кнопок часов (0 - пауза). journal: вкладки дневника (types - регулярное выражение по типу записи хроники, heard - только то, где ведомого не было). keys: клавиши окон, которые сдвинул рейл. status: значки состояний на плашке героя. build: дрэуер стройки - stations (что из мебели идёт во вкладку «Станки», по makes), help_act - просьба родичу помочь со стройкой.",
+ "rail": [
+  {"id": "items", "icon": "bag", "key": "I", "screen": "sheet", "tab": "things", "name": "ui2d.hv.rail.items"},
+  {"id": "body", "icon": "hero", "key": "K", "screen": "sheet", "tab": "overview", "name": "ui2d.hv.rail.body"},
+  {"id": "journal", "icon": "scroll", "key": "J", "drawer": "journal", "name": "ui2d.hv.rail.journal"},
+  {"id": "kin", "icon": "tree", "key": "R", "screen": "dynasty", "name": "ui2d.hv.rail.kin"},
+  {"id": "gods", "icon": "altar", "key": "G", "drawer": "gods", "name": "ui2d.hv.rail.gods"},
+  {"id": "build", "icon": "hammer", "key": "B", "screen": "build", "name": "ui2d.hv.rail.build"},
+  {"id": "settle", "icon": "people", "key": "V", "screen": "colony", "name": "ui2d.hv.rail.settle"}
+ ],
+ "hotbar": [
+  {"icon": "flame", "acts": ["pray_alone"], "name": "ui2d.hv.hot.pray"},
+  {"icon": "potion", "acts": ["drink_herb_tea"], "name": "ui2d.hv.hot.potion"},
+  {"icon": "jar", "acts": ["treat_self"], "name": "ui2d.hv.hot.salve"},
+  {"icon": "torch", "acts": ["light_candlestick"], "name": "ui2d.hv.hot.torch"},
+  {"icon": "horn", "acts": ["blow_whistle"], "name": "ui2d.hv.hot.horn"},
+  {"icon": "amulet", "acts": ["use_artifact"], "name": "ui2d.hv.hot.amulet"}
+ ],
+ "speeds": [0, 1, 4],
+ "journal": {
+  "tabs": [
+   {"id": "all", "name": "ui2d.hv.journal.all"},
+   {"id": "fight", "name": "ui2d.hv.journal.fight", "types": "battle|raid|war|duel|fight|combat|wound|death|kill|hunt"},
+   {"id": "heard", "name": "ui2d.hv.journal.heard", "heard": true}
+  ]
+ },
+  "build": {"stations": ["forge", "furnace", "anvil", "quench_tub", "grindstone", "oven", "quern", "mortar", "cook_pot", "workbench", "drying_rack", "chopping_block", "loom_frame", "weaving_frame", "tanning_pit", "wash_tub", "potter_wheel", "brewing_vat", "shrine"], "help_act": "ask_help"},
+ "keys": {"workshop": "U", "culture": "N", "roofs": "Y"},
+ "status": {
+  "wound": "drop", "bleeding": "drop", "tired": "zzz", "winded": "bolt", "hungry": "bowl", "sad": "moon",
+  "mood_good": "sun", "mood_bad": "eye", "favour": "star", "wrath": "bolt", "well": "sun"
+ }
+}

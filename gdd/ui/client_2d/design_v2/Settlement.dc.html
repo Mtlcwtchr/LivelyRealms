@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&family=Alegreya+SC:wght@500;700&family=Cormorant+SC:wght@600;700&family=Forum&family=Kelly+Slab&family=Pixelify+Sans:wght@400;600&family=Ruslan+Display&display=swap" rel="stylesheet">
+<style>body{margin:0;background:#050403} a{color:#e08a52} a:hover{color:#f0e4cc}</style>
+<script src="aq.js"></script>
+</helmet>
+<div data-screen-label="Поселение" style="position:relative;width:1500px;height:840px;box-sizing:border-box;font-family:Alegreya,serif;color:{{ t.ink }};background-color:{{ t.panel }};background-image:{{ t.tex }};background-size:{{ t.texSize }};border:{{ t.border }};box-shadow:{{ t.shadow }};display:flex;flex-direction:column">
+  <div style="height:{{ t.ornH }};margin:6px 6px 0;background-image:{{ t.orn }};background-size:{{ t.ornSize }};background-repeat:repeat-x;flex:none"></div>
+  <div style="display:flex;align-items:center;gap:20px;padding:14px 28px 12px;border-bottom:3px solid {{ t.fd }}">
+    <div style="display:flex;flex-direction:column">
+      <span style="font-family:{{ t.head }};letter-spacing:{{ t.headLs }};font-size:36px;line-height:1">{{ v.name }}</span>
+      <span style="font-size:16px;color:{{ t.dim }};font-style:italic">{{ c.label }} · {{ v.govType }} · {{ tabName }}</span>
+    </div>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:10px;padding:6px 12px;background-color:{{ t.panel2 }};border:2px solid {{ t.fd }}">
+      <div style="width:24px;height:24px;background-image:url({{ ic.crown }});background-size:100% 100%"></div>
+      <div style="display:flex;flex-direction:column;line-height:1.15"><span style="font-size:13px;color:{{ t.dim }}">{{ heroName }} · должность</span><span style="font-size:17px">{{ officeName }}</span></div>
+    </div>
+    <div title="Влияние: тратится на наказы, агитацию и голоса" style="display:flex;align-items:center;gap:8px;padding:6px 12px;background-color:{{ t.panel2 }};border:2px solid {{ t.fd }}">
+      <div style="width:22px;height:22px;background-image:url({{ ic.star }});background-size:100% 100%"></div>
+      <span style="font-family:'Pixelify Sans',monospace;font-size:20px">{{ infl }}</span><span style="font-size:13px;color:{{ t.dim }}">влияния</span>
+    </div>
+    <div onClick="{{ close }}" style="font-family:'Pixelify Sans',monospace;font-size:15px;cursor:pointer;color:{{ t.dim }};padding-left:8px">✕ ESC</div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:76px 1fr;flex:1;min-height:0">
+    <div style="display:flex;flex-direction:column;gap:6px;padding:16px 10px;border-right:3px solid {{ t.fd }};background-color:rgba(0,0,0,.14)">
+      <sc-for list="{{ tabs }}" as="b" hint-placeholder-count="5">
+        <div onClick="{{ b.pick }}" title="{{ b.n }}" style="width:56px;height:56px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;cursor:pointer;background-color:{{ b.bg }};border:3px solid {{ t.fd }};box-shadow:inset 0 0 0 2px {{ b.ring }}" style-hover="filter:brightness(1.25)">
+          <div style="width:32px;height:32px;background-image:url({{ b.ic }});background-size:100% 100%"></div>
+        </div>
+      </sc-for>
+    </div>
+
+    <!-- OVERVIEW -->
+    <sc-if value="{{ tab0 }}" hint-placeholder-val="{{ true }}">
+      <div style="display:grid;grid-template-columns:430px 1fr 1fr;gap:26px;padding:20px 26px;min-height:0">
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div style="font-family:'Pixelify Sans',monospace;font-size:13px;letter-spacing:.1em;color:{{ t.acc }}">УСТРОЙСТВО ВЛАСТИ</div>
+          <div style="font-size:17px;line-height:1.4;text-wrap:pretty">{{ v.gov }}</div>
+          <sc-for list="{{ powers }}" as="p" hint-placeholder-count="3">
+            <div style="display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:center;padding:8px 10px;background-color:{{ t.panel2 }}">
+              <div style="width:40px;height:40px;display:flex;align-items:center;justify-content:center;background-color:rgba(0,0,0,.2)"><div style="width:28px;height:28px;background-image:url({{ p.ic }});background-size:100% 100%"></div></div>
+              <div style="display:flex;flex-direction:column"><span style="font-size:18px;font-weight:700">{{ p.n }}</span><span style="font-size:14px;color:{{ t.dim }}">{{ p.d }}</span></div>
+            </div>
+          </sc-for>
+          <div style="padding:10px 12px;border:2px solid {{ t.acc }};font-size:16px;line-height:1.35">Вы — <b>{{ officeName }}</b>. {{ officeNote }}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div style="font-family:'Pixelify Sans',monospace;font-size:13px;letter-spacing:.1em;color:{{ t.acc }}">НАРОД</div>
+          <div style="display:flex;align-items:baseline;gap:12px"><span style="font-family:'Pixelify Sans',monospace;font-size:44px;line-height:1">146</span><span style="font-size:16px;color:{{ t.dim }}">душ · 14 родов</span></div>
+          <div style="display:flex;height:14px;border:2px solid {{ t.fd }}">
+            <div title="Свободные общинники: 98" style="width:67%;background-color:{{ t.acc }}"></div>
+            <div title="Чужаки и гости: 12" style="width:8%;background-color:{{ t.magic }}"></div>
+            <div title="Зависимые и работники: 36" style="width:25%;background-color:{{ t.dim }}"></div>
+          </div>
+          <div style="display:flex;gap:16px;font-size:14px;color:{{ t.dim }}"><span>свободные 98</span><span>чужаки 12</span><span>зависимые 36</span></div>
+          <div style="font-family:'Pixelify Sans',monospace;font-size:13px;letter-spacing:.1em;color:{{ t.acc }};margin-top:8px">ОБЩИЕ ЗАПАСЫ</div>
+          <sc-for list="{{ stores }}" as="s" hint-placeholder-count="4">
+            <div style="display:grid;grid-template-columns:26px 120px 1fr 92px;gap:10px;align-items:center;font-size:16px">
+              <div style="width:22px;height:22px;background-image:url({{ s.ic }});background-size:100% 100%"></div>
+              <span>{{ s.n }}</span>
+              <div style="position:relative;height:10px;background-color:rgba(0,0,0,.4);border:2px solid {{ t.fd }}"><div style="position:absolute;left:0;top:0;bottom:0;width:{{ s.pct }};background-color:{{ s.col }}"></div></div>
+              <span style="font-size:14px;color:{{ t.dim }};text-align:right">{{ s.v }}</span>
+            </div>
+          </sc-for>
+          <div style="font-family:'Pixelify Sans',monospace;font-size:13px;letter-spacing:.1em;color:{{ t.acc }};margin-top:8px">НАСТРОЕНИЕ · {{ moodWord }}</div>
+          <div style="position:relative;height:14px;background-color:rgba(0,0,0,.4);border:2px solid {{ t.fd }}"><div style="position:absolute;left:0;top:0;bottom:0;width:46%;background-color:{{ t.warn }}"></div><div style="position:absolute;left:50%;top:-4px;bottom:-4px;width:2px;background-color:{{ t.dim }}"></div></div>
+          <sc-for list="{{ moods }}" as="m" hint-placeholder-count="4">
+            <div style="display:flex;justify-content:space-between;font-size:15px"><span>{{ m.n }}</span><span style="font-family:'Pixelify Sans',monospace;color:{{ m.col }}">{{ m.v }}</span></div>
+          </sc-for>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div style="font-family:'Pixelify Sans',monospace;font-size:13px;letter-spacing:.1em;color:{{ t.acc }}">ЧТО ПРОИСХОДИТ</div>
+          <sc-for list="{{ events }}" as="e" hint-placeholder-count="4">
+            <div style="display:grid;grid-template-columns:28px 1fr;gap:12px;padding:10px 12px;background-color:{{ t.panel2 }};border-left:4px solid {{ e.col }}">
+              <div style="width:26px;height:26px;background-image:url({{ e.ic }});background-size:100% 100%"></div>
+              <div style="display:flex;flex-direction:column;gap:3px"><span style="font-size:18px;font-weight:700">{{ e.n }}</span><span style="font-size:15px;color:{{ t.dim }};line-height:1.3">{{ e.d }}</span><span onClick="{{ e.go }}" style="font-size:14px;color:{{ t.acc }};cursor:pointer">{{ e.a }} →</span></div>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- RIGHTS -->
+    <sc-if value="{{ tab1 }}">
+      <div style="display:flex;flex-direction:column;gap:12px;padding:16px 26px;min-height:0;overflow:hidden">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span style="font-size:15px;color:{{ t.dim }}">Примерить должность:</span>
+          <sc-for list="{{ offices }}" as="o" hint-placeholder-count="4">
+            <span onClick="{{ o.pick }}" style="font-size:15px;padding:4px 10px;cursor:pointer;background-color:{{ o.bg }};color:{{ o.fg }};border:2px solid {{ t.fd }}">{{ o.n }}</span>
+          </sc-for>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;flex:1;min-height:0;grid-template-rows:minmax(0,1fr)">
+          <sc-for list="{{ ladder }}" as="l" hint-placeholder-count="4">
+            <div style="display:flex;flex-direction:column;gap:5px;padding:10px;background-color:{{ l.bg }};border:3px solid {{ l.bc }};min-width:0;min-height:0;overflow:auto">
+              <div style="display:flex;align-items:center;gap:8px"><span style="font-family:'Pixelify Sans',monospace;font-size:13px;color:{{ l.col }}">{{ l.step }}</span><span style="font-family:{{ t.head }};letter-spacing:{{ t.headLs }};font-size:24px;color:{{ l.col }}">{{ l.n }}</span></div>
+              <span style="font-size:14px;color:{{ t.dim }};line-height:1.3">{{ l.d }}</span>
+              <sc-for list="{{ l.items }}" as="a" hint-placeholder-count="2">
+                <div title="{{ a.m }}" style="display:grid;grid-template-columns:22px 1fr;gap:8px;align-items:center;padding:4px 7px;background-color:rgba(0,0,0,.18);border:2px solid {{ a.bc }}">
+                  <div style="width:22px;height:22px;background-image:url({{ a.ic }});background-size:100% 100%"></div>
+                  <div style="display:flex;flex-direction:column;min-width:0"><span style="font-size:15px;line-height:1.2">{{ a.n }}</span><span style="font-size:12px;color:{{ a.mc }};font-family:'Pixelify Sans',monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ a.m }}</span></div>
+                </div>
+              </sc-for>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- ZONES -->
+    <sc-if value="{{ tab2 }}">
+      <div style="display:grid;grid-template-columns:960px 1fr;gap:22px;padding:16px 22px;min-height:0">
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div style="position:relative;width:960px;height:540px;border:3px solid {{ t.fd }};box-sizing:content-box;overflow:hidden">
+            <canvas ref="{{ cvRef }}" width="480" height="270" style="position:absolute;left:0;top:0;width:960px;height:540px;image-rendering:pixelated;filter:saturate(.7) brightness(.85)"></canvas>
+            <sc-for list="{{ zones }}" as="z" hint-placeholder-count="8">
+              <div onClick="{{ z.pick }}" title="{{ z.title }}" style="position:absolute;left:{{ z.x }};top:{{ z.y }};width:{{ z.w }};height:{{ z.h }};box-sizing:border-box;cursor:pointer;background-color:{{ z.fill }};border:{{ z.bd }};background-image:repeating-linear-gradient(45deg, transparent 0 6px, rgba(255,255,255,.08) 6px 8px)">
+                <span style="position:absolute;left:4px;top:3px;font-family:'Pixelify Sans',monospace;font-size:12px;padding:1px 5px;background-color:rgba(0,0,0,.65);color:#f3ead6;white-space:nowrap">{{ z.label }}</span>
+              </div>
+            </sc-for>
+            <sc-if value="{{ draft }}">
+              <div style="position:absolute;left:300px;top:428px;width:160px;height:96px;box-sizing:border-box;border:3px dashed {{ draft.col }};background-color:{{ draft.fill }}"><span style="position:absolute;left:4px;top:3px;font-family:'Pixelify Sans',monospace;font-size:12px;padding:1px 5px;background-color:rgba(0,0,0,.65);color:#f3ead6">{{ draft.label }}</span></div>
+            </sc-if>
+          </div>
+          <div style="display:flex;gap:6px">
+            <sc-for list="{{ ztypes }}" as="z" hint-placeholder-count="6">
+              <div onClick="{{ z.go }}" title="{{ z.why }}" style="flex:1;display:flex;align-items:center;gap:8px;padding:6px 8px;cursor:pointer;background-color:{{ z.bg }};border:2px solid {{ t.fd }}" style-hover="filter:brightness(1.15)">
+                <div style="width:16px;height:16px;flex:none;background-color:{{ z.col }}"></div>
+                <div style="display:flex;flex-direction:column;min-width:0"><span style="font-size:15px;line-height:1.1">{{ z.n }}</span><span style="font-family:'Pixelify Sans',monospace;font-size:11px;color:{{ z.mc }}">{{ z.mode }}</span></div>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;min-width:0">
+          <div style="font-family:'Pixelify Sans',monospace;font-size:13px;letter-spacing:.1em;color:{{ t.acc }}">ЗОНА</div>
+          <div style="display:flex;align-items:center;gap:10px"><div style="width:18px;height:18px;background-color:{{ zs.col }}"></div><span style="font-family:{{ t.head }};letter-spacing:{{ t.headLs }};font-size:26px;line-height:1.05">{{ zs.name }}</span></div>
+          <div style="display:grid;grid-template-columns:96px 1fr;gap:5px 10px;font-size:16px">
+            <span style="color:{{ t.dim }}">Тип</span><span>{{ zs.type }}</span>
+            <span style="color:{{ t.dim }}">Владелец</span><span>{{ zs.owner }}</span>
+            <span style="color:{{ t.dim }}">Площадь</span><span>{{ zs.area }}</span>
+            <span style="color:{{ t.dim }}">Сейчас</span><span>{{ zs.use }}</span>
+          </div>
+          <div style="padding:10px 12px;background-color:{{ t.panel2 }};border-left:4px solid {{ zs.rc }};display:flex;flex-direction:column;gap:6px">
+            <span style="font-size:15px;color:{{ t.dim }}">Ваше право на эту зону</span>
+            <div style="display:flex;align-items:center;gap:8px"><div style="width:20px;height:20px;background-image:url({{ zs.ric }});background-size:100% 100%"></div><span style="font-size:18px;color:{{ zs.rc }}">{{ zs.right }}</span></div>
+            <span style="font-size:14px;color:{{ t.dim }};line-height:1.3">{{ zs.why }}</span>
+          </div>
+          <div onClick="{{ zs.go }}" style="padding:10px;text-align:center;font-size:17px;cursor:pointer;background-color:{{ zs.bbg }};color:{{ zs.bfg }};border:3px solid {{ t.fd }}">{{ zs.btn }}</div>
+          <div style="font-size:15px;color:{{ t.warn }};min-height:40px">{{ note }}</div>
+          <div style="margin-top:auto;display:flex;flex-direction:column;gap:3px;font-size:14px;color:{{ t.dim }}">
+            <sc-for list="{{ legend }}" as="g" hint-placeholder-count="6">
+              <span style="display:flex;align-items:center;gap:8px"><span style="width:10px;height:10px;background-color:{{ g.col }}"></span>{{ g.n }} — {{ g.c }}</span>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- ORDERS & PROPOSALS -->
+    <sc-if value="{{ tab3 }}">
+      <div style="display:grid;grid-template-columns:1fr 560px;gap:24px;padding:18px 26px;min-height:0">
+        <div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+          <div style="font-family:'Pixelify Sans',monospace;font-size:13px;letter-spacing:.1em;color:{{ t.acc }}">НАКАЗЫ И УКАЗЫ В СИЛЕ</div>
+          <sc-for list="{{ orders }}" as="o" hint-placeholder-count="3">
+            <div style="display:grid;grid-template-columns:26px 1fr 140px;gap:12px;align-items:center;padding:8px 12px;background-color:{{ t.panel2 }}">
+              <div style="width:24px;height:24px;background-image:url({{ o.ic }});background-size:100% 100%"></div>
+              <div style="display:flex;flex-direction:column"><span style="font-size:17px">{{ o.n }}</span><span style="font-size:14px;color:{{ t.dim }}">{{ o.by }}</span></div>
+              <div style="display:flex;flex-direction:column;gap:3px"><span style="font-family:'Pixelify Sans',monospace;font-size:12px;color:{{ t.dim }};text-align:right">{{ o.due }}</span><div style="position:relative;height:6px;background-color:rgba(0,0,0,.4)"><div style="position:absolute;left:0;top:0;bottom:0;width:{{ o.pct }};background-color:{{ t.good }}"></div></div></div>
+            </div>
+          </sc-for>
+          <sc-if value="{{ noOrders }}"><div style="font-size:15px;color:{{ t.dim }};padding:6px 12px">{{ noOrders }}</div></sc-if>
+          <div style="font-family:'Pixelify Sans',monospace;font-size:13px;letter-spacing:.1em;color:{{ t.acc }};margin-top:10px">ПРЕДЛОЖЕНИЯ</div>
+          <sc-for list="{{ props }}" as="p" hint-placeholder-count="4">
+            <div onClick="{{ p.pick }}" style="display:grid;grid-template-columns:1fr 160px 70px;gap:12px;align-items:center;padding:9px 12px;cursor:pointer;background-color:{{ p.bg }};border-left:4px solid {{ p.bl }}">
+              <div style="display:flex;flex-direction:column;min-width:0"><span style="font-size:17px">{{ p.n }}</span><span style="font-size:14px;color:{{ t.dim }}">{{ p.by }} → {{ p.to }}</span></div>
+              <div style="display:flex;flex-direction:column;gap:3px"><div style="display:flex;height:8px;border:2px solid {{ t.fd }}"><div style="width:{{ p.yes }};background-color:{{ t.good }}"></div><div style="width:{{ p.und }};background-color:{{ t.dim }}"></div><div style="flex:1;background-color:{{ t.bad }}"></div></div><span style="font-family:'Pixelify Sans',monospace;font-size:11px;color:{{ t.dim }}">{{ p.due }}</span></div>
+              <span style="font-family:'Pixelify Sans',monospace;font-size:18px;text-align:right;color:{{ p.cc }}">{{ p.ch }}</span>
+            </div>
+          </sc-for>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;padding:14px 16px;background-color:{{ t.panel2 }};border:3px solid {{ t.fd }};min-height:0">
+          <span style="font-family:{{ t.head }};letter-spacing:{{ t.headLs }};font-size:24px;line-height:1.1">{{ ps.n }}</span>
+          <span style="font-size:15px;color:{{ t.dim }}">{{ ps.by }} → {{ ps.to }} · {{ ps.due }}</span>
+          <div style="display:flex;align-items:baseline;gap:10px"><span style="font-family:'Pixelify Sans',monospace;font-size:36px;color:{{ ps.cc }};line-height:1">{{ ps.ch }}</span><span style="font-size:15px;color:{{ t.dim }}">шанс принятия</span></div>
+          <div style="display:flex;flex-direction:column;gap:3px">
+            <sc-for list="{{ ps.factors }}" as="f" hint-placeholder-count="5">
+              <div style="display:flex;justify-content:space-between;font-size:15px;border-bottom:1px dashed rgba(127,127,127,.3);padding:2px 0"><span>{{ f.n }}</span><span style="font-family:'Pixelify Sans',monospace;color:{{ f.col }}">{{ f.v }}</span></div>
+            </sc-for>
+          </div>
+          <div style="font-family:'Pixelify Sans',monospace;font-size:12px;letter-spacing:.1em;color:{{ t.acc }};margin-top:4px">ГОЛОСА</div>
+          <div style="display:flex;flex-direction:column;gap:3px;overflow:hidden">
+            <sc-for list="{{ ps.votes }}" as="x" hint-placeholder-count="6">
+              <div style="display:grid;grid-template-columns:20px 150px 1fr;gap:8px;align-items:center;font-size:15px">
+                <div style="width:18px;height:18px;background-image:url({{ x.ic }});background-size:100% 100%"></div>
+                <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ x.n }}</span>
+                <span style="color:{{ t.dim }};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ x.why }}</span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="display:flex;gap:6px;margin-top:auto">
+            <sc-for list="{{ ps.btns }}" as="b" hint-placeholder-count="3">
+              <div onClick="{{ b.go }}" title="{{ b.tip }}" style="flex:1;padding:8px 6px;text-align:center;font-size:15px;cursor:pointer;background-color:{{ b.bg }};color:{{ b.fg }};border:2px solid {{ t.fd }}">{{ b.n }}</div>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <!-- BUILD -->
+    <sc-if value="{{ tab4 }}">
+      <div style="display:grid;grid-template-columns:270px 504px 1fr;gap:24px;padding:18px 24px;min-height:0">
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div style="font-family:'Pixelify Sans',monospace;font-size:13px;letter-spacing:.1em;color:{{ t.acc }}">ЗАМЫСЕЛ</div>
+          <sc-for list="{{ bps }}" as="b" hint-placeholder-count="5">
+            <div onClick="{{ b.pick }}" style="display:flex;flex-direction:column;gap:2px;padding:8px 10px;cursor:pointer;background-color:{{ b.bg }};border-left:4px solid {{ b.bl }}"><span style="font-size:17px">{{ b.n }}</span><span style="font-size:13px;color:{{ t.dim }};line-height:1.25">{{ b.req }}</span></div>
+          </sc-for>
+          <div style="margin-top:auto;font-size:14px;color:{{ t.dim }};line-height:1.35">Готовых зданий нет. Стены, крыша и пол возводятся по клеткам; чем станет помещение — решает то, что в нём стоит.</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div style="position:relative;width:504px;height:378px;display:grid;grid-template-columns:repeat(12,42px);grid-template-rows:repeat(9,42px);border:3px solid {{ t.fd }};box-sizing:content-box;background-color:{{ groundCol }}">
+            <sc-for list="{{ cells }}" as="q" hint-placeholder-count="108">
+              <div onClick="{{ q.go }}" title="{{ q.tip }}" style="box-sizing:border-box;display:flex;align-items:center;justify-content:center;cursor:{{ q.cur }};background-color:{{ q.bg }};border:{{ q.bd }}">
+                <div style="width:30px;height:30px;background-image:{{ q.img }};background-size:100% 100%"></div>
+              </div>
+            </sc-for>
+          </div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap">
+            <sc-for list="{{ furn }}" as="f" hint-placeholder-count="8">
+              <div onClick="{{ f.pick }}" title="{{ f.n }}" style="display:flex;align-items:center;gap:6px;padding:4px 8px;cursor:pointer;background-color:{{ f.bg }};color:{{ f.fg }};border:2px solid {{ t.fd }};font-size:14px">
+                <div style="width:20px;height:20px;background-image:url({{ f.ic }});background-size:100% 100%"></div>{{ f.n }}
+              </div>
+            </sc-for>
+          </div>
+          <span style="font-size:13px;color:{{ t.dim }}">Выберите предмет и нажмите на клетку пола. Повторный клик — убрать.</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
+          <div style="padding:12px 14px;background-color:{{ t.panel2 }};border:3px solid {{ room.bc }};display:flex;flex-direction:column;gap:4px">
+            <span style="font-size:14px;color:{{ t.dim }}">Помещение распознано как</span>
+            <span style="font-family:{{ t.head }};letter-spacing:{{ t.headLs }};font-size:28px;line-height:1.05;color:{{ room.col }}">{{ room.n }}</span>
+            <span style="font-size:15px;color:{{ t.dim }}">{{ room.d }}</span>
+          </div>
+          <div style="font-family:'Pixelify Sans',monospace;font-size:13px;letter-spacing:.1em;color:{{ t.acc }}">ТРЕБОВАНИЯ ЗАМЫСЛА</div>
+          <sc-for list="{{ reqs }}" as="r" hint-placeholder-count="3">
+            <div style="display:flex;align-items:center;gap:8px;font-size:16px"><div style="width:18px;height:18px;background-image:url({{ r.ic }});background-size:100% 100%"></div><span style="color:{{ r.col }}">{{ r.n }}</span><span style="margin-left:auto;font-family:'Pixelify Sans',monospace;font-size:13px;color:{{ r.col }}">{{ r.v }}</span></div>
+          </sc-for>
+          <div style="font-family:'Pixelify Sans',monospace;font-size:13px;letter-spacing:.1em;color:{{ t.acc }};margin-top:4px">КАЧЕСТВО</div>
+          <sc-for list="{{ quality }}" as="r" hint-placeholder-count="3">
+            <div style="display:flex;justify-content:space-between;font-size:15px"><span>{{ r.n }}</span><span style="color:{{ r.col }}">{{ r.v }}</span></div>
+          </sc-for>
+          <div style="font-family:'Pixelify Sans',monospace;font-size:13px;letter-spacing:.1em;color:{{ t.acc }};margin-top:4px">ВОЗВЕДЕНИЕ · {{ mat }}</div>
+          <sc-for list="{{ stages }}" as="r" hint-placeholder-count="5">
+            <div style="display:grid;grid-template-columns:100px 1fr 40px;gap:8px;align-items:center;font-size:15px"><span>{{ r.n }}</span><div style="position:relative;height:8px;background-color:rgba(0,0,0,.4);border:2px solid {{ t.fd }}"><div style="position:absolute;left:0;top:0;bottom:0;width:{{ r.pct }};background-color:{{ t.good }}"></div></div><span style="font-family:'Pixelify Sans',monospace;font-size:12px;text-align:right">{{ r.pct }}</span></div>
+          </sc-for>
+          <span style="font-size:14px;color:{{ t.dim }}">Строят: {{ builders }}</span>
+        </div>
+      </div>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1500,&quot;height&quot;:840},&quot;culture&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;hellenic&quot;,&quot;assyrian&quot;,&quot;egyptian&quot;,&quot;steppe&quot;,&quot;northern&quot;],&quot;default&quot;:&quot;hellenic&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;tab&quot;:{&quot;editor&quot;:&quot;int&quot;,&quot;default&quot;:0,&quot;min&quot;:0,&quot;max&quot;:4,&quot;tsType&quot;:&quot;number&quot;},&quot;office&quot;:{&quot;editor&quot;:&quot;int&quot;,&quot;default&quot;:1,&quot;min&quot;:0,&quot;max&quot;:3,&quot;tsType&quot;:&quot;number&quot;},&quot;onClose&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;() =&gt; void&quot;}}">
+const VOC = {
+  hellenic: { name: 'Ксанфия у мыса', govType: 'басилевс · совет · экклесия', ruler: 'Басилевс', rulerName: 'Антифат', council: 'Совет геронтов', assembly: 'Экклесия', gov: 'Басилевс ведёт войско и приносит жертвы за всех. Совет геронтов судит. Землю, войну и изгнание решает экклесия — собрание свободных мужей с оружием.', offices: ['Свободный общинник', 'Хранитель межей', 'Геронт', 'Басилевс'], o1: ['fields'], decree: ['store', 'feast', 'militia'], water: 'общий колодец', lockTax: false },
+  assyrian: { name: 'Бит-Адапа на канале', govType: 'энси · совет · пухрум', ruler: 'Энси', rulerName: 'Ишме-Даган', council: 'Совет шибутум', assembly: 'Пухрум', gov: 'Энси правит от имени бога города и храма. Совет старейшин-шибутум ведёт тяжбы. Пухрум — собрание граждан — созывают в смуту и при выборе энси.', offices: ['Общинник', 'Гугаллум, смотритель каналов', 'Шибутум', 'Энси'], o1: ['water', 'fields'], decree: ['fields', 'water', 'store', 'feast', 'militia', 'tax', 'stranger', 'craft'], water: 'канал', lockTax: 'Подати назначают только энси и храм' },
+  egyptian: { name: 'Пер-Нехту у излучины', govType: 'номарх · кенбет', ruler: 'Номарх', rulerName: 'Хнумхотеп', council: 'Кенбет', assembly: null, gov: 'Номарх правит номом от имени фараона. Кенбет — совет почтенных — делит землю после разлива и судит. Народного собрания нет: остаётся прошение.', offices: ['Земледелец', 'Писец полей', 'Член кенбета', 'Номарх'], o1: ['fields'], decree: ['fields', 'graze', 'water', 'store', 'feast', 'militia', 'tax', 'exile', 'stranger', 'craft'], water: 'оросительный канал', lockTax: 'Подати назначает только номарх от имени фараона' },
+  steppe: { name: 'Кочевье у Белого брода', govType: 'вождь · старейшины · курултай', ruler: 'Вождь', rulerName: 'Идантирс', council: 'Старейшины рода', assembly: 'Курултай', gov: 'Вождя выбирает курултай, и курултай же решает, куда и когда кочевать. Вождь ведёт в набег и делит добычу.', offices: ['Воин рода', 'Хранитель пастбищ', 'Старейшина', 'Вождь'], o1: ['graze'], decree: ['militia', 'store', 'feast'], water: 'брод и колодцы', lockTax: false },
+  northern: { name: 'Бережье у Тёмного озера', govType: 'хёвдинг · старейшины · тинг', ruler: 'Хёвдинг', rulerName: 'Вышеслав', council: 'Старейшины', assembly: 'Тинг', gov: 'Хёвдинг ведёт в бой и судит малые споры. Закон говорит тинг: там решают землю, виру и изгнание. Против тинга хёвдинг не стоит.', offices: ['Бонд, вольный', 'Староста конца', 'Старейшина', 'Хёвдинг'], o1: ['fields', 'graze'], decree: ['militia', 'feast'], water: 'колодец', lockTax: false }
+};
+const ACTIONS = [
+  ['home', 'Строить и перестраивать свой дом', 'hammer'], ['plot', 'Засеять и огородить свой надел', 'sack'],
+  ['fields', 'Распределить общинные поля', 'map', 10], ['graze', 'Назначить выпас стад', 'skin', 8], ['water', 'Созвать людей чистить {water}', 'drop', 12],
+  ['store', 'Открыть общий амбар', 'jar'], ['craft', 'Отвести место под мастерскую', 'anvil'], ['feast', 'Объявить праздник {god}', 'flame'],
+  ['militia', 'Созвать ополчение', 'spear'], ['tax', 'Ввести новую подать', 'coin'], ['exile', 'Изгнать человека из общины', 'boot'], ['stranger', 'Принять чужака в общину', 'people']
+];
+const ZT = [['Поля', '#d9b44a', 'fields'], ['Пастбища', '#7fbf5a', 'graze'], ['Склады', '#b07a4a', 'store'], ['Жильё', '#d9603a', 'home'], ['Святилище', '#8fd0f0', 'feast'], ['Мастерские', '#b08ae0', 'craft']];
+// [typeIdx, name, owner(key), x,y,w,h logical, use]
+const ZONES = [[3, 'Дом {house}', 'me', 128, 38, 104, 90, 'Живут 6 человек'], [0, 'Надел {house}', 'me', 118, 146, 116, 64, 'Ячмень, всходы'], [0, 'Общинное поле у рощи', 'com', 236, 20, 54, 80, 'Под паром — спор о меже'], [1, 'Общий выгон', 'com', 234, 170, 56, 52, 'Козы трёх родов'], [2, 'Общий амбар', 'ruler', 30, 140, 62, 50, 'Зерно на 4 луны'], [4, 'Источник: {creature}', 'gods', 98, 36, 30, 30, 'Чтят, но боятся'], [5, 'Кузня и гончарня', 'rival', 26, 60, 66, 60, 'Работают на продажу'], [3, 'Дома: {rival}', 'rival', 20, 200, 76, 62, 'Живут 11 человек']];
+const BPS = [['Жилая комната', 'очаг, стол, 2 лежанки', { hearth: [1, 9], table: [1, 9], bed: [2, 9] }], ['Кладовая', '4 сосуда, без огня', { pithos: [4, 99], hearth: [0, 0] }], ['Мастерская ткача', 'станок, стол', { loom: [1, 9], table: [1, 9] }], ['Домашнее святилище', 'алтарь и ничего лишнего', { altar: [1, 1], bed: [0, 0], table: [0, 0] }], ['Хлев', '2 яслей, без лежанок', { trough: [2, 99], bed: [0, 0] }]];
+const FURN = [['hearth', 'Очаг', 'flame'], ['table', 'Стол', 'table'], ['bed', 'Лежанка', 'bed'], ['pithos', 'Сосуд', 'jar'], ['loom', 'Станок', 'loom'], ['altar', 'Алтарь', 'altar'], ['trough', 'Ясли', 'bowl']];
+const FN = { hearth: 'очаг', table: 'стол', bed: 'лежанка', pithos: 'сосуд', loom: 'станок', altar: 'алтарь', trough: 'ясли' };
+const PRESET = [{ 43: 'hearth', 46: 'table', 26: 'bed' }, { 14: 'pithos', 15: 'pithos', 16: 'pithos' }, { 38: 'loom' }, { 41: 'altar', 26: 'bed' }, { 62: 'trough' }];
+const GW = 12, GH = 9;
+
+class Component extends DCLogic {
+  state = { tab: this.props.tab ?? 0, office: null, zsel: 2, paint: null, note: '', psel: 0, voted: {}, extra: [], agit: 0, bp: 0, placed: { ...PRESET[0] }, tool: 'bed', ready: !!window.AQ };
+  cvRef = el => { this.cv = el; if (el && window.AQ) AQ.drawWorld(el, AQ.get(this.cu()), {}); };
+  componentDidMount() { if (!window.AQ) this.poll = setInterval(() => { if (window.AQ) { clearInterval(this.poll); this.setState({ ready: true }); } }, 80); }
+  componentWillUnmount() { clearInterval(this.poll); }
+  componentDidUpdate() { if (this.cv && window.AQ && this.lastC !== this.cu()) { this.lastC = this.cu(); AQ.drawWorld(this.cv, AQ.get(this.lastC), {}); } }
+  cu() { return this.props.culture || (window.AQ && AQ.getCulture()) || 'hellenic'; }
+  renderVals() {
+    if (!window.AQ) return { t: {}, c: {}, v: {}, ic: {}, zs: {}, ps: {}, room: {} };
+    const cu = this.cu(), c = AQ.get(cu), t = c.t, N = c.names, s = this.state, v = VOC[cu];
+    const S = x => AQ.sub(c, String(x).replace('{water}', v.water));
+    const I = (n, a, b) => AQ.icon(n, a || t.ink, b || t.fl);
+    const office = s.office ?? (this.props.office ?? 1);
+    const target = office >= 2 || !v.assembly ? v.council : v.assembly;
+    const level = id => {
+      if (id === 'home' || id === 'plot') return { k: 'free' };
+      if (office === 3) return v.decree.includes(id) ? { k: 'decree' } : { k: 'prop', to: v.assembly || v.council, why: `Даже ${v.ruler.toLowerCase()} не решает это без: ${(v.assembly || v.council).toLowerCase()}` };
+      if (id === 'tax' && v.lockTax) return { k: 'lock', why: v.lockTax };
+      if (id === 'militia' && office < 2) return { k: 'lock', why: `Вопрос войны выносят только: ${v.council.toLowerCase()} и ${v.ruler.toLowerCase()}` };
+      if (id === 'exile' && office < 1) return { k: 'lock', why: 'Обвинять перед общиной может лишь должностное лицо или пострадавший род' };
+      if (office >= 1 && v.o1.includes(id)) { const a = ACTIONS.find(x => x[0] === id); return { k: 'order', cost: a[3] || 8 }; }
+      return { k: 'prop', to: target };
+    };
+    const tabsDef = [['people', 'Обзор'], ['crown', 'Права · лестница воли'], ['map', 'Зоны'], ['talk', 'Наказы и предложения'], ['hammer', 'Стройка']];
+    const tabs = tabsDef.map(([ic, n], i) => ({ n, ic: I(ic, i === s.tab ? t.onAcc : t.ink, i === s.tab ? t.fd : t.fl), bg: i === s.tab ? t.acc : t.panel, ring: i === s.tab ? t.acc : t.fl, pick: () => this.setState({ tab: i, note: '' }) }));
+    const officeNote = office === 0 ? `Своё — свободно, остальное — только предложением на: ${target.toLowerCase()}.` : office === 1 ? `В своей сфере вы отдаёте наказы за влияние; прочее несёте на: ${target.toLowerCase()}.` : office === 2 ? `Вы голосуете и выносите вопросы прямо на: ${v.council.toLowerCase()}.` : `Вы издаёте указы — но обычай ограничивает и вас.`;
+    const out = { t, c, v, tabs, tab0: s.tab === 0, tab1: s.tab === 1, tab2: s.tab === 2, tab3: s.tab === 3, tab4: s.tab === 4, tabName: tabsDef[s.tab][1], heroName: N[0], officeName: v.offices[office], officeNote, infl: 34 - s.agit * 5, note: s.note, close: () => this.props.onClose && this.props.onClose(), ic: { crown: I('crown', t.ink, t.acc), star: I('star', t.acc, t.acc) } };
+    // overview
+    out.powers = [['crown', `${v.ruler}: ${v.rulerName}`, v.rulerName === 'Антифат' || v.rulerName === 'Идантирс' || v.rulerName === 'Вышеслав' ? `Глава рода ${c.rival} — ваш недруг` : 'Держится в стороне от ваших распрей'], ['people', v.council, '7 старейшин · двое на вашей стороне'], ['talk', v.assembly || 'Народного собрания нет', v.assembly ? 'Все свободные мужи · сходятся в новолуние' : 'Только прошения номарху и кенбету']].map(([ic, n, d]) => ({ ic: I(ic), n, d }));
+    out.stores = [['sack', 'Зерно', 62, 'на 4 луны'], ['jar', c.res[3][0], 40, c.res[3][1] + ' ' + c.res[3][2]], ['skin', c.res[2][0], 55, c.res[2][1] + ' ' + c.res[2][2]], ['ingot', 'Медь и бронза', 18, 'мало']].map(([ic, n, p, val]) => ({ ic: I(ic), n, pct: p + '%', v: val, col: p < 25 ? t.bad : p < 50 ? t.warn : t.good }));
+    out.moodWord = 'ТРЕВОЖНОЕ';
+    out.moods = [['Чужой корабль у мыса', '−10', t.bad], [`Гнев ${c.gods[1][0]}`, '−6', t.bad], ['Добрые всходы', '+8', t.good], [`Спор о меже с: ${c.rival}`, '−4', t.bad]].map(([n, val, col]) => ({ n, v: val, col }));
+    out.events = [['eye', 'Чужой корабль у мыса', 'Чёрный корпус, паруса без знаков. Люди боятся набега.', 'Предложить ополчение', t.bad, 3], ['map', 'Спор о меже', `${c.rival} требуют передвинуть межу у рощи.`, 'К голосованию', t.warn, 3], ['flame', `Праздник ${c.gods[0][0]}`, 'Через 6 дней. Нужна общая жертва.', 'Права', t.good, 1], ['drop', `Хворь у: ${v.water}`, 'Трое слегли. Шепчут о порче.', 'Зоны', t.magic, 2]].map(([ic, n, d, a, col, tab]) => ({ ic: I(ic, col, t.panel2), n, d, a, col, go: () => this.setState({ tab, psel: n === 'Спор о меже' ? 1 : 0 }) }));
+    // rights ladder
+    out.offices = v.offices.map((n, i) => ({ n, bg: i === office ? t.acc : t.panel2, fg: i === office ? t.onAcc : t.ink, pick: () => this.setState({ office: i, note: '' }) }));
+    const L = { free: [], order: [], prop: [], decree: [], lock: [] };
+    ACTIONS.forEach(([id, n, ic]) => { const l = level(id); L[l.k].push({ id, n: S(n), ic: I(l.k === 'lock' ? 'lock' : ic, l.k === 'lock' ? t.dim : t.ink, l.k === 'lock' ? t.panel2 : t.fl), l }); });
+    const meta = (k, a) => k === 'free' ? 'без затрат' : k === 'order' ? `влияние −${a.l.cost}` : k === 'prop' ? `→ ${a.l.to.toLowerCase()}` : k === 'decree' ? 'указ · влияние −15' : a.l.why;
+    out.ladder = [['free', 'I', 'Свободно', 'Своё: дом, надел, утварь. Никого не спрашивая.', t.good], ['order', 'II', 'Наказ', office >= 1 ? `Приказ в вашей сфере: ${v.offices[1].toLowerCase()}. Стоит влияния, его могут оспорить.` : 'Нужна должность со своей сферой.', t.acc], ['prop', 'III', 'Предложение', `Всё остальное — на: ${target.toLowerCase()}. Решат голоса.`, t.acc2], ['decree', 'IV', 'Указ', office === 3 ? 'Единоличная воля правителя — в пределах обычая.' : `Указы издаёт только ${v.ruler.toLowerCase()}.`, t.magic]].map(([k, step, n, d, col]) => {
+      const items = L[k].map(a => ({ n: a.n, ic: a.ic, m: meta(k, a), mc: t.dim, bc: 'transparent' }));
+      if (k === 'prop') L.lock.forEach(a => items.push({ n: a.n, ic: a.ic, m: '🔒 ' + a.l.why, mc: t.bad, bc: t.bad }));
+      if (k === 'decree' && office !== 3) items.push({ n: 'Недоступно', ic: I('lock', t.dim, t.panel2), m: `нужна должность: ${v.offices[3].toLowerCase()}`, mc: t.bad, bc: t.bad });
+      return { step, n, d, col, items, bg: k === 'decree' && office !== 3 ? 'rgba(0,0,0,.2)' : t.panel2, bc: k === 'decree' && office !== 3 ? t.fd : col };
+    });
+    // zones
+    const ownerName = o => ({ me: c.house + ' (ваш род)', com: 'Община', ruler: `${v.ruler} ${v.rulerName}`, gods: 'Боги и дух места', rival: c.rival }[o]);
+    const zRight = (z) => {
+      if (z[2] === 'me') return { k: 'free', n: 'Свободно', why: 'Ваша земля — меняйте как хотите.' };
+      if (z[2] === 'rival') return { k: 'lock', n: 'Закрыто', why: `Собственность: ${c.rival}. Только тяжба на: ${target.toLowerCase()}.` };
+      const l = level(ZT[z[0]][2]);
+      return l.k === 'order' ? { k: 'order', n: `Наказ · влияние −${l.cost}`, why: 'В вашей сфере.' } : l.k === 'decree' ? { k: 'decree', n: 'Указ', why: 'Ваша воля правителя.' } : l.k === 'lock' ? { k: 'lock', n: 'Закрыто', why: l.why } : { k: 'prop', n: 'Только предложение', why: `Решает: ${l.to.toLowerCase()}.` };
+    };
+    out.zones = ZONES.map((z, i) => { const [ti, n, o, x, y, w, h] = z, col = ZT[ti][1]; return { x: x * 2 + 'px', y: y * 2 + 'px', w: w * 2 + 'px', h: h * 2 + 'px', label: S(n), title: `${S(n)} — ${ownerName(o)}`, fill: col + '44', bd: i === s.zsel ? `3px solid #fff` : `2px solid ${col}`, pick: () => this.setState({ zsel: i, note: '' }) }; });
+    const z = ZONES[s.zsel], zr = zRight(z), rc = { free: t.good, order: t.acc, decree: t.magic, prop: t.acc2, lock: t.bad }[zr.k];
+    const propose = (n) => this.setState(x => ({ extra: x.extra.concat([n]), note: `Предложение подано: ${target}. Смотрите «Наказы и предложения».` }));
+    out.zs = { name: S(z[1]), col: ZT[z[0]][1], type: ZT[z[0]][0], owner: ownerName(z[2]), area: `${Math.round(z[5] * z[6] / 40)} плетров`, use: z[7], right: zr.n, why: zr.why, rc, ric: I(zr.k === 'lock' ? 'lock' : zr.k === 'prop' ? 'talk' : 'check', rc, t.panel2), btn: zr.k === 'lock' ? 'Подать тяжбу' : zr.k === 'prop' ? 'Предложить изменение' : 'Изменить границы', bbg: zr.k === 'lock' ? t.panel2 : t.acc, bfg: zr.k === 'lock' ? t.ink : t.onAcc, go: () => zr.k === 'prop' || zr.k === 'lock' ? propose(`${zr.k === 'lock' ? 'Тяжба' : 'Изменить зону'}: ${S(z[1])}`) : this.setState({ note: zr.k === 'order' ? 'Наказ отдан. Межевые камни переставят завтра.' : 'Тяните за край зоны на карте.' }) };
+    out.ztypes = ZT.map(([n, col, sp]) => { const l = sp === 'home' ? { k: 'free' } : level(sp); const ok = ['free', 'order', 'decree'].includes(l.k); return { n, col, mode: l.k === 'lock' ? '🔒 закрыто' : ok ? (l.k === 'order' ? 'рисовать · наказ' : l.k === 'decree' ? 'рисовать · указ' : 'рисовать') : 'предложить', mc: ok ? t.good : l.k === 'lock' ? t.bad : t.dim, why: l.why || (sp === 'home' ? 'Только на своей земле' : ''), bg: s.paint === n ? t.panel2 : 'transparent', go: () => ok ? this.setState({ paint: n, note: `Рисование: ${n.toLowerCase()}. Черновик показан пунктиром.` }) : l.k === 'lock' ? this.setState({ note: l.why }) : propose(`Новая зона: ${n.toLowerCase()} у берега`) }; });
+    out.draft = s.paint ? { label: `Черновик: ${s.paint}`, col: ZT.find(x => x[0] === s.paint)[1], fill: ZT.find(x => x[0] === s.paint)[1] + '33' } : null;
+    out.legend = ZT.map(([n, col]) => ({ n, col, c: ZONES.filter(x => ZT[x[0]][0] === n).length + ' зон' }));
+    out.cvRef = this.cvRef;
+    // orders & proposals
+    const ords = [];
+    if (office >= 1) ords.push(['map', `Переставить межевые камни у рощи`, `Ваш наказ · ${v.offices[1].toLowerCase()} · влияние −10`, 'до сева · 12 дн', 60]);
+    ords.push(['spear', 'Ночная стража у мыса', `Указ: ${v.ruler.toLowerCase()} ${v.rulerName}`, 'пока стоит корабль', 100], ['drop', `Не брать воду: ${v.water}`, `Наказ старейшины · из-за хвори`, '5 дн', 30]);
+    out.orders = ords.map(([ic, n, by, due, p]) => ({ ic: I(ic), n, by, due, pct: p + '%' }));
+    out.noOrders = office === 0 ? 'Своих наказов нет: у общинника нет сферы.' : '';
+    const voters = [[`${v.ruler} ${v.rulerName}`, 'y', 'боится набега'], [`Старейшина: ${c.rival}`, 'n', 'ваша вражда'], [N[6], 'y', 'сам видел костры'], [`Жрец ${c.gods[1][0]}`, 'n', 'сначала — жертва'], ['Старый Мнесилох', 'u', 'ждёт, что скажут другие'], [N[5], 'y', 'брат, рвётся в бой'], ['Род гончаров', 'u', 'им нужен торг, а не война']];
+    const P = [
+      { n: 'Созвать ополчение и разведать корабль', by: `${N[0]} (вы)`, to: v.ruler && office === 3 ? v.assembly || v.council : target, due: 'голосование через 2 дня', base: 46, f: [['Ваше влияние (34)', 12], ['Отношения с голосующими', 6], [`Вражда с: ${c.rival}`, -9], ['Тревога в поселении', 15], [`Гнев ${c.gods[1][0]}: жрец против`, -6], [`Обычай: ${cu === 'egyptian' ? 'войну решает номарх' : 'войну решают все с оружием'}`, cu === 'egyptian' ? -8 : 4]], vs: voters, mine: 1 },
+      { n: 'Передвинуть межу у рощи', by: c.rival, to: target, due: 'голосование в новолуние', base: 34, f: [[`Влияние: ${c.rival}`, 14], ['Межа стоит со времён деда', -12], ['Ваши свидетели', -8], ['Подарки старейшинам', 6]], vs: voters.map(([n, k, w], i) => [n, i === 1 ? 'y' : i === 0 ? 'u' : k === 'y' ? 'n' : 'u', i === 1 ? 'их выгода' : i === 0 ? 'держит нейтралитет' : k === 'y' ? 'на вашей стороне' : w]), mine: 0 },
+      { n: `Общая жертва ${c.gods[0][0]}`, by: `Жрец ${c.gods[0][0]}`, to: v.council, due: 'принято', base: 100, f: [['Праздник по обычаю', 40], ['Никто не против', 20]], vs: voters.map(([n]) => [n, 'y', 'по обычаю']), mine: 0, done: 1 }
+    ].concat(s.extra.map(n => ({ n, by: `${N[0]} (вы)`, to: target, due: 'ждёт созыва', base: 40, f: [['Ваше влияние (34)', 12], ['Новое предложение — люди насторожены', -6], ['Отношения с голосующими', 6]], vs: voters.slice(0, 4).map(([nn]) => [nn, 'u', 'ещё не решил']), mine: 1 })));
+    const chance = (p, i) => Math.min(99, Math.max(1, p.base + p.f.reduce((a, x) => a + x[1], 0) * 0 + (p.mine ? s.agit * 7 : 0) + (s.voted[i] === 'y' ? 6 : s.voted[i] === 'n' ? -8 : 0)));
+    out.props = P.map((p, i) => { const ys = p.vs.filter(x => x[1] === 'y').length, us = p.vs.filter(x => x[1] === 'u').length, tot = p.vs.length; const ch = chance(p, i); return { n: p.n, by: p.by, to: p.to, due: p.due, yes: (ys / tot * 100) + '%', und: (us / tot * 100) + '%', ch: p.done ? '✓' : ch + '%', cc: p.done ? t.good : ch >= 50 ? t.good : t.warn, bg: i === s.psel ? t.panel2 : 'transparent', bl: i === s.psel ? t.acc : 'transparent', pick: () => this.setState({ psel: i }) }; });
+    const p = P[s.psel] || P[0], pch = chance(p, s.psel);
+    const vic = { y: I('check', t.good, t.good), n: I('cross', t.bad, t.bad), u: I('eye', t.dim, t.panel2) };
+    const btn = (n, go, prim, tip) => ({ n, go, tip: tip || '', bg: prim ? t.acc : 'transparent', fg: prim ? t.onAcc : t.ink });
+    out.ps = { n: p.n, by: p.by, to: p.to, due: p.due, ch: p.done ? 'Принято' : pch + '%', cc: p.done ? t.good : pch >= 50 ? t.good : t.warn,
+      factors: p.f.map(([n, val]) => ({ n, v: (val > 0 ? '+' : '−') + Math.abs(val), col: val > 0 ? t.good : t.bad })).concat(p.mine && s.agit ? [{ n: `Агитация ×${s.agit}`, v: '+' + s.agit * 7, col: t.good }] : []),
+      votes: p.vs.map(([n, k, why]) => ({ n, why, ic: vic[k] })),
+      btns: p.done ? [] : p.mine ? [btn('Агитировать', () => this.setState(x => ({ agit: x.agit + 1 })), true, 'Обойти дома: влияние −5, стамина −10, шанс +7%'), btn('Задобрить дарами', () => { }, false, `−5 ${c.cur}`), btn('Отозвать', () => { })] : [btn('Голосовать за', () => this.setState(x => ({ voted: { ...x.voted, [s.psel]: 'y' } })), s.voted[s.psel] === 'y'), btn('Против', () => this.setState(x => ({ voted: { ...x.voted, [s.psel]: 'n' } })), s.voted[s.psel] === 'n'), btn('Говорить на сходе', () => { }, false, 'Красноречие 12: склонить колеблющихся')] };
+    // build
+    const bp = BPS[s.bp];
+    out.bps = BPS.map(([n, req], i) => ({ n, req: 'нужно: ' + req, bg: i === s.bp ? t.panel2 : 'transparent', bl: i === s.bp ? t.acc : 'transparent', pick: () => this.setState({ bp: i, placed: { ...PRESET[i] } }) }));
+    const W = c.world, ring = [];
+    for (let x = 0; x < GW; x++) ring.push(x); for (let y = 1; y < GH; y++) ring.push(y * GW + GW - 1); for (let x = GW - 2; x >= 0; x--) ring.push((GH - 1) * GW + x); for (let y = GH - 2; y > 0; y--) ring.push(y * GW);
+    const door = (GH - 1) * GW + 5, win = 6;
+    out.cells = Array.from({ length: GW * GH }, (_, i) => {
+      const x = i % GW, y = Math.floor(i / GW), wall = x === 0 || y === 0 || x === GW - 1 || y === GH - 1;
+      if (wall) { const built = ring.indexOf(i) < ring.length * .62; const isDoor = i === door, isWin = i === win; return { bg: isDoor ? W.floor2 : built ? W.wall : 'transparent', bd: built ? `1px solid ${W.wallShade}` : `2px dashed ${W.wall}`, img: 'none', cur: 'default', tip: isDoor ? 'Дверь' : isWin ? 'Окно' : built ? `Стена: ${c.mat}` : 'Стена: ещё не возведена', go: () => { } }; }
+      const it = s.placed[i], f = it && FURN.find(q => q[0] === it);
+      return { bg: (x + y) % 2 ? W.floor : W.floor2, bd: '1px solid rgba(0,0,0,.08)', img: f ? `url(${I(f[2], '#1a120d', t.acc)})` : 'none', cur: 'pointer', tip: f ? f[1] : 'Пол', go: () => this.setState(st => { const pl = { ...st.placed }; if (pl[i] === st.tool) delete pl[i]; else pl[i] = st.tool; return { placed: pl }; }) };
+    });
+    out.groundCol = W.g[0];
+    out.furn = FURN.map(([k, n, ic]) => ({ n, ic: I(ic, k === s.tool ? t.onAcc : t.ink, k === s.tool ? t.fd : t.fl), bg: k === s.tool ? t.acc : t.panel2, fg: k === s.tool ? t.onAcc : t.ink, pick: () => this.setState({ tool: k }) }));
+    const cnt = {}; Object.values(s.placed).forEach(k => cnt[k] = (cnt[k] || 0) + 1);
+    const n0 = k => cnt[k] || 0, total = Object.values(cnt).reduce((a, b) => a + b, 0);
+    let rn = 'Пустое помещение', rd = 'Ничего не стоит — просто стены', ok = 0;
+    if (n0('altar') && total === n0('altar')) { rn = 'Домашнее святилище'; rd = 'Только алтарь: боги довольны'; ok = 1; }
+    else if (n0('altar')) { rn = 'Святилище с утварью'; rd = 'Боги не любят соседства с бытом: благочестие −'; }
+    else if (n0('loom') && n0('bed')) { rn = 'Жилая мастерская'; rd = 'Спят у станка: работа и сон хуже'; }
+    else if (n0('loom')) { rn = 'Мастерская ткача'; rd = 'Ткачество здесь быстрее'; ok = 1; }
+    else if (n0('trough') >= 1 && !n0('bed')) { rn = 'Хлев'; rd = 'Скот в тепле зимой'; ok = 1; }
+    else if (n0('hearth') && n0('table') && n0('bed') >= 2) { rn = 'Жилая комната'; rd = `Спят ${n0('bed')}, едят у очага`; ok = 1; }
+    else if (n0('hearth') && n0('table')) { rn = 'Трапезная'; rd = 'Едят здесь, спят в другом месте'; ok = 1; }
+    else if (n0('bed') && !n0('hearth')) { rn = 'Спальня'; rd = 'Зимой холодно без очага'; ok = 1; }
+    else if (n0('pithos') >= 4 && !n0('hearth')) { rn = 'Кладовая'; rd = 'Зерно не гниёт'; ok = 1; }
+    else if (n0('pithos') && n0('hearth')) { rn = 'Кладовая с огнём'; rd = 'Жар портит припасы'; }
+    else if (total) { rn = 'Помещение без назначения'; rd = 'Добавьте вещи, чтобы оно стало чем-то'; }
+    const matchBp = rn === bp[0];
+    out.room = { n: rn, d: rd, col: matchBp ? t.good : ok ? t.ink : t.warn, bc: matchBp ? t.good : t.fd };
+    out.reqs = Object.keys(bp[2]).map(k => { const [mn, mx] = bp[2][k], have = n0(k), good = have >= mn && have <= mx; return { n: mx === 0 ? `без: ${FN[k]}` : `${FN[k]}${mn > 1 ? ' ×' + mn : ''}`, v: `${have}`, col: good ? t.good : t.bad, ic: good ? I('check', t.good, t.good) : I('cross', t.bad, t.bad) }; });
+    out.quality = [['Простор', '70 клеток · просторно', t.good], ['Свет', '1 окно · сумрачно', t.warn], ['Чистота', n0('trough') && n0('bed') ? 'грязно' : 'чисто', n0('trough') && n0('bed') ? t.bad : t.good]].map(([n, val, col]) => ({ n, v: val, col }));
+    out.stages = [['Разметка', 100], ['Основание', 100], ['Стены', 62], ['Крыша', 0], ['Обстановка', Math.min(100, total * 25)]].map(([n, p]) => ({ n, pct: p + '%' }));
+    out.mat = c.mat.toUpperCase();
+    out.builders = `${N[0]}, ${N[3]} · просить: ${N[5]} (35%)`;
+    return out;
+  }
+}
+</script>
+</body>
+</html>
