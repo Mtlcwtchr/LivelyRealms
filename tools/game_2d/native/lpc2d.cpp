@@ -133,6 +133,13 @@ std::string aliasOf(const char* table, const std::string& s) {
     const Json& v = sub(sub(figureData(), table), s.c_str());
     return v.is_string() ? v.get<std::string>() : s;
 }
+// LR-183: lpc2d.json gen[kind][name][body] ([[layer, colour]]) when its first layer's walk sheet loads.
+const Json* genList(const char* kind, const std::string& name, const std::string& body) {
+    const Json& g = sub(sub(sub(sub(D(), "gen"), kind), name.c_str()), body.c_str());
+    if (!g.is_array() || g.empty() || !g[0].is_array() || g[0].empty() || !g[0][0].is_string()) return nullptr;
+    const std::string f = fileOf(g[0][0].get<std::string>(), body, "walk");
+    return !f.empty() && rawImage(f) ? &g : nullptr;
+}
 Plan planOf(const FigureSpec& spec) {
     Plan pl;
     if (!lpcOn() || !figuresOn()) return pl;
@@ -194,14 +201,20 @@ Plan planOf(const FigureSpec& spec) {
     else {
         const Json& outfits = sub(D(), "outfits");
         if (!outfits.contains(spec.outfit)) return pl;   // an outfit LPC can't dress: the old figure
-        addList(sub(outfits[spec.outfit], mf.c_str()));
+        if (const Json* g = genList("outfits", spec.outfit, mf)) {   // LR-183: codex's outfit over the underwear
+            addList(sub(sub(D(), "bare"), mf.c_str()));
+            addList(*g);
+        } else addList(sub(outfits[spec.outfit], mf.c_str()));
     }
     if (!spec.child) {   // LR-176: what the people always wears, and the tool in the hand when its sheets are there
         drop.clear();
         for (const auto& e : sub(pp, "wear"))
             if (e.is_array() && e.size() >= 2 && e[0].is_string() && e[1].is_string()) add(e[0].get<std::string>(), e[1].get<std::string>()), pl.free.insert(e[0].get<std::string>());
         if (!spec.tool.empty())
-            for (const auto& e : sub(sub(D(), "tools"), spec.tool.c_str())) {
+            for (const auto& e : [&]() -> const Json& {
+                     const Json* g = genList("tools", spec.tool, pl.body);
+                     return g ? *g : sub(sub(D(), "tools"), spec.tool.c_str());
+                 }()) {
                 if (!(e.is_array() && e.size() >= 2 && e[0].is_string() && e[1].is_string())) continue;
                 const std::string l = e[0].get<std::string>(), f = fileOf(l, pl.body, "walk");
                 if (!f.empty() && rawImage(f)) add(l, e[1].get<std::string>()), pl.free.insert(l);

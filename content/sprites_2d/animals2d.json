@@ -1,0 +1,31 @@
+{
+ "_doc": "LR-183: животные codex: rows N W S E, cols stand, walk 1-4, graze; foot: строка копыт в кадре",
+ "poses": {
+  "stand": [
+   0
+  ],
+  "walk": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "graze": [
+   5
+  ]
+ },
+ "rows": {
+  "N": 0,
+  "W": 1,
+  "S": 2,
+  "E": 3
+ },
+ "animals": {
+  "cattle": {
+   "file": "animals2d/cattle.png",
+   "frame": 96,
+   "cols": 6,
+   "foot": 89
+  }
+ }
+}

@@ -2804,12 +2804,12 @@
   "horse_bg": {
    "paths": {
     "m": {
-     "walk": "own/horse_bg/walk.png",
-     "slash": "own/horse_bg/slash.png"
+     "walk": "gen/horse_bg/walk.png",
+     "slash": "gen/horse_bg/slash.png"
     },
     "f": {
-     "walk": "own/horse_bg/walk.png",
-     "slash": "own/horse_bg/slash.png"
+     "walk": "gen/horse_bg/walk.png",
+     "slash": "gen/horse_bg/slash.png"
     }
    },
    "z": 3,
@@ -2821,12 +2821,12 @@
   "horsed_bg": {
    "paths": {
     "m": {
-     "walk": "own/horsed_bg/walk.png",
-     "slash": "own/horsed_bg/slash.png"
+     "walk": "gen/horsed_bg/walk.png",
+     "slash": "gen/horsed_bg/slash.png"
     },
     "f": {
-     "walk": "own/horsed_bg/walk.png",
-     "slash": "own/horsed_bg/slash.png"
+     "walk": "gen/horsed_bg/walk.png",
+     "slash": "gen/horsed_bg/slash.png"
     }
    },
    "z": 4,
@@ -2838,12 +2838,12 @@
   "horse_fg": {
    "paths": {
     "m": {
-     "walk": "own/horse_fg/walk.png",
-     "slash": "own/horse_fg/slash.png"
+     "walk": "gen/horse_fg/walk.png",
+     "slash": "gen/horse_fg/slash.png"
     },
     "f": {
-     "walk": "own/horse_fg/walk.png",
-     "slash": "own/horse_fg/slash.png"
+     "walk": "gen/horse_fg/walk.png",
+     "slash": "gen/horse_fg/slash.png"
     }
    },
    "z": 90,
@@ -2855,12 +2855,12 @@
   "horsed_fg": {
    "paths": {
     "m": {
-     "walk": "own/horsed_fg/walk.png",
-     "slash": "own/horsed_fg/slash.png"
+     "walk": "gen/horsed_fg/walk.png",
+     "slash": "gen/horsed_fg/slash.png"
     },
     "f": {
-     "walk": "own/horsed_fg/walk.png",
-     "slash": "own/horsed_fg/slash.png"
+     "walk": "gen/horsed_fg/walk.png",
+     "slash": "gen/horsed_fg/slash.png"
     }
    },
    "z": 91,
@@ -4130,6 +4130,162 @@
     }
    },
    "z": 142,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_south_peplos_f_b0": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_south_peplos_f_b0/walk.png",
+     "slash": "gen/gen_south_peplos_f_b0/slash.png"
+    }
+   },
+   "z": 40,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_south_peplos_f_b1": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_south_peplos_f_b1/walk.png",
+     "slash": "gen/gen_south_peplos_f_b1/slash.png"
+    }
+   },
+   "z": 40,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_south_peplos_f_b2": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_south_peplos_f_b2/walk.png",
+     "slash": "gen/gen_south_peplos_f_b2/slash.png"
+    }
+   },
+   "z": 40,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_north_shirt_f_b0": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_north_shirt_f_b0/walk.png",
+     "slash": "gen/gen_north_shirt_f_b0/slash.png"
+    }
+   },
+   "z": 40,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_north_shirt_f_b1": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_north_shirt_f_b1/walk.png",
+     "slash": "gen/gen_north_shirt_f_b1/slash.png"
+    }
+   },
+   "z": 40,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_north_shirt_f_b2": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_north_shirt_f_b2/walk.png",
+     "slash": "gen/gen_north_shirt_f_b2/slash.png"
+    }
+   },
+   "z": 40,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_steppe_kaftan_m_b0": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_steppe_kaftan_m_b0/walk.png",
+     "slash": "gen/gen_steppe_kaftan_m_b0/slash.png"
+    }
+   },
+   "z": 40,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_steppe_kaftan_m_b1": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_steppe_kaftan_m_b1/walk.png",
+     "slash": "gen/gen_steppe_kaftan_m_b1/slash.png"
+    }
+   },
+   "z": 40,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_steppe_kaftan_m_h0": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_steppe_kaftan_m_h0/walk.png",
+     "slash": "gen/gen_steppe_kaftan_m_h0/slash.png"
+    }
+   },
+   "z": 130,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_nile_shenti_m_b0": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_nile_shenti_m_b0/walk.png",
+     "slash": "gen/gen_nile_shenti_m_b0/slash.png"
+    }
+   },
+   "z": 40,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_nile_shenti_m_b1": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_nile_shenti_m_b1/walk.png",
+     "slash": "gen/gen_nile_shenti_m_b1/slash.png"
+    }
+   },
+   "z": 40,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_nile_shenti_m_b2": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_nile_shenti_m_b2/walk.png",
+     "slash": "gen/gen_nile_shenti_m_b2/slash.png"
+    }
+   },
+   "z": 40,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_nile_shenti_m_b3": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_nile_shenti_m_b3/walk.png",
+     "slash": "gen/gen_nile_shenti_m_b3/slash.png"
+    }
+   },
+   "z": 40,
    "credits": [
     "own"
    ]
@@ -5796,5 +5952,79 @@
   "head/heads/troll/adult/slash.png"
  ],
  "_doc_own": "LR-176: свои слои (paths own/...) рисует tools/game_2d/lpc_own.py из листов LPC в root (нужны Pillow и numpy); lpc_fetch.py качает и их исходники own_sources и сам запускает генератор. Народ: head (слой вместо head), drop (слои наряда, которые не надеваются), wear [[слой, цвет]] (всегда надето), clip (слой-маска: что стереть у слоёв человека, кроме wear и инструмента), adult_only (ребёнка рисует старая фигура), t {sx, sy: растяжение при выводе; body_sy: сжатие тела ниже шеи}, frame/anchor/at {сторона: [dx, dy]}/bob {anim: {сторона: [dy по кадрам]}}: большой кадр (кентавр 96), куда ставится кадр человека. Слой: frame (если не 64). tools: предмет figures2d.json tools -> [[слой, цвет]], рисуется, если лист есть. Цвета народа: fur, coat, coat_d (figures2d.json fur, coats).",
- "_doc_nudity": "LR-176: нагота по умолчанию показана (несексуализированная, как в античном искусстве): запись наряда [слой, цвет, \"hide\"] надевается только при скрытой наготе (figures2d.json hide_nudity: true, либо LR_2D_HIDE_NUDITY=1). Так помечен верх там, где по наряду грудь открыта (south_light, south_nebris, nile_guard, bare). Ребёнок всегда в child_outfit."
+ "_doc_nudity": "LR-176: нагота по умолчанию показана (несексуализированная, как в античном искусстве): запись наряда [слой, цвет, \"hide\"] надевается только при скрытой наготе (figures2d.json hide_nudity: true, либо LR_2D_HIDE_NUDITY=1). Так помечен верх там, где по наряду грудь открыта (south_light, south_nebris, nile_guard, bare). Ребёнок всегда в child_outfit.",
+ "gen": {
+  "outfits": {
+   "south_peplos": {
+    "f": [
+     [
+      "gen_south_peplos_f_b0",
+      "#ebae3b"
+     ],
+     [
+      "gen_south_peplos_f_b1",
+      "#6f3f21"
+     ],
+     [
+      "gen_south_peplos_f_b2",
+      "#eccdb0"
+     ]
+    ]
+   },
+   "north_shirt": {
+    "f": [
+     [
+      "gen_north_shirt_f_b0",
+      "#394e4e"
+     ],
+     [
+      "gen_north_shirt_f_b1",
+      "#e5d3ad"
+     ],
+     [
+      "gen_north_shirt_f_b2",
+      "#896e51"
+     ]
+    ]
+   },
+   "steppe_kaftan": {
+    "m": [
+     [
+      "gen_steppe_kaftan_m_b0",
+      "#722c31"
+     ],
+     [
+      "gen_steppe_kaftan_m_b1",
+      "#c19d70"
+     ],
+     [
+      "gen_steppe_kaftan_m_h0",
+      "#621c27"
+     ]
+    ]
+   },
+   "nile_shenti": {
+    "m": [
+     [
+      "gen_nile_shenti_m_b0",
+      "#c09e6e"
+     ],
+     [
+      "gen_nile_shenti_m_b1",
+      "#58443f"
+     ],
+     [
+      "gen_nile_shenti_m_b2",
+      "#f6eed1"
+     ],
+     [
+      "gen_nile_shenti_m_b3",
+      "#3b5192"
+     ]
+    ]
+   }
+  },
+  "tools": {}
+ },
+ "_doc_gen": "LR-183: наряды и инструменты, нарисованные codex (tools/content_gen/char_art, build.py пишет листы в root/gen/ и этот раздел). gen.outfits[наряд][m|f] и gen.tools[предмет][m|f]: [[слой, цвет]] вместо outfits/tools, если лист первого слоя есть; под нарядом остаётся bare (бельё)."
 }
