@@ -243,6 +243,10 @@ Json cultureJson(const World& w, const ViewText& t, EntityId viewer, EntityId pi
     if (faith.empty() && !culture.empty()) faith = cultureFaith(w.content(), culture);
     if (!faith.empty()) {
         Json fj = faithCard(w, t, r, faith);
+        // LR-177: each god's favour toward the person (-1..1), for the HUD's "gods and spirits"
+        if (p && !p->isAnimal())
+            for (auto& g : fj["deities"])
+                if (g.contains("id") && g["id"].is_string()) g["favor"] = r2(favorOf(w, p->id, g["id"].get<std::string>()));
         if (d.contains("settlement"))
             for (const auto& f : d["settlement"]["faiths"])
                 if (f["id"] == faith) fj["here"] = f["n"];

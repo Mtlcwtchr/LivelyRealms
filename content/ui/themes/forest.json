@@ -1,0 +1,18 @@
+{
+ "_doc": "LR-177: заглушка лесной (кельто-славянской) темы: тема эллинов, пока нет своего дизайна. LR-177: культурная тема 2D-клиента (дизайн Game v2, gdd/ui/client_2d/design_v2/aq.js). Читает src/client2d/theme2d.cpp, горячая перезагрузка. colours: токены рамок и текста; frame: толщины в пикселях макета 1920x1080; ornament: полоса узора буквами rows и цветом каждой буквы; texture: плитка w x h из прямоугольников [x,y,w,h,цвет] поверх panel; fonts.head: шрифт заголовков из assets/fonts; words: слова культуры ключами локализации; belts/cultures: кто её носит (культура важнее пояса).",
+ "kind": "culture_theme",
+ "id": "forest",
+ "base": "hellenic",
+ "name": "ui2d.theme.forest",
+ "belts": [
+  "forest"
+ ],
+ "cultures": [],
+ "words": {
+  "house": "ui2d.word.forest.house",
+  "settlement": "ui2d.word.forest.settlement",
+  "ruler": "ui2d.word.forest.ruler",
+  "council": "ui2d.word.forest.council",
+  "glory": "ui2d.word.forest.glory"
+ }
+}

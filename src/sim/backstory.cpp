@@ -217,7 +217,9 @@ bool applyBackstory(World& w, Character& c, const BackstoryDef& b, std::string& 
     // recipes and own made things
     const auto& cd = ct.craft;
     if (cd.loaded) {
-        for (const auto& d : b.recipes) giveDesign(w, c, d);
+        // LR-191: the player's recipes open by hand (recipe_book.backstory_recipes, off by default)
+        if (cd.cfg.backstoryRecipes)
+            for (const auto& d : b.recipes) giveDesign(w, c, d);
         for (const auto& m : b.made) {
             const craft::DesignDef* def = cd.design(m.design);
             if (!def) continue;

@@ -42,6 +42,9 @@
  "recipe_book": {
   "master_threshold": 0.85,
   "master_successes": 5,
+  "hand_repeats": 5,
+  "backstory_recipes": false,
+  "_doc_hand": "LR-191: у игрока (и персонажей под его управлением) рецепт открывается только руками: вещь, собранная свободным крафтом hand_repeats раз, становится быстрым крафтом (craft_fast). Предыстории рецептов не дают (backstory_recipes). Жители по-прежнему крафтят по designs.json и правилу master_threshold/master_successes.",
   "fast_craft_max_stages": 12,
   "forget": "none",
   "fragments_per_success": 1,

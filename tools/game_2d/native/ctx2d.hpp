@@ -12,17 +12,22 @@
 #include <SDL3/SDL.h>
 #include <nlohmann/json.hpp>
 
+#include "client2d/theme2d.hpp"
 #include "engine/ui/ui.hpp"
 
 namespace game2d {
 
 using Json = nlohmann::json;
 
-// The frame's colours (tools/game_2d/web/style.css).
+// The frame's colours (tools/game_2d/web/style.css). LR-177: the culture theme (content/ui/themes,
+// src/client2d/theme2d) sets them when it changes: walnut/leather its panels, bronze its frame line,
+// gold its accent, text/dim its ink, out its dark edge; parch/parchD/ink (the parchment) stay.
+// panel..magic are the theme's own tokens by their names.
 namespace pal {
 ui::Colour hex(const char* h, float a = 1.0f);
-extern const ui::Colour walnut, walnutD, bronze, bronzeL, leather, leatherD, parch, parchD, ink, gold, text, dim, bad, mid, good,
+extern ui::Colour walnut, walnutD, bronze, bronzeL, leather, leatherD, parch, parchD, ink, gold, text, dim, bad, mid, good,
     player, out;
+extern ui::Colour panel, panel2, fd, fl, acc, acc2, onAcc, warn, magic;
 ui::Colour tone(double v);   // bad / mid / good
 } // namespace pal
 
@@ -73,6 +78,21 @@ public:
     virtual void icon(const std::string& name, float x, float y, float size = 0) = 0;
     virtual float iconSize() const = 0;
     virtual const Json& hud() const = 0;   // content/sprites_2d/hud2d.json
+    // LR-177, the culture theme (design "Game v2"): the theme now; a theme word ("house",
+    // "ruler"...) in the game's language; a themed panel (carved() is one when a theme is on);
+    // the ornament strip across `w` (its height); a two-colour 12x12 icon of hud_v2_icons.json;
+    // a heading in the theme's face and its width; content/ui/hud_v2.json
+    virtual const lr::client2d::Theme2d& theme() const = 0;
+    // LR-189: the theme a culture wears (null: none), and wearing it now ("": back to the led one's)
+    virtual const lr::client2d::Theme2d* themeOf(const std::string& culture) const = 0;
+    virtual void previewTheme(const std::string& culture) = 0;
+    virtual std::string word(const std::string& w) const = 0;
+    virtual void panel(const ui::Rect& r) = 0;
+    virtual float ornament(float x, float y, float w) = 0;
+    virtual void glyph(const std::string& icon, float x, float y, float size, const ui::Colour& c1, const ui::Colour& c2, float alpha = 1.0f) = 0;
+    virtual void head(float x, float y, const std::string& s, const ui::Colour& c, float px) = 0;
+    virtual float headW(const std::string& s, float px) const = 0;
+    virtual const Json& hudV2() const = 0;
     // a picture of the sprite set (content/sprites_2d/sprites.json), `size` pixels square; false: no such sprite
     virtual bool spriteAt(const std::string& name, const Json& recolour, float x, float y, float size, float alpha = 1.0f) = 0;
     // a pawn of the person (from the people the window knows), or a lettered stone
@@ -128,6 +148,12 @@ struct Win {
     // LR-143: the frame hugs what the window drew last frame (it is laid out at full height,
     // so the measure does not feed back); a long list still gets the full height
     bool autoFit = false;
+    // LR-177: a window at a place of the design (1920x1080 pixels, times the scale; w 0: centred)
+    // and whether the map behind it darkens (the talk does not)
+    ui::Rect place{};
+    bool dim = true;
+    // LR-188: a screen of its own (the death screen): no frame, no head; render gets the whole screen
+    bool bare = false;
     // LR-145: the big screens (sheet, dynasty, colony) are one size: this width and body height
     void big(float U) {
         wantW = 1180 * U;
@@ -147,7 +173,7 @@ class Screens {
 public:
     explicit Screens(Ctx& c);
     ~Screens();
-    // the screens by id: menu, new, pick, saves, chronicle, sheet, talk, trade, workshop, build, colony
+    // the screens by id: menu, new, pick, saves, chronicle, sheet, talk, trade, workshop, build, colony, settle
     void open(const std::string& id, const Json& args = Json());
     bool isOpen(const std::string& id) const;
     bool any() const { return !stack_.empty(); }
@@ -185,6 +211,27 @@ private:
     void releaseIfNone();
 };
 
+// LR-177: the HUD v2 over the map (hud2d_view.cpp, design "Game v2"): the hero's plate, the kin
+// column, the clock and the speeds, the icon rail, the news at the bottom left, the drawers
+// (journal, gods). What the window hands it each frame:
+struct HudFeed {
+    Json card;    // the led person's card (or the selected one's when none is led)
+    Json clock;   // the state's clock
+    double tps = 1, now = 0;
+    bool paused = false;
+    std::vector<std::pair<std::string, double>> said;   // what was said lately and when (ms), oldest first
+    std::string toast;
+    double toastUntil = 0;
+    std::function<void(double)> setTps;                          // 0: pause
+    std::function<void(long long, float, float)> personMenu;     // the context menu of a person at (x, y)
+    std::string tip;                                             // out: the hint under the pointer
+    float top = 0;                                               // out: the plate's bottom
+};
+void drawHudV2(Ctx& c, Screens& s, HudFeed& f);
+bool hudV2Key(Ctx& c, Screens& s, SDL_Scancode sc);   // the rail's keys, Esc for a drawer; true when taken
+void hudV2Reset();                                     // a new world: the drawers forget
+void hudV2Drawer(const std::string& id);               // open a drawer (journal, gods; "" none): shots
+
 // The screen files register here (each defined in its own .cpp).
 void openMenu(Ctx& c, Screens& s, const std::string& which, const Json& args);   // menu2d_view.cpp: menu, new, pick, saves
 void openChronicle(Ctx& c, Screens& s);                                            // menu2d_view.cpp
@@ -193,7 +240,9 @@ void openTalk(Ctx& c, Screens& s, long long target, bool trade);                
 void openSheet(Ctx& c, Screens& s, long long id);                                  // sheet2d_view.cpp
 void openWorkshop(Ctx& c, Screens& s);                                             // craft2d_view.cpp
 void openColony(Ctx& c, Screens& s);                                               // build2d_view.cpp
-void openDynasty(Ctx& c, Screens& s);                                              // dynasty2d_view.cpp (LR-145)
+void openDynasty(Ctx& c, Screens& s);
+void openDeath(Ctx& c, Screens& s, long long dead);   // dynasty2d_view.cpp (LR-188): -1 = a preview for the led one
+void openSettle(Ctx& c, Screens& s);                                                // settle2d_view.cpp (LR-186)                                              // dynasty2d_view.cpp (LR-145)
 void openWorldMap(Ctx& c, Screens& s);                                             // worldmap2d_view.cpp (LR-153)
 void openCulture(Ctx& c, Screens& s, long long id);                                // culture2d_view.cpp (LR-162)
 void openInspect(Ctx& c, Screens& s, long long target);                            // culture2d_view.cpp (LR-162)

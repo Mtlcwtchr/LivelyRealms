@@ -1,0 +1,96 @@
+{
+ "_doc": "LR-177: культурная тема 2D-клиента (дизайн Game v2, gdd/ui/client_2d/design_v2/aq.js). Читает src/client2d/theme2d.cpp, горячая перезагрузка. colours: токены рамок и текста; frame: толщины в пикселях макета 1920x1080; ornament: полоса узора буквами rows и цветом каждой буквы; texture: плитка w x h из прямоугольников [x,y,w,h,цвет] поверх panel; fonts.head: шрифт заголовков из assets/fonts; words: слова культуры ключами локализации; belts/cultures: кто её носит (культура важнее пояса).",
+ "kind": "culture_theme",
+ "id": "northern",
+ "name": "ui2d.theme.northern",
+ "belts": [
+  "north"
+ ],
+ "cultures": [],
+ "colours": {
+  "panel": "#1c1913",
+  "panel2": "#28231a",
+  "ink": "#ece4d2",
+  "dim": "#a89c84",
+  "fd": "#090806",
+  "fl": "#7a5634",
+  "acc": "#9cc06a",
+  "acc2": "#d8cfbd",
+  "on_acc": "#0b0906",
+  "good": "#9cc06a",
+  "bad": "#e06a4a",
+  "warn": "#e0b85a",
+  "magic": "#a8c8e8"
+ },
+ "frame": {
+  "border": 4,
+  "inner": 3,
+  "seam": 3,
+  "shadow": 8,
+  "shadow_alpha": 0.45
+ },
+ "fonts": {
+  "head": "KellySlab-Regular.ttf",
+  "head_spacing": 0.02,
+  "label": "Tiny5-Regular.ttf"
+ },
+ "ornament": {
+  "scale": 3,
+  "rows": [
+   "wwwwwwww",
+   "........",
+   "w......w",
+   ".w....w.",
+   "..w..w..",
+   "...ww...",
+   "........",
+   "wwwwwwww"
+  ],
+  "colours": {
+   "w": "#d8cfbd",
+   ".": "#4a3220"
+  }
+ },
+ "texture": {
+  "w": 24,
+  "h": 12,
+  "scale": 2,
+  "rects": [
+   [
+    0,
+    1,
+    14,
+    1,
+    "rgba(0,0,0,.28)"
+   ],
+   [
+    6,
+    5,
+    18,
+    1,
+    "rgba(0,0,0,.22)"
+   ],
+   [
+    0,
+    9,
+    10,
+    1,
+    "rgba(0,0,0,.26)"
+   ],
+   [
+    16,
+    9,
+    8,
+    1,
+    "rgba(0,0,0,.2)"
+   ]
+  ]
+ },
+ "words": {
+  "house": "ui2d.word.northern.house",
+  "settlement": "ui2d.word.northern.settlement",
+  "ruler": "ui2d.word.northern.ruler",
+  "council": "ui2d.word.northern.council",
+  "glory": "ui2d.word.northern.glory"
+ }
+}

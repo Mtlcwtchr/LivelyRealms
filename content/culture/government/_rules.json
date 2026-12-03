@@ -1,0 +1,51 @@
+{
+ "_doc": "LR-177/LR-186: правление поселения (src/sim/governance.cpp, дизайн gdd/ui/client_2d/design_v2/Settlement.dc.html). Лестница воли: free (своё), order (наказ в сфере должности, цена влияния), prop (предложение органу власти), lock (запрещено обычаем), decree (указ правителя, в пределах обычая). actions: что можно хотеть от поселения (name/icon, cost наказа, free - своё; zone - действие меняет зону этого типа). locks: общие запреты обычая (below: должность, ниже которой нельзя; why: ключ причины, {ruler} {council} {assembly} подставляются). influence: по должности 0..3 стартовое, прирост в день, потолок. vote: шанс предложения = base + сумма факторов, в пределах min..max; голосование через days дней. npc_every: раз в сколько дней совет сам выносит дело, если открытых нет (0: никогда). zone_types: типы зон (kinds: виды зон сима из village_plan, rooms: назначения зданий, owner: чья зона по умолчанию). Культуры в соседних файлах (kind government).",
+ "kind": "government_rules",
+ "actions": [
+  {"id": "home", "name": "gov.act.home.name", "icon": "hammer", "free": true},
+  {"id": "plot", "name": "gov.act.plot.name", "icon": "sack", "free": true},
+  {"id": "fields", "name": "gov.act.fields.name", "icon": "map", "cost": 10},
+  {"id": "graze", "name": "gov.act.graze.name", "icon": "skin", "cost": 8},
+  {"id": "water", "name": "gov.act.water.name", "icon": "drop", "cost": 12},
+  {"id": "store", "name": "gov.act.store.name", "icon": "jar"},
+  {"id": "craft", "name": "gov.act.craft.name", "icon": "anvil"},
+  {"id": "feast", "name": "gov.act.feast.name", "icon": "flame"},
+  {"id": "militia", "name": "gov.act.militia.name", "icon": "spear"},
+  {"id": "tax", "name": "gov.act.tax.name", "icon": "coin"},
+  {"id": "exile", "name": "gov.act.exile.name", "icon": "boot"},
+  {"id": "stranger", "name": "gov.act.stranger.name", "icon": "people"}
+ ],
+ "order_cost": 8,
+ "decree_cost": 15,
+ "order_days": 12,
+ "locks": [
+  {"action": "militia", "below": 2, "why": "gov.lock.militia"},
+  {"action": "exile", "below": 1, "why": "gov.lock.exile"}
+ ],
+ "influence": {"start": [10, 22, 30, 40], "daily": [0.2, 0.5, 0.8, 1.2], "cap": [40, 60, 80, 120]},
+ "council_size": 7,
+ "npc_every": 4,
+ "vote": {
+  "days": 2, "base": 44, "min": 1, "max": 99,
+  "influence_div": 3, "influence_cap": 15,
+  "relation_k": 20, "novelty": -6,
+  "agitate_cost": 5, "agitate_gain": 7, "agitate_stamina": 0.1,
+  "gift_coins": 5, "gift_gain": 5,
+  "vote_yes": 6, "vote_no": -8,
+  "stance": 0.15, "show_voters": 8
+ },
+ "zone_types": [
+  {"id": "fields", "name": "gov.zt.fields", "colour": "#d9b44a", "action": "fields", "kinds": ["field"], "owner": "com"},
+  {"id": "graze", "name": "gov.zt.graze", "colour": "#7fbf5a", "action": "graze", "kinds": ["pasture", "woodlot"], "owner": "com"},
+  {"id": "store", "name": "gov.zt.store", "colour": "#b07a4a", "action": "store", "rooms": ["granary", "storeroom", "brewery"], "owner": "ruler"},
+  {"id": "home", "name": "gov.zt.home", "colour": "#d9603a", "action": "home", "kinds": ["spare"], "rooms": ["home", "bedroom", "kitchen"], "owner": "com"},
+  {"id": "feast", "name": "gov.zt.feast", "colour": "#8fd0f0", "action": "feast", "kinds": ["cemetery"], "rooms": ["chapel"], "owner": "gods"},
+  {"id": "craft", "name": "gov.zt.craft", "colour": "#b08ae0", "action": "craft", "kinds_prefix": ["work:"], "rooms": ["smithy", "bakery", "carpentry", "weaving", "tannery", "pottery", "tavern_hall", "byre"], "owner": "com"}
+ ],
+ "stores": [
+  {"name": "gov.store.grain", "icon": "sack", "items": ["grain", "seed_grain", "flour", "bread"], "per_head": 6},
+  {"name": "gov.store.food", "icon": "jar", "items": ["meat", "fish", "smoked_fish", "dried_meat", "cheese", "milk"], "per_head": 3},
+  {"name": "gov.store.hides", "icon": "skin", "items": ["hide", "wool", "leather"], "per_head": 1},
+  {"name": "gov.store.metal", "icon": "ingot", "items": ["copper", "tin", "bronze", "iron", "copper_ingot", "bronze_ingot", "iron_ingot"], "per_head": 0.5}
+ ]
+}

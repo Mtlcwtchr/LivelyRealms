@@ -1,4 +1,5 @@
 #include "client2d/build2d.hpp"
+#include "sim/rooms.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -537,6 +538,53 @@ Json colonyJson(const World& w, const ViewText& t, EntityId viewer) {
                   {"unrest", st.unrest},   {"fort", st.fort},     {"crafts", st.crafts}};
     j["free_will"] = me ? me->controller.autonomy : false;
     return j;
+}
+
+}  // namespace lr::client2d
+
+namespace lr::client2d {
+
+sim::Json roomHintJson(const World& w, const ViewText& t, double x, double y, int z) {
+    const Room* r = roomAt(w, Vec2{x, y}, z);
+    if (!r) return {{"room", false}};
+    const RoomCatalog& rules = w.content().rooms;
+    std::map<std::string, int> have;
+    for (EntityId id : r->things)
+        if (const WorldObject* o = w.object(id)) ++have[o->type];
+    Json hv = Json::array();
+    for (const auto& [ty, n] : have) hv.push_back(n > 1 ? t.name("object", ty) + " x" + std::to_string(n) : t.name("object", ty));
+    const bool purpose = r->type != rules.closedFallback && r->type != rules.openFallback;
+    // the types it is nearest to: the rules whose needs it does not yet meet, fewest missing first
+    struct Near {
+        const RoomRuleDef* rule;
+        std::vector<std::string> missing;
+    };
+    std::vector<Near> near;
+    for (const auto& rule : rules.rules) {
+        if (rule.id == r->type) continue;
+        if (rule.enclosure == "closed" && !r->enclosed) continue;
+        if (rule.enclosure == "open" && r->enclosed) continue;
+        Near nr{&rule, {}};
+        for (const auto& need : rule.needs) {
+            int got = 0;
+            for (const auto& a : need.any) got += have.count(a) ? have.at(a) : 0;
+            if (got >= need.n || need.any.empty()) continue;
+            std::string what;
+            for (std::size_t i = 0; i < need.any.size() && i < 2; ++i) what += (i ? " / " : "") + t.name("object", need.any[i]);
+            if (need.n - got > 1) what += " x" + std::to_string(need.n - got);
+            nr.missing.push_back(what);
+        }
+        if (!nr.missing.empty()) near.push_back(std::move(nr));
+    }
+    std::stable_sort(near.begin(), near.end(), [](const Near& a, const Near& b) { return a.missing.size() < b.missing.size(); });
+    Json next = Json::array();
+    for (std::size_t i = 0; i < near.size() && i < 3; ++i) {
+        Json m = Json::array();
+        for (const auto& s : near[i].missing) m.push_back(s);
+        next.push_back({{"id", near[i].rule->id}, {"name", t.name("room", near[i].rule->id)}, {"missing", m}});
+    }
+    return {{"room", true},       {"type", r->type},       {"name", t.name("room", r->type)}, {"purpose", purpose},
+            {"enclosed", r->enclosed}, {"have", hv}, {"next", next}};
 }
 
 }  // namespace lr::client2d

@@ -1,4 +1,5 @@
 #include "sim/captivity.hpp"
+#include "sim/succession.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -445,30 +446,13 @@ bool decideFate(World& w, Character& captor, Character& captive, const std::stri
 }
 
 EntityId heirOf(const World& w, const Character& dead) {
-    auto ok = [&](const Character* c) {
-        return c && c->id != dead.id && c->body.alive && !c->isAnimal() && !c->controller.isPlayer();
-    };
-    // The heir named by the dead one (name_heir leaves memory heir_named with the heir).
-    for (auto it = dead.memory.rbegin(); it != dead.memory.rend(); ++it)
-        if (it->type == "heir_named" && !it->who.empty()) {
-            const Character* h = w.character(it->who.front());
-            if (ok(h)) return h->id;
-        }
-    auto eldest = [&](auto pred) -> EntityId {
-        const Character* best = nullptr;
-        for (const auto& [id, c] : w.characters())
-            if (ok(&c) && pred(c) && (!best || c.body.ageDays > best->body.ageDays)) best = &c;
-        return best ? best->id : kNone;
-    };
-    const auto grown = [](const Character& c) { return c.body.stage() != "child"; };
-    EntityId h = eldest([&](const Character& c) {
-        return grown(c) && (c.status.mother == dead.id || c.status.father == dead.id);
-    });
-    if (h != kNone) return h;
-    if (const Character* sp = w.character(dead.status.spouse); ok(sp)) return sp->id;
-    h = eldest([&](const Character& c) { return grown(c) && kinOf(c, dead); });
-    if (h != kNone) return h;
-    return eldest([&](const Character& c) { return kinOf(c, dead); });
+    // LR-188: the law of succession of the culture (sim/succession): its heir, else the first
+    // the kin council may take, else anyone of the house even against the custom
+    const auto cs = successionCandidates(w, dead);
+    for (const char* st : {"law", "council", "custom"})
+        for (const auto& h : cs)
+            if (h.standing == st) return h.id;
+    return kNone;
 }
 
 void captivityTick(World& w) {

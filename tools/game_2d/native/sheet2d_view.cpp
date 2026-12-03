@@ -1,6 +1,8 @@
-// The character sheet (C) in the 2D window (port of web/character.js): a big
-// window, < portrait > to page through the people (also , and .), five pages:
-// Overview, Relations, Things, Skills & traits, Chronicle.
+// The character sheet (C) in the 2D window. LR-187 (LR-177 stage 2): the hero sheet of the
+// design gdd/ui/client_2d/design_v2/Hero.dc.html: state (the body, the stamina and why its cap
+// is lower, the qualities, the states, the gods), gear (the places round the figure, the bag,
+// the chosen thing), skills and traits (and the blood), ties; and the chronicle. < > or , .
+// page through the people, 1..5 the tabs.
 // Data: /api/sheet?id= (src/client2d/sheet2d.cpp), refreshed while open.
 #include <algorithm>
 #include <cmath>
@@ -39,7 +41,8 @@ void load(Ctx& c, Win& w) {
     // a need's trend: compared with the last read
     Json& prev = w.data["prevNeeds"];
     Json& trend = w.data["trend"];
-    for (const auto& n : jarr(d.value("overview", Json::object()), "needs")) {
+    const Json ov = d.value("overview", Json::object());
+    for (const auto& n : jarr(ov, "needs")) {
         const std::string nid = jstr(n, "id");
         const double v = jnum(n, "v");
         if (prev.contains(nid) && std::abs(v - prev[nid].get<double>()) >= 0.005) trend[nid] = v > prev[nid].get<double>() ? 1 : -1;
@@ -138,10 +141,82 @@ std::string memLine(Ctx& c, const Json& m) {
 }
 
 // --- the pages ------------------------------------------------------------------------------
-// LR-137: the character page in the spirit of WoW's: the paper doll with the worn things
-// on both sides and the hands below, then attributes and condition, then skills, traits
-// and what the person is up to. Needs and thoughts are in the column next to the map.
-constexpr float kPageH = 560;   // the page's height (in U): the window hugs it
+// LR-187 (LR-177 stage 2): the hero sheet of the design Hero.dc.html: four pages (state, gear,
+// skills and traits, ties) and the chronicle; the theme's tokens (pal::panel..magic), the accent
+// caps labels, dark wells and bars. The places and sets come from content/ui/hero.json through
+// the "hero" block of /api/sheet.
+
+bool over(Ctx& c, const ui::Rect& r) { return r.contains(c.input().mouseX, c.input().mouseY); }
+bool clicked(Ctx& c, const ui::Rect& r) { return c.input().pressed && over(c, r); }
+float B(Ctx& c, float n) { return std::max(1.0f, std::round(n * c.u())); }
+
+// a box with an outline of `t`
+void boxed(Ctx& c, const ui::Rect& r, const ui::Colour& fillC, const ui::Colour& line, float t) {
+    if (fillC.a <= 0) {   // an outline only
+        c.frame(r.x, r.y, r.w, r.h, line, t);
+        return;
+    }
+    c.fill(r.x, r.y, r.w, r.h, line);
+    c.fill(r.x + t, r.y + t, r.w - 2 * t, r.h - 2 * t, fillC);
+}
+
+// the design's section label: accent caps, a thin line, an optional right part in ink
+void label(Ctx& c, float x, float y, float w, const std::string& s, const std::string& right = "") {
+    const float U = c.u();
+    c.text(x, y, s, pal::acc, 13 * U);
+    const float lx = x + c.textW(s, 13 * U) + 8 * U;
+    const float rw = right.empty() ? 0 : c.textW(right, 13 * U) + 8 * U;
+    if (x + w - rw > lx) c.fill(lx, y + c.textH(13 * U) / 2, x + w - rw - lx, B(c, 2), pal::fl.withAlpha(0.5f));
+    if (!right.empty()) c.text(x + w - rw + 8 * U, y, right, pal::text, 13 * U);
+}
+
+// a dark well bar with the theme's dark outline
+void well(Ctx& c, const ui::Rect& r) {
+    const float b = B(c, 2);
+    c.fill(r.x, r.y, r.w, r.h, pal::fd);
+    c.fill(r.x + b, r.y + b, r.w - 2 * b, r.h - 2 * b, ui::Colour(0, 0, 0, 0.4f));
+}
+void bar(Ctx& c, const ui::Rect& r, double v, const ui::Colour& col) {
+    well(c, r);
+    const float b = B(c, 2);
+    c.fill(r.x + b, r.y + b, std::round((r.w - 2 * b) * float(std::clamp(v, 0.0, 1.0))), r.h - 2 * b, col);
+}
+// a bar from the middle: -1..1
+void midBar(Ctx& c, const ui::Rect& r, double v, const ui::Colour& col) {
+    well(c, r);
+    const float b = B(c, 2), mid = r.x + r.w / 2, len = std::round(float(std::min(1.0, std::abs(v))) * (r.w / 2 - b));
+    c.fill(v >= 0 ? mid : mid - len, r.y + b, len, r.h - 2 * b, col);
+    c.fill(mid - B(c, 1), r.y - 4 * c.u(), B(c, 2), r.h + 8 * c.u(), pal::dim);
+}
+
+float wrapText(Ctx& c, float x, float y, float w, const std::string& s, const ui::Colour& col, float px, float lineH) {
+    for (const auto& row : c.wrap(s, w, px)) {
+        c.text(x, y, row, col, px);
+        y += lineH;
+    }
+    return y;
+}
+
+bool flatButton(Ctx& c, const ui::Rect& r, const std::string& s, bool primary, float px = 15) {
+    const float U = c.u();
+    boxed(c, r, primary ? pal::acc : (over(c, r) ? pal::panel2 : ui::Colour(0, 0, 0, 0)), pal::fd, B(c, 2));
+    c.textC(r.x + r.w / 2, r.y + (r.h - c.textH(px * U)) / 2, c.fit(s, r.w - 8 * U, px * U), primary ? pal::onAcc : pal::text, px * U);
+    return clicked(c, r);
+}
+
+// the design's health tone: < 40 bad, < 60 warn, < 90 acc2, else good
+ui::Colour hc(double v) { return v < 0.4 ? pal::bad : v < 0.6 ? pal::warn : v < 0.9 ? pal::acc2 : pal::good; }
+ui::Colour toneOf(const std::string& t) {
+    if (t == "bad") return pal::bad;
+    if (t == "warn") return pal::warn;
+    if (t == "good") return pal::good;
+    if (t == "magic") return pal::magic;
+    return pal::dim;
+}
+std::string signedN(double v) {
+    const int n = int(std::lround(v));
+    return (n > 0 ? "+" : n < 0 ? "-" : "") + std::to_string(std::abs(n));
+}
 
 // a thing's picture: craft2d.json items, resources.json items, else the first letter
 void thingIcon(Ctx& c, const std::string& item, const std::string& name, float x, float y, float size) {
@@ -153,486 +228,430 @@ void thingIcon(Ctx& c, const std::string& item, const std::string& name, float x
     if (name.empty()) return;
     std::size_t n = 1;
     while (n < name.size() && (static_cast<unsigned char>(name[n]) & 0xC0) == 0x80) ++n;
-    c.textC(x + size / 2, y + (size - c.textH(16 * c.u())) / 2, name.substr(0, n), pal::gold, 16 * c.u());
+    c.textC(x + size / 2, y + (size - c.textH(18 * c.u())) / 2, name.substr(0, n), pal::acc2, 18 * c.u());
 }
 
-// a carried thing for a hand: the first whose id matches
-const Json* inHand(const Json& carried, const char* re) {
-    const std::regex rx(re);
-    for (const auto& x : carried)
-        if (std::regex_search(jstr(x, "id"), rx)) return &x;
-    return nullptr;
-}
-
-void pageOverview(Ctx& c, Win& w, const Json& d, const ui::Rect& r) {
-    (void)w;
-    const float U = c.u(), p = c.pixel(), is = c.iconSize();
+// --- Состояние: the body, the stamina, the qualities, the states, the gods ---------------------
+void pageState(Ctx& c, const Json& d, const ui::Rect& r) {
+    const float U = c.u();
+    const Json& h = d.contains("hero") ? d["hero"] : Json::object();
     const Json o = d.value("overview", Json::object());
-    const Json th = d.value("things", Json::object());
-    const Json sk = d.value("skills", Json::object());
-    const Json& hud = c.hud();
-
-    // --- clothing by layers (LR-145): the figure, then a row per body place and a column per
-    // layer (hud2d.json layer_cols); a place whose layers are no clothes (belt, satchel, pack)
-    // is a carry slot below, with the hands and what is hauled ---------------------------------
-    const float dw = 600 * U;
-    const ui::Rect dr{r.x, r.y, dw, r.h};
-    c.well(dr);
-    const Json cols = hud.value("layer_cols", Json::object());
-    const float pad = 8 * U, cell = 44 * U, cg = 4 * U, placeW = 64 * U, figW = 128 * U;
-    float y = dr.y + 6 * U;
-    auto heading = [&](const std::string& h, const std::string& note) {
-        c.text(dr.x + pad, y, h, pal::gold, 16 * U);
-        if (!note.empty()) c.text(dr.right() - pad - c.textW(note, 16 * U), y, note, pal::dim, 16 * U);
+    const float c1 = 400 * U, c3 = 440 * U, gap = 28 * U, c2 = r.w - c1 - c3 - 2 * gap;
+    // --- the body ---
+    {
+        float x = r.x, y = r.y;
+        label(c, x, y, c1, S(c, "h.body"),
+              S(c, "h.blood_pain", {{"b", std::to_string(int(std::lround(jnum(h, "blood", 1) * 100)))}, {"p", jstr(h, "pain")}}));
         y += 24 * U;
-    };
-    heading(S(c, "worn_layers"), "");
-    std::vector<const Json*> rows;
-    for (const auto& sd : jarr(th, "slots")) {
-        bool clothes = false;
-        for (const auto& l : jarr(sd, "layers")) clothes = clothes || cols.contains(jstr(l, "id"));
-        if (clothes) rows.push_back(&sd);
+        const ui::Rect dl{x, y, c1, 330 * U};
+        boxed(c, dl, ui::Colour(0, 0, 0, 0.18f), pal::fd, B(c, 2));
+        for (const auto& z : jarr(h, "doll")) {
+            const double hp = jnum(z, "hp", 1);
+            const ui::Colour col = hc(hp);
+            const ui::Rect zr{dl.x + float(jnum(z, "x")) * U, dl.y + float(jnum(z, "y")) * U, float(jnum(z, "w")) * U, float(jnum(z, "h")) * U};
+            c.fill(zr.x, zr.y, zr.w, zr.h, ui::Colour(0, 0, 0, 0.35f));
+            c.fill(zr.x + B(c, 3), zr.y + B(c, 3), zr.w - 2 * B(c, 3), zr.h - 2 * B(c, 3), col);
+            if (jflag(z, "injured")) c.fill(zr.x + B(c, 3), zr.y + zr.h / 2, zr.w - 2 * B(c, 3), B(c, 3), pal::bad);
+            const float lx = dl.x + float(jnum(z, "lx")) * U, ly = dl.y + float(jnum(z, "ly")) * U;
+            c.text(lx, ly, jstr(z, "name"), pal::dim, 14 * U);
+            c.text(lx + c.textW(jstr(z, "name"), 14 * U) + 6 * U, ly, std::to_string(int(std::lround(hp * 100))) + "%", col, 14 * U);
+        }
+        y = dl.bottom() + 12 * U;
+        label(c, x, y, c1, S(c, "h.ills"));
+        y += 24 * U;
+        Json ills = jarr(h, "ills");
+        if (ills.empty()) ills.push_back({{"name", S(c, "h.healthy")}, {"desc", S(c, "h.healthy_d")}, {"tone", "good"}});
+        for (const auto& w : ills) {
+            if (y > r.bottom() - 40 * U) break;
+            const auto rows = c.wrap(jstr(w, "desc"), c1 - 24 * U, 14 * U);
+            const float hh = 12 * U + 20 * U + float(std::min<std::size_t>(rows.size(), 2)) * 18 * U;
+            c.fill(x, y, c1, hh, pal::panel2);
+            c.fill(x, y, B(c, 4), hh, toneOf(jstr(w, "tone")));
+            c.text(x + 14 * U, y + 6 * U, c.fit(jstr(w, "name"), c1 - 24 * U, 16 * U), pal::text, 16 * U);
+            for (std::size_t k = 0; k < rows.size() && k < 2; ++k) c.text(x + 14 * U, y + 26 * U + float(k) * 18 * U, rows[k], pal::dim, 14 * U);
+            y += hh + 8 * U;
+        }
     }
-    const float gx = dr.x + pad + figW + 8 * U, gridH = 18 * U + float(rows.size()) * (cell + cg);
-    c.well({dr.x + pad, y, figW, gridH});
+    // --- the stamina and the qualities ---
     {
-        const float fig = std::min(figW, gridH) - 8 * p;
-        c.face(jid(d, "id"), jstr(d, "name"), dr.x + pad + (figW - fig) / 2, y + (gridH - fig) / 2, fig);
-    }
-    for (int k = 0; k < 4; ++k) {
-        const std::string cn = S(c, "layer_col." + std::to_string(k));
-        const float cx0 = gx + placeW + float(k) * (cell + cg);
-        c.textC(cx0 + cell / 2, y, c.fit(cn, cell + cg, 16 * U), pal::dim, 16 * U);
-    }
-    float ry = y + 18 * U;
-    for (const Json* sd : rows) {
-        c.text(gx, ry + (cell - c.textH(16 * U)) / 2, c.fit(jstr(*sd, "name"), placeW - 4 * U, 16 * U), pal::dim, 16 * U);
-        std::set<int> has;
-        for (const auto& l : jarr(*sd, "layers"))
-            if (cols.contains(jstr(l, "id"))) has.insert(cols[jstr(l, "id")].get<int>());
-        std::string top;
-        int topCol = -1;
-        for (int k = 0; k < 4; ++k) {
-            const ui::Rect cr{gx + placeW + float(k) * (cell + cg), ry, cell, cell};
-            if (!has.count(k)) {   // this place has no such layer
-                c.fill(cr.x + 2 * p, cr.y + 2 * p, cr.w - 4 * p, cr.h - 4 * p, pal::hex("#1c130b").withAlpha(0.5f));
-                continue;
+        const float x = r.x + c1 + gap;
+        float y = r.y;
+        const Json st = h.value("stamina", Json::object());
+        const double cur = jnum(st, "cur"), mx = jnum(st, "max"), full = std::max(1.0, jnum(st, "full", 100));
+        label(c, x, y, c2, S(c, "h.stamina"),
+              std::to_string(int(cur)) + " / " + std::to_string(int(mx)) + " / " + std::to_string(int(full)));
+        y += 24 * U;
+        const ui::Rect sb{x, y, c2, 30 * U};
+        const float b = B(c, 3);
+        c.fill(sb.x, sb.y, sb.w, sb.h, pal::fd);
+        const ui::Rect in{sb.x + b, sb.y + b, sb.w - 2 * b, sb.h - 2 * b};
+        c.fill(in.x, in.y, in.w, in.h, ui::Colour(0, 0, 0, 0.4f));
+        const float wMax = std::round(in.w * float(mx / full)), wCur = std::round(in.w * float(std::min(cur, mx) / full));
+        c.fill(in.x, in.y, wMax, in.h, pal::panel2);
+        c.fill(in.x, in.y, wCur, in.h, pal::good);
+        // the lost cap: diagonal stripes of the bad tone
+        for (float sx = in.x + wMax; sx < in.right(); sx += 9 * U)
+            for (float k = 0; k < in.h; k += B(c, 1)) {
+                const float px = sx + k;
+                if (px + 4 * U > in.right()) break;
+                c.fill(px, in.y + k, 4 * U, B(c, 1), pal::bad.withAlpha(0.8f));
             }
-            const Json* it = nullptr;
-            for (const auto& x : jarr(th, "worn"))
-                if (jstr(x, "slot") == jstr(*sd, "id") && cols.contains(jstr(x, "layer")) && cols[jstr(x, "layer")].get<int>() == k) it = &x;
-            c.plate(cr, it != nullptr);
-            if (it) {
-                thingIcon(c, jstr(*it, "id"), jstr(*it, "name"), cr.x + 3 * p, cr.y + 3 * p, cr.w - 6 * p);
-                if (k > topCol) topCol = k, top = jstr(*it, "name");
-            }
-        }
-        const float tx = gx + placeW + 4 * (cell + cg) + 2 * U;
-        c.text(tx, ry + (cell - c.textH(16 * U)) / 2, c.fit(top.empty() ? S(c, "layer_empty") : top, dr.right() - pad - tx, 16 * U),
-               top.empty() ? pal::dim.withAlpha(0.6f) : pal::text, 16 * U);
-        ry += cell + cg;
-    }
-    y += gridH + 10 * U;
-    // carrying: the hands, the worn containers, the shoulder
-    {
-        const double kg = jnum(th, "kg"), maxKg = jnum(th, "maxKg");
-        char b[48];
-        std::snprintf(b, sizeof b, "%.1f / %.0f", kg, maxKg);
-        heading(S(c, "carry"), S(c, "load_kg", {{"kg", b}}));
-    }
-    const Json& carry = jarr(th, "carry");
-    const float kw = (dw - 2 * pad - 8 * U) / 2, kh = 70 * U, kc = 40 * U;
-    int ki = 0;
-    for (const auto& k : carry) {
-        const ui::Rect kr{dr.x + pad + float(ki % 2) * (kw + 8 * U), y + float(ki / 2) * (kh + 6 * U), kw, kh};
-        if (kr.bottom() > dr.bottom() - 26 * U) break;
-        c.plate(kr, !jarr(k, "items").empty());
-        const bool over = jstr(k, "slot") == "overflow";
-        c.text(kr.x + 6 * U, kr.y + 4 * U, c.fit(jstr(k, "name"), kw / 2, 16 * U), over ? pal::bad : pal::gold, 16 * U);
-        std::string cap;
-        if (jnum(k, "cells") > 0) cap = S(c, "cells", {{"used", jstr(k, "used")}, {"n", jstr(k, "cells")}});
-        if (jnum(k, "kg") > 0) {
-            char b[24];
-            std::snprintf(b, sizeof b, "%.1f", jnum(k, "kg"));
-            cap += (cap.empty() ? "" : " · ") + S(c, "kg", {{"kg", b}});
-        }
-        c.text(kr.right() - 6 * U - c.textW(cap, 16 * U), kr.y + 4 * U, cap, pal::dim, 16 * U);
-        float ix = kr.x + 6 * U;
-        const float iy = kr.y + 24 * U;
-        const Json& items = jarr(k, "items");
-        if (items.empty()) c.text(ix, iy + 10 * U, S(c, "layer_empty"), pal::dim.withAlpha(0.6f), 16 * U);
-        for (const auto& it : items) {
-            if (ix + kc > kr.right() - 6 * U) break;
-            c.well({ix, iy, kc, kc});
-            thingIcon(c, jstr(it, "id"), jstr(it, "name"), ix + 2 * p, iy + 2 * p, kc - 4 * p);
-            if (jnum(it, "n") > 1) {
-                const std::string n = jstr(it, "n");
-                c.text(ix + kc - 2 * p - c.textW(n, 16 * U), iy + kc - c.textH(16 * U), n, pal::gold, 16 * U, true);
-            }
-            ix += kc + 3 * U;
-        }
-        ++ki;
-    }
-    // the purse
-    {
-        const std::string pv = std::to_string(int(std::lround(jnum(sk, "purse"))));
-        c.icon("hud_coin", dr.x + pad, dr.bottom() - 22 * U);
-        c.text(dr.x + pad + is + 6 * U, dr.bottom() - 22 * U, S(c, "purse_n", {{"n", pv}}), pal::gold, 16 * U);
-    }
-
-    // --- attributes and condition ----------------------------------------------------------
-    const float cx = dr.right() + 10 * U, cw = (r.right() - cx - 10 * U) / 2;
-    box(c, {cx, r.y, cw, r.h}, "cs.ov", 0, [&](Flow& f) {
-        f.head(S(c, "attrs_title"));
-        std::map<std::string, std::string> attrIcon;
-        for (const auto& a : jarr(hud, "attrs")) attrIcon[jstr(a, "id")] = jstr(a, "icon");
-        for (const auto& a : jarr(sk, "attrs")) {
-            const double v = jnum(a, "v");
-            const int lvl = std::clamp(int(std::lround(v * 10)), 1, 10);
-            f.stat(attrIcon[jstr(a, "id")], jstr(a, "name"), lvl / 10.0, pal::gold, std::to_string(lvl));
-        }
-        f.head(S(c, "state"));
-        const Json& wounds = jarr(o, "wounds");
-        const double hp = jnum(o, "hp", 1), st = 1 - jnum(o, "fatigue"), mood = jnum(o, "mood");
-        const Json vit = hud.value("vitals", Json::object());
-        f.stat(jstr(vit, "health"), S(c, "health"), hp, pal::bad, std::to_string(pct(hp)));
-        f.stat(jstr(vit, "strength"), S(c, "strength"), st, pal::mid, std::to_string(pct(st)));
-        f.stat(jstr(vit, mood < -0.1 ? "mood_low" : "mood"), S(c, "mood"), (mood + 1) / 2, mood >= 0 ? pal::good : pal::bad,
-               (mood >= 0 ? "+" : "") + std::to_string(int(std::lround(mood * 100))));
-        if (!wounds.empty() || !jarr(o, "injuries").empty()) {
-            f.head(S(c, "wounds"));
-            std::vector<std::string> ls;
-            for (const auto& x : wounds) {
-                std::string s = jstr(x, "sev") + ": " + jstr(x, "zone");
-                if (jflag(x, "bleeding")) s += ", " + S(c, "bleeding");
-                if (jflag(x, "infected")) s += ", " + S(c, "infected");
-                s += " (" + S(c, "heals", {{"n", jstr(x, "days")}}) + ")";
-                ls.push_back(s);
-            }
-            for (const auto& x : jarr(o, "injuries")) ls.push_back(jstr(x, "kind") + " (" + jstr(x, "zone") + ")");
-            f.lines(ls, 16);
-        }
-    });
-
-    // --- skills, traits, what now ------------------------------------------------------------
-    box(c, {cx + cw + 10 * U, r.y, cw, r.h}, "cs.ov", 1, [&](Flow& f) {
-        f.head(S(c, "skills"));
-        const Json& skills = jarr(sk, "skills");
-        if (skills.empty()) f.lines({S(c, "none")}, 16);
-        int n = 0;
-        for (const auto& k : skills) {
-            if (n++ >= 8) break;
-            f.stat("hud_skill", jstr(k, "name"), jnum(k, "v"), pal::bronzeL, std::to_string(pct(jnum(k, "v"))));
-        }
-        if (skills.size() > 8) {
-            c.text(f.x, f.y, S(c, "more", {{"n", std::to_string(skills.size() - 8)}}) + "  (" + S(c, "tab.skills") + ")", pal::dim, 16 * U);
-            f.y += 20 * U;
-        }
-        if (!jarr(sk, "traits").empty()) {
-            f.head(S(c, "traits"));
-            std::vector<std::string> ts;
-            for (const auto& t : jarr(sk, "traits")) ts.push_back(jstr(t, "name"));
-            f.chips(ts);
-        }
-        f.head(S(c, "doing"));
-        std::vector<std::string> doing = {jstr(o, "act").empty() ? c.L("ui2d.idle") : jstr(o, "act")};
-        if (!jstr(o, "goal").empty()) doing.push_back(S(c, "wants") + ": " + jstr(o, "goal"));
-        int i = 1;
-        for (const auto& a : jarr(o, "plan"))
-            if (i <= 4) doing.push_back(std::to_string(i++) + ". " + jstr(a, "name"));
-        f.lines(doing, 16);
-    });
-}
-
-void pageRelations(Ctx& c, Screens& s, Win& w, const Json& d, const ui::Rect& r) {
-    (void)s;
-    const float U = c.u();
-    ui::Ui& g = c.gui();
-    static const char* F[] = {"all", "family", "friends", "foes", "known"};
-    const Json& rels = jarr(d, "relations");
-    std::string filter = w.data.value("relFilter", std::string("all"));
-    float x = r.x;
-    for (int i = 0; i < 5; ++i) {
-        int n = 0;
-        for (const auto& rr : rels) n += (std::string(F[i]) == "all" || jstr(rr, "group") == F[i]) ? 1 : 0;
-        const std::string label = S(c, std::string("filter.") + F[i]) + " " + std::to_string(n);
-        const float bw = c.textW(label, 13 * U) + 22 * U;
-        if (g.toggle(ui::widgetId("cs.filter", i), {x, r.y, bw, 28 * U}, label, filter == F[i])) {
-            w.data["relFilter"] = F[i];
-            w.data["relSel"] = -1;
-            filter = F[i];
-        }
-        x += bw + 4 * U;
-    }
-    std::vector<const Json*> list;
-    for (const auto& rr : rels)
-        if (filter == "all" || jstr(rr, "group") == filter) list.push_back(&rr);
-    long long sel = w.data.value("relSel", -1LL);
-    bool selIn = false;
-    for (const auto& rr : rels) selIn = selIn || jid(rr, "id") == sel;
-    if (!selIn) sel = list.empty() ? -1 : jid(*list[0], "id");
-    w.data["relSel"] = sel;
-    const float top = r.y + 36 * U, tw = r.w * 0.55f, h = r.bottom() - top;
-    // the table
-    {
-        const ui::Rect tr{r.x, top, tw, h};
-        c.fill(tr.x, tr.y, tr.w, tr.h, pal::leatherD.withAlpha(0.85f));
-        c.frame(tr.x, tr.y, tr.w, tr.h, pal::bronze.withAlpha(0.6f), U);
-        const float cn = tr.x + 8 * U, cwho = tr.x + tw * 0.36f, ca = tr.x + tw * 0.72f, ct = tr.x + tw * 0.82f, cf = tr.x + tw * 0.92f;
-        c.text(cn, tr.y + 6 * U, S(c, "col.name"), pal::gold, 13 * U, true);
-        c.text(cwho, tr.y + 6 * U, S(c, "col.who"), pal::gold, 13 * U, true);
-        c.text(ca, tr.y + 6 * U, c.fit(S(c, "axis.affinity"), tw * 0.1f, 12 * U), pal::gold, 12 * U);
-        c.text(ct, tr.y + 6 * U, c.fit(S(c, "axis.trust"), tw * 0.1f, 12 * U), pal::gold, 12 * U);
-        c.text(cf, tr.y + 6 * U, c.fit(S(c, "axis.fear"), tw * 0.08f, 12 * U), pal::gold, 12 * U);
-        const ui::Rect in = g.beginScroll(ui::widgetId("cs.reltable"), {tr.x + 2 * U, tr.y + 28 * U, tr.w - 4 * U, tr.h - 30 * U});
-        float y = in.y;
-        if (list.empty()) {
-            c.text(cn, y + 4 * U, S(c, "no_one"), pal::dim, 13 * U);
-            y += 24 * U;
-        }
-        int i = 0;
-        for (const Json* rr : list) {
-            const long long id = jid(*rr, "id");
-            const ui::Rect row{in.x, y, in.w, 24 * U};
-            const bool click = g.selectable(ui::widgetId("cs.relrow", i++), row, id == sel);
-            if (click) {
-                if (c.input().doubleClick) setPerson(c, w, id);
-                else w.data["relSel"] = id;
-            }
-            if (id == sel) c.frame(row.x, row.y, row.w, row.h, pal::gold, 1);
-            std::string who;
-            for (const auto& k : jarr(*rr, "kin")) who += (who.empty() ? "" : ", ") + k.get<std::string>();
-            for (const auto& k : jarr(*rr, "pairs")) who += (who.empty() ? "" : ", ") + k.get<std::string>();
-            if (who.empty()) who = S(c, "who." + jstr(*rr, "group"));
-            const ui::Colour tc = jflag(*rr, "alive") ? pal::text : pal::dim;
-            c.text(cn, y + 4 * U, c.fit(jstr(*rr, "name"), cwho - cn - 6 * U, 13 * U), tc, 13 * U);
-            c.text(cwho, y + 4 * U, c.fit(who, ca - cwho - 6 * U, 12 * U), pal::dim, 12 * U);
-            const Json ax = rr->value("axes", Json::object());
-            auto cell = [&](float cx, double v, bool sgn) {
-                const ui::Colour col = sgn ? (v > 0.05 ? pal::good : v < -0.05 ? pal::bad : pal::text) : (v > 0.3 ? pal::bad : pal::text);
-                c.text(cx, y + 4 * U, std::to_string(int(std::lround(v * 100))), col, 13 * U);
+        for (int k = 1; k < 10; ++k) c.fill(in.x + in.w * float(k) / 10, in.y, B(c, 2), in.h, ui::Colour(0, 0, 0, 0.35f));
+        y = sb.bottom() + 8 * U;
+        {
+            float lx = x;
+            auto key = [&](const ui::Colour& col, const std::string& s) {
+                c.fill(lx, y + 4 * U, 10 * U, 10 * U, col);
+                c.text(lx + 16 * U, y, s, pal::dim, 15 * U);
+                lx += 16 * U + c.textW(s, 15 * U) + 18 * U;
             };
-            cell(ca, jnum(ax, "affinity"), true);
-            cell(ct, jnum(ax, "trust"), true);
-            cell(cf, jnum(ax, "fear"), false);
-            y += 25 * U;
+            key(pal::good, S(c, "h.st_cur"));
+            key(pal::panel2, S(c, "h.st_rest"));
+            key(pal::bad, S(c, "h.st_lost"));
         }
-        g.endScroll(y);
-    }
-    // the chosen one
-    const Json* rs = nullptr;
-    for (const auto& rr : rels)
-        if (jid(rr, "id") == sel) rs = &rr;
-    box(c, {r.x + tw + 10 * U, top, r.w - tw - 10 * U, h}, "cs.relone", 0, [&](Flow& f) {
-        if (!rs) {
-            f.lines({S(c, "no_one")});
-            return;
-        }
-        const Json& rr = *rs;
-        std::string who;
-        for (const auto& k : jarr(rr, "kin")) who += (who.empty() ? "" : ", ") + k.get<std::string>();
-        for (const auto& k : jarr(rr, "pairs")) who += (who.empty() ? "" : ", ") + k.get<std::string>();
-        if (who.empty()) who = S(c, "stranger");
-        c.face(jid(rr, "id"), jstr(rr, "name"), f.x, f.y, 56 * U);
-        c.text(f.x + 64 * U, f.y + 2 * U, c.fit(jstr(rr, "name"), f.w - 64 * U, 17 * U), pal::gold, 17 * U, true);
-        c.text(f.x + 64 * U, f.y + 24 * U, c.fit(S(c, "rel_to", {{"pron", S(c, std::string("pron.") + (jstr(rr, "sex") == "f" ? "f" : "m"))}, {"what", who}}), f.w - 64 * U, 12 * U),
-               pal::dim, 12 * U);
-        std::string sub = jstr(rr, "fam");
-        sub += (sub.empty() ? "" : " · ") + c.L("ui2d.age", {{"n", jstr(rr, "age")}});
-        c.text(f.x + 64 * U, f.y + 40 * U, c.fit(sub, f.w - 64 * U, 12 * U), pal::dim, 12 * U);
-        f.y += 62 * U;
-        std::vector<std::string> traits;
-        for (const auto& t : jarr(rr, "traits"))
-            if (t.is_string()) traits.push_back(t.get<std::string>());
-        f.chips(traits);
-        f.head(S(c, "axes"));
-        const Json ax = rr.value("axes", Json::object());
-        for (const char* a : {"familiarity", "affinity", "trust", "respect", "fear", "enmity", "attraction", "debt"}) {
-            const double v = jnum(ax, a);
-            const std::string an(a);
-            if (an == "familiarity" || an == "affinity" || an == "trust" || std::abs(v) >= 0.01) {
-                const bool sgn = an == "trust" || an == "affinity" || an == "respect" || an == "debt";
-                f.bar(S(c, "axis." + an), v, pal::bronze, std::to_string(int(std::lround(v * 100))), sgn);
+        y += 28 * U;
+        const float hw = (c2 - 18 * U) / 2;
+        auto rows = [&](float rx, const std::string& title, const std::vector<std::tuple<std::string, std::string, ui::Colour>>& rs) {
+            float ry = y;
+            c.head(rx, ry, title, pal::text, 16 * U);
+            ry += 24 * U;
+            for (const auto& [n, v, col] : rs) {
+                c.text(rx, ry, c.fit(n, hw - c.textW(v, 15 * U) - 10 * U, 15 * U), pal::text, 15 * U);
+                c.text(rx + hw - c.textW(v, 15 * U), ry, v, col, 15 * U);
+                for (float dx = 0; dx < hw; dx += 6 * U) c.fill(rx + dx, ry + 20 * U, 3 * U, B(c, 1), pal::dim.withAlpha(0.3f));
+                ry += 24 * U;
             }
+            return ry;
+        };
+        std::vector<std::tuple<std::string, std::string, ui::Colour>> why;
+        why.emplace_back(S(c, "h.cap_base"), std::to_string(int(full)), pal::text);
+        for (const auto& rr : jarr(st, "reasons")) why.emplace_back(jstr(rr, "name"), signedN(jnum(rr, "v")), pal::bad);
+        why.emplace_back(S(c, "h.cap_total"), std::to_string(int(mx)), pal::acc);
+        std::vector<std::tuple<std::string, std::string, ui::Colour>> cost;
+        for (const auto& k : jarr(h, "costs")) {
+            const double v = jnum(k, "v");
+            char b2[32];
+            std::snprintf(b2, sizeof b2, "%s%.1f", v > 0 ? "+" : v < 0 ? "-" : "", std::abs(v));
+            cost.emplace_back(jstr(k, "name"), S(c, "h.per_s", {{"v", b2}}), v > 0 ? pal::good : pal::text);
         }
-        f.head(S(c, jstr(rr, "sex") == "f" ? "remembers_f" : "remembers"));
-        std::vector<std::string> mem;
-        for (const auto& m : jarr(rr, "mem")) mem.push_back(memLine(c, m));
-        if (mem.empty()) mem.push_back(S(c, "none"));
-        f.lines(mem, 12);
-        if (jflag(rr, "alive") && (!jstr(rr, "act").empty() || !jstr(rr, "goal").empty())) {
-            f.head(S(c, "busy"));
-            std::vector<std::string> b = {jstr(rr, "act").empty() ? c.L("ui2d.idle") : jstr(rr, "act")};
-            if (!jstr(rr, "goal").empty()) b.push_back(S(c, "wants") + ": " + jstr(rr, "goal"));
-            f.lines(b);
-        }
-        if (c.gui().button(ui::widgetId("cs.osheet"), {f.x, f.y, std::min(f.w, 200 * U), 30 * U}, S(c, jstr(rr, "sex") == "f" ? "her_sheet" : "his_sheet")))
-            setPerson(c, w, jid(rr, "id"));
-        f.y += 36 * U;
-    });
-}
-
-void pageThings(Ctx& c, Win& w, const Json& d, const ui::Rect& r) {
-    const float U = c.u();
-    ui::Ui& g = c.gui();
-    const Json t = d.value("things", Json::object());
-    const std::string selThing = w.data.value("thing", std::string());
-    // the paper doll: the figure, four places a side
-    const float dw = std::min(r.w * 0.55f, 640 * U);
-    const ui::Rect dr{r.x, r.y, dw, r.h};
-    c.fill(dr.x, dr.y, dr.w, dr.h, pal::leatherD.withAlpha(0.85f));
-    c.frame(dr.x, dr.y, dr.w, dr.h, pal::bronze.withAlpha(0.6f), U);
-    c.text(dr.x + 8 * U, dr.y + 6 * U, S(c, "worn"), pal::gold, 15 * U, true);
-    const float fig = std::min(dr.w * 0.34f, 200 * U);
-    c.face(jid(d, "id"), jstr(d, "name"), dr.x + (dr.w - fig) / 2, dr.y + 40 * U, fig);
-    static const struct {
-        const char* slot;
-        int col, row;
-    } PLACES[] = {{"head", 0, 0}, {"shoulder", 0, 1}, {"hands", 0, 2}, {"legs", 0, 3}, {"back", 1, 0}, {"torso", 1, 1}, {"waist", 1, 2}, {"feet", 1, 3}};
-    const float pw = (dr.w - fig) / 2 - 16 * U, ph = (dr.h - 50 * U) / 4 - 6 * U;
-    int idx = 0;
-    for (const auto& pl : PLACES) {
-        std::vector<const Json*> items;
-        for (const auto& x : jarr(t, "worn"))
-            if (jstr(x, "slot") == pl.slot) items.push_back(&x);
-        std::string slotName;
-        for (const auto& sd : jarr(t, "slots"))
-            if (jstr(sd, "id") == pl.slot) slotName = jstr(sd, "name");
-        if (slotName.empty() && items.empty()) continue;
-        if (slotName.empty()) slotName = jstr(*items[0], "slotName");
-        const ui::Rect pr{pl.col == 0 ? dr.x + 8 * U : dr.right() - 8 * U - pw, dr.y + 40 * U + pl.row * (ph + 6 * U), pw, ph};
-        c.fill(pr.x, pr.y, pr.w, pr.h, items.empty() ? pal::walnutD.withAlpha(0.6f) : pal::leather);
-        c.frame(pr.x, pr.y, pr.w, pr.h, items.empty() ? pal::bronze.withAlpha(0.35f) : pal::bronze, U);
-        c.text(pr.x + 6 * U, pr.y + 4 * U, c.fit(slotName, pr.w - 12 * U, 12 * U), pal::dim, 12 * U);
-        float y = pr.y + 22 * U;
-        if (items.empty()) c.text(pr.x + 6 * U, y, S(c, "layer_empty"), pal::dim.withAlpha(0.6f), 12 * U);
-        for (const Json* x : items) {
-            if (y > pr.bottom() - 16 * U) break;
-            const ui::Rect ir{pr.x + 2 * U, y - 2 * U, pr.w - 4 * U, 18 * U};
-            if (g.selectable(ui::widgetId("cs.worn", idx++), ir, jstr(*x, "id") == selThing))
-                w.data["thing"] = jstr(*x, "id") == selThing ? "" : jstr(*x, "id");
-            c.text(pr.x + 6 * U, y, c.fit(jstr(*x, "name") + "  (" + jstr(*x, "layerName") + ")", pr.w - 12 * U, 13 * U), pal::text, 13 * U);
-            y += 18 * U;
-        }
-    }
-    // what is carried
-    box(c, {r.x + dw + 10 * U, r.y, r.w - dw - 10 * U, r.h}, "cs.carried", 0, [&](Flow& f) {
-        f.head(S(c, "carried"));
-        const double kg = jnum(t, "kg"), maxKg = jnum(t, "maxKg"), ld = maxKg > 0 ? kg / maxKg : 0;
-        char a[16], b[16];
-        std::snprintf(a, sizeof a, "%.1f", kg);
-        std::snprintf(b, sizeof b, "%.0f", maxKg);
-        f.bar(S(c, "load", {{"kg", a}, {"max", b}}), ld, ld > 0.8 ? pal::bad : ld > 0.45 ? pal::mid : pal::good, std::to_string(pct(ld)));
-        const Json& carried = jarr(t, "carried");
-        if (carried.empty()) f.lines({S(c, "none")});
-        const float cw = 120 * U, chh = 44 * U;
-        const int cols = std::max(1, int((f.w + 4 * U) / (cw + 4 * U)));
+        const float y1 = rows(x, S(c, "h.why_cap"), why), y2 = rows(x + hw + 18 * U, S(c, "h.costs"), cost);
+        y = std::max(y1, y2) + 10 * U;
+        label(c, x, y, c2, S(c, "h.attrs"));
+        y += 24 * U;
+        const Json sk = d.value("skills", Json::object());
+        const Json& attrs = jarr(sk, "attrs");
+        const float aw = (c2 - 16 * U) / 3, ah = 58 * U;
         int i = 0;
-        for (const auto& x : carried) {
-            const ui::Rect cr{f.x + (i % cols) * (cw + 4 * U), f.y + (i / cols) * (chh + 4 * U), cw, chh};
-            const bool on = jstr(x, "id") == selThing;
-            if (g.selectable(ui::widgetId("cs.carry", i), cr, on)) w.data["thing"] = on ? "" : jstr(x, "id");
-            c.fill(cr.x, cr.y, cr.w, cr.h, on ? pal::leather : pal::walnutD.withAlpha(0.7f));
-            c.frame(cr.x, cr.y, cr.w, cr.h, on ? pal::gold : pal::bronze.withAlpha(0.6f), U);
-            const auto rows = c.wrap(jstr(x, "name"), cr.w - 10 * U, 12 * U);
-            for (std::size_t k = 0; k < rows.size() && k < 2; ++k) c.text(cr.x + 5 * U, cr.y + 4 * U + k * 16 * U, rows[k], pal::text, 12 * U);
-            if (jnum(x, "n") > 1) {
-                const std::string n = "x" + std::to_string(int(jnum(x, "n")));
-                c.text(cr.right() - c.textW(n, 12 * U) - 4 * U, cr.bottom() - 17 * U, n, pal::gold, 12 * U);
-            }
+        for (const auto& a : attrs) {
+            const ui::Rect ar{x + float(i % 3) * (aw + 8 * U), y + float(i / 3) * (ah + 8 * U), aw, ah};
+            if (ar.bottom() > r.bottom()) break;
+            c.fill(ar.x, ar.y, ar.w, ar.h, pal::panel2);
+            const std::string v = std::to_string(int(std::lround(jnum(a, "v") * 20)));
+            c.text(ar.x + 12 * U, ar.y + 10 * U, c.fit(jstr(a, "name"), aw - 60 * U, 17 * U), pal::text, 17 * U);
+            c.text(ar.right() - 12 * U - c.textW(v, 22 * U), ar.y + 6 * U, v, pal::acc2, 22 * U);
+            c.text(ar.x + 12 * U, ar.y + 34 * U, c.fit(jstr(a, "desc"), aw - 24 * U, 13 * U), pal::dim, 13 * U);
             ++i;
         }
-        f.y += ((i + cols - 1) / cols) * (chh + 4 * U) + 8 * U;
-        const Json* sel = nullptr;
-        for (const auto& x : carried)
-            if (jstr(x, "id") == selThing) sel = &x;
-        for (const auto& x : jarr(t, "worn"))
-            if (jstr(x, "id") == selThing) sel = &x;
-        if (sel) {
-            std::string l = jstr(*sel, "name") + (jnum(*sel, "n") > 1 ? " x" + std::to_string(int(jnum(*sel, "n"))) : "");
-            char k[16];
-            std::snprintf(k, sizeof k, "%.1f", jnum(*sel, "kg"));
-            std::string l2 = S(c, "kg", {{"kg", k}});
-            if (sel->contains("worth") && (*sel)["worth"].is_number()) l2 += " · " + S(c, "worth", {{"n", jstr(*sel, "worth")}});
-            if (!jstr(*sel, "layerName").empty()) l2 += " · " + jstr(*sel, "slotName") + ", " + jstr(*sel, "layerName");
-            f.lines({l, l2});
+    }
+    // --- the states and the gods ---
+    {
+        const float x = r.right() - c3;
+        float y = r.y;
+        label(c, x, y, c3, S(c, "h.states"));
+        y += 24 * U;
+        std::vector<Json> states;
+        for (const auto& m : jarr(o, "moodlets")) states.push_back(m);
+        if (jnum(o, "fatigue") > 0.5) states.insert(states.begin(), Json{{"name", S(c, "h.tired")}, {"v", -jnum(o, "fatigue")}, {"h", -1}, {"d", S(c, "h.tired_d")}});
+        if (states.empty()) states.push_back({{"name", S(c, "h.ordinary")}, {"v", 0}, {"h", -1}, {"d", S(c, "h.ordinary_d")}});
+        for (const auto& m : states) {
+            if (y > r.bottom() - 220 * U) break;
+            const double v = jnum(m, "v");
+            const ui::Colour col = v > 0.02 ? pal::good : v < -0.02 ? pal::bad : pal::dim;
+            const std::string dur = jnum(m, "h", -1) < 0 ? "-" : S(c, "h.hours", {{"n", std::to_string(int(std::ceil(jnum(m, "h"))))}});
+            const std::string e = jstr(m, "d").empty() ? S(c, "h.mood", {{"v", signedN(v * 100)}}) : jstr(m, "d");
+            const float hh = 54 * U;
+            boxed(c, {x, y, c3, hh}, ui::Colour(0, 0, 0, 0), col, B(c, 2));
+            c.text(x + 10 * U, y + 6 * U, c.fit(jstr(m, "name"), c3 - 30 * U - c.textW(dur, 12 * U), 16 * U), col, 16 * U);
+            c.text(x + c3 - 10 * U - c.textW(dur, 12 * U), y + 8 * U, dur, pal::dim, 12 * U);
+            c.text(x + 10 * U, y + 30 * U, c.fit(e, c3 - 20 * U, 14 * U), pal::dim, 14 * U);
+            y += hh + 8 * U;
         }
-    });
+        y += 6 * U;
+        label(c, x, y, c3, S(c, "h.gods"));
+        y += 26 * U;
+        const Json& gods = jarr(h, "gods");
+        if (gods.empty()) c.text(x, y, S(c, "h.no_gods"), pal::dim, 15 * U);
+        for (const auto& g : gods) {
+            const double f = jnum(g, "favor");
+            const ui::Colour col = f < 0 ? pal::bad : pal::good;
+            c.text(x, y, c.fit(jstr(g, "name"), 100 * U, 16 * U), pal::text, 16 * U);
+            midBar(c, {x + 110 * U, y + 4 * U, c3 - 160 * U, 10 * U}, f, col);
+            const std::string v = signedN(f * 100);
+            c.text(x + c3 - c.textW(v, 16 * U), y, v, col, 16 * U);
+            y += 28 * U;
+        }
+    }
 }
 
+// --- Снаряжение: the places on both sides of the figure, the bag, the chosen thing -------------
+void pageGear(Ctx& c, Win& w, const Json& d, const ui::Rect& r) {
+    const float U = c.u();
+    const Json& h = d.contains("hero") ? d["hero"] : Json::object();
+    const Json t = d.value("things", Json::object());
+    const std::string sel = w.data.value("thing", std::string());
+    const float sq = 76 * U, figW = 270 * U, figH = 470 * U, g14 = 14 * U;
+    const float lx = r.x, fx = lx + sq + g14, rx = fx + figW + g14;
+    auto slotCol = [&](const Json& list, float x) {
+        float y = r.y + 6 * U;
+        for (const auto& e : list) {
+            const std::string key = "e:" + jstr(e, "id");
+            const bool on = sel == key, has = !jstr(e, "item").empty();
+            const ui::Rect q{x, y, sq, sq};
+            boxed(c, q, on ? pal::panel2 : ui::Colour(0, 0, 0, 0.22f), on ? pal::acc : pal::fd, B(c, 3));
+            if (has) thingIcon(c, jstr(e, "item"), jstr(e, "name"), q.x + 16 * U, q.y + 14 * U, 44 * U);
+            else c.glyph(jstr(e, "glyph"), q.x + 16 * U, q.y + 16 * U, 44 * U, pal::text, pal::panel2, 0.3f);
+            c.text(q.x + 5 * U, q.y + 3 * U, c.fit(jstr(e, "layerName"), sq - 8 * U, 10 * U), pal::dim, 10 * U);
+            // the thing's state: worn things keep no wear yet, so a full line when there is one
+            c.fill(q.x + 4 * U, q.bottom() - 8 * U, sq - 8 * U, 4 * U, ui::Colour(0, 0, 0, 0.45f));
+            if (has) c.fill(q.x + 4 * U, q.bottom() - 8 * U, sq - 8 * U, 4 * U, pal::good);
+            if (over(c, q)) {
+                const std::string tip = jstr(e, "slot") + ": " + (has ? jstr(e, "name") : S(c, "h.empty"));
+                const float tw = c.textW(tip, 14 * U) + 16 * U;
+                c.fill(q.right() + 4 * U, q.y + 24 * U, tw, 26 * U, pal::fd);
+                c.text(q.right() + 12 * U, q.y + 28 * U, tip, pal::text, 14 * U);
+            }
+            if (clicked(c, q)) w.data["thing"] = key;
+            y += sq + 10 * U;
+        }
+    };
+    // the figure
+    {
+        const ui::Rect fr{fx, r.y, figW, figH};
+        boxed(c, fr, ui::Colour(0, 0, 0, 0.2f), pal::fd, B(c, 3));
+        c.fill(fr.x + B(c, 3), fr.bottom() - 40 * U, fr.w - 2 * B(c, 3), 40 * U - B(c, 3), ui::Colour(0, 0, 0, 0.18f));
+        const float fs = 250 * U;
+        c.face(jid(d, "id"), jstr(d, "name"), fr.x + (fr.w - fs) / 2, fr.bottom() - fs - 30 * U, fs);
+    }
+    slotCol(jarr(h, "equip_left"), lx);
+    slotCol(jarr(h, "equip_right"), rx);
+    {
+        float x = lx;
+        const float y = r.y + figH + 16 * U;
+        auto stat = [&](const std::string& n, const std::string& v, const ui::Colour& col) {
+            c.text(x, y, n, pal::dim, 15 * U);
+            x += c.textW(n, 15 * U) + 6 * U;
+            c.text(x, y, v, col, 15 * U);
+            x += c.textW(v, 15 * U) + 18 * U;
+        };
+        char wb[16];
+        std::snprintf(wb, sizeof wb, "%.1f", jnum(h, "warmth"));
+        stat(S(c, "h.prot"), std::to_string(int(jnum(h, "prot"))), pal::text);
+        stat(S(c, "h.warmth"), wb, pal::text);
+        stat(S(c, "h.armor_pen"), signedN(jnum(h, "armorPen")), jnum(h, "armorPen") < 0 ? pal::bad : pal::text);
+    }
+    // --- the bag ---
+    const float bx = rx + sq + 34 * U, bw = r.right() - bx;
+    float y = r.y;
+    {
+        c.glyph("bag", bx, y, 24 * U, pal::text, pal::fl);
+        c.head(bx + 34 * U, y - 2 * U, S(c, "h.bag"), pal::text, 22 * U);
+        const double kg = jnum(t, "kg"), maxKg = std::max(1.0, jnum(t, "maxKg"));
+        char kb[48];
+        std::snprintf(kb, sizeof kb, "%.1f / %.0f", kg, maxKg);
+        const std::string ks = S(c, "h.kg", {{"kg", kb}});
+        const float x0 = bx + 34 * U + c.headW(S(c, "h.bag"), 22 * U) + 14 * U, x1 = bx + bw - c.textW(ks, 15 * U) - 12 * U;
+        bar(c, {x0, y + 7 * U, x1 - x0, 10 * U}, kg / maxKg, kg / maxKg > 0.8 ? pal::bad : kg / maxKg > 0.5 ? pal::warn : pal::good);
+        c.text(bx + bw - c.textW(ks, 15 * U), y + 3 * U, ks, pal::text, 15 * U);
+        y += 36 * U;
+    }
+    const Json& carried = jarr(t, "carried");
+    const int cols = 9, rows = 3;
+    const float cell = std::min(72 * U, (bw - float(cols - 1) * 6 * U) / cols);
+    for (int k = 0; k < cols * rows; ++k) {
+        const ui::Rect q{bx + float(k % cols) * (cell + 6 * U), y + float(k / cols) * (cell + 6 * U), cell, cell};
+        if (k >= int(carried.size())) {
+            boxed(c, q, ui::Colour(0, 0, 0, 0.18f), pal::fd, B(c, 3));
+            continue;
+        }
+        const Json& it = carried[std::size_t(k)];
+        const std::string key = "i:" + jstr(it, "id");
+        const bool on = sel == key;
+        boxed(c, q, on ? pal::panel2 : ui::Colour(0, 0, 0, 0.25f), on ? pal::acc : pal::fd, B(c, 3));
+        thingIcon(c, jstr(it, "id"), jstr(it, "name"), q.x + (cell - 42 * U) / 2, q.y + (cell - 42 * U) / 2, 42 * U);
+        if (jnum(it, "n") > 1) {
+            const std::string n = std::to_string(int(jnum(it, "n")));
+            c.text(q.right() - 5 * U - c.textW(n, 12 * U), q.bottom() - 18 * U, n, pal::text, 12 * U, true);
+        }
+        if (over(c, q)) {
+            const float tw = c.textW(jstr(it, "name"), 14 * U) + 16 * U;
+            c.fill(q.x, q.bottom() + 2 * U, tw, 26 * U, pal::fd);
+            c.text(q.x + 8 * U, q.bottom() + 6 * U, jstr(it, "name"), pal::text, 14 * U);
+        }
+        if (clicked(c, q)) w.data["thing"] = key;
+    }
+    if (int(carried.size()) > cols * rows)
+        c.text(bx, y + rows * (cell + 6 * U), S(c, "more", {{"n", std::to_string(carried.size() - cols * rows)}}), pal::dim, 13 * U);
+    y += rows * (cell + 6 * U) + 18 * U;
+    // --- the chosen thing ---
+    const Json* e = nullptr;
+    bool worn = false;
+    for (const char* side : {"equip_left", "equip_right"})
+        for (const auto& x : jarr(h, side))
+            if ("e:" + jstr(x, "id") == sel) e = &x, worn = true;
+    if (!e)
+        for (const auto& x : carried)
+            if ("i:" + jstr(x, "id") == sel) e = &x;
+    const ui::Rect pr{bx, y, bw, std::min(r.bottom() - y, 200 * U)};
+    boxed(c, pr, pal::panel2, pal::fd, B(c, 3));
+    if (!e) {
+        c.text(pr.x + 16 * U, pr.y + 16 * U, S(c, "h.pick"), pal::dim, 16 * U);
+        return;
+    }
+    const ui::Rect ic{pr.x + 16 * U, pr.y + 16 * U, 96 * U, 96 * U};
+    boxed(c, ic, ui::Colour(0, 0, 0, 0.2f), pal::fd, B(c, 2));
+    const std::string item = worn ? jstr(*e, "item") : jstr(*e, "id");
+    if (!item.empty()) thingIcon(c, item, jstr(*e, "name"), ic.x + 12 * U, ic.y + 12 * U, 72 * U);
+    else c.glyph(jstr(*e, "glyph"), ic.x + 12 * U, ic.y + 12 * U, 72 * U, pal::text, pal::panel2, 0.4f);
+    const float tx = ic.right() + 18 * U, tw = pr.right() - 16 * U - tx;
+    const std::string nm = item.empty() ? S(c, "h.empty") : jstr(*e, "name");
+    c.head(tx, pr.y + 14 * U, c.fit(nm, tw * 0.6f, 26 * U), pal::text, 26 * U);
+    std::string meta;
+    char kb[24];
+    std::snprintf(kb, sizeof kb, "%.1f", jnum(*e, "kg"));
+    if (worn) meta = jstr(*e, "slot") + " · " + jstr(*e, "layerName");
+    else meta = "x" + std::to_string(int(jnum(*e, "n", 1)));
+    if (!item.empty()) meta += " · " + S(c, "kg", {{"kg", kb}});
+    c.text(tx + std::min(c.headW(nm, 26 * U), tw * 0.6f) + 12 * U, pr.y + 22 * U, c.fit(meta, tw * 0.4f - 12 * U, 15 * U), pal::dim, 15 * U);
+    std::string desc;
+    if (worn && e->contains("prot")) {
+        const Json& p = (*e)["prot"];
+        desc = S(c, "h.prot_d", {{"s", std::to_string(p[0].get<int>())}, {"b", std::to_string(p[1].get<int>())}, {"t", std::to_string(p[2].get<int>())}});
+    }
+    if (worn && jnum(*e, "warmth") > 0) {
+        char wb[16];
+        std::snprintf(wb, sizeof wb, "%.2f", jnum(*e, "warmth"));
+        desc += (desc.empty() ? "" : " ") + S(c, "h.warm_d", {{"v", wb}});
+    }
+    if (!worn && e->contains("worth") && (*e)["worth"].is_number()) desc = S(c, "worth", {{"n", jstr(*e, "worth")}});
+    if (worn && item.empty()) desc = S(c, "h.nothing_on");
+    wrapText(c, tx, pr.y + 52 * U, tw, desc, pal::text, 16 * U, 21 * U);
+    // the acts: take off a worn thing, put on a carried one (gear.cpp wear / take_off)
+    const long long id = jid(d, "id");
+    if (!item.empty() && id == c.meId()) {
+        const ui::Rect b1{tx, pr.bottom() - 46 * U, 130 * U, 32 * U};
+        if (worn && flatButton(c, b1, S(c, "h.take_off"), true)) {
+            c.cmdToast({{"op", "cmd"}, {"type", "take_off"}, {"args", {{"id", id}, {"item", item}}}});
+            load(c, w);
+        } else if (!worn && flatButton(c, b1, S(c, "h.put_on"), false)) {
+            c.cmdToast({{"op", "cmd"}, {"type", "wear"}, {"args", {{"id", id}, {"item", item}}}});
+            load(c, w);
+        }
+    }
+}
+
+// --- Умения и черты: the skills grow by the deed; traits; the blood ---------------------------
 void pageSkills(Ctx& c, const Json& d, const ui::Rect& r) {
     const float U = c.u();
     const Json s = d.value("skills", Json::object());
-    const float cw = (r.w - 2 * 10 * U) / 3;
-    box(c, {r.x, r.y, cw, r.h}, "cs.sk", 0, [&](Flow& f) {
-        f.head(S(c, "skills"));
+    const Json& h = d.contains("hero") ? d["hero"] : Json::object();
+    const float rw = 460 * U, lw = r.w - rw - 28 * U;
+    {
+        float y = r.y;
+        label(c, r.x, y, lw, S(c, "h.skills"));
+        y += 26 * U;
         const Json& skills = jarr(s, "skills");
-        if (skills.empty()) f.lines({S(c, "none")});
-        std::vector<std::string> cats;
+        if (skills.empty()) c.text(r.x, y, S(c, "none"), pal::dim, 16 * U);
+        const float cw = (lw - 24 * U) / 2;
+        int i = 0;
         for (const auto& k : skills) {
-            const std::string cn = jstr(k, "catName").empty() ? S(c, "other") : jstr(k, "catName");
-            if (std::find(cats.begin(), cats.end(), cn) == cats.end()) cats.push_back(cn);
+            const float x = r.x + float(i % 2) * (cw + 24 * U), ky = y + float(i / 2) * 30 * U;
+            if (ky > r.bottom() - 24 * U) break;
+            const double v = jnum(k, "v") * 10;
+            const int lvl = int(std::floor(v + 1e-6));
+            c.text(x, ky, c.fit(jstr(k, "name"), 150 * U, 16 * U), pal::text, 16 * U);
+            c.text(x + 160 * U, ky - 2 * U, std::to_string(lvl), pal::acc2, 18 * U);
+            const bool magic = jstr(k, "cat") == "magic" || jstr(k, "cat") == "arcane";
+            bar(c, {x + 204 * U, ky + 4 * U, cw - 204 * U, 8 * U}, v - lvl, magic ? pal::magic : pal::acc);
+            ++i;
         }
-        for (const auto& cn : cats) {
-            c.text(f.x, f.y, cn, pal::dim, 12 * U);
-            f.y += 18 * U;
-            for (const auto& k : skills)
-                if ((jstr(k, "catName").empty() ? S(c, "other") : jstr(k, "catName")) == cn) f.bar(jstr(k, "name"), jnum(k, "v"), pal::gold, std::to_string(pct(jnum(k, "v"))));
+    }
+    {
+        const float x = r.right() - rw;
+        float y = r.y;
+        label(c, x, y, rw, S(c, "h.traits"));
+        y += 26 * U;
+        const Json& traits = jarr(s, "traits");
+        if (traits.empty()) c.text(x, y, S(c, "none"), pal::dim, 16 * U), y += 28 * U;
+        for (const auto& t : traits) {
+            const auto rows = c.wrap(jstr(t, "desc"), rw - 24 * U, 15 * U);
+            const float hh = 16 * U + 22 * U + float(std::min<std::size_t>(rows.size(), 3)) * 19 * U;
+            if (y + hh > r.bottom() - 90 * U) break;
+            c.fill(x, y, rw, hh, pal::panel2);
+            c.head(x + 12 * U, y + 8 * U, jstr(t, "name"), pal::text, 18 * U);
+            for (std::size_t k = 0; k < rows.size() && k < 3; ++k) c.text(x + 12 * U, y + 32 * U + float(k) * 19 * U, rows[k], pal::dim, 15 * U);
+            y += hh + 8 * U;
         }
-        if (!jarr(s, "knows").empty()) {
-            f.head(S(c, "knows"));
-            std::vector<std::string> ks;
-            for (const auto& k : jarr(s, "knows")) ks.push_back(jstr(k, "name"));
-            f.chips(ks);
+        y += 8 * U;
+        label(c, x, y, rw, S(c, "h.blood"));
+        y += 26 * U;
+        std::string lg;
+        for (const auto& l : jarr(h, "legacy"))
+            lg += (lg.empty() ? "" : "; ") + S(c, "h.from_" + jstr(l, "who"), {{"t", jstr(l, "name")}, {"n", jstr(l, "from")}});
+        if (lg.empty()) lg = S(c, "h.no_blood");
+        const auto rows = c.wrap(lg, rw - 24 * U, 16 * U);
+        const float hh = 16 * U + float(rows.size()) * 21 * U;
+        boxed(c, {x, y, rw, hh}, ui::Colour(0, 0, 0, 0), pal::magic, B(c, 2));
+        for (std::size_t k = 0; k < rows.size(); ++k) c.text(x + 12 * U, y + 8 * U + float(k) * 21 * U, rows[k], pal::magic, 16 * U);
+    }
+}
+
+// --- Связи: name, how kin, opinion, the bar, what one remembers --------------------------------
+void pageTies(Ctx& c, Win& w, const Json& d, const ui::Rect& r) {
+    const float U = c.u();
+    ui::Ui& g = c.gui();
+    const float cn = 200 * U, ck = 160 * U, co = 70 * U, cb = 260 * U, gp = 14 * U;
+    const float xs[5] = {r.x + 12 * U, r.x + 12 * U + cn + gp, r.x + 12 * U + cn + ck + 2 * gp, r.x + 12 * U + cn + ck + co + 3 * gp,
+                         r.x + 12 * U + cn + ck + co + cb + 4 * gp};
+    c.text(xs[0], r.y + 4 * U, S(c, "h.col_name"), pal::dim, 12 * U);
+    c.text(xs[1], r.y + 4 * U, S(c, "h.col_kin"), pal::dim, 12 * U);
+    c.text(xs[2], r.y + 4 * U, S(c, "h.col_op"), pal::dim, 12 * U);
+    c.text(xs[4], r.y + 4 * U, S(c, "h.col_mem"), pal::dim, 12 * U);
+    const ui::Rect in = g.beginScroll(ui::widgetId("cs.ties"), {r.x, r.y + 26 * U, r.w, r.h - 26 * U});
+    float y = in.y;
+    const long long sel = w.data.value("relSel", -1LL);
+    int i = 0;
+    const Json& rels = jarr(d, "relations");
+    if (rels.empty()) c.text(xs[0], y + 8 * U, S(c, "no_one"), pal::dim, 16 * U);
+    for (const auto& rr : rels) {
+        const long long id = jid(rr, "id");
+        const ui::Rect row{in.x, y, in.w, 40 * U};
+        if (i % 2 == 0) c.fill(row.x, row.y, row.w, row.h, ui::Colour(0, 0, 0, 0.12f));
+        if (g.selectable(ui::widgetId("cs.tierow", i), row, id == sel)) {
+            if (c.input().doubleClick) setPerson(c, w, id);
+            else w.data["relSel"] = id;
         }
-    });
-    box(c, {r.x + cw + 10 * U, r.y, cw, r.h}, "cs.sk", 1, [&](Flow& f) {
-        f.head(S(c, "traits"));
-        std::vector<std::string> ts;
-        for (const auto& t : jarr(s, "traits")) ts.push_back(jstr(t, "name") + (jstr(t, "desc").empty() ? "" : " — " + jstr(t, "desc")));
-        if (ts.empty()) ts.push_back(S(c, "none"));
-        f.lines(ts);
-        if (!jarr(s, "attrs").empty()) {
-            f.head(S(c, "attrs"));
-            for (const auto& a : jarr(s, "attrs")) f.bar(jstr(a, "name"), jnum(a, "v"), pal::bronze, std::to_string(pct(jnum(a, "v"))));
-        }
-    });
-    box(c, {r.x + 2 * (cw + 10 * U), r.y, cw, r.h}, "cs.sk", 2, [&](Flow& f) {
-        f.head(S(c, jstr(d, "sex") == "f" ? "who_is_f" : "who_is"));
-        std::vector<std::string> ls;
-        auto line = [&](const char* k, const std::string& v) {
-            if (!v.empty()) ls.push_back(S(c, k) + ": " + v);
-        };
-        line("role_lbl", jstr(d, "role"));
-        line("house", jstr(d, "house").empty() ? jstr(d, "fam") : jstr(d, "house"));
-        line("occ_lbl", jstr(d, "occ"));
-        line("backstory", jstr(d, "backstory"));
-        line("standing_lbl", jstr(d, "standing"));
-        line("life_lbl", jstr(d, "life"));
-        // LR-162: the person's culture and faith (the window V tells more)
-        if (const Json& b = d.value("belief", Json::object()); b.is_object() && !b.empty()) {
-            if (!jstr(b, "cultureName").empty()) ls.push_back(c.L("ui2d.insp.culture") + ": " + jstr(b, "cultureName"));
-            if (!jstr(b, "faithName").empty())
-                ls.push_back(c.L("ui2d.insp.faith") + ": " + jstr(b, "faithName") + " · " + c.L("ui2d.cult.piety") + " " +
-                             std::to_string(int(std::lround(jnum(b, "piety") * 100))));
-        }
-        if (jnum(s, "renown") != 0) {
-            char b[16];
-            std::snprintf(b, sizeof b, "%.2f", jnum(s, "renown"));
-            line("renown", b);
-        }
-        if (jnum(s, "purse") != 0) line("purse", jstr(s, "purse"));
-        if (ls.empty()) ls.push_back(S(c, "none"));
-        f.lines(ls);
-        if (!jarr(s, "values").empty()) {
-            f.head(S(c, "values"));
-            for (const auto& v : jarr(s, "values")) f.bar(jstr(v, "name"), jnum(v, "v"), pal::bronze, std::to_string(int(std::lround(jnum(v, "v") * 100))));
-        }
-        if (!jarr(s, "rep").empty()) {
-            f.head(S(c, "rep"));
-            for (const auto& v : jarr(s, "rep")) f.bar(jstr(v, "name"), jnum(v, "v"), pal::bronze, std::to_string(int(std::lround(jnum(v, "v") * 100))), true);
-        }
-    });
+        if (id == sel) c.frame(row.x, row.y, row.w, row.h, pal::acc, B(c, 2));
+        const float ty = y + (row.h - c.textH(16 * U)) / 2;
+        const ui::Colour nc = jflag(rr, "alive") ? pal::text : pal::dim;
+        c.head(xs[0], ty, c.fit(jstr(rr, "name"), cn, 16 * U), nc, 16 * U);
+        std::string who;
+        for (const auto& k : jarr(rr, "kin")) who += (who.empty() ? "" : ", ") + k.get<std::string>();
+        for (const auto& k : jarr(rr, "pairs")) who += (who.empty() ? "" : ", ") + k.get<std::string>();
+        if (who.empty()) who = S(c, "who." + jstr(rr, "group"));
+        if (!jflag(rr, "alive")) who += " · " + c.L("ui2d.dead");
+        c.text(xs[1], ty, c.fit(who, ck, 16 * U), pal::dim, 16 * U);
+        const Json ax = rr.value("axes", Json::object());
+        const double v = jnum(ax, "affinity");
+        const ui::Colour col = v < -0.02 ? pal::bad : v > 0.4 ? pal::good : pal::acc2;
+        c.text(xs[2], ty, signedN(v * 100), col, 17 * U);
+        midBar(c, {xs[3], y + 15 * U, cb, 10 * U}, v, col);
+        const Json& mem = jarr(rr, "mem");
+        const std::string m = mem.empty() ? "" : jstr(mem[0], "text");
+        c.text(xs[4], ty, c.fit(m, in.right() - xs[4] - 8 * U, 15 * U), pal::dim, 15 * U);
+        y += 42 * U;
+        ++i;
+    }
+    g.endScroll(y);
 }
 
 void pageChronicle(Ctx& c, const Json& d, const ui::Rect& r) {
@@ -665,69 +684,89 @@ void pageChronicle(Ctx& c, const Json& d, const ui::Rect& r) {
     });
 }
 
+const char* kTabs[5][2] = {{"overview", "heart"}, {"things", "bag"}, {"skills", "star"}, {"relations", "talk"}, {"chronicle", "scroll"}};
+
 void render(Ctx& c, Screens& s, Win& w, const ui::Rect& body) {
     const float U = c.u();
-    ui::Ui& g = c.gui();
     const Json d = w.data.value("d", Json());
     if (!d.is_object() || jid(d, "id") != w.data["id"].get<long long>()) {
         c.parchLines(body.x, body.y, body.w, {c.L("ui2d.loading")}, 14 * U);
         return;
     }
-    // the head: < portrait name > and the buttons
-    const float hh = 80 * U;
-    if (g.button(ui::widgetId("cs.prev"), {body.x, body.y + 20 * U, 36 * U, 36 * U}, "<")) step(c, w, -1);
-    c.face(jid(d, "id"), jstr(d, "name"), body.x + 44 * U, body.y + 2 * U, 72 * U);
-    if (g.button(ui::widgetId("cs.next"), {body.x + 124 * U, body.y + 20 * U, 36 * U, 36 * U}, ">")) step(c, w, 1);
-    const float nx = body.x + 172 * U;
-    c.text(nx, body.y + 6 * U, jstr(d, "name"), pal::gold, 22 * U, true);
+    w.title = jstr(d, "name");
+    // the head: who the person is (kin of whom, age, role, culture and faith), the acts, the tabs
     std::string sub;
-    for (const std::string& part : {jstr(d, "role"), jstr(d, "occ"), jstr(d, "standing"), c.L("ui2d.age", {{"n", jstr(d, "age")}}), jstr(d, "fam")})
+    for (const std::string& part : {jstr(d, "role"), c.L("ui2d.age", {{"n", jstr(d, "age")}}), jstr(d, "occ"), jstr(d, "fam")})
         if (!part.empty()) sub += (sub.empty() ? "" : " · ") + part;
     if (const Json& b = d.value("belief", Json::object()); b.is_object() && !jstr(b, "faithName").empty())   // LR-162
-        sub += (sub.empty() ? "" : " · ") + jstr(b, "cultureName") + " · " + jstr(b, "faithName");
-    const float bwAll = 4 * 150 * U;
-    c.text(nx, body.y + 36 * U, c.fit(sub, body.w - (nx - body.x) - bwAll, 13 * U), pal::dim, 13 * U);
+        sub += " · " + jstr(b, "cultureName") + ", " + jstr(b, "faithName");
     const bool alive = jflag(d, "alive");
-    std::string state;
-    if (!alive) state = c.L("ui2d.dead") + (jstr(d, "cause").empty() ? "" : ": " + jstr(d, "cause"));
-    if (jflag(d.value("overview", Json::object()), "captive")) state += (state.empty() ? "" : " · ") + S(c, "captive");
-    if (!state.empty()) c.text(nx, body.y + 56 * U, state, pal::bad, 13 * U);
-    const long long id = jid(d, "id");
-    const bool mine = id == c.meId();
-    float bx = body.right();
-    auto btn = [&](const char* wid, const std::string& label) {
-        bx -= 144 * U;
-        const bool hit = g.button(ui::widgetId(wid), {bx, body.y + 20 * U, 140 * U, 34 * U}, label);
-        bx -= 6 * U;
-        return hit;
-    };
-    if (btn("cs.map", S(c, "to_map"))) {
-        c.select(id);
-        if (const Json* p = c.person(id)) c.lookAt(jnum(*p, "x"), jnum(*p, "y"));
-        w.closing = true;
+    if (!alive) sub = c.L("ui2d.dead") + (jstr(d, "cause").empty() ? "" : ": " + jstr(d, "cause")) + " · " + sub;
+    if (jflag(d.value("overview", Json::object()), "captive")) sub = S(c, "captive") + " · " + sub;
+    // the tabs, right, their bottom on the line
+    const float tabH = 44 * U, lineY = body.y + 62 * U;
+    float tx = body.right();
+    for (int i = 4; i >= 0; --i) {
+        const std::string n = S(c, std::string("h.tab.") + kTabs[i][0]);
+        const float tw = 16 * U + 22 * U + 8 * U + c.textW(n, 18 * U) + 16 * U;
+        tx -= tw;
+        const bool on = w.tab == kTabs[i][0];
+        const ui::Rect tr{tx, lineY - tabH, tw, tabH};
+        const float b = B(c, 3);
+        c.fill(tr.x, tr.y, tr.w, tr.h, pal::fd);
+        c.fill(tr.x + b, tr.y + b, tr.w - 2 * b, tr.h - b, on ? pal::panel2 : (over(c, tr) ? pal::panel2.withAlpha(0.6f) : pal::panel));
+        if (!on) c.fill(tr.x + b, tr.y + b, tr.w - 2 * b, tr.h - b, ui::Colour(0, 0, 0, 0.2f));
+        c.glyph(kTabs[i][1], tr.x + 16 * U, tr.y + 11 * U, 22 * U, on ? pal::acc : pal::dim, pal::fl);
+        c.text(tr.x + 46 * U, tr.y + (tr.h - c.textH(18 * U)) / 2, n, on ? pal::acc : pal::dim, 18 * U);
+        if (clicked(c, tr)) w.tab = kTabs[i][0];
+        tx -= 4 * U;
     }
-    // LR-138: one leads only one's own kin
-    const bool canLead = mine || !d.contains("lead") || jflag(d, "lead");
-    if (alive && canLead && btn("cs.lead", S(c, mine ? "release" : "lead"))) {
-        if (mine) c.cmdToast({{"op", "cmd"}, {"type", "release_control"}, {"args", Json::object()}});
-        else c.cmdToast({{"op", "cmd"}, {"type", "take_control"}, {"args", {{"id", id}}}});
-        c.refresh();
-        load(c, w);
+    c.text(body.x, body.y + 4 * U, c.fit(sub, tx - body.x - 20 * U, 17 * U), pal::dim, 17 * U);
+    // < > through the people, then what one may do with this one
+    {
+        float bx = body.x;
+        const float by = body.y + 28 * U, bh = 26 * U;
+        auto btn = [&](const std::string& label, bool prim = false) {
+            const float bw = c.textW(label, 14 * U) + 20 * U;
+            const bool hit = flatButton(c, {bx, by, bw, bh}, label, prim, 14);
+            bx += bw + 6 * U;
+            return hit;
+        };
+        if (btn("<")) step(c, w, -1);
+        if (btn(">")) step(c, w, 1);
+        const long long id = jid(d, "id");
+        const bool mine = id == c.meId();
+        if (btn(S(c, "to_map"))) {
+            c.select(id);
+            if (const Json* p = c.person(id)) c.lookAt(jnum(*p, "x"), jnum(*p, "y"));
+            w.closing = true;
+        }
+        // LR-138: one leads only one's own kin
+        const bool canLead = mine || !d.contains("lead") || jflag(d, "lead");
+        if (alive && canLead && btn(S(c, mine ? "release" : "lead"))) {
+            if (mine) c.cmdToast({{"op", "cmd"}, {"type", "release_control"}, {"args", Json::object()}});
+            else c.cmdToast({{"op", "cmd"}, {"type", "take_control"}, {"args", {{"id", id}}}});
+            c.refresh();
+            load(c, w);
+        }
+        if (alive && c.meId() >= 0 && !mine && btn(S(c, "talk"))) {
+            w.closing = true;
+            openTalk(c, s, id, false);
+            return;
+        }
+        if (btn(c.L("ui2d.screen.culture"))) {   // LR-162
+            w.closing = true;
+            s.open("culture", Json(id));
+            return;
+        }
     }
-    if (alive && c.meId() >= 0 && !mine && btn("cs.talk", S(c, "talk"))) {
-        w.closing = true;
-        openTalk(c, s, id, false);
-    }
-    if (btn("cs.cult", c.L("ui2d.screen.culture"))) {   // LR-162
-        w.closing = true;
-        s.open("culture", Json(id));
-    }
-    const ui::Rect page{body.x, body.y + hh + 8 * U, body.w, body.h - hh - 8 * U};
-    if (w.tab == "relations") pageRelations(c, s, w, d, page);
-    else if (w.tab == "things") pageThings(c, w, d, page);
+    c.fill(body.x - 12 * U, lineY, body.w + 24 * U, B(c, 3), pal::fd);
+    const ui::Rect page{body.x + 16 * U, lineY + 22 * U, body.w - 32 * U, body.bottom() - lineY - 30 * U};
+    if (w.tab == "relations") pageTies(c, w, d, page);
+    else if (w.tab == "things") pageGear(c, w, d, page);
     else if (w.tab == "skills") pageSkills(c, d, page);
     else if (w.tab == "chronicle") pageChronicle(c, d, page);
-    else pageOverview(c, w, d, page);
+    else pageState(c, d, page);
 }
 
 } // namespace
@@ -745,11 +784,8 @@ void openSheet(Ctx& c, Screens& s, long long id) {
     auto w = std::make_unique<Win>();
     w->id = "sheet";
     w->title = c.L("ui2d.screen.sheet");
-    for (const char* t : {"overview", "relations", "things", "skills", "chronicle"}) w->tabs.push_back({t, S(c, std::string("tab.") + t)});
     w->tab = "overview";
-    w->width = 0.9f;
-    w->height = 0.9f;
-    w->big(c.u());   // LR-145: the sheet, the dynasty and the colony are one size
+    w->place = {210, 120, 1500, 840};   // LR-187: the design's place (Hero.dc.html)
     w->data = {{"id", -1}, {"relFilter", "all"}};
     setPerson(c, *w, id);
     w->render = [&s](Ctx& c, Win& w, const ui::Rect& body) { render(c, s, w, body); };
@@ -757,7 +793,8 @@ void openSheet(Ctx& c, Screens& s, long long id) {
         if (now() - jnum(w.data, "at") > 1500) load(c, w);
     };
     w->onKey = [](Ctx& c, Win& w, SDL_Scancode sc) {
-        if (sc == SDL_SCANCODE_COMMA) step(c, w, -1);
+        if (sc >= SDL_SCANCODE_1 && sc <= SDL_SCANCODE_5) w.tab = kTabs[sc - SDL_SCANCODE_1][0];
+        else if (sc == SDL_SCANCODE_COMMA) step(c, w, -1);
         else if (sc == SDL_SCANCODE_PERIOD) step(c, w, 1);
         else return false;
         return true;

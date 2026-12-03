@@ -1,0 +1,35 @@
+{
+ "_doc": "LR-186: правление культуры (src/sim/governance.cpp): как называются правитель, совет и собрание (null: собрания нет), должности 0..3, сфера должности 1 (sphere: действия, которые она решает наказом), что правитель решает указом (decree), запреты обычая сверх общих (locks), слово для воды, вес обычая в предложениях (custom: действие -> поправка шанса). Строки ключами gov.<культура>.*.",
+ "kind": "government",
+ "id": "steppe",
+ "belts": [
+  "steppe"
+ ],
+ "cultures": [],
+ "gov_type": "gov.steppe.gov_type",
+ "about": "gov.steppe.about",
+ "ruler": "gov.steppe.ruler",
+ "council": "gov.steppe.council",
+ "assembly": "gov.steppe.assembly",
+ "offices": [
+  "gov.steppe.office0",
+  "gov.steppe.office1",
+  "gov.steppe.office2",
+  "gov.steppe.office3"
+ ],
+ "sphere": [
+  "graze"
+ ],
+ "decree": [
+  "militia",
+  "store",
+  "feast"
+ ],
+ "locks": [],
+ "water": "gov.steppe.water",
+ "custom": {
+  "militia": 4
+ },
+ "custom_why": "gov.steppe.custom",
+  "succession": {"id": "steppe", "law": "gov.succ.law.steppe", "order": ["named", "siblings", "children", "kin", "spouse"], "children": "sons", "minors": false, "majority": 15, "regent": ["uncle", "mother", "eldest_kin"], "funeral": "gov.succ.funeral.steppe", "council": {"pass": 0.5, "size": 7, "law": 0.3, "custom": -0.3, "adult": 0.1, "minor": -0.15, "affinity": 0.6, "respect": 0.4}, "custom_hurt": 0.15}
+}

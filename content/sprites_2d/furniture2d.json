@@ -1,0 +1,1919 @@
+{
+ "_doc": "LR-182: мебель и утварь 2D-клиента пиксель-артом (32 px на метр; исходники нарисованы через codex, tools/content_gen/vibe_art, сборка pack.py). things: тип объекта -> картинка по набору пояса (ключи как sets в build_mats.json; default — если у набора своей нет). Картинка ставится стоймя на клетку объекта: низ на foot_m метра южнее центра клетки. Объекты без записи рисуются прежними значками. style_sets и наборы берутся из build_mats.json. Правка подхватывается при запуске окна.",
+ "image": "furniture2d.png",
+ "normal_light": 0.9,
+ "px_per_m": 32,
+ "foot_m": 0.4,
+ "things": {
+  "bed": {
+   "default": "generic_bed",
+   "hellenic": "hellenic_00",
+   "nilotic": "nilotic_00",
+   "mesopotamian": "mesopotamian_00",
+   "forest": "forest_00",
+   "norse": "norse_00",
+   "steppe": "steppe_00"
+  },
+  "table": {
+   "default": "generic_table",
+   "hellenic": "hellenic_03",
+   "nilotic": "nilotic_03",
+   "mesopotamian": "mesopotamian_02",
+   "forest": "forest_02",
+   "norse": "norse_02",
+   "steppe": "steppe_01"
+  },
+  "table_bench": {
+   "default": "generic_table",
+   "hellenic": "hellenic_03",
+   "nilotic": "nilotic_03",
+   "mesopotamian": "mesopotamian_02",
+   "forest": "forest_02",
+   "norse": "norse_02",
+   "steppe": "steppe_01"
+  },
+  "bench": {
+   "default": "generic_bench",
+   "hellenic": "hellenic_01",
+   "nilotic": "nilotic_01",
+   "mesopotamian": "mesopotamian_01",
+   "forest": "forest_01",
+   "norse": "norse_01"
+  },
+  "chest": {
+   "default": "generic_chest",
+   "hellenic": "hellenic_04",
+   "nilotic": "nilotic_04",
+   "mesopotamian": "mesopotamian_03",
+   "forest": "forest_03",
+   "norse": "norse_03",
+   "steppe": "steppe_02"
+  },
+  "storage": {
+   "default": "generic_crate",
+   "hellenic": "hellenic_04",
+   "nilotic": "nilotic_04",
+   "mesopotamian": "mesopotamian_03",
+   "forest": "forest_03",
+   "norse": "norse_03",
+   "steppe": "steppe_07"
+  },
+  "storage_jar": {
+   "default": "generic_amphorae",
+   "hellenic": "hellenic_05",
+   "nilotic": "nilotic_05",
+   "mesopotamian": "mesopotamian_04",
+   "steppe": "steppe_07"
+  },
+  "sack": {
+   "default": "generic_basket",
+   "nilotic": "nilotic_08",
+   "steppe": "steppe_07"
+  },
+  "ale_barrel": {
+   "default": "generic_barrel",
+   "hellenic": "hellenic_06",
+   "nilotic": "nilotic_05",
+   "mesopotamian": "mesopotamian_11",
+   "forest": "forest_06",
+   "norse": "norse_06",
+   "steppe": "steppe_04"
+  },
+  "barrel_stand": {
+   "default": "generic_barrel",
+   "hellenic": "hellenic_06",
+   "nilotic": "nilotic_05",
+   "mesopotamian": "mesopotamian_11",
+   "forest": "forest_06",
+   "norse": "norse_06",
+   "steppe": "steppe_04"
+  },
+  "barrel": {
+   "default": "generic_barrel",
+   "hellenic": "hellenic_06",
+   "nilotic": "nilotic_05",
+   "mesopotamian": "mesopotamian_11",
+   "forest": "forest_06",
+   "norse": "norse_06",
+   "steppe": "steppe_04"
+  },
+  "brewing_vat": {
+   "default": "generic_barrel",
+   "hellenic": "hellenic_10",
+   "mesopotamian": "mesopotamian_11",
+   "forest": "forest_06",
+   "steppe": "steppe_09"
+  },
+  "cook_pot": {
+   "default": "generic_cauldron",
+   "forest": "forest_05",
+   "norse": "norse_05",
+   "steppe": "steppe_03"
+  },
+  "hearth": {
+   "default": "generic_brazier",
+   "hellenic": "hellenic_07",
+   "nilotic": "nilotic_09",
+   "mesopotamian": "mesopotamian_08",
+   "forest": "forest_04",
+   "norse": "norse_04",
+   "steppe": "steppe_03"
+  },
+  "common_oven": {
+   "default": "generic_oven",
+   "mesopotamian": "mesopotamian_05",
+   "forest": "forest_04"
+  },
+  "oven": {
+   "default": "generic_oven",
+   "mesopotamian": "mesopotamian_05",
+   "forest": "forest_04"
+  },
+  "forge": {
+   "default": "generic_forge"
+  },
+  "furnace": {
+   "default": "generic_forge"
+  },
+  "anvil": {
+   "default": "generic_anvil"
+  },
+  "well": {
+   "default": "generic_well"
+  },
+  "hay": {
+   "default": "generic_haystack"
+  },
+  "workbench": {
+   "default": "generic_workbench"
+  },
+  "quern": {
+   "nilotic": "nilotic_06",
+   "forest": "forest_10"
+  },
+  "mortar": {
+   "forest": "forest_09"
+  },
+  "shrine": {
+   "hellenic": "hellenic_09",
+   "nilotic": "nilotic_10",
+   "mesopotamian": "mesopotamian_09",
+   "forest": "forest_11",
+   "steppe": "steppe_10"
+  },
+  "loom_frame": {
+   "default": "generic_loom",
+   "hellenic": "hellenic_08",
+   "nilotic": "nilotic_07",
+   "mesopotamian": "mesopotamian_07",
+   "forest": "forest_08",
+   "norse": "norse_07"
+  },
+  "weaving_frame": {
+   "default": "generic_loom",
+   "hellenic": "hellenic_08",
+   "nilotic": "nilotic_07",
+   "mesopotamian": "mesopotamian_07",
+   "forest": "forest_08",
+   "norse": "norse_07"
+  }
+ },
+ "views": {
+  "hellenic_00": {
+   "back": "hellenic_00_back",
+   "side": "hellenic_00_side"
+  },
+  "hellenic_01": {
+   "back": "hellenic_01_back",
+   "side": "hellenic_01_side"
+  },
+  "hellenic_02": {
+   "back": "hellenic_02_back",
+   "side": "hellenic_02_side"
+  },
+  "hellenic_03": {
+   "back": "hellenic_03_back",
+   "side": "hellenic_03_side"
+  },
+  "hellenic_04": {
+   "back": "hellenic_04_back",
+   "side": "hellenic_04_side"
+  },
+  "hellenic_05": {
+   "back": "hellenic_05_back",
+   "side": "hellenic_05_side"
+  },
+  "hellenic_06": {
+   "back": "hellenic_06_back",
+   "side": "hellenic_06_side"
+  },
+  "hellenic_07": {
+   "back": "hellenic_07_back",
+   "side": "hellenic_07_side"
+  },
+  "hellenic_08": {
+   "back": "hellenic_08_back",
+   "side": "hellenic_08_side"
+  },
+  "hellenic_09": {
+   "back": "hellenic_09_back",
+   "side": "hellenic_09_side"
+  },
+  "hellenic_10": {
+   "back": "hellenic_10_back",
+   "side": "hellenic_10_side"
+  },
+  "hellenic_11": {
+   "back": "hellenic_11_back",
+   "side": "hellenic_11_side"
+  },
+  "nilotic_00": {
+   "back": "nilotic_00_back",
+   "side": "nilotic_00_side"
+  },
+  "nilotic_01": {
+   "back": "nilotic_01_back",
+   "side": "nilotic_01_side"
+  },
+  "nilotic_02": {
+   "back": "nilotic_02_back",
+   "side": "nilotic_02_side"
+  },
+  "nilotic_03": {
+   "back": "nilotic_03_back",
+   "side": "nilotic_03_side"
+  },
+  "nilotic_04": {
+   "back": "nilotic_04_back",
+   "side": "nilotic_04_side"
+  },
+  "nilotic_05": {
+   "back": "nilotic_05_back",
+   "side": "nilotic_05_side"
+  },
+  "nilotic_06": {
+   "back": "nilotic_06_back",
+   "side": "nilotic_06_side"
+  },
+  "nilotic_07": {
+   "back": "nilotic_07_back",
+   "side": "nilotic_07_side"
+  },
+  "nilotic_08": {
+   "back": "nilotic_08_back",
+   "side": "nilotic_08_side"
+  },
+  "nilotic_09": {
+   "back": "nilotic_09_back",
+   "side": "nilotic_09_side"
+  },
+  "nilotic_10": {
+   "back": "nilotic_10_back",
+   "side": "nilotic_10_side"
+  },
+  "nilotic_11": {
+   "back": "nilotic_11_back",
+   "side": "nilotic_11_side"
+  },
+  "mesopotamian_00": {
+   "back": "mesopotamian_00_back",
+   "side": "mesopotamian_00_side"
+  },
+  "mesopotamian_01": {
+   "back": "mesopotamian_01_back",
+   "side": "mesopotamian_01_side"
+  },
+  "mesopotamian_02": {
+   "back": "mesopotamian_02_back",
+   "side": "mesopotamian_02_side"
+  },
+  "mesopotamian_03": {
+   "back": "mesopotamian_03_back",
+   "side": "mesopotamian_03_side"
+  },
+  "mesopotamian_04": {
+   "back": "mesopotamian_04_back",
+   "side": "mesopotamian_04_side"
+  },
+  "mesopotamian_05": {
+   "back": "mesopotamian_05_back",
+   "side": "mesopotamian_05_side"
+  },
+  "mesopotamian_06": {
+   "back": "mesopotamian_06_back",
+   "side": "mesopotamian_06_side"
+  },
+  "mesopotamian_07": {
+   "back": "mesopotamian_07_back",
+   "side": "mesopotamian_07_side"
+  },
+  "mesopotamian_08": {
+   "back": "mesopotamian_08_back",
+   "side": "mesopotamian_08_side"
+  },
+  "mesopotamian_09": {
+   "back": "mesopotamian_09_back",
+   "side": "mesopotamian_09_side"
+  },
+  "mesopotamian_10": {
+   "back": "mesopotamian_10_back",
+   "side": "mesopotamian_10_side"
+  },
+  "mesopotamian_11": {
+   "back": "mesopotamian_11_back",
+   "side": "mesopotamian_11_side"
+  },
+  "forest_00": {
+   "back": "forest_00_back",
+   "side": "forest_00_side"
+  },
+  "forest_01": {
+   "back": "forest_01_back",
+   "side": "forest_01_side"
+  },
+  "forest_02": {
+   "back": "forest_02_back",
+   "side": "forest_02_side"
+  },
+  "forest_03": {
+   "back": "forest_03_back",
+   "side": "forest_03_side"
+  },
+  "forest_04": {
+   "back": "forest_04_back",
+   "side": "forest_04_side"
+  },
+  "forest_05": {
+   "back": "forest_05_back",
+   "side": "forest_05_side"
+  },
+  "forest_06": {
+   "back": "forest_06_back",
+   "side": "forest_06_side"
+  },
+  "forest_07": {
+   "back": "forest_07_back",
+   "side": "forest_07_side"
+  },
+  "forest_08": {
+   "back": "forest_08_back",
+   "side": "forest_08_side"
+  },
+  "forest_09": {
+   "back": "forest_09_back",
+   "side": "forest_09_side"
+  },
+  "forest_10": {
+   "back": "forest_10_back",
+   "side": "forest_10_side"
+  },
+  "forest_11": {
+   "back": "forest_11_back",
+   "side": "forest_11_side"
+  },
+  "norse_00": {
+   "back": "norse_00_back",
+   "side": "norse_00_side"
+  },
+  "norse_01": {
+   "back": "norse_01_back",
+   "side": "norse_01_side"
+  },
+  "norse_02": {
+   "back": "norse_02_back",
+   "side": "norse_02_side"
+  },
+  "norse_03": {
+   "back": "norse_03_back",
+   "side": "norse_03_side"
+  },
+  "norse_04": {
+   "back": "norse_04_back",
+   "side": "norse_04_side"
+  },
+  "norse_05": {
+   "back": "norse_05_back",
+   "side": "norse_05_side"
+  },
+  "norse_06": {
+   "back": "norse_06_back",
+   "side": "norse_06_side"
+  },
+  "norse_07": {
+   "back": "norse_07_back",
+   "side": "norse_07_side"
+  },
+  "norse_08": {
+   "back": "norse_08_back",
+   "side": "norse_08_side"
+  },
+  "norse_09": {
+   "back": "norse_09_back",
+   "side": "norse_09_side"
+  },
+  "norse_10": {
+   "back": "norse_10_back",
+   "side": "norse_10_side"
+  },
+  "norse_11": {
+   "back": "norse_11_back",
+   "side": "norse_11_side"
+  },
+  "steppe_00": {
+   "back": "steppe_00_back",
+   "side": "steppe_00_side"
+  },
+  "steppe_01": {
+   "back": "steppe_01_back",
+   "side": "steppe_01_side"
+  },
+  "steppe_02": {
+   "back": "steppe_02_back",
+   "side": "steppe_02_side"
+  },
+  "steppe_03": {
+   "back": "steppe_03_back",
+   "side": "steppe_03_side"
+  },
+  "steppe_04": {
+   "back": "steppe_04_back",
+   "side": "steppe_04_side"
+  },
+  "steppe_05": {
+   "back": "steppe_05_back",
+   "side": "steppe_05_side"
+  },
+  "steppe_06": {
+   "back": "steppe_06_back",
+   "side": "steppe_06_side"
+  },
+  "steppe_07": {
+   "back": "steppe_07_back",
+   "side": "steppe_07_side"
+  },
+  "steppe_08": {
+   "back": "steppe_08_back",
+   "side": "steppe_08_side"
+  },
+  "steppe_09": {
+   "back": "steppe_09_back",
+   "side": "steppe_09_side"
+  },
+  "steppe_10": {
+   "back": "steppe_10_back",
+   "side": "steppe_10_side"
+  },
+  "steppe_11": {
+   "back": "steppe_11_back",
+   "side": "steppe_11_side"
+  }
+ },
+ "sprites": {
+  "generic_bed": {
+   "x": 1,
+   "y": 1,
+   "w": 32,
+   "h": 57
+  },
+  "generic_bed_double": {
+   "x": 34,
+   "y": 1,
+   "w": 58,
+   "h": 64
+  },
+  "generic_table": {
+   "x": 93,
+   "y": 1,
+   "w": 58,
+   "h": 47
+  },
+  "generic_chair": {
+   "x": 152,
+   "y": 1,
+   "w": 22,
+   "h": 41
+  },
+  "generic_bench": {
+   "x": 175,
+   "y": 1,
+   "w": 58,
+   "h": 31
+  },
+  "generic_chest": {
+   "x": 234,
+   "y": 1,
+   "w": 32,
+   "h": 29
+  },
+  "generic_wardrobe": {
+   "x": 267,
+   "y": 1,
+   "w": 38,
+   "h": 58
+  },
+  "generic_shelf": {
+   "x": 306,
+   "y": 1,
+   "w": 38,
+   "h": 51
+  },
+  "generic_barrel": {
+   "x": 345,
+   "y": 1,
+   "w": 26,
+   "h": 32
+  },
+  "generic_crate": {
+   "x": 372,
+   "y": 1,
+   "w": 29,
+   "h": 32
+  },
+  "generic_fireplace": {
+   "x": 402,
+   "y": 1,
+   "w": 51,
+   "h": 51
+  },
+  "generic_oven": {
+   "x": 454,
+   "y": 1,
+   "w": 51,
+   "h": 49
+  },
+  "generic_cauldron": {
+   "x": 506,
+   "y": 1,
+   "w": 45,
+   "h": 43
+  },
+  "generic_workbench": {
+   "x": 552,
+   "y": 1,
+   "w": 58,
+   "h": 48
+  },
+  "generic_loom": {
+   "x": 611,
+   "y": 1,
+   "w": 48,
+   "h": 56
+  },
+  "generic_spinning_wheel": {
+   "x": 660,
+   "y": 1,
+   "w": 35,
+   "h": 37
+  },
+  "generic_anvil": {
+   "x": 696,
+   "y": 1,
+   "w": 29,
+   "h": 28
+  },
+  "generic_forge": {
+   "x": 726,
+   "y": 1,
+   "w": 51,
+   "h": 51
+  },
+  "generic_brazier": {
+   "x": 778,
+   "y": 1,
+   "w": 26,
+   "h": 39
+  },
+  "generic_amphorae": {
+   "x": 805,
+   "y": 1,
+   "w": 38,
+   "h": 38
+  },
+  "generic_basket": {
+   "x": 844,
+   "y": 1,
+   "w": 22,
+   "h": 22
+  },
+  "generic_rug": {
+   "x": 867,
+   "y": 1,
+   "w": 58,
+   "h": 54
+  },
+  "generic_well": {
+   "x": 926,
+   "y": 1,
+   "w": 51,
+   "h": 56
+  },
+  "generic_haystack": {
+   "x": 1,
+   "y": 66,
+   "w": 51,
+   "h": 46
+  },
+  "generic_trough": {
+   "x": 53,
+   "y": 66,
+   "w": 51,
+   "h": 30
+  },
+  "hellenic_00": {
+   "x": 105,
+   "y": 66,
+   "w": 67,
+   "h": 48
+  },
+  "hellenic_00_back": {
+   "x": 173,
+   "y": 66,
+   "w": 62,
+   "h": 49
+  },
+  "hellenic_00_side": {
+   "x": 236,
+   "y": 66,
+   "w": 59,
+   "h": 50
+  },
+  "hellenic_01": {
+   "x": 296,
+   "y": 66,
+   "w": 36,
+   "h": 38
+  },
+  "hellenic_01_back": {
+   "x": 333,
+   "y": 66,
+   "w": 37,
+   "h": 39
+  },
+  "hellenic_01_side": {
+   "x": 371,
+   "y": 66,
+   "w": 34,
+   "h": 38
+  },
+  "hellenic_02": {
+   "x": 406,
+   "y": 66,
+   "w": 41,
+   "h": 55
+  },
+  "hellenic_02_back": {
+   "x": 448,
+   "y": 66,
+   "w": 40,
+   "h": 52
+  },
+  "hellenic_02_side": {
+   "x": 489,
+   "y": 66,
+   "w": 41,
+   "h": 55
+  },
+  "hellenic_03": {
+   "x": 531,
+   "y": 66,
+   "w": 52,
+   "h": 35
+  },
+  "hellenic_03_back": {
+   "x": 584,
+   "y": 66,
+   "w": 52,
+   "h": 35
+  },
+  "hellenic_03_side": {
+   "x": 637,
+   "y": 66,
+   "w": 45,
+   "h": 39
+  },
+  "hellenic_04": {
+   "x": 683,
+   "y": 66,
+   "w": 59,
+   "h": 43
+  },
+  "hellenic_04_back": {
+   "x": 743,
+   "y": 66,
+   "w": 58,
+   "h": 43
+  },
+  "hellenic_04_side": {
+   "x": 802,
+   "y": 66,
+   "w": 27,
+   "h": 49
+  },
+  "hellenic_05": {
+   "x": 830,
+   "y": 66,
+   "w": 46,
+   "h": 62
+  },
+  "hellenic_05_back": {
+   "x": 877,
+   "y": 66,
+   "w": 47,
+   "h": 62
+  },
+  "hellenic_05_side": {
+   "x": 925,
+   "y": 66,
+   "w": 41,
+   "h": 61
+  },
+  "hellenic_06": {
+   "x": 1,
+   "y": 129,
+   "w": 59,
+   "h": 57
+  },
+  "hellenic_06_back": {
+   "x": 61,
+   "y": 129,
+   "w": 59,
+   "h": 57
+  },
+  "hellenic_06_side": {
+   "x": 121,
+   "y": 129,
+   "w": 32,
+   "h": 58
+  },
+  "hellenic_07": {
+   "x": 154,
+   "y": 129,
+   "w": 48,
+   "h": 54
+  },
+  "hellenic_07_back": {
+   "x": 203,
+   "y": 129,
+   "w": 48,
+   "h": 53
+  },
+  "hellenic_07_side": {
+   "x": 252,
+   "y": 129,
+   "w": 43,
+   "h": 54
+  },
+  "hellenic_08": {
+   "x": 296,
+   "y": 129,
+   "w": 55,
+   "h": 61
+  },
+  "hellenic_08_back": {
+   "x": 352,
+   "y": 129,
+   "w": 54,
+   "h": 61
+  },
+  "hellenic_08_side": {
+   "x": 407,
+   "y": 129,
+   "w": 22,
+   "h": 62
+  },
+  "hellenic_09": {
+   "x": 430,
+   "y": 129,
+   "w": 42,
+   "h": 47
+  },
+  "hellenic_09_back": {
+   "x": 473,
+   "y": 129,
+   "w": 42,
+   "h": 47
+  },
+  "hellenic_09_side": {
+   "x": 516,
+   "y": 129,
+   "w": 36,
+   "h": 49
+  },
+  "hellenic_10": {
+   "x": 553,
+   "y": 129,
+   "w": 60,
+   "h": 56
+  },
+  "hellenic_10_back": {
+   "x": 614,
+   "y": 129,
+   "w": 60,
+   "h": 56
+  },
+  "hellenic_10_side": {
+   "x": 675,
+   "y": 129,
+   "w": 46,
+   "h": 55
+  },
+  "hellenic_11": {
+   "x": 722,
+   "y": 129,
+   "w": 28,
+   "h": 61
+  },
+  "hellenic_11_back": {
+   "x": 751,
+   "y": 129,
+   "w": 29,
+   "h": 62
+  },
+  "hellenic_11_side": {
+   "x": 781,
+   "y": 129,
+   "w": 36,
+   "h": 63
+  },
+  "nilotic_00": {
+   "x": 818,
+   "y": 129,
+   "w": 55,
+   "h": 54
+  },
+  "nilotic_00_back": {
+   "x": 874,
+   "y": 129,
+   "w": 48,
+   "h": 49
+  },
+  "nilotic_00_side": {
+   "x": 923,
+   "y": 129,
+   "w": 55,
+   "h": 54
+  },
+  "nilotic_01": {
+   "x": 979,
+   "y": 129,
+   "w": 44,
+   "h": 41
+  },
+  "nilotic_01_back": {
+   "x": 1,
+   "y": 193,
+   "w": 43,
+   "h": 41
+  },
+  "nilotic_01_side": {
+   "x": 45,
+   "y": 193,
+   "w": 43,
+   "h": 39
+  },
+  "nilotic_02": {
+   "x": 89,
+   "y": 193,
+   "w": 45,
+   "h": 56
+  },
+  "nilotic_02_back": {
+   "x": 135,
+   "y": 193,
+   "w": 41,
+   "h": 53
+  },
+  "nilotic_02_side": {
+   "x": 177,
+   "y": 193,
+   "w": 47,
+   "h": 57
+  },
+  "nilotic_03": {
+   "x": 225,
+   "y": 193,
+   "w": 50,
+   "h": 34
+  },
+  "nilotic_03_back": {
+   "x": 276,
+   "y": 193,
+   "w": 50,
+   "h": 34
+  },
+  "nilotic_03_side": {
+   "x": 327,
+   "y": 193,
+   "w": 49,
+   "h": 35
+  },
+  "nilotic_04": {
+   "x": 377,
+   "y": 193,
+   "w": 58,
+   "h": 46
+  },
+  "nilotic_04_back": {
+   "x": 436,
+   "y": 193,
+   "w": 59,
+   "h": 46
+  },
+  "nilotic_04_side": {
+   "x": 496,
+   "y": 193,
+   "w": 50,
+   "h": 46
+  },
+  "nilotic_05": {
+   "x": 547,
+   "y": 193,
+   "w": 53,
+   "h": 55
+  },
+  "nilotic_05_back": {
+   "x": 601,
+   "y": 193,
+   "w": 51,
+   "h": 55
+  },
+  "nilotic_05_side": {
+   "x": 653,
+   "y": 193,
+   "w": 53,
+   "h": 54
+  },
+  "nilotic_06": {
+   "x": 707,
+   "y": 193,
+   "w": 55,
+   "h": 36
+  },
+  "nilotic_06_back": {
+   "x": 763,
+   "y": 193,
+   "w": 54,
+   "h": 36
+  },
+  "nilotic_06_side": {
+   "x": 818,
+   "y": 193,
+   "w": 52,
+   "h": 33
+  },
+  "nilotic_07": {
+   "x": 871,
+   "y": 193,
+   "w": 66,
+   "h": 44
+  },
+  "nilotic_07_back": {
+   "x": 938,
+   "y": 193,
+   "w": 66,
+   "h": 44
+  },
+  "nilotic_07_side": {
+   "x": 1,
+   "y": 251,
+   "w": 59,
+   "h": 43
+  },
+  "nilotic_08": {
+   "x": 61,
+   "y": 251,
+   "w": 44,
+   "h": 46
+  },
+  "nilotic_08_back": {
+   "x": 106,
+   "y": 251,
+   "w": 44,
+   "h": 46
+  },
+  "nilotic_08_side": {
+   "x": 151,
+   "y": 251,
+   "w": 42,
+   "h": 47
+  },
+  "nilotic_09": {
+   "x": 194,
+   "y": 251,
+   "w": 40,
+   "h": 47
+  },
+  "nilotic_09_back": {
+   "x": 235,
+   "y": 251,
+   "w": 40,
+   "h": 47
+  },
+  "nilotic_09_side": {
+   "x": 276,
+   "y": 251,
+   "w": 42,
+   "h": 47
+  },
+  "nilotic_10": {
+   "x": 319,
+   "y": 251,
+   "w": 48,
+   "h": 55
+  },
+  "nilotic_10_back": {
+   "x": 368,
+   "y": 251,
+   "w": 47,
+   "h": 54
+  },
+  "nilotic_10_side": {
+   "x": 416,
+   "y": 251,
+   "w": 48,
+   "h": 55
+  },
+  "nilotic_11": {
+   "x": 465,
+   "y": 251,
+   "w": 60,
+   "h": 51
+  },
+  "nilotic_11_back": {
+   "x": 526,
+   "y": 251,
+   "w": 58,
+   "h": 51
+  },
+  "nilotic_11_side": {
+   "x": 585,
+   "y": 251,
+   "w": 51,
+   "h": 52
+  },
+  "mesopotamian_00": {
+   "x": 637,
+   "y": 251,
+   "w": 53,
+   "h": 51
+  },
+  "mesopotamian_00_back": {
+   "x": 691,
+   "y": 251,
+   "w": 50,
+   "h": 50
+  },
+  "mesopotamian_00_side": {
+   "x": 742,
+   "y": 251,
+   "w": 58,
+   "h": 51
+  },
+  "mesopotamian_01": {
+   "x": 801,
+   "y": 251,
+   "w": 39,
+   "h": 42
+  },
+  "mesopotamian_01_back": {
+   "x": 841,
+   "y": 251,
+   "w": 39,
+   "h": 43
+  },
+  "mesopotamian_01_side": {
+   "x": 881,
+   "y": 251,
+   "w": 41,
+   "h": 42
+  },
+  "mesopotamian_02": {
+   "x": 923,
+   "y": 251,
+   "w": 57,
+   "h": 39
+  },
+  "mesopotamian_02_back": {
+   "x": 1,
+   "y": 307,
+   "w": 56,
+   "h": 38
+  },
+  "mesopotamian_02_side": {
+   "x": 58,
+   "y": 307,
+   "w": 52,
+   "h": 39
+  },
+  "mesopotamian_03": {
+   "x": 111,
+   "y": 307,
+   "w": 51,
+   "h": 41
+  },
+  "mesopotamian_03_back": {
+   "x": 163,
+   "y": 307,
+   "w": 50,
+   "h": 40
+  },
+  "mesopotamian_03_side": {
+   "x": 214,
+   "y": 307,
+   "w": 48,
+   "h": 40
+  },
+  "mesopotamian_04": {
+   "x": 263,
+   "y": 307,
+   "w": 56,
+   "h": 56
+  },
+  "mesopotamian_04_back": {
+   "x": 320,
+   "y": 307,
+   "w": 54,
+   "h": 55
+  },
+  "mesopotamian_04_side": {
+   "x": 375,
+   "y": 307,
+   "w": 52,
+   "h": 56
+  },
+  "mesopotamian_05": {
+   "x": 428,
+   "y": 307,
+   "w": 52,
+   "h": 51
+  },
+  "mesopotamian_05_back": {
+   "x": 481,
+   "y": 307,
+   "w": 53,
+   "h": 51
+  },
+  "mesopotamian_05_side": {
+   "x": 535,
+   "y": 307,
+   "w": 50,
+   "h": 49
+  },
+  "mesopotamian_06": {
+   "x": 586,
+   "y": 307,
+   "w": 54,
+   "h": 55
+  },
+  "mesopotamian_06_back": {
+   "x": 641,
+   "y": 307,
+   "w": 53,
+   "h": 55
+  },
+  "mesopotamian_06_side": {
+   "x": 695,
+   "y": 307,
+   "w": 40,
+   "h": 57
+  },
+  "mesopotamian_07": {
+   "x": 736,
+   "y": 307,
+   "w": 55,
+   "h": 59
+  },
+  "mesopotamian_07_back": {
+   "x": 792,
+   "y": 307,
+   "w": 55,
+   "h": 59
+  },
+  "mesopotamian_07_side": {
+   "x": 848,
+   "y": 307,
+   "w": 24,
+   "h": 62
+  },
+  "mesopotamian_08": {
+   "x": 873,
+   "y": 307,
+   "w": 42,
+   "h": 43
+  },
+  "mesopotamian_08_back": {
+   "x": 916,
+   "y": 307,
+   "w": 42,
+   "h": 44
+  },
+  "mesopotamian_08_side": {
+   "x": 959,
+   "y": 307,
+   "w": 40,
+   "h": 45
+  },
+  "mesopotamian_09": {
+   "x": 1,
+   "y": 370,
+   "w": 47,
+   "h": 51
+  },
+  "mesopotamian_09_back": {
+   "x": 49,
+   "y": 370,
+   "w": 47,
+   "h": 51
+  },
+  "mesopotamian_09_side": {
+   "x": 97,
+   "y": 370,
+   "w": 38,
+   "h": 51
+  },
+  "mesopotamian_10": {
+   "x": 136,
+   "y": 370,
+   "w": 56,
+   "h": 43
+  },
+  "mesopotamian_10_back": {
+   "x": 193,
+   "y": 370,
+   "w": 56,
+   "h": 43
+  },
+  "mesopotamian_10_side": {
+   "x": 250,
+   "y": 370,
+   "w": 58,
+   "h": 39
+  },
+  "mesopotamian_11": {
+   "x": 309,
+   "y": 370,
+   "w": 51,
+   "h": 54
+  },
+  "mesopotamian_11_back": {
+   "x": 361,
+   "y": 370,
+   "w": 55,
+   "h": 51
+  },
+  "mesopotamian_11_side": {
+   "x": 417,
+   "y": 370,
+   "w": 52,
+   "h": 55
+  },
+  "forest_00": {
+   "x": 470,
+   "y": 370,
+   "w": 62,
+   "h": 34
+  },
+  "forest_00_back": {
+   "x": 533,
+   "y": 370,
+   "w": 62,
+   "h": 35
+  },
+  "forest_00_side": {
+   "x": 596,
+   "y": 370,
+   "w": 58,
+   "h": 33
+  },
+  "forest_01": {
+   "x": 655,
+   "y": 370,
+   "w": 59,
+   "h": 28
+  },
+  "forest_01_back": {
+   "x": 715,
+   "y": 370,
+   "w": 59,
+   "h": 28
+  },
+  "forest_01_side": {
+   "x": 775,
+   "y": 370,
+   "w": 24,
+   "h": 30
+  },
+  "forest_02": {
+   "x": 800,
+   "y": 370,
+   "w": 61,
+   "h": 41
+  },
+  "forest_02_back": {
+   "x": 862,
+   "y": 370,
+   "w": 61,
+   "h": 41
+  },
+  "forest_02_side": {
+   "x": 924,
+   "y": 370,
+   "w": 48,
+   "h": 40
+  },
+  "forest_03": {
+   "x": 1,
+   "y": 426,
+   "w": 59,
+   "h": 41
+  },
+  "forest_03_back": {
+   "x": 61,
+   "y": 426,
+   "w": 59,
+   "h": 41
+  },
+  "forest_03_side": {
+   "x": 121,
+   "y": 426,
+   "w": 35,
+   "h": 42
+  },
+  "forest_04": {
+   "x": 157,
+   "y": 426,
+   "w": 61,
+   "h": 54
+  },
+  "forest_04_back": {
+   "x": 219,
+   "y": 426,
+   "w": 60,
+   "h": 54
+  },
+  "forest_04_side": {
+   "x": 280,
+   "y": 426,
+   "w": 55,
+   "h": 53
+  },
+  "forest_05": {
+   "x": 336,
+   "y": 426,
+   "w": 63,
+   "h": 61
+  },
+  "forest_05_back": {
+   "x": 400,
+   "y": 426,
+   "w": 63,
+   "h": 62
+  },
+  "forest_05_side": {
+   "x": 464,
+   "y": 426,
+   "w": 39,
+   "h": 63
+  },
+  "forest_06": {
+   "x": 504,
+   "y": 426,
+   "w": 47,
+   "h": 49
+  },
+  "forest_06_back": {
+   "x": 552,
+   "y": 426,
+   "w": 47,
+   "h": 47
+  },
+  "forest_06_side": {
+   "x": 600,
+   "y": 426,
+   "w": 41,
+   "h": 52
+  },
+  "forest_07": {
+   "x": 642,
+   "y": 426,
+   "w": 63,
+   "h": 54
+  },
+  "forest_07_back": {
+   "x": 706,
+   "y": 426,
+   "w": 63,
+   "h": 54
+  },
+  "forest_07_side": {
+   "x": 770,
+   "y": 426,
+   "w": 52,
+   "h": 56
+  },
+  "forest_08": {
+   "x": 823,
+   "y": 426,
+   "w": 36,
+   "h": 55
+  },
+  "forest_08_back": {
+   "x": 860,
+   "y": 426,
+   "w": 36,
+   "h": 56
+  },
+  "forest_08_side": {
+   "x": 897,
+   "y": 426,
+   "w": 34,
+   "h": 56
+  },
+  "forest_09": {
+   "x": 932,
+   "y": 426,
+   "w": 52,
+   "h": 51
+  },
+  "forest_09_back": {
+   "x": 1,
+   "y": 490,
+   "w": 53,
+   "h": 53
+  },
+  "forest_09_side": {
+   "x": 55,
+   "y": 490,
+   "w": 47,
+   "h": 54
+  },
+  "forest_10": {
+   "x": 103,
+   "y": 490,
+   "w": 26,
+   "h": 64
+  },
+  "forest_10_back": {
+   "x": 130,
+   "y": 490,
+   "w": 26,
+   "h": 62
+  },
+  "forest_10_side": {
+   "x": 157,
+   "y": 490,
+   "w": 23,
+   "h": 62
+  },
+  "forest_11": {
+   "x": 181,
+   "y": 490,
+   "w": 65,
+   "h": 55
+  },
+  "forest_11_back": {
+   "x": 247,
+   "y": 490,
+   "w": 64,
+   "h": 55
+  },
+  "forest_11_side": {
+   "x": 312,
+   "y": 490,
+   "w": 29,
+   "h": 60
+  },
+  "norse_00": {
+   "x": 342,
+   "y": 490,
+   "w": 58,
+   "h": 58
+  },
+  "norse_00_back": {
+   "x": 401,
+   "y": 490,
+   "w": 55,
+   "h": 51
+  },
+  "norse_00_side": {
+   "x": 457,
+   "y": 490,
+   "w": 67,
+   "h": 57
+  },
+  "norse_01": {
+   "x": 525,
+   "y": 490,
+   "w": 62,
+   "h": 27
+  },
+  "norse_01_back": {
+   "x": 588,
+   "y": 490,
+   "w": 62,
+   "h": 27
+  },
+  "norse_01_side": {
+   "x": 651,
+   "y": 490,
+   "w": 27,
+   "h": 41
+  },
+  "norse_02": {
+   "x": 679,
+   "y": 490,
+   "w": 64,
+   "h": 41
+  },
+  "norse_02_back": {
+   "x": 744,
+   "y": 490,
+   "w": 64,
+   "h": 41
+  },
+  "norse_02_side": {
+   "x": 809,
+   "y": 490,
+   "w": 39,
+   "h": 46
+  },
+  "norse_03": {
+   "x": 849,
+   "y": 490,
+   "w": 57,
+   "h": 36
+  },
+  "norse_03_back": {
+   "x": 907,
+   "y": 490,
+   "w": 57,
+   "h": 36
+  },
+  "norse_03_side": {
+   "x": 965,
+   "y": 490,
+   "w": 33,
+   "h": 45
+  },
+  "norse_04": {
+   "x": 1,
+   "y": 555,
+   "w": 67,
+   "h": 28
+  },
+  "norse_04_back": {
+   "x": 69,
+   "y": 555,
+   "w": 67,
+   "h": 29
+  },
+  "norse_04_side": {
+   "x": 137,
+   "y": 555,
+   "w": 50,
+   "h": 29
+  },
+  "norse_05": {
+   "x": 188,
+   "y": 555,
+   "w": 51,
+   "h": 54
+  },
+  "norse_05_back": {
+   "x": 240,
+   "y": 555,
+   "w": 51,
+   "h": 54
+  },
+  "norse_05_side": {
+   "x": 292,
+   "y": 555,
+   "w": 42,
+   "h": 55
+  },
+  "norse_06": {
+   "x": 335,
+   "y": 555,
+   "w": 37,
+   "h": 47
+  },
+  "norse_06_back": {
+   "x": 373,
+   "y": 555,
+   "w": 37,
+   "h": 47
+  },
+  "norse_06_side": {
+   "x": 411,
+   "y": 555,
+   "w": 36,
+   "h": 48
+  },
+  "norse_07": {
+   "x": 448,
+   "y": 555,
+   "w": 53,
+   "h": 56
+  },
+  "norse_07_back": {
+   "x": 502,
+   "y": 555,
+   "w": 54,
+   "h": 56
+  },
+  "norse_07_side": {
+   "x": 557,
+   "y": 555,
+   "w": 32,
+   "h": 61
+  },
+  "norse_08": {
+   "x": 590,
+   "y": 555,
+   "w": 67,
+   "h": 44
+  },
+  "norse_08_back": {
+   "x": 658,
+   "y": 555,
+   "w": 66,
+   "h": 44
+  },
+  "norse_08_side": {
+   "x": 725,
+   "y": 555,
+   "w": 30,
+   "h": 52
+  },
+  "norse_09": {
+   "x": 756,
+   "y": 555,
+   "w": 61,
+   "h": 37
+  },
+  "norse_09_back": {
+   "x": 818,
+   "y": 555,
+   "w": 60,
+   "h": 37
+  },
+  "norse_09_side": {
+   "x": 879,
+   "y": 555,
+   "w": 36,
+   "h": 53
+  },
+  "norse_10": {
+   "x": 916,
+   "y": 555,
+   "w": 40,
+   "h": 58
+  },
+  "norse_10_back": {
+   "x": 957,
+   "y": 555,
+   "w": 42,
+   "h": 58
+  },
+  "norse_10_side": {
+   "x": 1,
+   "y": 617,
+   "w": 35,
+   "h": 57
+  },
+  "norse_11": {
+   "x": 37,
+   "y": 617,
+   "w": 63,
+   "h": 48
+  },
+  "norse_11_back": {
+   "x": 101,
+   "y": 617,
+   "w": 63,
+   "h": 50
+  },
+  "norse_11_side": {
+   "x": 165,
+   "y": 617,
+   "w": 67,
+   "h": 37
+  },
+  "steppe_00": {
+   "x": 233,
+   "y": 617,
+   "w": 64,
+   "h": 48
+  },
+  "steppe_00_back": {
+   "x": 298,
+   "y": 617,
+   "w": 62,
+   "h": 45
+  },
+  "steppe_00_side": {
+   "x": 361,
+   "y": 617,
+   "w": 32,
+   "h": 52
+  },
+  "steppe_01": {
+   "x": 394,
+   "y": 617,
+   "w": 48,
+   "h": 37
+  },
+  "steppe_01_back": {
+   "x": 443,
+   "y": 617,
+   "w": 48,
+   "h": 37
+  },
+  "steppe_01_side": {
+   "x": 492,
+   "y": 617,
+   "w": 28,
+   "h": 46
+  },
+  "steppe_02": {
+   "x": 521,
+   "y": 617,
+   "w": 56,
+   "h": 41
+  },
+  "steppe_02_back": {
+   "x": 578,
+   "y": 617,
+   "w": 57,
+   "h": 41
+  },
+  "steppe_02_side": {
+   "x": 636,
+   "y": 617,
+   "w": 27,
+   "h": 52
+  },
+  "steppe_03": {
+   "x": 664,
+   "y": 617,
+   "w": 51,
+   "h": 62
+  },
+  "steppe_03_back": {
+   "x": 716,
+   "y": 617,
+   "w": 51,
+   "h": 62
+  },
+  "steppe_03_side": {
+   "x": 768,
+   "y": 617,
+   "w": 40,
+   "h": 60
+  },
+  "steppe_04": {
+   "x": 809,
+   "y": 617,
+   "w": 51,
+   "h": 48
+  },
+  "steppe_04_back": {
+   "x": 861,
+   "y": 617,
+   "w": 51,
+   "h": 49
+  },
+  "steppe_04_side": {
+   "x": 913,
+   "y": 617,
+   "w": 26,
+   "h": 54
+  },
+  "steppe_05": {
+   "x": 940,
+   "y": 617,
+   "w": 52,
+   "h": 51
+  },
+  "steppe_05_back": {
+   "x": 1,
+   "y": 680,
+   "w": 52,
+   "h": 52
+  },
+  "steppe_05_side": {
+   "x": 54,
+   "y": 680,
+   "w": 34,
+   "h": 55
+  },
+  "steppe_06": {
+   "x": 89,
+   "y": 680,
+   "w": 58,
+   "h": 59
+  },
+  "steppe_06_back": {
+   "x": 148,
+   "y": 680,
+   "w": 57,
+   "h": 56
+  },
+  "steppe_06_side": {
+   "x": 206,
+   "y": 680,
+   "w": 32,
+   "h": 58
+  },
+  "steppe_07": {
+   "x": 239,
+   "y": 680,
+   "w": 62,
+   "h": 45
+  },
+  "steppe_07_back": {
+   "x": 302,
+   "y": 680,
+   "w": 58,
+   "h": 44
+  },
+  "steppe_07_side": {
+   "x": 361,
+   "y": 680,
+   "w": 35,
+   "h": 49
+  },
+  "steppe_08": {
+   "x": 397,
+   "y": 680,
+   "w": 64,
+   "h": 33
+  },
+  "steppe_08_back": {
+   "x": 462,
+   "y": 680,
+   "w": 63,
+   "h": 34
+  },
+  "steppe_08_side": {
+   "x": 526,
+   "y": 680,
+   "w": 34,
+   "h": 45
+  },
+  "steppe_09": {
+   "x": 561,
+   "y": 680,
+   "w": 37,
+   "h": 61
+  },
+  "steppe_09_back": {
+   "x": 599,
+   "y": 680,
+   "w": 37,
+   "h": 61
+  },
+  "steppe_09_side": {
+   "x": 637,
+   "y": 680,
+   "w": 29,
+   "h": 58
+  },
+  "steppe_10": {
+   "x": 667,
+   "y": 680,
+   "w": 53,
+   "h": 55
+  },
+  "steppe_10_back": {
+   "x": 721,
+   "y": 680,
+   "w": 52,
+   "h": 54
+  },
+  "steppe_10_side": {
+   "x": 774,
+   "y": 680,
+   "w": 32,
+   "h": 52
+  },
+  "steppe_11": {
+   "x": 807,
+   "y": 680,
+   "w": 60,
+   "h": 46
+  },
+  "steppe_11_back": {
+   "x": 868,
+   "y": 680,
+   "w": 59,
+   "h": 46
+  },
+  "steppe_11_side": {
+   "x": 928,
+   "y": 680,
+   "w": 46,
+   "h": 47
+  }
+ }
+}

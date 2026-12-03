@@ -74,6 +74,10 @@ struct Settlement {
         std::string kind;
         Vec2 c;
         double yaw = 0.0, hw = 0.0, hd = 0.0;
+        // LR-186 (sim/governance.hpp): what the settlement made of it - a zone type by
+        // decision ("" the kind's), its owner (com | ruler | gods | family, "" the type's) and family
+        std::string govType, owner;
+        EntityId family = kNone;
     };
     std::vector<Zone> zones;
     // AL-76: the buildings the village was planned with (sim/structure_plan.hpp):

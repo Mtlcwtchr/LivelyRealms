@@ -82,4 +82,11 @@ sim::Json planJson(const sim::World& w, const ViewText& t, sim::EntityId viewer,
 // what they do, the plan's sites and what they lack, the offices (rights).
 sim::Json colonyJson(const sim::World& w, const ViewText& t, sim::EntityId viewer);
 
+// LR-177: the build drawer's live hint of the room at (x, y) metres of storey z: what it is now
+// (its type, or "no purpose yet" for the fallbacks), what stands in it, and the room types it is
+// closest to becoming with what is still missing ({room: false} outside rooms). Rooms are typed
+// by their contents (rooms.json), so this is what a "template" asks for.
+// {room, type, name, purpose, enclosed, have: [name], next: [{id, name, missing: [name]}]}
+sim::Json roomHintJson(const sim::World& w, const ViewText& t, double x, double y, int z);
+
 }  // namespace lr::client2d

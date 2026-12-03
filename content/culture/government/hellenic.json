@@ -1,0 +1,36 @@
+{
+ "_doc": "LR-186: правление культуры (src/sim/governance.cpp): как называются правитель, совет и собрание (null: собрания нет), должности 0..3, сфера должности 1 (sphere: действия, которые она решает наказом), что правитель решает указом (decree), запреты обычая сверх общих (locks), слово для воды, вес обычая в предложениях (custom: действие -> поправка шанса). Строки ключами gov.<культура>.*.",
+ "kind": "government",
+ "id": "hellenic",
+ "belts": [
+  "mediterranean"
+ ],
+ "cultures": [],
+ "default": true,
+ "gov_type": "gov.hellenic.gov_type",
+ "about": "gov.hellenic.about",
+ "ruler": "gov.hellenic.ruler",
+ "council": "gov.hellenic.council",
+ "assembly": "gov.hellenic.assembly",
+ "offices": [
+  "gov.hellenic.office0",
+  "gov.hellenic.office1",
+  "gov.hellenic.office2",
+  "gov.hellenic.office3"
+ ],
+ "sphere": [
+  "fields"
+ ],
+ "decree": [
+  "store",
+  "feast",
+  "militia"
+ ],
+ "locks": [],
+ "water": "gov.hellenic.water",
+ "custom": {
+  "militia": 4
+ },
+ "custom_why": "gov.hellenic.custom",
+  "succession": {"id": "hellenic", "law": "gov.succ.law.hellenic", "order": ["named", "children", "spouse", "siblings", "kin"], "children": "sons", "minors": true, "majority": 16, "regent": ["mother", "widow", "uncle", "eldest_kin"], "funeral": "gov.succ.funeral.hellenic", "council": {"pass": 0.5, "size": 7, "law": 0.3, "custom": -0.3, "adult": 0.1, "minor": -0.15, "affinity": 0.6, "respect": 0.4}, "custom_hurt": 0.15}
+}

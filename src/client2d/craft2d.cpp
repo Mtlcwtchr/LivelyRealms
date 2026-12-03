@@ -218,8 +218,10 @@ Json recipesJson(const World& w, const ViewText& t, const Character& c) {
                        {"best_q", r3(r.bestQ)},
                        {"known", r.knownCount()},
                        {"total", r.steps.size()},
-                       {"master", r.master(d.cfg)},
+                       {"master", r.masterFor(d.cfg, c.controller.isPlayer())},   // LR-191: the player's by hand
                        {"successes", r.successes},
+                       {"by_hand", r.byHand},
+                       {"hand_left", c.controller.isPlayer() ? r.handLeft(d.cfg) : 0},
                        {"steps", steps},
                        {"stages", plan.stages},
                        {"time", plan.time},
@@ -354,6 +356,13 @@ Json candidatesJson(const World& w, const ViewText& t, const Json& ui, const Cha
         Json missing = Json::array();
         for (const auto& m : plan.missing) missing.push_back(refName(w, t, m));
         for (const auto& s : plan.needStations) missing.push_back(tx(t, "station." + s + ".name"));
+        // LR-191: the player's helper offers only what their hands have mastered
+        if (c.controller.isPlayer()) {
+            bool mastered = false;
+            for (const auto& r : c.craft.book.recipes)
+                if (r.form == ds.form && r.masterFor(d.cfg, true)) mastered = true;
+            if (!mastered) continue;
+        }
         Json cd = {{"id", ds.id},       {"form", ds.form},       {"name", tx(t, "form." + ds.form + ".name")},
                    {"item", f->item},   {"shape", f->shape.empty() ? std::string("lump") : f->shape.front()},
                    {"fit", r3(fit)},    {"missing", missing},    {"next", -1}};
@@ -505,7 +514,9 @@ void craftKit(World& w, Character& c) {
             craft::ChainRun run = craft::runChain(d, r.steps, pool, master, wp, 7, 0, o);
             if (run.done) c.craft.items.push_back(run.out);
         }
-    for (const char* ds : {"cord", "thread", "roast_meat", "clay_pot", "plank", "knife"}) giveDesign(w, c, ds);
+    // LR-191: the kit's person made these by hand before (as many times as opens a recipe)
+    for (const char* ds : {"cord", "thread", "roast_meat", "clay_pot", "plank", "knife"})
+        if (craft::Recipe* r = c.craft.book.find(giveDesign(w, c, ds))) r->byHand = std::max(r->byHand, w.content().craft.cfg.handRepeats);
     for (const char* it : {"honey", "milk", "eggs", "apples", "berries", "vegetables", "fish", "herbs", "cheese", "bone"})
         c.inventory[it] += 4;
     c.inventory["water"] += 12;

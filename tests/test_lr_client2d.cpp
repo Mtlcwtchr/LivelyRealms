@@ -6,11 +6,13 @@
 #include <string>
 
 #include "client2d/acts2d.hpp"
+#include "client2d/build2d.hpp"
 #include "client2d/grid2d.hpp"
 #include "client2d/view2d.hpp"
 #include "framework.hpp"
 #include "sim/ai.hpp"
 #include "sim/building.hpp"
+#include "sim/rooms.hpp"
 #include "sim/worldgen.hpp"
 #include "sim/transport.hpp"
 
@@ -247,4 +249,29 @@ TEST(lr_client2d_held_tool) {
     CHECK_EQ(held(), std::string("spear"));
     c->ai.fsm.state = "Sleep";
     CHECK_EQ(held(), std::string(""));
+}
+
+// LR-177: the build drawer's live room hint: a room of the planned village says what it is
+// (by its contents) and what it would become with what missing; outside rooms: none.
+TEST(lr_client2d_room_hint) {
+    World& w = village2d();
+    refreshRooms(w);
+    const c2::ViewText t;
+    CHECK(!c2::roomHintJson(w, t, -100000.0, -100000.0, 0)["room"].get<bool>());
+    const double cm = w.content().build.cellM;
+    int seen = 0, withNext = 0;
+    for (const Room& r : w.rooms()) {
+        if (r.cells.empty() || r.z != 0) continue;
+        const auto [cx, cy] = r.cells.front();
+        const Json h = c2::roomHintJson(w, t, (cx + 0.5) * cm, (cy + 0.5) * cm, r.z);
+        CHECK(h["room"].get<bool>());
+        CHECK_EQ(h["type"].get<std::string>(), r.type);
+        CHECK(!h["name"].get<std::string>().empty());
+        CHECK(h["next"].size() <= 3);
+        for (const auto& n : h["next"]) CHECK(!n["missing"].empty());
+        withNext += !h["next"].empty();
+        if (++seen >= 12) break;
+    }
+    CHECK(seen > 0);
+    CHECK(withNext > 0);
 }

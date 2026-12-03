@@ -1,3 +1,4 @@
+#include <algorithm>
 // AL-99: the 2D client's session (src/client2d/session2d): a new game by seed
 // and size, who the player begins as, and saves that load back to the same world.
 #include <filesystem>
@@ -73,6 +74,46 @@ TEST(lr_client2d_session_newgame) {
     CHECK(led(*w) != kNone);
     CHECK(w->character(led(*w))->backstory == contentS().backstories.front().id);
     CHECK(c2::beginAs(*w, {{"backstory", "nobody_knows"}}).rfind("rejected", 0) == 0);
+}
+
+// LR-189: the new lineage: the options per belt (founders, the law, gods), a harsh world with
+// fewer stores, the begin with a house name and the founder's gift and curse for the kin
+TEST(lr_client2d_session_new_lineage) {
+    const c2::ViewText t;
+    c2::NewGame g;
+    g.seed = 13;
+    g.size = "small";
+    const Json opts = c2::newGameOptions(contentS(), t, g);
+    const Json& lin = opts["lineage"];
+    CHECK(lin["regions"].size() >= 2);
+    CHECK(lin["harshness"].size() == 3);
+    CHECK(lin["belts"].contains("mediterranean"));
+    const Json& med = lin["belts"]["mediterranean"];
+    CHECK(med["founders"].size() == 3);
+    CHECK(!med["law"].get<std::string>().empty());
+    CHECK(c2::NewGame::fromJson({{"harsh", "merciless"}, {"region", "upland"}}, 7).harsh == "merciless");
+
+    g.region = "upland";
+    g.harsh = "merciless";
+    auto w = c2::makeWorld2d(contentS(), baseCfg(), g, 0.0);
+    const Json fams = c2::dynastiesJson(*w, t);
+    EntityId head = kNone;
+    for (const auto& p : fams[0]["people"])
+        if (p["adult"].get<bool>() && head == kNone) head = p["id"].get<EntityId>();
+    CHECK(head != kNone);
+    CHECK_EQ(c2::beginAs(*w, {{"id", head}, {"lineage", {{"name", "Pelopidai"}, {"founder", "hero_son"}}}}), std::string("ok"));
+    const Character& h = *w->character(head);
+    CHECK(w->families().at(h.status.family).name == "Pelopidai");
+    int kin = 0, marked = 0;
+    for (const auto& [id, c] : w->characters())
+        if (!c.isAnimal() && c.body.alive && c.status.family == h.status.family) {
+            ++kin;
+            const bool gift = std::find(c.traits.begin(), c.traits.end(), "hardy") != c.traits.end();
+            const bool curse = std::find(c.traits.begin(), c.traits.end(), "proud") != c.traits.end();
+            marked += gift && curse;
+        }
+    CHECK(kin > 0);
+    CHECK_EQ(marked, kin);
 }
 
 TEST(lr_client2d_session_saves) {

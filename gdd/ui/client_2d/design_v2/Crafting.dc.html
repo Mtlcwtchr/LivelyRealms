@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&family=Alegreya+SC:wght@500;700&family=Cormorant+SC:wght@600;700&family=Forum&family=Kelly+Slab&family=Pixelify+Sans:wght@400;600&family=Ruslan+Display&display=swap" rel="stylesheet">
+<style>body{margin:0;background:#050403} a{color:#e08a52} a:hover{color:#f0e4cc}</style>
+<script src="aq.js"></script>
+</helmet>
+<div data-screen-label="Ремесло" style="position:relative;width:1500px;height:840px;box-sizing:border-box;font-family:Alegreya,serif;color:{{ t.ink }};background-color:{{ t.panel }};background-image:{{ t.tex }};background-size:{{ t.texSize }};border:{{ t.border }};box-shadow:{{ t.shadow }};display:flex;flex-direction:column">
+  <div style="height:{{ t.ornH }};margin:6px 6px 0;background-image:{{ t.orn }};background-size:{{ t.ornSize }};background-repeat:repeat-x;flex:none"></div>
+  <div style="display:flex;align-items:baseline;gap:24px;padding:14px 28px 14px;border-bottom:3px solid {{ t.fd }}">
+    <span style="font-family:{{ t.head }};letter-spacing:{{ t.headLs }};font-size:38px;line-height:1">Ремесло</span>
+    <span style="font-size:16px;color:{{ t.dim }}">Рядом: очаг · котёл знахаря · ткацкий станок · алтарь {{ god3 }}</span>
+    <span onClick="{{ close }}" style="margin-left:auto;font-family:'Pixelify Sans',monospace;font-size:15px;cursor:pointer;color:{{ t.dim }}">✕ [ESC]</span>
+  </div>
+  <div style="display:grid;grid-template-columns:230px 330px 1fr;flex:1;min-height:0">
+    <div style="display:flex;flex-direction:column;gap:2px;padding:16px 10px 16px 18px;border-right:3px solid {{ t.fd }};background-color:rgba(0,0,0,.12)">
+      <sc-for list="{{ cats }}" as="k" hint-placeholder-count="7">
+        <div onClick="{{ k.pick }}" style="display:flex;justify-content:space-between;padding:8px 12px;font-size:18px;cursor:pointer;background-color:{{ k.bg }};color:{{ k.fg }}"><span>{{ k.n }}</span><span style="font-family:'Pixelify Sans',monospace;font-size:13px;opacity:.7">{{ k.c }}</span></div>
+      </sc-for>
+      <div style="margin-top:auto;font-size:14px;color:{{ t.dim }};line-height:1.35">Рецепты узнают в разговорах, у наставников и из снов. Неизвестное можно пробовать наугад — с риском.</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:3px;padding:16px 14px;border-right:3px solid {{ t.fd }}">
+      <sc-for list="{{ recipes }}" as="r" hint-placeholder-count="4">
+        <div onClick="{{ r.pick }}" style="display:flex;flex-direction:column;gap:2px;padding:8px 12px;cursor:pointer;background-color:{{ r.bg }};border-left:4px solid {{ r.bl }}">
+          <span style="font-size:18px;color:{{ r.col }}">{{ r.n }}</span>
+          <span style="font-family:'Pixelify Sans',monospace;font-size:12px;color:{{ t.dim }};letter-spacing:.04em">{{ r.meta }}</span>
+        </div>
+      </sc-for>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 380px;gap:26px;padding:18px 26px;min-height:0">
+      <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <span style="font-family:{{ t.head }};letter-spacing:{{ t.headLs }};font-size:30px;line-height:1.05">{{ r.n }}</span>
+          <span style="font-size:17px;font-style:italic;color:{{ t.dim }};text-wrap:pretty">{{ r.d }}</span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:14px">
+          <sc-for list="{{ r.req }}" as="q" hint-placeholder-count="3">
+            <span style="padding:2px 9px;border:2px solid {{ q.col }};color:{{ q.col }}">{{ q.n }}</span>
+          </sc-for>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;font-family:'Pixelify Sans',monospace;font-size:13px;letter-spacing:.1em;color:{{ t.acc }}"><span>СОСТАВ</span><div style="flex:1;height:2px;background-color:{{ t.fl }};opacity:.5"></div><span style="color:{{ t.dim }}">ЕСТЬ / НУЖНО</span></div>
+        <sc-for list="{{ r.ing }}" as="i" hint-placeholder-count="4">
+          <div style="display:grid;grid-template-columns:1fr 70px 1fr;gap:12px;align-items:center;padding:5px 10px;background-color:{{ i.bg }};font-size:16px">
+            <span>{{ i.n }}</span>
+            <span style="font-family:'Pixelify Sans',monospace;color:{{ i.col }}">{{ i.h }} / {{ i.need }}</span>
+            <span style="font-size:14px;color:{{ t.dim }}">{{ i.note }}</span>
+          </div>
+        </sc-for>
+        <div style="display:flex;align-items:center;gap:8px;font-family:'Pixelify Sans',monospace;font-size:13px;letter-spacing:.1em;color:{{ t.acc }};margin-top:4px"><span>ПОРЯДОК ДЕЙСТВИЙ</span><div style="flex:1;height:2px;background-color:{{ t.fl }};opacity:.5"></div><span style="color:{{ t.ink }}">{{ prog }}</span></div>
+        <div style="display:flex;flex-direction:column;gap:3px">
+          <sc-for list="{{ steps }}" as="s" hint-placeholder-count="5">
+            <div style="display:grid;grid-template-columns:26px 1fr auto;gap:10px;align-items:center;padding:5px 10px;font-size:16px;background-color:{{ s.bg }};color:{{ s.fg }}">
+              <span style="font-family:'Pixelify Sans',monospace">{{ s.m }}</span><span>{{ s.n }}</span><span style="font-family:'Pixelify Sans',monospace;font-size:12px;color:{{ t.dim }}">{{ s.c }}</span>
+            </div>
+          </sc-for>
+        </div>
+        <div style="font-size:14px;color:{{ t.dim }}">Шаги выполняются руками персонажа в реальном времени. Ошибка порядка или передержка огня портят результат.</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <div style="padding:14px 16px;background-color:{{ t.panel2 }};display:flex;flex-direction:column;gap:8px">
+          <div style="font-family:'Pixelify Sans',monospace;font-size:13px;letter-spacing:.1em;color:{{ t.acc }}">РЕЗУЛЬТАТ</div>
+          <div style="font-size:20px;font-weight:700">{{ r.out }}</div>
+          <sc-for list="{{ r.fx }}" as="f" hint-placeholder-count="3">
+            <div style="font-size:15px;color:{{ f.col }}">{{ f.n }}</div>
+          </sc-for>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div style="display:flex;justify-content:space-between;font-family:'Pixelify Sans',monospace;font-size:13px;letter-spacing:.1em;color:{{ t.acc }}"><span>КАЧЕСТВО · ШАНС</span><span style="color:{{ t.dim }}">{{ r.sk }}</span></div>
+          <div style="display:flex;height:22px;border:2px solid {{ t.fd }}">
+            <sc-for list="{{ qual }}" as="q" hint-placeholder-count="4">
+              <div style="width:{{ q.w }};background-color:{{ q.col }}"></div>
+            </sc-for>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px">
+            <sc-for list="{{ qual }}" as="q" hint-placeholder-count="4">
+              <div style="display:flex;flex-direction:column;font-size:13px"><span style="display:flex;align-items:center;gap:5px"><span style="width:9px;height:9px;background-color:{{ q.col }}"></span>{{ q.n }}</span><span style="font-family:'Pixelify Sans',monospace;color:{{ t.dim }}">{{ q.w }}</span></div>
+            </sc-for>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;margin-top:auto">
+          <div onClick="{{ doStep }}" style="padding:12px;text-align:center;font-size:19px;cursor:pointer;background-color:{{ t.acc }};color:{{ t.onAcc }};border:3px solid {{ t.fd }}" style-hover="filter:brightness(1.1)">{{ doLabel }}</div>
+          <div onClick="{{ ask }}" style="padding:10px;text-align:center;font-size:16px;cursor:pointer;background-color:{{ t.panel2 }};border:3px solid {{ t.fd }}">{{ askLabel }}</div>
+          <div style="font-family:'Pixelify Sans',monospace;font-size:12px;color:{{ t.dim }};text-align:center">{{ r.cost }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1500,&quot;height&quot;:840},&quot;culture&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;hellenic&quot;,&quot;assyrian&quot;,&quot;egyptian&quot;,&quot;steppe&quot;,&quot;northern&quot;],&quot;default&quot;:&quot;hellenic&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;ctl&quot;:{&quot;editor&quot;:&quot;int&quot;,&quot;default&quot;:0,&quot;tsType&quot;:&quot;number&quot;},&quot;onClose&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;() =&gt; void&quot;}}">
+// recipe: [name, meta, desc, req[[txt,tone]], ing[[name,have,need,note]], steps[[txt,cost]], out, fx[[txt,tone]], skill, qual[4], cost, helper[idx,pct]]
+const CATS = [
+  ['Кухня', [
+    ['Похлёбка из ячменя и рыбы', 'ОЧАГ · ГОТОВКА 2 · 1 Ч', 'Простая еда на всю семью. Без соли портится к утру.', [['Очаг', 'g'], ['Котёл', 'g']], [['Ячмень', '2', '1', 'мера'], ['Сушёная рыба', '2', '2', ''], ['Соль', '1', '1', 'щепоть'], ['Вода', '∞', '1', 'колодец']], [['Развести огонь', '−3'], ['Вскипятить воду', '10 мин'], ['Засыпать ячмень', ''], ['Добавить рыбу и соль', ''], ['Томить, помешивая', '40 мин']], '4 миски похлёбки', [['Сытость +35', 'g'], ['Восст. стамины +10%, 3 ч', 'g'], ['Портится через 2 дня', 'n']], 'Готовка 4', [5, 35, 45, 15], 'СТАМИНА −6 · 1 Ч', [1, 70]],
+    ['Пища воина', 'ОЧАГ · ГОТОВКА 5 · 2 Ч', 'Бобы с жиром и кровью жертвенного животного. Едят перед битвой и охотой.', [['Очаг', 'g'], ['Жертва забита сегодня', 'b']], [['Бобы', '3', '2', ''], ['Жир', '1', '1', ''], ['Кровь жертвы', '0', '1', 'забить козу'], ['Травы', '6', '1', 'тысячелистник']], [['Замочить бобы', '1 ч'], ['Забить козу у алтаря', '−10'], ['Варить бобы', '40 мин'], ['Влить кровь, не кипятить', ''], ['Посвятить богам', '']], '3 порции', [['Предел стамины +5 на день', 'g'], ['Храбрость в бою', 'g'], ['Благочестие: обряд засчитан', 'm']], 'Готовка 4', [15, 45, 30, 10], 'СТАМИНА −14 · 2 Ч', [2, 55]]
+  ]],
+  ['Снадобья и зелья', [
+    ['Зелье бодрости', 'КОТЁЛ · ТРАВНИЧЕСТВО 4 · 30 МИН', 'Снимает усталость сейчас — забирает силы завтра. Мать говорит: «Сила в долг».', [['Котёл знахаря', 'g'], ['Ночь или сумерки', 'n']], [['{drinkN}', '1', '1', 'основа'], ['Полынь', '2', '3', 'не хватает — у ручья'], ['Мёд', '4', '1', ''], ['Корень дикой мяты', '1', '1', '']], [['Налить основу в котёл', ''], ['Раздуть огонь до белых углей', '−2'], ['Истолочь полынь', '−2'], ['Добавить полынь, мёд, мяту', ''], ['Мешать трижды посолонь', ''], ['Процедить через лён', '']], '2 зелья бодрости', [['Стамина +40 сразу', 'g'], ['Снимает «Усталость I» на 6 ч', 'g'], ['Затем: предел стамины −10 на день', 'b']], 'Травничество 4', [25, 40, 28, 7], 'СТАМИНА −5 · 30 МИН', [2, 85]],
+    ['Мазь от ран', 'КОТЁЛ · ВРАЧЕВАНИЕ 3 · 1 Ч', 'Тысячелистник на жиру с воском. Останавливает кровь, бережёт от гнили.', [['Котёл знахаря', 'g']], [['Тысячелистник', '6', '4', ''], ['Жир', '1', '1', ''], ['Воск', '0', '1', 'можно смолу — хуже'], ['Чистый лён', '2', '1', '']], [['Растопить жир', ''], ['Истолочь тысячелистник', '−2'], ['Томить без кипения', '30 мин'], ['Добавить воск', ''], ['Разлить в горшочки', '']], '3 горшочка мази', [['Кровотечение −2 ступени', 'g'], ['Заражение −50%', 'g']], 'Врачевание 3', [10, 40, 40, 10], 'СТАМИНА −4 · 1 Ч', [2, 85]],
+    ['??? Сок болиголова', 'НЕИЗВЕСТНО', 'Слышали от странника. Как готовить — не знаете.', [['Рецепт неизвестен', 'b']], [['Болиголов', '0', '?', '']], [['???', '']], '???', [['Можно пробовать наугад: риск отравиться', 'b']], '—', [70, 20, 10, 0], '—', [2, 0]]
+  ]],
+  ['Зачарование', [
+    ['Благословить копьё', 'АЛТАРЬ · ЗАЧАРОВАНИЕ 3 · НОЧЬ', 'Оружие, посвящённое богу, бьёт тех, кто не из смертных. Боги отвечают не всегда.', [['Алтарь {god}', 'g'], ['Полнолуние — через 4 дня', 'b'], ['Благоволение {god} ≥ 10', 'g'], ['Зачарование 3 (у вас 1)', 'b']], [['Копьё', '1', '1', 'ваше оружие'], ['Коза для жертвы', '6', '1', ''], ['Масло/жир для возлияния', '7', '1', ''], ['Прядь своих волос', '∞', '1', 'клятва']], [['Очистить себя водой', ''], ['Заколоть жертву над алтарём', '−10'], ['Окропить остриё кровью', ''], ['Произнести обет {god}', 'Красноречие'], ['Бодрствовать до рассвета', '−30'], ['Знамение: принято или нет', '?']], 'Копьё под рукой бога', [['+2 урона против чудовищ и духов', 'm'], ['Держится до первой крови чудовища', 'n'], ['Если отвергнуто: гнев {god} −5', 'b']], 'Зачарование 1 · Благочестие 10', [35, 30, 25, 10], 'СТАМИНА −45 · ВСЯ НОЧЬ', [2, 40]],
+    ['Оберег от сглаза', 'ОЧАГ · ЗАЧАРОВАНИЕ 1 · 1 Ч', 'Красная нить, соль и слово. Детей защищает лучше, чем взрослых.', [['Очаг', 'g']], [['Шерстяная нить, красная', '3', '1', ''], ['Соль', '1', '1', ''], ['Уголь из очага', '∞', '1', '']], [['Спрясть нить на убывающей луне', ''], ['Завязать 9 узлов', ''], ['Прошептать имя', '']], 'Оберег', [['Сглаз: шанс −30%', 'm'], ['Только на одного человека', 'n']], 'Зачарование 1', [20, 50, 25, 5], 'СТАМИНА −2 · 1 Ч', [2, 90]],
+    ['Дар месту: {creature}', 'ИСТОЧНИК · БЕЗ НАВЫКА', 'Духи места помнят подарки — и обиды. Что даст в ответ — не знает никто.', [['У источника', 'n'], ['На рассвете', 'n']], [['Мёд', '4', '1', ''], ['Лоскут тонкой ткани', '2', '1', ''], ['Что-то своё, ценное', '?', '1', 'выбор игрока']], [['Прийти одному', ''], ['Положить дар у воды', ''], ['Уйти, не оглядываясь', '']], 'Неизвестно', [['Отношение духа места +', 'm'], ['Может явиться во сне', 'm']], '—', [0, 100, 0, 0], 'СТАМИНА −2', [4, 60]]
+  ]],
+  ['Кузня', [
+    ['Бронзовый наконечник', 'ГОРН · КУЗНЕЧНОЕ 5 · 4 Ч', 'Медь и олово — девять к одному. Литьё в глиняную форму, затем ковка острия.', [['Горн', 'b'], ['Глиняная форма', 'g']], [['Медь', '3', '3', ''], ['Олово', '0', '1', 'купить у {npc}?'], ['Древесный уголь', '6', '6', '']], [['Разжечь горн, качать мехи', '−20'], ['Расплавить медь', ''], ['Добавить олово', ''], ['Залить в форму', ''], ['Отковать и заточить', '−15']], 'Наконечник копья', [['Урон +1 к копью', 'g']], 'Кузнечное 2', [40, 40, 18, 2], 'СТАМИНА −40 · 4 Ч', [5, 45]],
+    ['Починка доспеха', 'ВЕРСТАК · РЕМЕСЛО 3 · 2 Ч', 'Перешить ремни, заменить пластины. Не возвращает прочность выше 90%.', [['Верстак', 'g']], [['Кожа', '2', '1', ''], ['Жилы', '4', '2', '']], [['Снять доспех', ''], ['Распороть ремни', ''], ['Пришить заново', '−6']], 'Доспех +25% прочности', [['Защита восстановлена', 'g']], 'Ремесло 6', [5, 50, 40, 5], 'СТАМИНА −8 · 2 Ч', [5, 50]]
+  ]],
+  ['Ткачество', [
+    ['Шерстяной плащ', 'СТАНОК · ТКАЧЕСТВО 6 · 3 ДНЯ', 'Долгая работа. Хорошая ткачиха сделает плащ, который переживёт хозяина.', [['Ткацкий станок', 'g']], [['Пряжа', '14', '12', ''], ['Краска (марена)', '1', '1', 'красный']], [['Снять основу', ''], ['Ткать', '3 дня'], ['Валять в моче и глине', ''], ['Сушить', '']], 'Плащ', [['Тепло +2, защита от дождя', 'g']], 'Ткачество 1 (жена — 14)', [50, 35, 13, 2], 'СТАМИНА −1/МИН · 3 ДНЯ', [1, 20]]
+  ]],
+  ['Гончарство', [
+    ['Амфора', 'КРУГ И ПЕЧЬ · ГОНЧАРСТВО 3 · 1 ДЕНЬ', 'Для масла, вина, зерна. Без обжига течёт.', [['Гончарный круг', 'b'], ['Печь', 'g']], [['Глина', '20', '10', ''], ['Дрова', '30', '15', '']], [['Месить глину', '−8'], ['Вытянуть на круге', ''], ['Сушить', '1 день'], ['Обжиг', '8 ч']], 'Амфора', [['Хранение 1 меры, не портится', 'g']], 'Гончарство 2', [40, 45, 14, 1], 'СТАМИНА −15', [2, 30]]
+  ]],
+  ['Выделка', [
+    ['Дублёная кожа', 'ЧАН · ВЫДЕЛКА 4 · 10 ДНЕЙ', 'Вонючее, долгое дело. Брат умеет лучше всех.', [['Дубильный чан', 'b']], [['Шкура', '3', '1', ''], ['Дубовая кора', '0', '5', 'в роще']], [['Мездрить', '−10'], ['Вымачивать', '10 дней'], ['Мять', '−10']], 'Кожа', [['Материал для доспеха, обуви', 'n']], 'Выделка 3 (брат — 9)', [30, 50, 18, 2], 'СТАМИНА −20', [5, 35]]
+  ]]
+];
+class Component extends DCLogic {
+  state = { cat: 1, rec: 0, done: 2, asked: false, ready: !!window.AQ };
+  componentDidMount() { if (!window.AQ) this.poll = setInterval(() => { if (window.AQ) { clearInterval(this.poll); this.setState({ ready: true }); } }, 80); }
+  componentWillUnmount() { clearInterval(this.poll); }
+  renderVals() {
+    if (!window.AQ) return { t: {}, r: {} };
+    const cu = this.props.culture || AQ.getCulture() || 'hellenic', c = AQ.get(cu), t = c.t, N = c.names;
+    const drinkN = { hellenic: 'Вино', assyrian: 'Пиво', egyptian: 'Пиво', steppe: 'Кумыс', northern: 'Мёд хмельной' }[cu];
+    const S = x => AQ.sub(c, String(x).replace('{drinkN}', drinkN));
+    const tone = { g: t.good, b: t.bad, n: t.dim, m: t.magic, a: t.acc };
+    const s = this.state, cat = CATS[s.cat], R = cat[1][s.rec] || cat[1][0];
+    const [n, meta, d, req, ing, steps, out, fx, sk, q, cost, helper] = R;
+    const r = {
+      n: S(n), d: S(d), out: S(out), sk: S(sk), cost: S(cost),
+      req: req.map(([x, k]) => ({ n: S(x), col: tone[k] })),
+      ing: ing.map(([x, h, nd, note], i) => { const lack = h !== '∞' && h !== '?' && nd !== '?' && +h < +nd; return { n: S(x), h, need: nd, note: S(note), col: lack ? t.bad : t.good, bg: i % 2 ? 'transparent' : 'rgba(0,0,0,.12)' }; }),
+      fx: fx.map(([x, k]) => ({ n: S(x), col: tone[k] }))
+    };
+    const done = Math.min(s.done, steps.length);
+    const qn = ['Порча', 'Обычное', 'Хорошее', 'Отличное'], qc = [t.bad, t.dim, t.good, t.magic];
+    const [hi, hp] = helper;
+    return {
+      t, r, god3: c.gods[2][0], close: () => this.props.onClose && this.props.onClose(),
+      cats: CATS.map(([cn, list], i) => ({ n: cn, c: list.length, bg: i === s.cat ? t.acc : 'transparent', fg: i === s.cat ? t.onAcc : t.ink, pick: () => this.setState({ cat: i, rec: 0, done: 0, asked: false }) })),
+      recipes: cat[1].map((x, i) => ({ n: S(x[0]), meta: S(x[1]), col: x[0].startsWith('???') ? t.dim : t.ink, bg: i === s.rec ? t.panel2 : 'transparent', bl: i === s.rec ? t.acc : 'transparent', pick: () => this.setState({ rec: i, done: 0, asked: false }) })),
+      steps: steps.map(([x, cc], i) => ({ n: S(x), c: cc, m: i < done ? '✓' : i === done ? '▶' : String(i + 1), bg: i === done ? t.panel2 : 'transparent', fg: i < done ? t.dim : t.ink })),
+      prog: `${done} / ${steps.length}`,
+      qual: q.map((w, i) => ({ n: qn[i], w: w + '%', col: qc[i] })),
+      doLabel: done >= steps.length ? 'Готово — забрать' : done ? `Дальше: ${S(steps[done][0]).toLowerCase()}` : 'Начать самому',
+      doStep: () => this.setState(x => ({ done: x.done >= steps.length ? 0 : x.done + 1 })),
+      askLabel: s.asked ? (hp >= 50 ? `${N[hi]} согласен(на) — в очереди дел` : `${N[hi]} отказывает (${hp}%)`) : `Попросить: ${N[hi]} · ${hp}% согласия`,
+      ask: () => this.setState({ asked: true })
+    };
+  }
+}
+</script>
+</body>
+</html>

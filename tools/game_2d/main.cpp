@@ -60,6 +60,7 @@ using socket_t = int;
 #include "client2d/farm2d.hpp"
 #include "client2d/relief2d.hpp"
 #include "client2d/build2d.hpp"
+#include "client2d/settle2d.hpp"
 #include "client2d/grid2d.hpp"
 #include "client2d/sheet2d.hpp"
 #include "client2d/culture2d.hpp"
@@ -697,9 +698,13 @@ void dispatch(App& a, Reply& s, const std::string& method, const std::string& pa
         } else if (path.rfind("/api/chronicle", 0) == 0) {
             respond(s, 200, "application/json",
                     c2::chronicleJson(*a.world, a.text, std::size_t(std::max(0, intParam(path, "since", 0)))).dump());
+        } else if (path.rfind("/api/dynasty/death", 0) == 0) {
+            // LR-188: the death screen: whose hearth burns on (src/client2d/sheet2d deathJson)
+            respond(s, 200, "application/json",
+                    c2::deathJson(*a.world, a.text, EntityId(std::max(0, intParam(path, "dead", 0))), queryParam(path, "gov")).dump());
         } else if (path.rfind("/api/dynasty", 0) == 0) {
             // LR-145: the dynasty window (src/client2d/sheet2d dynastyJson)
-            respond(s, 200, "application/json", c2::dynastyJson(*a.world, a.text, controlled(a)).dump());
+            respond(s, 200, "application/json", c2::dynastyJson(*a.world, a.text, controlled(a), queryParam(path, "gov")).dump());
         } else if (path.rfind("/api/worldmap", 0) == 0) {
             // LR-153: the world map window (src/client2d/worldmap2d)
             respond(s, 200, "application/json", c2::worldMapJson(*a.world, a.text, controlled(a)).dump());
@@ -734,6 +739,10 @@ void dispatch(App& a, Reply& s, const std::string& method, const std::string& pa
         } else if (path.rfind("/api/build/catalog", 0) == 0) {
             // AL-94: the build mode (tools/game_2d/web/build.js): the palette
             respond(s, 200, "application/json", c2::catalogJson(*a.world, a.text).dump());
+        } else if (path.rfind("/api/build/room", 0) == 0) {
+            // LR-177: the build drawer's hint of the room at (dx, dy) decimetres, storey z
+            respond(s, 200, "application/json",
+                    c2::roomHintJson(*a.world, a.text, intParam(path, "dx", 0) / 10.0, intParam(path, "dy", 0) / 10.0, intParam(path, "z", 0)).dump());
         } else if (path.rfind("/api/build/plan", 0) == 0) {
             const int x = intParam(path, "x", 0), y = intParam(path, "y", 0);
             const int w = std::clamp(intParam(path, "w", 128), 1, 512), h = std::clamp(intParam(path, "h", 128), 1, 512);
@@ -745,6 +754,13 @@ void dispatch(App& a, Reply& s, const std::string& method, const std::string& pa
             const bool place = path.rfind("/api/build/place", 0) == 0;
             respond(s, 200, "application/json",
                     (place ? c2::placeJson(*a.world, a.text, who, st) : c2::previewJson(*a.world, a.text, who, st)).dump());
+        } else if (path.rfind("/api/settle/room", 0) == 0 && method == "POST") {
+            // LR-186: the settlement window's build sketch read by the room rules
+            respond(s, 200, "application/json", c2::settleRoomJson(*a.world, a.text, Json::parse(body.empty() ? "{}" : body)).dump());
+        } else if (path.rfind("/api/settle", 0) == 0) {
+            // LR-186: the settlement window (src/client2d/settle2d): ?office= tries an office on, ?gov= a culture's government
+            respond(s, 200, "application/json",
+                    c2::settleJson(*a.world, a.text, controlled(a), intParam(path, "office", -1), queryParam(path, "gov")).dump());
         } else if (path.rfind("/api/colony", 0) == 0) {
             // AL-94: the colony window (tools/game_2d/web/colony.js)
             if (path.rfind("/api/colony/mode", 0) == 0 && method == "POST") {

@@ -13,6 +13,7 @@
 #include "sim/combat_bridge.hpp"
 #include "sim/transport.hpp"
 #include "sim/rites.hpp"
+#include "sim/magic_society.hpp"
 
 namespace lr::client2d {
 
@@ -294,6 +295,7 @@ Json personJson(const World& w, const ViewText& t, EntityId id) {
               {"winded", c.body.winded},
               {"mood", r2(c.mood(w.now()))},
               {"role", c.status.role},
+              {"roleName", c.status.role.empty() ? std::string() : t.name("household_role", c.status.role)},   // LR-177: the plate's epithet
               {"occ", c.occupation},
               {"pl", c.controller.isPlayer()},
               {"pid", c.controller.isPlayer() ? c.controller.playerId : 0},   // LR-160: whose person
@@ -369,7 +371,13 @@ Json staticJson(const World& w, const ViewText& t) {
     j["ground"] = groundNames();
     Json st = Json::array();
     for (const auto& [id, s] : w.settlements())
-        st.push_back({{"id", id}, {"name", s.name}, {"x", r2(s.center.x)}, {"y", r2(s.center.y)}, {"mode", s.mode}});
+    {
+        // LR-182: the build style of the settlement's culture (the window picks the houses' materials and furniture by it)
+        const std::string cult = settlementCulture(w, id);
+        const auto cd = w.content().peoples.cultures.find(cult);
+        st.push_back({{"id", id}, {"name", s.name}, {"x", r2(s.center.x)}, {"y", r2(s.center.y)}, {"mode", s.mode},
+                      {"culture", cult}, {"style", cd == w.content().peoples.cultures.end() ? std::string() : cd->second.buildStyle}});
+    }
     j["settlements"] = st;
     Json rooms = Json::object();
     for (const auto& r : w.content().rooms.rules) rooms[r.id] = t.name("room", r.id);

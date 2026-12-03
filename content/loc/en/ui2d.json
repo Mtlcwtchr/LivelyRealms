@@ -33,7 +33,7 @@
  "ui2d.roofs.all": "Roofs: all",
  "ui2d.roofs.none": "Roofs: off",
  "ui2d.follow": "Follow",
- "ui2d.hint.keys": "LMB select, walk · RMB what to do · WASD walk (Shift run) · 1-8 bar · X drop the act · arrows, Shift+RMB pan · wheel, Z zoom · R roofs · G glyphs · F follow · Space pause · -/= speed · Alt names",
+ "ui2d.hint.keys": "LMB select, walk · RMB what to do · WASD walk (Shift run) · 1-8 bar · X drop the act · arrows, Shift+RMB pan · wheel, Z zoom · Y roofs · F3 glyphs · F follow · Space pause · -/= speed · Alt names",
  "ui2d.hint.room": "Room: {room}",
  "ui2d.hint.person": "{name} · {act}",
  "ui2d.hint.thing": "{name}",

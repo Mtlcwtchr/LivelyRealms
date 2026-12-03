@@ -1,0 +1,35 @@
+{
+ "_doc": "LR-186: правление культуры (src/sim/governance.cpp): как называются правитель, совет и собрание (null: собрания нет), должности 0..3, сфера должности 1 (sphere: действия, которые она решает наказом), что правитель решает указом (decree), запреты обычая сверх общих (locks), слово для воды, вес обычая в предложениях (custom: действие -> поправка шанса). Строки ключами gov.<культура>.*.",
+ "kind": "government",
+ "id": "northern",
+ "belts": [
+  "north"
+ ],
+ "cultures": [],
+ "gov_type": "gov.northern.gov_type",
+ "about": "gov.northern.about",
+ "ruler": "gov.northern.ruler",
+ "council": "gov.northern.council",
+ "assembly": "gov.northern.assembly",
+ "offices": [
+  "gov.northern.office0",
+  "gov.northern.office1",
+  "gov.northern.office2",
+  "gov.northern.office3"
+ ],
+ "sphere": [
+  "fields",
+  "graze"
+ ],
+ "decree": [
+  "militia",
+  "feast"
+ ],
+ "locks": [],
+ "water": "gov.northern.water",
+ "custom": {
+  "militia": 4
+ },
+ "custom_why": "gov.northern.custom",
+  "succession": {"id": "northern", "law": "gov.succ.law.northern", "order": ["named", "children", "siblings", "spouse", "kin"], "children": "sons", "minors": false, "majority": 15, "regent": ["mother", "uncle", "eldest_kin"], "funeral": "gov.succ.funeral.northern", "council": {"pass": 0.5, "size": 7, "law": 0.3, "custom": -0.3, "adult": 0.1, "minor": -0.15, "affinity": 0.6, "respect": 0.4}, "custom_hurt": 0.15}
+}

@@ -25,7 +25,13 @@ namespace lr::client2d {
 // members:[{id, name, alive, age, sex, child, house, occ, act, goal, hp, pl, spouse, mother,
 // father, kin:[...]}], alive, dead, grown, kids, purse, renown, heir, log:[{day, t, text}]};
 // null without a viewer or a household.
-sim::Json dynastyJson(const sim::World& w, const ViewText& t, sim::EntityId viewer);
+// LR-188: also the law of succession {law:{id, text, majority}, candidates:[...] (if the viewer died
+// now), legacy:{blood, feud, allies, funeral, seat}}; `gov` forces a culture's law (shots).
+sim::Json dynastyJson(const sim::World& w, const ViewText& t, sim::EntityId viewer, const std::string& gov = "");
+// LR-188: the death screen: {dead:{id, name, age, cause, role}, era, deeds:[{n, v}], funeral, law,
+// candidates:[{id, name, age, sex, kin, standing, why, regent, regentName, regentYears, support,
+// yes, no, points:[{m, text, tone}], led}], chosen}; null when `dead` is no dead person.
+sim::Json deathJson(const sim::World& w, const ViewText& t, sim::EntityId dead, const std::string& gov = "");
 
 // null when there is no such character
 sim::Json sheetJson(const sim::World& w, const ViewText& t, sim::EntityId id);

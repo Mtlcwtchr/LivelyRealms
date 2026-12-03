@@ -88,6 +88,58 @@ TEST(lr_client2d_sheet_loc) {
     CHECK(ru == en);
 }
 
+// LR-187: the hero sheet block (content/ui/hero.json): the body by zones, the stamina cap
+// and its causes (the cap with every cause taken away is not below it), the costs, the ten
+// gear places, the gods; hurt one zone and only that zone falls.
+TEST(lr_client2d_sheet_hero) {
+    World& w = sheetVillage();
+    c2::ViewText t;
+    t.loc = &sheetLoc();
+    EntityId who = kNone;
+    for (const auto& [id, c] : w.characters())
+        if (!c.isAnimal() && c.body.alive && who == kNone) who = id;
+    CHECK(who != kNone);
+    Json d = c2::sheetJson(w, t, who);
+    CHECK(d.contains("hero"));
+    const Json& h = d["hero"];
+    CHECK(h["doll"].size() == 6);
+    for (const auto& z : h["doll"]) {
+        CHECK(z["hp"].get<double>() >= 0.0 && z["hp"].get<double>() <= 1.0);
+        CHECK(z["name"].get<std::string>().find('.') == std::string::npos);
+    }
+    CHECK(h["stamina"]["full"].get<double>() >= h["stamina"]["max"].get<double>());
+    CHECK(h["stamina"]["cur"].get<double>() <= h["stamina"]["max"].get<double>());
+    CHECK(!h["costs"].empty());
+    for (const auto& k : h["costs"]) CHECK(k["name"].get<std::string>().rfind("ui2d.", 0) != 0);
+    CHECK(h["equip_left"].size() == 5 && h["equip_right"].size() == 5);
+    for (const char* side : {"equip_left", "equip_right"})
+        for (const auto& e : h[side]) CHECK(e["slot"].get<std::string>().rfind("ui2d.", 0) != 0);
+    // a deep cut on the left arm: that zone falls, the head stays whole, the cap gets a cause
+    Character& c = *w.character(who);
+    Wound wd;
+    wd.zone = "arm_l";
+    wd.severity = "deep";
+    wd.dmg = 20;
+    wd.daysTotal = wd.daysLeft = 4;
+    const double health0 = c.body.health;
+    c.wounds.push_back(wd);
+    c.body.health = 0.6;
+    d = c2::sheetJson(w, t, who);
+    double arm = 1, head = 0;
+    for (const auto& z : d["hero"]["doll"]) {
+        if (z["zone"] == "arm_l") arm = z["hp"].get<double>();
+        if (z["zone"] == "head") head = z["hp"].get<double>();
+    }
+    CHECK(arm < 0.7);
+    CHECK(head > 0.99);
+    CHECK(!d["hero"]["ills"].empty());
+    bool wounds = false;
+    for (const auto& r : d["hero"]["stamina"]["reasons"]) wounds = wounds || r["id"] == "wounds";
+    CHECK(wounds);
+    c.wounds.pop_back();   // the village is shared by the tests of this file
+    c.body.health = health0;
+}
+
 // LR-145: the sheet's carry slots (the hands, the worn containers) and the dynasty window.
 TEST(lr_client2d_sheet_carry_dynasty) {
     World& w = sheetVillage();
@@ -112,6 +164,17 @@ TEST(lr_client2d_sheet_carry_dynasty) {
         for (const auto& m : y["members"]) self = self || m["id"].get<EntityId>() == id;
         CHECK(self);
         CHECK(y["alive"].get<int>() >= 1);
+        // LR-188: the law in words, the candidates with a standing, the legacy
+        CHECK(!y["law"]["text"].get<std::string>().empty());
+        CHECK(y["law"]["text"].get<std::string>().rfind("gov.", 0) != 0);
+        for (const auto& h : y["candidates"]) {
+            const std::string st = h["standing"].get<std::string>();
+            CHECK(st == "law" || st == "council" || st == "custom");
+            CHECK(h["standingName"].get<std::string>().rfind("ui2d.", 0) != 0);
+            for (const auto& pt : h["points"]) CHECK(pt["text"].get<std::string>().rfind("ui2d.", 0) != 0);
+        }
+        CHECK(y.contains("legacy"));
+        CHECK(c2::deathJson(w, t, id).is_null());   // the living have no death screen
     }
     CHECK(withHands > 0);
     CHECK(withLayers > 0);

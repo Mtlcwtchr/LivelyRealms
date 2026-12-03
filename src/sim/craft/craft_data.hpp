@@ -263,6 +263,10 @@ struct CraftConfig {
     // recipe book (§17)
     double masterThreshold = 0.85;
     int masterSuccesses = 5, fastCraftMaxStages = 12, fragmentsPerSuccess = 1;
+    // LR-191: the player's way to a recipe: a thing made by hand this many times opens its
+    // fast craft (recipe_book.hand_repeats); whether a backstory brings recipes (no: by hand only)
+    int handRepeats = 5;
+    bool backstoryRecipes = false;
     double masteryPerSuccess = 0.12, teachShare = 0.8;
     // breakthrough (§18)
     double brExpert = 0.015, brNovice = 0.001, brCap = 0.05, brNoveltyBoost = 2.0, brQBonus = 0.1;

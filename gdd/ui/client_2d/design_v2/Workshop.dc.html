@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&family=Alegreya+SC:wght@500;700&family=Cormorant+SC:wght@600;700&family=Forum&family=Kelly+Slab&family=Pixelify+Sans:wght@400;600&family=Ruslan+Display&display=swap" rel="stylesheet">
+<style>body{margin:0;background:#050403} a{color:#e08a52} a:hover{color:#f0e4cc}</style>
+<script src="aq.js"></script>
+</helmet>
+<div data-screen-label="Мастерская" style="position:relative;width:1500px;height:840px;box-sizing:border-box;font-family:Alegreya,serif;color:{{ t.ink }};background-color:{{ t.panel }};background-image:{{ t.tex }};background-size:{{ t.texSize }};border:{{ t.border }};box-shadow:{{ t.shadow }};display:flex;flex-direction:column">
+  <div style="height:{{ t.ornH }};margin:6px 6px 0;background-image:{{ t.orn }};background-size:{{ t.ornSize }};background-repeat:repeat-x;flex:none"></div>
+  <div style="display:flex;align-items:flex-end;gap:24px;padding:14px 28px 0;border-bottom:3px solid {{ t.fd }}">
+    <div style="display:flex;flex-direction:column;padding-bottom:12px">
+      <span style="font-family:{{ t.head }};letter-spacing:{{ t.headLs }};font-size:36px;line-height:1">{{ st.title }}</span>
+      <span style="font-size:16px;color:{{ t.dim }};font-style:italic">Нет рецептов — только материал, огонь и руки. Результат складывается из того, что вы сделали.</span>
+    </div>
+    <div style="display:flex;gap:4px;margin-left:auto">
+      <sc-for list="{{ stations }}" as="b" hint-placeholder-count="3">
+        <div onClick="{{ b.pick }}" style="display:flex;align-items:center;gap:8px;padding:8px 16px;font-size:18px;cursor:pointer;background-color:{{ b.bg }};color:{{ b.fg }};border:3px solid {{ t.fd }};border-bottom:none"><div style="width:24px;height:24px;image-rendering:pixelated;background-image:url({{ b.ic }});background-size:100% 100%;background-repeat:no-repeat;flex-shrink:0"></div>{{ b.n }}</div>
+      </sc-for>
+    </div>
+    <div onClick="{{ close }}" style="position:absolute;right:24px;top:22px;font-family:'Pixelify Sans',monospace;font-size:15px;cursor:pointer;color:{{ t.dim }}">✕ ESC</div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:330px 1fr 360px;flex:1;min-height:0">
+    <div style="display:flex;flex-direction:column;gap:6px;padding:16px 16px 16px 22px;border-right:3px solid {{ t.fd }};background-color:rgba(0,0,0,.12)">
+      <div style="font-family:'Pixelify Sans',monospace;font-size:13px;letter-spacing:.1em;color:{{ t.acc }}">ПОД РУКОЙ · НАЖМИТЕ, ЧТОБЫ {{ st.addVerb }}</div>
+      <sc-for list="{{ mats }}" as="m" hint-placeholder-count="8">
+        <div onClick="{{ m.go }}" style="display:grid;grid-template-columns:40px 1fr auto;gap:10px;align-items:center;padding:5px 8px;cursor:pointer;opacity:{{ m.op }};border:2px solid {{ m.bc }}" style-hover="background-color:rgba(255,255,255,.06)">
+          <div style="width:40px;height:40px;display:flex;align-items:center;justify-content:center;background-color:rgba(0,0,0,.22)"><div style="width:30px;height:30px;image-rendering:pixelated;background-image:url({{ m.ic }});background-size:100% 100%;background-repeat:no-repeat;flex-shrink:0"></div></div>
+          <div style="display:flex;flex-direction:column;min-width:0"><span style="font-size:16px;line-height:1.15">{{ m.n }}</span><span style="font-size:13px;color:{{ m.kc }};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ m.k }}</span></div>
+          <span style="font-family:'Pixelify Sans',monospace;font-size:14px">{{ m.q }}</span>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:14px;padding:18px 24px;min-width:0">
+      <div style="display:grid;grid-template-columns:220px 1fr;gap:22px">
+        <div style="position:relative;width:220px;height:220px;display:flex;align-items:center;justify-content:center;background-color:rgba(0,0,0,.28);border:3px solid {{ t.fd }};box-shadow:{{ vis.glow }}">
+          <div style="width:168px;height:168px;image-rendering:pixelated;background-image:url({{ vis.ic }});background-size:100% 100%;background-repeat:no-repeat;flex-shrink:0"></div>
+          <sc-if value="{{ vis.item }}"><div style="position:absolute;left:78px;top:30px;width:64px;height:64px;image-rendering:pixelated;background-image:url({{ vis.item }});background-size:100% 100%;background-repeat:no-repeat;flex-shrink:0"></div></sc-if>
+          <span style="position:absolute;left:8px;bottom:6px;font-family:'Pixelify Sans',monospace;font-size:12px;color:{{ t.dim }}">{{ vis.cap }}</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+          <div style="font-family:'Pixelify Sans',monospace;font-size:13px;letter-spacing:.1em;color:{{ t.acc }}">ЗАГОТОВКА</div>
+          <div style="font-family:{{ t.head }};letter-spacing:{{ t.headLs }};font-size:30px;line-height:1.05">{{ res.name }}</div>
+          <sc-for list="{{ props }}" as="p" hint-placeholder-count="5">
+            <div style="display:grid;grid-template-columns:120px 1fr 90px;gap:10px;align-items:center;font-size:15px">
+              <span style="color:{{ t.dim }}">{{ p.n }}</span>
+              <div style="position:relative;height:10px;background-color:rgba(0,0,0,.4);border:2px solid {{ t.fd }}"><div style="position:absolute;left:0;top:0;bottom:0;width:{{ p.pct }};background-color:{{ p.col }}"></div><div style="position:absolute;top:-4px;bottom:-4px;left:{{ p.mark }};width:2px;background-color:{{ p.markCol }}"></div></div>
+              <span style="font-family:'Pixelify Sans',monospace;font-size:13px;text-align:right;color:{{ p.col }}">{{ p.v }}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+      <div style="font-family:'Pixelify Sans',monospace;font-size:13px;letter-spacing:.1em;color:{{ t.acc }}">ДЕЙСТВИЯ</div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">
+        <sc-for list="{{ acts }}" as="a" hint-placeholder-count="8">
+          <div onClick="{{ a.go }}" title="{{ a.why }}" style="display:flex;align-items:center;gap:8px;padding:8px 10px;cursor:pointer;background-color:{{ a.bg }};border:2px solid {{ t.fd }};opacity:{{ a.op }}" style-hover="filter:brightness(1.18)">
+            <div style="width:26px;height:26px;image-rendering:pixelated;flex:none;background-image:url({{ a.ic }});background-size:100% 100%;background-repeat:no-repeat;flex-shrink:0"></div>
+            <div style="display:flex;flex-direction:column;min-width:0"><span style="font-size:16px;line-height:1.1">{{ a.n }}</span><span style="font-family:'Pixelify Sans',monospace;font-size:11px;color:{{ t.dim }}">{{ a.c }}</span></div>
+          </div>
+        </sc-for>
+      </div>
+      <sc-if value="{{ forms }}">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          <span style="font-size:15px;color:{{ t.dim }}">Форма для отливки:</span>
+          <sc-for list="{{ forms }}" as="f" hint-placeholder-count="5">
+            <span onClick="{{ f.go }}" style="font-size:15px;padding:3px 10px;cursor:pointer;background-color:{{ f.bg }};color:{{ f.fg }};border:2px solid {{ t.fd }}">{{ f.n }}</span>
+          </sc-for>
+        </div>
+      </sc-if>
+      <sc-if value="{{ gods }}">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          <span style="font-size:15px;color:{{ t.dim }}">Кому обет:</span>
+          <sc-for list="{{ gods }}" as="f" hint-placeholder-count="3">
+            <span onClick="{{ f.go }}" style="font-size:15px;padding:3px 10px;cursor:pointer;background-color:{{ f.bg }};color:{{ f.fg }};border:2px solid {{ t.fd }}">{{ f.n }}</span>
+          </sc-for>
+        </div>
+      </sc-if>
+      <div style="margin-top:auto;font-size:15px;color:{{ t.warn }};min-height:22px">{{ note }}</div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:12px;padding:16px 22px;border-left:3px solid {{ t.fd }}">
+      <div style="padding:12px 14px;background-color:{{ t.panel2 }};display:flex;flex-direction:column;gap:6px">
+        <div style="font-family:'Pixelify Sans',monospace;font-size:13px;letter-spacing:.1em;color:{{ t.acc }}">ЧТО ВЫХОДИТ</div>
+        <div style="font-size:19px;font-weight:700;line-height:1.2">{{ res.out }}</div>
+        <sc-for list="{{ res.fx }}" as="f" hint-placeholder-count="3">
+          <span style="font-size:15px;color:{{ f.col }}">{{ f.n }}</span>
+        </sc-for>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:3px;flex:1;min-height:0;overflow:hidden">
+        <div style="font-family:'Pixelify Sans',monospace;font-size:13px;letter-spacing:.1em;color:{{ t.acc }}">СДЕЛАНО</div>
+        <sc-for list="{{ log }}" as="l" hint-placeholder-count="4">
+          <span style="font-size:15px;color:{{ l.col }}">{{ l.i }}. {{ l.n }}</span>
+        </sc-for>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <div style="width:20px;height:20px;image-rendering:pixelated;background-image:url({{ boltIc }});background-size:100% 100%;background-repeat:no-repeat;flex-shrink:0"></div>
+        <div style="position:relative;flex:1;height:12px;background-color:rgba(0,0,0,.45);border:2px solid {{ t.fd }}"><div style="position:absolute;left:0;top:0;bottom:0;width:82%;background-color:{{ t.panel2 }}"></div><div style="position:absolute;left:0;top:0;bottom:0;width:{{ stam }};background-color:{{ t.good }}"></div></div>
+        <span style="font-family:'Pixelify Sans',monospace;font-size:13px">{{ stamV }}</span>
+      </div>
+      <div style="display:flex;gap:6px">
+        <div onClick="{{ take }}" style="flex:1;padding:11px;text-align:center;font-size:18px;cursor:pointer;background-color:{{ t.acc }};color:{{ t.onAcc }};border:3px solid {{ t.fd }}">{{ takeLabel }}</div>
+        <div onClick="{{ reset }}" style="padding:11px 14px;text-align:center;font-size:16px;cursor:pointer;background-color:{{ t.panel2 }};border:3px solid {{ t.fd }}">Сбросить</div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1500,&quot;height&quot;:840},&quot;culture&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;hellenic&quot;,&quot;assyrian&quot;,&quot;egyptian&quot;,&quot;steppe&quot;,&quot;northern&quot;],&quot;default&quot;:&quot;hellenic&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;station&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[0,1,2],&quot;default&quot;:0,&quot;tsType&quot;:&quot;number&quot;},&quot;ctl&quot;:{&quot;editor&quot;:&quot;int&quot;,&quot;default&quot;:0,&quot;tsType&quot;:&quot;number&quot;},&quot;onClose&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;() =&gt; void&quot;}}">
+const BREW = {
+  'Вода': { base: 1, ic: 'drop', k: 'основа' },
+  '{drinkN}': { base: 1, bod: 1, keep: 1, ic: 'skin', k: 'основа · бодрит, хранится' },
+  'Мёд': { sweet: 2, keep: 1, bod: 1, ic: 'jar', k: 'сладость · хранится' },
+  'Ячмень': { sat: 3, thick: 2, ic: 'sack', k: 'сытость · густота' },
+  'Сушёная рыба': { sat: 2, salt: 1, ic: 'fish', k: 'сытость · соль' },
+  'Полынь': { bod: 2, bitter: 2, herb: 1, ic: 'herb', k: 'бодрит · горечь' },
+  'Тысячелистник': { heal: 2, bitter: 1, herb: 1, ic: 'herb', k: 'останавливает кровь' },
+  'Мак': { sleep: 3, herb: 1, unk: 1, ic: 'herb', k: '??? не пробовали' },
+  'Соль': { salt: 2, keep: 1, ic: 'coin', k: 'соль · хранится' },
+  'Светящееся перо': { magic: 2, unk: 1, ic: 'feather', k: '??? светится в темноте', m: 1 }
+};
+const BREW_Q = { 'Вода': '∞', '{drinkN}': 3, 'Мёд': 4, 'Ячмень': 2, 'Сушёная рыба': 2, 'Полынь': 2, 'Тысячелистник': 6, 'Мак': 3, 'Соль': 1, 'Светящееся перо': 1 };
+const FORGE_Q = [['Медь', 'ingot', 9, 'мягкая, плавится при 1085°'], ['Олово', 'ingot', 2, 'с медью даёт бронзу'], ['Древесный уголь', 'sack', 12, 'топливо для мехов'], ['Сломанный нож', 'knife', 1, 'лом бронзы'], ['Чёрный камень с неба', 'idol', 1, '??? тяжёлый, звенит', 1]];
+const ALTAR_ITEMS = [['Копьё', 'spear'], ['Оберег', 'amulet'], ['Нож', 'knife'], ['Зелье бодрости', 'potion']];
+const ALTAR_OFFER = [['Коза', 'skin', 6, 'большая жертва'], ['Мёд', 'jar', 4, 'сладкий дар'], ['{drinkN}', 'skin', 3, 'возлияние'], ['Прядь волос', 'rope', '∞', 'клятва собой']];
+const FORMS = ['Наконечник', 'Нож', 'Топор', 'Кольцо', 'Слиток'];
+
+class Component extends DCLogic {
+  state = { st: this.props.station ?? 0, ready: !!window.AQ, ...this.fresh() };
+  fresh() { return { b: { base: null, add: {}, heat: 0, boil: 0, stirs: 0, ground: 0, strained: 0, tasted: 0, chant: 0 }, f: { cu: 0, sn: 0, scrap: 0, star: 0, temp: 20, phase: 'solid', shape: null, hard: 0, sharp: 0, polish: 0, cracks: 0, coal: 12 }, a: { item: 0, pure: 0, smoke: 0, offer: {}, blood: 0, vow: null, vigil: 0 }, log: [], used: 0, note: '' }; }
+  componentDidMount() { if (!window.AQ) this.poll = setInterval(() => { if (window.AQ) { clearInterval(this.poll); this.setState({ ready: true }); } }, 80); }
+  componentWillUnmount() { clearInterval(this.poll); }
+  act(name, cost, fn, note) { this.setState(s => { const n = fn ? fn(s) : {}; if (n === false) return { note }; return { ...n, log: s.log.concat([name]), used: s.used + (cost || 0), note: n.note || '' }; }); }
+  renderVals() {
+    if (!window.AQ) return { t: {}, st: {}, vis: {}, res: {} };
+    const cu = this.props.culture || AQ.getCulture() || 'hellenic', c = AQ.get(cu), t = c.t;
+    const drinkN = { hellenic: 'Вино', assyrian: 'Пиво', egyptian: 'Пиво', steppe: 'Кумыс', northern: 'Хмельной мёд' }[cu];
+    const S = x => AQ.sub(c, String(x).replace('{drinkN}', drinkN));
+    const I = (n, a, b) => AQ.icon(n, a || t.ink, b || t.fl);
+    const s = this.state, st = s.st;
+    const bar = (n, v, pct, col, mark, markCol) => ({ n, v, pct: Math.max(0, Math.min(100, pct)) + '%', col: col || t.acc, mark: (mark ?? -5) + '%', markCol: markCol || 'transparent' });
+    const act = (ic, n, c2, go, ok, why) => ({ ic: I(ic), n, c: c2 || '', go: ok === false ? () => this.setState({ note: why }) : go, op: ok === false ? '.45' : '1', bg: t.panel2, why: why || '' });
+    let mats = [], props = [], acts = [], res = { name: '', out: '', fx: [] }, vis = {}, forms = null, gods = null, title = '', addVerb = '';
+    if (st === 0) {
+      title = 'Котёл у очага'; addVerb = 'ДОБАВИТЬ';
+      const b = s.b;
+      const left = k => BREW_Q[k] === '∞' ? '∞' : BREW_Q[k] - (b.add[k] || 0) - (b.base === k ? 1 : 0);
+      mats = Object.keys(BREW).map(k => { const d = BREW[k], q = left(k); return { n: S(k), ic: I(d.ic, t.ink, d.m ? t.magic : t.fl), q, k: d.unk && !b.tasted ? d.k : d.k.replace('??? не пробовали', b.tasted ? 'сон, тяжесть' : d.k).replace('??? светится в темноте', b.tasted ? 'покалывает язык…' : d.k), kc: d.unk ? t.magic : t.dim, op: q === 0 ? '.35' : '1', bc: b.add[k] || b.base === k ? t.acc : 'transparent', go: () => q === 0 ? null : d.base ? this.act(`Налить: ${S(k).toLowerCase()}`, 1, x => x.b.base ? false : { b: { ...x.b, base: k } }, 'Основа уже налита') : this.act(`Добавить: ${S(k).toLowerCase()}`, 0, x => x.b.base ? { b: { ...x.b, add: { ...x.b.add, [k]: (x.b.add[k] || 0) + 1 } } } : false, 'Сначала налейте основу') }; });
+      const sum = {}; const addP = (d, n) => Object.keys(d).forEach(p => { if (typeof d[p] === 'number') sum[p] = (sum[p] || 0) + d[p] * n; });
+      if (b.base) addP(BREW[b.base], 1); Object.keys(b.add).forEach(k => addP(BREW[k], b.add[k]));
+      const ext = Math.min(1, b.boil / 30) * (b.ground ? 1.4 : 1);
+      const burnt = b.boil > 60;
+      const v = p => (sum[p] || 0) * (['bod', 'heal', 'sleep', 'bitter', 'magic'].includes(p) ? ext : ['sat', 'thick'].includes(p) ? (b.boil >= 20 ? 1 : .5) : 1);
+      const bitter = v('bitter') + (burnt ? 3 : 0) - (b.strained ? .5 : 0);
+      const q = Math.max(0, 1 + (b.stirs >= 3 ? 1 : 0) + (b.strained ? 1 : 0) - (burnt ? 2 : 0));
+      const qn = ['испорченный', 'простой', 'добрый', 'отменный'][Math.min(3, q)];
+      const kinds = [['sat', 'Похлёбка'], ['bod', 'Отвар бодрости'], ['heal', 'Целебный отвар'], ['sleep', 'Сонное питьё'], ['magic', 'Мерцающий настой']];
+      const dom = kinds.map(([p, n]) => [v(p), n]).sort((a2, b2) => b2[0] - a2[0])[0];
+      let nm = !b.base ? 'Пустой котёл' : dom[0] < 1 ? (b.boil ? 'Горячая ' + S(b.base).toLowerCase() : S(b.base) + ' в котле') : dom[1];
+      if (b.base && dom[0] >= 1 && v('thick') >= 4 && dom[1] === 'Похлёбка') nm = 'Каша';
+      const adj = [bitter >= 3 ? 'горький' : '', (sum.sweet || 0) >= 2 ? 'сладкий' : '', (sum.salt || 0) >= 2 ? 'солёный' : ''].filter(Boolean);
+      res.name = nm; res.out = b.base ? `${nm}${adj.length ? ' · ' + adj.join(', ') : ''} (${qn})` : '—';
+      const fx = [];
+      if (v('sat') >= 1) fx.push([`Сытость +${Math.round(v('sat') * 8)}`, 'g']);
+      if (v('bod') >= 1) fx.push([`Стамина +${Math.round(v('bod') * 12)}, после — предел −${Math.round(v('bod') * 3)}`, 'g']);
+      if (v('heal') >= 1) fx.push([`Кровотечение −${Math.round(v('heal'))} ст.`, 'g']);
+      if (v('sleep') >= 1) fx.push([b.tasted ? `Сонливость ${Math.round(v('sleep'))}` : '??? неизвестное свойство', b.tasted ? 'b' : 'm']);
+      if (v('magic') >= 1) fx.push([b.tasted ? 'Видения? Дух места?' : '??? неизвестное свойство', 'm']);
+      if (burnt) fx.push(['Пригорело', 'b']);
+      if (!fx.length && b.base) fx.push(['Пока ничего — варите дольше или добавьте что-то', 'n']);
+      const tone = { g: t.good, b: t.bad, m: t.magic, n: t.dim };
+      res.fx = fx.map(([n, k]) => ({ n, col: tone[k] }));
+      props = [bar('Огонь', ['нет', 'тлеет', 'ровный', 'сильный', 'ревёт'][b.heat], b.heat * 25, b.heat >= 4 ? t.bad : t.warn), bar('Варится', b.boil + ' мин', b.boil / 80 * 100, burnt ? t.bad : t.good, 37.5, t.dim), bar('Насыщенность', Math.round(ext * 100) + '%', ext * 71, t.acc), bar('Горечь', bitter.toFixed(1), bitter * 15, bitter >= 3 ? t.bad : t.dim), bar('Качество', qn, q * 33, t.acc2)];
+      const hasHerb = Object.keys(b.add).some(k => BREW[k].herb);
+      acts = [
+        act('flame', 'Раздуть огонь', 'стамина −2', () => this.act('Раздуть огонь', 2, x => x.b.heat >= 4 ? false : { b: { ...x.b, heat: x.b.heat + 1 } }, 'Огонь и так ревёт')),
+        act('drop', 'Убавить огонь', '', () => this.act('Убавить огонь', 0, x => ({ b: { ...x.b, heat: Math.max(0, x.b.heat - 1) } }))),
+        act('cauldron', 'Варить 10 мин', '10 мин', () => this.act('Варить 10 мин', 1, x => x.b.heat ? { b: { ...x.b, boil: x.b.boil + 5 * x.b.heat } } : false, 'Без огня не сварится'), !!b.base, 'Котёл пуст'),
+        act('knife', 'Толочь травы', 'стамина −3', () => this.act('Истолочь травы', 3, x => ({ b: { ...x.b, ground: 1 } })), hasHerb, 'Нет трав в котле'),
+        act('hand', 'Мешать посолонь', 'стамина −1', () => this.act('Помешать посолонь', 1, x => ({ b: { ...x.b, stirs: x.b.stirs + 1 } })), !!b.base, 'Котёл пуст'),
+        act('tunic', 'Процедить через лён', '', () => this.act('Процедить', 1, x => ({ b: { ...x.b, strained: 1 } })), b.boil > 0, 'Сначала сварите'),
+        act('eye', 'Попробовать', 'риск', () => this.act('Попробовать на вкус', 0, x => ({ b: { ...x.b, tasted: 1 }, note: (sum.sleep || 0) ? 'Голова тяжелеет… Это мак: навевает сон.' : 'Узнали вкус и действие' })), b.boil > 0, 'Сначала сварите'),
+        act('star', 'Заговорить', 'Зачарование 1', () => this.act('Прошептать заговор', 4, x => ({ b: { ...x.b, chant: 1 }, note: 'Слова легли. Сила их пока неясна.' })), !!b.base, 'Котёл пуст')
+      ];
+      const lc = ['#4f8fb0', '#c9a44a', '#8a6a3a', '#6f8f3e', '#9a3a2a'];
+      const liquid = !b.base ? t.panel2 : burnt ? '#3a2416' : v('magic') >= 1 ? '#9fe8f0' : v('bod') >= v('sat') && v('bod') >= 1 ? '#6f8f3e' : v('sat') >= 1 ? '#c9a44a' : v('heal') >= 1 ? '#8a6a3a' : '#4f8fb0';
+      vis = { ic: AQ.icon('cauldron', t.ink, liquid), glow: b.heat ? `0 0 ${20 + b.heat * 14}px rgba(255,140,50,.${b.heat + 2})` : 'none', cap: b.heat ? 'КИПИТ' : 'ХОЛОДНЫЙ', item: null };
+    } else if (st === 1) {
+      title = 'Горн'; addVerb = 'ПОЛОЖИТЬ В ТИГЕЛЬ';
+      const f = s.f, tot = f.cu + f.sn + f.scrap + f.star, tin = tot ? (f.sn + f.scrap * .1) / tot : 0;
+      const mp = Math.round(1085 - tin * 1300 + (f.star ? 300 : 0));
+      const keys = ['cu', 'sn', 'coal', 'scrap', 'star'];
+      mats = FORGE_Q.map(([n, ic, q0, k, unk], i) => { const key = keys[i]; const q = key === 'coal' ? f.coal : q0 - f[key]; return { n, ic: I(ic, t.ink, unk ? t.magic : i === 0 ? '#c9743a' : i === 1 ? '#bfc4c8' : i === 2 ? '#2a2420' : '#c08a48'), q, k, kc: unk ? t.magic : t.dim, op: q <= 0 ? '.35' : '1', bc: key !== 'coal' && f[key] ? t.acc : 'transparent', go: () => key === 'coal' || q <= 0 ? null : this.act(`В тигель: ${n.toLowerCase()}`, 1, x => x.f.phase === 'cast' ? false : { f: { ...x.f, [key]: x.f[key] + 1 } }, 'Отливка уже сделана') }; });
+      const liquid = f.phase === 'liquid';
+      const alloy = !tot ? 'Пустой тигель' : f.star ? 'Неведомый сплав' : tin < .03 ? 'Медь' : tin < .18 ? 'Бронза' : 'Хрупкая бронза';
+      const qv = Math.max(0, 1 + f.hard * .5 + f.sharp * .5 + f.polish * .5 - f.cracks * 1.5 + (tin > .06 && tin < .14 ? 1 : 0));
+      const qn = ['негодное', 'грубое', 'простое', 'доброе', 'отменное'][Math.min(4, Math.round(qv))];
+      res.name = f.shape ? `${alloy}: ${f.shape.toLowerCase()}` : liquid ? `Расплав · ${alloy.toLowerCase()}` : tot ? `${alloy} в тигле` : 'Пустой тигель';
+      res.out = f.shape ? `${f.shape} (${qn})` : liquid ? 'Выберите форму и залейте' : '—';
+      const fx = [];
+      if (tot) fx.push([`Состав: медь ${Math.round((1 - tin) * 100)}% · олово ${Math.round(tin * 100)}%`, 'n']);
+      if (tin > .06 && tin < .14) fx.push(['Хорошая пропорция: твёрдо и не хрупко', 'g']);
+      if (tin >= .18) fx.push(['Олова много — будет колоться', 'b']);
+      if (f.star) fx.push(['Небесный камень не плавится как медь… ???', 'm']);
+      if (f.cracks) fx.push([`Трещины: ${f.cracks}`, 'b']);
+      if (f.shape && f.sharp) fx.push([`Урон +${f.sharp}`, 'g']);
+      const tone = { g: t.good, b: t.bad, m: t.magic, n: t.dim };
+      res.fx = fx.map(([n, k]) => ({ n, col: tone[k] }));
+      props = [bar('Жар', f.temp + '°', f.temp / 13, f.temp > mp ? t.bad : t.warn, tot ? mp / 13 : -5, t.ink), bar('Состояние', f.phase === 'solid' ? 'твёрдое' : f.phase === 'liquid' ? 'жидкое' : 'отлито', f.phase === 'solid' ? 10 : f.phase === 'liquid' ? 60 : 100, t.acc), bar('Твёрдость', f.hard, f.hard * 25, t.acc2), bar('Острота', f.sharp, f.sharp * 25, t.good), bar('Изъяны', f.cracks, f.cracks * 33, t.bad)];
+      const pump = () => this.act('Качать мехи', 6, x => { if (!x.f.coal) return false; const tp = x.f.temp + 180; const melted = tp >= mp && (x.f.cu + x.f.sn + x.f.scrap) > 0 && x.f.phase === 'solid'; return { f: { ...x.f, temp: Math.min(1300, tp), coal: x.f.coal - 1, phase: melted ? 'liquid' : x.f.phase }, note: melted ? 'Металл потёк. Пора лить.' : '' }; }, 'Кончился уголь');
+      acts = [
+        act('flame', 'Качать мехи', 'стамина −6 · уголь', pump),
+        act('moon', 'Дать остыть', '10 мин', () => this.act('Ждать', 0, x => ({ f: { ...x.f, temp: Math.max(20, x.f.temp - 120), phase: x.f.phase === 'liquid' && x.f.temp - 120 < mp ? 'solid' : x.f.phase } }))),
+        act('drop', 'Закалить в воде', 'риск трещин', () => this.act('Закалить в воде', 1, x => x.f.phase !== 'cast' ? false : { f: { ...x.f, temp: 20, hard: x.f.hard + 1, cracks: x.f.cracks + (x.f.temp > 700 ? 1 : 0) }, note: x.f.temp > 700 ? 'Шипит… по краю пошла трещина.' : '' }, 'Сначала отлейте'), f.phase === 'cast', 'Сначала отлейте'),
+        act('anvil', 'Ковать', 'стамина −10', () => this.act('Ковать', 10, x => x.f.phase !== 'cast' ? false : x.f.temp < 300 ? { f: { ...x.f, cracks: x.f.cracks + 1 }, note: 'Холодный металл треснул под молотом!' } : { f: { ...x.f, hard: x.f.hard + 1, temp: x.f.temp - 100 } }, 'Нечего ковать'), f.phase === 'cast', 'Нечего ковать'),
+        act('knife', 'Точить', 'стамина −4', () => this.act('Точить', 4, x => ({ f: { ...x.f, sharp: Math.min(4, x.f.sharp + 1) } })), f.phase === 'cast' && f.temp < 100, 'Остудите отливку'),
+        act('hand', 'Полировать', 'стамина −2', () => this.act('Полировать', 2, x => ({ f: { ...x.f, polish: x.f.polish + 1 } })), f.phase === 'cast' && f.temp < 100, 'Остудите отливку')
+      ];
+      if (liquid) forms = FORMS.map(n => ({ n, bg: t.acc, fg: t.onAcc, go: () => this.act(`Залить в форму: ${n.toLowerCase()}`, 2, x => ({ f: { ...x.f, phase: 'cast', shape: n, temp: 650 } })) }));
+      const glowC = f.temp > 900 ? '255,200,90' : f.temp > 500 ? '255,110,40' : '160,60,30';
+      vis = { ic: AQ.icon('anvil', t.ink, liquid ? '#ffb040' : f.phase === 'cast' ? '#c08a48' : t.panel2), glow: f.temp > 200 ? `0 0 ${f.temp / 18}px rgba(${glowC},.7)` : 'none', cap: f.temp + '°', item: f.shape ? AQ.icon({ 'Наконечник': 'spear', 'Нож': 'knife', 'Топор': 'hammer', 'Кольцо': 'coin', 'Слиток': 'ingot' }[f.shape], t.ink, f.temp > 500 ? '#ff8a3a' : '#c08a48') : null };
+    } else {
+      title = 'Алтарь'; addVerb = 'ПОЛОЖИТЬ НА АЛТАРЬ';
+      const a = s.a, item = ALTAR_ITEMS[a.item];
+      mats = ALTAR_ITEMS.map(([n, ic], i) => ({ n: S(n), ic: I(ic, t.ink, i === a.item ? t.acc : t.fl), q: '', k: i === a.item ? 'на алтаре' : 'посвятить', kc: i === a.item ? t.acc : t.dim, op: '1', bc: i === a.item ? t.acc : 'transparent', go: () => this.setState({ a: { ...a, item: i } }) })).concat(ALTAR_OFFER.map(([n, ic, q0, k]) => { const q = q0 === '∞' ? '∞' : q0 - (a.offer[n] || 0); return { n: S(n), ic: I(ic, t.ink, t.good), q, k, kc: t.dim, op: q === 0 ? '.35' : '1', bc: a.offer[n] ? t.good : 'transparent', go: () => q === 0 ? null : this.act(`Дар: ${S(n).toLowerCase()}`, 1, x => ({ a: { ...x.a, offer: { ...x.a.offer, [n]: (x.a.offer[n] || 0) + 1 } } })) }; }));
+      const vg = a.vow != null ? c.gods[a.vow] : null;
+      const offerW = (a.offer['Коза'] || 0) * 20 + (a.offer['Мёд'] || 0) * 5 + (a.offer['{drinkN}'] || 0) * 6 + (a.offer['Прядь волос'] ? 8 : 0);
+      const chance = Math.max(0, Math.min(95, 8 + a.pure * 10 + a.smoke * 6 + offerW + a.blood * 10 + (vg ? 10 + vg[1] : 0) + a.vigil * 18));
+      res.name = `${S(item[0])} на алтаре`;
+      res.out = vg ? `Обет ${vg[0]}: ${S(item[0]).toLowerCase()} под рукой бога` : 'Обет ещё не дан';
+      const fxMap = { 'Копьё': '+2 против чудовищ и духов', 'Оберег': 'Сглаз и порча: −50%', 'Нож': 'Режет то, что не режется', 'Зелье бодрости': 'Без расплаты пределом' };
+      const tone = { g: t.good, b: t.bad, m: t.magic, n: t.dim };
+      res.fx = [[`Если принято: ${fxMap[item[0]]}`, 'm'], [`Шанс, что бог ответит: ${chance}%`, chance > 50 ? 'g' : 'n'], vg && vg[1] < 0 ? [`${vg[0]} гневается: отказ ударит по роду`, 'b'] : ['Знамение — на рассвете', 'n']].map(([n, k]) => ({ n, col: tone[k] }));
+      props = [bar('Чистота', a.pure ? 'омыт' : 'нечист', a.pure * 100, t.acc2), bar('Дары', offerW ? '+' + offerW : 'нет', offerW * 1.5, t.good), bar('Бдение', a.vigil ? 'до рассвета' : '—', a.vigil * 100, t.magic), bar('Шанс ответа', chance + '%', chance, chance > 50 ? t.good : t.warn, 50, t.dim)];
+      acts = [
+        act('drop', 'Омыться', '', () => this.act('Омыться у источника', 1, x => ({ a: { ...x.a, pure: 1 } }))),
+        act('flame', 'Окурить', 'смола', () => this.act('Окурить алтарь', 1, x => ({ a: { ...x.a, smoke: 1 } }))),
+        act('knife', 'Окропить кровью', 'нужна жертва', () => this.act('Окропить кровью', 2, x => x.a.offer['Коза'] ? { a: { ...x.a, blood: 1 } } : false, 'Нужна жертвенная коза'), !!a.offer['Коза'], 'Нужна жертвенная коза'),
+        act('talk', 'Произнести обет', 'Красноречие', () => this.act('Обет', 1, x => x.a.vow == null ? false : {}, 'Выберите бога ниже')),
+        act('moon', 'Бдение до рассвета', 'стамина −30', () => this.act('Бдение до рассвета', 30, x => ({ a: { ...x.a, vigil: 1 }, note: 'Ночь прошла. На рассвете будет знамение.' })), a.vow != null, 'Сначала дайте обет')
+      ];
+      gods = c.gods.map(([n, v], i) => ({ n: `${n} (${v > 0 ? '+' : '−'}${Math.abs(v)})`, bg: a.vow === i ? t.acc : t.panel2, fg: a.vow === i ? t.onAcc : (v < 0 ? t.bad : t.ink), go: () => this.setState({ a: { ...a, vow: i } }) }));
+      vis = { ic: AQ.icon('altar', t.ink, a.smoke || a.vigil ? '#e0702a' : t.fl), glow: a.vigil ? `0 0 60px ${t.magic}` : a.smoke ? '0 0 30px rgba(255,140,50,.5)' : 'none', cap: vg ? 'ОБЕТ: ' + vg[0].toUpperCase() : '', item: AQ.icon(item[1], t.ink, t.acc) };
+    }
+    const stam = Math.max(0, 64 - s.used);
+    const ready = st === 0 ? s.b.base && s.b.boil > 0 : st === 1 ? !!s.f.shape && s.f.temp < 100 : s.a.vigil;
+    return {
+      t, st: { title, addVerb }, mats, props, acts, res, vis, forms, gods, note: s.note,
+      log: s.log.length ? s.log.slice(-9).map((n, i, arr) => ({ i: s.log.length - arr.length + i + 1, n, col: i === arr.length - 1 ? t.ink : t.dim })) : [{ i: 0, n: 'Пока ничего', col: t.dim }],
+      stations: [['cauldron', 'Котёл'], ['anvil', 'Горн'], ['altar', 'Алтарь']].map(([ic, n], i) => ({ n, ic: I(ic, i === st ? t.acc : t.dim, t.fl), bg: i === st ? t.panel2 : 'rgba(0,0,0,.2)', fg: i === st ? t.acc : t.dim, pick: () => this.setState({ st: i, ...this.fresh() }) })),
+      stam: stam + '%', stamV: stam + '/82', boltIc: I('bolt', t.good, t.good),
+      takeLabel: ready ? (st === 2 ? 'Ждать знамения' : 'Забрать') : 'Ещё не готово',
+      take: () => ready && this.setState({ note: st === 2 ? 'Знамение придёт на рассвете — смотрите в Дневник.' : `В суме: ${res.out}` }),
+      reset: () => this.setState(this.fresh()), close: () => this.props.onClose && this.props.onClose()
+    };
+  }
+}
+</script>
+</body>
+</html>

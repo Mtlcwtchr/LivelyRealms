@@ -54,62 +54,371 @@ bool big(Ctx& c, const char* id, int i, const ui::Rect& r, const std::string& la
 
 void openMain(Ctx& c, Screens& s);
 void openNew(Ctx& c, Screens& s);
+void openLineage(Ctx& c, Screens& s, const std::string& belt = "");
 void openPick(Ctx& c, Screens& s);
 void openSaves(Ctx& c, Screens& s, const std::string& mode);
 void openNet(Ctx& c, Screens& s);
 
 // --- the main menu -------------------------------------------------------------
+// LR-189 (LR-177): the main menu and the new lineage screen of the design Menu.dc.html: whole
+// screens over the world, laid out on 1920x1080 and scaled to the screen (K).
+float Kof(Ctx& c) { return std::min(c.screenW() / 1920.0f, c.screenH() / 1080.0f); }
+bool overR(Ctx& c, const ui::Rect& r) { return r.contains(c.input().mouseX, c.input().mouseY); }
+bool clickR(Ctx& c, const ui::Rect& r) { return c.input().pressed && overR(c, r); }
+ui::Colour tcol(const lr::client2d::Theme2d* t, const char* k, const ui::Colour& d) {
+    if (!t) return d;
+    const lr::client2d::Rgba32 v = t->colour(k, 0);
+    if (v == 0) return d;
+    return ui::Colour::rgb(int(v >> 24 & 0xff), int(v >> 16 & 0xff), int(v >> 8 & 0xff), float(v & 0xff) / 255.0f);
+}
+// the dark from the left the menu stands on: .94 to .86 over a third, to nothing at 62%
+void leftDark(Ctx& c, float W, float H, float a0) {
+    const int n = 48;
+    for (int i = 0; i < n; ++i) {
+        const float f = (float(i) + 0.5f) / n;
+        const float a = f < 0.34f ? a0 - (a0 - 0.86f) * f / 0.34f : f < 0.62f ? 0.86f - 0.66f * (f - 0.34f) / 0.28f : 0.2f * (1 - (f - 0.62f) / 0.38f);
+        c.fill(W * float(i) / n, 0, W / n + 1, H, ui::Colour(6 / 255.0f, 5 / 255.0f, 4 / 255.0f, std::clamp(a, 0.0f, 1.0f)));
+    }
+}
+
 void openMain(Ctx& c, Screens& s) {
     auto w = std::make_unique<Win>();
     w->id = "menu";
     w->title = c.L("ui2d.menu.title");
-    w->width = 0.30f;
-    w->height = 0.62f;
-    w->autoFit = true;   // LR-143
+    w->bare = true;
     w->data = c.get("/api/menu");
-    w->render = [&s](Ctx& c, Win& w, const ui::Rect& body) {
-        const float U = c.u();
+    if (jid(w->data, "me") > 0) w->data["dyn"] = c.get("/api/dynasty");
+    w->render = [&s](Ctx& c, Win& w, const ui::Rect& S) {
+        const float K = Kof(c);
         const Json& M = w.data;
         const bool inGame = jid(M, "me") > 0;
-        float y = body.y + 10 * U;
-        c.textC(body.x + body.w / 2, y, c.L("ui2d.menu.crest"), pal::gold, 34 * U, true);
-        y += 46 * U;
-        const Json g = M.value("game", Json::object());
-        c.textC(body.x + body.w / 2, y, c.L("ui2d.menu.world", {{"seed", jstr(g, "seed")}, {"size", sizeName(M, jstr(g, "size"))}}), pal::dim, 14 * U);
-        y += 34 * U;
+        leftDark(c, S.w, S.h, 0.94f);
+        const ui::Colour light = pal::hex("#f2e8d6"), soft = pal::hex("#cbbba0"), grey = pal::hex("#a89a86");
+        // the crest: ornament, the title, the line under it, ornament
+        const float x0 = 120 * K;
+        float y = 150 * K;
+        const lr::client2d::Theme2d& th = c.theme();
+        const float oh = th.ornamentH() > 0 ? float(th.ornamentH()) * std::max(1.0f, std::round(float(th.ornamentScale) * c.u())) : 0;
+        if (oh > 0) c.ornament(x0, y, 520 * K);
+        y += oh + 18 * K;
+        const std::string crest = c.L("ui2d.menu.crest");
+        float csz = 168 * K;
+        if (const float cw = c.headW(crest, csz); cw > 900 * K) csz *= 900 * K / cw;
+        c.head(x0, y, crest, light, csz);
+        y += csz + 6 * K;
+        c.text(x0, y, c.L("ui2d.menu.tagline"), soft, 30 * K);
+        y += 46 * K;
+        if (oh > 0) c.ornament(x0, y, 520 * K);
+        // the items, each with a line under its name
+        y = std::max(y + oh + 40 * K, 520 * K);
         bool anySave = false;
         for (const auto& sv : jarr(M, "saves")) anySave = anySave || jflag(sv, "used");
-        const float bw = std::min(body.w, 320 * U), bx = body.x + (body.w - bw) / 2, bh = 42 * U;
-        int i = 0;
-        auto item = [&](const char* key, bool on) {
-            const bool hit = big(c, "menu.item", i++, {bx, y, bw, bh}, c.L(std::string("ui2d.menu.") + key), on);
-            y += bh + 8 * U;
-            return hit;
+        int idx = 0;
+        auto item = [&](const char* key, const std::string& sub, bool on) {
+            const ui::Rect r{x0, y, 560 * K, (sub.empty() ? 52 : 70) * K};
+            const bool first = idx++ == 0;
+            if (first) c.fill(r.x, r.y, r.w, r.h, ui::Colour(1, 1, 1, 0.04f));
+            if (on && overR(c, r)) c.fill(r.x, r.y, r.w, r.h, ui::Colour(1, 1, 1, 0.07f));
+            c.fill(r.x, r.y, 6 * K, r.h, on && overR(c, r) ? light : first ? pal::acc : ui::Colour(0, 0, 0, 0));
+            c.head(r.x + 26 * K, r.y + 8 * K, c.L(std::string("ui2d.menu.") + key), on ? light : grey.withAlpha(0.5f), 36 * K);
+            if (!sub.empty()) c.text(r.x + 26 * K, r.y + 48 * K, c.fit(sub, r.w - 40 * K, 17 * K), grey, 17 * K);
+            y += r.h + 4 * K;
+            return on && clickR(c, r);
         };
-        if (item("continue", inGame)) w.closing = true;
-        // LR-160: a game others already play in: one comes in as a person of a dynasty nobody leads
-        if (!inGame && jnum(M, "players_online", 0) > 1 && item("join", true)) {
+        std::string cont;
+        if (inGame) {
+            const Json& d = M.contains("dyn") ? M["dyn"] : Json();
+            cont = jstr(d, "name");
+            if (!jstr(d, "meName").empty()) cont += (cont.empty() ? "" : " · ") + jstr(d, "meName");
+        }
+        if (inGame && item("continue", cont, true)) w.closing = true;
+        if (!inGame && jnum(M, "players_online", 0) > 1 && item("join", "", true)) {
             w.closing = true;
             openPick(c, s);
         }
-        if (item("new", true)) {
+        if (item("new_lineage", c.L("ui2d.menu.new_lineage.sub"), true)) {
             w.closing = true;
-            openNew(c, s);
+            s.open("lineage");
         }
-        if (item("save", inGame)) {
+        if (inGame && item("save", "", true)) {
             w.closing = true;
             openSaves(c, s, "save");
         }
-        if (item("load", anySave)) {
+        if (item("load", "", anySave)) {
             w.closing = true;
             openSaves(c, s, "load");
         }
-        if (item("net", true)) {   // LR-160
+        if (item("net", "", true)) {
             w.closing = true;
             openNet(c, s);
         }
-        if (item("quit", true)) c.quitGame();
-        c.textC(body.x + body.w / 2, y + 10 * U, c.L("ui2d.menu.keys"), pal::dim, 12 * U);   // LR-143: under the buttons, the window hugs them
+        if (item("quit", "", true)) c.quitGame();
+        const Json g = M.value("game", Json::object());
+        c.text(x0, S.h - 44 * K, c.L("ui2d.menu.footer", {{"seed", jstr(g, "seed")}, {"size", sizeName(M, jstr(g, "size"))}}), pal::hex("#7a6e60"), 14 * K);
+    };
+    s.push(std::move(w));
+}
+
+// --- the new lineage ---------------------------------------------------------------
+void openLineage(Ctx& c, Screens& s, const std::string& beltArg) {
+    auto w = std::make_unique<Win>();
+    w->id = "lineage";
+    w->title = c.L("ui2d.nl.title");
+    w->bare = true;
+    w->data = {{"M", c.get("/api/menu")}, {"belt", ""}, {"name", ""}, {"founder", 0}, {"region", 0}, {"harsh", ""}, {"size", ""}};
+    {
+        const Json o = w->data["M"].value("options", Json::object());
+        for (const auto& b : jarr(o, "belts"))
+            if (jflag(b, "home") || jstr(w->data, "belt").empty()) w->data["belt"] = jstr(b, "id");
+        for (const auto& b : jarr(o, "belts"))
+            if (beltArg.empty() ? jflag(b, "home") : jstr(b, "id") == beltArg) w->data["belt"] = jstr(b, "id");   // shots: LR_2D_OPEN_ARG
+        w->data["harsh"] = jstr(o.value("lineage", Json::object()), "default_harshness");
+        w->data["size"] = jstr(o.value("defaults", Json::object()), "size");
+    }
+    w->onClose = [](Ctx& c, Win&) { c.previewTheme(""); };
+    w->render = [&s](Ctx& c, Win& w, const ui::Rect& S) {
+        const float K = Kof(c);
+        ui::Ui& g = c.gui();
+        const Json o = w.data["M"].value("options", Json::object());
+        const Json lin = o.value("lineage", Json::object());
+        const std::string belt = jstr(w.data, "belt");
+        std::string culture;
+        for (const auto& b : jarr(o, "belts"))
+            if (jstr(b, "id") == belt) culture = jstr(b, "culture");
+        c.previewTheme(culture);
+        c.fill(S.x, S.y, S.w, S.h, ui::Colour(6 / 255.0f, 5 / 255.0f, 4 / 255.0f, 0.78f));
+        const ui::Colour light = pal::hex("#f2e8d6"), grey = pal::hex("#a89a86");
+        if (!jstr(w.data, "busy").empty()) {
+            c.textC(S.w / 2, S.h / 2 - 20 * K, jstr(w.data, "busy"), light, 30 * K);
+            return;
+        }
+        // the head
+        {
+            const std::string back = c.L("ui2d.nl.back");
+            const ui::Rect br{40 * K, 44 * K, c.textW(back, 16 * K) + 10 * K, 30 * K};
+            c.text(br.x, br.y + 4 * K, back, overR(c, br) ? light : grey, 16 * K);
+            if (clickR(c, br)) {
+                w.closing = true;
+                openMain(c, s);
+                return;
+            }
+            const float tx = br.right() + 22 * K;
+            c.head(tx, 30 * K, c.L("ui2d.nl.title"), light, 52 * K);
+            c.text(tx + c.headW(c.L("ui2d.nl.title"), 52 * K) + 22 * K, 50 * K, c.L("ui2d.nl.tagline"), grey, 20 * K);
+        }
+        const Json B = lin.value("belts", Json::object()).value(belt, Json::object());
+        // --- the cultures, each in its own colours ---
+        {
+            const Json& belts = jarr(o, "belts");
+            const float cx = 40 * K, cw = 430 * K, gap = 10 * K;
+            const float ch = std::min(166 * K, (900 * K - gap * float(std::max<std::size_t>(1, belts.size()) - 1)) / float(std::max<std::size_t>(1, belts.size())));
+            float y = 124 * K;
+            for (const auto& b : belts) {
+                const std::string bid = jstr(b, "id");
+                const lr::client2d::Theme2d* t = c.themeOf(jstr(b, "culture"));
+                const ui::Colour panel = tcol(t, "panel", pal::panel), fd = tcol(t, "fd", pal::fd), fl = tcol(t, "fl", pal::fl), ink = tcol(t, "ink", pal::text),
+                                 dim = tcol(t, "dim", pal::dim), acc = tcol(t, "acc", pal::acc);
+                const bool on = bid == belt;
+                const ui::Rect r{cx, y, cw, ch};
+                if (on) c.fill(r.x - 4 * K, r.y - 4 * K, r.w + 8 * K, r.h + 8 * K, acc);
+                c.fill(r.x, r.y, r.w, r.h, fd);
+                c.fill(r.x + 4 * K, r.y + 4 * K, r.w - 8 * K, r.h - 8 * K, panel);
+                if (!on) c.frame(r.x + 7 * K, r.y + 7 * K, r.w - 14 * K, r.h - 14 * K, fl, std::max(1.0f, 3 * K));
+                c.fill(r.x + 10 * K, r.y + 12 * K, r.w - 20 * K, std::max(2.0f, 6 * K), acc.withAlpha(0.8f));
+                const Json Bb = lin.value("belts", Json::object()).value(bid, Json::object());
+                c.head(r.x + 16 * K, r.y + 26 * K, c.fit(jstr(b, "culture_name"), r.w * 0.6f, 28 * K), ink, 28 * K);
+                const std::string faith = jstr(Bb, "faith");
+                c.text(r.right() - 16 * K - c.textW(faith, 14 * K), r.y + 34 * K, c.fit(faith, r.w * 0.35f, 14 * K), dim, 14 * K);
+                c.text(r.x + 16 * K, r.y + 60 * K, c.fit(jstr(b, "name"), r.w - 32 * K, 14 * K), acc, 14 * K);
+                const auto rows = c.wrap(jstr(Bb, "blurb"), r.w - 32 * K, 15 * K);
+                for (std::size_t k = 0; k < rows.size() && float(k) * 20 * K + 84 * K < ch - 14 * K; ++k)
+                    c.text(r.x + 16 * K, r.y + 82 * K + float(k) * 20 * K, rows[k], dim, 15 * K);
+                if (clickR(c, r) && !on) {
+                    w.data["belt"] = bid;
+                    w.data["founder"] = 0;
+                }
+                y += ch + gap;
+            }
+        }
+        // --- the middle: the name, the founder, the place, the size, the harshness ---
+        const ui::Rect P{500 * K, 124 * K, 880 * K, 900 * K};
+        c.panel(P);
+        const lr::client2d::Theme2d& th = c.theme();
+        const float oh = th.ornamentH() > 0 ? float(th.ornamentH()) * std::max(1.0f, std::round(float(th.ornamentScale) * c.u())) : 0;
+        if (oh > 0) c.ornament(P.x + 10 * K, P.y + 10 * K, P.w - 20 * K);
+        float x = P.x + 28 * K, y = P.y + 20 * K + oh + 10 * K;
+        const float iw = P.w - 56 * K;
+        auto lab = [&](const std::string& k) {
+            c.text(x, y, c.L("ui2d.nl." + k), pal::acc, 13 * K);
+            y += 24 * K;
+        };
+        lab("house_name");
+        {
+            std::string name = jstr(w.data, "name");
+            if (g.textField(ui::widgetId("nl.name"), {x, y, iw, 52 * K}, name, c.L("ui2d.nl.house_hint"), 40)) w.data["name"] = name;
+            y += 70 * K;
+        }
+        lab("founder");
+        {
+            const Json& fs = jarr(B, "founders");
+            const int n = std::max(1, int(fs.size()));
+            const float fw = (iw - 8 * K * float(n - 1)) / float(n), fh = 150 * K;
+            int i = 0;
+            for (const auto& f : fs) {
+                const bool on = i == w.data.value("founder", 0);
+                const ui::Rect r{x + float(i) * (fw + 8 * K), y, fw, fh};
+                c.fill(r.x, r.y, r.w, r.h, on ? pal::acc : pal::fd);
+                c.fill(r.x + 3 * K, r.y + 3 * K, r.w - 6 * K, r.h - 6 * K, on ? pal::panel2 : pal::panel);
+                c.head(r.x + 12 * K, r.y + 10 * K, c.fit(jstr(f, "name"), r.w - 24 * K, 17 * K), pal::text, 17 * K);
+                float ty = r.y + 36 * K;
+                const auto rows = c.wrap(jstr(f, "desc"), r.w - 24 * K, 14 * K);
+                for (std::size_t k = 0; k < rows.size() && k < 3; ++k) c.text(r.x + 12 * K, ty, rows[k], on ? pal::text : pal::dim, 14 * K), ty += 18 * K;
+                c.text(r.x + 12 * K, r.bottom() - 44 * K, c.fit("+ " + jstr(f, "gift"), r.w - 24 * K, 14 * K), pal::good, 14 * K);
+                c.text(r.x + 12 * K, r.bottom() - 24 * K, c.fit("- " + jstr(f, "curse"), r.w - 24 * K, 14 * K), pal::bad, 14 * K);
+                if (clickR(c, r)) w.data["founder"] = i;
+                ++i;
+            }
+            y += fh + 22 * K;
+        }
+        // two columns: the place of the hearth, the size of the world
+        {
+            const float hw = (iw - 18 * K) / 2;
+            float y2 = y;
+            auto list = [&](float lx, float& ly, const std::string& title, const Json& items, const std::string& cur, const char* key, bool byIndex) {
+                c.text(lx, ly, title, pal::acc, 13 * K);
+                ly += 24 * K;
+                int i = 0;
+                for (const auto& it : items) {
+                    const bool on = byIndex ? i == w.data.value(key, 0) : jstr(it, "id") == cur;
+                    const ui::Rect r{lx, ly, hw, 52 * K};
+                    c.fill(r.x, r.y, r.w, r.h, on ? pal::panel2 : ui::Colour(0, 0, 0, 0));
+                    c.fill(r.x, r.y, 5 * K, r.h, on ? pal::acc : pal::fd);
+                    c.text(r.x + 14 * K, r.y + 6 * K, c.fit(jstr(it, "name"), r.w - 20 * K, 17 * K), pal::text, 17 * K);
+                    c.text(r.x + 14 * K, r.y + 29 * K, c.fit(jstr(it, "desc"), r.w - 20 * K, 14 * K), pal::dim, 14 * K);
+                    if (clickR(c, r)) {
+                        if (byIndex) w.data[key] = i;
+                        else w.data[key] = jstr(it, "id");
+                    }
+                    ly += 56 * K;
+                    ++i;
+                }
+            };
+            list(x, y, c.L("ui2d.nl.region"), jarr(lin, "regions"), "", "region", true);
+            Json sizes = Json::array();
+            for (const auto& sz : jarr(o, "sizes")) sizes.push_back({{"id", jstr(sz, "id")}, {"name", jstr(sz, "name")}, {"desc", jstr(sz, "desc")}});
+            list(x + hw + 18 * K, y2, c.L("ui2d.nl.size"), sizes, jstr(w.data, "size"), "size", false);
+            y = std::max(y, y2) + 16 * K;
+        }
+        lab("harsh");
+        {
+            const Json& hs = jarr(lin, "harshness");
+            const int n = std::max(1, int(hs.size()));
+            const float bw = (iw - 6 * K * float(n - 1)) / float(n);
+            int i = 0;
+            for (const auto& h : hs) {
+                const bool on = jstr(h, "id") == jstr(w.data, "harsh");
+                const ui::Rect r{x + float(i) * (bw + 6 * K), y, bw, 58 * K};
+                c.fill(r.x, r.y, r.w, r.h, pal::fd);
+                c.fill(r.x + 3 * K, r.y + 3 * K, r.w - 6 * K, r.h - 6 * K, on ? pal::acc : pal::panel);
+                c.text(r.x + 12 * K, r.y + 8 * K, jstr(h, "name"), on ? pal::onAcc : pal::text, 17 * K);
+                c.text(r.x + 12 * K, r.y + 32 * K, c.fit(jstr(h, "desc"), r.w - 24 * K, 13 * K), on ? pal::onAcc : pal::dim, 13 * K);
+                if (clickR(c, r)) w.data["harsh"] = jstr(h, "id");
+                ++i;
+            }
+        }
+        // --- the right: the culture's card, the note, the fine settings, the start ---
+        const float rx = 1410 * K, rw = 470 * K;
+        float ry = 124 * K;
+        {
+            std::string cname;
+            for (const auto& b : jarr(o, "belts"))
+                if (jstr(b, "id") == belt) cname = jstr(b, "culture_name");
+            std::vector<std::pair<std::string, std::string>> rows = {{c.L("ui2d.nl.i.gods"), ""}, {c.L("ui2d.nl.i.law"), jstr(B, "law")},
+                                                                     {c.L("ui2d.nl.i.mat"), jstr(B, "mat")}, {c.L("ui2d.nl.i.funeral"), jstr(B, "funeral")}};
+            for (const auto& gname : jarr(B, "gods")) rows[0].second += (rows[0].second.empty() ? "" : ", ") + gname.get<std::string>();
+            float h = 70 * K;
+            for (const auto& [k, v] : rows) h += float(std::max<std::size_t>(1, c.wrap(v, rw - 170 * K, 15 * K).size())) * 20 * K + 6 * K;
+            const ui::Rect r{rx, ry, rw, h};
+            c.panel(r);
+            c.head(r.x + 20 * K, r.y + 16 * K, cname, pal::text, 28 * K);
+            float yy = r.y + 60 * K;
+            for (const auto& [k, v] : rows) {
+                c.text(r.x + 20 * K, yy, k, pal::dim, 15 * K);
+                for (const auto& row : c.wrap(v, rw - 170 * K, 15 * K)) c.text(r.x + 140 * K, yy, row, pal::text, 15 * K), yy += 20 * K;
+                yy += 6 * K;
+            }
+            ry = r.bottom() + 14 * K;
+        }
+        {
+            const auto rows = c.wrap(c.L("ui2d.nl.note"), rw - 40 * K, 15 * K);
+            const ui::Rect r{rx, ry, rw, 30 * K + float(rows.size()) * 20 * K + 50 * K};
+            c.panel(r);
+            float yy = r.y + 16 * K;
+            for (const auto& row : rows) c.text(r.x + 20 * K, yy, row, pal::text, 15 * K), yy += 20 * K;
+            const std::string fine = c.L("ui2d.nl.fine");
+            const ui::Rect fr{r.x + 20 * K, r.bottom() - 44 * K, c.textW(fine, 15 * K) + 24 * K, 30 * K};
+            c.frame(fr.x, fr.y, fr.w, fr.h, pal::fd, std::max(1.0f, 2 * K));
+            c.text(fr.x + 12 * K, fr.y + 6 * K, fine, overR(c, fr) ? pal::acc : pal::text, 15 * K);
+            if (clickR(c, fr)) {
+                w.closing = true;
+                openNew(c, s);
+                return;
+            }
+        }
+        // the start
+        const ui::Rect sb{rx, 124 * K + 900 * K - 84 * K, rw, 80 * K};
+        c.fill(sb.x, sb.y + 8 * K, sb.w, sb.h, ui::Colour(0, 0, 0, 0.45f));
+        c.fill(sb.x, sb.y, sb.w, sb.h, pal::fd);
+        c.fill(sb.x + 4 * K, sb.y + 4 * K, sb.w - 8 * K, sb.h - 8 * K, overR(c, sb) ? pal::acc2 : pal::acc);
+        const std::string go = c.L("ui2d.nl.start");
+        c.head(sb.x + (sb.w - c.headW(go, 36 * K)) / 2, sb.y + 18 * K, go, pal::onAcc, 36 * K);
+        if (clickR(c, sb)) {
+            w.data["busy"] = c.L("ui2d.ng.making");
+            Win* wp = &w;
+            s.later([&c, &s, wp] {
+                const Json o2 = wp->data["M"].value("options", Json::object());
+                const Json lin2 = o2.value("lineage", Json::object());
+                const std::string bl = jstr(wp->data, "belt");
+                const Json& regs = jarr(lin2, "regions");
+                const int ri = wp->data.value("region", 0);
+                const std::string region = ri < int(regs.size()) ? jstr(regs[std::size_t(ri)], "id") : "";
+                const Json r = c.post("/api/newgame", {{"seed", randomSeed()}, {"size", jstr(wp->data, "size")}, {"season", ""}, {"belt", bl},
+                                                       {"region", region}, {"harsh", jstr(wp->data, "harsh")}});
+                if (jstr(r, "result") != "ok") {
+                    c.toast(jstr(r, "text").empty() ? jstr(r, "result") : jstr(r, "text"));
+                    if (s.isOpen("lineage")) wp->data.erase("busy");
+                    return;
+                }
+                c.worldChanged(Json::object());
+                // the head of the full village's chief house, as the pick screen offers first
+                long long id = -1;
+                const Json fams = c.get("/api/dynasties").value("families", Json::array());
+                for (const auto& f : fams)
+                    for (const auto& p : jarr(f, "people"))
+                        if (id < 0 && jflag(f, "full") && jflag(p, "chief")) id = jid(p, "id");
+                if (id < 0)
+                    for (const auto& f : fams)
+                        for (const auto& p : jarr(f, "people"))
+                            if (id < 0 && jflag(p, "head")) id = jid(p, "id");
+                const Json bj = lin2.value("belts", Json::object()).value(bl, Json::object());   // kept: jarr of a temporary dangles
+                const Json& fs = jarr(bj, "founders");
+                const int fi = wp->data.value("founder", 0);
+                Json lineage = {{"name", jstr(wp->data, "name")}};
+                if (fi < int(fs.size())) lineage["founder"] = jstr(fs[std::size_t(fi)], "id");
+                const Json b = c.post("/api/begin", {{"id", id}, {"lineage", lineage}});
+                if (jstr(b, "result") != "ok") {
+                    c.toast(jstr(b, "text").empty() ? jstr(b, "result") : jstr(b, "text"));
+                    wp->closing = true;
+                    openPick(c, s);
+                    return;
+                }
+                wp->closing = true;
+                c.previewTheme("");
+                c.select(id);
+                c.setFollow(true);
+                c.refresh();
+            });
+        }
     };
     s.push(std::move(w));
 }
@@ -531,6 +840,7 @@ void openNet(Ctx& c, Screens& s) {
 
 void openMenu(Ctx& c, Screens& s, const std::string& which, const Json& args) {
     if (which == "new") openNew(c, s);
+    else if (which == "lineage") openLineage(c, s, args.is_string() ? args.get<std::string>() : std::string());   // LR-189
     else if (which == "pick") openPick(c, s);
     else if (which == "net") openNet(c, s);
     else if (which == "saves") openSaves(c, s, args.is_string() ? args.get<std::string>() : "load");

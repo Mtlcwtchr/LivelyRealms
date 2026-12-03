@@ -29,8 +29,9 @@ struct NewGame {
     std::string size = "medium";   // small | medium | large (worldSizes())
     std::string season;            // spring | summer | autumn | winter; empty: the world file's
     std::string belt;              // LR-166: the belt the village starts in (content/world/belts.json); empty: home
+    std::string region, harsh;     // LR-189: content/ui/new_lineage.json regions / harshness ids ("": none)
     static NewGame fromJson(const sim::Json& j, std::uint64_t fallbackSeed);
-    sim::Json toJson() const { return {{"seed", seed}, {"size", size}, {"season", season}, {"belt", belt}}; }
+    sim::Json toJson() const { return {{"seed", seed}, {"size", size}, {"season", season}, {"belt", belt}, {"region", region}, {"harsh", harsh}}; }
 };
 
 // The sizes the new-game screen offers: [{id, size_m, families, people: [lo, hi]}].
