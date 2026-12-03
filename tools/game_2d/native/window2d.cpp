@@ -326,8 +326,8 @@ struct Window::Impl : Ctx {
     SDL_Texture* buildTex = nullptr;
     // LR-185: the atlas lit by its normal map (build_mats_n.png), a copy for each side a face may turn to:
     // south, east, north, west. The relief of a wall or of a covering catches the sun by its own side.
-    SDL_Texture* buildLit[4] = {nullptr, nullptr, nullptr, nullptr};
-    SDL_Texture* litTex(int side) const { return side >= 0 && side < 4 && buildLit[side] ? buildLit[side] : buildTex; }
+    SDL_Texture* buildLit[8] = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};   // 0..3 walls, 4..7 the roof's slopes falling to the same sides
+    SDL_Texture* litTex(int side) const { return side >= 0 && side < 8 && buildLit[side] ? buildLit[side] : buildTex; }
     void lightAtlas(SDL_Surface* base, SDL_Surface* nrm, double strength) {
         if (!base || !nrm || base->w != nrm->w || base->h != nrm->h || strength <= 0) return;
         const double ll = std::sqrt(v3.light[0] * v3.light[0] + v3.light[1] * v3.light[1] + v3.light[2] * v3.light[2]);
@@ -335,8 +335,16 @@ struct Window::Impl : Ctx {
         // a face's frame: the picture's x runs along the wall (the world's x or y), its y up, its normal out of the wall
         static const double N[4][2] = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}}, Tn[4][2] = {{1, 0}, {0, 1}, {1, 0}, {0, 1}};
         std::vector<std::uint32_t> out(std::size_t(base->w) * std::size_t(base->h));
-        for (int side = 0; side < 4; ++side) {
-            const double flat = N[side][0] * L[0] + N[side][1] * L[1];
+        // a slope's frame: the picture's x along the eave, its y up the slope, its normal out of the slope
+        const double sl = V3J.value("solids", Json::object()).value("roof_slope", 0.7), sn = std::sqrt(1.0 + sl * sl);
+        for (int copy = 0; copy < 8; ++copy) {
+            const int side = copy % 4;
+            const bool roof = copy >= 4;
+            // the frame's axes in the world: along (a), up the picture (u), out of the surface (o)
+            const double a[3] = {Tn[side][0], Tn[side][1], 0};
+            const double u[3] = {roof ? -N[side][0] / sn : 0, roof ? -N[side][1] / sn : 0, roof ? sl / sn : 1};
+            const double o[3] = {roof ? N[side][0] * sl / sn : N[side][0], roof ? N[side][1] * sl / sn : N[side][1], roof ? 1 / sn : 0};
+            const double flat = o[0] * L[0] + o[1] * L[1] + o[2] * L[2];
             for (int y = 0; y < base->h; ++y) {
                 const std::uint32_t* bp = reinterpret_cast<const std::uint32_t*>(static_cast<const std::uint8_t*>(base->pixels) + std::size_t(y) * std::size_t(base->pitch));
                 const std::uint32_t* np = reinterpret_cast<const std::uint32_t*>(static_cast<const std::uint8_t*>(nrm->pixels) + std::size_t(y) * std::size_t(nrm->pitch));
@@ -348,7 +356,7 @@ struct Window::Impl : Ctx {
                         continue;
                     }
                     const double nx = (double((n >> 16) & 0xff) - 127.5) / 127.5, ny = (double((n >> 8) & 0xff) - 127.5) / 127.5, nz = (double(n & 0xff) - 127.5) / 127.5;
-                    const double d = (nx * Tn[side][0] + nz * N[side][0]) * L[0] + (nx * Tn[side][1] + nz * N[side][1]) * L[1] + ny * L[2];
+                    const double d = (nx * a[0] + ny * u[0] + nz * o[0]) * L[0] + (nx * a[1] + ny * u[1] + nz * o[1]) * L[1] + (nx * a[2] + ny * u[2] + nz * o[2]) * L[2];
                     // by steps, so the lit relief stays a few flat tones and not a gradient
                     double k = 1.0 + strength * (d - flat * nz);
                     k = std::clamp(std::round(k * 14.0) / 14.0, 0.6, 1.36);
@@ -361,7 +369,7 @@ struct Window::Impl : Ctx {
             SDL_UpdateTexture(t, nullptr, out.data(), base->w * 4);
             SDL_SetTextureScaleMode(t, SDL_SCALEMODE_NEAREST);
             SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
-            buildLit[side] = t;
+            buildLit[copy] = t;
         }
     }
     // LR-185: decals.json: what time leaves on the buildings (moss, dirt, drips, cracks, chips, ivy)
@@ -4514,8 +4522,8 @@ struct Window::Impl : Ctx {
                     SDL_RenderGeometry(ren, tile.tex, u, 6, nullptr, 0);
                 }
                 if (atlasTile && tile.tex == buildTex && buildLit[0]) {   // LR-185: each slope lit by the covering's own relief
-                    SDL_RenderGeometry(ren, litTex(triSide[0]), v, 3, nullptr, 0);
-                    SDL_RenderGeometry(ren, litTex(triSide[1]), v + 3, 3, nullptr, 0);
+                    SDL_RenderGeometry(ren, litTex(4 + triSide[0]), v, 3, nullptr, 0);
+                    SDL_RenderGeometry(ren, litTex(4 + triSide[1]), v + 3, 3, nullptr, 0);
                 } else SDL_RenderGeometry(ren, tile.tex, v, 6, nullptr, 0);
             }
             if (roofAged) {   // LR-185: moss and dark tiles here and there, more of the moss low by the eave
