@@ -399,7 +399,7 @@ def main():
            " face_south — только склоны, падающие к зрителю; sets — свои core и rim у набора пояса."
            " LR-185: россыпь идёт по покрашенной земле рельефа (скала rock, снег snow — как в terrain_paint.json), у правил slope_max.")
     with open(os.path.join(SPR, "nature_art.json"), "w", encoding="utf-8") as f:
-        json.dump({"_doc": doc, "image": "nature_art.png", "px_per_m": PX, "scatter_ground": SCATTER, "tall": TALL, "tall_sets": TALL_SETS, "clusters": CLUSTERS, "kits": kits, "grass": GRASS, "sprites": rects},
+        json.dump({"_doc": doc, "image": "nature_art.png", "normal_light": 0.8, "px_per_m": PX, "scatter_ground": SCATTER, "tall": TALL, "tall_sets": TALL_SETS, "clusters": CLUSTERS, "kits": kits, "grass": GRASS, "sprites": rects},
                   f, ensure_ascii=False, indent=1)
         f.write("\n")
     print("nature_art", im.size, len(rects))

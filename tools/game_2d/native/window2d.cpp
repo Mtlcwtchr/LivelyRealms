@@ -328,13 +328,98 @@ struct Window::Impl : Ctx {
     // south, east, north, west. The relief of a wall or of a covering catches the sun by its own side.
     SDL_Texture* buildLit[8] = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};   // 0..3 walls, 4..7 the roof's slopes falling to the same sides
     SDL_Texture* litTex(int side) const { return side >= 0 && side < 8 && buildLit[side] ? buildLit[side] : buildTex; }
+    // the picture's pixels lit by its normal map in a frame of the world: along (a), up the picture (u), out of it (o)
+    static void relight(SDL_Surface* base, SDL_Surface* nrm, const double a[3], const double u[3], const double o[3], const double L[3], double strength, std::vector<std::uint32_t>& out) {
+        out.resize(std::size_t(base->w) * std::size_t(base->h));
+        const double flat = o[0] * L[0] + o[1] * L[1] + o[2] * L[2];
+        for (int y = 0; y < base->h; ++y) {
+            const std::uint32_t* bp = reinterpret_cast<const std::uint32_t*>(static_cast<const std::uint8_t*>(base->pixels) + std::size_t(y) * std::size_t(base->pitch));
+            const std::uint32_t* np = reinterpret_cast<const std::uint32_t*>(static_cast<const std::uint8_t*>(nrm->pixels) + std::size_t(y) * std::size_t(nrm->pitch));
+            std::uint32_t* op = &out[std::size_t(y) * std::size_t(base->w)];
+            for (int x = 0; x < base->w; ++x) {
+                const std::uint32_t c = bp[x], n = np[x];
+                if ((c >> 24) == 0 || (n >> 24) == 0) {
+                    op[x] = c;
+                    continue;
+                }
+                const double nx = (double((n >> 16) & 0xff) - 127.5) / 127.5, ny = (double((n >> 8) & 0xff) - 127.5) / 127.5, nz = (double(n & 0xff) - 127.5) / 127.5;
+                const double d = (nx * a[0] + ny * u[0] + nz * o[0]) * L[0] + (nx * a[1] + ny * u[1] + nz * o[1]) * L[1] + (nx * a[2] + ny * u[2] + nz * o[2]) * L[2];
+                // by steps, so the lit relief stays a few flat tones and not a gradient
+                double k = 1.0 + strength * (d - flat * nz);
+                k = std::clamp(std::round(k * 14.0) / 14.0, 0.6, 1.36);
+                const auto ch = [&](int sh) { return std::uint32_t(std::clamp(double((c >> sh) & 0xff) * k, 0.0, 255.0)); };
+                op[x] = (c & 0xff000000u) | (ch(16) << 16) | (ch(8) << 8) | ch(0);
+            }
+        }
+    }
+    // LR-185: the upright pictures (nature, furniture) lit by their normal maps. They face the camera, so their
+    // frame turns with it: the pixels are lit again when the camera comes to another eighth of the turn.
+    struct PropLit {
+        SDL_Surface* base = nullptr;
+        SDL_Surface* nrm = nullptr;
+        double strength = 0;
+        void drop() {
+            if (base) SDL_DestroySurface(base), base = nullptr;
+            if (nrm) SDL_DestroySurface(nrm), nrm = nullptr;
+            strength = 0;
+        }
+        bool on() const { return base && nrm && strength > 0 && base->w == nrm->w && base->h == nrm->h; }
+    };
+    PropLit artLit, furnLit;
+    int propLitStep = -1000;
+    // the picture as a texture the lit pixels can be written to; its normal map beside it ("<image>_n.png")
+    SDL_Texture* propTexture(const std::filesystem::path& dir, const Json& j, const char* defImage, SDL_Surface* s, PropLit& pl) {
+        pl.drop();
+        propLitStep = -1000;
+        SDL_Surface* b32 = SDL_ConvertSurface(s, SDL_PIXELFORMAT_ARGB8888);
+        if (!b32) return SDL_CreateTextureFromSurface(ren, s);
+        SDL_Texture* t = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, b32->w, b32->h);
+        if (!t) {
+            SDL_DestroySurface(b32);
+            return SDL_CreateTextureFromSurface(ren, s);
+        }
+        SDL_UpdateTexture(t, nullptr, b32->pixels, b32->pitch);
+        const std::string img = j.value("image", std::string(defImage));
+        const std::string nimg = j.value("normals", img.size() > 4 ? img.substr(0, img.size() - 4) + "_n.png" : std::string());
+        const double ns = j.value("normal_light", 0.0);
+        SDL_Surface* nraw = ns > 0 && !nimg.empty() ? IMG_Load((dir / nimg).string().c_str()) : nullptr;
+        if (nraw) {
+            pl.base = b32, pl.nrm = SDL_ConvertSurface(nraw, SDL_PIXELFORMAT_ARGB8888), pl.strength = ns;
+            SDL_DestroySurface(nraw);
+        } else
+            SDL_DestroySurface(b32);
+        return t;
+    }
+    void lightProps() {
+        if (!artLit.on() && !furnLit.on()) return;
+        const int step = int(std::lround(v3.yaw / (3.14159265358979 / 4)));
+        if (step == propLitStep) return;
+        propLitStep = step;
+        const double ll = std::sqrt(v3.light[0] * v3.light[0] + v3.light[1] * v3.light[1] + v3.light[2] * v3.light[2]);
+        const double L[3] = {v3.light[0] / ll, v3.light[1] / ll, v3.light[2] / ll};
+        double rx = 1, ry = 0, tx = 0, ty = 1;
+        v3.screenDirToWorld(1, 0, rx, ry);   // the screen's right
+        v3.screenDirToWorld(0, 1, tx, ty);   // towards the viewer
+        const double rl = std::max(1e-6, std::hypot(rx, ry)), tl = std::max(1e-6, std::hypot(tx, ty));
+        const double a[3] = {rx / rl, ry / rl, 0}, u[3] = {0, 0, 1}, o[3] = {tx / tl, ty / tl, 0};
+        std::vector<std::uint32_t> out;
+        if (artLit.on() && artTex) {
+            relight(artLit.base, artLit.nrm, a, u, o, L, artLit.strength, out);
+            SDL_UpdateTexture(artTex, nullptr, out.data(), artLit.base->w * 4);
+            if (treeTex) SDL_UpdateTexture(treeTex, nullptr, out.data(), artLit.base->w * 4);
+        }
+        if (furnLit.on() && furnTex) {
+            relight(furnLit.base, furnLit.nrm, a, u, o, L, furnLit.strength, out);
+            SDL_UpdateTexture(furnTex, nullptr, out.data(), furnLit.base->w * 4);
+        }
+    }
     void lightAtlas(SDL_Surface* base, SDL_Surface* nrm, double strength) {
         if (!base || !nrm || base->w != nrm->w || base->h != nrm->h || strength <= 0) return;
         const double ll = std::sqrt(v3.light[0] * v3.light[0] + v3.light[1] * v3.light[1] + v3.light[2] * v3.light[2]);
         const double L[3] = {v3.light[0] / ll, v3.light[1] / ll, v3.light[2] / ll};
         // a face's frame: the picture's x runs along the wall (the world's x or y), its y up, its normal out of the wall
         static const double N[4][2] = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}}, Tn[4][2] = {{1, 0}, {0, 1}, {1, 0}, {0, 1}};
-        std::vector<std::uint32_t> out(std::size_t(base->w) * std::size_t(base->h));
+        std::vector<std::uint32_t> out;
         // a slope's frame: the picture's x along the eave, its y up the slope, its normal out of the slope
         const double sl = V3J.value("solids", Json::object()).value("roof_slope", 0.7), sn = std::sqrt(1.0 + sl * sl);
         for (int copy = 0; copy < 8; ++copy) {
@@ -344,26 +429,7 @@ struct Window::Impl : Ctx {
             const double a[3] = {Tn[side][0], Tn[side][1], 0};
             const double u[3] = {roof ? -N[side][0] / sn : 0, roof ? -N[side][1] / sn : 0, roof ? sl / sn : 1};
             const double o[3] = {roof ? N[side][0] * sl / sn : N[side][0], roof ? N[side][1] * sl / sn : N[side][1], roof ? 1 / sn : 0};
-            const double flat = o[0] * L[0] + o[1] * L[1] + o[2] * L[2];
-            for (int y = 0; y < base->h; ++y) {
-                const std::uint32_t* bp = reinterpret_cast<const std::uint32_t*>(static_cast<const std::uint8_t*>(base->pixels) + std::size_t(y) * std::size_t(base->pitch));
-                const std::uint32_t* np = reinterpret_cast<const std::uint32_t*>(static_cast<const std::uint8_t*>(nrm->pixels) + std::size_t(y) * std::size_t(nrm->pitch));
-                std::uint32_t* op = &out[std::size_t(y) * std::size_t(base->w)];
-                for (int x = 0; x < base->w; ++x) {
-                    const std::uint32_t c = bp[x], n = np[x];
-                    if ((c >> 24) == 0 || (n >> 24) == 0) {
-                        op[x] = c;
-                        continue;
-                    }
-                    const double nx = (double((n >> 16) & 0xff) - 127.5) / 127.5, ny = (double((n >> 8) & 0xff) - 127.5) / 127.5, nz = (double(n & 0xff) - 127.5) / 127.5;
-                    const double d = (nx * a[0] + ny * u[0] + nz * o[0]) * L[0] + (nx * a[1] + ny * u[1] + nz * o[1]) * L[1] + (nx * a[2] + ny * u[2] + nz * o[2]) * L[2];
-                    // by steps, so the lit relief stays a few flat tones and not a gradient
-                    double k = 1.0 + strength * (d - flat * nz);
-                    k = std::clamp(std::round(k * 14.0) / 14.0, 0.6, 1.36);
-                    const auto ch = [&](int sh) { return std::uint32_t(std::clamp(double((c >> sh) & 0xff) * k, 0.0, 255.0)); };
-                    op[x] = (c & 0xff000000u) | (ch(16) << 16) | (ch(8) << 8) | ch(0);
-                }
-            }
+            relight(base, nrm, a, u, o, L, strength, out);
             SDL_Texture* t = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, base->w, base->h);
             if (!t) continue;
             SDL_UpdateTexture(t, nullptr, out.data(), base->w * 4);
@@ -1741,9 +1807,15 @@ struct Window::Impl : Ctx {
         NART = parseOr(readText(dir / "nature_art.json"), Json::object());
         if (!NART.is_object() || !NART.contains("sprites")) return;
         if (SDL_Surface* s = IMG_Load((dir / NART.value("image", std::string("nature_art.png"))).string().c_str())) {
-            artTex = SDL_CreateTextureFromSurface(ren, s);
+            artTex = propTexture(dir, NART, "nature_art.png", s, artLit);
             grassTex = SDL_CreateTextureFromSurface(ren, s);
-            treeTex = SDL_CreateTextureFromSurface(ren, s);
+            treeTex = artTex ? SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, s->w, s->h) : nullptr;
+            if (treeTex) {
+                if (SDL_Surface* b32 = SDL_ConvertSurface(s, SDL_PIXELFORMAT_ARGB8888)) {
+                    SDL_UpdateTexture(treeTex, nullptr, b32->pixels, b32->pitch);
+                    SDL_DestroySurface(b32);
+                }
+            }
             SDL_DestroySurface(s);
         }
         if (grassTex) SDL_SetTextureScaleMode(grassTex, SDL_SCALEMODE_NEAREST), SDL_SetTextureBlendMode(grassTex, SDL_BLENDMODE_BLEND);
@@ -2032,7 +2104,7 @@ struct Window::Impl : Ctx {
         const Json fj = parseOr(readText(dir / "furniture2d.json"), Json::object());
         if (fj.is_object() && fj.contains("things") && fj.contains("sprites")) {
             if (SDL_Surface* fs = IMG_Load((dir / fj.value("image", std::string("furniture2d.png"))).string().c_str())) {
-                furnTex = SDL_CreateTextureFromSurface(ren, fs);
+                furnTex = propTexture(dir, fj, "furniture2d.png", fs, furnLit);
                 SDL_DestroySurface(fs);
             }
             if (furnTex) {
@@ -3485,6 +3557,7 @@ struct Window::Impl : Ctx {
     // the map
     void drawMap() {
         const double sc = scale(), tp = tilePx();
+        lightProps();   // LR-185: the upright pictures lit for the camera's turn
         fill(0, 0, float(W), float(H), glyphs ? hexc("#100c08") : hexc("#1a2a12"));
         const auto vc = visibleChunks();
         int asked = 0;
