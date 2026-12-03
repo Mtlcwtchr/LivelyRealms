@@ -2,6 +2,9 @@
 # Спрайты 16x16: сетки символов -> SVG rects. Палитра общая.
 import random
 PAL = {
+ 'a':'#86a07c','A':'#587058','q':'#3c4c40',   # LR-179: sage (olive leaves), its shade and outline
+ 'j':'#5e9c3a','J':'#3c7230',   # LR-179: sunlit grass and its shade (the ground tiles)
+ 'i':'#74583e','I':'#2a1c14',   # LR-179: sunlit rock and the deep cracks (brown mountain rock)
  'k':'#1a1410','s':'#e0a878','S':'#b0744c','h':'#5a3a20','H':'#d8b048','g':'#a8a8a0',
  'r':'#a82820','R':'#701810','b':'#3050a0','B':'#203070','G':'#4c8a34','D':'#2c5a20','K':'#1c3a18',
  'l':'#7ab848','y':'#e8c040','o':'#c08030','w':'#e8e0d0','W':'#8a8a88','m':'#c8ccd0','M':'#6a7078',

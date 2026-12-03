@@ -13,7 +13,8 @@ using namespace lr::sim;
 
 const std::vector<std::string>& groundNames() {
     static const std::vector<std::string> n = {"grass", "meadow", "forest", "marsh", "water",
-                                               "sand",  "dirt",   "road",   "field", "floor"};
+                                               "sand",  "dirt",   "road",   "field", "floor",
+                                               "rock",  "snow"};   // LR-178: the relief's steep and high ground
     return n;
 }
 
@@ -306,6 +307,12 @@ Json toJson(const Grid2d& g) {
         j["cliff"] = cl;
         j["cliff_style"] = st;
         j["cliff_styles"] = g.cliffStyles;
+    }
+    // LR-178: the corners' heights in decimetres, (w+1) x (h+1)
+    if (!g.height.empty()) {
+        Json hm = Json::array();
+        for (const float v : g.height) hm.push_back(int(std::lround(v * 10.0f)));
+        j["hm"] = hm;
     }
     return j;
 }

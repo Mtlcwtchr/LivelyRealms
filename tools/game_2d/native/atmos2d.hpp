@@ -13,6 +13,7 @@
 //    world, splashes, lightning flashes.
 // The window (window2d.cpp) says what casts and what shines; this draws it.
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -50,6 +51,8 @@ public:
 
     // Once a frame before drawing: the map area and the world -> screen mapping.
     void frame(float mapW, float mapH, double camX, double camY, double tilePx, float px);
+    // LR-178: world -> screen of the 3D view (empty: the flat mapping of frame())
+    std::function<void(double, double, float&, float&)> project;
 
     // --- shadows -------------------------------------------------------------------
     void beginShadows();
@@ -106,6 +109,10 @@ private:
     SDL_Texture* prevTarget_ = nullptr;
 
     void toScreen(double wx, double wy, float& sx, float& sy) const {
+        if (project) {   // LR-178: the 3D view's mapping
+            project(wx, wy, sx, sy);
+            return;
+        }
         sx = float((wx - camX_) * tile_ + mapW_ / 2);
         sy = float((wy - camY_) * tile_ + mapH_ / 2);
     }

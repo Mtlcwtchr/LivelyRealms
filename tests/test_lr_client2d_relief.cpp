@@ -144,6 +144,17 @@ TEST(lr_relief_cliffs_match_levels) {
     const Json j = c2::toJson(g);
     CHECK(j.contains("cliff") && j["cliff"].get<std::string>().size() == 64 * 64 * 2);
     CHECK(j.contains("level") && j.contains("cliff_style") && j.contains("cliff_styles"));
+    // LR-178: the corners' heights for the 3D view, (w+1) x (h+1) in decimetres
+    CHECK_EQ(g.height.size(), std::size_t(65 * 65));
+    CHECK(j.contains("hm") && j["hm"].size() == std::size_t(65 * 65));
+    double lo = 1e9, hi = -1e9;
+    for (int y = 0; y <= 64; y += 8)
+        for (int x = 0; x <= 64; x += 8) {
+            const double h = r->heightAt({double(bx + x), double(by + y)});
+            CHECK(std::abs(j["hm"][std::size_t(y * 65 + x)].get<int>() / 10.0 - h) <= 0.051);
+            lo = std::min(lo, h), hi = std::max(hi, h);
+        }
+    CHECK(hi - lo > 1.0);
 }
 
 TEST(lr_relief_tiles_exist) {

@@ -18,6 +18,19 @@ P, tile, recolor = src.P, src.tile, src.recolor
 # --- added for the client (AL-95) --------------------------------------------
 S['tl_marsh'] = tile('D', [('G', 30), ('u', 10), ('K', 14)], 21)
 S['tl_forest'] = tile('D', [('G', 20), ('K', 22), ('n', 4)], 22)
+
+
+# LR-178: steep slopes and high ground of the relief (grid2d Ground::rock, Ground::snow)
+def _stones(g, r):
+    for _ in range(5):
+        x, y = r.randrange(1, 14), r.randrange(1, 14)
+        for dx, dy, c in ((0, 0, 'm'), (1, 0, 'm'), (0, 1, 'W'), (1, 1, 'M'), (2, 1, 'x'), (1, 2, 'x')):
+            g[(y + dy) % 16][(x + dx) % 16] = c
+
+
+S['tl_rock'] = tile('W', [('M', 30), ('m', 14), ('x', 10), ('e', 6)], 31, _stones)
+S['tl_rock2'] = tile('W', [('M', 34), ('m', 10), ('x', 12), ('G', 5)], 32, _stones)
+S['tl_snow'] = tile('w', [('m', 26), ('U', 4), ('W', 3)], 33)
 S['ob_log'] = P("................", "................", "................", "................",
                 "................", "................", "..kkkkkkkkkkk...", ".knnnnnnnnnnnek..",
                 ".kNnnnNnnnnnete.", ".knnnnnnnNnnnek..", "..kkkkkkkkkkk...", "................",
@@ -50,6 +63,10 @@ S['ic_walk'] = P("................", "................", "................", "..
 # LR-161: the things, objects and acts the client lacked (icons_2d_src.py)
 import icons_2d_src  # noqa: E402
 S.update(icons_2d_src.ICONS)
+
+# LR-178: the ground tiles as pixel art (clusters, stones, tufts; seamless)
+import terrain_tiles_2d  # noqa: E402
+S.update(terrain_tiles_2d.TERRAIN)
 
 out = {
     "_doc": "AL-95: 16x16 sprites of the 2D client as grids of palette letters ('.' clear). "

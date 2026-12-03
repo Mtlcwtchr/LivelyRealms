@@ -49,6 +49,7 @@
 #include "native/figure2d.hpp"
 #include "native/lpc2d.hpp"
 #include "native/pixels2d.hpp"
+#include "native/view3d.hpp"
 #include "sim/data_fs.hpp"
 
 namespace game2d {
@@ -199,8 +200,23 @@ struct Chunk {
     Json j;
     std::string body;
     SDL_Texture* tex = nullptr;
-    bool painted = false, glyph = false;
+    bool painted = false, glyph = false, as3d = false;
     double at = 0;
+    // LR-179: what the scatter rules grew on this chunk (nature2d.json)
+    struct Decor {
+        float x = 0, y = 0;
+        const std::string* sprite = nullptr;   // a name kept by the rules
+        bool shadow = false;
+    };
+    std::vector<Decor> decor;
+    bool scattered = false;
+};
+
+// LR-178: a chunk's corner heights (metres), (w+1) x (h+1) from (x0, y0)
+struct HeightPatch {
+    int x0 = 0, y0 = 0, w = 0, h = 0;
+    std::vector<float> v;
+    float at(int x, int y) const { return v[std::size_t(y) * std::size_t(w + 1) + std::size_t(x)]; }
 };
 
 struct Vis {
@@ -252,6 +268,59 @@ struct Window::Impl : Ctx {
     // --- the game as the routes tell it ---------------------------------------
     Json ST, MAP, RES, LOOK;
     Json CLIFFS = Json::object();   // LR-156: cliffs2d.json (rules + tiles)
+    View3d v3;                      // LR-178: the 3D view (view3d.json)
+    Json PAINT = Json::object();    // LR-179: terrain_paint.json (the ground painted as one terrain)
+    // LR-180: build_mats.json + its atlas: pixel materials laid on the procedural walls and roofs
+    struct BuildMat {
+        std::string name, roof;
+        std::vector<SDL_FRect> faces;
+        SDL_FRect gable{0, 0, 0, 0};   // the gable end's panel (w 0 = the wall's own)
+        SDL_FRect post{0, 0, 0, 0};    // LR-181: the corner post / quoins at a wall's ends
+        SDL_FRect chimney{0, 0, 0, 0}; // the chimney's masonry
+        ui::Colour top{0.4f, 0.3f, 0.2f, 1.0f};
+    };
+    struct BuildOpening {
+        SDL_FRect src{};
+        double w = 1.0, h = 2.0, sill = 0.0;
+        bool ok = false;
+    };
+    std::vector<BuildMat> buildMats;
+    std::vector<std::pair<std::string, int>> buildPieces;   // a substring of the piece's name -> material
+    int buildDefaultMat = -1;
+    std::map<std::string, SDL_FRect> buildSprites;
+    BuildOpening buildDoor, buildWindow, buildWindowPlain;
+    double buildPlainShare = 0.0;
+    struct BuildCover {
+        ui::Colour ridge{0.8f, 0.6f, 0.4f, 1.0f}, valley{0.2f, 0.12f, 0.08f, 1.0f}, fascia{0.3f, 0.18f, 0.1f, 1.0f};
+    };
+    std::map<std::string, BuildCover> buildCovers;   // LR-181: a covering's ridge, valley and fascia colours
+    Json buildDetails = Json::object();
+    SDL_Texture* buildTex = nullptr;
+    float buildSideLight[4] = {1.0f, 0.8f, 0.62f, 0.9f};   // south, east, north, west
+    // LR-179: walls3d.json + its atlas: wall modules rendered from 3D models from 8 sides
+    struct WallView {
+        SDL_FRect src{};
+        float ax = 0, ay = 0;
+    };
+    std::map<std::string, std::array<WallView, 8>> wallMods;   // "<material>_<kind>"
+    std::map<std::string, SDL_FRect> wallTex;                  // seamless textures of the atlas (roofs)
+    SDL_Texture* wallsTex = nullptr;
+    double wallModH = 3.0;
+    int wallViewSign = -1, wallViewOffset = 0, wallViewQuarter = 2;
+    Json NATURE = Json::object();   // LR-179: nature2d.json (upright sprites, tall, scatter)
+    Json V3J = Json::object();      // LR-179: view3d.json as read (walls, roofs)
+    struct ScatterRule {
+        std::vector<std::string> pick;
+        double n = 0, clump = 0, slopeMin = -1, slopeMax = 1e9;
+        bool shadow = false;
+    };
+    std::unordered_map<std::string, std::vector<ScatterRule>> scatterRules;   // by ground name
+    std::unordered_map<std::string, std::vector<std::string>> tallOf;         // object type -> upright sprites
+    std::unordered_map<long long, HeightPatch> heights;   // LR-178: by chunk (cx * 65536 + cy)
+    bool yawSet = false;
+    double hLo = 0, hHi = 0;        // the heights round the camera (for the view ray)
+    bool camHSet = false;
+    bool camPinned = false;         // a shot's camera (LR_2D_CAM): nothing moves it
     Json BEASTS = Json::object();   // LR-170: beasts2d.json (the bestiary's 48x64-style beasts)
     std::map<std::string, std::string> UI;
     SpriteSet sprites;
@@ -476,15 +545,85 @@ struct Window::Impl : Ctx {
     float sideW() const { return std::round(300 * U); }
     float barH() const { return std::round(32 * U); }
     double dpr() const { return std::max(1.0, std::round(double(U))); }
-    double scale() const { return zoom * dpr(); }
+    bool farZoom = false;   // LR-179: the far view (half a pixel a sprite's pixel): mountains whole
+    double scale() const { return (farZoom && zoom == 1 ? 0.5 : double(zoom)) * dpr(); }
+    void zoomBy(int d) {
+        if (d < 0 && zoom == 1) farZoom = true;
+        else if (d > 0 && farZoom) farZoom = false;
+        else zoom = std::clamp(zoom + d, 1, 3);
+        if (zoom != 1) farZoom = false;
+    }
     double tilePx() const override { return T * scale(); }
+    // LR-178: the 3D view is on (never in the glyph mode, never on a flat world)
+    bool use3d() const { return v3.enabled && !glyphs && !heights.empty(); }
+    // the relief's height at a world point from the chunks' corner heights (bilinear);
+    // a point no chunk has yet takes the camera's height
+    double groundH(double wx, double wy) const {
+        const int cx = int(std::floor(wx / CH)), cy = int(std::floor(wy / CH));
+        const auto it = heights.find((long long)cx * 65536 + cy);
+        if (it == heights.end()) return v3.camH;
+        const HeightPatch& hp = it->second;
+        const double fx = std::clamp(wx - hp.x0, 0.0, double(hp.w) - 1e-6), fy = std::clamp(wy - hp.y0, 0.0, double(hp.h) - 1e-6);
+        const int x = int(fx), y = int(fy);
+        const double tx = fx - x, ty = fy - y;
+        const double a = hp.at(x, y) + (hp.at(x + 1, y) - hp.at(x, y)) * tx, b = hp.at(x, y + 1) + (hp.at(x + 1, y + 1) - hp.at(x, y + 1)) * tx;
+        return a + (b - a) * ty;
+    }
     void toScreen(double wx, double wy, float& sx, float& sy) const override {
+        if (use3d()) {
+            v3.project(wx, wy, groundH(wx, wy), sx, sy);
+            sx = std::round(sx), sy = std::round(sy);
+            return;
+        }
         sx = float(std::round((wx - camX) * tilePx() + mapW() / 2));
         sy = float(std::round((wy - camY) * tilePx() + mapH() / 2));
     }
     void toWorld(double sx, double sy, double& wx, double& wy) const override {
+        if (use3d()) {
+            v3.unproject(sx, sy, hLo, hHi, [this](double x, double y) { return groundH(x, y); }, wx, wy);
+            return;
+        }
         wx = (sx - mapW() / 2) / tilePx() + camX;
         wy = (sy - mapH() / 2) / tilePx() + camY;
+    }
+    // the world box the map area shows (with a margin): the screen corners at the lowest and
+    // the highest ground round the camera
+    void viewBox(double margin, double& x0, double& y0, double& x1, double& y1) const {
+        if (!use3d()) {
+            toWorld(-margin * tilePx(), -margin * tilePx(), x0, y0);
+            toWorld(mapW() + margin * tilePx(), mapH() + margin * tilePx(), x1, y1);
+            return;
+        }
+        x0 = y0 = 1e18, x1 = y1 = -1e18;
+        const double m = margin * tilePx();
+        for (const double h : {hLo - 2, hHi + 2})
+            for (const auto& [sx, sy] : {std::pair<double, double>{-m, -m}, {mapW() + m, -m}, {-m, mapH() + m}, {mapW() + m, mapH() + m}}) {
+                double wx, wy;
+                v3.unprojectAt(sx, sy, h, wx, wy);
+                x0 = std::min(x0, wx), y0 = std::min(y0, wy), x1 = std::max(x1, wx), y1 = std::max(y1, wy);
+            }
+    }
+    // once a frame before drawing the map: the camera's ground and the heights round it
+    void frame3d(double dt) {
+        if (v3.step(dt)) { /* turning */ }
+        if (heights.empty()) return;
+        const double want = [&] {
+            const auto it = heights.find((long long)int(std::floor(camX / CH)) * 65536 + int(std::floor(camY / CH)));
+            return it == heights.end() ? v3.camH : groundH(camX, camY);
+        }();
+        v3.camH = camHSet ? v3.camH + (want - v3.camH) * std::min(1.0, dt * 5) : want;
+        camHSet = true;
+        v3.setFrame(camX, camY, v3.camH, tilePx(), mapW() / 2, mapH() / 2);
+        double lo = 1e9, hi = -1e9;
+        const int ccx = int(std::floor(camX / CH)), ccy = int(std::floor(camY / CH));
+        for (int dy = -2; dy <= 2; ++dy)
+            for (int dx = -2; dx <= 2; ++dx) {
+                const auto it = heights.find((long long)(ccx + dx) * 65536 + (ccy + dy));
+                if (it == heights.end()) continue;
+                for (const float h : it->second.v) lo = std::min(lo, double(h)), hi = std::max(hi, double(h));
+            }
+        if (lo > hi) lo = hi = v3.camH;
+        hLo = lo, hHi = hi;
     }
     const Json* person(long long id) const override {
         const auto it = byId.find(id);
@@ -643,7 +782,19 @@ struct Window::Impl : Ctx {
                     k += "|" + a + b.get<std::string>();
                 }
         if (const Sprite* s = atlas.find(k)) return *s;
-        return atlas.put(k, sprites.get(name, rc));
+        if (const Sprite* s = bigAtlas.find(k)) return *s;
+        const Pixels px = sprites.get(name, rc);
+        return px.size > kCell - 2 ? bigAtlas.put(k, px) : atlas.put(k, px);   // LR-179: up to 96 px upright
+    }
+    // LR-179: the upright sprite of a sim's thing in the 3D view (nature2d.json "tall"), by its id
+    const std::string* tallSprite(const std::string& type, long long id) const {
+        const auto it = tallOf.find(type);
+        if (it == tallOf.end() || it->second.empty()) return nullptr;
+        return &it->second[std::size_t(std::llabs(id)) % it->second.size()];
+    }
+    // an upright sprite standing with the middle of its bottom row at (sx, sy), in its natural size
+    SDL_FRect uprightRect(const Sprite& sp, float sx, float sy, float sc) const {
+        return {sx - sp.src.w * sc / 2, sy - sp.src.h * sc + sc, sp.src.w * sc, sp.src.h * sc};
     }
     Sprite pawnSprite(const PawnSpec& spec, char side, int bob) {
         PawnPose pose;
@@ -1250,6 +1401,15 @@ struct Window::Impl : Ctx {
         sprites.merge(parseOr(readText(dir / "transport2d.json"), Json::object()));   // LR-159: mounts and vehicles
         trSize.clear();
         CLIFFS = parseOr(readText(dir / "cliffs2d.json"), Json::object());   // LR-156: cliffs of the relief
+        V3J = parseOr(readText(dir / "view3d.json"), Json::object());
+        loadView3d(V3J);   // LR-178: the 3D view
+        loadWalls3d(dir);   // LR-179: wall modules as billboards
+        loadBuildMats(dir);   // LR-180: materials of the procedural buildings
+        PAINT = parseOr(readText(dir / "terrain_paint.json"), Json::object());   // LR-179: the painted terrain
+        loadPaint();
+        NATURE = parseOr(readText(dir / "nature2d.json"), Json::object());   // LR-179: upright nature, scatter
+        sprites.merge(NATURE);
+        loadNature();
         sprites.merge(CLIFFS);
         HUD = parseOr(readText(dir / "hud2d.json"), Json::object());   // LR-137: the pixel HUD
         FIGHT = parseOr(readText(dir / "combat2d.json"), Json::object());   // LR-152: the combat state
@@ -1305,6 +1465,521 @@ struct Window::Impl : Ctx {
         std::cout << "window: data reloaded" << std::endl;
     }
 
+    // LR-179: the scatter rules and the upright sprites of things (nature2d.json)
+    void loadNature() {
+        scatterRules.clear();
+        tallOf.clear();
+        const Json sc = NATURE.value("scatter", Json::object());
+        const Json gr = sc.value("ground", Json::object());
+        for (const auto& [g, list] : gr.items()) {
+            if (!list.is_array()) continue;
+            for (const auto& r : list) {
+                ScatterRule q;
+                for (const auto& n : r.value("pick", Json::array()))
+                    if (n.is_string() && sprites.has(n.get<std::string>())) q.pick.push_back(n.get<std::string>());
+                q.n = r.value("n", 0.0);
+                q.clump = std::clamp(r.value("clump", 0.0), 0.0, 1.0);
+                q.slopeMin = r.value("slope_min", -1.0);
+                q.slopeMax = r.value("slope_max", 1e9);
+                q.shadow = r.value("shadow", false);
+                if (!q.pick.empty() && q.n > 0) scatterRules[g].push_back(std::move(q));
+            }
+        }
+        const Json tall = NATURE.value("tall", Json::object());
+        for (const auto& [type, list] : tall.items())
+            if (list.is_array())
+                for (const auto& n : list)
+                    if (n.is_string() && sprites.has(n.get<std::string>())) tallOf[type].push_back(n.get<std::string>());
+        for (auto& [k, c] : chunks) c.scattered = false;
+    }
+    static std::uint32_t hash2(int x, int y, std::uint32_t seed) {
+        std::uint32_t h = std::uint32_t(x) * 374761393u + std::uint32_t(y) * 668265263u + seed * 2246822519u;
+        h = (h ^ (h >> 13)) * 1274126177u;
+        return h ^ (h >> 16);
+    }
+    static double noise2(double x, double y, std::uint32_t seed) {   // 0..1, smooth
+        const double fx = std::floor(x), fy = std::floor(y);
+        const int xi = int(fx), yi = int(fy);
+        const double tx = x - fx, ty = y - fy, u = tx * tx * (3 - 2 * tx), v = ty * ty * (3 - 2 * ty);
+        auto h = [&](int a, int b) { return double(hash2(a, b, seed) & 0xffff) / 65535.0; };
+        const double a = h(xi, yi) + (h(xi + 1, yi) - h(xi, yi)) * u, b = h(xi, yi + 1) + (h(xi + 1, yi + 1) - h(xi, yi + 1)) * u;
+        return a + (b - a) * v;
+    }
+    // LR-180: the materials of the procedural buildings (build_mats.json, build_mats.png)
+    void loadBuildMats(const std::filesystem::path& dir) {
+        buildMats.clear();
+        buildPieces.clear();
+        buildSprites.clear();
+        buildDefaultMat = -1;
+        buildDoor = buildWindow = BuildOpening{};
+        if (buildTex) SDL_DestroyTexture(buildTex), buildTex = nullptr;
+        const Json j = parseOr(readText(dir / "build_mats.json"), Json::object());
+        if (!j.is_object() || !j.contains("materials") || !j.value("enabled", true)) return;
+        SDL_Surface* sf = IMG_Load((dir / j.value("image", std::string("build_mats.png"))).string().c_str());
+        if (!sf) {
+            SDL_Log("build_mats: %s", SDL_GetError());
+            return;
+        }
+        buildTex = SDL_CreateTextureFromSurface(ren, sf);
+        SDL_DestroySurface(sf);
+        if (!buildTex) return;
+        SDL_SetTextureScaleMode(buildTex, SDL_SCALEMODE_NEAREST);
+        SDL_SetTextureBlendMode(buildTex, SDL_BLENDMODE_BLEND);
+        if (j.contains("sprites") && j["sprites"].is_object())
+            for (const auto& [name, r] : j["sprites"].items())
+                if (r.is_object()) buildSprites[name] = SDL_FRect{float(r.value("x", 0.0)), float(r.value("y", 0.0)), float(r.value("w", 0.0)), float(r.value("h", 0.0))};
+        std::map<std::string, int> idx;
+        for (const auto& [name, m] : j["materials"].items()) {
+            if (!m.is_object()) continue;
+            BuildMat bm;
+            bm.name = name, bm.roof = m.value("roof", std::string("roof_tile"));
+            if (m.contains("faces") && m["faces"].is_array())
+                for (const auto& f : m["faces"])
+                    if (f.is_string())
+                        if (const auto it = buildSprites.find(f.get<std::string>()); it != buildSprites.end()) bm.faces.push_back(it->second);
+            if (bm.faces.empty()) continue;
+            bm.top = hexc(m.value("top", std::string("#6a4426")).c_str());
+            if (const auto it = buildSprites.find(m.value("gable", std::string())); it != buildSprites.end()) bm.gable = it->second;
+            if (const auto it = buildSprites.find(m.value("post", std::string())); it != buildSprites.end()) bm.post = it->second;
+            if (const auto it = buildSprites.find(m.value("chimney", std::string())); it != buildSprites.end()) bm.chimney = it->second;
+            idx[name] = int(buildMats.size());
+            buildMats.push_back(bm);
+        }
+        if (j.contains("pieces") && j["pieces"].is_object())
+            for (const auto& [sub, m] : j["pieces"].items()) {
+                if (!m.is_string()) continue;
+                const auto it = idx.find(m.get<std::string>());
+                if (it == idx.end()) continue;
+                if (sub == "default") buildDefaultMat = it->second;
+                else buildPieces.push_back({sub, it->second});
+            }
+        // the longer substrings first ("wattle_daub" before "daub")
+        std::sort(buildPieces.begin(), buildPieces.end(), [](const auto& a, const auto& b) { return a.first.size() > b.first.size(); });
+        if (buildDefaultMat < 0 && !buildMats.empty()) buildDefaultMat = 0;
+        auto opening = [&](const char* key, BuildOpening& o) {
+            const Json q = j.value("openings", Json::object()).value(key, Json::object());
+            const auto it = buildSprites.find(q.value("sprite", std::string(key)));
+            if (it == buildSprites.end()) return;
+            o.src = it->second, o.w = q.value("w_m", 1.0), o.h = q.value("h_m", 2.0), o.sill = q.value("sill_m", 0.0), o.ok = true;
+        };
+        opening("door", buildDoor);
+        opening("window", buildWindow);
+        buildWindowPlain = buildWindow;
+        {
+            const Json q = j.value("openings", Json::object()).value("window", Json::object());
+            buildPlainShare = q.value("plain_share", 0.0);
+            if (const auto it = buildSprites.find(q.value("plain", std::string())); it != buildSprites.end()) buildWindowPlain.src = it->second;
+            else buildPlainShare = 0;
+        }
+        buildCovers.clear();
+        if (j.contains("covers") && j["covers"].is_object())
+            for (const auto& [name, c] : j["covers"].items()) {
+                if (!c.is_object()) continue;
+                BuildCover bc;
+                bc.ridge = hexc(c.value("ridge", std::string("#d0a070")).c_str());
+                bc.valley = hexc(c.value("valley", std::string("#30201a")).c_str());
+                bc.fascia = hexc(c.value("fascia", std::string("#4a2e1c")).c_str());
+                buildCovers[name] = bc;
+            }
+        buildDetails = j.value("details", Json::object());
+        const Json sl = j.value("side_light", Json::object());
+        static const char* sides[4] = {"south", "east", "north", "west"};
+        for (int k = 0; k < 4; ++k) buildSideLight[k] = float(sl.value(sides[k], double(buildSideLight[k])));
+    }
+    int buildMatOf(const std::string& piece) const {
+        for (const auto& [sub, m] : buildPieces)
+            if (piece.find(sub) != std::string::npos) return m;
+        return buildDefaultMat;
+    }
+    // LR-179: the wall modules' atlas (walls3d.json, walls3d.png); without it walls stay boxes
+    void loadWalls3d(const std::filesystem::path& dir) {
+        wallMods.clear();
+        wallTex.clear();
+        if (wallsTex) SDL_DestroyTexture(wallsTex), wallsTex = nullptr;
+        const Json j = parseOr(readText(dir / "walls3d.json"), Json::object());
+        if (!j.is_object() || !j.contains("modules") || !j.value("enabled", true)) return;
+        SDL_Surface* sf = IMG_Load((dir / j.value("image", std::string("walls3d.png"))).string().c_str());
+        if (!sf) {
+            SDL_Log("walls3d: %s", SDL_GetError());
+            return;
+        }
+        wallsTex = SDL_CreateTextureFromSurface(ren, sf);
+        SDL_DestroySurface(sf);
+        if (!wallsTex) return;
+        SDL_SetTextureScaleMode(wallsTex, SDL_SCALEMODE_NEAREST);
+        SDL_SetTextureBlendMode(wallsTex, SDL_BLENDMODE_BLEND);
+        wallModH = j.value("height_m", 3.0);
+        wallViewSign = j.value("view_sign", -1) < 0 ? -1 : 1;
+        wallViewOffset = j.value("view_offset", 0);
+        wallViewQuarter = j.value("view_quarter", 2);
+        if (const char* e = SDL_getenv("LR_2D_WALLVIEW")) std::sscanf(e, "%d,%d,%d", &wallViewSign, &wallViewOffset, &wallViewQuarter);   // tuning
+        auto rect = [](const Json& r) { return SDL_FRect{float(r.value("x", 0.0)), float(r.value("y", 0.0)), float(r.value("w", 0.0)), float(r.value("h", 0.0))}; };
+        for (const auto& [name, m] : j["modules"].items()) {
+            if (!m.is_object() || !m.contains("views") || !m["views"].is_array() || m["views"].size() != 8) continue;
+            std::array<WallView, 8> vs;
+            for (std::size_t k = 0; k < 8; ++k) {
+                const Json& v = m["views"][k];
+                vs[k].src = rect(v), vs[k].ax = float(v.value("ax", 0.0)), vs[k].ay = float(v.value("ay", 0.0));
+            }
+            wallMods[name] = vs;
+        }
+        if (j.contains("textures") && j["textures"].is_object())
+            for (const auto& [name, t] : j["textures"].items())
+                if (t.is_object()) wallTex[name] = rect(t);
+    }
+    // the wall module's two nearest views for the camera's turn and the blend between them
+    // (0: only the first, the camera at rest); false without the atlas
+    bool wallViews(const std::string& material, int kind, bool hz, bool flip, const WallView*& v0, const WallView*& v1, float& blend) const {
+        if (!wallsTex) return false;
+        const double q = v3.yaw / (3.14159265358979 / 4);
+        static const char* kinds[3] = {"_wall", "_door", "_window"};
+        auto it = wallMods.find(material + kinds[std::clamp(kind, 0, 2)]);
+        if (it == wallMods.end()) it = wallMods.find(material + "_wall");
+        if (it == wallMods.end()) it = wallMods.find(std::string("wood") + kinds[std::clamp(kind, 0, 2)]);
+        if (it == wallMods.end()) return false;
+        auto at = [&](int turn) { return &it->second[std::size_t(((wallViewSign * turn + (hz ? 0 : wallViewQuarter) + (flip ? 4 : 0) + wallViewOffset) % 8 + 8) % 8)]; };
+        const int lo = int(std::floor(q));
+        const double t = q - lo;
+        if (t < 0.02) v0 = v1 = at(lo), blend = 0;
+        else if (t > 0.98) v0 = v1 = at(lo + 1), blend = 0;
+        else v0 = at(lo), v1 = at(lo + 1), blend = float(t);
+        return true;
+    }
+    // --- LR-179: the ground painted as one continuous terrain (terrain_paint.json) ------------
+    struct PaintMat {
+        std::vector<std::uint32_t> ramp;
+        double base = 0.6, light = 0.5, patch = 0.3, patchM = 5, fine = 0.2, fineM = 1, speck = 0, strata = 0, strataM = 1, facet = 0, facetM = 4, rim = 0;
+        int floor = 0;   // the darkest tone the shade alone reaches (joints and rims go under it)
+    };
+    std::vector<PaintMat> paintMats;
+    std::vector<int> paintOfGround;   // by the ground's index: a material or -1 (left as tiles)
+    int paintRock = -1, paintSnow = -1, paintEarth = -1, paintPpm = 8;
+    bool paintOn = false;
+    double paintWarp = 0.8, rockSlope = 0.5, rockNoise = 0.3, rockNoiseM = 7, earthBelow = -1e9, snowFrom = 1e9, snowNoise = 0, snowNoiseScale = 26, snowSteep = 1e9, snowProm = 0, snowPromR = 64, snowAlways = 1e9;
+    bool painted3d() const { return paintOn && use3d(); }
+    void loadPaint() {
+        paintMats.clear();
+        paintOfGround.clear();
+        paintRock = paintSnow = paintEarth = -1;
+        paintOn = PAINT.value("enabled", false);
+        paintPpm = std::clamp(PAINT.value("px_per_m", 8), 2, 16);
+        paintWarp = std::clamp(PAINT.value("warp_m", 0.8), 0.0, 0.95);
+        std::map<std::string, int> idx;
+        const Json mats = PAINT.value("materials", Json::object());
+        for (const auto& [name, m] : mats.items()) {
+            if (!m.is_object()) continue;
+            PaintMat pm;
+            if (m.contains("ramp") && m["ramp"].is_array())
+                for (const auto& c : m["ramp"])
+                    if (c.is_string()) {
+                        const std::string hx = c.get<std::string>();
+                        if (hx.size() == 7 && hx[0] == '#') pm.ramp.push_back(0xff000000u | std::uint32_t(std::stoul(hx.substr(1), nullptr, 16)));
+                    }
+            if (pm.ramp.empty()) continue;
+            pm.base = m.value("base", pm.base), pm.light = m.value("light", pm.light);
+            pm.patch = m.value("patch", pm.patch), pm.patchM = std::max(0.2, m.value("patch_m", pm.patchM));
+            pm.fine = m.value("fine", pm.fine), pm.fineM = std::max(0.1, m.value("fine_m", pm.fineM));
+            pm.speck = m.value("speck", pm.speck);
+            pm.strata = m.value("strata", pm.strata), pm.strataM = std::max(0.1, m.value("strata_m", pm.strataM));
+            pm.facet = m.value("facet", pm.facet), pm.facetM = std::max(0.3, m.value("facet_m", pm.facetM));
+            pm.rim = m.value("rim", pm.rim);
+            pm.floor = m.value("floor", 0);
+            idx[name] = int(paintMats.size());
+            paintMats.push_back(pm);
+        }
+        auto of = [&](const std::string& n) { const auto it = idx.find(n); return it == idx.end() ? -1 : it->second; };
+        paintRock = of("rock"), paintSnow = of("snow"), paintEarth = of("earth");
+        const Json names = ST.value("ground", Json::array());
+        const Json gm = PAINT.value("ground", Json::object());
+        for (const auto& n : names) paintOfGround.push_back(n.is_string() && gm.contains(n.get<std::string>()) && gm[n.get<std::string>()].is_string() ? of(gm[n.get<std::string>()].get<std::string>()) : -1);
+        const Json r = PAINT.value("rock", Json::object()), sn = PAINT.value("snow", Json::object());
+        rockSlope = r.value("slope", 0.5), rockNoise = r.value("noise", 0.3), rockNoiseM = std::max(0.5, r.value("noise_m", 7.0));
+        earthBelow = r.value("earth_below_m", -1e9);
+        snowFrom = sn.value("from_m", 1e9), snowNoise = sn.value("noise_m", 0.0), snowNoiseScale = std::max(1.0, sn.value("noise_scale_m", 26.0));
+        snowSteep = sn.value("steep_max", 1e9);
+        snowProm = sn.value("prominence_m", 0.0), snowPromR = std::clamp(sn.value("prominence_r_m", 64.0), 8.0, 128.0), snowAlways = sn.value("always_from_m", 1e9);
+        if (paintMats.empty()) paintOn = false;
+        for (auto& [k, c] : chunks) c.painted = false;
+    }
+    // a corner's height anywhere (the chunk's own patch or a neighbour's; clamped into `own`)
+    double cornerH(const HeightPatch& own, int gx, int gy) const {
+        const int ox = gx - own.x0, oy = gy - own.y0;
+        if (ox >= 0 && oy >= 0 && ox <= own.w && oy <= own.h) return own.at(ox, oy);
+        const int cx = int(std::floor(double(gx) / CH)), cy = int(std::floor(double(gy) / CH));
+        if (const auto it = heights.find((long long)cx * 65536 + cy); it != heights.end()) {
+            const HeightPatch& hp = it->second;
+            const int x = gx - hp.x0, y = gy - hp.y0;
+            if (x >= 0 && y >= 0 && x <= hp.w && y <= hp.h) return hp.at(x, y);
+        }
+        return own.at(std::clamp(ox, 0, own.w), std::clamp(oy, 0, own.h));
+    }
+    // the natural ground of a chunk painted pixel by pixel over its tiles: the material by the
+    // slope and the height, the tone by the light, the strata and the noise; roads, floors,
+    // fields and water stay tiles (their pixels are left clear)
+    void paintTerrain(const Chunk& c, int x0, int y0, int w, int h, const std::string& ground) {
+        const auto hi = heights.find((long long)int(std::floor(double(x0) / CH)) * 65536 + int(std::floor(double(y0) / CH)));
+        if (hi == heights.end() || w <= 0 || h <= 0) return;
+        const HeightPatch& own = hi->second;
+        if (own.w != w || own.h != h) return;
+        const int P = paintPpm, PW = w * P, PH = h * P;
+        // corners with a ring of 2 round the chunk
+        const int CW = w + 5, CHh = h + 5;
+        std::vector<float> cor(std::size_t(CW) * std::size_t(CHh));
+        for (int y = 0; y < CHh; ++y)
+            for (int x = 0; x < CW; ++x) cor[std::size_t(y) * CW + x] = float(cornerH(own, x0 + x - 2, y0 + y - 2));
+        // the cells' materials with a ring of 1 (the neighbours' ground where they are known)
+        const int GW = w + 2;
+        std::vector<int> gm(std::size_t(GW) * std::size_t(h + 2), -2);
+        auto matOf = [&](int gi) { return gi >= 0 && gi < int(paintOfGround.size()) ? paintOfGround[std::size_t(gi)] : -1; };
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) {
+                const std::size_t i = std::size_t(y * w + x);
+                gm[std::size_t(y + 1) * GW + (x + 1)] = matOf(i < ground.size() ? ground[i] - 97 : 0);
+            }
+        for (int y = -1; y <= h; ++y)
+            for (int x = -1; x <= w; ++x) {
+                if (x >= 0 && y >= 0 && x < w && y < h) continue;
+                int m = gm[std::size_t(std::clamp(y, 0, h - 1) + 1) * GW + (std::clamp(x, 0, w - 1) + 1)];
+                const int gx = x0 + x, gy = y0 + y, cx = int(std::floor(double(gx) / CH)), cy = int(std::floor(double(gy) / CH));
+                if (const auto nb = chunks.find(std::to_string(cx) + "," + std::to_string(cy)); nb != chunks.end() && nb->second.j.is_object()) {
+                    const Json& nj = nb->second.j;
+                    const int nw = int(num(nj, "w")), nx = gx - int(num(nj, "x0")), ny = gy - int(num(nj, "y0"));
+                    if (nj.contains("ground") && nj["ground"].is_string() && nx >= 0 && ny >= 0 && nx < nw) {
+                        const std::string& ng = nj["ground"].get_ref<const std::string&>();
+                        if (const std::size_t k = std::size_t(ny * nw + nx); k < ng.size()) m = matOf(ng[k] - 97);
+                    }
+                }
+                gm[std::size_t(y + 1) * GW + (x + 1)] = m;
+            }
+        // the smooth height (Catmull-Rom over the corners) on the paint's grid with a ring of 1
+        const int HW = PW + 2, HH = PH + 2;
+        std::vector<float> H(std::size_t(HW) * std::size_t(HH));
+        auto cr = [](double t, double* wgt) {
+            const double t2 = t * t, t3 = t2 * t;
+            wgt[0] = -0.5 * t3 + t2 - 0.5 * t, wgt[1] = 1.5 * t3 - 2.5 * t2 + 1, wgt[2] = -1.5 * t3 + 2 * t2 + 0.5 * t, wgt[3] = 0.5 * t3 - 0.5 * t2;
+        };
+        std::vector<double> wxs(std::size_t(HW) * 4);
+        std::vector<int> ixs(static_cast<std::size_t>(HW));
+        for (int px = 0; px < HW; ++px) {
+            const double u = (px - 1 + 0.5) / P;
+            const double f = std::floor(u);
+            ixs[std::size_t(px)] = int(f);
+            cr(u - f, &wxs[std::size_t(px) * 4]);
+        }
+        for (int py = 0; py < HH; ++py) {
+            const double v = (py - 1 + 0.5) / P, fv = std::floor(v);
+            const int iy = int(fv);
+            double wy[4];
+            cr(v - fv, wy);
+            for (int px = 0; px < HW; ++px) {
+                const int ix = ixs[std::size_t(px)];
+                const double* wx = &wxs[std::size_t(px) * 4];
+                double sum = 0;
+                for (int b = 0; b < 4; ++b) {
+                    const float* row = &cor[std::size_t(iy + b + 1) * CW + std::size_t(ix + 1)];   // corner iy - 1 + b, ring 2
+                    sum += wy[b] * (wx[0] * row[0] + wx[1] * row[1] + wx[2] * row[2] + wx[3] * row[3]);
+                }
+                H[std::size_t(py) * HW + px] = float(sum);
+            }
+        }
+        // the lowest ground within snowPromR of a coarse grid's points (every 8 m): a point's
+        // rise over it is how much of a peak it is
+        const int LS = 8, LW = w / LS + 2, LH = h / LS + 2;
+        std::vector<float> low;
+        if (paintSnow >= 0 && snowProm > 0) {
+            // minima of 8 m blocks first, then of the blocks within the radius
+            const int R = int(std::ceil(snowPromR / LS)), BW = LW + 2 * R, BH = LH + 2 * R;
+            std::vector<float> blk(std::size_t(BW) * std::size_t(BH));
+            for (int by = 0; by < BH; ++by)
+                for (int bx = 0; bx < BW; ++bx) {
+                    float m = 1e9f;
+                    for (int sy = 0; sy < 2; ++sy)
+                        for (int sx = 0; sx < 2; ++sx) m = std::min(m, float(cornerH(own, x0 + (bx - R) * LS + sx * 4, y0 + (by - R) * LS + sy * 4)));
+                    blk[std::size_t(by) * BW + bx] = m;
+                }
+            low.resize(std::size_t(LW) * std::size_t(LH));
+            for (int ly2 = 0; ly2 < LH; ++ly2)
+                for (int lx2 = 0; lx2 < LW; ++lx2) {
+                    float m = 1e9f;
+                    for (int dy = -R; dy <= R; ++dy)
+                        for (int dx = -R; dx <= R; ++dx)
+                            if (dx * dx + dy * dy <= R * R) m = std::min(m, blk[std::size_t(ly2 + R + dy) * BW + (lx2 + R + dx)]);
+                    low[std::size_t(ly2) * LW + lx2] = m;
+                }
+        }
+        const double ln = std::sqrt(v3.light[0] * v3.light[0] + v3.light[1] * v3.light[1] + v3.light[2] * v3.light[2]);
+        const double lx = v3.light[0] / ln, ly = v3.light[1] / ln, lz = v3.light[2] / ln;
+        auto fbm = [](double x, double y, std::uint32_t seed) { return (noise2(x, y, seed) * 2 + noise2(x * 2.3 + 11.7, y * 2.3 - 4.1, seed + 1u)) / 3; };
+        auto ridged = [](double x, double y, std::uint32_t seed) {
+            const double a = 1 - std::abs(noise2(x, y, seed) * 2 - 1), b = 1 - std::abs(noise2(x * 2.1 + 3.3, y * 2.1 + 7.7, seed + 1u) * 2 - 1);
+            return (a * a * 2 + b * b) / 3;
+        };
+        std::vector<std::uint32_t> buf(std::size_t(PW) * std::size_t(PH), 0u);
+        const double step = 1.0 / P;
+        for (int py = 0; py < PH; ++py)
+            for (int px = 0; px < PW; ++px) {
+                const int cxl = px / P, cyl = py / P;
+                const int ownMat = gm[std::size_t(cyl + 1) * GW + (cxl + 1)];
+                if (ownMat < 0) continue;   // a road, a floor, a field, water: its tile stays
+                const double wx = x0 + (px + 0.5) * step, wy = y0 + (py + 0.5) * step;
+                const std::size_t hi0 = std::size_t(py + 1) * HW + std::size_t(px + 1);
+                const double hh = H[hi0];
+                const double gx = (H[hi0 + 1] - H[hi0 - 1]) / (2 * step), gy = (H[hi0 + HW] - H[hi0 - HW]) / (2 * step);
+                const double slope = std::sqrt(gx * gx + gy * gy);
+                // the cell's material, its border warped
+                int mat = ownMat;
+                if (paintWarp > 0) {
+                    const double ox = (noise2(wx / 2.3, wy / 2.3, 91u) - 0.5) * 2 * paintWarp, oy = (noise2(wx / 2.3 + 40, wy / 2.3 - 17, 92u) - 0.5) * 2 * paintWarp;
+                    const int qx = std::clamp(int(std::floor(wx + ox)) - x0, -1, w), qy = std::clamp(int(std::floor(wy + oy)) - y0, -1, h);
+                    if (const int m2 = gm[std::size_t(qy + 1) * GW + (qx + 1)]; m2 >= 0) mat = m2;
+                }
+                double rim = 1e9;   // how near the material's edge (in its own units)
+                const double rn = fbm(wx / rockNoiseM, wy / rockNoiseM, 71u) - 0.5;
+                if (paintRock >= 0) {
+                    const double over = slope - rockSlope * (1.0 + 2.0 * rockNoise * rn);
+                    if (over > 0) mat = paintEarth >= 0 && hh < earthBelow ? paintEarth : paintRock, rim = over;
+                }
+                if (paintSnow >= 0) {
+                    const double sj = (fbm(wx / snowNoiseScale, wy / snowNoiseScale, 73u) - 0.5) * 2 * snowNoise;
+                    double sn = hh + sj - snowFrom;
+                    if (!low.empty() && hh + sj < snowAlways) {
+                        const double fx = (px + 0.5) * step / LS, fy = (py + 0.5) * step / LS;
+                        const int ix = int(fx), iy = int(fy);
+                        const double tx = fx - ix, ty = fy - iy;
+                        auto Lw = [&](int a, int b) { return double(low[std::size_t(b) * LW + a]); };
+                        const double lo = (Lw(ix, iy) * (1 - tx) + Lw(ix + 1, iy) * tx) * (1 - ty) + (Lw(ix, iy + 1) * (1 - tx) + Lw(ix + 1, iy + 1) * tx) * ty;
+                        sn = std::min(sn, hh + sj * 0.5 - lo - snowProm);
+                    }
+                    if (sn > 0 && slope * (1.0 + rn) <= snowSteep) mat = paintSnow, rim = std::min(sn, (snowSteep - slope * (1.0 + rn)) * 3.0);
+                }
+                const PaintMat& pm = paintMats[std::size_t(mat)];
+                // the light: the slope (with the material's facets) against the sun
+                double nx = -gx * v3.vk, ny = -gy * v3.vk;
+                if (pm.facet > 0) {
+                    const double e = 0.35, fm = pm.facetM;
+                    const double f0 = ridged(wx / fm, wy / fm, 81u);
+                    nx -= (ridged((wx + e) / fm, wy / fm, 81u) - f0) / e * pm.facet * fm * 0.5;
+                    ny -= (ridged(wx / fm, (wy + e) / fm, 81u) - f0) / e * pm.facet * fm * 0.5;
+                }
+                const double nn = std::sqrt(nx * nx + ny * ny + 1.0);
+                const double d = (nx * lx + ny * ly + lz) / nn - lz;   // 0 on flat ground
+                bool joint = false;
+                double t = pm.base + pm.light * d;
+                t += pm.patch * (fbm(wx / pm.patchM, wy / pm.patchM, 61u + std::uint32_t(mat)) - 0.5);
+                t += pm.fine * (noise2(wx / pm.fineM, wy / pm.fineM, 63u + std::uint32_t(mat)) - 0.5);
+                if (pm.strata > 0) {
+                    const double band = (hh + (noise2(wx / 5.0, wy / 5.0, 65u) - 0.5) * 1.6) / pm.strataM;
+                    const int bi = int(std::floor(band));
+                    t += pm.strata * (double(hash2(bi, 7, 67u) & 0xff) / 255.0 - 0.5);
+                    joint = band - bi < 0.14;   // the dark joint between the layers
+                }
+                const int n = int(pm.ramp.size());
+                int k = std::max(pm.floor, int(std::floor(std::clamp(t, 0.0, 0.999) * n)));
+                if (joint) k -= 1;
+                if (pm.speck > 0) {
+                    const std::uint32_t hs = hash2(x0 * P + px, y0 * P + py, 69u);
+                    if (double(hs & 0xffff) / 65535.0 < pm.speck) k += (hs >> 16) & 1 ? 1 : -1;
+                }
+                if (pm.rim > 0 && rim < pm.rim) k = mat == paintSnow ? std::max(0, k - 2) : 0;
+                buf[std::size_t(py) * PW + px] = pm.ramp[std::size_t(std::clamp(k, 0, n - 1))];
+            }
+        (void)c;
+        SDL_Texture* t = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, PW, PH);
+        if (!t) return;
+        SDL_UpdateTexture(t, nullptr, buf.data(), PW * 4);
+        SDL_SetTextureScaleMode(t, SDL_SCALEMODE_NEAREST);
+        SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
+        const SDL_FRect dst{0, 0, float(w * T), float(h * T)};
+        SDL_RenderTexture(ren, t, nullptr, &dst);
+        SDL_DestroyTexture(t);
+    }
+    // what grows on a chunk: at most one thing a cell, by the cell's hash, the ground's rules
+    // and their clumps; nothing by walls, on plots, in rooms or on the sim's things
+    void scatterChunk(Chunk& c) {
+        c.decor.clear();
+        c.scattered = true;
+        if (scatterRules.empty()) return;
+        const Json& j = c.j;
+        const int w = int(num(j, "w")), h = int(num(j, "h")), x0 = int(num(j, "x0")), y0 = int(num(j, "y0"));
+        const std::string ground = str(j, "ground"), crop = str(j, "crop");
+        if (w <= 0 || h <= 0 || ground.size() < std::size_t(w * h)) return;
+        const Json names = ST.value("ground", Json::array());
+        const Json sc = NATURE.value("scatter", Json::object());
+        const std::uint32_t seed = std::uint32_t(sc.value("seed", 1));
+        const double clumpM = std::max(2.0, sc.value("clump_m", 22.0)), clear = sc.value("clear_m", 2.0);
+        std::vector<std::uint8_t> busy(std::size_t(w * h), 0);
+        auto mark = [&](double ax, double ay, double bx, double by) {
+            for (int y = std::max(0, int(std::floor(ay - clear)) - y0); y <= std::min(h - 1, int(std::floor(by + clear)) - y0); ++y)
+                for (int x = std::max(0, int(std::floor(ax - clear)) - x0); x <= std::min(w - 1, int(std::floor(bx + clear)) - x0); ++x) busy[std::size_t(y * w + x)] = 1;
+        };
+        for (const auto& [k, o] : chunks) {   // the neighbours' walls reach over the border too
+            if (std::abs(num(o.j, "x0") - x0) > CH || std::abs(num(o.j, "y0") - y0) > CH) continue;
+            for (const auto& e : arr(o.j, "edges")) {
+                const bool hz = str(e, "axis") == "h";
+                mark(num(e, "x"), num(e, "y"), num(e, "x") + (hz ? num(e, "len") : 0), num(e, "y") + (hz ? 0 : num(e, "len")));
+            }
+            for (const auto& r : arr(o.j, "rooms")) mark(num(r, "x0"), num(r, "y0"), num(r, "x1"), num(r, "y1"));
+            for (const auto& th : arr(o.j, "things"))
+                if (th.is_array() && th.size() >= 4) mark(th[2].get<double>() + clear - 0.6, th[3].get<double>() + clear - 0.6, th[2].get<double>() - clear + 0.6, th[3].get<double>() - clear + 0.6);
+        }
+        const auto hp = heights.find((long long)(x0 / CH) * 65536 + y0 / CH);
+        std::vector<const std::vector<ScatterRule>*> byGround(names.size(), nullptr);
+        for (std::size_t g = 0; g < names.size(); ++g)
+            if (const auto it = scatterRules.find(names[g].get<std::string>()); it != scatterRules.end()) byGround[g] = &it->second;
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) {
+                const std::size_t i = std::size_t(y * w + x);
+                const int g = ground[i] - 97;
+                if (g < 0 || g >= int(byGround.size()) || !byGround[std::size_t(g)] || busy[i]) continue;
+                if (i < crop.size() && crop[i] != '.') continue;
+                const int X = x0 + x, Y = y0 + y;
+                double slope = 0;
+                if (hp != heights.end()) {
+                    const HeightPatch& H = hp->second;
+                    slope = std::hypot(double(H.at(x + 1, y)) - H.at(x, y), double(H.at(x, y + 1)) - H.at(x, y));
+                }
+                // one draw a cell: the rules take their shares of it in turn
+                double u = double(hash2(X, Y, seed) & 0xffffff) / double(0x1000000);
+                int ri = 0;
+                for (const ScatterRule& r : *byGround[std::size_t(g)]) {
+                    ++ri;
+                    if (slope < r.slopeMin || slope > r.slopeMax) continue;
+                    // clumps: the density swings between 0 and twice its mean with a noise of the rule's own
+                    const double nz = noise2(X / clumpM, Y / clumpM, seed * 31u + std::uint32_t(ri) * 977u);
+                    const double k = 1.0 + r.clump * (std::clamp((nz - 0.5) * 3.2, -1.0, 1.0));
+                    const double share = r.n / 1000.0 * k;
+                    if (u < share) {
+                        const std::uint32_t hh = hash2(X, Y, seed + 7u + std::uint32_t(ri));
+                        Chunk::Decor d;
+                        d.x = float(X + 0.2 + 0.6 * double(hh & 0xff) / 255.0);
+                        d.y = float(Y + 0.2 + 0.6 * double((hh >> 8) & 0xff) / 255.0);
+                        d.sprite = &r.pick[std::size_t((hh >> 16) % r.pick.size())];
+                        d.shadow = r.shadow;
+                        c.decor.push_back(d);
+                        break;
+                    }
+                    u -= share;
+                }
+            }
+    }
+    // LR-178: view3d.json (keeps the camera's turn)
+    void loadView3d(const Json& j) {
+        View3d d;
+        v3.enabled = j.value("enabled", d.enabled);
+        v3.pitchDeg = j.value("pitch_deg", d.pitchDeg);
+        v3.vk = j.value("vertical_scale", d.vk);
+        v3.oblGround = j.value("ground_px", 0.0) / T, v3.oblHeight = j.value("height_px", 0.0) / T;   // LR-180: the oblique view
+        v3.stepDeg = j.value("turn_step_deg", d.stepDeg);
+        v3.turnDegS = j.value("turn_speed_deg_s", d.turnDegS);
+        v3.ambient = j.value("ambient", d.ambient);
+        v3.diffuse = j.value("diffuse", d.diffuse);
+        v3.shadeMin = j.value("shade_min", d.shadeMin);
+        v3.flatBright = j.value("flat_brightness", d.flatBright);
+        if (!yawSet) v3.yaw = v3.yawTo = j.value("yaw_deg", 0.0) * 3.14159265358979 / 180.0, yawSet = true;   // LR-179: the camera starts isometric
+        if (j.contains("light") && j["light"].is_array() && j["light"].size() == 3)
+            for (int k = 0; k < 3; ++k) v3.light[k] = j["light"][std::size_t(k)].get<double>();
+    }
+
     // --- ground chunks --------------------------------------------------------------------
     // LR-156: the cliff pieces a cell shows, bottom first (as web/game2d.js cliffPieces): the mask
     // of its higher neighbours (1 N, 2 E, 4 S, 8 W, 16 NE, 32 SE, 64 SW, 128 NW), style, ramp, variant
@@ -1330,6 +2005,106 @@ struct Window::Impl : Ctx {
         const Json tiles = MAP.value("tiles", Json::object());
         if (tiles.contains(g) && tiles[g].is_array() && !tiles[g].empty()) return tiles[g][std::size_t(v) % tiles[g].size()].get<std::string>();
         return "tl_grass";
+    }
+    // LR-178: where two grounds meet, the one higher in map2d.json "blend.order" reaches over
+    // the edge into the other's cell with a ragged pixel border and a darker rim (side and
+    // corner pieces cut from its own tile, made once into the atlas)
+    Sprite blendPiece(const std::string& tile, int side, int variant) {
+        const std::string k = "blend:" + tile + ":" + std::to_string(side) + ":" + std::to_string(variant);
+        if (const Sprite* sp = atlas.find(k)) return *sp;
+        Pixels p = sprites.get(tile);
+        if (p.size != T) return atlas.put(k, Pixels{});
+        const Json B = MAP.value("blend", Json::object());
+        const int d0 = B.contains("depth_px") ? B["depth_px"][0].get<int>() : 2, d1 = B.contains("depth_px") ? B["depth_px"][1].get<int>() : 4;
+        const double rim = B.value("rim", 0.62);
+        // the reach along the edge: a ragged line in whole pixels, steps of at most one
+        std::array<int, T> reach{};
+        std::uint32_t hsh = std::uint32_t(variant * 2654435761u + 977u);
+        int r = (d0 + d1) / 2;
+        for (int a = 0; a < T; ++a) {
+            hsh = hsh * 1664525u + 1013904223u;
+            const int st = int((hsh >> 24) % 3) - 1;
+            r = std::clamp(r + st, d0, d1);
+            reach[std::size_t(a)] = r;
+        }
+        auto inside = [&](int x, int y) -> bool {
+            if (x < 0 || y < 0 || x >= T || y >= T) return false;
+            if (side < 4) {   // N E S W: depth from that edge
+                const int along = side == 0 || side == 2 ? x : y;
+                const int from = side == 0 ? y : side == 1 ? T - 1 - x : side == 2 ? T - 1 - y : x;
+                return from < reach[std::size_t(along)];
+            }
+            // corners NE SE SW NW: a ragged quarter round the corner
+            const int cx = side == 4 || side == 5 ? T - 1 : 0, cy = side == 4 || side == 7 ? 0 : T - 1;
+            const double d = std::hypot(double(x - cx), double(y - cy));
+            return d < reach[std::size_t((x + y) % T)] + 0.6;
+        };
+        for (int y = 0; y < T; ++y)
+            for (int x = 0; x < T; ++x) {
+                Rgba& c = p.px[std::size_t(y * T + x)];
+                if (!inside(x, y)) {
+                    c = 0;
+                    continue;
+                }
+                // the rim: a kept pixel next to a cut one inside the cell
+                const bool edge = (!inside(x - 1, y) && x > 0) || (!inside(x + 1, y) && x < T - 1) || (!inside(x, y - 1) && y > 0) || (!inside(x, y + 1) && y < T - 1);
+                if (edge && (c >> 24)) c = mulRgb(c, rim);
+            }
+        return atlas.put(k, p);
+    }
+    void blendGround(const Json& j, const std::string& ground, const std::string& var, const Json& names) {
+        const Json B = MAP.value("blend", Json::object());
+        if (!B.contains("order") || !B["order"].is_array()) return;
+        std::vector<int> rank(names.size(), -1);
+        for (std::size_t g = 0; g < names.size(); ++g)
+            for (std::size_t o = 0; o < B["order"].size(); ++o)
+                if (B["order"][o] == names[g]) rank[g] = int(o);
+        const int w = int(num(j, "w")), h = int(num(j, "h")), nv = std::max(1, B.value("variants", 3));
+        const int bx0 = int(num(j, "x0")), by0 = int(num(j, "y0"));
+        auto G = [&](int x, int y) -> int {
+            if (x < 0 || y < 0 || x >= w || y >= h) {   // LR-179: the neighbour chunk's ground
+                const int X = bx0 + x, Y = by0 + y;
+                if (X < 0 || Y < 0) return -1;
+                const auto nb = chunks.find(std::to_string(X / CH) + "," + std::to_string(Y / CH));
+                if (nb == chunks.end()) return -1;
+                const Json& nj = nb->second.j;
+                const int nw = int(num(nj, "w")), lx = X - int(num(nj, "x0")), ly = Y - int(num(nj, "y0"));
+                if (!nj.contains("ground") || !nj["ground"].is_string()) return -1;
+                const std::string& ng = nj["ground"].get_ref<const std::string&>();
+                const std::size_t i = std::size_t(ly * nw + lx);
+                return lx >= 0 && ly >= 0 && lx < nw && i < ng.size() ? ng[i] - 97 : -1;
+            }
+            const std::size_t i = std::size_t(y * w + x);
+            return i < ground.size() ? ground[i] - 97 : -1;
+        };
+        auto R = [&](int g) { return g >= 0 && g < int(rank.size()) ? rank[std::size_t(g)] : -1; };
+        static const int dx[8] = {0, 1, 0, -1, 1, 1, -1, -1}, dy[8] = {-1, 0, 1, 0, -1, 1, 1, -1};
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) {
+                const int own = G(x, y), ro = R(own);
+                if (ro < 0) continue;
+                const std::size_t i = std::size_t(y * w + x);
+                const int v = i * 2 + 1 < var.size() ? std::stoi(var.substr(i * 2, 2), nullptr, 16) : 0;
+                // the higher grounds round the cell, lowest rank first so the highest lies on top
+                std::vector<std::pair<int, int>> over;   // (rank, side)
+                for (int d = 0; d < 8; ++d) {
+                    const int n = G(x + dx[d], y + dy[d]), rn = R(n);
+                    if (rn <= ro) continue;
+                    if (d >= 4) {   // a corner only where neither side next to it is that ground
+                        const int a = G(x + dx[d], y), b = G(x, y + dy[d]);
+                        if (a == n || b == n) continue;
+                    }
+                    over.push_back({rn, d});
+                }
+                std::sort(over.begin(), over.end());
+                for (const auto& [rn, d] : over) {
+                    const int n = G(x + dx[d], y + dy[d]);
+                    const std::string gname = names[std::size_t(n)].get<std::string>();
+                    // the piece's raggedness follows the shared edge, so both sides of a long border vary
+                    const int along = d == 0 || d == 2 ? x : y;
+                    blit(blendPiece(tileSprite(gname, v), d, (along * 7 + (d < 4 ? 0 : 3) + v) % nv), float(x * T), float(y * T), T, T);
+                }
+            }
     }
     void paintChunk(Chunk& c) {
         if (!c.tex) {
@@ -1361,14 +2136,17 @@ struct Window::Impl : Ctx {
                     continue;
                 }
                 const Sprite sp = sprite(tileSprite(gname, v));
-                const bool turn = gname == "grass" || gname == "meadow" || gname == "forest" || gname == "marsh" || gname == "sand";
+                const bool turn = gname == "grass" || gname == "meadow" || gname == "forest" || gname == "marsh" || gname == "sand" ||
+                                  gname == "rock" || gname == "snow" || gname == "dirt";   // LR-178
                 const int rot = turn ? (v >> 4) & 3 : 0;
                 blit(sp, float(x * T), float(y * T), T, T, 1.0f, rot * 90.0);
             }
+        if (!glyphs) blendGround(j, ground, var, names);   // LR-178: pixel edges between the grounds
+        if (!glyphs && painted3d()) paintTerrain(c, x0, y0, w, h, ground);   // LR-179: one painted terrain over the natural ground
         // LR-156: the relief: lower ground a little darker (the cliffs come over the crops)
         const std::string level = str(j, "level");
         const Json crules = CLIFFS.value("rules", Json::object());
-        if (!level.empty() && !glyphs) {
+        if (!level.empty() && !glyphs && !use3d()) {   // LR-178: the 3D view lights the slopes itself
             const double low = num(crules, "shade_low", 0.16), per = num(crules, "shade_per_level", 0.02);
             for (int y = 0; y < h; ++y)
                 for (int x = 0; x < w; ++x) {
@@ -1406,7 +2184,7 @@ struct Window::Impl : Ctx {
         // LR-156: cliffs of the higher neighbours (mask, style, ramp per cell; web/game2d.js cliffPieces)
         const std::string cliff = str(j, "cliff"), cstyle = str(j, "cliff_style");
         const Json cstyles = j.value("cliff_styles", Json::array());
-        if (!cliff.empty() && cstyle.size() * 2 == cliff.size()) {
+        if (!cliff.empty() && cstyle.size() * 2 == cliff.size() && !use3d()) {
             const int nv = std::max(1, int(num(crules, "variants", 1)));
             for (int y = 0; y < h; ++y)
                 for (int x = 0; x < w; ++x) {
@@ -1430,6 +2208,7 @@ struct Window::Impl : Ctx {
         // walls, doors, windows of the ground storey on the cell lines (4 px strips)
         auto pc = [&](char l) { return col(sprites.colour(l)); };
         for (const auto& e : arr(j, "edges")) {
+            if (use3d()) break;   // LR-179: the walls stand up (drawWallBox)
             if (num(e, "z") != 0 || str(e, "kind") == "gable") continue;
             const std::string piece = str(e, "piece"), kind = str(e, "kind");
             char a = 'n', b = 'N';
@@ -1468,6 +2247,7 @@ struct Window::Impl : Ctx {
         SDL_SetRenderTarget(ren, was);
         c.painted = true;
         c.glyph = glyphs;
+        c.as3d = use3d();
     }
     void requestChunk(int cx, int cy) {
         const std::string k = std::to_string(cx) + "," + std::to_string(cy);
@@ -1483,11 +2263,24 @@ struct Window::Impl : Ctx {
         c.j = parseOr(b, Json::object());
         c.painted = false;
         ++chunkVersion;
+        // LR-179: the ground edges and the scatter look over the border: the neighbours follow
+        for (int dy = -1; dy <= 1; ++dy)
+            for (int dx = -1; dx <= 1; ++dx)
+                if (const auto nb = chunks.find(std::to_string(cx + dx) + "," + std::to_string(cy + dy)); nb != chunks.end())
+                    nb->second.painted = false, nb->second.scattered = false;
+        // LR-178: the corner heights (decimetres) for the 3D view
+        const Json& hm = c.j.contains("hm") ? c.j["hm"] : Json();
+        const int w = int(num(c.j, "w")), h = int(num(c.j, "h"));
+        if (hm.is_array() && w > 0 && h > 0 && hm.size() == std::size_t(w + 1) * std::size_t(h + 1)) {
+            HeightPatch& hp = heights[(long long)cx * 65536 + cy];
+            hp.x0 = int(num(c.j, "x0")), hp.y0 = int(num(c.j, "y0")), hp.w = w, hp.h = h;
+            hp.v.resize(hm.size());
+            for (std::size_t i = 0; i < hm.size(); ++i) hp.v[i] = hm[i].is_number() ? hm[i].get<float>() / 10.0f : 0.0f;
+        }
     }
     std::vector<std::pair<int, int>> visibleChunks() const {
         double x0, y0, x1, y1;
-        toWorld(0, 0, x0, y0);
-        toWorld(mapW(), mapH(), x1, y1);
+        viewBox(0, x0, y0, x1, y1);   // LR-178: the 3D view turns and lifts the box
         const double size = num(ST, "size", 12000);
         std::vector<std::pair<int, int>> out;
         for (int cy = int(std::floor(y0 / CH)); cy <= int(std::floor(y1 / CH)); ++cy)
@@ -1496,15 +2289,19 @@ struct Window::Impl : Ctx {
         return out;
     }
     void forgetFarChunks() {
-        if (chunks.size() < 72) return;
+        if (chunks.size() < 110) return;
         std::vector<std::pair<double, std::string>> far;
         for (const auto& [k, c] : chunks) {
             const double cx = num(c.j, "x0") + CH / 2.0, cy = num(c.j, "y0") + CH / 2.0;
             far.push_back({std::hypot(cx - camX, cy - camY), k});
         }
         std::sort(far.begin(), far.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
-        for (std::size_t i = 0; i < far.size() && chunks.size() > 48; ++i) {
+        for (std::size_t i = 0; i < far.size() && chunks.size() > 80; ++i) {
             if (chunks[far[i].second].tex) SDL_DestroyTexture(chunks[far[i].second].tex);
+            {
+                const Json& fj = chunks[far[i].second].j;
+                heights.erase((long long)(int(num(fj, "x0")) / CH) * 65536 + int(num(fj, "y0")) / CH);
+            }
             chunks.erase(far[i].second);
             ++chunkVersion;
         }
@@ -1674,7 +2471,7 @@ struct Window::Impl : Ctx {
             v.walked += s;
             v.moving = true;
             if (int(std::floor(v.x)) + int(std::floor(v.y)) != before) v.bob ^= 1;
-            v.face = std::abs(dx) > std::abs(dy) ? (dx > 0 ? 'E' : 'W') : (dy > 0 ? 'S' : 'N');
+            v.face = sideOf(dx, dy);   // LR-178: the side shown is the screen's
         }
         // LR-152: the fighters of a fight being played stand where the fight puts them
         const double now = nowMs();
@@ -1800,6 +2597,12 @@ struct Window::Impl : Ctx {
     }
 
     // --- walking the player's person (play.js) ------------------------------------------------
+    // LR-178: the side a figure going (dx, dy) in the world shows: as the screen sees the step
+    char sideOf(double dx, double dy) const {
+        double fx = dx, fy = dy;
+        if (use3d()) fx = dx * v3.c - dy * v3.s, fy = dx * v3.s + dy * v3.c;
+        return std::abs(fx) > std::abs(fy) ? (fx > 0 ? 'E' : 'W') : (fy > 0 ? 'S' : 'N');
+    }
     void walkMe(double dt) {
         if (me < 0) return;
         const auto it = vis.find(me);
@@ -1813,6 +2616,7 @@ struct Window::Impl : Ctx {
         if (!typing) {
             dx = (k[SDL_SCANCODE_D] ? 1 : 0) - (k[SDL_SCANCODE_A] ? 1 : 0);
             dy = (k[SDL_SCANCODE_S] ? 1 : 0) - (k[SDL_SCANCODE_W] ? 1 : 0);
+            if ((dx || dy) && use3d()) v3.screenDirToWorld(dx, dy, dx, dy);   // LR-178: the keys go along the screen
         }
         const double t = nowMs();
         // LR-152: a spent body cannot run (stamina back above the data's share first)
@@ -1841,7 +2645,7 @@ struct Window::Impl : Ctx {
             else path.clear();
             v.walked += std::hypot(v.x - wx, v.y - wy);
             if (int(std::floor(v.x)) + int(std::floor(v.y)) != before) v.bob ^= 1;
-            v.face = std::abs(dx) > std::abs(dy) ? (dx > 0 ? 'E' : 'W') : (dy > 0 ? 'S' : 'N');
+            v.face = sideOf(dx, dy);   // LR-178: the side shown is the screen's
             v.moving = true;
             v.driven = true;
             lastMove = t;
@@ -1915,8 +2719,9 @@ struct Window::Impl : Ctx {
                 ++asked;
                 requestChunk(cx, cy);   // things change: felled trees, new pieces
             }
-            if (!c.painted || c.glyph != glyphs) paintChunk(c);
+            if (!c.painted || c.glyph != glyphs || c.as3d != use3d()) paintChunk(c);
             if (!c.tex) continue;
+            if (use3d()) continue;   // LR-178: laid over the relief below (drawGround3d)
             float sx, sy;
             toScreen(num(c.j, "x0"), num(c.j, "y0"), sx, sy);
             const SDL_FRect d{sx, sy, float(num(c.j, "w") * tp), float(num(c.j, "h") * tp)};
@@ -1924,14 +2729,19 @@ struct Window::Impl : Ctx {
             SDL_RenderTexture(ren, c.tex, &s, &d);
         }
         forgetFarChunks();
-        // drawables sorted by their foot: things, pawns
+        const bool in3d = use3d();
+        if (in3d) guard("ground3d", [&] { drawGround3d(vc); });
+        // drawables sorted by their foot: things, pawns (LR-178: in 3D by depth)
         double wx0, wy0, wx1, wy1;
-        toWorld(-tp * 2, -tp * 2, wx0, wy0);
-        toWorld(mapW() + tp * 2, mapH() + tp * 2, wx1, wy1);
+        viewBox(2, wx0, wy0, wx1, wy1);
         struct Item {
             double y;
             const Json* thing;
             const Json* person;
+            int kind = 0;                        // LR-179: 1 a scattered thing, 2 a wall piece, 3 a roof
+            const Chunk::Decor* decor = nullptr;
+            std::size_t idx = 0;
+            double wx = 0, wy = 0;
         };
         std::vector<Item> items;
         const Json thin = MAP.value("thin", Json::object());
@@ -1948,23 +2758,101 @@ struct Window::Impl : Ctx {
                 if (x < x0 || x >= x0 + w || y < y0 || y >= y0 + h) continue;
                 if (x < wx0 || x > wx1 || y < wy0 || y > wy1) continue;
                 if (thin.contains(type) && thin[type].get<int>() > 1 && th[0].get<long long>() % thin[type].get<int>()) continue;
-                items.push_back({y, &th, nullptr});
+                items.push_back({in3d ? v3.depth(x, y, groundH(x, y)) : y, &th, nullptr});
+            }
+            if (in3d) {   // LR-179: the scatter
+                Chunk& ch = it->second;
+                if (!ch.scattered) scatterChunk(ch);
+                for (const Chunk::Decor& d : ch.decor) {
+                    if (d.x < wx0 || d.x > wx1 || d.y < wy0 || d.y > wy1) continue;
+                    Item q{v3.depth(d.x, d.y, groundH(d.x, d.y)), nullptr, nullptr};
+                    q.kind = 1, q.decor = &d, q.wx = d.x, q.wy = d.y;
+                    items.push_back(q);
+                }
+            }
+        }
+        if (in3d) {   // LR-179: walls and roofs stand up
+            buildSolids();
+            for (std::size_t i = 0; i < wallBoxes.size(); ++i) {
+                const WallBox& b = wallBoxes[i];
+                const double mx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2;
+                if (mx < wx0 || mx > wx1 || my < wy0 || my > wy1) continue;
+                Item q{v3.depth(mx, my, b.base), nullptr, nullptr};
+                q.kind = 2, q.idx = i, q.wx = mx, q.wy = my;
+                items.push_back(q);
+            }
+            for (std::size_t i = 0; i < roofSolids.size(); ++i) {
+                const RoofSolid& r = roofSolids[i];
+                double dmax = -1e300;
+                for (const auto& [cxw, cyw] : {std::pair<double, double>{r.x0, r.y0}, {r.x1, r.y0}, {r.x0, r.y1}, {r.x1, r.y1}}) dmax = std::max(dmax, v3.depth(cxw, cyw, r.base));
+                Item q{dmax + 1e-3, nullptr, nullptr};
+                q.kind = 3, q.idx = i, q.wx = (r.x0 + r.x1) / 2, q.wy = (r.y0 + r.y1) / 2;
+                items.push_back(q);
             }
         }
         for (const Json& p : people) {
             const auto it = vis.find(ident(p, "id"));
             if (it == vis.end() || it->second.x < wx0 || it->second.x > wx1 || it->second.y < wy0 || it->second.y > wy1) continue;
-            items.push_back({it->second.y, nullptr, &p});
+            const Vis& pv = it->second;
+            items.push_back({in3d ? v3.depth(pv.x, pv.y, groundH(pv.x, pv.y)) : pv.y, nullptr, &p});
         }
         std::stable_sort(items.begin(), items.end(), [](const Item& a, const Item& b) { return a.y < b.y; });
         // AL-110: the ground's weather, the shadows, what shines (before the drawables cover the ground)
         std::vector<const Json*> things;
         std::vector<const Json*> folk;
-        for (const Item& it : items) (it.thing ? things : folk).push_back(it.thing ? it.thing : it.person);
-        guard("atmos", [&] { atmosBegin(things, folk, sc); });
         for (const Item& it : items)
-            if (it.thing) guard("thing", [&] { drawThing(*it.thing, sc); });
+            if (it.kind == 0) (it.thing ? things : folk).push_back(it.thing ? it.thing : it.person);
+        shadowDecor.clear();
+        for (const Item& it : items)
+            if (it.kind == 1 && it.decor->shadow) shadowDecor.push_back(it.decor);
+        guard("atmos", [&] { atmosBegin(things, folk, sc); });
+        // LR-178: in 3D the ground in front of a drawable that rises over it is drawn again in turn
+        std::vector<double> itemDepth;
+        std::vector<SDL_FRect> itemBox;
+        if (in3d) {
+            const float s = float(sc);
+            for (const Item& it : items) {
+                double x, y;
+                float bw = 48, bh = 64;
+                if (it.kind) {
+                    x = it.wx, y = it.wy;
+                    if (it.kind == 1) {
+                        const Sprite sp = sprite(*it.decor->sprite);
+                        bw = sp.src.w, bh = sp.src.h;
+                    } else bw = bh = 0;   // walls and roofs: the ground is flat round a house
+                } else if (it.thing) {
+                    x = (*it.thing)[2].get<double>(), y = (*it.thing)[3].get<double>();
+                    bw = 24, bh = 24;
+                    if (const std::string* tn = tallSprite((*it.thing)[1].get<std::string>(), (*it.thing)[0].get<long long>())) {
+                        const Sprite sp = sprite(*tn);
+                        bw = sp.src.w, bh = sp.src.h;
+                    }
+                } else {
+                    const Vis& pv = vis[ident(*it.person, "id")];
+                    x = pv.x, y = pv.y;
+                }
+                float fx, fy;
+                toScreen(x, y, fx, fy);
+                itemDepth.push_back(it.y);
+                itemBox.push_back({fx - bw / 2 * s, fy - bh * s, bw * s, bh * s});
+            }
+        }
+        std::vector<std::size_t> occl = in3d ? occluders(itemDepth, itemBox) : std::vector<std::size_t>{};
+        std::size_t oi = 0;
+        for (const Item& it : items) {
+            drawTris3d(occl, oi, it.y);
+            if (it.kind == 1) {
+                float fx, fy;
+                toScreen(it.wx, it.wy, fx, fy);
+                const Sprite sp = sprite(*it.decor->sprite);
+                const SDL_FRect d = uprightRect(sp, fx, fy, float(sc));
+                blit(sp, d.x, d.y, d.w, d.h);
+            } else if (it.kind == 2) guard("wall", [&] { drawWallBox(wallBoxes[it.idx]); });
+            else if (it.kind == 3) guard("roof", [&] { drawRoofSolid(roofSolids[it.idx]); });
+            else if (it.thing) guard("thing", [&] { drawThing(*it.thing, sc); });
             else guard("pawn", [&] { drawPawn(*it.person, vis[ident(*it.person, "id")], sc); });
+        }
+        drawTris3d(occl, oi, 1e300);
         guard("fights", [&] { fights.drawWorld(*this, t, float(sc)); });   // LR-152: weapons, sparks, blood, words
         guard("rites", [&] { drawRites(sc); });   // LR-171: the rites' smoke, sparks, petals; the woohoo cloud
         guard("stamina", [&] { drawStaminaPawn(sc); });
@@ -1978,6 +2866,702 @@ struct Window::Impl : Ctx {
         guard("drawBubbles", [&] { drawBubbles(sc); });
         if (!atmos.enabled) guard("drawNight", [&] { drawNight(); });
     }
+    // --- LR-178: the ground in 3D ------------------------------------------------------------
+    struct Tri3d {
+        double depth = 0, dmin = 0;   // the centroid's depth, the farthest corner's
+        SDL_Texture* tex = nullptr;
+        SDL_Vertex v[3];
+        float x0 = 0, y0 = 0, x1 = 0, y1 = 0;   // screen box
+    };
+    std::vector<Tri3d> tris3d;   // this frame's ground, far first
+    std::vector<const Chunk::Decor*> shadowDecor;   // LR-179: this frame's scattered things that cast a shadow
+    // every visible cell as two triangles over its corners' heights, its tile from the chunk's
+    // texture, lit by its slope; drawn far to near
+    void drawGround3d(const std::vector<std::pair<int, int>>& vc) {
+        tris3d.clear();
+        double bx0, by0, bx1, by1;
+        viewBox(1, bx0, by0, bx1, by1);
+        const float W0 = -float(tilePx()) * 2, H0 = -float(tilePx()) * 2, W1 = mapW() + float(tilePx()) * 2, H1 = mapH() + float(tilePx()) * 4;
+        const float tex = float(CH * T);
+        for (const auto& [cx, cy] : vc) {
+            const auto ci = chunks.find(std::to_string(cx) + "," + std::to_string(cy));
+            const auto hi = heights.find((long long)cx * 65536 + cy);
+            if (ci == chunks.end() || !ci->second.tex || hi == heights.end()) continue;
+            const HeightPatch& hp = hi->second;
+            const int xa = std::max(0, int(std::floor(bx0)) - hp.x0), xb = std::min(hp.w, int(std::ceil(bx1)) - hp.x0);
+            const int ya = std::max(0, int(std::floor(by0)) - hp.y0), yb = std::min(hp.h, int(std::ceil(by1)) - hp.y0);
+            for (int y = ya; y < yb; ++y)
+                for (int x = xa; x < xb; ++x) {
+                    const double X = hp.x0 + x, Y = hp.y0 + y;
+                    const double h00 = hp.at(x, y), h10 = hp.at(x + 1, y), h01 = hp.at(x, y + 1), h11 = hp.at(x + 1, y + 1);
+                    float sx[4], sy[4];
+                    v3.project(X, Y, h00, sx[0], sy[0]);
+                    v3.project(X + 1, Y, h10, sx[1], sy[1]);
+                    v3.project(X, Y + 1, h01, sx[2], sy[2]);
+                    v3.project(X + 1, Y + 1, h11, sx[3], sy[3]);
+                    const float mnx = std::min({sx[0], sx[1], sx[2], sx[3]}), mxx = std::max({sx[0], sx[1], sx[2], sx[3]});
+                    const float mny = std::min({sy[0], sy[1], sy[2], sy[3]}), mxy = std::max({sy[0], sy[1], sy[2], sy[3]});
+                    if (mxx < W0 || mnx > W1 || mxy < H0 || mny > H1) continue;
+                    const float u0 = float(x * T) / tex, u1 = float((x + 1) * T) / tex, t0 = float(y * T) / tex, t1 = float((y + 1) * T) / tex;
+                    const float uu[4] = {u0, u1, u0, u1}, tt[4] = {t0, t0, t1, t1};
+                    const double hh[4] = {h00, h10, h01, h11};
+                    static const int tri[2][3] = {{0, 1, 3}, {0, 3, 2}};
+                    // LR-179: the light by the corner (the slope over two cells round it), so a
+                    // mountainside is shaded smoothly instead of cell by cell
+                    float lc[4];
+                    for (int q = 0; q < 4; ++q) {
+                        const int vx = x + (q & 1), vy = y + (q >> 1);
+                        const int xl = std::max(0, vx - 1), xr = std::min(hp.w, vx + 1), yu = std::max(0, vy - 1), yd = std::min(hp.h, vy + 1);
+                        const double gx = (hp.at(xr, vy) - hp.at(xl, vy)) / std::max(1, xr - xl) * v3.vk;
+                        const double gy = (hp.at(vx, yd) - hp.at(vx, yu)) / std::max(1, yd - yu) * v3.vk;
+                        lc[q] = painted3d() ? 1.0f : float(v3.shade(-gx, -gy, 1.0));   // the painted terrain carries its own light
+                    }
+                    for (const auto& k : tri) {
+                        Tri3d t;
+                        t.tex = ci->second.tex;
+                        double cxw = 0, cyw = 0, chw = 0;
+                        t.dmin = 1e300;
+                        for (int m = 0; m < 3; ++m) {
+                            const int q = k[m];
+                            t.v[m].position = {sx[q], sy[q]};
+                            t.v[m].tex_coord = {uu[q], tt[q]};
+                            t.v[m].color = {lc[q], lc[q], lc[q], 1.0f};
+                            cxw += X + (q & 1), cyw += Y + (q >> 1), chw += hh[q];
+                            t.dmin = std::min(t.dmin, v3.depth(X + (q & 1), Y + (q >> 1), hh[q]));
+                        }
+                        t.depth = v3.depth(cxw / 3, cyw / 3, chw / 3);
+                        t.x0 = std::min({t.v[0].position.x, t.v[1].position.x, t.v[2].position.x});
+                        t.x1 = std::max({t.v[0].position.x, t.v[1].position.x, t.v[2].position.x});
+                        t.y0 = std::min({t.v[0].position.y, t.v[1].position.y, t.v[2].position.y});
+                        t.y1 = std::max({t.v[0].position.y, t.v[1].position.y, t.v[2].position.y});
+                        tris3d.push_back(t);
+                    }
+                }
+        }
+        std::sort(tris3d.begin(), tris3d.end(), [](const Tri3d& a, const Tri3d& b) { return a.depth < b.depth; });
+        std::vector<std::size_t> all(tris3d.size());
+        for (std::size_t i = 0; i < all.size(); ++i) all[i] = i;
+        std::size_t at = 0;
+        drawTris3d(all, at, 1e300);
+    }
+    // --- LR-179: walls and roofs as solids ---------------------------------------------------
+    struct WallBox {
+        double x0 = 0, y0 = 0, x1 = 0, y1 = 0, base = 0, top = 0;
+        char a = 'n', b = 'N';   // the material's two palette letters
+        int kind = 0;            // 0 wall, 1 door, 2 window
+        const char* material = "wood";   // the module's material (walls3d.json)
+        bool full = false;       // a built wall at its whole height (a module's sprite fits)
+        bool flip = false;       // the inside is on the wall's south / east side: the facade looks the other way
+        int mat = -1;            // LR-180: the material (buildMats) of a procedural wall
+        std::uint32_t seed = 0;  // the building's: which of the material's faces
+        double edgeMid = 0, edgeLen = 1;   // the whole edge along its axis (an opening sits at its middle)
+        bool built = true;
+        bool hz = true, first = false, last = false;
+        float alpha = 1.0f;
+    };
+    struct RoofSolid {
+        double x0 = 0, y0 = 0, x1 = 0, y1 = 0, base = 0;   // the building's box, its walls' top
+        std::vector<std::pair<int, int>> cells;            // 1 m cells
+        long long building = -1;
+        std::string cover;                                 // LR-180: the covering (a sprite of build_mats.json)
+        int gable = 0;                                     // 0 hip, 1 the ridge runs east-west, 2 north-south
+        int wallMat = -1;                                  // the walls' material (the gable ends)
+    };
+    std::vector<WallBox> wallBoxes;
+    std::vector<RoofSolid> roofSolids;
+    // this frame's walls (1 m pieces of the edges) and roofs (a hip roof over each closed building)
+    void buildSolids() {
+        wallBoxes.clear();
+        roofSolids.clear();
+        const Json S = V3J.value("solids", Json::object());
+        const double wallM = S.value("wall_m", 2.6), openM = S.value("wall_open_m", 0.7), thick = S.value("wall_thick_m", 0.3), planM = S.value("wall_plan_m", 0.25);
+        const bool none = roofMode == "none";
+        const auto open = roofMode == "auto" ? openBuildings() : std::vector<long long>{};
+        auto isOpen = [&](long long b) { return none || std::find(open.begin(), open.end(), b) != open.end(); };
+        // the rooms of the open buildings: their walls are cut low
+        std::vector<std::array<double, 4>> openRooms;
+        std::unordered_set<long long> seenRoom;
+        for (const auto& [k, c] : chunks)
+            for (const auto& r : arr(c.j, "rooms"))
+                if (num(r, "z") == 0 && isOpen(ident(r, "building")) && seenRoom.insert(ident(r, "id")).second)
+                    openRooms.push_back({num(r, "x0") - 0.5, num(r, "y0") - 0.5, num(r, "x1") + 0.5, num(r, "y1") + 0.5});
+        std::vector<std::array<double, 5>> allRooms;   // every ground-floor room's cells' box, its building
+        for (const auto& [k, c] : chunks)
+            for (const auto& r : arr(c.j, "rooms"))
+                if (num(r, "z") == 0) allRooms.push_back({num(r, "x0"), num(r, "y0"), num(r, "x1"), num(r, "y1"), double(ident(r, "building"))});
+        std::unordered_map<long long, std::map<int, int>> matVotes;   // building -> material -> wall metres
+        std::unordered_set<long long> seenEdge;
+        for (const auto& [k, c] : chunks)
+            for (const auto& e : arr(c.j, "edges")) {
+                if (num(e, "z") != 0 || str(e, "kind") == "gable") continue;
+                const bool hz = str(e, "axis") == "h";
+                const double ex = num(e, "x"), ey = num(e, "y"), len = num(e, "len");
+                if (!seenEdge.insert(((long long)(ex * 4) * 400009LL + (long long)(ey * 4)) * 2 + (hz ? 1 : 0)).second) continue;
+                const std::string piece = str(e, "piece"), kind = str(e, "kind");
+                WallBox proto;
+                if (piece.find("daub") != std::string::npos) proto.a = 'w', proto.b = 'e', proto.material = "daub";
+                else if (piece.find("stone") != std::string::npos) proto.a = 'W', proto.b = 'M', proto.material = "stone";
+                proto.kind = kind == "door" ? 1 : kind == "window" ? 2 : 0;
+                proto.hz = hz;
+                const bool built = flag(e, "built");
+                proto.alpha = built ? 1.0f : 0.5f;
+                const double mx = ex + (hz ? len / 2 : 0), my = ey + (hz ? 0 : len / 2);
+                bool low = none;
+                for (const auto& r : openRooms)
+                    if (mx >= r[0] && mx <= r[2] && my >= r[1] && my <= r[3]) low = true;
+                const double hM = !built ? planM : low ? openM : wallM;
+                proto.full = built && !low;
+                proto.flip = false;
+                long long bld = -1;
+                {   // which side the room is on, whose wall it is
+                    const double px = mx + (hz ? 0 : 0.6), py = my + (hz ? 0.6 : 0), qx = mx - (hz ? 0 : 0.6), qy = my - (hz ? 0.6 : 0);
+                    for (const auto& r : allRooms) {
+                        if (px >= r[0] && px <= r[2] && py >= r[1] && py <= r[3]) proto.flip = true, bld = (long long)r[4];
+                        else if (bld < 0 && qx >= r[0] && qx <= r[2] && qy >= r[1] && qy <= r[3]) bld = (long long)r[4];
+                    }
+                }
+                proto.mat = buildTex ? buildMatOf(piece) : -1;
+                proto.built = built;
+                proto.seed = hash2(int(bld & 0xffff), int((bld >> 16) & 0xffff), 180u);
+                proto.edgeMid = (hz ? ex : ey) + len / 2, proto.edgeLen = len;
+                if (bld >= 0 && proto.mat >= 0) matVotes[bld][proto.mat] += int(std::ceil(len));
+                const int n = std::max(1, int(std::ceil(len - 1e-6)));
+                for (int i = 0; i < n; ++i) {
+                    WallBox b = proto;
+                    const double a0 = double(i), a1 = std::min(len, double(i + 1));
+                    b.x0 = hz ? ex + a0 : ex - thick / 2, b.x1 = hz ? ex + a1 : ex + thick / 2;
+                    b.y0 = hz ? ey - thick / 2 : ey + a0, b.y1 = hz ? ey + thick / 2 : ey + a1;
+                    b.first = i == 0, b.last = i == n - 1;
+                    b.base = groundH((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2);
+                    b.top = b.base + hM;
+                    wallBoxes.push_back(b);
+                }
+            }
+        if (none) return;
+        std::unordered_map<long long, std::size_t> byBuilding;
+        std::unordered_set<long long> seenCell;
+        for (const auto& [k, c] : chunks)
+            for (const auto& r : arr(c.j, "roofs")) {
+                const long long b = ident(r, "building");
+                if (b < 0 || isOpen(b)) continue;
+                const int rx = int(num(r, "x")), ry = int(num(r, "y")), len = int(num(r, "len"));
+                auto [it, fresh] = byBuilding.try_emplace(b, roofSolids.size());
+                if (fresh) {
+                    roofSolids.emplace_back();
+                    roofSolids.back().x0 = roofSolids.back().y0 = 1e18, roofSolids.back().x1 = roofSolids.back().y1 = -1e18;
+                }
+                RoofSolid& rs = roofSolids[it->second];
+                rs.x0 = std::min(rs.x0, double(rx)), rs.y0 = std::min(rs.y0, double(ry));
+                rs.x1 = std::max(rs.x1, double(rx + len)), rs.y1 = std::max(rs.y1, double(ry + len));
+                for (int dy = 0; dy < len; ++dy)
+                    for (int dx = 0; dx < len; ++dx)
+                        if (seenCell.insert((long long)(rx + dx) * 100003LL + (ry + dy)).second) rs.cells.push_back({rx + dx, ry + dy});
+            }
+        for (RoofSolid& rs : roofSolids) rs.base = groundH((rs.x0 + rs.x1) / 2, (rs.y0 + rs.y1) / 2) + wallM;
+        // LR-180: a roof's covering by its building's walls, its shape by the building
+        const std::string shape = S.value("roof_shape", std::string("auto"));
+        for (const auto& [b, at] : byBuilding) {
+            RoofSolid& rs = roofSolids[at];
+            rs.building = b;
+            int best = buildDefaultMat, most = 0;
+            if (const auto mv = matVotes.find(b); mv != matVotes.end())
+                for (const auto& [m, n] : mv->second)
+                    if (n > most) best = m, most = n;
+            if (best >= 0 && best < int(buildMats.size())) rs.cover = buildMats[std::size_t(best)].roof, rs.wallMat = best;
+            const std::uint32_t hsh = hash2(int(b & 0xffff), int((b >> 16) & 0xffff), 181u);
+            const bool wide = rs.x1 - rs.x0 >= rs.y1 - rs.y0;
+            if (shape == "gable" || (shape == "auto" && (hsh & 3) != 0)) rs.gable = wide ? 1 : 2;
+        }
+    }
+    // a quad of four world points (x, y, height) in one colour, or textured
+    void quad3(const double p[4][3], const ui::Colour& c, const Sprite* sp = nullptr, float light = 1.0f) {
+        SDL_Vertex v[4];
+        float tw = 1, th = 1;
+        if (sp && *sp) SDL_GetTextureSize(sp->tex, &tw, &th);
+        for (int k = 0; k < 4; ++k) {
+            v3.project(p[k][0], p[k][1], p[k][2], v[k].position.x, v[k].position.y);
+            if (sp && *sp) {
+                v[k].tex_coord = {(sp->src.x + ((k == 1 || k == 2) ? sp->src.w : 0)) / tw, (sp->src.y + (k >= 2 ? sp->src.h : 0)) / th};
+                v[k].color = {light, light, light, c.a};
+            } else {
+                v[k].tex_coord = {0, 0};
+                v[k].color = {c.r * light, c.g * light, c.b * light, c.a};
+            }
+        }
+        static const int idx[6] = {0, 1, 2, 0, 2, 3};
+        SDL_RenderGeometry(ren, sp && *sp ? sp->tex : nullptr, v, 4, idx, 6);
+    }
+    // LR-180: a wall piece built from the plan: its faces turned to the viewer carry the
+    // material's panel (2 m of it along the wall, cut from the foot up when the wall is low),
+    // a door or a window lies over the edge's middle, the top is the material's cut
+    bool drawWallProc(const WallBox& b) {
+        if (!buildTex || b.mat < 0 || b.mat >= int(buildMats.size()) || !b.built) return false;
+        const BuildMat& bm = buildMats[std::size_t(b.mat)];
+        const SDL_FRect face = bm.faces[b.seed % bm.faces.size()];
+        double tvx, tvy;
+        v3.screenDirToWorld(0, 1, tvx, tvy);
+        // the ends reach into the corner (half the thickness), so corners close without a step
+        const double th = b.hz ? (b.y1 - b.y0) : (b.x1 - b.x0), ext = th / 2;
+        const double x0 = b.x0 - (b.hz && b.first ? ext : 0), x1 = b.x1 + (b.hz && b.last ? ext : 0);
+        const double y0 = b.y0 - (!b.hz && b.first ? ext : 0), y1 = b.y1 + (!b.hz && b.last ? ext : 0);
+        const double H = b.top - b.base, ppm = 16.0, texH = face.h / ppm;   // the panel's height in metres
+        const double hShow = std::min(H, texH);
+        struct Face {
+            double ax, ay, bx, by, nx, ny;
+            bool along;
+            int side;   // 0 south, 1 east, 2 north, 3 west
+        };
+        const Face faces[4] = {{x0, y1, x1, y1, 0, 1, b.hz, 0}, {x1, y0, x0, y0, 0, -1, b.hz, 2}, {x1, y1, x1, y0, 1, 0, !b.hz, 1}, {x0, y0, x0, y1, -1, 0, !b.hz, 3}};
+        for (const Face& f : faces) {
+            if (f.nx * tvx + f.ny * tvy <= 0.02) continue;
+            const float light = buildSideLight[f.side];
+            // a part of the face between the axis coordinates c0..c1 and the heights h0..h1 with the source rect
+            auto part = [&](double c0, double c1, double h0, double h1, const SDL_FRect& src) {
+                const bool alongX = std::abs(f.ny) > 0.5;
+                const double lo = alongX ? std::min(f.ax, f.bx) : std::min(f.ay, f.by), hi = alongX ? std::max(f.ax, f.bx) : std::max(f.ay, f.by);
+                c0 = std::max(c0, lo), c1 = std::min(c1, hi);
+                if (c1 - c0 < 1e-6) return;
+                const double px0 = alongX ? c0 : f.ax, py0 = alongX ? f.ay : c0, px1 = alongX ? c1 : f.ax, py1 = alongX ? f.ay : c1;
+                const double q[4][3] = {{px0, py0, b.base + h1}, {px1, py1, b.base + h1}, {px1, py1, b.base + h0}, {px0, py0, b.base + h0}};
+                const Sprite sp{buildTex, src};
+                quad3(q, ui::Colour(1, 1, 1, b.alpha), &sp, light);
+            };
+            const bool alongX = std::abs(f.ny) > 0.5;
+            const double c0 = alongX ? std::min(f.ax, f.bx) : std::min(f.ay, f.by), c1 = alongX ? std::max(f.ax, f.bx) : std::max(f.ay, f.by);
+            // the panel repeats every 2 m of the world: this piece's stretch of it
+            const double wrap = face.w / ppm;
+            double u0 = (c0 - std::floor(c0 / wrap) * wrap) * ppm, u1 = u0 + (c1 - c0) * ppm;
+            if (u1 > face.w) u0 = std::max(0.0, u0 - (u1 - face.w)), u1 = face.w;
+            if (!f.along) u0 = 0, u1 = std::min(double(face.w), (c1 - c0) * ppm);   // an end: the panel's edge
+            part(c0, c1, 0, hShow, SDL_FRect{face.x + float(u0), face.y + face.h - float(hShow * ppm), float(u1 - u0), float(hShow * ppm)});
+            if (f.along && H >= texH - 0.2) {   // LR-181: the eave's shadow under the roof, the wall's foot darkening the ground
+                const double es = buildDetails.value("eave_shade_m", 0.4), fs = buildDetails.value("foot_shade_m", 0.3);
+                const float ea = float(buildDetails.value("eave_shade", 0.28)), fa = float(buildDetails.value("foot_shade", 0.2));
+                const double q1[4][3] = {{f.ax, f.ay, b.base + H}, {f.bx, f.by, b.base + H}, {f.bx, f.by, b.base + H - es}, {f.ax, f.ay, b.base + H - es}};
+                quad3(q1, ui::Colour(0, 0, 0, ea * b.alpha), nullptr, 1.0f);
+                const double q2[4][3] = {{f.ax, f.ay, b.base}, {f.bx, f.by, b.base}, {f.bx + f.nx * fs, f.by + f.ny * fs, b.base}, {f.ax + f.nx * fs, f.ay + f.ny * fs, b.base}};
+                quad3(q2, ui::Colour(0, 0, 0, fa * b.alpha), nullptr, 1.0f);
+            }
+            if (f.along && bm.post.w > 0) {   // LR-181: the corner post / quoins at the wall's ends
+                const double pw = bm.post.w / ppm;
+                const SDL_FRect ps{bm.post.x, bm.post.y + bm.post.h - float(hShow * ppm), bm.post.w, float(hShow * ppm)};
+                if (b.first) part(c0, c0 + pw, 0, hShow, ps);
+                if (b.last) part(c1 - pw, c1, 0, hShow, SDL_FRect{ps.x + ps.w, ps.y, -ps.w, ps.h});
+            }
+            if (!f.along || b.kind == 0) continue;
+            const BuildOpening& o = b.kind == 1 ? buildDoor : ((b.seed >> 8) % 1000 < buildPlainShare * 1000 ? buildWindowPlain : buildWindow);
+            if (!o.ok || H < o.sill + 0.3) continue;
+            // the opening over the edge's middle: this piece shows its share of it
+            const double w = std::min(o.w, b.edgeLen), oc0 = b.edgeMid - w / 2, oc1 = b.edgeMid + w / 2;
+            const double a0 = std::max(c0, oc0), a1 = std::min(c1, oc1);
+            if (a1 - a0 < 1e-6) continue;
+            const double top = std::min(H, o.sill + o.h), shown = (top - o.sill) / o.h;
+            const double su0 = (a0 - oc0) / w * o.src.w, su1 = (a1 - oc0) / w * o.src.w;
+            part(a0, a1, o.sill, top, SDL_FRect{o.src.x + float(su0), o.src.y + o.src.h * float(1.0 - shown), float(su1 - su0), o.src.h * float(shown)});
+        }
+        const double t[4][3] = {{x0, y0, b.top}, {x1, y0, b.top}, {x1, y1, b.top}, {x0, y1, b.top}};
+        quad3(t, bm.top.withAlpha(b.alpha), nullptr, H < texH - 0.2 ? 0.75f : 1.0f);
+        return true;
+    }
+    // a wall piece: the side faces turned to the viewer, then its top; a door's leaf, a window's pane on the faces
+    void drawWallBox(const WallBox& b) {
+        const bool modules = V3J.value("solids", Json::object()).value("wall_style", std::string("procedural")) == "modules";
+        if (!modules && drawWallProc(b)) return;   // LR-180
+        if (b.full && modules) {   // LR-179: the module's billboard; in a turn the two nearest views cross-fade
+            const WallView *w0 = nullptr, *w1 = nullptr;
+            float blend = 0;
+            if (wallViews(b.material, b.kind, b.hz, b.flip, w0, w1, blend)) {
+                float sx, sy;
+                v3.project((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, b.base, sx, sy);
+                const float k = float(scale());
+                auto put = [&](const WallView* wv, float alpha) {
+                    const SDL_FRect dst{std::round(sx - wv->ax * k), std::round(sy - wv->ay * k), wv->src.w * k, wv->src.h * k};
+                    SDL_SetTextureAlphaModFloat(wallsTex, alpha);
+                    SDL_RenderTexture(ren, wallsTex, &wv->src, &dst);
+                };
+                put(w0, b.alpha);
+                if (blend > 0) put(w1, b.alpha * blend);
+                SDL_SetTextureAlphaModFloat(wallsTex, 1.0f);
+                return;
+            }
+        }
+        double tvx, tvy;   // towards the viewer, in the world
+        v3.screenDirToWorld(0, 1, tvx, tvy);
+        const ui::Colour ca = col(sprites.colour(b.a), b.alpha), cb = col(sprites.colour(b.b), b.alpha), out = kOut.withAlpha(b.alpha);
+        struct Face {
+            double ax, ay, bx, by, nx, ny;
+            bool along;   // a long face of the wall (not its end)
+        };
+        const Face faces[4] = {{b.x0, b.y1, b.x1, b.y1, 0, 1, b.hz}, {b.x1, b.y0, b.x0, b.y0, 0, -1, b.hz},
+                               {b.x1, b.y1, b.x1, b.y0, 1, 0, !b.hz}, {b.x0, b.y0, b.x0, b.y1, -1, 0, !b.hz}};
+        const double H = b.top - b.base;
+        for (const Face& f : faces) {
+            const double facing = f.nx * tvx + f.ny * tvy;
+            if (facing <= 0.02) continue;
+            const float light = float(v3.shade(f.nx, f.ny, 0.35));
+            auto band = [&](double t0, double t1, double h0, double h1, const ui::Colour& c) {   // a part of the face: along t, up h (0..1)
+                const double x0 = f.ax + (f.bx - f.ax) * t0, y0 = f.ay + (f.by - f.ay) * t0, x1 = f.ax + (f.bx - f.ax) * t1, y1 = f.ay + (f.by - f.ay) * t1;
+                const double q[4][3] = {{x0, y0, b.base + H * h1}, {x1, y1, b.base + H * h1}, {x1, y1, b.base + H * h0}, {x0, y0, b.base + H * h0}};
+                quad3(q, c, nullptr, light);
+            };
+            band(0, 1, 0, 1, ca);
+            if (!f.along) continue;
+            const double px = 1.0 / (T * std::max(0.3, H));   // an art pixel as a share of the height
+            // courses: a darker line every half metre, the foot in shadow
+            for (double hm = 0.5; hm < H - 0.2; hm += 0.5) band(0, 1, hm / H, hm / H + px, cb);
+            band(0, 1, 0, 2 * px, cb);
+            if (b.kind == 1 && H > 1.2) {   // the door's leaf with its frame and handle
+                const double top = std::min(0.92, 2.0 / H);
+                band(0.14, 0.86, 0, top + px, out);
+                band(0.2, 0.8, 0, top, col(sprites.colour('n'), b.alpha));
+                band(0.48, 0.52, 0, top, col(sprites.colour('N'), b.alpha));
+                band(0.6, 0.66, top * 0.45, top * 0.45 + 2 * px, col(sprites.colour('t'), b.alpha));
+            } else if (b.kind == 1) band(0.2, 0.8, 0, 1, col(sprites.colour('n'), b.alpha));
+            else if (b.kind == 2 && H > 1.2) {   // the window: a frame, a pane, a cross
+                const double lo = 1.0 / H, hi = std::min(0.9, 1.8 / H);
+                band(0.22, 0.78, lo - px, hi + px, out);
+                band(0.27, 0.73, lo, hi, col(sprites.colour('U'), b.alpha));
+                band(0.49, 0.51, lo, hi, out);
+                band(0.27, 0.73, (lo + hi) / 2 - px / 2, (lo + hi) / 2 + px / 2, out);
+            }
+        }
+        const double t[4][3] = {{b.x0, b.y0, b.top}, {b.x1, b.y0, b.top}, {b.x1, b.y1, b.top}, {b.x0, b.y1, b.top}};
+        quad3(t, cb, nullptr, 0.8f);
+    }
+    // a roof over the building's cells, whatever their outline, on a half-metre grid: a
+    // corner's height is its distance into the roof (the largest square of roof round it)
+    // times the slope, so slopes, ridges, hips and valleys follow the plan (an L, a T, a
+    // yard). LR-180: a rectangular building may carry a gable roof (the distance counts
+    // across the ridge only; the ends are closed with the walls' material); the covering
+    // is a 2 m texture of build_mats.json, its rows along the eave of each slope
+    void drawRoofSolid(const RoofSolid& r) {
+        const Json S = V3J.value("solids", Json::object());
+        const double slope = S.value("roof_slope", 0.7), eave = S.value("roof_eave_m", 0.35), maxRise = S.value("roof_rise_max_m", 4.0);
+        Sprite tile = sprite("tl_roof");
+        bool atlasTile = false;
+        if (const auto bs = buildSprites.find(r.cover); buildTex && bs != buildSprites.end()) tile = Sprite{buildTex, bs->second}, atlasTile = true;
+        else if (const auto wt = wallTex.find(S.value("roof_texture", std::string("roof_tile"))); wallsTex && wt != wallTex.end()) tile = Sprite{wallsTex, wt->second}, atlasTile = true;
+        const int X0 = int(std::floor(r.x0)), Y0 = int(std::floor(r.y0)), W1 = std::max(1, int(std::ceil(r.x1)) - X0), H1 = std::max(1, int(std::ceil(r.y1)) - Y0);
+        const int W = W1 * 2, H = H1 * 2;   // half-metre cells
+        std::vector<char> in(std::size_t(W) * std::size_t(H), 0);
+        std::size_t count = 0;
+        for (const auto& [cx, cy] : r.cells)
+            if (cx >= X0 && cy >= Y0 && cx < X0 + W1 && cy < Y0 + H1) {
+                ++count;
+                for (int dy = 0; dy < 2; ++dy)
+                    for (int dx = 0; dx < 2; ++dx) in[std::size_t((cy - Y0) * 2 + dy) * W + (cx - X0) * 2 + dx] = 1;
+            }
+        auto roofed = [&](int x, int y) { return x >= 0 && y >= 0 && x < W && y < H && in[std::size_t(y) * W + x]; };
+        const int gable = count == std::size_t(W1) * std::size_t(H1) ? r.gable : 0;   // a gable roof only over a plain rectangle
+        // a corner (i, j) of the grid: its depth into the roof and where its vertex stands
+        struct Corner {
+            double x = 0, y = 0, h = 0;
+        };
+        std::vector<Corner> cor(std::size_t(W + 1) * std::size_t(H + 1));
+        for (int j = 0; j <= H; ++j)
+            for (int i = 0; i <= W; ++i) {
+                int d = 0;
+                if (gable == 1) d = std::min(j, H - j);
+                else if (gable == 2) d = std::min(i, W - i);
+                else
+                    for (;; ++d) {
+                        bool all = true;
+                        for (int y = j - d - 1; y <= j + d && all; ++y)
+                            for (int x = i - d - 1; x <= i + d && all; ++x) all = roofed(x, y);
+                        if (!all) break;
+                    }
+                Corner& c = cor[std::size_t(j) * (W + 1) + i];
+                c.x = X0 + i * 0.5, c.y = Y0 + j * 0.5;
+                c.h = r.base - 0.15 + std::min(maxRise, slope * d * 0.5);
+                const bool a = roofed(i - 1, j - 1), b2 = roofed(i, j - 1), c2 = roofed(i - 1, j), e = roofed(i, j);
+                const int n = int(a) + int(b2) + int(c2) + int(e);
+                if (n < 4) {   // on the outline: out to the eave, away from the roof's cells round it
+                    const int ox = ((a || c2) ? 0 : -1) + ((b2 || e) ? 0 : 1);
+                    const int oy = ((a || b2) ? 0 : -1) + ((c2 || e) ? 0 : 1);
+                    // a side of the outline moves straight out; an outer corner out both ways; an inner corner stays
+                    if (n == 1) c.x += eave * (a || c2 ? 1 : -1), c.y += eave * (a || b2 ? 1 : -1);
+                    else if (n == 2) c.x += eave * ox, c.y += eave * oy;
+                    if (n <= 2 && d == 0) c.h -= slope * eave;   // an eave hangs lower; a gable's verge keeps the slope's line
+                }
+            }
+        auto C = [&](int i, int j) -> const Corner& { return cor[std::size_t(j) * (W + 1) + i]; };
+        double tvx, tvy;
+        v3.screenDirToWorld(0, 1, tvx, tvy);
+        // the gable ends turned to the viewer: the wall goes on up to the roof's line
+        if (gable && buildTex && r.wallMat >= 0 && r.wallMat < int(buildMats.size())) {
+            const BuildMat& bm = buildMats[std::size_t(r.wallMat)];
+            const SDL_FRect face = bm.gable.w > 0 ? bm.gable : bm.faces[std::size_t(r.building & 0x7fff) % bm.faces.size()];
+            float tw = 1, th = 1;
+            SDL_GetTextureSize(buildTex, &tw, &th);
+            const int n = gable == 1 ? H : W;   // the end's width in half-metres
+            for (int end = 0; end < 2; ++end) {
+                const double ox = gable == 1 ? (end ? 1 : -1) : 0, oy = gable == 2 ? (end ? 1 : -1) : 0;
+                if (ox * tvx + oy * tvy <= 0.02) continue;
+                const float light = buildSideLight[gable == 2 ? (end ? 0 : 2) : (end ? 1 : 3)];
+                for (int k = 0; k < n; ++k) {
+                    const double t0 = k * 0.5, t1 = t0 + 0.5;
+                    const double h0 = std::min(maxRise, slope * std::min(k, n - k) * 0.5), h1 = std::min(maxRise, slope * std::min(k + 1, n - k - 1) * 0.5);
+                    const double wx0 = gable == 1 ? (end ? X0 + W1 : X0) : X0 + t0, wy0 = gable == 1 ? Y0 + t0 : (end ? Y0 + H1 : Y0);
+                    const double wx1 = gable == 1 ? wx0 : X0 + t1, wy1 = gable == 1 ? Y0 + t1 : wy0;
+                    const double zb = r.base - 0.2;
+                    // the panel repeats every 2 m; its middle rows (above the plinth, below the eave's shadow) go up the gable
+                    const double c0 = gable == 1 ? wy0 : wx0;
+                    const double u0 = (c0 - std::floor(c0 / 2.0) * 2.0) * 16.0, u1 = u0 + 8.0;
+                    const double vFoot = face.h - 12.0;
+                    auto vOf = [&](double h) {   // up the panel and back down, so the rows never jump
+                        const double R = vFoot - 6.0;
+                        double t = std::fmod(h * 16.0, 2 * R);
+                        if (t > R) t = 2 * R - t;
+                        return face.y + float(vFoot - t);
+                    };
+                    const double pts[4][3] = {{wx0, wy0, zb + 0.2 + h0}, {wx1, wy1, zb + 0.2 + h1}, {wx1, wy1, zb}, {wx0, wy0, zb}};
+                    const float us[4] = {face.x + float(u0), face.x + float(u1), face.x + float(u1), face.x + float(u0)};
+                    const float vs[4] = {vOf(h0 + 0.2), vOf(h1 + 0.2), vOf(0), vOf(0)};
+                    SDL_Vertex v[4];
+                    for (int q = 0; q < 4; ++q) {
+                        v3.project(pts[q][0], pts[q][1], pts[q][2], v[q].position.x, v[q].position.y);
+                        v[q].tex_coord = {us[q] / tw, vs[q] / th};
+                        v[q].color = {light, light, light, 1.0f};
+                    }
+                    static const int idx[6] = {0, 1, 2, 0, 2, 3};
+                    SDL_RenderGeometry(ren, buildTex, v, 4, idx, 6);
+                }
+            }
+        }
+        struct Cell {
+            double depth;
+            int x, y;
+        };
+        std::vector<Cell> cells;
+        for (int y = 0; y < H; ++y)
+            for (int x = 0; x < W; ++x)
+                if (roofed(x, y)) {
+                    const double hm = (C(x, y).h + C(x + 1, y).h + C(x, y + 1).h + C(x + 1, y + 1).h) / 4;
+                    cells.push_back({v3.depth(X0 + x * 0.5 + 0.25, Y0 + y * 0.5 + 0.25, hm), x, y});
+                }
+        std::sort(cells.begin(), cells.end(), [](const Cell& a, const Cell& b) { return a.depth < b.depth; });
+        const auto bcIt = buildCovers.find(r.cover);
+        const BuildCover cover = bcIt != buildCovers.end() ? bcIt->second : BuildCover{};
+        const ui::Colour fascia = bcIt != buildCovers.end() ? cover.fascia : col(sprites.colour('C'));
+        const std::uint32_t bh = hash2(int(r.building & 0xffff), int((r.building >> 16) & 0xffff), 1811u);
+        const float tint = 1.0f + float(buildDetails.value("tint", 0.0)) * (float(bh & 0xff) / 127.5f - 1.0f);   // LR-181: every house's roof a touch lighter or darker
+        float tw = 1, th = 1;
+        SDL_GetTextureSize(tile.tex, &tw, &th);
+        for (const Cell& c : cells) {
+            const Corner &c00 = C(c.x, c.y), &c10 = C(c.x + 1, c.y), &c11 = C(c.x + 1, c.y + 1), &c01 = C(c.x, c.y + 1);
+            // two triangles split along the diagonal that climbs most (a hip or a valley
+            // runs along it), each lit by its own slope and carrying the covering's rows
+            // along its own eave
+            {
+                const Corner* cs[4] = {&c00, &c10, &c11, &c01};
+                const int gi[4] = {c.x, c.x + 1, c.x + 1, c.x}, gj[4] = {c.y, c.y, c.y + 1, c.y + 1};
+                const bool main = std::abs(c00.h - c11.h) >= std::abs(c10.h - c01.h);
+                const int tri[2][3] = {{main ? 0 : 1, main ? 1 : 2, main ? 2 : 3}, {main ? 0 : 1, main ? 2 : 3, main ? 3 : 0}};
+                SDL_Vertex v[6];
+                for (int t = 0; t < 2; ++t) {
+                    const Corner &p0 = *cs[tri[t][0]], &p1 = *cs[tri[t][1]], &p2 = *cs[tri[t][2]];
+                    const double ax = gi[tri[t][1]] - gi[tri[t][0]], ay = gj[tri[t][1]] - gj[tri[t][0]], az = (p1.h - p0.h) * 2 * v3.vk, bx = gi[tri[t][2]] - gi[tri[t][0]], by = gj[tri[t][2]] - gj[tri[t][0]], bz = (p2.h - p0.h) * 2 * v3.vk;
+                    double nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+                    if (nz < 0) nx = -nx, ny = -ny, nz = -nz;
+                    const float l = float(std::clamp((0.5 + 0.55 * v3.shade(nx, ny, nz)) * tint, 0.0, 1.0));   // softer than the ground: a roof keeps its colour in the shade
+                    // the slope runs down along (nx, ny): the texture's rows lie across it
+                    const bool alongY = std::abs(ny) >= std::abs(nx);
+                    const int sgn = (alongY ? ny : nx) >= 0 ? 1 : -1;
+                    int amin = 1 << 30, smin = 1 << 30;
+                    for (int q = 0; q < 4; ++q) amin = std::min(amin, alongY ? gi[q] : gj[q]), smin = std::min(smin, sgn * (alongY ? gj[q] : gi[q]));
+                    const int abase = ((amin % 4) + 4) % 4;
+                    // the rows' spacing on the screen, so a texel of the covering stays an art pixel on any slope
+                    const double per = tile.src.w;   // the covering's period, texels (it lies twice down the sprite)
+                    double rowPx = 8.0;              // texels per half-metre down the slope
+                    {
+                        const double gl = std::hypot(nx, ny), dz = gl > 1e-9 ? -gl / std::max(1e-9, nz) / v3.vk : 0;   // the fall per metre down the slope
+                        const double ddx = alongY ? 0 : sgn, ddy = alongY ? sgn : 0, eex = alongY ? 1 : 0, eey = alongY ? 0 : 1;
+                        float o0x, o0y, o1x, o1y, o2x, o2y;
+                        v3.project(0, 0, 0, o0x, o0y), v3.project(ddx, ddy, dz, o1x, o1y), v3.project(eex, eey, 0, o2x, o2y);
+                        const double ex = o2x - o0x, ey = o2y - o0y, sx = o1x - o0x, sy = o1y - o0y, el = std::hypot(ex, ey);
+                        if (el > 1e-6) rowPx = std::clamp(std::abs(ex * sy - ey * sx) / el / v3.tp, 0.25, 2.5) * 8.0;
+                    }
+                    const double sbase = std::fmod(std::fmod(smin * rowPx, per) + per, per);
+                    for (int m = 0; m < 3; ++m) {
+                        const int q = tri[t][m];
+                        SDL_Vertex& o = v[t * 3 + m];
+                        v3.project(cs[q]->x, cs[q]->y, cs[q]->h, o.position.x, o.position.y);
+                        if (atlasTile) {
+                            const double ua = (abase + (alongY ? gi[q] : gj[q]) - amin) / 4.0, us = sbase + (sgn * (alongY ? gj[q] : gi[q]) - smin) * rowPx;
+                            o.tex_coord = {(tile.src.x + 0.02f + float(ua) * (tile.src.w - 0.04f)) / tw, (tile.src.y + float(std::clamp(us, 0.02, double(tile.src.h) - 0.02))) / th};
+                        } else {
+                            o.tex_coord = {(tile.src.x + ((q == 1 || q == 2) ? tile.src.w : 0)) / tw, (tile.src.y + (q >= 2 ? tile.src.h : 0)) / th};
+                        }
+                        o.color = {l, l, l, 1.0f};
+                    }
+                }
+                SDL_RenderGeometry(ren, tile.tex, v, 6, nullptr, 0);
+            }
+            // the eave's dark edge on the outline's sides turned to the viewer
+            const struct {
+                int dx, dy;
+                const Corner *a, *b;
+            } sides[4] = {{0, 1, &c01, &c11}, {0, -1, &c10, &c00}, {1, 0, &c11, &c10}, {-1, 0, &c00, &c01}};
+            for (const auto& sd : sides) {
+                if (roofed(c.x + sd.dx, c.y + sd.dy) || sd.dx * tvx + sd.dy * tvy <= 0.02) continue;
+                const double q[4][3] = {{sd.a->x, sd.a->y, sd.a->h}, {sd.b->x, sd.b->y, sd.b->h}, {sd.b->x, sd.b->y, sd.b->h - 0.2}, {sd.a->x, sd.a->y, sd.a->h - 0.2}};
+                quad3(q, fascia, nullptr, 1.0f);
+            }
+        }
+        // LR-181: the ridge's cap, the hips' and the valleys' lines over the covering
+        if (bcIt != buildCovers.end()) {
+            const float ridgePx = float(buildDetails.value("ridge_px", 2.0)), hipPx = float(buildDetails.value("hip_px", 1.0));
+            const double eps = 1e-4;
+            auto inside = [&](int i, int j) { return i >= 0 && j >= 0 && i <= W && j <= H; };
+            auto ridgeAt = [&](int i, int j, bool hz) {   // the corner tops its neighbours across the edge
+                const int ax = hz ? 0 : 1, ay = hz ? 1 : 0;
+                return inside(i - ax, j - ay) && inside(i + ax, j + ay) && C(i - ax, j - ay).h < C(i, j).h - eps && C(i + ax, j + ay).h < C(i, j).h - eps;
+            };
+            for (int j = 0; j <= H; ++j)
+                for (int i = 0; i <= W; ++i) {
+                    if (i < W && (roofed(i, j - 1) || roofed(i, j)) && ridgeAt(i, j, true) && ridgeAt(i + 1, j, true)) seg3(C(i, j).x, C(i, j).y, C(i, j).h + 0.04, C(i + 1, j).x, C(i + 1, j).y, C(i + 1, j).h + 0.04, ridgePx, cover.ridge);
+                    if (j < H && (roofed(i - 1, j) || roofed(i, j)) && ridgeAt(i, j, false) && ridgeAt(i, j + 1, false)) seg3(C(i, j).x, C(i, j).y, C(i, j).h + 0.04, C(i, j + 1).x, C(i, j + 1).y, C(i, j + 1).h + 0.04, ridgePx, cover.ridge);
+                }
+            for (const Cell& c : cells) {
+                const Corner* cs[4] = {&C(c.x, c.y), &C(c.x + 1, c.y), &C(c.x + 1, c.y + 1), &C(c.x, c.y + 1)};
+                for (int q = 0; q < 4; ++q) {
+                    const Corner &p = *cs[q], &o = *cs[(q + 2) % 4], &a = *cs[(q + 1) % 4], &b2 = *cs[(q + 3) % 4];
+                    if (std::abs(a.h - b2.h) > eps) continue;
+                    if (p.h > a.h + eps && o.h <= a.h + eps) seg3(o.x, o.y, o.h + 0.03, p.x, p.y, p.h + 0.03, hipPx, cover.ridge);          // a hip climbs to p
+                    else if (p.h < a.h - eps && std::abs(o.h - a.h) < eps) seg3(p.x, p.y, p.h + 0.02, o.x, o.y, o.h + 0.02, hipPx, cover.valley);   // a valley runs down to p
+                }
+            }
+        }
+        // LR-181: a chimney through the slope on the viewer's side of the ridge, with its smoke
+        const Json CH = buildDetails.value("chimney", Json::object());
+        if (buildTex && r.wallMat >= 0 && r.wallMat < int(buildMats.size()) && buildMats[std::size_t(r.wallMat)].chimney.w > 0 && (hash2(int(r.building & 0xffff) * 7 + 3, int((r.building >> 16) & 0xffff) + 11, 1812u) % 1000) < CH.value("share", 0.0) * 1000) {
+            const SDL_FRect src = buildMats[std::size_t(r.wallMat)].chimney;
+            const double cw = CH.value("w_m", 0.6), rise = CH.value("rise_m", 1.3);
+            // a place a third along the house, a step from the middle towards the viewer
+            const double along = ((bh >> 18) & 1) ? 0.3 : 0.7;
+            const bool ridgeEW = gable ? gable == 1 : W1 >= H1;
+            const double off = CH.value("off_ridge_m", 0.9);
+            double px = X0 + W1 * (ridgeEW ? along : 0.5), py = Y0 + H1 * (ridgeEW ? 0.5 : along);
+            // off the ridge: down the slope turned to the viewer (or, seen along the ridge, to either side)
+            if (ridgeEW) py += (std::abs(tvy) > 0.3 ? (tvy > 0 ? off : -off) : (((bh >> 19) & 1) ? off : -off));
+            else px += (std::abs(tvx) > 0.3 ? (tvx > 0 ? off : -off) : (((bh >> 19) & 1) ? off : -off));
+            px = std::floor(px * 2) / 2 + 0.25, py = std::floor(py * 2) / 2 + 0.25;   // a half-cell's middle
+            const int ci = int(std::floor((px - X0) * 2)), cj = int(std::floor((py - Y0) * 2));
+            if (roofed(ci, cj) && roofed(ci - 1, cj) && roofed(ci + 1, cj) && roofed(ci, cj - 1) && roofed(ci, cj + 1)) {
+                const double hr = (C(ci, cj).h + C(ci + 1, cj).h + C(ci, cj + 1).h + C(ci + 1, cj + 1).h) / 4;
+                const double x0 = px - cw / 2, x1 = px + cw / 2, y0 = py - cw / 2, y1 = py + cw / 2, zb = hr - 0.4, zt = hr + rise;
+                const double hh = std::min(double(src.h) / 16.0, zt - zb);
+                const Sprite sp{buildTex, SDL_FRect{src.x, src.y, src.w, float(hh * 16.0)}};
+                struct F {
+                    double ax, ay, bx, by, nx, ny;
+                    int side;
+                };
+                const F fs[4] = {{x0, y1, x1, y1, 0, 1, 0}, {x1, y0, x0, y0, 0, -1, 2}, {x1, y1, x1, y0, 1, 0, 1}, {x0, y0, x0, y1, -1, 0, 3}};
+                for (const F& f : fs) {
+                    if (f.nx * tvx + f.ny * tvy <= 0.02) continue;
+                    const double q[4][3] = {{f.ax, f.ay, zt}, {f.bx, f.by, zt}, {f.bx, f.by, zt - hh}, {f.ax, f.ay, zt - hh}};
+                    quad3(q, ui::Colour(1, 1, 1, 1), &sp, buildSideLight[f.side]);
+                }
+                const double t[4][3] = {{x0, y0, zt}, {x1, y0, zt}, {x1, y1, zt}, {x0, y1, zt}};
+                quad3(t, ui::Colour(0.62f, 0.58f, 0.52f, 1.0f), nullptr, 1.0f);
+                const double in = cw * 0.22;
+                const double t2[4][3] = {{x0 + in, y0 + in, zt}, {x1 - in, y0 + in, zt}, {x1 - in, y1 - in, zt}, {x0 + in, y1 - in, zt}};
+                quad3(t2, ui::Colour(0.1f, 0.08f, 0.07f, 1.0f), nullptr, 1.0f);
+                if (CH.value("smoke", true)) {
+                    const int n = std::clamp(CH.value("smoke_puffs", 5), 1, 12);
+                    const double up = CH.value("smoke_rise_m", 2.6), now = double(SDL_GetTicks()) / 1000.0;
+                    const ui::Colour sc = hexc(CH.value("smoke_colour", std::string("#e8e4dc")).c_str());
+                    for (int k = 0; k < n; ++k) {
+                        const double ph = std::fmod(now * 0.22 + double(k) / n + double(bh & 0xff) / 255.0, 1.0);
+                        float sx, sy;
+                        v3.project(px, py, zt + 0.15 + up * ph, sx, sy);
+                        const float u = float(scale()), sz = std::round(2.0f + 5.0f * float(ph)) * u;
+                        const float dx = std::round(float(std::sin(ph * 5.0 + k * 1.7) * 2.0 + ph * 6.0)) * u;
+                        SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+                        SDL_SetRenderDrawColorFloat(ren, sc.r, sc.g, sc.b, float((1.0 - ph) * 0.55));
+                        const SDL_FRect pr{std::round(sx + dx - sz / 2), std::round(sy - sz / 2), sz, sz};
+                        SDL_RenderFillRect(ren, &pr);
+                    }
+                }
+            }
+        }
+    }
+    // LR-181: a line between two world points, `px` art pixels thick on the screen
+    void seg3(double x0, double y0, double h0, double x1, double y1, double h1, float px, const ui::Colour& c) {
+        float ax, ay, bx, by;
+        v3.project(x0, y0, h0, ax, ay), v3.project(x1, y1, h1, bx, by);
+        const float dx = bx - ax, dy = by - ay, len = std::sqrt(dx * dx + dy * dy);
+        if (len < 1e-3f) return;
+        const float w = px * float(scale()) / 2, nx = -dy / len * w, ny = dx / len * w;
+        SDL_Vertex v[4];
+        const float xs[4] = {ax + nx, bx + nx, bx - nx, ax - nx}, ys[4] = {ay + ny, by + ny, by - ny, ay - ny};
+        for (int k = 0; k < 4; ++k) v[k].position = {xs[k], ys[k]}, v[k].tex_coord = {0, 0}, v[k].color = {c.r, c.g, c.b, c.a};
+        static const int idx[6] = {0, 1, 2, 0, 2, 3};
+        SDL_RenderGeometry(ren, nullptr, v, 4, idx, 6);
+    }
+    // a 1 m sprite laid on the ground at the cell (x, y)
+    void groundTile(const Sprite& sp, double x, double y) {
+        if (!sp) return;
+        float tw = 1, th = 1;
+        SDL_GetTextureSize(sp.tex, &tw, &th);
+        SDL_Vertex v[4];
+        const double cx[4] = {x, x + 1, x, x + 1}, cy[4] = {y, y, y + 1, y + 1};
+        for (int k = 0; k < 4; ++k) {
+            v3.project(cx[k], cy[k], groundH(cx[k], cy[k]), v[k].position.x, v[k].position.y);
+            v[k].tex_coord = {(sp.src.x + ((k & 1) ? sp.src.w : 0)) / tw, (sp.src.y + ((k >> 1) ? sp.src.h : 0)) / th};
+            v[k].color = {1, 1, 1, 1};
+        }
+        static const int idx[6] = {0, 1, 3, 0, 3, 2};
+        SDL_RenderGeometry(ren, sp.tex, v, 4, idx, 6);
+    }
+    // the triangles list[at..] nearer than `until` is far, batched by texture
+    void drawTris3d(const std::vector<std::size_t>& list, std::size_t& at, double until) {
+        std::vector<SDL_Vertex> vb;
+        SDL_Texture* tex = nullptr;
+        auto flush = [&] {
+            if (!vb.empty()) SDL_RenderGeometry(ren, tex, vb.data(), int(vb.size()), nullptr, 0);
+            vb.clear();
+        };
+        while (at < list.size() && tris3d[list[at]].depth < until) {
+            const Tri3d& t = tris3d[list[at++]];
+            if (t.tex != tex) flush(), tex = t.tex;
+            vb.insert(vb.end(), t.v, t.v + 3);
+        }
+        flush();
+    }
+    // the ground triangles that cover a drawable standing behind them (wholly nearer than its
+    // foot, over its box and rising above the foot line), far first
+    std::vector<std::size_t> occluders(const std::vector<double>& depth, const std::vector<SDL_FRect>& box) const {
+        std::vector<std::size_t> out;
+        if (box.empty() || tris3d.empty()) return out;
+        const float bin = 96.0f;
+        std::unordered_map<long long, std::vector<std::size_t>> bins;
+        auto keyOf = [](int bx, int by) { return (long long)bx * 1000003LL + by; };
+        for (std::size_t i = 0; i < box.size(); ++i) {
+            const SDL_FRect& r = box[i];
+            if (r.w <= 0 || r.h <= 0) continue;
+            for (int by = int(std::floor(r.y / bin)); by <= int(std::floor((r.y + r.h) / bin)); ++by)
+                for (int bx = int(std::floor(r.x / bin)); bx <= int(std::floor((r.x + r.w) / bin)); ++bx) bins[keyOf(bx, by)].push_back(i);
+        }
+        for (std::size_t t = 0; t < tris3d.size(); ++t) {
+            const Tri3d& tr = tris3d[t];
+            bool hit = false;
+            for (int by = int(std::floor(tr.y0 / bin)); by <= int(std::floor(tr.y1 / bin)) && !hit; ++by)
+                for (int bx = int(std::floor(tr.x0 / bin)); bx <= int(std::floor(tr.x1 / bin)) && !hit; ++bx) {
+                    const auto it = bins.find(keyOf(bx, by));
+                    if (it == bins.end()) continue;
+                    for (const std::size_t i : it->second) {
+                        const SDL_FRect& r = box[i];
+                        if (depth[i] < tr.dmin && tr.y0 < r.y + r.h - 1 && tr.x1 > r.x && tr.x0 < r.x + r.w && tr.y1 > r.y) {
+                            hit = true;
+                            break;
+                        }
+                    }
+                }
+            if (hit) out.push_back(t);
+        }
+        return out;   // tris3d is sorted far first, so is this
+    }
     void drawThing(const Json& th, double sc) {
         const std::string type = th[1].get<std::string>();
         const Json& look = thingLook(type);
@@ -1987,6 +3571,13 @@ struct Window::Impl : Ctx {
             textC(sx, sy - float(7 * sc), str(look, "glyph").empty() ? "?" : str(look, "glyph"), col(sprites.colour(str(look, "colour").empty() ? "w" : str(look, "colour"))), float(13 * sc));
             return;
         }
+        if (use3d())   // LR-179: a tree, a bush stand upright
+            if (const std::string* tn = tallSprite(type, th[0].get<long long>())) {
+                const Sprite up = sprite(*tn);
+                const SDL_FRect d = uprightRect(up, sx, sy, float(sc));
+                blit(up, d.x, d.y, d.w, d.h);
+                return;
+            }
         const Sprite sp = sprite(str(look, "sprite"), look.value("recolour", Json()));
         if (!sp) return;
         const std::string sn = str(look, "sprite");
@@ -2089,7 +3680,7 @@ struct Window::Impl : Ctx {
         }
     }
     void drawRoofs(double tp) {
-        if (roofMode == "none") return;
+        if (roofMode == "none" || use3d()) return;   // LR-179: in 3D the roofs are solids in the depth order
         const auto open = roofMode == "auto" ? openBuildings() : std::vector<long long>{};
         const Sprite roof = sprite("tl_roof");
         std::unordered_set<long long> seen;
@@ -2105,6 +3696,11 @@ struct Window::Impl : Ctx {
                 if (sx > mapW() || sy > mapH() || sx + len * t < 0 || sy + len * t < 0) continue;
                 if (glyphs) {
                     fill(sx, sy, len * t, len * t, hexc("#a82820", 0.55f));
+                    continue;
+                }
+                if (use3d()) {   // LR-178: the roof's tiles laid over the relief
+                    for (int dy = 0; dy < int(len); ++dy)
+                        for (int dx = 0; dx < int(len); ++dx) groundTile(roof, num(r, "x") + dx, num(r, "y") + dy);
                     continue;
                 }
                 for (int dy = 0; dy < int(len); ++dy)
@@ -2466,6 +4062,8 @@ struct Window::Impl : Ctx {
         const double frac = paused ? 0.0 : std::clamp((t - lastPoll) / 1000.0 * tps, 0.0, 1.0);
         atmos.update(clock.value("sky", Json()), clock.value("sky_next", Json()), frac, dt, t / 1000);
         atmos.frame(mapW(), mapH(), camX, camY, tilePx(), float(sc));
+        if (use3d()) atmos.project = [this](double x, double y, float& ox, float& oy) { toScreen(x, y, ox, oy); };   // LR-178
+        else atmos.project = nullptr;
         wlights.clear(), panes.clear(), torches.clear(), roomBoxes.clear(), fxFlames.clear();
         if (!atmos.enabled) return;
         const SkyNow& k = atmos.sky();
@@ -2627,12 +4225,27 @@ struct Window::Impl : Ctx {
             const bool isTree = std::regex_search(type, treeRe) || sn == "ob_tree" || sn == "ob_pine";
             const double hgt = atmos.heightOf(type, atmos.heightOf(isTree ? "tree" : "thing", 1.0));
             if (hgt <= 0.05) continue;
-            const Sprite sp = sprite(sn, look.value("recolour", Json()));
-            if (!sp) continue;
             float sx, sy;
             toScreen((*th)[2].get<double>(), (*th)[3].get<double>(), sx, sy);
+            if (use3d())   // LR-179: the upright sprite's own shadow
+                if (const std::string* tn = tallSprite(type, (*th)[0].get<long long>())) {
+                    const Sprite up = sprite(*tn);
+                    const double uh = up.src.h / T;
+                    atmos.shadowSprite(up.tex, up.src, uprightRect(up, sx, sy, s), sy, float(k.shadowX * uh * tp), float(k.shadowY * uh * tp));
+                    continue;
+                }
+            const Sprite sp = sprite(sn, look.value("recolour", Json()));
+            if (!sp) continue;
             const SDL_FRect d = isTree ? SDL_FRect{sx - 8 * s, sy - 15 * s, 16 * s, 16 * s} : SDL_FRect{sx - 8 * s, sy - 8 * s, 16 * s, 16 * s};
             atmos.shadowSprite(sp.tex, sp.src, d, isTree ? sy : sy + 6 * s, float(k.shadowX * hgt * tp), float(k.shadowY * hgt * tp));
+        }
+        for (const Chunk::Decor* dc : shadowDecor) {   // LR-179: scattered trees and boulders
+            const Sprite up = sprite(*dc->sprite);
+            if (!up) continue;
+            float sx, sy;
+            toScreen(dc->x, dc->y, sx, sy);
+            const double uh = up.src.h / T;
+            atmos.shadowSprite(up.tex, up.src, uprightRect(up, sx, sy, s), sy, float(k.shadowX * uh * tp), float(k.shadowY * uh * tp));
         }
         for (const Json* p : folk) {
             const auto v = vis.find(ident(*p, "id"));
@@ -3815,9 +5428,17 @@ struct Window::Impl : Ctx {
             }
             return true;
         case SDL_SCANCODE_SPACE: togglePause(); return true;
-        case SDL_SCANCODE_Z: zoom = zoom % 3 + 1; return true;
+        case SDL_SCANCODE_Z:
+            if (farZoom) farZoom = false;
+            else if (zoom == 3) zoom = 1, farZoom = true;
+            else ++zoom;
+            return true;
         case SDL_SCANCODE_Y: cycleRoofs(); return true;     // LR-177: R is the kin, G the gods
         case SDL_SCANCODE_F3: glyphs = !glyphs; return true;
+        case SDL_SCANCODE_V:                                          // LR-178: 3D / flat (V is the rail's settlement in HUD v2)
+        case SDL_SCANCODE_F4: v3.enabled = !v3.enabled; return true;
+        case SDL_SCANCODE_COMMA: v3.turn(-1); return true;              // LR-178: turn the camera
+        case SDL_SCANCODE_PERIOD: v3.turn(1); return true;
         case SDL_SCANCODE_F: follow = !follow && (selId >= 0 || me >= 0); return true;
         case SDL_SCANCODE_F11: toggleFullscreen(); return true;
         case SDL_SCANCODE_ESCAPE:
@@ -3930,8 +5551,10 @@ struct Window::Impl : Ctx {
                 in.mouseX = e.motion.x * mouseK;
                 in.mouseY = e.motion.y * mouseK;
                 if (dragging) {
-                    camX = dragCamX - (in.mouseX - dragX) / tilePx();
-                    camY = dragCamY - (in.mouseY - dragY) / tilePx();
+                    double dx = (in.mouseX - dragX) / tilePx(), dy = (in.mouseY - dragY) / tilePx();
+                    if (use3d()) v3.screenDirToWorld(dx, dy / v3.sp, dx, dy);   // LR-178: the turned, tilted camera
+                    camX = dragCamX - dx;
+                    camY = dragCamY - dy;
                     follow = false;
                 }
                 break;
@@ -3983,7 +5606,7 @@ struct Window::Impl : Ctx {
                 if (!overUi && in.wheel != 0) {
                     double bx, by, ax, ay;
                     toWorld(in.mouseX, in.mouseY, bx, by);
-                    zoom = std::clamp(zoom + (in.wheel > 0 ? 1 : -1), 1, 3);
+                    zoomBy(in.wheel > 0 ? 1 : -1);
                     toWorld(in.mouseX, in.mouseY, ax, ay);
                     camX += bx - ax;
                     camY += by - ay;
@@ -4005,7 +5628,7 @@ struct Window::Impl : Ctx {
         if (!overUi && in.wheel != 0) {
             double bx, by, ax, ay;
             toWorld(in.mouseX, in.mouseY, bx, by);
-            zoom = std::clamp(zoom + (in.wheel > 0 ? 1 : -1), 1, 3);
+            zoomBy(in.wheel > 0 ? 1 : -1);
             toWorld(in.mouseX, in.mouseY, ax, ay);
             camX += bx - ax;
             camY += by - ay;
@@ -4045,11 +5668,17 @@ struct Window::Impl : Ctx {
         if (ui.typing()) return;
         const double pan = 18 * dt * (k[SDL_SCANCODE_LSHIFT] ? 3 : 1) / std::max(1.0, zoom * 0.6) * 3;
         const bool wasd = me < 0;
-        if ((wasd && k[SDL_SCANCODE_A]) || k[SDL_SCANCODE_LEFT]) camX -= pan, follow = false;
-        if ((wasd && k[SDL_SCANCODE_D]) || k[SDL_SCANCODE_RIGHT]) camX += pan, follow = false;
-        if ((wasd && k[SDL_SCANCODE_W]) || k[SDL_SCANCODE_UP]) camY -= pan, follow = false;
-        if ((wasd && k[SDL_SCANCODE_S]) || k[SDL_SCANCODE_DOWN]) camY += pan, follow = false;
-        const long long fid = follow ? (me >= 0 ? me : selId) : -1;
+        double rx = 0, ry = 0;   // on the screen: right, down
+        if ((wasd && k[SDL_SCANCODE_A]) || k[SDL_SCANCODE_LEFT]) rx -= pan, follow = false;
+        if ((wasd && k[SDL_SCANCODE_D]) || k[SDL_SCANCODE_RIGHT]) rx += pan, follow = false;
+        if ((wasd && k[SDL_SCANCODE_W]) || k[SDL_SCANCODE_UP]) ry -= pan, follow = false;
+        if ((wasd && k[SDL_SCANCODE_S]) || k[SDL_SCANCODE_DOWN]) ry += pan, follow = false;
+        if (rx || ry) {
+            double dx = rx, dy = ry;
+            if (use3d()) v3.screenDirToWorld(rx, ry, dx, dy);   // LR-178: the turned camera
+            camX += dx, camY += dy;
+        }
+        const long long fid = follow && !camPinned ? (me >= 0 ? me : selId) : -1;
         if (fid >= 0 && vis.count(fid)) {
             const Vis& v = vis[fid];
             camX += (v.x - camX) * std::min(1.0, dt * 6);
@@ -4097,7 +5726,14 @@ struct Window::Impl : Ctx {
         if (const char* s = SDL_getenv("LR_2D_HIDE_NUDITY")) hideNudity = *s == '1';   // LR-165
         if (const char* s = SDL_getenv("LR_2D_SHOT_AFTER")) shotAfter = std::atof(s);
         if (const char* s = SDL_getenv("LR_2D_SELECT")) selectIndex = std::atoi(s);
-        if (const char* s = SDL_getenv("LR_2D_ZOOM")) zoom = std::clamp(std::atoi(s), 1, 3);
+        if (const char* s = SDL_getenv("LR_2D_ZOOM")) farZoom = std::atoi(s) == 0, zoom = std::clamp(std::atoi(s), 1, 3);
+        if (const char* s = SDL_getenv("LR_2D_YAW")) v3.yaw = v3.yawTo = std::atof(s) * 3.14159265358979 / 180.0;   // LR-178: shots
+        if (const char* s = SDL_getenv("LR_2D_FLAT"); s && *s == '1') v3.enabled = false;
+        if (const char* s = SDL_getenv("LR_2D_ROOFS"); s && *s) roofMode = s;   // LR-180: shots of the cut-away ("none")
+        if (const char* s = SDL_getenv("LR_2D_CAM")) {   // LR-178: shots of a place, "x,y" in metres from the camera's start
+            double dx = 0, dy = 0;
+            if (std::sscanf(s, "%lf,%lf", &dx, &dy) == 2) camX += dx, camY += dy, follow = false, selectIndex = -1, camPinned = true;
+        }
         SDL_StartTextInput(win);
         screens = std::make_unique<Screens>(*this);
         poll();
@@ -4138,6 +5774,7 @@ struct Window::Impl : Ctx {
             camera(dt);
             stepVis(dt);
             guard("walk", [&] { walkMe(dt); });
+            frame3d(dt);   // LR-178: the camera's ground, its turn
             shotScript((t - start) / 1000);
             SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
             SDL_RenderClear(ren);

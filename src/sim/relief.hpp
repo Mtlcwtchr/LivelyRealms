@@ -34,6 +34,12 @@ struct Relief {
     std::vector<float> heights;    // n*n metres, row 0 first (y)
     double levelM = 4.0;
     double detailM = 0.0, detailScaleM = 36.0;
+    // LR-178: crags: sharp ridged knolls and ledges at the walking scale, stronger on high ground
+    double cragM = 0.0, cragScaleM = 110.0, cragSharp = 2.0, cragFullAtM = 80.0;
+    // LR-179: peaks: separate sharp mountains (cones with ridged flanks) one a cell of
+    // peakScaleM with the chance peakDensity, up to peakM high; they rise only where the coarse
+    // relief is above peakFromM (in full from peakFullAtM): the lowland stays open
+    double peakM = 0.0, peakScaleM = 200.0, peakDensity = 0.6, peakFromM = 60.0, peakFullAtM = 120.0, peakRidge = 0.35;
     double climbM = 0.0;
     std::uint32_t seed = 1;
     std::vector<ReliefFlat> flats;
