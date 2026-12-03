@@ -44,8 +44,8 @@ WORK_GRID = ("The sheet is strictly a grid of 4 rows x 2 columns of equal cells.
 def edit(base, out, what, grid, extra=""):
     return ("Use your built-in image generation tool to EDIT the attached reference sprite sheet " + base + " (keep its exact "
             "size and grid). It is our LPC 64x64 body sheet scaled x4: keep the same bald body, head, skin, poses and the exact "
-            "same position of every pixel of the figure in every cell; ADD ONLY " + what + ". Do not add hair, hats or a "
-            "background. " + extra + grid + " " + CLEAN + COMMON + " Save it as PNG at ./raw/" + out + ".png.")
+            "same position of every pixel of the figure in every cell; ADD ONLY " + what + ". Do not add hair or a background; "
+            "add headwear only if it is named above. " + extra + grid + " " + CLEAN + COMMON + " Save it as PNG at ./raw/" + out + ".png.")
 OUTFITS = {
  "peplos_f": ("base_f", "an ancient Greek Doric peplos of saffron-yellow wool reaching the ankles, with a folded overfold "
               "(apoptygma) to the waist, belted with a cord, pinned on both shoulders with small bronze fibulae, one thin "
@@ -89,13 +89,70 @@ P["centaur_horse"] = ("Use your built-in image generation tool to EDIT the attac
     "attached horse_walk.png (same coat, dark dorsal stripe, dark legs, dark tail, same style and shading), with the same leg "
     "poses per cell as in the reference, the human waist blending into the horse withers. " + GRID + " " + COMMON +
     " Save it as PNG at ./raw/centaur_horse.png.")
+
+# ---- pass 3 (03.12): everything ----
+import outfits3
+for o, d in outfits3.O.items():
+    for mf in "mf":
+        k = f"{o}_{mf}"
+        P[k + "_walk"] = edit(f"base_{mf}_walk.png", k + "_walk", d[mf], GRID)
+        P[k + "_work"] = edit(f"base_{mf}_work.png", k + "_work", d[mf], WORK_GRID,
+                              f"The second attached image raw/{k}_walk.png shows the same outfit already drawn on the walk sheet: "
+                              "match its colours, shapes and details exactly. ")
+TOOL_HOLD = (" held in the right hand: in the walk cycle it is carried at the side in the hand, in the work frames it is raised "
+             "and swung (or used as fits the item). Draw it LARGE and clearly readable, with a dark outline; nothing else")
+for t, d in outfits3.T.items():
+    for mf in "mf":
+        k = f"tool_{t}_{mf}"
+        P[k + "_walk"] = edit(f"base_{mf}_walk.png", k + "_walk", d + TOOL_HOLD, GRID)
+        P[k + "_work"] = edit(f"base_{mf}_work.png", k + "_work", d + TOOL_HOLD, WORK_GRID,
+                              f"The second attached image raw/{k}_walk.png shows the same item already drawn on the walk sheet: "
+                              "match it exactly. ")
+A = {
+ "sheep": ("an ancient domestic sheep (hairy-woolled, light cream fleece, dark brown face and legs, small curled horns), drawn "
+           "a quarter larger than life for readability: its back about hip high to the human", 64),
+ "goat": ("a domestic goat (brown and white, beard, backswept horns), back about hip high to the human", 64),
+ "pig": ("an ancient domestic pig (lean, bristly, dark brown, small tusks), back about knee-to-hip high to the human", 64),
+ "boar": ("a wild boar (dark grey-brown bristly coat, big tusks, ridge of bristles), back about hip high to the human", 64),
+ "chicken": ("a domestic hen (red-brown, red comb), small, about shin high to the human, drawn a little larger for readability", 64),
+ "wolf": ("a grey wolf (grey-brown coat, pale belly, bushy tail), back about hip high to the human", 64),
+ "shepherd_dog": ("a large molossian shepherd dog (cream-tan short coat, heavy head), back about hip high to the human", 64),
+ "deer": ("a red deer stag (red-brown coat, pale rump, branching antlers), shoulder about chest high to the human", 96),
+ "moose": ("a moose (dark brown, broad palmate antlers, long legs, dewlap), shoulder higher than the human's head", 96),
+ "bear": ("a brown bear (thick dark brown fur, shoulder hump), on four legs, shoulder about chest high to the human", 96),
+ "horse": ("a small Bronze Age domestic horse (bay: brown coat, black mane, tail and legs, no saddle, no bridle), shoulder about "
+           "shoulder high to the human", 96),
+ "wild_horse": ("a wild steppe horse like Przewalski's (dun coat, dark dorsal stripe, short upright dark mane, pale muzzle), "
+                "shoulder about shoulder high to the human", 96),
+ "cattle": ("Bronze Age domestic cattle (a sturdy reddish-brown cow with long lyre-shaped horns, lighter muzzle, dark tail tuft), "
+            "shoulder about chest high to the human", 96),
+ "aurochs": ("a wild aurochs bull (huge, black-brown with a pale dorsal stripe, long forward-curving horns), shoulder higher than "
+             "the human's shoulder", 96),
+ "yak": ("a domestic yak (long shaggy black and white hair hanging to the ground, short horns), shoulder about chest high", 96),
+ "wild_yak": ("a wild yak (huge, long shaggy black hair, long upward-curving horns), shoulder higher than the human's head", 96),
+}
+for a, (d, F) in A.items():
+    P["an_" + a] = animal("an_" + a, d, F)
 REFS = {"peplos_edit": "ref/ref_hellene_f.png", "peplos_design": "ref/ref_hellene_f.png", "horse_walk": "ref/ref_centaur_m.png",
         "sheep": "ref/ref_hellene_m.png raw/horse_walk.png", "cattle": "ref/ref_hellene_m.png raw/horse_walk.png",
         "centaur_horse": "ref/ref_centaur_m.png raw/horse_walk.png"}
 for k, (b, _) in {**OUTFITS, **TOOLS}.items():
     REFS[k + "_walk"] = f"ref/{b}_walk.png"
     REFS[k + "_work"] = f"ref/{b}_work.png raw/{k}_walk.png"
+for k in P:
+    if k.endswith("_walk") and k not in REFS: REFS[k] = f"ref/base_{k.split('_')[-2]}_walk.png"
+    if k.endswith("_work") and k not in REFS: REFS[k] = f"ref/base_{k.split('_')[-2]}_work.png raw/{k[:-5]}_walk.png"
+    if k.startswith("an_"): REFS[k] = "ref/ref_hellene_m.png raw/horse_walk.png"
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--ref"]: print(REFS[sys.argv[2]])
+    elif sys.argv[1:2] in (["--jobs"], ["--missing"]):
+        import os
+        jobs = [k[:-5] for k in P if k.endswith("_walk") and (k.startswith("tool_") or k[:-5].rsplit("_", 1)[0] in outfits3.O)]
+        jobs += [k for k in P if k.startswith("an_")]
+        if sys.argv[1] == "--jobs": print("\n".join(jobs))
+        else:
+            miss = [k for j in jobs for k in ([j] if j.startswith("an_") else [j + "_walk", j + "_work"])
+                    if not os.path.exists(f"raw/{k}.png")]
+            print("missing:", len(miss), *miss)
     else: print(P[sys.argv[1]])
