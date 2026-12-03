@@ -756,7 +756,7 @@ struct Window::Impl : Ctx {
             if (k.clumps.empty()) break;
             const SDL_FRect m = k.clumps[0];
             const double kk = tk * U(0.9, 1.15), mh = m.h * kk, cy = th * 0.6 + mh / 2;
-            for (int i = 0, n = 1 + R(3); i < n; ++i) {
+            for (int i = 0, n = k.clumps.size() > 1 ? 1 + R(3) : 0; i < n; ++i) {   // a drawn column is whole: no side flames
                 const SDL_FRect c = pickC(1, 4);
                 part(c, kk * U(0.8, 1.0), U(-0.28, 0.28) * m.w * kk, cy - mh * U(0.0, 0.3), 0.8, true, U(0, 1) < 0.5);
             }

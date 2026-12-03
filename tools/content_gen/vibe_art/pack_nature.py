@@ -303,8 +303,8 @@ CODEX_KITS = {
     "fruit": {"sheet": "linden_fruit", "trunks": [0, 1, 2], "boughs": [4, 5, 6, 7], "clumps": [10, 8], "h": 92},
     "spruce": {"sheet": "spruce", "trunks": [0, 1], "clumps": [4, 5, 6, 7, 8, 9, 10, 11], "h": 236},
     "pine": {"sheet": "pine", "trunks": [0, 1, 3], "boughs": [4, 5, 6, 7], "clumps": [8, 9, 10, 11], "h": 184},
-    "cypress": {"sheet": "cypress_palm", "trunks": [3], "clumps": [1, 0, 2], "h": 170, "ref": "clumps"},
-    "palm": {"sheet": "cypress_palm", "trunks": [4, 5, 6], "boughs": [8, 9, 10, 11], "clumps": [7], "h": 236, "clumps_k": 0.3},
+    "cypress": {"sheet": "cypress_palm", "trunks": [3], "clumps": [1], "h": 190, "ref": "clumps", "trunks_k": 0.45, "trunks_w": 0.7, "clumps_w": 0.55},
+    "palm": {"sheet": "cypress_palm", "trunks": [4, 5, 6], "boughs": [8, 9, 10, 11], "clumps": [7], "h": 236, "clumps_k": 0.25, "boughs_k": 0.6, "trunks_w": 0.6},
     "bush": {"sheet": "bush", "trunks": [], "clumps": [4, 5, 6, 7], "h": 62, "ref": "clumps"},
     "acacia_dead": {"sheet": "acacia_dead", "trunks": [0, 1, 2, 3, 8, 9], "boughs": [11], "clumps": [], "h": 110},
 }
@@ -323,7 +323,12 @@ def codex_kit(kind, lay, items):
             if im is None:
                 continue
             kp = k * lay.get(part + "_k", 1.0)   # a part drawn too big beside the others (the palm's dates)
-            im = quant(im.resize((max(2, round(im.width * kp)), max(2, round(im.height * kp))), Image.Resampling.BOX), 28)
+            a = np.array(im)   # the magenta's fringe left round thin leaves: off
+            fr = (a[..., 0].astype(int) - a[..., 1] > 60) & (a[..., 2].astype(int) - a[..., 1] > 60)
+            a[fr, 3] = 0
+            im = Image.fromarray(a, "RGBA")
+            kw = kp * lay.get(part + "_w", 1.0)   # and narrower (the cypress's column)
+            im = quant(im.resize((max(2, round(im.width * kw)), max(2, round(im.height * kp))), Image.Resampling.BOX), 28)
             full = f"kit_{kind}_{part[:-1]}{j}"
             items.append((full, im))
             if part == "boughs":
@@ -417,6 +422,35 @@ KITS = ["oak"]
 # LR-185: the kinds whose parts are drawn by code for now (kit_parts.py) till codex draws them (raw4/parts_<kind>.png)
 import kit_parts  # noqa: E402
 KITS += [k for k in kit_parts.KINDS if k not in KITS]
+# LR-185: cypresses and palms read badly assembled from parts: codex drew them whole (raw4/trees_cypress_palm.png,
+# a 4 x 3 grid); each picture named here takes the place of the old one in every list, with its height in metres
+WHOLE_SHEET = os.path.join(HERE, "raw4", "trees_cypress_palm.png")
+WHOLE = {"na_mediterranean_cypress": [(0, 6.5), (1, 6.0), (2, 4.5), (3, 2.6)],
+         "na_nile_date_palm": [(4, 8.0), (5, 6.5), (6, 7.0), (7, 3.2), (10, 3.0)],
+         "na_nile_doum_palm": [(8, 7.0), (9, 7.0), (11, 2.2)]}
+if os.path.exists(WHOLE_SHEET):
+    KITS = [k for k in KITS if k not in ("cypress", "palm")]
+
+
+def whole_trees():
+    """-> [(name, image)], {old name: [new names]}: the whole trees cut from the sheet"""
+    if not os.path.exists(WHOLE_SHEET):
+        return [], {}
+    cells = dict(grid_things(WHOLE_SHEET, [f"c{k}" for k in range(12)]))
+    out, expand = [], {}
+    for old, picks in WHOLE.items():
+        for j, (i, hm) in enumerate(picks):
+            im = cells.get(f"c{i}")
+            if im is None:
+                continue
+            a = np.array(im)
+            a[(a[..., 0].astype(int) - a[..., 1] > 60) & (a[..., 2].astype(int) - a[..., 1] > 60), 3] = 0
+            im = Image.fromarray(a, "RGBA")
+            h = max(4, round(hm * PX))
+            nm = f"{old}_w{j}"
+            out.append((nm, quant(im.resize((max(2, round(im.width * h / im.height)), h), Image.Resampling.BOX), 28)))
+            expand.setdefault(old, []).append(nm)
+    return out, expand
 # the whole picture a kit takes the place of in the scatter and the sim's things
 KIT_SWAP = {"oak": [f"na_forest_oak"], "birch": ["na_forest_birch"], "olive": ["na_mediterranean_olive_old", "na_mediterranean_olive_young"],
             "linden": ["na_forest_linden"], "fruit": ["na_forest_rowan", "na_mediterranean_fig"], "spruce": ["na_forest_spruce"],
@@ -528,12 +562,14 @@ def main():
         items.append((f"gr_{k}", tuft(k)))
     for k in range(FLOWER_VARIANTS):
         items.append((f"gf_{k}", flower(k)))
+    wt, expand = whole_trees()
+    items += wt
     im, rects = atlas(items, 2048)
     im.save(os.path.join(SPR, "nature_art.png"))
     swap = {n: f"kit:{k}" for k, names in KIT_SWAP.items() if k in kits for n in names}
 
     def sw(lst):
-        lst[:] = [swap.get(n, n) for n in lst]
+        lst[:] = [m for n in lst for m in (expand.get(n) or [swap.get(n, n)])]
     for rules in SCATTER.values():
         for r in rules:
             sw(r["pick"])
@@ -541,8 +577,9 @@ def main():
                 sw(l)
     for l in TALL.values():
         sw(l)
-    for e in FORESTS["sets"].values():
+    for e in FORESTS["sets"].values():   # a grove leads with a kind by its place in the list: one entry a kind here
         for l in e.values():
+            l[:] = [expand[n][0] if n in expand else n for n in l]
             sw(l)
             for n in l:
                 assert n in rects or n.startswith("kit:"), n

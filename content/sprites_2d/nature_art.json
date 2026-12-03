@@ -182,8 +182,14 @@
    },
    {
     "pick": [
-     "kit:palm",
-     "na_nile_doum_palm",
+     "na_nile_date_palm_w0",
+     "na_nile_date_palm_w1",
+     "na_nile_date_palm_w2",
+     "na_nile_date_palm_w3",
+     "na_nile_date_palm_w4",
+     "na_nile_doum_palm_w0",
+     "na_nile_doum_palm_w1",
+     "na_nile_doum_palm_w2",
      "na_nile_acacia"
     ],
     "n": 1.5,
@@ -286,11 +292,17 @@
    "tree": [
     "kit:olive",
     "kit:olive",
-    "kit:cypress"
+    "na_mediterranean_cypress_w0",
+    "na_mediterranean_cypress_w1",
+    "na_mediterranean_cypress_w2",
+    "na_mediterranean_cypress_w3"
    ],
    "pine_tree": [
     "na_mediterranean_stone_pine",
-    "kit:cypress"
+    "na_mediterranean_cypress_w0",
+    "na_mediterranean_cypress_w1",
+    "na_mediterranean_cypress_w2",
+    "na_mediterranean_cypress_w3"
    ],
    "fruit_tree": [
     "kit:fruit",
@@ -311,13 +323,19 @@
    "tree": [
     "na_nile_sycomore",
     "na_nile_acacia",
-    "na_nile_doum_palm"
+    "na_nile_doum_palm_w0",
+    "na_nile_doum_palm_w1",
+    "na_nile_doum_palm_w2"
    ],
    "pine_tree": [
     "na_nile_tamarisk"
    ],
    "fruit_tree": [
-    "kit:palm"
+    "na_nile_date_palm_w0",
+    "na_nile_date_palm_w1",
+    "na_nile_date_palm_w2",
+    "na_nile_date_palm_w3",
+    "na_nile_date_palm_w4"
    ],
    "oak_grove": [
     "na_nile_sycomore"
@@ -335,10 +353,18 @@
     "na_nile_acacia"
    ],
    "fruit_tree": [
-    "kit:palm"
+    "na_nile_date_palm_w0",
+    "na_nile_date_palm_w1",
+    "na_nile_date_palm_w2",
+    "na_nile_date_palm_w3",
+    "na_nile_date_palm_w4"
    ],
    "oak_grove": [
-    "kit:palm",
+    "na_nile_date_palm_w0",
+    "na_nile_date_palm_w1",
+    "na_nile_date_palm_w2",
+    "na_nile_date_palm_w3",
+    "na_nile_date_palm_w4",
     "na_nile_sycomore"
    ]
   },
@@ -974,14 +1000,14 @@
    "hellenic": {
     "low": [
      "kit:olive",
-     "kit:cypress",
+     "na_mediterranean_cypress_w0",
      "na_mediterranean_laurel",
      "kit:olive",
      "kit:oak"
     ],
     "mid": [
      "na_mediterranean_stone_pine",
-     "kit:cypress",
+     "na_mediterranean_cypress_w0",
      "kit:pine",
      "kit:oak"
     ],
@@ -1001,10 +1027,10 @@
    },
    "nilotic": {
     "low": [
-     "kit:palm",
+     "na_nile_date_palm_w0",
      "na_nile_sycomore",
      "na_nile_acacia",
-     "na_nile_doum_palm"
+     "na_nile_doum_palm_w0"
     ],
     "mid": [
      "na_nile_acacia",
@@ -1025,7 +1051,7 @@
    },
    "mesopotamian": {
     "low": [
-     "kit:palm",
+     "na_nile_date_palm_w0",
      "na_nile_tamarisk",
      "na_nile_sycomore"
     ],
@@ -1367,68 +1393,9 @@
    ],
    "sway_m": 0.06,
    "trunk_top": [
-    4.1,
+    4.8,
     30.5,
-    31.0
-   ]
-  },
-  "cypress": {
-   "form": "column",
-   "trunks": [
-    "kit_cypress_trunk0"
-   ],
-   "boughs": [],
-   "clumps": [
-    "kit_cypress_clump0",
-    "kit_cypress_clump1",
-    "kit_cypress_clump2"
-   ],
-   "size": [
-    0.85,
-    1.15
-   ],
-   "sway_m": 0.03,
-   "trunk_top": [
-    -1.0
-   ]
-  },
-  "palm": {
-   "form": "palm",
-   "trunks": [
-    "kit_palm_trunk0",
-    "kit_palm_trunk1",
-    "kit_palm_trunk2"
-   ],
-   "boughs": [
-    {
-     "name": "kit_palm_bough0",
-     "thick": "left"
-    },
-    {
-     "name": "kit_palm_bough1",
-     "thick": "right"
-    },
-    {
-     "name": "kit_palm_bough2",
-     "thick": "right"
-    },
-    {
-     "name": "kit_palm_bough3",
-     "thick": "right"
-    }
-   ],
-   "clumps": [
-    "kit_palm_clump0"
-   ],
-   "size": [
-    0.85,
-    1.15
-   ],
-   "sway_m": 0.05,
-   "trunk_top": [
-    0.6,
-    0.1,
-    48.5
+    31.5
    ]
   },
   "bush": {
@@ -1460,7 +1427,7 @@
    "boughs": [
     {
      "name": "kit_acacia_dead_bough0",
-     "thick": "right"
+     "thick": "left"
     }
    ],
    "clumps": [],
@@ -3455,251 +3422,251 @@
    "w": 126,
    "h": 75
   },
-  "kit_cypress_trunk0": {
+  "kit_bush_clump0": {
    "x": 1026,
    "y": 1671,
-   "w": 95,
-   "h": 87
-  },
-  "kit_cypress_clump0": {
-   "x": 1122,
-   "y": 1671,
-   "w": 111,
-   "h": 170
-  },
-  "kit_cypress_clump1": {
-   "x": 1234,
-   "y": 1671,
-   "w": 96,
-   "h": 172
-  },
-  "kit_cypress_clump2": {
-   "x": 1331,
-   "y": 1671,
-   "w": 178,
-   "h": 170
-  },
-  "kit_palm_trunk0": {
-   "x": 1510,
-   "y": 1671,
-   "w": 70,
-   "h": 241
-  },
-  "kit_palm_trunk1": {
-   "x": 1581,
-   "y": 1671,
-   "w": 73,
-   "h": 136
-  },
-  "kit_palm_trunk2": {
-   "x": 1655,
-   "y": 1671,
-   "w": 145,
-   "h": 236
-  },
-  "kit_palm_bough0": {
-   "x": 1801,
-   "y": 1671,
-   "w": 220,
-   "h": 195
-  },
-  "kit_palm_bough1": {
-   "x": 1,
-   "y": 1913,
-   "w": 219,
-   "h": 195
-  },
-  "kit_palm_bough2": {
-   "x": 221,
-   "y": 1913,
-   "w": 124,
-   "h": 240
-  },
-  "kit_palm_bough3": {
-   "x": 346,
-   "y": 1913,
-   "w": 106,
-   "h": 161
-  },
-  "kit_palm_clump0": {
-   "x": 453,
-   "y": 1913,
-   "w": 43,
-   "h": 58
-  },
-  "kit_bush_clump0": {
-   "x": 497,
-   "y": 1913,
    "w": 74,
    "h": 62
   },
   "kit_bush_clump1": {
-   "x": 572,
-   "y": 1913,
+   "x": 1101,
+   "y": 1671,
    "w": 82,
    "h": 44
   },
   "kit_bush_clump2": {
-   "x": 655,
-   "y": 1913,
+   "x": 1184,
+   "y": 1671,
    "w": 60,
    "h": 72
   },
   "kit_bush_clump3": {
-   "x": 716,
-   "y": 1913,
+   "x": 1245,
+   "y": 1671,
    "w": 66,
    "h": 52
   },
   "kit_acacia_dead_trunk0": {
-   "x": 783,
-   "y": 1913,
+   "x": 1312,
+   "y": 1671,
    "w": 198,
    "h": 110
   },
   "kit_acacia_dead_trunk1": {
-   "x": 982,
-   "y": 1913,
+   "x": 1511,
+   "y": 1671,
    "w": 154,
    "h": 110
   },
   "kit_acacia_dead_trunk2": {
-   "x": 1137,
-   "y": 1913,
+   "x": 1666,
+   "y": 1671,
    "w": 138,
    "h": 97
   },
   "kit_acacia_dead_trunk3": {
-   "x": 1276,
-   "y": 1913,
+   "x": 1805,
+   "y": 1671,
    "w": 106,
    "h": 97
   },
   "kit_acacia_dead_trunk4": {
-   "x": 1383,
-   "y": 1913,
+   "x": 1912,
+   "y": 1671,
    "w": 99,
    "h": 139
   },
   "kit_acacia_dead_trunk5": {
-   "x": 1483,
-   "y": 1913,
+   "x": 1,
+   "y": 1811,
    "w": 92,
    "h": 113
   },
   "kit_acacia_dead_bough0": {
-   "x": 1576,
-   "y": 1913,
+   "x": 94,
+   "y": 1811,
    "w": 160,
    "h": 79
   },
   "gr_0": {
-   "x": 1737,
-   "y": 1913,
+   "x": 255,
+   "y": 1811,
    "w": 16,
    "h": 15
   },
   "gr_1": {
-   "x": 1754,
-   "y": 1913,
+   "x": 272,
+   "y": 1811,
    "w": 16,
    "h": 15
   },
   "gr_2": {
-   "x": 1771,
-   "y": 1913,
+   "x": 289,
+   "y": 1811,
    "w": 16,
    "h": 15
   },
   "gr_3": {
-   "x": 1788,
-   "y": 1913,
+   "x": 306,
+   "y": 1811,
    "w": 16,
    "h": 15
   },
   "gr_4": {
-   "x": 1805,
-   "y": 1913,
+   "x": 323,
+   "y": 1811,
    "w": 16,
    "h": 15
   },
   "gr_5": {
-   "x": 1822,
-   "y": 1913,
+   "x": 340,
+   "y": 1811,
    "w": 16,
    "h": 15
   },
   "gr_6": {
-   "x": 1839,
-   "y": 1913,
+   "x": 357,
+   "y": 1811,
    "w": 16,
    "h": 15
   },
   "gr_7": {
-   "x": 1856,
-   "y": 1913,
+   "x": 374,
+   "y": 1811,
    "w": 16,
    "h": 15
   },
   "gr_8": {
-   "x": 1873,
-   "y": 1913,
+   "x": 391,
+   "y": 1811,
    "w": 16,
    "h": 15
   },
   "gr_9": {
-   "x": 1890,
-   "y": 1913,
+   "x": 408,
+   "y": 1811,
    "w": 16,
    "h": 15
   },
   "gr_10": {
-   "x": 1907,
-   "y": 1913,
+   "x": 425,
+   "y": 1811,
    "w": 16,
    "h": 15
   },
   "gr_11": {
-   "x": 1924,
-   "y": 1913,
+   "x": 442,
+   "y": 1811,
    "w": 16,
    "h": 15
   },
   "gf_0": {
-   "x": 1941,
-   "y": 1913,
+   "x": 459,
+   "y": 1811,
    "w": 12,
    "h": 13
   },
   "gf_1": {
-   "x": 1954,
-   "y": 1913,
+   "x": 472,
+   "y": 1811,
    "w": 12,
    "h": 13
   },
   "gf_2": {
-   "x": 1967,
-   "y": 1913,
+   "x": 485,
+   "y": 1811,
    "w": 12,
    "h": 13
   },
   "gf_3": {
-   "x": 1980,
-   "y": 1913,
+   "x": 498,
+   "y": 1811,
    "w": 12,
    "h": 13
   },
   "gf_4": {
-   "x": 1993,
-   "y": 1913,
+   "x": 511,
+   "y": 1811,
    "w": 12,
    "h": 13
   },
   "gf_5": {
-   "x": 2006,
-   "y": 1913,
+   "x": 524,
+   "y": 1811,
    "w": 12,
    "h": 13
+  },
+  "na_mediterranean_cypress_w0": {
+   "x": 537,
+   "y": 1811,
+   "w": 46,
+   "h": 208
+  },
+  "na_mediterranean_cypress_w1": {
+   "x": 584,
+   "y": 1811,
+   "w": 50,
+   "h": 192
+  },
+  "na_mediterranean_cypress_w2": {
+   "x": 635,
+   "y": 1811,
+   "w": 40,
+   "h": 144
+  },
+  "na_mediterranean_cypress_w3": {
+   "x": 676,
+   "y": 1811,
+   "w": 26,
+   "h": 83
+  },
+  "na_nile_date_palm_w0": {
+   "x": 703,
+   "y": 1811,
+   "w": 203,
+   "h": 256
+  },
+  "na_nile_date_palm_w1": {
+   "x": 907,
+   "y": 1811,
+   "w": 180,
+   "h": 208
+  },
+  "na_nile_date_palm_w2": {
+   "x": 1088,
+   "y": 1811,
+   "w": 181,
+   "h": 224
+  },
+  "na_nile_date_palm_w3": {
+   "x": 1270,
+   "y": 1811,
+   "w": 116,
+   "h": 102
+  },
+  "na_nile_date_palm_w4": {
+   "x": 1387,
+   "y": 1811,
+   "w": 104,
+   "h": 96
+  },
+  "na_nile_doum_palm_w0": {
+   "x": 1492,
+   "y": 1811,
+   "w": 217,
+   "h": 224
+  },
+  "na_nile_doum_palm_w1": {
+   "x": 1710,
+   "y": 1811,
+   "w": 241,
+   "h": 224
+  },
+  "na_nile_doum_palm_w2": {
+   "x": 1,
+   "y": 2068,
+   "w": 116,
+   "h": 70
   }
  }
 }
