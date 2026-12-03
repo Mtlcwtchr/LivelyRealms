@@ -352,6 +352,74 @@ def window(seed, shutters=True):
     return t
 
 
+def post_wood(seed):
+    """a corner post: a dark squared timber, 4 px wide"""
+    r = random.Random(seed)
+    wd = ["#22140c", "#3a2414", "#523420", "#6a462a"]
+    t = Tex(4, H, wd[2])
+    for y in range(H):
+        t.put(0, y, wd[0], wrap=False)
+        t.put(3, y, wd[1], wrap=False)
+        t.put(1, y, wd[3] if r.random() < 0.8 else wd[2], wrap=False)
+        if r.random() < 0.12:
+            t.put(2, y, wd[1], wrap=False)
+    for x in range(4):
+        t.put(x, 0, wd[0], wrap=False)
+        t.put(x, H - 1, wd[0], wrap=False)
+    return t
+
+
+def quoin(seed):
+    """corner stones: long and short blocks in turn, the rest clear"""
+    r = random.Random(seed)
+    t = Tex(7, H, "#000000")
+    t.p = [[(0, 0, 0, 0)] * 7 for _ in range(H)]
+    y, k = 0, 0
+    while y < H:
+        h = r.choice([5, 6, 6, 7])
+        w = 7 if k % 2 == 0 else 5
+        c = r.choice(STONE[2:4])
+        t.rect(0, y, w, min(H, y + h), c)
+        for x in range(w):
+            t.put(x, y, STONE[4], wrap=False)
+            t.put(x, min(H, y + h) - 1, STONE[0], wrap=False)
+        for yy in range(y, min(H, y + h)):
+            t.put(w - 1, yy, STONE[1], wrap=False)
+            t.put(0, yy, STONE[0], wrap=False)
+        y += h
+        k += 1
+    return t
+
+
+def chimney(seed, tones=None):
+    """a chimney's face: a cap on top, courses below; 10 px wide (0.6 m)"""
+    r = random.Random(seed)
+    tones = tones or STONE
+    t = Tex(10, 32, tones[2])
+    for row in range(8):
+        y = row * 4
+        off = 0 if row % 2 == 0 else 3
+        for b in range(-1, 3):
+            x = b * 5 + off
+            c = r.choice(tones[1:4])
+            t.rect(x, y, x + 5, y + 4, c)
+            for yy in range(4):
+                t.put(x, y + yy, tones[0])
+            for xx in range(5):
+                t.put(x + xx, y + 3, tones[0])
+    for y in range(32):
+        t.put(0, y, tones[0], wrap=False)
+        t.put(9, y, tones[0], wrap=False)
+    t.rect(0, 0, 10, 3, tones[3])      # the cap
+    for x in range(10):
+        t.put(x, 0, tones[4], wrap=False)
+        t.put(x, 3, tones[0], wrap=False)
+    return t
+
+
+BRICK = ["#3a1810", "#6a2c1c", "#8a3c26", "#a85034", "#c06a48"]
+
+
 def main():
     items = [
         ("log", log_wall(11)), ("log2", log_wall(12)),
@@ -361,6 +429,8 @@ def main():
         ("brick", brick_wall(51)),
         ("roof_tile", roof_tile(61)), ("roof_shingle", roof_shingle(62)), ("roof_thatch", roof_thatch(63)),
         ("door", door(71)), ("window", window(72)), ("window_plain", window(73, shutters=False)),
+        ("post_wood", post_wood(81)), ("quoin", quoin(82)),
+        ("chimney_stone", chimney(91)), ("chimney_brick", chimney(92, BRICK)),
     ]
     for name, t in items:   # a covering is stored twice down, so a slope's stretch of it never leaves the sprite
         if name.startswith("roof_"):
@@ -377,21 +447,29 @@ def main():
         x += t.w + 1
     atlas.save(os.path.join(OUT, "build_mats.png"))
     data = {
-        "_doc": "LR-180: пиксельные материалы процедурных построек 3D-вида 2D-клиента (window2d.cpp drawWallBox / drawRoofSolid). Сгенерировано tools/content_gen/gen_build_mats_2d.py: правьте там и перезапустите. Стены и крыши строятся геометрией по плану дома, на них ложатся эти текстуры (16 px на метр). materials: материал стены → варианты панели лица 2x3 м (faces; вариант выбирается по дому), top — цвет среза стены сверху, roof — покрытие крыши по умолчанию для домов из этого материала, gable — чем зашит фронтон двускатной крыши (если не задано, тем же материалом). pieces: по подстроке в имени детали стройки (piece) выбирается материал, default — если ничего не подошло. openings: дверь и окно — картинка и её размер на стене в метрах (w_m, h_m), sill_m — высота низа окна. Покрытия крыш (roof_*) 2x2 м, ряды идут вдоль карниза; в атласе лежат дважды по высоте (для бесшовного повтора по скату). side_light — яркость граней по сторонам света (юг, восток, север, запад). Правка подхватывается без пересборки.",
+        "_doc": "LR-180: пиксельные материалы процедурных построек 3D-вида 2D-клиента (window2d.cpp drawWallBox / drawRoofSolid). Сгенерировано tools/content_gen/gen_build_mats_2d.py: правьте там и перезапустите. Стены и крыши строятся геометрией по плану дома, на них ложатся эти текстуры (16 px на метр). materials: материал стены → варианты панели лица 2x3 м (faces; вариант выбирается по дому), top — цвет среза стены сверху, roof — покрытие крыши по умолчанию для домов из этого материала, gable — чем зашит фронтон двускатной крыши (если не задано, тем же материалом). pieces: по подстроке в имени детали стройки (piece) выбирается материал, default — если ничего не подошло. openings: дверь и окно — картинка и её размер на стене в метрах (w_m, h_m), sill_m — высота низа окна. Покрытия крыш (roof_*) 2x2 м, ряды идут вдоль карниза; в атласе лежат дважды по высоте (для бесшовного повтора по скату). LR-181: post — угловой столб/угловые камни на концах стен, chimney — кладка трубы; openings.window.plain — окно без ставен для доли домов plain_share; covers — цвета конька/рёбер (ridge), ендов (valley) и карнизной доски (fascia) по покрытию; details — толщина конька и рёбер в арт-пикселях, tint — разброс яркости крыш по домам, eave_shade* — тень свеса на стене под крышей (высота в метрах и сила), foot_shade* — затемнение земли у подножия стены; chimney — доля домов с трубой, её ширина, высота над скатом и отступ от конька, дым. side_light — яркость граней по сторонам света (юг, восток, север, запад). Правка подхватывается без пересборки.",
         "image": "build_mats.png",
         "px_per_m": 16,
         "materials": {
-            "log": {"faces": ["log", "log2"], "top": "#6a4426", "roof": "roof_shingle", "gable": "plank"},
-            "plank": {"faces": ["plank"], "top": "#74502e", "roof": "roof_shingle"},
-            "daub": {"faces": ["daub", "daub2"], "top": "#573a22", "roof": "roof_thatch", "gable": "plank"},
-            "stone": {"faces": ["stone", "stone2"], "top": "#726c62", "roof": "roof_tile"},
-            "brick": {"faces": ["brick"], "top": "#8a3c26", "roof": "roof_tile"},
+            "log": {"faces": ["log", "log2"], "top": "#6a4426", "roof": "roof_shingle", "gable": "plank", "post": "post_wood", "chimney": "chimney_stone"},
+            "plank": {"faces": ["plank"], "top": "#74502e", "roof": "roof_shingle", "post": "post_wood", "chimney": "chimney_stone"},
+            "daub": {"faces": ["daub", "daub2"], "top": "#573a22", "roof": "roof_thatch", "gable": "plank", "post": "post_wood", "chimney": "chimney_stone"},
+            "stone": {"faces": ["stone", "stone2"], "top": "#726c62", "roof": "roof_tile", "post": "quoin", "chimney": "chimney_brick"},
+            "brick": {"faces": ["brick"], "top": "#8a3c26", "roof": "roof_tile", "post": "quoin", "chimney": "chimney_brick"},
         },
         "pieces": {"default": "log", "log": "log", "plank": "plank", "wattle": "daub", "daub": "daub", "stone": "stone", "brick": "brick"},
         "openings": {
             "door": {"sprite": "door", "w_m": 1.0, "h_m": 2.0},
-            "window": {"sprite": "window", "w_m": 1.25, "h_m": 1.0, "sill_m": 1.0},
+            "window": {"sprite": "window", "w_m": 1.25, "h_m": 1.0, "sill_m": 1.0, "plain": "window_plain", "plain_share": 0.35},
         },
+        "covers": {
+            "roof_tile": {"ridge": "#d67a4c", "valley": "#4a1a12", "fascia": "#5a2a1a"},
+            "roof_shingle": {"ridge": "#a28456", "valley": "#241810", "fascia": "#3e2c1c"},
+            "roof_thatch": {"ridge": "#e6d68a", "valley": "#4a3a18", "fascia": "#6e5a24"},
+        },
+        "details": {"ridge_px": 2, "hip_px": 1, "tint": 0.07,
+                    "eave_shade_m": 0.4, "eave_shade": 0.28, "foot_shade_m": 0.3, "foot_shade": 0.2,
+                    "chimney": {"share": 0.9, "w_m": 0.75, "rise_m": 1.3, "off_ridge_m": 0.9, "smoke": True, "smoke_puffs": 5, "smoke_rise_m": 2.6, "smoke_colour": "#e8e4dc"}},
         "side_light": {"south": 1.0, "east": 0.8, "north": 0.62, "west": 0.9},
         "sprites": rects,
     }
