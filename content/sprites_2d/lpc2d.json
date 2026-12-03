@@ -4494,6 +4494,90 @@
     "own"
    ]
   },
+  "gen_south_exomis_m_b0": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_south_exomis_m_b0/walk.png",
+     "slash": "gen/gen_south_exomis_m_b0/slash.png"
+    }
+   },
+   "z": 40,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_south_sailor_m_b0": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_south_sailor_m_b0/walk.png",
+     "slash": "gen/gen_south_sailor_m_b0/slash.png"
+    }
+   },
+   "z": 40,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_south_sailor_m_b1": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_south_sailor_m_b1/walk.png",
+     "slash": "gen/gen_south_sailor_m_b1/slash.png"
+    }
+   },
+   "z": 40,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_south_sailor_m_b2": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_south_sailor_m_b2/walk.png",
+     "slash": "gen/gen_south_sailor_m_b2/slash.png"
+    }
+   },
+   "z": 40,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_south_sailor_m_h0": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_south_sailor_m_h0/walk.png",
+     "slash": "gen/gen_south_sailor_m_h0/slash.png"
+    }
+   },
+   "z": 130,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_south_sailor_m_h1": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_south_sailor_m_h1/walk.png",
+     "slash": "gen/gen_south_sailor_m_h1/slash.png"
+    }
+   },
+   "z": 130,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_south_sailor_m_h2": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_south_sailor_m_h2/walk.png",
+     "slash": "gen/gen_south_sailor_m_h2/slash.png"
+    }
+   },
+   "z": 130,
+   "credits": [
+    "own"
+   ]
+  },
   "gen_north_shirt_f_b0": {
    "paths": {
     "f": {
@@ -6418,6 +6502,42 @@
      [
       "gen_south_light_m_h0",
       "#636c34"
+     ]
+    ]
+   },
+   "south_exomis": {
+    "m": [
+     [
+      "gen_south_exomis_m_b0",
+      "#665349"
+     ]
+    ]
+   },
+   "south_sailor": {
+    "m": [
+     [
+      "gen_south_sailor_m_b0",
+      "#f1e8cf"
+     ],
+     [
+      "gen_south_sailor_m_b1",
+      "#504137"
+     ],
+     [
+      "gen_south_sailor_m_b2",
+      "#a49780"
+     ],
+     [
+      "gen_south_sailor_m_h0",
+      "#2c455c"
+     ],
+     [
+      "gen_south_sailor_m_h1",
+      "#6aa3c4"
+     ],
+     [
+      "gen_south_sailor_m_h2",
+      "#a6d4e8"
      ]
     ]
    },
