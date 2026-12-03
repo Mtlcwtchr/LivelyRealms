@@ -1,5 +1,5 @@
 {
- "_doc": "LR-183: животные codex: rows N W S E, cols stand, walk 1-4, graze; foot: строка копыт в кадре",
+ "_doc": "LR-183: животные (codex; sheep/pig/chicken из LPC farm animals, см. CREDITS_ANIMALS.md): rows N W S E, cols stand, walk 1-4, graze; foot: строка копыт в кадре",
  "poses": {
   "stand": [
    0
@@ -22,14 +22,30 @@
  },
  "alias": {
   "ox": "cattle",
+  "hens": "chicken",
   "pony": "horse"
  },
  "animals": {
   "sheep": {
    "file": "animals2d/sheep.png",
-   "frame": 64,
+   "frame": 96,
    "cols": 6,
-   "foot": 57
+   "foot": 82,
+   "credits": "Daniel Eddeland (daneeklu), LPC style farm animals, CC-BY 3.0, https://opengameart.org/content/lpc-style-farm-animals"
+  },
+  "pig": {
+   "file": "animals2d/pig.png",
+   "frame": 96,
+   "cols": 6,
+   "foot": 83,
+   "credits": "Daniel Eddeland (daneeklu), LPC style farm animals, CC-BY 3.0, https://opengameart.org/content/lpc-style-farm-animals"
+  },
+  "chicken": {
+   "file": "animals2d/chicken.png",
+   "frame": 32,
+   "cols": 6,
+   "foot": 29,
+   "credits": "Daniel Eddeland (daneeklu), LPC style farm animals, CC-BY 3.0, https://opengameart.org/content/lpc-style-farm-animals"
   },
   "horse": {
    "file": "animals2d/horse.png",

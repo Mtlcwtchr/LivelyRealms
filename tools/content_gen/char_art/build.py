@@ -163,7 +163,7 @@ def build_item(lpc, images, key, mf, root, kind):
 # The sim's kinds (content/ai/species.json) -> the sheet that draws them
 ALIAS = {'ox': 'cattle', 'hens': 'chicken', 'goats': 'goat', 'pony': 'horse', 'mule': 'donkey', 'war_wolf': 'wolf'}
 # Until codex draws an_<kind>: earlier sheets, some recoloured (coat -> rgb, dark parts darkened by k)
-FALLBACK = {'sheep': ('sheep.png', None), 'wild_horse': ('horse_walk.png', None),
+FALLBACK = {'wild_horse': ('horse_walk.png', None),
             'horse': ('horse_walk.png', ((112, 64, 36), 0.45)), 'aurochs': ('an_cattle.png', ((58, 40, 30), 0.6))}
 
 
@@ -180,7 +180,53 @@ def recolour(a, coat, k):
     return out
 
 
+# LPC style farm animals by Daniel Eddeland (daneeklu), CC-BY 3.0 / GPL2: oga/farm/LICENSE.txt. Same LPC scale as
+# our people, rows N W S E, 4 walk frames, 4 eat frames. Recoloured to our ramps (ancient breeds, not modern ones):
+# kind -> (sheet, coat ramp dark..light, keep saturated reds: comb, feet, udder)
+FARM = {'sheep': ('sheep', [(70, 58, 44), (150, 132, 104), (198, 182, 150), (226, 214, 186)], False),
+        'pig': ('pig', [(34, 26, 22), (74, 56, 44), (110, 84, 62), (140, 110, 82)], False),
+        'chicken': ('chicken', [(60, 28, 16), (128, 62, 28), (176, 98, 44), (214, 150, 80)], True)}
+
+
+def farm_animal(kind, dst):
+    """stand = walk 0, walk 1-4, graze = eat 3; each coat tone rank -> our ramp, the edge -> a darkened ramp outline."""
+    name, ramp, keep = FARM[kind]
+    d = os.path.join(H, 'oga', 'farm')
+    w, e = (np.array(Image.open(os.path.join(d, f'{name}_{k}.png')).convert('RGBA')) for k in ('walk', 'eat'))
+    fr = w.shape[0] // 4
+    out = np.zeros((4 * fr, 6 * fr, 4), np.uint8)
+    for i, (src, c) in enumerate(((w, 0), (w, 0), (w, 1), (w, 2), (w, 3), (e, 3))):
+        out[:, i * fr:(i + 1) * fr] = src[:, c * fr:(c + 1) * fr]
+    if fr > 96:   # the client's big atlas holds up to 96 px frames: crop to the union of the frames' boxes
+        cells = out.reshape(4, fr, 6, fr, 4)[..., 3].any(axis=(0, 2))
+        ys, xs = np.nonzero(cells)
+        assert ys.max() - ys.min() < 96 and xs.max() - xs.min() < 96, kind
+        y0 = min(max(0, ys.max() + 2 - 96), fr - 96); x0 = min(max(0, (xs.min() + xs.max() - 95) // 2), fr - 96)
+        out = out.reshape(4, fr, 6, fr, 4)[:, y0:y0 + 96, :, x0:x0 + 96].reshape(4 * 96, 6 * 96, 4)
+        fr = 96
+    rgb = out[..., :3].astype(int); on = out[..., 3] > 0
+    red = (rgb[..., 0] - np.maximum(rgb[..., 1], rgb[..., 2]) > 50) if keep else np.zeros_like(on)
+    pad = np.pad(on, 1)
+    edge = on & ~(pad[:-2, 1:-1] & pad[2:, 1:-1] & pad[1:-1, :-2] & pad[1:-1, 2:])
+    l = lum(rgb.astype(float))
+    coat = on & ~red & ~edge & (l >= 40)
+    qs = np.quantile(l[coat], [0.15, 0.45, 0.8]) if coat.any() else [64, 128, 192]
+    rank = np.digitize(l, qs)
+    R = np.array(ramp, np.uint8)
+    res = out.copy()
+    res[coat, :3] = R[rank[coat]]
+    ol = on & ~red & ~coat
+    res[ol, :3] = (np.array(ramp[0]) * 0.55).astype(np.uint8)
+    res[on, 3] = 255
+    Image.fromarray(res, 'RGBA').save(os.path.join(dst, f'{kind}.png'))
+    ys = np.nonzero(res[3 * fr:4 * fr, :, 3].any(1))[0]
+    return {'file': f'animals2d/{kind}.png', 'frame': fr, 'cols': 6, 'foot': int(ys.max()),
+            'credits': 'Daniel Eddeland (daneeklu), LPC style farm animals, CC-BY 3.0, https://opengameart.org/content/lpc-style-farm-animals'}
+
+
 def build_animal(kind, dst):
+    if kind in FARM and os.path.exists(os.path.join(H, 'oga', 'farm', f'{FARM[kind][0]}_walk.png')):
+        return farm_animal(kind, dst)
     p = os.path.join(H, 'raw', f'an_{kind}.png')
     tint = None
     if not os.path.exists(p) and kind in FALLBACK:
@@ -351,10 +397,15 @@ def main():
                          'outfits/tools, если лист первого слоя есть; под нарядом остаётся bare (бельё).')
         json.dump(D, open(LPC_JSON, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
         aj = os.path.join(REPO, 'content', 'sprites_2d', 'animals2d.json')
-        json.dump({'_doc': 'LR-183: животные codex: rows N W S E, cols stand, walk 1-4, graze; foot: строка копыт в кадре',
+        json.dump({'_doc': 'LR-183: животные (codex; sheep/pig/chicken из LPC farm animals, см. CREDITS_ANIMALS.md): rows N W S E, cols stand, walk 1-4, graze; foot: строка копыт в кадре',
                    'poses': {'stand': [0], 'walk': [1, 2, 3, 4], 'graze': [5]}, 'rows': {'N': 0, 'W': 1, 'S': 2, 'E': 3},
                    'alias': {k: v for k, v in ALIAS.items() if v in an and k not in an},
                    'animals': an}, open(aj, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        cr = sorted(k for k, v in an.items() if v.get('credits'))
+        with open(os.path.join(REPO, 'CREDITS_ANIMALS.md'), 'w', encoding='utf-8') as f:
+            f.write('# 2D animal art (LR-183)\n\nWritten by `python tools/content_gen/char_art/build.py --json`. Animals not listed '
+                    'are our own (drawn with codex).\n\n')
+            for k in cr: f.write(f'- **{k}**: {an[k]["credits"]}. Recoloured by us.\n')
 
 
 if __name__ == '__main__':
