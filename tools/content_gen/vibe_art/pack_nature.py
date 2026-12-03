@@ -140,6 +140,40 @@ SCATTER["snow"] = [
     {"pick": N(NO, "spruce_snow"), "n": 2, "clump": 0.95, "slope_max": 0.45, "shadow": True},
 ]
 
+# LR-185: clusters by where a thing lies. where: flat (level ground away from slopes), foot (level ground under a
+# slope or a cliff), slope (0.3..0.95 m a metre), cliff (steeper), any. A lattice of every_m metres gives the centres
+# (chance of one in a cell), count members fall within radius_m: core in the middle, rim round it.
+SCATTER["rock"] = [r for r in SCATTER["rock"] if r["pick"][0].startswith("up_") or "edelweiss" in r["pick"][0]]
+SCATTER["snow"] = [r for r in SCATTER["snow"] if r["pick"][0].startswith("up_")]
+for _g in ("grass", "meadow", "forest"):   # boulders come in clusters now
+    SCATTER[_g] = [r for r in SCATTER[_g] if "boulder" not in r["pick"][0] and "rock_pile" not in r["pick"][0]]
+GREEN = ["grass", "meadow", "forest"]
+CLUSTERS = [
+    {"name": "talus", "grounds": GREEN + ["dirt", "rock", "sand"], "where": "foot", "every_m": 9, "chance": 0.7, "radius_m": 3.5, "count": [3, 7],
+     "core": N(MT, "rock_pile", "boulder"), "rim": N(MT, "scree", "boulder") + ["up_rock1", "up_rock2", "up_pebbles1"], "shadow": True},
+    {"name": "slope_scree", "grounds": ["rock", "dirt"], "where": "slope", "every_m": 11, "chance": 0.55, "radius_m": 4.0, "count": [3, 6],
+     "core": N(MT, "scree"), "rim": ["up_rock1", "up_rock2", "up_rock3", "up_pebbles1", "up_pebbles2"]},
+    {"name": "ledge_crags", "grounds": ["rock"], "where": "slope", "face_south": True, "every_m": 16, "chance": 0.45, "radius_m": 3.0, "count": [1, 3],
+     "core": N(MT, "crag_small", "crag_big"), "rim": N(MT, "scree"), "shadow": True},
+    {"name": "summit_spires", "grounds": ["rock"], "where": "flat", "every_m": 22, "chance": 0.4, "radius_m": 3.0, "count": [1, 3],
+     "core": N(MT, "spire", "crag_big"), "rim": N(MT, "boulder", "crag_small"), "shadow": True},
+    {"name": "mountain_pines", "grounds": ["rock", "dirt"], "where": "flat", "every_m": 18, "chance": 0.4, "radius_m": 4.0, "count": [1, 4],
+     "core": N(MT, "pine"), "rim": N(MT, "juniper", "snag", "edelweiss"), "shadow": True},
+    {"name": "snow_rocks", "grounds": ["snow"], "where": "flat", "every_m": 20, "chance": 0.4, "radius_m": 3.5, "count": [1, 4],
+     "core": N(MT, "crag_snow"), "rim": ["up_rock_snow"] + N(NO, "snowdrift"), "shadow": True},
+    {"name": "snow_foot", "grounds": ["snow"], "where": "foot", "every_m": 12, "chance": 0.5, "radius_m": 3.0, "count": [2, 5],
+     "core": N(NO, "snowdrift", "boulder"), "rim": ["up_rock_snow"] + N(NO, "ice")},
+    {"name": "field_boulders", "grounds": GREEN, "where": "flat", "every_m": 34, "chance": 0.35, "radius_m": 2.5, "count": [1, 4],
+     "core": N(F, "boulder"), "rim": ["up_rock1", "up_pebbles1", "up_pebbles2"],
+     "sets": {"hellenic": {"core": N(M, "boulder"), "rim": ["up_rock1", "up_pebbles1"] + N(M, "thyme")},
+              "nilotic": {"core": N(NI, "boulder", "mound"), "rim": ["up_pebbles1", "up_pebbles2"]},
+              "mesopotamian": {"core": N(NI, "boulder", "mound"), "rim": ["up_pebbles1", "up_pebbles2"]},
+              "norse": {"core": N(NO, "boulder", "moss_stones"), "rim": N(NO, "moss_stones", "lingon") + ["up_rock1"]},
+              "steppe": {"core": N(S, "kurgan_stone"), "rim": ["up_rock1", "up_pebbles1"] + N(S, "feather_small")}}},
+    {"name": "hidden_pebbles", "grounds": ["grass", "meadow"], "where": "flat", "every_m": 10, "chance": 0.5, "radius_m": 1.6, "count": [2, 5],
+     "core": ["up_pebbles1", "up_pebbles2"], "rim": ["up_pebbles1", "up_pebbles2", "up_rock1"]},
+]
+
 # LR-184: the thick grass. Tufts are drawn here in tones of white (dark at the foot, light at the
 # tips) and coloured in the window by the ground's own tones, so one set serves every land.
 GRASS_VARIANTS = 12
@@ -263,9 +297,12 @@ def main():
            " mouse: то же под курсором (трава расступается, видно, что под ней), ease_s — за сколько секунд догоняет курсор."
            " flowers: цветущие пучки gf_* в своих цветах, доля у земли — flowers; tone_patch_m — размер пятен тона;"
            " ниже thin_below_px_per_m рисуется каждый второй пучок."
+           " clusters: кучки по месту: grounds — покрашенные земли, where — flat (ровное место), foot (подножие склона или обрыва), slope (склон), cliff (отвес), any;"
+           " every_m — шаг решётки центров, chance — доля клеток решётки с кучкой, count — от и до штук в радиусе radius_m, core — что в середине, rim — что по краю,"
+           " face_south — только склоны, падающие к зрителю; sets — свои core и rim у набора пояса."
            " LR-185: россыпь идёт по покрашенной земле рельефа (скала rock, снег snow — как в terrain_paint.json), у правил slope_max.")
     with open(os.path.join(SPR, "nature_art.json"), "w", encoding="utf-8") as f:
-        json.dump({"_doc": doc, "image": "nature_art.png", "px_per_m": PX, "scatter_ground": SCATTER, "tall": TALL, "tall_sets": TALL_SETS, "grass": GRASS, "sprites": rects},
+        json.dump({"_doc": doc, "image": "nature_art.png", "px_per_m": PX, "scatter_ground": SCATTER, "tall": TALL, "tall_sets": TALL_SETS, "clusters": CLUSTERS, "grass": GRASS, "sprites": rects},
                   f, ensure_ascii=False, indent=1)
         f.write("\n")
     print("nature_art", im.size, len(rects))

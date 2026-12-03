@@ -39,6 +39,36 @@ def build_cells(path):
     return out
 
 
+def grid_things(path, names, cols=4, rows=3):
+    """the things of a sheet by the grid's cells: all that is drawn in a cell is one thing (a thing in pieces stays whole)"""
+    from scipy import ndimage
+    im = Image.open(path).convert("RGB")
+    a = np.array(im)
+    m = ndimage.binary_opening(mask_of(a), iterations=1)
+    lab, n = ndimage.label(ndimage.binary_dilation(m, iterations=6))
+    H, W = m.shape
+    boxes = {}
+    for k, sl in enumerate(ndimage.find_objects(lab)):
+        if sl is None:
+            continue
+        sub = m[sl] & (lab[sl] == k + 1)
+        if sub.sum() < 150:
+            continue
+        ys, xs = np.where(sub)
+        b = (sl[1].start + xs.min(), sl[0].start + ys.min(), sl[1].start + xs.max() + 1, sl[0].start + ys.max() + 1)
+        cell = (min(rows - 1, int((b[1] + b[3]) / 2 * rows / H)), min(cols - 1, int((b[0] + b[2]) / 2 * cols / W)))
+        o = boxes.get(cell)
+        boxes[cell] = b if o is None else (min(o[0], b[0]), min(o[1], b[1]), max(o[2], b[2]), max(o[3], b[3]))
+    out = []
+    for i, name in enumerate(names):
+        b = boxes.get(divmod(i, cols))
+        if b is None:
+            continue
+        al = (m[b[1]:b[3], b[0]:b[2]] * 255).astype(np.uint8)
+        out.append((name, Image.fromarray(np.dstack([a[b[1]:b[3], b[0]:b[2]], al]), "RGBA")))
+    return out
+
+
 def main():
     index = {"px_per_m": PX, "belts": {}}
     for belt in BELTS:
@@ -62,6 +92,13 @@ def main():
             t = quant(fit(im, max(4, round(im.width * FURN_SCALE))), 28)
             t.save(os.path.join(d, name + ".png"))
             ent["furniture"][name] = [t.width, t.height]
+        for view in ("back", "side"):   # LR-185: the same things from behind and from the side (their front to the east)
+            vp = os.path.join(RAW, f"{belt}_furniture_{view}.png")
+            if not os.path.exists(vp):
+                continue
+            for name, im in grid_things(vp, names):
+                t = quant(fit(im, max(4, round(im.width * FURN_SCALE))), 28)
+                t.save(os.path.join(d, f"{name}_{view}.png"))
         index["belts"][belt] = ent
     with open(os.path.join(OUT, "index.json"), "w", encoding="utf-8") as f:
         json.dump(index, f, ensure_ascii=False, indent=1)

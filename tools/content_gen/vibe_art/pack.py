@@ -162,7 +162,7 @@ def main():
     print("build_mats", im.size, len(rects))
 
     # furniture
-    items, things = [], {}
+    items, things, views = [], {}, {}
     gen = json.load(open(os.path.join(HERE, "out", "index.json"), encoding="utf-8"))["furniture"]
     for name in gen:
         items.append((f"generic_{name}", load("out", name + ".png")))
@@ -171,6 +171,11 @@ def main():
             p = os.path.join(HERE, "out2", s, f"f{k:02d}.png")
             if os.path.exists(p):
                 items.append((f"{s}_{k:02d}", Image.open(p).convert("RGBA")))
+                for view in ("back", "side"):   # LR-185
+                    pv = os.path.join(HERE, "out2", s, f"f{k:02d}_{view}.png")
+                    if os.path.exists(pv):
+                        items.append((f"{s}_{k:02d}_{view}", Image.open(pv).convert("RGBA")))
+                        views.setdefault(f"{s}_{k:02d}", {})[view] = f"{s}_{k:02d}_{view}"
     names = {n for n, _ in items}
     for typ, m in FURN.items():
         e = {}
@@ -186,7 +191,7 @@ def main():
            " Картинка ставится стоймя на клетку объекта: низ на foot_m метра южнее центра клетки. Объекты без записи рисуются прежними значками."
            " style_sets и наборы берутся из build_mats.json. Правка подхватывается при запуске окна.")
     with open(os.path.join(SPR, "furniture2d.json"), "w", encoding="utf-8") as f:
-        json.dump({"_doc": doc, "image": "furniture2d.png", "px_per_m": PX, "foot_m": 0.4, "things": things, "sprites": rects}, f, ensure_ascii=False, indent=1)
+        json.dump({"_doc": doc, "image": "furniture2d.png", "px_per_m": PX, "foot_m": 0.4, "things": things, "views": views, "sprites": rects}, f, ensure_ascii=False, indent=1)
         f.write("\n")
     print("furniture2d", im.size, len(rects))
 

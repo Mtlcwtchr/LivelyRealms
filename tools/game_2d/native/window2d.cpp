@@ -313,7 +313,10 @@ struct Window::Impl : Ctx {
     std::map<std::string, std::string> buildStyleSets;
     // furniture2d.json + its atlas: a thing's picture by the set
     SDL_Texture* furnTex = nullptr;
-    std::map<std::string, std::map<std::string, SDL_FRect>> furnThings;   // object type -> set -> src
+    struct FurnPic {   // LR-185: a thing from the front, from behind, from the side (its front to the east)
+        SDL_FRect front{0, 0, 0, 0}, back{0, 0, 0, 0}, side{0, 0, 0, 0};
+    };
+    std::map<std::string, std::map<std::string, FurnPic>> furnThings;   // object type -> set -> pictures
     double furnPpm = 32.0, furnFoot = 0.4;
     SDL_Texture* buildTex = nullptr;
     float buildSideLight[4] = {1.0f, 0.8f, 0.62f, 0.9f};   // south, east, north, west
@@ -335,6 +338,19 @@ struct Window::Impl : Ctx {
         double n = 0, clump = 0, slopeMin = -1, slopeMax = 1e9;
         bool shadow = false;
     };
+    // LR-185: things placed in clusters by where they lie: on the flat, at a slope's foot, on a slope, on a cliff
+    struct ClusterRule {
+        std::vector<std::string> grounds;   // the painted land's names
+        int where = 0;                      // 0 flat, 1 foot, 2 slope, 3 cliff, -1 anywhere
+        bool faceSouth = false;             // only slopes that fall toward the viewer (the pictures are drawn so)
+        double every = 20, chance = 0.5, radius = 4;
+        int cmin = 3, cmax = 6;
+        std::vector<std::string> core, rim;
+        std::map<std::string, std::pair<std::vector<std::string>, std::vector<std::string>>> sets;
+        bool shadow = false;
+        std::uint32_t seed = 0;
+    };
+    std::vector<ClusterRule> clusterRules;
     std::unordered_map<std::string, std::vector<ScatterRule>> scatterRules;   // by ground name
     std::unordered_map<std::string, std::vector<std::string>> tallOf;         // object type -> upright sprites
     std::map<std::string, std::unordered_map<std::string, std::vector<std::string>>> tallOfSet;   // LR-184: set -> type -> sprites
@@ -1432,6 +1448,27 @@ struct Window::Impl : Ctx {
                 if (!q.pick.empty() && q.n > 0) scatterRules[g].push_back(std::move(q));
             }
         }
+        clusterRules.clear();
+        if (art && NART.contains("clusters") && NART["clusters"].is_array()) {
+            std::uint32_t k = 0;
+            for (const auto& r : NART["clusters"]) {
+                ClusterRule q;
+                q.seed = 1850u + 97u * k++;
+                for (const auto& g : r.value("grounds", Json::array()))
+                    if (g.is_string()) q.grounds.push_back(g.get<std::string>());
+                const std::string wh = r.value("where", std::string("flat"));
+                q.where = wh == "foot" ? 1 : wh == "slope" ? 2 : wh == "cliff" ? 3 : wh == "any" ? -1 : 0;
+                q.faceSouth = r.value("face_south", false);
+                q.every = std::max(2.0, r.value("every_m", 20.0)), q.chance = r.value("chance", 0.5), q.radius = std::max(0.5, r.value("radius_m", 4.0));
+                if (const Json c = r.value("count", Json::array()); c.is_array() && c.size() >= 2) q.cmin = c[0].get<int>(), q.cmax = std::max(q.cmin, c[1].get<int>());
+                q.core = names(r.value("core", Json::array())), q.rim = names(r.value("rim", Json::array()));
+                if (r.contains("sets") && r["sets"].is_object())
+                    for (const auto& [set, e] : r["sets"].items())
+                        if (e.is_object()) q.sets[set] = {names(e.value("core", Json::array())), names(e.value("rim", Json::array()))};
+                q.shadow = r.value("shadow", false);
+                if (!q.grounds.empty() && (!q.core.empty() || !q.rim.empty() || !q.sets.empty())) clusterRules.push_back(std::move(q));
+            }
+        }
         Json tall = NATURE.value("tall", Json::object());
         if (art && NART.contains("tall") && NART["tall"].is_object())
             for (const auto& [type, list] : NART["tall"].items()) tall[type] = list;
@@ -1584,7 +1621,20 @@ struct Window::Impl : Ctx {
                     for (const auto& [set, sn] : e.items()) {
                         if (!sn.is_string() || !fj["sprites"].contains(sn.get<std::string>())) continue;
                         const Json& r = fj["sprites"][sn.get<std::string>()];
-                        furnThings[type][set] = SDL_FRect{float(r.value("x", 0.0)), float(r.value("y", 0.0)), float(r.value("w", 0.0)), float(r.value("h", 0.0))};
+                        auto rect = [&](const std::string& n) {
+                            if (!fj["sprites"].contains(n)) return SDL_FRect{0, 0, 0, 0};
+                            const Json& q = fj["sprites"][n];
+                            return SDL_FRect{float(q.value("x", 0.0)), float(q.value("y", 0.0)), float(q.value("w", 0.0)), float(q.value("h", 0.0))};
+                        };
+                        FurnPic fp;
+                        fp.front = rect(sn.get<std::string>());
+                        if (fj.contains("views") && fj["views"].contains(sn.get<std::string>())) {
+                            const Json& v = fj["views"][sn.get<std::string>()];
+                            if (v.contains("back") && v["back"].is_string()) fp.back = rect(v["back"].get<std::string>());
+                            if (v.contains("side") && v["side"].is_string()) fp.side = rect(v["side"].get<std::string>());
+                        }
+                        (void)r;
+                        furnThings[type][set] = fp;
                     }
                 }
             }
@@ -2061,11 +2111,69 @@ struct Window::Impl : Ctx {
                         d.sprite = &pick[std::size_t((hh >> 16) % pick.size())];
                         d.shadow = r.shadow;
                         c.decor.push_back(d);
+                        busy[i] = 2;
                         break;
                     }
                     u -= share;
                 }
             }
+        // LR-185: clusters. A lattice of the world gives the centres (so a cluster crosses chunk borders whole),
+        // the members fall round a centre, the large ones in the middle; each lies only where its kind lies.
+        auto landAt = [&](std::size_t i) -> std::string {
+            const int g = ground[i] - 97;
+            if (g < 0 || g >= int(names.size())) return {};
+            const int pm = pcells && g < int(paintOfGround.size()) && paintOfGround[std::size_t(g)] >= 0 ? (*pcells)[i] : 0;
+            return pm == 1 ? "rock" : pm == 2 ? "snow" : pm == 3 ? "dirt" : names[std::size_t(g)].get<std::string>();
+        };
+        auto whereAt = [&](double x, double y, bool& south) {
+            const double hc = groundH(x, y), gx = (groundH(x + 1, y) - groundH(x - 1, y)) / 2, gy = (groundH(x, y + 1) - groundH(x, y - 1)) / 2, sl = std::hypot(gx, gy);
+            south = gy < 0 && std::abs(gy) >= std::abs(gx) * 0.7;
+            if (sl > 0.95) return 3;
+            if (sl > 0.3) return 2;
+            for (int k = 0; k < 8; ++k) {
+                const double ax = std::cos(k * 0.7854), ay = std::sin(k * 0.7854);
+                if (groundH(x + ax * 2.5, y + ay * 2.5) - hc > 1.3 || groundH(x + ax * 4.5, y + ay * 4.5) - hc > 2.6) return 1;
+            }
+            return 0;
+        };
+        for (const ClusterRule& r : clusterRules) {
+            const auto bs = r.sets.find(placeSet);
+            const std::vector<std::string>& core = bs != r.sets.end() && !bs->second.first.empty() ? bs->second.first : r.core;
+            const std::vector<std::string>& rim = bs != r.sets.end() && !bs->second.second.empty() ? bs->second.second : (r.rim.empty() ? core : r.rim);
+            if (core.empty() && rim.empty()) continue;
+            const int ix0 = int(std::floor((x0 - r.radius) / r.every)), ix1 = int(std::floor((x0 + w + r.radius) / r.every));
+            const int iy0 = int(std::floor((y0 - r.radius) / r.every)), iy1 = int(std::floor((y0 + h + r.radius) / r.every));
+            for (int iy = iy0; iy <= iy1; ++iy)
+                for (int ix = ix0; ix <= ix1; ++ix) {
+                    const std::uint32_t hc = hash2(ix, iy, seed * 7u + r.seed);
+                    if (double(hc & 0xffff) / 65536.0 >= r.chance) continue;
+                    const double cx = (ix + 0.15 + 0.7 * double((hc >> 16) & 0xff) / 255.0) * r.every, cy = (iy + 0.15 + 0.7 * double((hc >> 24) & 0xff) / 255.0) * r.every;
+                    const std::uint32_t hn = hash2(ix * 3 + 1, iy * 5 + 2, seed + r.seed);
+                    const int n = r.cmin + int(hn % std::uint32_t(r.cmax - r.cmin + 1));
+                    for (int m = 0; m < n; ++m) {
+                        const std::uint32_t hm = hash2(ix * 31 + m * 3, iy * 17 + m * 7, seed + r.seed + 1u);
+                        const double uu = double(hm & 0xffff) / 65536.0, ang = double((hm >> 16) & 0xffff) / 65536.0 * 6.2832;
+                        const double rr = m == 0 ? 0.0 : r.radius * std::pow(uu, 0.7);
+                        const double px = cx + std::cos(ang) * rr, py = cy + std::sin(ang) * rr;
+                        const int lx = int(std::floor(px)) - x0, ly = int(std::floor(py)) - y0;
+                        if (lx < 0 || ly < 0 || lx >= w || ly >= h) continue;
+                        const std::size_t i = std::size_t(ly * w + lx);
+                        if (busy[i] || (i < crop.size() && crop[i] != '.')) continue;
+                        if (std::find(r.grounds.begin(), r.grounds.end(), landAt(i)) == r.grounds.end()) continue;
+                        bool south = false;
+                        const int wh = whereAt(px, py, south);
+                        if (r.where >= 0 && wh != r.where) continue;
+                        if (r.faceSouth && !south) continue;
+                        const std::vector<std::string>& from = (rr < r.radius * 0.4 && !core.empty()) || rim.empty() ? core : rim;
+                        Chunk::Decor d;
+                        d.x = float(px), d.y = float(py);
+                        d.sprite = &from[std::size_t((hm >> 8) % from.size())];
+                        d.shadow = r.shadow;
+                        c.decor.push_back(d);
+                        busy[i] = 2;
+                    }
+                }
+        }
     }
     // LR-178: view3d.json (keeps the camera's turn)
     void loadView3d(const Json& j) {
@@ -3896,21 +4004,56 @@ struct Window::Impl : Ctx {
                 auto fs = ft->second.find(setAt(th[2].get<double>(), th[3].get<double>()));
                 if (fs == ft->second.end()) fs = ft->second.find("default");
                 if (fs != ft->second.end()) {
-                    const float k = float(sc * T / furnPpm), w = fs->second.w * k, h = fs->second.h * k;
-                    // LR-184: a wide thing by a wall moves off it, not through it
-                    const double tx = th[2].get<double>(), ty = th[3].get<double>(), hw = fs->second.w / furnPpm / 2 + 0.05;
-                    double lo = -1e9, hi = 1e9;
+                    const double tx = th[2].get<double>(), ty = th[3].get<double>();
+                    // the walls round the thing: the nearest on each side
+                    double lo = -1e9, hi = 1e9, no = -1e9, so = 1e9;
                     for (const WallBox& b : wallBoxes) {
-                        if (b.hz || b.column || ty < b.y0 - 0.45 || ty > b.y1 + 0.45) continue;
-                        const double wx = (b.x0 + b.x1) / 2, th2 = (b.x1 - b.x0) / 2;
-                        if (wx < tx) lo = std::max(lo, wx + th2);
-                        else hi = std::min(hi, wx - th2);
+                        if (b.column) continue;
+                        if (!b.hz) {
+                            if (ty < b.y0 - 0.45 || ty > b.y1 + 0.45) continue;
+                            const double wx = (b.x0 + b.x1) / 2, th2 = (b.x1 - b.x0) / 2;
+                            if (wx < tx) lo = std::max(lo, wx + th2);
+                            else hi = std::min(hi, wx - th2);
+                        } else {
+                            if (tx < b.x0 - 0.45 || tx > b.x1 + 0.45) continue;
+                            const double wy = (b.y0 + b.y1) / 2, th2 = (b.y1 - b.y0) / 2;
+                            if (wy < ty) no = std::max(no, wy + th2);
+                            else so = std::min(so, wy - th2);
+                        }
                     }
-                    double nx = tx;
-                    if (hi - lo < hw * 2) nx = lo > -1e8 && hi < 1e8 ? (lo + hi) / 2 : tx;
-                    else nx = std::clamp(tx, lo + hw, hi - hw);
-                    if (std::abs(nx - tx) > 1e-3 && std::abs(nx - tx) < 1.5) toScreen(nx, ty, sx, sy);
-                    blit(Sprite{furnTex, fs->second}, std::round(sx - w / 2), std::round(sy + float(furnFoot * T * sc) - h), w, h);
+                    // LR-185: the thing stands with its back to the nearest wall; the view of it by the camera's turn
+                    double fxw = 0, fyw = 1;   // faces south when no wall is near
+                    {
+                        const double dN = ty - no, dS = so - ty, dW = tx - lo, dE = hi - tx, best = std::min(std::min(dN, dS), std::min(dW, dE));
+                        if (best < 1.3) {
+                            if (best == dN) fxw = 0, fyw = 1;
+                            else if (best == dW) fxw = 1, fyw = 0;
+                            else if (best == dE) fxw = -1, fyw = 0;
+                            else fxw = 0, fyw = -1;
+                        }
+                    }
+                    double tvx, tvy, rvx, rvy;
+                    v3.screenDirToWorld(0, 1, tvx, tvy), v3.screenDirToWorld(1, 0, rvx, rvy);
+                    const double toward = fxw * tvx + fyw * tvy, right = fxw * rvx + fyw * rvy;
+                    const FurnPic& fp = fs->second;
+                    SDL_FRect src = fp.front;
+                    bool mirror = false;
+                    if (toward < -0.7 && fp.back.w > 0) src = fp.back;
+                    else if (std::abs(toward) <= 0.7 && fp.side.w > 0) src = fp.side, mirror = right < 0;
+                    const float k = float(sc * T / furnPpm), w = src.w * k, h = src.h * k;
+                    // LR-184: a wide thing by a wall moves off it, not through it
+                    const double hw = src.w / furnPpm / 2 + 0.05;
+                    double nx = tx, ny = ty;
+                    if (std::abs(rvx) >= 0.7) {   // the picture's width lies along the world's x
+                        if (hi - lo < hw * 2) nx = lo > -1e8 && hi < 1e8 ? (lo + hi) / 2 : tx;
+                        else nx = std::clamp(tx, lo + hw, hi - hw);
+                    } else {   // the camera is turned: along the world's y
+                        if (so - no < hw * 2) ny = no > -1e8 && so < 1e8 ? (no + so) / 2 : ty;
+                        else ny = std::clamp(ty, no + hw, so - hw);
+                    }
+                    if (std::hypot(nx - tx, ny - ty) > 1e-3 && std::hypot(nx - tx, ny - ty) < 1.5) toScreen(nx, ny, sx, sy);
+                    const SDL_FRect dst{std::round(sx - w / 2), std::round(sy + float(furnFoot * T * sc) - h), w, h};
+                    SDL_RenderTextureRotated(ren, furnTex, &src, &dst, 0.0, nullptr, mirror ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
                     return;
                 }
             }
