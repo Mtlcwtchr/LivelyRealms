@@ -2618,6 +2618,7 @@ struct Window::Impl : Ctx {
     std::map<std::string, TileStones> tileStones;
     struct TileImage { int n = 0; double period = 1; std::vector<game2d::Rgba> px; };
     std::map<std::string, TileImage> tileImages;   // LR-185: terrain_paint.json "tile_images": a paved tile drawn as a texture
+    std::map<std::string, std::map<std::string, std::string>> tileBySet;   // LR-185: "by_set": a belt's set -> ground tile -> its own tile
     const TileStones& stonesOf(const std::string& tile) {
         if (const auto it = tileStones.find(tile); it != tileStones.end()) return it->second;
         TileStones& t = tileStones[tile];
@@ -2700,7 +2701,7 @@ struct Window::Impl : Ctx {
                 SDL_DestroySurface(raw);
             }
         }
-        tileImages.clear(), tileStones.clear();
+        tileImages.clear(), tileStones.clear(), tileBySet.clear();
         if (const Json ti = PAINT.value("tile_images", Json::object()); ti.is_object() && ti.contains("tiles") && !paintDir.empty()) {
             if (SDL_Surface* raw = IMG_Load((paintDir / ti.value("image", std::string("ground_tiles.png"))).string().c_str())) {
                 if (SDL_Surface* sf = SDL_ConvertSurface(raw, SDL_PIXELFORMAT_ARGB8888)) {
@@ -2715,6 +2716,11 @@ struct Window::Impl : Ctx {
                         }
                         tileImages[name] = std::move(im);
                     }
+                    if (const Json bs = ti.value("by_set", Json::object()); bs.is_object())
+                        for (const auto& [set, m] : bs.items())
+                            if (m.is_object())
+                                for (const auto& [from, to] : m.items())
+                                    if (to.is_string() && tileImages.count(to.get<std::string>())) tileBySet[set][from] = to.get<std::string>();
                     SDL_DestroySurface(sf);
                 }
                 SDL_DestroySurface(raw);
@@ -2797,6 +2803,9 @@ struct Window::Impl : Ctx {
         const HeightPatch& own = hi->second;
         if (own.w != w || own.h != h) return;
         const int P = paintPpm, PW = w * P, PH = h * P;
+        const std::map<std::string, std::string>* beltTiles = nullptr;   // LR-185: the nearest settlement's set paves its own way
+        if (!tileBySet.empty())
+            if (const auto bs = tileBySet.find(setAt(x0 + w / 2.0, y0 + h / 2.0)); bs != tileBySet.end()) beltTiles = &bs->second;
         const Json names = ST.value("ground", Json::array());
         // corners with a ring of 2 round the chunk
         const int CW = w + 5, CHh = h + 5;
@@ -2945,7 +2954,9 @@ struct Window::Impl : Ctx {
                         const double rnd = double(hw & 0xffff) / 65535.0;
                         std::uint32_t outc = 0;
                         const std::string gname = gi < int(names.size()) && names[std::size_t(gi)].is_string() ? names[std::size_t(gi)].get<std::string>() : std::string();
-                        const TileStones& ts = stonesOf(tileSprite(gname, 0));
+                        std::string tname = tileSprite(gname, 0);
+                        if (beltTiles) if (const auto bt = beltTiles->find(tname); bt != beltTiles->end()) tname = bt->second;   // the belt's own paving
+                        const TileStones& ts = stonesOf(tname);
                         if (ts.size > 0) {
                             // a drawn texture spans period metres of the world; a 1 m tile its cell
                             const double ux = ts.period > 1 ? wx / ts.period - std::floor(wx / ts.period) : fx, uy = ts.period > 1 ? wy / ts.period - std::floor(wy / ts.period) : fy;
