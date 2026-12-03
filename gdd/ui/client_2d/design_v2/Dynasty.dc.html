@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&family=Alegreya+SC:wght@500;700&family=Cormorant+SC:wght@600;700&family=Forum&family=Kelly+Slab&family=Pixelify+Sans:wght@400;600&family=Ruslan+Display&display=swap" rel="stylesheet">
+<style>body{margin:0;background:#050403} a{color:#e08a52} a:hover{color:#f0e4cc}</style>
+<script src="aq.js"></script>
+</helmet>
+<sc-if value="{{ isTree }}" hint-placeholder-val="{{ true }}">
+<div data-screen-label="Род" style="position:relative;width:1500px;height:840px;box-sizing:border-box;font-family:Alegreya,serif;color:{{ t.ink }};background-color:{{ t.panel }};background-image:{{ t.tex }};background-size:{{ t.texSize }};border:{{ t.border }};box-shadow:{{ t.shadow }};display:flex;flex-direction:column">
+  <div style="height:{{ t.ornH }};margin:6px 6px 0;background-image:{{ t.orn }};background-size:{{ t.ornSize }};background-repeat:repeat-x;flex:none"></div>
+  <div style="display:flex;align-items:baseline;gap:20px;padding:14px 28px;border-bottom:3px solid {{ t.fd }}">
+    <span style="font-family:{{ t.head }};letter-spacing:{{ t.headLs }};font-size:40px;line-height:1">{{ c.house }}</span>
+    <span style="font-size:17px;font-style:italic;color:{{ t.dim }}">{{ c.label }} · {{ c.faith }} · {{ c.glory }} рода: 340</span>
+    <span onClick="{{ close }}" style="margin-left:auto;font-family:'Pixelify Sans',monospace;font-size:15px;cursor:pointer;color:{{ t.dim }}">✕ [ESC]</span>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 420px;flex:1;min-height:0">
+    <div style="position:relative;padding:26px 0 0 40px">
+      <div style="position:relative;width:960px;height:620px">
+        <sc-for list="{{ lines }}" as="l" hint-placeholder-count="10">
+          <div style="position:absolute;left:{{ l.x }};top:{{ l.y }};width:{{ l.w }};height:{{ l.h }};background-color:{{ t.fl }}"></div>
+        </sc-for>
+        <sc-for list="{{ cards }}" as="k" hint-placeholder-count="8">
+          <div onClick="{{ k.pick }}" style="position:absolute;left:{{ k.x }};top:{{ k.y }};width:220px;height:96px;box-sizing:border-box;display:flex;gap:10px;padding:9px;background-color:{{ t.panel2 }};border:3px {{ k.bs }} {{ k.bc }};cursor:{{ k.cur }};opacity:{{ k.op }}">
+            <div style="width:72px;height:72px;flex:none;filter:{{ k.filt }}">
+              <div style="position:relative;width:100%;height:100%;background-color:{{ t.panel }};overflow:hidden">
+                <div style="position:absolute;left:14%;top:64%;width:72%;height:40%;background-color:{{ k.p.tunic }}"></div>
+                <div style="position:absolute;left:40%;top:54%;width:20%;height:12%;background-color:{{ k.p.skin }}"></div>
+                <div style="position:absolute;left:30%;top:24%;width:40%;height:34%;background-color:{{ k.p.skin }}"></div>
+                <div style="position:absolute;left:32%;top:46%;width:36%;height:14%;background-color:{{ k.p.beard }}"></div>
+                <div style="position:absolute;left:38%;top:36%;width:7%;height:6%;background-color:#1a120d"></div>
+                <div style="position:absolute;left:55%;top:36%;width:7%;height:6%;background-color:#1a120d"></div>
+                <div style="position:absolute;left:28%;top:18%;width:44%;height:11%;background-color:{{ k.p.hair }}"></div>
+                <div style="position:absolute;left:28%;top:18%;width:7%;height:{{ k.p.side }};background-color:{{ k.p.hair }}"></div>
+                <div style="position:absolute;left:65%;top:18%;width:7%;height:{{ k.p.side }};background-color:{{ k.p.hair }}"></div>
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:1px;min-width:0">
+              <span style="font-size:18px;font-weight:700;line-height:1.1">{{ k.n }}</span>
+              <span style="font-size:13px;color:{{ t.dim }};line-height:1.2">{{ k.s }}</span>
+              <span style="margin-top:auto;align-self:flex-start;font-family:'Pixelify Sans',monospace;font-size:11px;padding:1px 5px;background-color:{{ k.tagBg }};color:{{ k.tagFg }}">{{ k.tag }}</span>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+      <div style="position:absolute;left:40px;bottom:18px;font-size:14px;color:{{ t.dim }}">Нажмите на живого родича, чтобы играть им. Пунктир — предание, а не память.</div>
+    </div>
+    <div style="border-left:3px solid {{ t.fd }};padding:20px 24px;display:flex;flex-direction:column;gap:12px;background-color:rgba(0,0,0,.12)">
+      <div style="display:flex;align-items:center;gap:8px;font-family:'Pixelify Sans',monospace;font-size:13px;letter-spacing:.1em;color:{{ t.acc }}"><span>ЗАКОН НАСЛЕДОВАНИЯ</span><div style="flex:1;height:2px;background-color:{{ t.fl }};opacity:.5"></div></div>
+      <div style="font-size:16px;line-height:1.4;text-wrap:pretty">{{ c.law }}</div>
+      <div style="padding:12px 14px;background-color:{{ t.panel2 }};border:2px solid {{ t.acc }};display:flex;flex-direction:column;gap:6px">
+        <div style="font-family:'Pixelify Sans',monospace;font-size:12px;letter-spacing:.08em;color:{{ t.acc }}">ЕСЛИ {{ deadUpper }} УМРЁТ</div>
+        <div style="font-size:17px;line-height:1.35">Вы продолжите как <b>{{ heirName }}</b>, 14 лет. До 16 лет регент — {{ wifeName }}: часть решений будет за ней.</div>
+        <div style="display:flex;gap:6px;margin-top:4px">
+          <span style="font-size:14px;padding:4px 10px;border:2px solid {{ t.fd }};cursor:pointer">Сменить наследника</span>
+          <span style="font-size:14px;padding:4px 10px;border:2px solid {{ t.fd }};cursor:pointer">Завещание</span>
+          <span onClick="{{ death }}" style="font-size:14px;padding:4px 10px;background-color:{{ t.bad }};color:#fff;cursor:pointer">Предпросмотр</span>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;font-family:'Pixelify Sans',monospace;font-size:13px;letter-spacing:.1em;color:{{ t.acc }}"><span>НАСЛЕДИЕ</span><div style="flex:1;height:2px;background-color:{{ t.fl }};opacity:.5"></div></div>
+      <div style="display:grid;grid-template-columns:120px 1fr;gap:6px 12px;font-size:15px">
+        <span style="color:{{ t.dim }}">Кровь</span><span style="color:{{ t.magic }}">{{ c.blood }}</span>
+        <span style="color:{{ t.dim }}">Владения</span><span>Дом, 12 участков пашни, роща, загон, ладья</span>
+        <span style="color:{{ t.dim }}">Вражда</span><span style="color:{{ t.bad }}">{{ c.rival }}: отказ в сватовстве, спор о меже</span>
+        <span style="color:{{ t.dim }}">Союзы</span><span>Нет. {{ npcName }} ищет союза через брак</span>
+        <span style="color:{{ t.dim }}">Погребение</span><span>{{ c.funeral }}</span>
+      </div>
+    </div>
+  </div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isDeath }}" hint-placeholder-val="{{ false }}">
+<div data-screen-label="Смерть" style="position:relative;width:1920px;height:1080px;box-sizing:border-box;font-family:Alegreya,serif;color:#efe6d4;background-color:#0b0908;display:flex;flex-direction:column;align-items:center;overflow:hidden">
+  <div style="position:absolute;inset:0;background-image:radial-gradient(ellipse at 50% 30%, rgba(255,140,60,.10), transparent 60%)"></div>
+  <div style="width:100%;height:{{ t.ornH }};background-image:{{ t.orn }};background-size:{{ t.ornSize }};background-repeat:repeat-x;opacity:.85"></div>
+  <div style="position:relative;display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:70px">
+    <div style="font-family:'Pixelify Sans',monospace;font-size:16px;letter-spacing:.3em;color:#a8998a">{{ era }}</div>
+    <div style="font-family:{{ t.head }};letter-spacing:{{ t.headLs }};font-size:96px;line-height:1">{{ deadName }}</div>
+    <div style="font-size:26px;font-style:italic;color:#c8b89e">{{ deadEp }} · 34 года</div>
+    <div style="font-size:30px;margin-top:10px;max-width:1100px;text-align:center;text-wrap:pretty;line-height:1.35">Пал у мыса от бронзы чужеземцев, когда пошёл узнать, чей корабль. Тело принесли {{ npcName }} и {{ brotherName }}.</div>
+  </div>
+  <div style="position:relative;display:flex;gap:40px;margin-top:40px;font-size:20px;color:#c8b89e">
+    <sc-for list="{{ deeds }}" as="d" hint-placeholder-count="4">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:2px"><span style="font-family:'Pixelify Sans',monospace;font-size:28px;color:{{ t.acc }}">{{ d.v }}</span><span>{{ d.n }}</span></div>
+    </sc-for>
+  </div>
+  <div style="position:relative;font-size:20px;color:#a8998a;margin-top:22px">{{ c.funeral }} · {{ c.glory }} рода +40</div>
+  <div style="position:relative;font-family:'Pixelify Sans',monospace;font-size:16px;letter-spacing:.2em;color:{{ t.acc }};margin-top:54px">ЧЕЙ ОЧАГ ГОРИТ ДАЛЬШЕ</div>
+  <div style="position:relative;display:flex;gap:24px;margin-top:20px">
+    <sc-for list="{{ heirs }}" as="h" hint-placeholder-count="3">
+      <div style="width:420px;box-sizing:border-box;padding:20px;display:flex;flex-direction:column;gap:12px;background-color:{{ t.panel }};background-image:{{ t.tex }};background-size:{{ t.texSize }};border:{{ t.border }};box-shadow:{{ h.sh }};color:{{ t.ink }}">
+        <div style="display:flex;gap:14px">
+          <div style="width:84px;height:84px;flex:none;border:3px solid {{ t.fd }}">
+            <div style="position:relative;width:100%;height:100%;background-color:{{ t.panel2 }};overflow:hidden">
+              <div style="position:absolute;left:14%;top:64%;width:72%;height:40%;background-color:{{ h.p.tunic }}"></div>
+              <div style="position:absolute;left:40%;top:54%;width:20%;height:12%;background-color:{{ h.p.skin }}"></div>
+              <div style="position:absolute;left:30%;top:24%;width:40%;height:34%;background-color:{{ h.p.skin }}"></div>
+              <div style="position:absolute;left:32%;top:46%;width:36%;height:14%;background-color:{{ h.p.beard }}"></div>
+              <div style="position:absolute;left:38%;top:36%;width:7%;height:6%;background-color:#1a120d"></div>
+              <div style="position:absolute;left:55%;top:36%;width:7%;height:6%;background-color:#1a120d"></div>
+              <div style="position:absolute;left:28%;top:18%;width:44%;height:11%;background-color:{{ h.p.hair }}"></div>
+              <div style="position:absolute;left:28%;top:18%;width:7%;height:{{ h.p.side }};background-color:{{ h.p.hair }}"></div>
+              <div style="position:absolute;left:65%;top:18%;width:7%;height:{{ h.p.side }};background-color:{{ h.p.hair }}"></div>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:3px">
+            <span style="font-family:{{ t.head }};letter-spacing:{{ t.headLs }};font-size:30px;line-height:1">{{ h.n }}</span>
+            <span style="font-size:16px;color:{{ t.dim }}">{{ h.s }}</span>
+            <span style="align-self:flex-start;font-family:'Pixelify Sans',monospace;font-size:12px;padding:2px 7px;background-color:{{ h.tagBg }};color:{{ h.tagFg }}">{{ h.tag }}</span>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px;font-size:16px">
+          <sc-for list="{{ h.pts }}" as="x" hint-placeholder-count="3">
+            <span style="color:{{ x.col }}">{{ x.m }} {{ x.n }}</span>
+          </sc-for>
+        </div>
+        <div onClick="{{ h.go }}" style="margin-top:auto;padding:11px;text-align:center;font-size:19px;cursor:pointer;background-color:{{ h.bbg }};color:{{ h.bfg }};border:3px solid {{ t.fd }}" style-hover="filter:brightness(1.12)">{{ h.btn }}</div>
+      </div>
+    </sc-for>
+  </div>
+  <div style="position:absolute;bottom:0;width:100%;height:{{ t.ornH }};background-image:{{ t.orn }};background-size:{{ t.ornSize }};background-repeat:repeat-x;opacity:.85"></div>
+</div>
+</sc-if>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:1500,&quot;height&quot;:840},&quot;culture&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;hellenic&quot;,&quot;assyrian&quot;,&quot;egyptian&quot;,&quot;steppe&quot;,&quot;northern&quot;],&quot;default&quot;:&quot;hellenic&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;mode&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;tree&quot;,&quot;death&quot;],&quot;default&quot;:&quot;tree&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;ctl&quot;:{&quot;editor&quot;:&quot;int&quot;,&quot;default&quot;:0,&quot;tsType&quot;:&quot;number&quot;},&quot;onClose&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;() =&gt; void&quot;},&quot;onPick&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;(i:number) =&gt; void&quot;},&quot;onDeath&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;() =&gt; void&quot;}}">
+class Component extends DCLogic {
+  state = { ready: !!window.AQ };
+  componentDidMount() { if (!window.AQ) this.poll = setInterval(() => { if (window.AQ) { clearInterval(this.poll); this.setState({ ready: true }); } }, 80); }
+  componentWillUnmount() { clearInterval(this.poll); }
+  renderVals() {
+    if (!window.AQ) return { t: {}, c: {}, isTree: (this.props.mode ?? 'tree') === 'tree' };
+    const cu = this.props.culture || AQ.getCulture() || 'hellenic', c = AQ.get(cu), t = c.t, N = c.names, F = AQ.FAM;
+    const ctl = this.props.ctl ?? 0, mode = this.props.mode ?? 'tree';
+    const pick = i => () => this.props.onPick && this.props.onPick(i);
+    // [idx, x, y, sub, tag, kind]
+    const C = [
+      [8, 370, 0, c.founderTitle, 'ПРЕДАНИЕ', 'myth'],
+      [7, 260, 130, `${c.fatherDeath}, в 41 год`, '✝', 'dead'],
+      [2, 520, 130, `${F[2].age} лет · ${F[2].role}`, '', 'live'],
+      [0, 150, 320, `${F[0].age} лет · ${F[0].role}`, '', 'live'],
+      [1, 410, 320, `${F[1].age} лет · из рода ${N[6]}а`, '', 'live'],
+      [5, 700, 320, `${F[5].age} лет · ${F[5].role}`, '', 'live'],
+      [3, 130, 510, `${F[3].age} лет`, '★ НАСЛЕДНИК', 'live'],
+      [4, 420, 510, `${F[4].age} лет`, '', 'live']
+    ];
+    const cards = C.map(([i, x, y, s, tag, kind]) => {
+      const me = i === ctl, live = kind === 'live';
+      return { n: N[i], s, x: x + 'px', y: y + 'px', p: AQ.portrait(c, i), tag: me ? 'ВЫ' : tag || ' ', tagBg: me ? t.acc : tag ? (kind === 'myth' ? t.magic : tag[0] === '★' ? t.fl : 'transparent') : 'transparent', tagFg: me || tag ? t.onAcc : t.dim, bc: me ? t.acc : kind === 'myth' ? t.magic : t.fd, bs: kind === 'myth' ? 'dashed' : 'solid', op: kind === 'dead' ? '.72' : '1', filt: kind === 'dead' ? 'grayscale(1)' : 'none', cur: live ? 'pointer' : 'default', pick: live ? pick(i) : () => { } };
+    });
+    cards[1].tagFg = t.dim;
+    const L = [[478, 96, 4, 34], [480, 176, 40, 4], [498, 180, 4, 110], [258, 288, 554, 4], [258, 290, 4, 30], [808, 290, 4, 30], [370, 366, 40, 4], [388, 370, 4, 108], [238, 476, 296, 4], [238, 478, 4, 32], [528, 478, 4, 32]];
+    const lines = L.map(([x, y, w, h]) => ({ x: x + 'px', y: y + 'px', w: w + 'px', h: h + 'px' }));
+    const dead = ctl;
+    const ep = [`сын ${N[7]}`, `жена ${N[0]}`, `вдова ${N[7]}`, `сын ${N[0]}`, `дочь ${N[0]}`, `сын ${N[7]}`][dead];
+    const daughterOk = cu === 'egyptian';
+    const H = [
+      [3, `${F[3].age} лет · по закону`, 'НАСЛЕДНИК ПО ЗАКОНУ', [['+', 'Род принимает без споров', 'g'], ['−', `Регент до 16 лет: ${N[1]}`, 'b'], ['+', 'Храбрый · дядя — кумир', 'g'], ['−', 'Мстить за отца в 14 лет — опасно', 'b']]],
+      [5, `${F[5].age} лет · брат покойного`, 'ТРЕБУЕТ СОВЕТА РОДА', [['+', 'Взрослый воин, охотник', 'g'], ['−', `Совет рода: ${N[2]} против (−20)`, 'b'], ['−', 'Долг кормчему, игра в кости', 'b'], ['?', `${N[3]} может затаить обиду`, 'a']]],
+      [4, `${F[4].age} лет · дочь`, daughterOk ? 'ВОЗМОЖНО ПО ЗАКОНУ' : 'НЕ ПО ОБЫЧАЮ', daughterOk ? [['+', 'Дочери наследуют наравне', 'g'], ['−', 'Ребёнок: регентство на 7 лет', 'b'], ['✦', 'Видит вещие сны', 'm']] : [['−', 'Обычай не признаёт наследницу', 'b'], ['−', 'Род распадётся без мужчины-главы', 'b'], ['✦', 'Видит вещие сны', 'm']]]
+    ].filter(h => h[0] !== dead);
+    const tone = { g: t.good, b: t.bad, a: t.acc, m: t.magic };
+    const heirs = H.map(([i, s, tag, pts], k) => {
+      const legal = k === 0, blocked = tag === 'НЕ ПО ОБЫЧАЮ';
+      return { n: N[i], s, p: AQ.portrait(c, i), tag, tagBg: legal ? t.acc : blocked ? t.bad : t.panel2, tagFg: legal ? t.onAcc : blocked ? '#fff' : t.ink, pts: pts.map(([m, n, k2]) => ({ m, n, col: tone[k2] })), btn: blocked ? 'Пойти против обычая' : legal ? `Продолжить как ${N[i]}` : 'Созвать совет рода', bbg: legal ? t.acc : t.panel2, bfg: legal ? t.onAcc : t.ink, sh: legal ? `${t.shadow}, 0 0 0 4px ${t.acc}` : t.shadow, go: pick(i) };
+    });
+    return {
+      t, c, isTree: mode === 'tree', isDeath: mode === 'death', cards, lines,
+      close: () => this.props.onClose && this.props.onClose(), death: () => this.props.onDeath && this.props.onDeath(),
+      deadUpper: N[ctl].toUpperCase(), heirName: N[3], wifeName: N[1], npcName: N[6], brotherName: N[5],
+      era: c.era.toUpperCase(), deadName: N[dead], deadEp: ep,
+      deeds: [['14', 'жертв богам'], ['2', 'набега отбито'], ['1', 'кровная обида'], ['3', 'ребёнка рождено']].map(([v, n]) => ({ v, n })), heirs
+    };
+  }
+}
+</script>
+</body>
+</html>

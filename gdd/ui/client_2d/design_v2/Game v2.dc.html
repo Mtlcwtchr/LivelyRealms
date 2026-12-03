@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&family=Alegreya+SC:wght@500;700&family=Cormorant+SC:wght@600;700&family=Forum&family=Kelly+Slab&family=Pixelify+Sans:wght@400;600&family=Ruslan+Display&display=swap" rel="stylesheet">
+<style>html,body{margin:0;background:#050403;overflow:hidden} a{color:#e08a52} a:hover{color:#f0e4cc}</style>
+<script src="aq.js"></script>
+</helmet>
+<div style="position:fixed;inset:0;background-color:#050403;overflow:hidden">
+<div data-screen-label="Игра v2" style="position:absolute;left:50%;top:calc(50% - 20px);width:1920px;height:1080px;transform:translate(-50%,-50%) scale({{ scale }});overflow:hidden;font-family:Alegreya,serif;color:{{ t.ink }};background-color:#111">
+  <canvas ref="{{ cvRef }}" width="480" height="270" onClick="{{ closeCtx }}" style="position:absolute;left:0;top:0;width:1920px;height:1080px;image-rendering:pixelated"></canvas>
+  <div style="position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(ellipse at 50% 45%, transparent 60%, rgba(0,0,0,.5) 100%)"></div>
+
+  <sc-for list="{{ tags }}" as="g" hint-placeholder-count="3">
+    <div style="position:absolute;left:{{ g.left }};top:{{ g.top }};transform:translate(-50%,-100%);font-family:'Pixelify Sans',monospace;font-size:14px;line-height:1;padding:3px 6px 4px;background-color:{{ g.bg }};color:{{ g.fg }};white-space:nowrap;pointer-events:none">{{ g.name }}</div>
+  </sc-for>
+  <sc-for list="{{ spots }}" as="h" hint-placeholder-count="10">
+    <div onClick="{{ h.go }}" title="{{ h.title }}" style="position:absolute;left:{{ h.l }};top:{{ h.t }};width:{{ h.w }};height:{{ h.h }};cursor:pointer;outline:{{ h.ol }}" style-hover="outline:2px dashed rgba(255,255,255,.55)"></div>
+  </sc-for>
+
+  <!-- character plate -->
+  <div style="position:absolute;left:24px;top:24px;display:flex;gap:14px;padding:12px 16px 12px 12px;box-sizing:border-box;background-color:{{ t.panel }};background-image:{{ t.tex }};background-size:{{ t.texSize }};border:{{ t.border }};box-shadow:{{ t.shadow }}">
+    <div onClick="{{ openHero }}" title="Снаряжение [I]" style="width:84px;height:84px;flex:none;border:3px solid {{ t.fd }};box-shadow:0 0 0 2px {{ t.fl }};cursor:pointer">
+      <div style="position:relative;width:100%;height:100%;background-color:{{ t.panel2 }};overflow:hidden">
+        <div style="position:absolute;left:14%;top:64%;width:72%;height:40%;background-color:{{ cm.p.tunic }}"></div>
+        <div style="position:absolute;left:40%;top:54%;width:20%;height:12%;background-color:{{ cm.p.skin }}"></div>
+        <div style="position:absolute;left:30%;top:24%;width:40%;height:34%;background-color:{{ cm.p.skin }}"></div>
+        <div style="position:absolute;left:32%;top:46%;width:36%;height:14%;background-color:{{ cm.p.beard }}"></div>
+        <div style="position:absolute;left:38%;top:36%;width:7%;height:6%;background-color:#1a120d"></div>
+        <div style="position:absolute;left:55%;top:36%;width:7%;height:6%;background-color:#1a120d"></div>
+        <div style="position:absolute;left:28%;top:18%;width:44%;height:11%;background-color:{{ cm.p.hair }}"></div>
+        <div style="position:absolute;left:28%;top:18%;width:7%;height:{{ cm.p.side }};background-color:{{ cm.p.hair }}"></div>
+        <div style="position:absolute;left:65%;top:18%;width:7%;height:{{ cm.p.side }};background-color:{{ cm.p.hair }}"></div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:6px;width:300px">
+      <div style="display:flex;align-items:baseline;gap:10px"><span style="font-family:{{ t.head }};letter-spacing:{{ t.headLs }};font-size:26px;line-height:1">{{ cm.name }}</span><span style="font-size:15px;font-style:italic;color:{{ t.dim }};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ cm.epithet }}</span></div>
+      <div title="Здоровье" style="display:flex;align-items:center;gap:8px">
+        <div style="width:20px;height:20px;image-rendering:pixelated;background-image:url({{ ic.heart }});background-size:100% 100%;background-repeat:no-repeat;flex-shrink:0"></div>
+        <div style="position:relative;flex:1;height:12px;background-color:rgba(0,0,0,.45);border:2px solid {{ t.fd }}"><div style="position:absolute;left:0;top:0;bottom:0;width:{{ cm.hp }};background-color:{{ t.bad }}"></div></div>
+      </div>
+      <div title="{{ cm.stNote }}" style="display:flex;align-items:center;gap:8px">
+        <div style="width:20px;height:20px;image-rendering:pixelated;background-image:url({{ ic.bolt }});background-size:100% 100%;background-repeat:no-repeat;flex-shrink:0"></div>
+        <div style="position:relative;flex:1;height:12px;background-color:rgba(0,0,0,.45);border:2px solid {{ t.fd }}">
+          <div style="position:absolute;left:0;top:0;bottom:0;width:{{ cm.stMax }};background-color:{{ t.panel2 }}"></div>
+          <div style="position:absolute;left:0;top:0;bottom:0;width:{{ cm.stCur }};background-color:{{ t.good }}"></div>
+          <div style="position:absolute;left:{{ cm.stMax }};top:0;bottom:0;right:0;background-image:repeating-linear-gradient(135deg, {{ t.bad }} 0 3px, transparent 3px 6px);opacity:.8"></div>
+        </div>
+      </div>
+      <div style="display:flex;gap:4px;margin-top:2px">
+        <sc-for list="{{ cm.st }}" as="s" hint-placeholder-count="5">
+          <div title="{{ s.n }}" style="width:28px;height:28px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border:2px solid {{ s.col }};background-color:rgba(0,0,0,.25)"><div style="width:18px;height:18px;image-rendering:pixelated;background-image:url({{ s.ic }});background-size:100% 100%;background-repeat:no-repeat;flex-shrink:0"></div></div>
+        </sc-for>
+      </div>
+    </div>
+  </div>
+
+  <!-- family column -->
+  <div style="position:absolute;left:30px;top:178px;display:flex;flex-direction:column;gap:6px">
+    <sc-for list="{{ fam }}" as="m" hint-placeholder-count="5">
+      <div onClick="{{ m.pick }}" title="{{ m.title }}" style="position:relative;width:48px;height:48px;box-sizing:border-box;border:3px solid {{ m.bc }};cursor:pointer;background-color:{{ t.fd }}" style-hover="transform:translateX(3px)">
+        <div style="position:relative;width:100%;height:100%;background-color:{{ t.panel2 }};overflow:hidden">
+          <div style="position:absolute;left:14%;top:64%;width:72%;height:40%;background-color:{{ m.p.tunic }}"></div>
+          <div style="position:absolute;left:30%;top:24%;width:40%;height:34%;background-color:{{ m.p.skin }}"></div>
+          <div style="position:absolute;left:32%;top:46%;width:36%;height:14%;background-color:{{ m.p.beard }}"></div>
+          <div style="position:absolute;left:28%;top:18%;width:44%;height:11%;background-color:{{ m.p.hair }}"></div>
+          <div style="position:absolute;left:28%;top:18%;width:7%;height:{{ m.p.side }};background-color:{{ m.p.hair }}"></div>
+          <div style="position:absolute;left:65%;top:18%;width:7%;height:{{ m.p.side }};background-color:{{ m.p.hair }}"></div>
+        </div>
+        <div style="position:absolute;left:0;bottom:0;height:4px;width:{{ m.stp }};background-color:{{ m.stc }}"></div>
+      </div>
+    </sc-for>
+  </div>
+
+  <!-- clock -->
+  <div style="position:absolute;right:24px;top:24px;display:flex;align-items:center;gap:12px;padding:8px 14px;background-color:{{ t.panel }};background-image:{{ t.tex }};background-size:{{ t.texSize }};border:{{ t.border }};box-shadow:{{ t.shadow }}">
+    <div title="{{ c.weather }}" style="width:30px;height:30px;image-rendering:pixelated;background-image:url({{ ic.sun }});background-size:100% 100%;background-repeat:no-repeat;flex-shrink:0"></div>
+    <div style="display:flex;flex-direction:column;line-height:1.15"><span style="font-size:17px">{{ c.month }}</span><span style="font-size:14px;color:{{ t.dim }}">утро</span></div>
+    <div style="display:flex;gap:2px;margin-left:4px">
+      <sc-for list="{{ speeds }}" as="s" hint-placeholder-count="3">
+        <div onClick="{{ s.pick }}" style="font-family:'Pixelify Sans',monospace;font-size:11px;padding:3px 5px;cursor:pointer;background-color:{{ s.bg }};color:{{ s.fg }}">{{ s.l }}</div>
+      </sc-for>
+    </div>
+    <div title="{{ omenTitle }}" onClick="{{ openGods }}" style="width:30px;height:30px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border:2px solid {{ t.bad }};cursor:pointer"><div style="width:20px;height:20px;image-rendering:pixelated;background-image:url({{ ic.omen }});background-size:100% 100%;background-repeat:no-repeat;flex-shrink:0"></div></div>
+  </div>
+
+  <!-- icon rail -->
+  <div style="position:absolute;right:24px;top:300px;display:flex;flex-direction:column;gap:6px">
+    <sc-for list="{{ rail }}" as="r" hint-placeholder-count="6">
+      <div onClick="{{ r.go }}" title="{{ r.n }} [{{ r.k }}]" style="position:relative;width:56px;height:56px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;cursor:pointer;background-color:{{ r.bg }};border:3px solid {{ t.fd }};box-shadow:inset 0 0 0 2px {{ r.ring }}" style-hover="filter:brightness(1.25)">
+        <div style="width:32px;height:32px;image-rendering:pixelated;background-image:url({{ r.ic }});background-size:100% 100%;background-repeat:no-repeat;flex-shrink:0"></div>
+        <span style="position:absolute;right:3px;bottom:1px;font-family:'Pixelify Sans',monospace;font-size:10px;color:{{ t.dim }}">{{ r.k }}</span>
+      </div>
+    </sc-for>
+  </div>
+
+  <!-- toasts -->
+  <div style="position:absolute;left:24px;bottom:24px;width:520px;display:flex;flex-direction:column;gap:4px;pointer-events:none">
+    <sc-for list="{{ toasts }}" as="e" hint-placeholder-count="3">
+      <div style="display:flex;gap:8px;align-items:flex-start;padding:5px 10px;background-color:rgba(8,6,5,.66);color:#efe6d4;opacity:{{ e.op }};font-size:16px;line-height:1.3"><div style="width:18px;height:18px;margin-top:2px;flex:none;image-rendering:pixelated;background-image:url({{ e.ic }});background-size:100% 100%;background-repeat:no-repeat;flex-shrink:0"></div><span>{{ e.text }}</span></div>
+    </sc-for>
+  </div>
+
+  <!-- hotbar: special actions -->
+  <sc-if value="{{ showHotbar }}" hint-placeholder-val="{{ true }}">
+    <div style="position:absolute;left:50%;bottom:24px;transform:translateX(-50%);display:flex;gap:4px;padding:6px;background-color:{{ t.panel }};background-image:{{ t.tex }};background-size:{{ t.texSize }};border:{{ t.border }};box-shadow:{{ t.shadow }}">
+      <sc-for list="{{ hotbar }}" as="h" hint-placeholder-count="6">
+        <div onClick="{{ h.go }}" title="{{ h.n }}" style="position:relative;width:54px;height:54px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;cursor:pointer;background-color:{{ h.bg }};border:2px solid {{ t.fd }}" style-hover="filter:brightness(1.25)">
+          <div style="width:32px;height:32px;image-rendering:pixelated;opacity:{{ h.op }};background-image:url({{ h.ic }});background-size:100% 100%;background-repeat:no-repeat;flex-shrink:0"></div>
+          <span style="position:absolute;left:3px;top:1px;font-family:'Pixelify Sans',monospace;font-size:11px;color:{{ t.dim }}">{{ h.k }}</span>
+          <span style="position:absolute;right:3px;bottom:1px;font-family:'Pixelify Sans',monospace;font-size:11px;color:{{ t.ink }}">{{ h.q }}</span>
+        </div>
+      </sc-for>
+    </div>
+  </sc-if>
+
+  <!-- context menu -->
+  <sc-if value="{{ ctx }}" hint-placeholder-val="{{ true }}">
+    <div style="position:absolute;left:{{ ctx.l }};top:{{ ctx.t }};width:280px;box-sizing:border-box;background-color:{{ t.panel }};background-image:{{ t.tex }};background-size:{{ t.texSize }};border:{{ t.border }};box-shadow:{{ t.shadow }};display:flex;flex-direction:column;padding:6px">
+      <div style="padding:8px 10px 8px;display:flex;flex-direction:column;border-bottom:2px solid {{ t.fd }}">
+        <span style="font-family:{{ t.head }};letter-spacing:{{ t.headLs }};font-size:21px;line-height:1.1">{{ ctx.name }}</span>
+        <span style="font-size:14px;color:{{ t.dim }}">{{ ctx.sub }}</span>
+      </div>
+      <sc-for list="{{ ctx.rows }}" as="r" hint-placeholder-count="5">
+        <div onClick="{{ r.go }}" style="display:flex;align-items:center;gap:10px;padding:6px 10px 6px {{ r.pad }};cursor:pointer;color:{{ r.col }}" style-hover="background-color:rgba(255,255,255,.08)">
+          <div style="width:22px;height:22px;image-rendering:pixelated;flex:none;background-image:url({{ r.ic }});background-size:100% 100%;background-repeat:no-repeat;flex-shrink:0"></div>
+          <span style="font-size:17px;flex:1">{{ r.n }}</span>
+          <span style="font-family:'Pixelify Sans',monospace;font-size:11px;color:{{ t.dim }}">{{ r.h }}</span>
+        </div>
+      </sc-for>
+    </div>
+  </sc-if>
+
+  <!-- dialogue -->
+  <sc-if value="{{ showDialog }}">
+    <div style="position:absolute;left:330px;top:640px;width:1260px;height:410px;box-sizing:border-box;background-color:{{ t.panel }};background-image:{{ t.tex }};background-size:{{ t.texSize }};border:{{ t.border }};box-shadow:{{ t.shadow }};display:flex;flex-direction:column">
+      <div style="height:{{ t.ornH }};margin:6px 6px 0;background-image:{{ t.orn }};background-size:{{ t.ornSize }};background-repeat:repeat-x;flex:none"></div>
+      <div style="display:flex;align-items:center;gap:2px;padding:8px 18px 0;border-bottom:3px solid {{ t.fd }}">
+        <sc-for list="{{ sphTabs }}" as="s" hint-placeholder-count="7">
+          <div onClick="{{ s.pick }}" style="padding:6px 12px;font-size:16px;cursor:pointer;background-color:{{ s.bg }};color:{{ s.fg }}">{{ s.n }}</div>
+        </sc-for>
+        <span onClick="{{ closeDialog }}" style="margin-left:auto;font-family:'Pixelify Sans',monospace;font-size:14px;cursor:pointer;color:{{ t.dim }}">✕ ESC</span>
+      </div>
+      <div style="display:grid;grid-template-columns:150px 1fr;gap:22px;padding:16px 22px;flex:1;min-height:0">
+        <div style="display:flex;flex-direction:column;gap:6px;align-items:center">
+          <div style="width:132px;height:132px;border:3px solid {{ t.fd }};box-shadow:0 0 0 2px {{ t.fl }}">
+            <div style="position:relative;width:100%;height:100%;background-color:{{ t.panel2 }};overflow:hidden">
+              <div style="position:absolute;left:14%;top:64%;width:72%;height:40%;background-color:{{ np.tunic }}"></div>
+              <div style="position:absolute;left:40%;top:54%;width:20%;height:12%;background-color:{{ np.skin }}"></div>
+              <div style="position:absolute;left:30%;top:24%;width:40%;height:34%;background-color:{{ np.skin }}"></div>
+              <div style="position:absolute;left:32%;top:46%;width:36%;height:14%;background-color:{{ np.beard }}"></div>
+              <div style="position:absolute;left:38%;top:36%;width:7%;height:6%;background-color:#1a120d"></div>
+              <div style="position:absolute;left:55%;top:36%;width:7%;height:6%;background-color:#1a120d"></div>
+              <div style="position:absolute;left:28%;top:18%;width:44%;height:11%;background-color:{{ np.hair }}"></div>
+              <div style="position:absolute;left:28%;top:18%;width:7%;height:{{ np.side }};background-color:{{ np.hair }}"></div>
+              <div style="position:absolute;left:65%;top:18%;width:7%;height:{{ np.side }};background-color:{{ np.hair }}"></div>
+            </div>
+          </div>
+          <span style="font-family:{{ t.head }};letter-spacing:{{ t.headLs }};font-size:22px;text-align:center;line-height:1.05">{{ npcName }}</span>
+          <span title="Отношение +18 · встревожен" style="font-size:14px;color:{{ t.good }}">+18 · знакомый</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
+          <div style="font-family:'Pixelify Sans',monospace;font-size:12px;color:{{ t.dim }};letter-spacing:.06em">{{ crumb }}</div>
+          <div style="font-size:22px;line-height:1.38;font-style:italic;text-wrap:pretty">«{{ line }}»</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 16px">
+            <sc-for list="{{ opts }}" as="o" hint-placeholder-count="5">
+              <div onClick="{{ o.go }}" title="{{ o.tag }}" style="display:flex;align-items:baseline;gap:8px;padding:5px 8px;cursor:pointer;font-size:17px;line-height:1.3" style-hover="background-color:rgba(255,255,255,.07)">
+                <span style="font-family:'Pixelify Sans',monospace;font-size:14px;color:{{ t.acc }}">{{ o.n }}</span>
+                <span style="flex:1">{{ o.t }}</span>
+                <span style="width:8px;height:8px;flex:none;align-self:center;background-color:{{ o.col }}"></span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- drawers -->
+  <sc-if value="{{ drawerJournal }}">
+    <div style="position:absolute;right:96px;top:120px;width:440px;height:780px;box-sizing:border-box;background-color:{{ t.panel }};background-image:{{ t.tex }};background-size:{{ t.texSize }};border:{{ t.border }};box-shadow:{{ t.shadow }};display:flex;flex-direction:column">
+      <div style="height:{{ t.ornH }};margin:6px 6px 0;background-image:{{ t.orn }};background-size:{{ t.ornSize }};background-repeat:repeat-x;flex:none"></div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;padding:12px 18px 6px"><span style="font-family:{{ t.head }};letter-spacing:{{ t.headLs }};font-size:28px">Дневник</span><span onClick="{{ closeDrawer }}" style="font-family:'Pixelify Sans',monospace;cursor:pointer;color:{{ t.dim }}">✕</span></div>
+      <div style="display:flex;gap:4px;padding:0 18px">
+        <sc-for list="{{ logTabs }}" as="l" hint-placeholder-count="3">
+          <div onClick="{{ l.pick }}" style="flex:1;text-align:center;font-size:16px;padding:5px 0;cursor:pointer;background-color:{{ l.bg }};color:{{ l.fg }}">{{ l.n }}</div>
+        </sc-for>
+      </div>
+      <div style="padding:14px 18px;display:flex;flex-direction:column;gap:12px;overflow:hidden">
+        <sc-for list="{{ log }}" as="e" hint-placeholder-count="6">
+          <div style="display:grid;grid-template-columns:20px 1fr;gap:10px">
+            <div style="width:18px;height:18px;margin-top:3px;image-rendering:pixelated;background-image:url({{ e.ic }});background-size:100% 100%;background-repeat:no-repeat;flex-shrink:0"></div>
+            <div style="display:flex;flex-direction:column"><span style="font-family:'Pixelify Sans',monospace;font-size:12px;color:{{ t.dim }}">{{ e.time }}</span><span style="font-size:16px;line-height:1.3;text-wrap:pretty">{{ e.text }}</span></div>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ drawerGods }}">
+    <div style="position:absolute;right:96px;top:120px;width:440px;box-sizing:border-box;background-color:{{ t.panel }};background-image:{{ t.tex }};background-size:{{ t.texSize }};border:{{ t.border }};box-shadow:{{ t.shadow }};display:flex;flex-direction:column;padding-bottom:18px">
+      <div style="height:{{ t.ornH }};margin:6px 6px 0;background-image:{{ t.orn }};background-size:{{ t.ornSize }};background-repeat:repeat-x;flex:none"></div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;padding:12px 18px 10px"><span style="font-family:{{ t.head }};letter-spacing:{{ t.headLs }};font-size:28px">Боги и духи</span><span onClick="{{ closeDrawer }}" style="font-family:'Pixelify Sans',monospace;cursor:pointer;color:{{ t.dim }}">✕</span></div>
+      <div style="display:flex;flex-direction:column;gap:12px;padding:0 18px">
+        <sc-for list="{{ gods }}" as="g" hint-placeholder-count="4">
+          <div style="display:flex;flex-direction:column;gap:4px">
+            <div style="display:flex;justify-content:space-between;font-size:18px"><span>{{ g.n }}</span><span style="font-family:'Pixelify Sans',monospace;color:{{ g.col }}">{{ g.v }}</span></div>
+            <div style="position:relative;height:10px;background-color:rgba(0,0,0,.4);border:2px solid {{ t.fd }}"><div style="position:absolute;left:50%;top:-4px;bottom:-4px;width:2px;background-color:{{ t.dim }}"></div><div style="position:absolute;top:0;bottom:0;left:{{ g.l }};width:{{ g.w }};background-color:{{ g.col }}"></div></div>
+            <span style="font-size:15px;color:{{ t.dim }}">{{ g.note }}</span>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ build }}">
+    <div style="position:absolute;left:{{ ghostL }};top:{{ ghostT }};transform:translateY(-100%);font-family:'Pixelify Sans',monospace;font-size:14px;padding:4px 8px;background-color:rgba(0,0,0,.7);color:#e8f4ff">ЧЕРТЁЖ · {{ bsel.name }}</div>
+    <div style="position:absolute;right:96px;top:120px;width:440px;box-sizing:border-box;background-color:{{ t.panel }};background-image:{{ t.tex }};background-size:{{ t.texSize }};border:{{ t.border }};box-shadow:{{ t.shadow }};display:flex;flex-direction:column;padding-bottom:16px">
+      <div style="height:{{ t.ornH }};margin:6px 6px 0;background-image:{{ t.orn }};background-size:{{ t.ornSize }};background-repeat:repeat-x;flex:none"></div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;padding:12px 18px 8px"><span style="font-family:{{ t.head }};letter-spacing:{{ t.headLs }};font-size:28px">Стройка</span><span onClick="{{ closeDrawer }}" style="font-family:'Pixelify Sans',monospace;cursor:pointer;color:{{ t.dim }}">✕</span></div>
+      <div style="display:flex;flex-wrap:wrap;gap:4px;padding:0 18px 10px">
+        <sc-for list="{{ bcats }}" as="b" hint-placeholder-count="6">
+          <div onClick="{{ b.pick }}" style="font-size:15px;padding:3px 9px;cursor:pointer;background-color:{{ b.bg }};color:{{ b.fg }}">{{ b.n }}</div>
+        </sc-for>
+      </div>
+      <div style="display:flex;flex-direction:column;padding:0 18px;gap:2px">
+        <sc-for list="{{ bitems }}" as="b" hint-placeholder-count="4">
+          <div onClick="{{ b.pick }}" style="display:flex;justify-content:space-between;padding:5px 10px;cursor:pointer;background-color:{{ b.bg }};border-left:4px solid {{ b.bl }};font-size:17px"><span>{{ b.name }}</span><span style="font-family:'Pixelify Sans',monospace;font-size:12px;color:{{ t.dim }};align-self:center">{{ b.time }}</span></div>
+        </sc-for>
+      </div>
+      <div style="margin:12px 18px 0;padding:10px 12px;background-color:{{ t.panel2 }};font-size:15px;display:flex;flex-direction:column;gap:3px">
+        <span><span style="color:{{ t.dim }}">Нужно:</span> {{ bsel.cost }}</span>
+        <span style="color:{{ t.dim }}">{{ bsel.note }}</span>
+      </div>
+      <div style="padding:12px 18px 0;display:flex;flex-direction:column;gap:5px">
+        <div style="font-size:15px;color:{{ t.dim }}">Помощь родичей — только по просьбе:</div>
+        <sc-for list="{{ builders }}" as="b" hint-placeholder-count="4">
+          <div style="display:grid;grid-template-columns:1fr 48px 104px;gap:10px;align-items:center;font-size:16px" title="{{ b.why }}">
+            <span>{{ b.name }}</span><span style="font-family:'Pixelify Sans',monospace;font-size:13px;color:{{ b.col }}">{{ b.pct }}</span>
+            <span onClick="{{ b.ask }}" style="font-size:14px;text-align:center;padding:2px 0;cursor:pointer;background-color:{{ b.bbg }};color:{{ b.bfg }}">{{ b.btn }}</span>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- overlays -->
+  <sc-if value="{{ ovHero }}">
+    <div onClick="{{ closeOv }}" style="position:absolute;inset:0;background-color:rgba(0,0,0,.55)"></div>
+    <div style="position:absolute;left:210px;top:120px;width:1500px;height:840px">
+      <dc-import name="Hero" culture="{{ cu }}" ctl="{{ ctl }}" tab="{{ heroTab }}" on-close="{{ closeOv }}" hint-size="1500px,840px"></dc-import>
+    </div>
+  </sc-if>
+  <sc-if value="{{ ovCraft }}">
+    <div onClick="{{ closeOv }}" style="position:absolute;inset:0;background-color:rgba(0,0,0,.55)"></div>
+    <div style="position:absolute;left:210px;top:120px;width:1500px;height:840px">
+      <dc-import name="Workshop" culture="{{ cu }}" ctl="{{ ctl }}" station="{{ station }}" on-close="{{ closeOv }}" hint-size="1500px,840px"></dc-import>
+    </div>
+  </sc-if>
+  <sc-if value="{{ ovDyn }}">
+    <div onClick="{{ closeOv }}" style="position:absolute;inset:0;background-color:rgba(0,0,0,.55)"></div>
+    <div style="position:absolute;left:210px;top:120px;width:1500px;height:840px">
+      <dc-import name="Dynasty" culture="{{ cu }}" ctl="{{ ctl }}" mode="tree" on-close="{{ closeOv }}" on-pick="{{ pickCtl }}" on-death="{{ openDeath }}" hint-size="1500px,840px"></dc-import>
+    </div>
+  </sc-if>
+  <sc-if value="{{ ovDeath }}">
+    <div style="position:absolute;left:0;top:0;width:1920px;height:1080px">
+      <dc-import name="Dynasty" culture="{{ cu }}" ctl="{{ ctl }}" mode="death" on-close="{{ closeOv }}" on-pick="{{ pickCtl }}" hint-size="1920px,1080px"></dc-import>
+    </div>
+  </sc-if>
+</div>
+
+<div style="position:fixed;left:10px;bottom:10px;display:flex;gap:4px;align-items:center;font-family:'Pixelify Sans',monospace;font-size:12px;padding:5px;background-color:rgba(0,0,0,.82);color:#ddd;z-index:10">
+  <span style="padding:0 6px;opacity:.6">КУЛЬТУРА</span>
+  <sc-for list="{{ cultures }}" as="k" hint-placeholder-count="5">
+    <span onClick="{{ k.pick }}" style="padding:3px 7px;cursor:pointer;background-color:{{ k.bg }};color:{{ k.fg }}">{{ k.l }}</span>
+  </sc-for>
+  <span onClick="{{ openDeath }}" style="padding:3px 7px;margin-left:8px;cursor:pointer;background-color:#5a1a14">☠ смерть</span>
+  <a href="Menu.dc.html" style="padding:3px 7px;color:#ddd;text-decoration:none;background-color:#333">≡ меню</a>
+  <a href="Game.dc.html" style="padding:3px 7px;color:#ddd;text-decoration:none;background-color:#333">v1</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;culture&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;hellenic&quot;,&quot;assyrian&quot;,&quot;egyptian&quot;,&quot;steppe&quot;,&quot;northern&quot;],&quot;default&quot;:&quot;hellenic&quot;,&quot;tsType&quot;:&quot;string&quot;}}">
+const SPH = [
+  { n: 'Личное', subs: ['Семья', 'Здоровье'], a: 1, line: 'Жена моя хворает третью луну. Знахарка твердит — сглаз, а я думаю: вода в колодце дурная.', opts: [['Моя мать знает травы. Пришлю её.', 'Помощь · отношение +5', 'g'], ['Колодец общий. Проверим вместе.', '2 ч · стамина −8', 'n'], ['Сглаз? Кто её невзлюбил?', 'Проницательность 8', 'a'], ['Да хранят её боги.', '', 'n']] },
+  { n: 'Ремесло', subs: ['Корабельное дело'], a: 0, line: 'Конопатить борт умею, а киль ставить — нужен мастер. Хочешь — научу смоле и пакле, пока не ушёл.', opts: [['Научи. Сколько дней?', 'Обучение', 'g'], ['Помоги с моей ладьёй — заплачу.', 'Наём', 'n'], ['Какое дерево годится на вёсла?', 'Знание', 'n']] },
+  { n: 'Торг', subs: ['Обмен'], a: 0, line: 'Рыба свежая, утренняя. За кувшин {drink} отдам две корзины — и угря сверху.', opts: [['По рукам.', 'Обмен', 'n'], ['Три корзины — или ищи другого.', 'Торг · 62%', 'a'], ['Запиши в долг до жатвы.', 'Нужно отношение 20', 'b']] },
+  { n: 'Слухи', subs: ['Чужеземцы'], a: 0, deep: 'Корабль у мыса', line: 'Видел его на рассвете: чёрный корпус, паруса без знаков. Встали за мысом и жгут костры. Не купцы это, хозяин.', opts: [['Сколько их? Есть ли при них оружие?', 'Расспросить', 'n'], ['Проводи меня к мысу. Дам 5 {cur}.', 'Торг · 70%', 'g'], ['Ты что-то недоговариваешь.', 'Проницательность 12 против 9', 'a'], ['Это знамение. Нужна жертва {god2}.', 'Боги · −1 коза', 'm'], ['Молчи об этом в деревне.', 'Отношение −5', 'b']] },
+  { n: 'Боги и духи', subs: ['Знамения'], a: 0, line: 'Вчера чайки летели против ветра. Старики говорят — {god2} гневается. А у источника опять кто-то пел без голоса.', opts: [['Принесём жертву вместе, у воды.', '{god2} +6', 'm'], ['Чайки — просто чайки.', 'Благочестие −1', 'b'], ['Кто из жрецов толкует такие знаки?', 'Узнать', 'n']] },
+  { n: 'Род и брак', subs: ['Сватовство'], a: 0, line: 'Сын у меня подрастает, и твоя {daughter} скоро войдёт в возраст. Подумай, хозяин.', opts: [['Рано. Ей нет и десяти.', 'Отказ', 'n'], ['Вернёмся к этому через пять лет.', 'Помолвка', 'g'], ['Что ты дашь за неё?', 'Выкуп', 'a']] },
+  { n: 'Угрозы', subs: ['Долг брата'], a: 0, line: 'Говори прямо, хозяин. Я человек простой, но не глупый.', opts: [['Брат мой должен тебе. Забудь этот долг.', 'Сила 11 против 7 · отношение −15', 'b'], ['Ладно. Забудь.', '', 'n']] }
+];
+const LOGS = [
+  [['Утро', '{creature}: видели у источника на рассвете. {daughter} клянётся, что слышала пение.', 'm'], ['Рассвет', 'У мыса встал чужой корабль без знаков. Жгут костры.', 'a'], ['Утро', '{wife} закончила хитон из тонкой шерсти.', 'n'], ['Вчера', '{brother} отбился от волка в роще. Ушиб голени.', 'b'], ['Вчера', 'Жертва {god}: дым поднялся прямо — добрый знак.', 'g'], ['5 дней назад', '{rival} отказали в сватовстве к {daughter}. Обида рода.', 'b']],
+  [['Вчера, сумерки', 'Волк выходит из кустов. {brother} замечает его поздно.', 'n'], ['', '{brother}: копьё → волк, передняя лапа. Порез.', 'g'], ['', 'Волк: укус → {brother}, левая голень. Поножи выдержали, ушиб.', 'b'], ['', 'Стамина {brother} падает до 18 — удары слабеют.', 'a'], ['', 'Волк бежит. Предел стамины {brother} −6 на 2 дня.', 'n']],
+  [['{npc}', 'Корабль у мыса — не купцы. Жгут костры по ночам.', 'a'], ['Рынок', 'Ячмень дорожает: в соседней долине град побил поля.', 'n'], ['{mother}', 'В роду {rival} родился ребёнок с волчьей отметиной.', 'm'], ['{son}', 'У источника пасётся белая коза, которую никто не может поймать.', 'm']]
+];
+const BCATS = [
+  ['Стены', [['Стена · {mat}', '12 ед. · {mat}', '2 ч', 'Держит тепло, горит плохо'], ['Каменный цоколь', '8 камней', '3 ч', 'Стена не гниёт'], ['Пол из плитняка', '6 плит', '1 ч', 'Меньше болезней']]],
+  ['Двери', [['Дощатая дверь', '4 доски · гвозди', '3 ч', 'Засов от воров'], ['Занавесь', '2 отреза ткани', '0,5 ч', 'Не держит холод']]],
+  ['Мебель', [['Ложе', '3 доски · овчина', '4 ч', 'Сон крепче'], ['Сундук', '4 доски', '3 ч', 'Хранение, замок']]],
+  ['Хозяйство', [['Амбар', '40 ед. {mat} · 6 брёвен', '26 ч', 'Зерно не гниёт, мыши −50%'], ['Загон', '30 жердей', '8 ч', 'Волки не тронут скот'], ['Хлебная печь', 'глина · камни', '10 ч', 'Хлеб, сушка трав']]],
+  ['Мастерские', [['Горн', 'глина · мехи', '12 ч', 'Металл'], ['Котёл знахаря', 'бронзовый котёл', '2 ч', 'Варка: еда, зелья'], ['Гончарный круг', 'камень · дерево', '5 ч', 'Посуда']]],
+  ['Святыни', [['Алтарь {god3}', 'камень · статуэтка', '4 ч', 'Благочестие рода'], ['Камень предков', '1 валун', '6 ч', 'Предки говорят во сне']]]
+];
+const BUILDERS = [[5, 35, 'Обида: «сам строй»'], [3, 80, 'Рад помочь отцу'], [1, 20, 'Занята станком']];
+
+class Component extends DCLogic {
+  state = { ready: !!window.AQ, culture: null, ctl: 0, ctx: 'npc', ctxSub: false, dialog: false, sphere: 3, overlay: null, drawer: null, heroTab: 0, station: 0, bcat: 3, bitem: 0, speed: 1, scale: 1, logTab: 0, asked: {}, used: {} };
+  cvRef = el => { this.cvEl = el; if (el) { this.lastKey = null; this.draw(); } };
+  componentDidMount() {
+    this.onR = () => this.setState({ scale: Math.min(innerWidth / 1920, (innerHeight - 40) / 1080) }); this.onR(); addEventListener('resize', this.onR);
+    if (!window.AQ) this.poll = setInterval(() => { if (window.AQ) { clearInterval(this.poll); this.setState({ ready: true }); } }, 80);
+    this.onKey = e => {
+      if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+      const k = e.key.toLowerCase(), M = { i: ['hero', 1], ш: ['hero', 1], k: ['hero', 0], л: ['hero', 0], r: ['dyn'], к: ['dyn'] };
+      if (k === 'escape') this.setState({ overlay: null, dialog: false, drawer: null, ctx: null });
+      else if (M[k]) this.setState({ overlay: M[k][0], heroTab: M[k][1] ?? 0 });
+      else if (k === 'j' || k === 'о') this.toggleDrawer('journal');
+      else if (k === 'b' || k === 'и') this.toggleDrawer('build');
+      else if (k === 'g' || k === 'п') this.toggleDrawer('gods');
+    };
+    addEventListener('keydown', this.onKey);
+  }
+  componentWillUnmount() { removeEventListener('resize', this.onR); removeEventListener('keydown', this.onKey); clearInterval(this.poll); }
+  componentDidUpdate(pp) { if (pp.culture !== this.props.culture && this.props.culture) { window.AQ && AQ.setCulture(this.props.culture); this.setState({ culture: this.props.culture }); } this.draw(); }
+  toggleDrawer(d) { this.setState(s => ({ drawer: s.drawer === d ? null : d, dialog: false, ctx: null })); }
+  cu() { return this.state.culture || (window.AQ && AQ.getCulture()) || this.props.culture || 'hellenic'; }
+  draw() {
+    if (!window.AQ || !this.cvEl) return;
+    const build = this.state.drawer === 'build', key = [this.cu(), this.state.ctl, build, this.state.ctx === 'tree'].join('|');
+    if (key === this.lastKey) return; this.lastKey = key;
+    const c = AQ.get(this.cu());
+    AQ.drawWorld(this.cvEl, c, { ctl: this.state.ctl, build, inspect: this.state.ctx === 'tree', ghost: c.t.magic });
+  }
+  renderVals() {
+    if (!window.AQ) return { cvRef: this.cvRef, scale: this.state.scale, t: {}, c: {}, cm: { p: {} }, np: {}, ic: {} };
+    const s = this.state, cu = this.cu(), c = AQ.get(cu), t = c.t, N = c.names, S = x => AQ.sub(c, x);
+    const I = (n, a, b) => AQ.icon(n, a || t.ink, b || t.fl);
+    const tone = { n: t.dim, a: t.acc, g: t.good, b: t.bad, m: t.magic };
+    const toneIc = { n: 'scroll', a: 'eye', g: 'flame', b: 'drop', m: 'star' };
+    const ctl = s.ctl, F = AQ.FAM[ctl];
+    const ep = [`сын ${N[7]}`, `жена ${N[0]}`, `вдова ${N[7]}`, `сын ${N[0]}`, `дочь ${N[0]}`, `сын ${N[7]}`][ctl];
+    let st = [];
+    if (ctl === 0) st = [['Старая рана: бедро — бег −15%', 'b', 'drop'], ['Усталость I — предел стамины −10', 'b', 'zzz'], [`Благоволение ${c.gods[0][0]} — удача +1`, 'm', 'star'], [`Гнев ${c.gods[1][0]} — вода опасна`, 'b', 'bolt'], ['Тревога — чужой корабль', 'a', 'eye'], ['Сыт — восстановление +20%', 'g', 'bowl']];
+    else { if (F.needs[0] < 50) st.push(['Голоден', 'b', 'bowl']); if (F.needs[1] < 50) st.push(['Устал', 'b', 'zzz']); if (F.needs[2] < 50) st.push(['Уныние', 'b', 'moon']); if (F.needs[3] < 60) st.push(['Хворь', 'b', 'drop']); if (ctl === 4) st.push(['Вещий сон', 'm', 'star']); if (!st.length) st.push(['Бодр', 'g', 'sun']); }
+    const cm = { name: N[ctl], epithet: ep, p: AQ.portrait(c, ctl), hp: F.needs[3] + '%', stCur: F.stam[0] + '%', stMax: F.stam[1] + '%', stNote: `Стамина ${F.stam[0]} / предел ${F.stam[1]} из 100`, st: st.map(([n, k, ic]) => ({ n, col: tone[k], ic: I(ic, tone[k], t.panel2) })) };
+    const fam = AQ.FAM.map((f, i) => ({ title: `${N[i]}, ${f.age} — ${f.role}. ${S(f.act)}`, p: AQ.portrait(c, i), bc: i === ctl ? t.acc : t.fd, stp: f.stam[0] + '%', stc: f.stam[0] < 40 ? t.bad : t.good, pick: () => this.setState({ ctx: 'f' + i, ctxSub: false }) })).filter((f, i) => i !== ctl);
+    // context targets
+    const P = AQ.POS;
+    const T = {};
+    P.forEach(([x, y], i) => { T[i === 6 ? 'npc' : 'f' + i] = { x: x * 4, y: (y - 11) * 4 }; });
+    T.tree = { x: 1048, y: 820 }; T.creature = { x: 480, y: 168 }; T.hearth = { x: 812, y: 328 };
+    const spots = Object.keys(T).map(k => { const p = T[k]; const big = k === 'tree' || k === 'creature'; return { l: (p.x - (big ? 28 : 22)) + 'px', t: p.y + 'px', w: (big ? 56 : 44) + 'px', h: (big ? 64 : 48) + 'px', title: '', ol: s.ctx === k ? `2px solid ${t.acc}` : 'none', go: e => { e && e.stopPropagation && e.stopPropagation(); this.setState({ ctx: k, ctxSub: false, dialog: false }); } }; });
+    const tags = [{ x: P[ctl][0], y: P[ctl][1], name: N[ctl], me: 1 }, { x: P[6][0], y: P[6][1], name: N[6] }].map(g => ({ left: g.x * 4 + 'px', top: (g.y - 11) * 4 + 'px', name: g.name, bg: g.me ? '#f3ead6' : 'rgba(10,8,6,.72)', fg: g.me ? '#140e0b' : '#f3ead6' }));
+    tags.push({ left: '480px', top: '262px', name: '◆ ' + c.creature, bg: 'rgba(10,30,40,.75)', fg: '#bff0ff' });
+    const talk = () => this.setState({ dialog: true, ctx: null, drawer: null });
+    const row = (ic, n, h, go, k, pad) => ({ ic: I(ic, tone[k || 'n'] === t.dim ? t.ink : tone[k], t.fl), n, h: h || '', go: go || (() => this.setState({ ctx: null })), col: k && k !== 'n' ? tone[k] : t.ink, pad: pad || '10px' });
+    let ctx = null;
+    if (s.ctx) {
+      const p = T[s.ctx]; let name = '', sub = '', rows = [];
+      if (s.ctx === 'npc') {
+        name = N[6]; sub = `${c.npcRole} · +18 · встревожен`;
+        rows = [row('talk', 'Говорить', 'T', talk), row('coin', 'Торговать'), row('hand', 'Попросить…', s.ctxSub ? '▾' : '▸', () => this.setState(x => ({ ctxSub: !x.ctxSub })))];
+        if (s.ctxSub) rows.push(row('boot', 'Проводить к мысу', '70%', null, 'n', '30px'), row('anvil', 'Научить конопатить', '55%', null, 'n', '30px'), row('skin', 'Одолжить лодку', '10%', null, 'b', '30px'));
+        rows.push(row('bag', 'Отдать предмет'), row('bolt', 'Угрожать', '', null, 'b'), row('eye', 'Осмотреть'));
+      } else if (s.ctx[0] === 'f') {
+        const i = +s.ctx.slice(1), f = AQ.FAM[i]; name = N[i]; sub = `${f.role}, ${f.age} · ${S(f.act).toLowerCase()}`;
+        rows = [row('talk', 'Говорить', 'T', talk), row('hand', 'Попросить…', s.ctxSub ? '▾' : '▸', () => this.setState(x => ({ ctxSub: !x.ctxSub })))];
+        if (s.ctxSub) rows.push(row('hammer', 'Помочь со стройкой', BUILDERS.find(b => b[0] === i)?.[1] + '%' || '60%', null, 'n', '30px'), row('boot', 'Пойти со мной', '', null, 'n', '30px'), row('bowl', 'Приготовить еду', '', null, 'n', '30px'));
+        rows.push(row('hero', `Играть за ${N[i]}`, '', () => this.setState({ ctl: i, ctx: null }), 'a'), row('eye', 'Осмотреть'));
+      } else if (s.ctx === 'tree') {
+        name = c.tree; sub = `~40 лет · владелец: ${c.house}`;
+        rows = c.treeActs.map((n, i) => row(['hand', 'knife', 'hammer', 'star'][i], n, ['1 ч', '2 ч', '6 ч', 'дар'][i], null, i === 3 ? 'm' : 'n')).concat([row('eye', 'Осмотреть')]);
+      } else if (s.ctx === 'creature') {
+        name = c.creature; sub = 'дух места · видят не все';
+        rows = [row('eye', 'Наблюдать издали', '', null, 'n'), row('feather', 'Оставить дар', '', null, 'm'), row('flame', 'Воззвать', '', null, 'm'), row('bolt', 'Прогнать', '', null, 'b')];
+      } else if (s.ctx === 'hearth') {
+        name = 'Очаг и котёл'; sub = 'сердце дома · огонь не гаснет 3 поколения';
+        rows = [row('cauldron', 'Варить в котле', 'C', () => this.setState({ overlay: 'craft', station: 0, ctx: null })), row('anvil', 'Отнести к горну…', '', () => this.setState({ overlay: 'craft', station: 1, ctx: null })), row('flame', 'Жертва у очага', '', null, 'm'), row('zzz', 'Погреться', '')];
+      }
+      const right = p.x + 300 > 1800;
+      ctx = { name, sub, rows, l: (right ? p.x - 310 : p.x + 34) + 'px', t: Math.min(p.y - 10, 1080 - 70 - rows.length * 38) + 'px' };
+    }
+    const sp = SPH[s.sphere];
+    const opts = sp.opts.map((o, i) => ({ n: i + 1, t: S(o[0]), tag: S(o[1]) || 'Без проверки', col: tone[o[2]], go: () => this.setState({ dialog: false, ctx: null }) }));
+    const L = LOGS[s.logTab].map(([time, text, k]) => ({ time: S(time), text: S(text), ic: I(toneIc[k], tone[k] === t.dim ? t.ink : tone[k], t.panel2) }));
+    const railDefs = [['bag', 'Снаряжение', 'I', () => this.setState({ overlay: 'hero', heroTab: 1 }), s.overlay === 'hero' && s.heroTab === 1], ['hero', 'Тело и умения', 'K', () => this.setState({ overlay: 'hero', heroTab: 0 }), s.overlay === 'hero' && s.heroTab !== 1], ['scroll', 'Дневник', 'J', () => this.toggleDrawer('journal'), s.drawer === 'journal'], ['tree', 'Род', 'R', () => this.setState({ overlay: 'dyn' }), s.overlay === 'dyn'], ['altar', 'Боги и духи', 'G', () => this.toggleDrawer('gods'), s.drawer === 'gods'], ['hammer', 'Стройка', 'B', () => this.toggleDrawer('build'), s.drawer === 'build']];
+    const rail = railDefs.map(([ic, n, k, go, on]) => ({ ic: I(ic, on ? t.onAcc : t.ink, on ? t.fd : t.fl), n, k, go, bg: on ? t.acc : t.panel, ring: on ? t.acc : t.fl }));
+    const hb = [['flame', `Молитва ${c.gods[0][0]}`, '', 1], ['potion', 'Зелье бодрости', 1, 2], ['jar', 'Мазь от ран', 1, 3], ['torch', 'Факел', 2, 4], ['horn', 'Позвать родича', '', 5], ['amulet', 'Сжать оберег', '', 6]];
+    const hotbar = hb.map(([ic, n, q, k]) => { const used = s.used[k]; return { ic: I(ic, t.ink, ic === 'potion' ? t.good : ic === 'flame' ? t.acc : t.fl), n, q: used && q ? 0 : q, k, op: used && q ? '.3' : '1', bg: used ? t.fd : t.panel2, go: () => this.setState(x => ({ used: { ...x.used, [k]: !x.used[k] } })) }; });
+    const bc = BCATS[s.bcat], bi = bc[1][s.bitem] || bc[1][0];
+    const builders = BUILDERS.filter(b => b[0] !== ctl).map(([i, p, why]) => { const asked = s.asked[i], res = asked ? (p >= 50 ? 'Согласен' : 'Отказ') : null; return { name: N[i], pct: p + '%', col: p >= 60 ? t.good : p >= 30 ? t.warn : t.bad, why, btn: res || 'Попросить', bbg: res === 'Отказ' ? t.bad : t.acc, bfg: t.onAcc, ask: () => this.setState(x => ({ asked: { ...x.asked, [i]: true } })) }; });
+    const godNotes = ['Принятые жертвы, исполненные клятвы', 'Гневается: в воду не входить до жертвы', 'Очаг чист, огонь не гас'];
+    const gods = c.gods.map(([n, v], i) => ({ n, v: (v > 0 ? '+' : '−') + Math.abs(v), col: v < 0 ? t.bad : t.good, l: v < 0 ? (50 + v * 2) + '%' : '50%', w: Math.abs(v * 2) + '%', note: godNotes[i] }));
+    gods.push({ n: c.creature, v: '?', col: t.magic, l: '50%', w: '0%', note: 'Дух места заметил род. Чего хочет — неизвестно' });
+    return {
+      scale: s.scale, cvRef: this.cvRef, t, c, cu, ctl, cm, fam, spots, tags, ctx,
+      ic: { heart: I('heart', t.bad, t.bad), bolt: I('bolt', t.good, t.good), sun: I('sun', t.warn, t.warn), omen: I('bolt', t.bad, t.bad) },
+      omenTitle: `Знамение: гнев ${c.gods[1][0]}`,
+      closeCtx: () => this.setState({ ctx: null }),
+      speeds: ['‖', '▶', '▶▶'].map((l, i) => ({ l, bg: i === s.speed ? t.acc : t.panel2, fg: i === s.speed ? t.onAcc : t.ink, pick: () => this.setState({ speed: i }) })),
+      rail, hotbar, showHotbar: !s.dialog,
+      toasts: LOGS[0].slice(0, 3).map(([time, text, k], i) => ({ text: S(text), op: [1, .8, .55][i], ic: I(toneIc[k], tone[k] === t.dim ? '#efe6d4' : tone[k], '#2a2018') })),
+      showDialog: s.dialog, closeDialog: () => this.setState({ dialog: false }),
+      np: AQ.portrait(c, 6), npcName: N[6],
+      sphTabs: SPH.map((x, i) => ({ n: x.n, bg: i === s.sphere ? t.panel2 : 'transparent', fg: i === s.sphere ? t.acc : t.dim, pick: () => this.setState({ sphere: i }) })),
+      crumb: [sp.n, sp.subs[sp.a], sp.deep].filter(Boolean).join(' › ').toUpperCase(), line: S(sp.line), opts,
+      drawerJournal: s.drawer === 'journal', drawerGods: s.drawer === 'gods', build: s.drawer === 'build', closeDrawer: () => this.setState({ drawer: null }),
+      openGods: () => this.toggleDrawer('gods'),
+      logTabs: ['Хроника', 'Бой', 'Слухи'].map((n, i) => ({ n, bg: i === s.logTab ? t.acc : t.panel2, fg: i === s.logTab ? t.onAcc : t.ink, pick: () => this.setState({ logTab: i }) })), log: L, gods,
+      ghostL: '960px', ghostT: '140px',
+      bcats: BCATS.map((b, i) => ({ n: b[0], bg: i === s.bcat ? t.acc : t.panel2, fg: i === s.bcat ? t.onAcc : t.ink, pick: () => this.setState({ bcat: i, bitem: 0 }) })),
+      bitems: bc[1].map((b, i) => ({ name: S(b[0]), time: b[2], bg: i === s.bitem ? t.panel2 : 'transparent', bl: i === s.bitem ? t.acc : 'transparent', pick: () => this.setState({ bitem: i }) })),
+      bsel: { name: S(bi[0]), cost: S(bi[1]), note: S(bi[3]) }, builders,
+      ovHero: s.overlay === 'hero', ovCraft: s.overlay === 'craft', ovDyn: s.overlay === 'dyn', ovDeath: s.overlay === 'death', heroTab: s.heroTab, station: s.station,
+      closeOv: () => this.setState({ overlay: null }), openHero: () => this.setState({ overlay: 'hero', heroTab: 1 }), openDeath: () => this.setState({ overlay: 'death' }),
+      pickCtl: i => this.setState({ ctl: i, overlay: null }),
+      cultures: AQ.LABELS.map(([k, l]) => ({ l, bg: k === cu ? '#e8dcc0' : 'transparent', fg: k === cu ? '#111' : '#ddd', pick: () => { AQ.setCulture(k); this.setState({ culture: k }); } }))
+    };
+  }
+}
+</script>
+</body>
+</html>
