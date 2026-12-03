@@ -33,7 +33,7 @@ STYLES = {
 }
 
 RULES = {
-    "_doc": "LR-156: стили обрывов 2D (src/client2d/relief2d.cpp). styles — порядок стилей (0 — по умолчанию); by_biome — стиль по биому верхней клетки; high — с какого яруса верх снежный (ярус = floor(высота / level_m из content/world/relief.json)); ramp_on_roads — где дорога идёт на уступ, вместо обрыва ступени. gentle_style — пологий уступ (мягкая бровка вместо скалы), где земля вокруг на slope_span_m в обе стороны поднимается меньше cliff_slope метра на метр. shade_low — затемнение земли на ярусе 0, shade_per_level — на сколько меньше на каждый ярус выше (до 0): низины темнее. Тайлы cf_<стиль>_<кусок>[_<вариант>], генератор tools/content_gen/gen_cliffs_2d.py. LR-178: земля крутых склонов и вершин — steep_ground на клетках, где склон круче steep_slope метра на метр (только поверх земли из steep_over), snow_ground выше snow_from_m метров (поверх той же земли и скал).",
+    "_doc": "LR-156: стили обрывов 2D (src/client2d/relief2d.cpp). styles — порядок стилей (0 — по умолчанию); by_biome — стиль по биому верхней клетки; high — с какого яруса верх снежный (ярус = floor(высота / level_m из content/world/relief.json)); ramp_on_roads — где дорога идёт на уступ, вместо обрыва ступени. gentle_style — пологий уступ (мягкая бровка вместо скалы), где земля вокруг на slope_span_m в обе стороны поднимается меньше cliff_slope метра на метр. shade_low — затемнение земли на ярусе 0, shade_per_level — на сколько меньше на каждый ярус выше (до 0): низины темнее. Тайлы cf_<стиль>_<кусок>[_<вариант>], генератор tools/content_gen/gen_cliffs_2d.py. LR-178: земля крутых склонов и вершин — steep_ground на клетках, где склон круче steep_slope метра на метр (только поверх земли из steep_over), snow_ground выше snow_from_m метров (поверх той же земли и скал). LR-179: склон меряется на steep_span_m метров, порог гуляет шумом steep_noise (масштаб noise_scale_m) — край скал рваный, а не клетками; ниже earth_below_m метров крутой склон — earth_ground (земляные обрывы у низин и рек); линия снега гуляет на snow_noise_m метров, на склоне круче snow_steep_max снег не держится (тёмная скала под шапкой).",
     "styles": list(STYLES.keys()) + ["bank"],
     "by_biome": {"meadow": "stone", "steppe": "stone", "mountains": "stone", "mountain": "stone", "hills": "stone",
                  "forest": "mossy", "marsh": "earth", "desert": "sandstone"},
@@ -46,10 +46,17 @@ RULES = {
     "shade_per_level": 0.03,
     "variants": 2,
     "steep_ground": "rock",
-    "steep_slope": 0.5,
+    "steep_slope": 0.55,
+    "steep_span_m": 3.0,
+    "steep_noise": 0.35,
+    "noise_scale_m": 9.0,
+    "earth_ground": "dirt",
+    "earth_below_m": 40.0,
     "steep_over": ["grass", "meadow", "forest", "marsh", "sand", "dirt"],
     "snow_ground": "snow",
     "snow_from_m": 290.0,
+    "snow_noise_m": 22.0,
+    "snow_steep_max": 1.5,
     "glyph": {"n": "▀", "s": "▄", "e": "▐", "w": "▌", "colour": "x"},
 }
 

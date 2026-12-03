@@ -593,7 +593,7 @@ Pixels SpriteSet::get(const std::string& name, const std::map<char, char>& recol
     int n = 16;
     n = std::max(n, int(it->second.size()));
     for (const auto& row : it->second) n = std::max(n, int(row.size()));
-    n = std::min(n, 64);
+    n = std::min(n, 96);   // LR-179: upright trees
     out.size = n;
     out.px.assign(std::size_t(n * n), 0);
     for (int y = 0; y < n; ++y) {

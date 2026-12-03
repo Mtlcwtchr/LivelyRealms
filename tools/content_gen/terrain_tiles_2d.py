@@ -83,33 +83,40 @@ def lines(g, r, n, c, length=(3, 6), wave=True):
 def make():
     T = {}
 
-    def grass(seed, base='G', light='l', dark='D', deep='K', flowers=0):
+    def grass(seed, base='G', light='j', dark='J', deep='D', tuft='l', flowers=0):
         r = random.Random(seed)
         g = grid(base)
-        patches(g, r, 3, dark, 1.2, 2.4)
-        dither(g, r, deep, 6)
-        tufts(g, r, 9, light, deep if dark == base else dark, 'y', flowers)
+        patches(g, r, 4, light, 1.6, 3.2)
+        patches(g, r, 2, dark, 1.2, 2.2)
+        dither(g, r, deep, 4)
+        tufts(g, r, 7, tuft, dark, 'y', flowers)
         return rows(g)
 
     T['tl_grass'] = grass(101)
     T['tl_grass2'] = grass(102, flowers=2)
-    T['tl_forest'] = grass(103, base='D', light='G', dark='K', deep='K')
+    T['tl_forest'] = grass(103, base='J', light='G', dark='D', deep='K', tuft='G')
+
+    def strokes(g, r, n, c, length, dx=1, dy=2):
+        """strata: short strokes running down the tile at a slant (dx across per dy down)"""
+        for _ in range(n):
+            x, y = r.randrange(N), r.randrange(N)
+            for k in range(r.randint(*length)):
+                put(g, x + (k * dx) // dy, y + k, c)
 
     def rock(seed, moss=0):
+        # LR-179: brown mountain rock: slanted strata of a lit and a dark tone, deep cracks
         r = random.Random(seed)
-        g = grid('W')
-        patches(g, r, 3, 'M', 1.5, 3.0)
-        dither(g, r, 'g', 8)
-        stones(g, r, 5, 'm', 'g', 'M', 'x', 2, 4)
-        for _ in range(2):   # cracks
-            x, y = r.randrange(N), r.randrange(N)
-            for k in range(r.randint(2, 4)):
-                put(g, x + k // 2, y + k, 'x')
-        dither(g, r, 'G', moss)
+        g = grid('p')
+        patches(g, r, 3, 'E', 1.5, 2.8)
+        strokes(g, r, 9, 'i', (3, 7))
+        strokes(g, r, 10, 'P', (4, 9))
+        strokes(g, r, 4, 'I', (3, 6))
+        strokes(g, r, 3, 'e', (2, 3))
+        dither(g, r, 'J', moss)
         return rows(g)
 
     T['tl_rock'] = rock(111)
-    T['tl_rock2'] = rock(112, moss=4)
+    T['tl_rock2'] = rock(112, moss=3)
 
     def snow(seed):
         r = random.Random(seed)
@@ -117,7 +124,6 @@ def make():
         patches(g, r, 2, 'm', 1.2, 2.2)
         lines(g, r, 5, 'm', (3, 6))
         dither(g, r, 'U', 3)
-        stones(g, r, 1, 'w', 'm', 'W', 'M', 2, 3)
         return rows(g)
 
     T['tl_snow'] = snow(121)
@@ -128,6 +134,10 @@ def make():
         patches(g, r, 3, 'E', 1.2, 2.5)
         stones(g, r, 4, 't', 'e', 'E', 'P', 1, 2)
         dither(g, r, 'E', 8)
+        for _ in range(4):   # LR-179: runnels down the bank
+            x, y = r.randrange(N), r.randrange(N)
+            for k in range(r.randint(3, 6)):
+                put(g, x, y + k, 'n')
         return rows(g)
 
     T['tl_dirt'] = dirt(131)

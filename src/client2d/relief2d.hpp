@@ -34,6 +34,12 @@ struct ReliefRules {
     // grounds in steepOver) and of the heights (from snowFromM metres); count: none
     Ground steepGround = Ground::count, snowGround = Ground::count;
     double steepSlope = 0.5, snowFromM = 1e9;
+    // LR-179: the slope is measured over steepSpanM metres and its threshold wobbles by
+    // steepNoise (a ragged, not a blocky, edge); steep ground below earthBelowM metres is
+    // earthGround (earthen banks) instead; the snow line wobbles by snowNoiseM metres and no
+    // snow holds on a slope steeper than snowSteepMax
+    Ground earthGround = Ground::count;
+    double steepSpanM = 3.0, steepNoise = 0.0, earthBelowM = -1e9, snowNoiseM = 0.0, snowSteepMax = 1e9, noiseScaleM = 9.0;
     std::vector<Ground> steepOver;
     int styleOf(const std::string& name) const;  // -1: not a style
     static ReliefRules fromJson(const Json& rules);   // "rules" of cliffs2d.json
