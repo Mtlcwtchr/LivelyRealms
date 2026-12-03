@@ -42,6 +42,13 @@ ReliefRules ReliefRules::fromJson(const Json& j) {
     r.snowGround = groundFromName(j.value("snow_ground", std::string()), Ground::count);
     r.steepSlope = j.value("steep_slope", r.steepSlope);
     r.snowFromM = j.value("snow_from_m", r.snowFromM);
+    r.earthGround = groundFromName(j.value("earth_ground", std::string()), Ground::count);
+    r.earthBelowM = j.value("earth_below_m", r.earthBelowM);
+    r.steepSpanM = std::max(1.0, j.value("steep_span_m", r.steepSpanM));
+    r.steepNoise = j.value("steep_noise", r.steepNoise);
+    r.snowNoiseM = j.value("snow_noise_m", r.snowNoiseM);
+    r.snowSteepMax = j.value("snow_steep_max", r.snowSteepMax);
+    r.noiseScaleM = std::max(1.0, j.value("noise_scale_m", r.noiseScaleM));
     if (j.contains("steep_over") && j["steep_over"].is_array())
         for (const auto& g : j["steep_over"])
             if (g.is_string())
@@ -62,20 +69,46 @@ void paintRelief(const World& w, const ReliefRules& rules, Grid2d& g) {
     for (int y = 0; y <= g.h; ++y)
         for (int x = 0; x <= g.w; ++x)
             g.height[std::size_t(y) * std::size_t(g.w + 1) + std::size_t(x)] = float(rel->heightAt({double(g.x0 + x), double(g.y0 + y)}));
-    // LR-178: rock on the steep slopes, snow on the heights
-    if (rules.steepGround != Ground::count || rules.snowGround != Ground::count)
+    // LR-178: rock on the steep slopes, snow on the heights. LR-179: the slope over a span
+    // (not one cell) with a noisy threshold, earth on the low steeps, a ragged snow line
+    if (rules.steepGround != Ground::count || rules.snowGround != Ground::count) {
+        auto hash = [](int x, int y) {
+            std::uint32_t h = std::uint32_t(x) * 374761393u + std::uint32_t(y) * 668265263u + 0x9e3779b9u;
+            h = (h ^ (h >> 13)) * 1274126177u;
+            return double((h ^ (h >> 16)) & 0xffff) / 65535.0;
+        };
+        auto noise = [&](double x, double y, double scale) {   // 0..1, smooth, two octaves
+            double sum = 0, amp = 1, tot = 0;
+            for (int o = 0; o < 2; ++o) {
+                const double fx = x / scale, fy = y / scale;
+                const int ix = int(std::floor(fx)), iy = int(std::floor(fy));
+                double tx = fx - ix, ty = fy - iy;
+                tx = tx * tx * (3 - 2 * tx), ty = ty * ty * (3 - 2 * ty);
+                const double a = hash(ix + o * 57, iy), b = hash(ix + 1 + o * 57, iy), c = hash(ix + o * 57, iy + 1), d = hash(ix + 1 + o * 57, iy + 1);
+                sum += amp * ((a + (b - a) * tx) + ((c + (d - c) * tx) - (a + (b - a) * tx)) * ty);
+                tot += amp, amp *= 0.5, scale *= 0.37;
+            }
+            return sum / tot;
+        };
+        const double sp = rules.steepSpanM / 2;
         for (int y = 0; y < g.h; ++y)
             for (int x = 0; x < g.w; ++x) {
                 const std::size_t i = std::size_t(y) * std::size_t(g.w) + std::size_t(x);
                 const Ground gi = Ground(g.ground[i]);
                 const bool over = std::find(rules.steepOver.begin(), rules.steepOver.end(), gi) != rules.steepOver.end();
                 if (!over) continue;
-                auto H = [&](int a, int b) { return double(g.height[std::size_t(y + b) * std::size_t(g.w + 1) + std::size_t(x + a)]); };
-                const double h00 = H(0, 0), h10 = H(1, 0), h01 = H(0, 1), h11 = H(1, 1);
-                const double slope = std::max({std::abs(h10 - h00), std::abs(h11 - h01), std::abs(h01 - h00), std::abs(h11 - h10)});
-                if (rules.steepGround != Ground::count && slope > rules.steepSlope) g.ground[i] = std::uint8_t(rules.steepGround);
-                if (rules.snowGround != Ground::count && (h00 + h10 + h01 + h11) / 4 >= rules.snowFromM) g.ground[i] = std::uint8_t(rules.snowGround);
+                const double wx = g.x0 + x + 0.5, wy = g.y0 + y + 0.5;
+                const double h = rel->heightAt({wx, wy});
+                const double gx = (rel->heightAt({wx + sp, wy}) - rel->heightAt({wx - sp, wy})) / (2 * sp);
+                const double gy = (rel->heightAt({wx, wy + sp}) - rel->heightAt({wx, wy - sp})) / (2 * sp);
+                const double slope = std::sqrt(gx * gx + gy * gy);
+                const double n = noise(wx, wy, rules.noiseScaleM) - 0.5;   // -0.5..0.5
+                if (rules.steepGround != Ground::count && slope > rules.steepSlope * (1.0 + 2.0 * rules.steepNoise * n))
+                    g.ground[i] = std::uint8_t(rules.earthGround != Ground::count && h < rules.earthBelowM ? rules.earthGround : rules.steepGround);
+                if (rules.snowGround != Ground::count && h + 2.0 * rules.snowNoiseM * n >= rules.snowFromM && slope * (1.0 + n) <= rules.snowSteepMax)
+                    g.ground[i] = std::uint8_t(rules.snowGround);
             }
+    }
     // the window's levels with a ring of neighbours round it
     const int W = g.w + 2, H = g.h + 2;
     std::vector<int> lv(std::size_t(W) * std::size_t(H), 0);

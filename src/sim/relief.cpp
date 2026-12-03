@@ -46,6 +46,29 @@ double Relief::heightAt(Vec2 p) const {
         const double keep = std::clamp(0.25 + 0.75 * h / std::max(1.0, cragFullAtM), 0.0, 1.0) * std::clamp(h / (levelM * 2.0), 0.0, 1.0);
         h += cragM * keep * std::pow(double(gen::fbm(p.x / cragScaleM, p.y / cragScaleM, 4, true, seed ^ 0xc7a6u)), cragSharp);
     }
+    if (peakM > 0.0 && peakScaleM > 0.0) {
+        const double gate = smoothstep01((coarseAt(p) - peakFromM) / std::max(1.0, peakFullAtM - peakFromM));
+        if (gate > 0.0) {
+            auto hs = [&](int x, int y, std::uint32_t k) {
+                std::uint32_t v = std::uint32_t(x) * 374761393u + std::uint32_t(y) * 668265263u + (seed ^ k) * 2246822519u;
+                v = (v ^ (v >> 13)) * 1274126177u;
+                return double((v ^ (v >> 16)) & 0xffff) / 65535.0;
+            };
+            const int cx = int(std::floor(p.x / peakScaleM)), cy = int(std::floor(p.y / peakScaleM));
+            // the flanks' ridges: the cone's radius wobbles with the direction
+            const double wob = 1.0 + peakRidge * (double(gen::fbm(p.x / (peakScaleM * 0.22), p.y / (peakScaleM * 0.22), 3, true, seed ^ 0x9eacu)) - 0.5) * 2.0;
+            double best = 0.0;
+            for (int j = cy - 1; j <= cy + 1; ++j)
+                for (int i = cx - 1; i <= cx + 1; ++i) {
+                    if (hs(i, j, 0x11u) > peakDensity) continue;
+                    const double px = (i + 0.2 + 0.6 * hs(i, j, 0x22u)) * peakScaleM, py = (j + 0.2 + 0.6 * hs(i, j, 0x33u)) * peakScaleM;
+                    const double top = peakM * (0.45 + 0.55 * hs(i, j, 0x44u)), rad = peakScaleM * (0.42 + 0.2 * hs(i, j, 0x55u)) * wob;
+                    const double d = std::hypot(p.x - px, p.y - py);
+                    if (d < rad) best = std::max(best, top * std::pow(1.0 - d / rad, 1.15));
+                }
+            h += gate * best;
+        }
+    }
     for (const auto& f : flats) {
         const double d = dist(p, f.c);
         if (d >= f.r + f.fall) continue;
@@ -119,6 +142,14 @@ void buildRelief(MapGrid& m) {
         r->cragScaleM = num(cj, "scale_m", 110.0);
         r->cragSharp = num(cj, "sharp", 2.0);
         r->cragFullAtM = num(cj, "full_at_m", 80.0);
+    }
+    if (const Json pj = s.value("peaks", Json::object()); pj.is_object()) {
+        r->peakM = num(pj, "height_m", 0.0);
+        r->peakScaleM = num(pj, "scale_m", 200.0);
+        r->peakDensity = num(pj, "density", 0.6);
+        r->peakFromM = num(pj, "from_m", 60.0);
+        r->peakFullAtM = num(pj, "full_at_m", 120.0);
+        r->peakRidge = num(pj, "ridge", 0.35);
     }
     r->seed = s.value("seed", std::uint32_t{1});
     const int n = r->n;
