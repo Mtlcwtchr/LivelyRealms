@@ -190,6 +190,8 @@ CraftData CraftData::fromJson(const Json& materials, const Json& shapes, const J
             const Json& r = c["recipe_book"];
             d.cfg.masterThreshold = opt(r, "master_threshold", d.cfg.masterThreshold);
             d.cfg.masterSuccesses = opt(r, "master_successes", d.cfg.masterSuccesses);
+            d.cfg.handRepeats = opt(r, "hand_repeats", d.cfg.handRepeats);   // LR-191
+            d.cfg.backstoryRecipes = r.value("backstory_recipes", d.cfg.backstoryRecipes);
             d.cfg.fastCraftMaxStages = opt(r, "fast_craft_max_stages", d.cfg.fastCraftMaxStages);
             d.cfg.fragmentsPerSuccess = opt(r, "fragments_per_success", d.cfg.fragmentsPerSuccess);
             d.cfg.masteryPerSuccess = opt(r, "mastery_per_success", d.cfg.masteryPerSuccess);

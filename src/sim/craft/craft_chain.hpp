@@ -29,9 +29,14 @@ struct Recipe {
     double bestQ = 0.0;
     std::vector<std::string> notes;
     std::vector<std::string> tags; // player's marks
+    int byHand = 0;                // LR-191: times the thing was made by hand (not by fast craft)
     bool master(const CraftConfig& c) const {
         return mastery >= c.masterThreshold && successes >= c.masterSuccesses;
     }
+    // LR-191: the player's recipe opens only by hand: byHand >= recipe_book.hand_repeats;
+    // the sim's own people keep the book's rule (designs, mastery)
+    bool masterFor(const CraftConfig& c, bool player) const { return player ? byHand >= c.handRepeats : master(c); }
+    int handLeft(const CraftConfig& c) const { return byHand >= c.handRepeats ? 0 : c.handRepeats - byHand; }
     int knownCount() const;
 };
 

@@ -127,7 +127,7 @@ void to_json(Json& j, const Recipe& r) {
         steps.push_back(st);
     }
     j = Json{{"recipe_id", r.id},  {"name_key", r.nameKey}, {"name_user", r.nameUser}, {"form", r.form},
-             {"steps", steps},     {"mastery", r.mastery},  {"successes", r.successes}, {"best_q", r.bestQ},
+             {"steps", steps},     {"mastery", r.mastery},  {"successes", r.successes}, {"by_hand", r.byHand}, {"best_q", r.bestQ},
              {"notes", r.notes},   {"tags", r.tags}};
 }
 void from_json(const Json& j, Recipe& r) {
@@ -138,6 +138,7 @@ void from_json(const Json& j, Recipe& r) {
     r.form = j.value("form", "");
     r.mastery = j.value("mastery", 0.0);
     r.successes = j.value("successes", 0);
+    r.byHand = j.value("by_hand", 0);   // LR-191
     r.bestQ = j.value("best_q", 0.0);
     r.notes = j.value("notes", std::vector<std::string>{});
     r.tags = j.value("tags", std::vector<std::string>{});

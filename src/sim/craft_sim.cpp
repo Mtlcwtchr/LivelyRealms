@@ -100,7 +100,7 @@ std::string signatureOf(const Item& it) {
 }
 
 // A finished thing teaches the book (§17.2); an untried way may be a breakthrough (§18).
-void afterSuccess(World& w, Character& c, Item& made, CraftOutcome& out) {
+void afterSuccess(World& w, Character& c, Item& made, CraftOutcome& out, bool byHand) {
     const CraftData& d = w.content().craft;
     if (made.form.empty()) return; // an intermediate: nothing to remember yet
     // AL-83: a chain longer than the book holds is not written down
@@ -130,6 +130,7 @@ void afterSuccess(World& w, Character& c, Item& made, CraftOutcome& out) {
         }
     }
     Recipe& rec = learnFromItem(d, c.craft.book, made, w.seed(), c.id);
+    if (byHand) ++rec.byHand;   // LR-191: a hand-made one counts toward the player's recipe
     if (out.breakthrough && std::find(rec.tags.begin(), rec.tags.end(), "breakthrough") == rec.tags.end())
         rec.tags.push_back("breakthrough");
     out.recipe = rec.id;
@@ -259,7 +260,7 @@ CraftOutcome craftAttempt(World& w, Character& c, const CraftCommand& cmd) {
     for (const auto& s : r.salvage) keep(c, s, d, nullptr);
     if (r.hasOut) {
         Item it = r.out;
-        afterSuccess(w, c, it, out);
+        afterSuccess(w, c, it, out, true);
         out.made = keep(c, it, d, &out.item);
     }
     return out;
@@ -329,7 +330,7 @@ CraftOutcome fastCraft(World& w, Character& c, const std::string& recipeId, int 
         out.reason = "unknown_step";
         return out;
     }
-    if (!rp->master(d.cfg)) {
+    if (!rp->masterFor(d.cfg, c.controller.isPlayer())) {   // LR-191: the player's opens by hand only
         out.reason = "not_master";
         return out;
     }
@@ -378,7 +379,7 @@ CraftOutcome fastCraft(World& w, Character& c, const std::string& recipeId, int 
             return out;
         }
         Item it = run.out;
-        afterSuccess(w, c, it, out);
+        afterSuccess(w, c, it, out, false);
         out.made = keep(c, it, d, &out.item);
     }
     out.reason = "done";
