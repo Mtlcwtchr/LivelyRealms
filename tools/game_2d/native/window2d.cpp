@@ -568,6 +568,19 @@ struct Window::Impl : Ctx {
         std::uint32_t seed = 0;
     };
     std::vector<ClusterRule> clusterRules;
+    // LR-185: the woods by density maps (nature_art.json "forests"), as in Horizon Zero Dawn's placement: a density per
+    // layer from the ground, the groves' noise (clearings), the slope and the height band, then points on a jittered
+    // world lattice of the layer's footprint kept where a hash falls under the density; a grove has its leading kind
+    struct ForestCfg {
+        bool on = false;
+        double step = 5.5, jitter = 0.85, groveM = 28, noiseM = 38, clearLo = 0.34, clearHi = 0.46, slopeMax = 0.35, edgeM = 2.2;
+        double sizeLo = 0.62, sizeHi = 1.12, lead = 0.7, second = 0.2;
+        std::map<std::string, double> grounds;           // the sim's ground -> the wood's density there
+        std::vector<double> bands;                       // the heights' bands (fractions of the snow's height): low, mid, high, krumm
+        double shrubStep = 1.9, shrubBase = 0.08, shrubEdge = 0.75, shrubNear = 1.4;
+        struct Kinds { std::vector<std::string> band[4], shrubs; };
+        std::map<std::string, Kinds> sets;               // the belt's set (or "default") -> kinds
+    } forestCfg;
     std::unordered_map<std::string, std::vector<ScatterRule>> scatterRules;   // by ground name
     std::unordered_map<std::string, std::vector<std::string>> tallOf;         // object type -> upright sprites
     std::map<std::string, std::unordered_map<std::string, std::vector<std::string>>> tallOfSet;   // LR-184: set -> type -> sprites
@@ -2121,6 +2134,32 @@ struct Window::Impl : Ctx {
                 if (!q.pick.empty() && q.n > 0) scatterRules[g].push_back(std::move(q));
             }
         }
+        forestCfg = ForestCfg{};
+        if (const Json fo = art ? NART.value("forests", Json::object()) : Json::object(); fo.is_object() && fo.contains("sets")) {
+            ForestCfg& f = forestCfg;
+            f.step = std::max(1.0, fo.value("step_m", f.step)), f.jitter = fo.value("jitter", f.jitter), f.groveM = std::max(4.0, fo.value("grove_m", f.groveM));
+            f.noiseM = std::max(4.0, fo.value("noise_m", f.noiseM)), f.clearLo = fo.value("clear_lo", f.clearLo), f.clearHi = fo.value("clear_hi", f.clearHi);
+            f.slopeMax = fo.value("slope_max", f.slopeMax), f.edgeM = fo.value("edge_m", f.edgeM), f.lead = fo.value("lead", f.lead), f.second = fo.value("second", f.second);
+            if (const Json sz = fo.value("size", Json::array()); sz.size() >= 2) f.sizeLo = sz[0].get<double>(), f.sizeHi = sz[1].get<double>();
+            const Json grounds = fo.value("grounds", Json::object());
+            for (const auto& [g, v] : grounds.items())
+                if (v.is_number()) f.grounds[g] = v.get<double>();
+            for (const auto& b : fo.value("bands", Json::array()))
+                if (b.is_number()) f.bands.push_back(b.get<double>());
+            const Json sh = fo.value("shrubs", Json::object());
+            f.shrubStep = std::max(0.5, sh.value("step_m", f.shrubStep)), f.shrubBase = sh.value("base", f.shrubBase), f.shrubEdge = sh.value("edge", f.shrubEdge), f.shrubNear = sh.value("near_tree_m", f.shrubNear);
+            static const char* bandNames[4] = {"low", "mid", "high", "krumm"};
+            for (const auto& [set, e] : fo["sets"].items()) {
+                ForestCfg::Kinds k;
+                for (int b = 0; b < 4; ++b)
+                    for (const auto& n : e.value(bandNames[b], Json::array()))
+                        if (n.is_string() && hasSprite(n.get<std::string>())) k.band[b].push_back(n.get<std::string>());
+                for (const auto& n : e.value("shrubs", Json::array()))
+                    if (n.is_string() && hasSprite(n.get<std::string>())) k.shrubs.push_back(n.get<std::string>());
+                f.sets[set] = std::move(k);
+            }
+            f.on = !f.sets.empty() && fo.value("enabled", true);
+        }
         clusterRules.clear();
         if (art && NART.contains("clusters") && NART["clusters"].is_array()) {
             std::uint32_t k = 0;
@@ -2931,6 +2970,134 @@ struct Window::Impl : Ctx {
     }
     // what grows on a chunk: at most one thing a cell, by the cell's hash, the ground's rules
     // and their clumps; nothing by walls, on plots, in rooms or on the sim's things
+    // LR-185: the woods of a chunk by density (see ForestCfg). The lattice is the world's, so a grove crosses chunk borders whole.
+    void placeForest(Chunk& c, int x0, int y0, int w, int h, const std::string& ground, const std::string& crop, const Json& names,
+                     const std::vector<std::uint8_t>* pcells, const std::string& placeSet, std::vector<std::uint8_t>& busy) {
+        const ForestCfg& f = forestCfg;
+        auto ks = f.sets.find(placeSet);
+        if (ks == f.sets.end()) ks = f.sets.find("default");
+        if (ks == f.sets.end()) return;
+        const ForestCfg::Kinds& K = ks->second;
+        std::vector<double> gden(names.size(), 0.0);
+        for (std::size_t g = 0; g < names.size(); ++g)
+            if (const auto it = f.grounds.find(names[g].get<std::string>()); it != f.grounds.end()) gden[g] = it->second;
+        auto cellOf = [&](double x, double y) -> long long {
+            const int lx = int(std::floor(x)) - x0, ly = int(std::floor(y)) - y0;
+            return lx < 0 || ly < 0 || lx >= w || ly >= h ? -1 : (long long)(ly * w + lx);
+        };
+        // the ground's own density, softened over the neighbours (a wood thins toward its border)
+        auto groundDen = [&](double x, double y) {
+            double sum = 0;
+            int n = 0;
+            for (int dy = -2; dy <= 2; ++dy)
+                for (int dx = -2; dx <= 2; ++dx) {
+                    const long long i = cellOf(x + dx * 1.5, y + dy * 1.5);
+                    if (i < 0) continue;
+                    const int g = ground[std::size_t(i)] - 97;
+                    const bool painted = pcells && (*pcells)[std::size_t(i)] && (*pcells)[std::size_t(i)] != 3;   // rock, snow
+                    sum += g >= 0 && g < int(gden.size()) && !painted ? gden[std::size_t(g)] : 0.0;
+                    ++n;
+                }
+            return n ? sum / n : 0.0;
+        };
+        auto smooth = [](double a, double b, double v) { const double t = std::clamp((v - a) / std::max(1e-6, b - a), 0.0, 1.0); return t * t * (3 - 2 * t); };
+        auto density = [&](double x, double y) {
+            double d = groundDen(x, y);
+            if (d <= 0) return 0.0;
+            const double gn = noise2(x / f.noiseM, y / f.noiseM, 1851u) * 0.7 + noise2(x / (f.noiseM * 0.4), y / (f.noiseM * 0.4), 1852u) * 0.3;
+            return d * smooth(f.clearLo, f.clearHi, gn);   // the clearings: where the groves' noise is low
+        };
+        // the height band as the snow sees it (terrain_paint.json snow): snow lies above from_m AND prominence_m over the lowest
+        // ground in prominence_r_m, so a high valley's floor is not the tree line; t reaches 1 where the snow begins
+        auto band = [&](double x, double y, double z) {
+            if (f.bands.size() < 3 || snowFrom > 1e8) return 0;
+            double lo = z;
+            for (int q = 0; q < 16; ++q) {
+                const double r = (q & 1 ? 1.0 : 0.5) * snowPromR, a = q * 0.3927;
+                lo = std::min(lo, groundH(x + std::cos(a) * r, y + std::sin(a) * r));
+            }
+            const double t = std::min(z / std::max(1.0, snowFrom), snowProm > 0 ? 0.5 + 0.5 * (z - lo) / snowProm : 1e9);
+            return t < f.bands[0] ? 0 : t < f.bands[1] ? 1 : t < f.bands[2] ? 2 : (f.bands.size() > 3 && t > f.bands[3] ? 4 : 3);
+        };
+        auto level = [&](double x, double y, double r) {
+            const double h0 = groundH(x, y);
+            for (int q = 0; q < 8; ++q) {
+                const double ax = std::cos(q * 0.7854), ay = std::sin(q * 0.7854);
+                // an even slope passes; a drop or a step under the crown (the slope steepening round the tree) does not
+                if (std::abs(groundH(x + ax * r, y + ay * r) - h0) > 0.4 + 1.5 * f.slopeMax * r || std::abs(groundH(x + ax * r * 0.5, y + ay * r * 0.5) - h0) > 0.25 + 0.75 * f.slopeMax * r) return false;
+            }
+            return true;
+        };
+        std::vector<std::pair<double, double>> trees;
+        // trees: one candidate a lattice cell of the footprint, jittered
+        const double s = f.step;
+        for (int iy = int(std::floor((y0 - s) / s)); iy <= int(std::floor((y0 + h + s) / s)); ++iy)
+            for (int ix = int(std::floor((x0 - s) / s)); ix <= int(std::floor((x0 + w + s) / s)); ++ix) {
+                const std::uint32_t hc = hash2(ix, iy, 18510u);
+                const double px = (ix + 0.5 + (double(hc & 0xff) / 255.0 - 0.5) * f.jitter) * s, py = (iy + 0.5 + (double((hc >> 8) & 0xff) / 255.0 - 0.5) * f.jitter) * s;
+                const double d = density(px, py);
+                if (double((hc >> 16) & 0xffff) / 65536.0 >= d) continue;
+                const long long ci = cellOf(px, py);
+                const bool mine = ci >= 0;
+                if (mine && (busy[std::size_t(ci)] || (std::size_t(ci) < crop.size() && crop[std::size_t(ci)] != '.'))) continue;
+                const double z = groundH(px, py);
+                const double sl = std::hypot(groundH(px + 1, py) - groundH(px - 1, py), groundH(px, py + 1) - groundH(px, py - 1)) / 2;
+                if (sl > f.slopeMax || !level(px, py, f.edgeM)) continue;
+                const int b = band(px, py, z);
+                if (b > 3 || K.band[b].empty()) continue;
+                trees.push_back({px, py});
+                if (!mine) continue;
+                // the grove's leading kind, a second one, now and then any other of the band
+                const std::vector<std::string>& kinds = K.band[b];
+                const int gx = int(std::floor(px / f.groveM)), gy = int(std::floor(py / f.groveM));
+                const std::uint32_t hg = hash2(gx, gy, 18520u + std::uint32_t(b));
+                const double u = double((hc >> 4) & 0xfff) / 4096.0;
+                const std::size_t lead = hg % kinds.size(), second = (lead + 1 + (hg >> 8) % std::max<std::size_t>(1, kinds.size() - 1)) % kinds.size();
+                const std::size_t pick = u < f.lead ? lead : u < f.lead + f.second ? second : std::size_t(hash2(ix, iy, 18530u) % kinds.size());
+                Chunk::Decor dc;
+                dc.x = float(px), dc.y = float(py);
+                dc.sprite = &kinds[pick];
+                dc.shadow = true;
+                dc.snow = snowyAt(px, py);
+                dc.flip = (hc >> 28) & 1;
+                // big and old inside the wood, young toward its edge and the clearings
+                const double inner = std::clamp((d - 0.25) / 0.6, 0.0, 1.0);
+                dc.scale = float((f.sizeLo + (f.sizeHi - f.sizeLo) * inner) * (0.9 + 0.2 * double((hc >> 24) & 0xf) / 15.0) * (b == 3 ? 0.7 : 1.0));
+                c.decor.push_back(dc);
+                busy[std::size_t(ci)] = 2;
+            }
+        // shrubs: at the wood's edge and in the clearings' rims, a few under the trees, never on a trunk
+        if (K.shrubs.empty()) return;
+        const double t = f.shrubStep;
+        for (int iy = int(std::floor(y0 / t)); iy <= int(std::floor((y0 + h) / t)); ++iy)
+            for (int ix = int(std::floor(x0 / t)); ix <= int(std::floor((x0 + w) / t)); ++ix) {
+                const std::uint32_t hc = hash2(ix, iy, 18540u);
+                const double px = (ix + 0.5 + (double(hc & 0xff) / 255.0 - 0.5) * 0.9) * t, py = (iy + 0.5 + (double((hc >> 8) & 0xff) / 255.0 - 0.5) * 0.9) * t;
+                const long long ci = cellOf(px, py);
+                if (ci < 0 || busy[std::size_t(ci)] || (std::size_t(ci) < crop.size() && crop[std::size_t(ci)] != '.')) continue;
+                const double g = groundDen(px, py);
+                if (g <= 0) continue;
+                const double d = density(px, py) / std::max(1e-6, g);   // 0 in a clearing, 1 deep in the wood
+                const double edge = 4 * d * (1 - d);                   // the most at the border between them
+                if (double((hc >> 16) & 0xffff) / 65536.0 >= std::min(1.0, g) * (f.shrubBase + f.shrubEdge * edge)) continue;
+                bool near = false;
+                for (const auto& [tx, ty] : trees)
+                    if (std::hypot(tx - px, ty - py) < f.shrubNear) { near = true; break; }
+                if (near) continue;
+                const double z = groundH(px, py);
+                const double sl = std::hypot(groundH(px + 1, py) - groundH(px - 1, py), groundH(px, py + 1) - groundH(px, py - 1)) / 2;
+                if (sl > f.slopeMax * 1.4 || band(px, py, z) > 3) continue;
+                Chunk::Decor dc;
+                dc.x = float(px), dc.y = float(py);
+                dc.sprite = &K.shrubs[std::size_t((hc >> 4) % K.shrubs.size())];
+                dc.shadow = true;
+                dc.snow = snowyAt(px, py);
+                dc.flip = (hc >> 28) & 1;
+                dc.scale = float(0.75 + 0.4 * double((hc >> 24) & 0xf) / 15.0);
+                c.decor.push_back(dc);
+                busy[std::size_t(ci)] = 2;
+            }
+    }
     void scatterChunk(Chunk& c) {
         c.decor.clear();
         c.grass.clear();
@@ -3022,6 +3189,7 @@ struct Window::Impl : Ctx {
                 }
         }
         const auto hp = heights.find((long long)(x0 / CH) * 65536 + y0 / CH);
+        if (forestCfg.on) placeForest(c, x0, y0, w, h, ground, crop, names, pcells, placeSet, busy);
         std::vector<const std::vector<ScatterRule>*> byGround(names.size(), nullptr);
         for (std::size_t g = 0; g < names.size(); ++g)
             if (const auto it = scatterRules.find(names[g].get<std::string>()); it != scatterRules.end()) byGround[g] = &it->second;

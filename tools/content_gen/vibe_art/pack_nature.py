@@ -170,6 +170,41 @@ for _g in ("grass", "meadow", "forest"):   # boulders come in clusters now
     SCATTER[_g] = [r for r in SCATTER[_g] if "boulder" not in r["pick"][0] and "rock_pile" not in r["pick"][0]]
 GREEN = ["grass", "meadow", "forest"]
 
+# LR-185 (03.12, «не вижу изменений»): the woods by density maps, not by a die a cell (window2d placeForest).
+# A tree candidate a lattice cell of step_m (the crown's footprint), kept where a hash falls under
+# density = the ground's density (grounds, softened round) x smoothstep(clear_lo, clear_hi, the groves' noise);
+# no tree on a slope over slope_max or where the ground round it (edge_m) is not level.
+# Heights: bands are fractions of the snow's height: low < b0 <= mid < b1 <= high < b2 <= krumm < b3, none above.
+# A grove (grove_m) has a leading kind (lead), a second (second), the rest any of the band; young and small at the edge.
+# Shrubs: on a lattice of shrubs.step_m, most at the border of wood and clearing (base + edge * 4d(1-d)).
+FORESTS = {
+    "step_m": 5.5, "jitter": 0.85, "grove_m": 28, "noise_m": 38, "clear_lo": 0.4, "clear_hi": 0.5,
+    "slope_max": 0.6, "edge_m": 2.2, "size": [0.62, 1.12], "lead": 0.7, "second": 0.2,
+    "grounds": {"forest": 1.0, "grass": 0.55, "meadow": 0.3},
+    "bands": [0.4, 0.7, 0.9, 1.05],
+    "shrubs": {"step_m": 1.9, "base": 0.08, "edge": 0.75, "near_tree_m": 1.4},
+    "sets": {
+        "default": {"low": N(F, "oak", "linden", "birch", "rowan"), "mid": N(F, "birch", "pine", "spruce", "oak"),
+                    "high": N(F, "spruce", "pine"), "krumm": N(NO, "juniper", "dwarf_birch") + N(MT, "pine"),
+                    "shrubs": N(F, "hazel", "raspberry")},
+        "hellenic": {"low": N(M, "olive_old", "cypress", "laurel", "olive_young") + N(F, "oak"),
+                     "mid": N(M, "stone_pine", "cypress") + N(F, "pine", "oak"), "high": N(F, "pine", "spruce"),
+                     "krumm": N(MT, "juniper", "pine"), "shrubs": N(M, "myrtle", "oleander", "laurel")},
+        "nilotic": {"low": N(NI, "date_palm", "sycomore", "acacia", "doum_palm"), "mid": N(NI, "acacia", "tamarisk", "sycomore"),
+                    "high": N(NI, "tamarisk", "acacia"), "krumm": N(MT, "juniper"), "shrubs": N(NI, "henna", "thornbush")},
+        "mesopotamian": {"low": N(NI, "date_palm", "tamarisk", "sycomore"), "mid": N(NI, "tamarisk", "acacia"),
+                         "high": N(NI, "acacia"), "krumm": N(MT, "juniper"), "shrubs": N(NI, "henna", "thornbush")},
+        "norse": {"low": N(F, "birch", "spruce", "pine"), "mid": N(F, "spruce", "pine") + N(NO, "pine_gnarled"),
+                  "high": N(F, "spruce") + N(NO, "pine_gnarled"), "krumm": N(NO, "juniper", "dwarf_birch"),
+                  "shrubs": N(NO, "juniper", "heather", "lingon")},
+        "steppe": {"low": N(S, "elm") + N(F, "birch", "oak"), "mid": N(F, "birch", "pine") + N(S, "elm"),
+                   "high": N(F, "pine"), "krumm": N(MT, "juniper"), "shrubs": N(S, "rosehip", "wormwood")},
+    },
+}
+# the woods' trees and undergrowth come from FORESTS now: the old die-a-cell tree and bush rules go
+for _g in ("forest", "grass"):
+    SCATTER[_g] = [r for r in SCATTER[_g] if not r.get("shadow") and "raspberry" not in r["pick"][0]]
+
 
 def EMB(*names):   # the rocks grown into a slope (made in embedded())
     return [f"na_{MT}_{n}_emb{v}" for n in names for v in range(2)]
@@ -439,6 +474,11 @@ def main():
                 sw(l)
     for l in TALL.values():
         sw(l)
+    for e in FORESTS["sets"].values():
+        for l in e.values():
+            sw(l)
+            for n in l:
+                assert n in rects or n.startswith("kit:"), n
     for m in TALL_SETS.values():
         for l in m.values():
             sw(l)
@@ -469,9 +509,10 @@ def main():
            " clusters: кучки по месту: grounds — покрашенные земли, where — flat (ровное место), foot (подножие склона или обрыва), slope (склон), cliff (отвес), any;"
            " every_m — шаг решётки центров, chance — доля клеток решётки с кучкой, count — от и до штук в радиусе radius_m, core — что в середине, rim — что по краю,"
            " face_south — только склоны, падающие к зрителю; sets — свои core и rim у набора пояса."
+           " forests (LR-185): леса по картам плотности, см. FORESTS в pack_nature.py: плотность = земля (grounds) x поляны (шум рощ, clear_lo..clear_hi), дерево на решётке step_m, если хэш ниже плотности, склон не круче slope_max и земля в edge_m ровная; bands — доли высоты снега (low, mid, high, krumm); у рощи grove_m главная порода (lead) и вторая (second); shrubs — кусты, гуще всего на опушке."
            " LR-185: россыпь идёт по покрашенной земле рельефа (скала rock, снег snow — как в terrain_paint.json), у правил slope_max.")
     with open(os.path.join(SPR, "nature_art.json"), "w", encoding="utf-8") as f:
-        json.dump({"_doc": doc, "image": "nature_art.png", "normal_light": 0.8, "px_per_m": PX, "scatter_ground": SCATTER, "tall": TALL, "tall_sets": TALL_SETS, "clusters": CLUSTERS, "kits": kits, "grass": GRASS, "sprites": rects},
+        json.dump({"_doc": doc, "image": "nature_art.png", "normal_light": 0.8, "px_per_m": PX, "scatter_ground": SCATTER, "tall": TALL, "tall_sets": TALL_SETS, "clusters": CLUSTERS, "forests": FORESTS, "kits": kits, "grass": GRASS, "sprites": rects},
                   f, ensure_ascii=False, indent=1)
         f.write("\n")
     print("nature_art", im.size, len(rects))
