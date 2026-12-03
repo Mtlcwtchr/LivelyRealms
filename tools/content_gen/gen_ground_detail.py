@@ -42,8 +42,11 @@ def stamp(a, y, x, pat, v):
                 a[(y + dy) % N, (x + dx) % N] = v[c]
 
 
-def grass():
-    p = os.path.join(ROOT, "tools", "content_gen", "vibe_art", "raw5", "ground_grass.png")
+def codex(name):
+    """a ground sheet drawn through codex (vibe_art/raw5/ground_<name>.png) as a grey tileable map, or None"""
+    p = os.path.join(ROOT, "tools", "content_gen", "vibe_art", "raw5", f"ground_{name}.png")
+    if not os.path.exists(p):
+        return None
     im = Image.open(p).convert("L").resize((N, N), Image.Resampling.BOX)
     a = np.array(im).astype(float)
     # its edges run into each other: a short cross-fade both ways
@@ -57,6 +60,10 @@ def grass():
             a[N - 1 - i] = hi * (1 - (0.5 - t)) + lo * (0.5 - t)
         a = np.moveaxis(a, 0, ax)
     return norm(a)
+
+
+def grass():
+    return codex("grass")
 
 
 def forest(g):
@@ -139,6 +146,12 @@ def main():
     g = grass()
     maps = {"grass": g, "meadow": norm(g[:, ::-1] * 0.8 + tnoise(6, 2) * 0.2), "forest": forest(g), "marsh": marsh(g),
             "rock": rock(), "earth": earth(), "sand": sand(), "snow": snow()}
+    # LR-185: the sheets codex drew take the place of the made ones (soil: ground_dirt, earth: the earth cliff's face)
+    for name, sheet in (("meadow", "meadow"), ("forest", "forest"), ("marsh", "marsh"), ("rock", "rock"), ("sand", "sand"),
+                        ("snow", "snow"), ("soil", "dirt"), ("earth", "cliff_face")):
+        c = codex(sheet)
+        if c is not None:
+            maps[name] = c
     names = list(maps)
     im = Image.new("L", (N * len(names), N))
     tiles = {}

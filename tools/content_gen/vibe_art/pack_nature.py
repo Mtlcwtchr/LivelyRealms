@@ -242,9 +242,33 @@ CLUSTERS = [
 # LR-185: stand-in rocks by where they lie (rock_parts.py) till codex draws raw4/rocks_*: each cluster's core takes
 # the rock of its place, the drawn boulders stay in the rim for variety
 import rock_parts  # noqa: E402
-RK = lambda place, n=rock_parts.PER: [f"rk_{place}_{i}" for i in range(n)]
-EMB_RK = lambda place: [f"rk_{place}_{i}_emb{v}" for i in range(rock_parts.PER) for v in range(2)]
-if not os.path.exists(os.path.join(HERE, "raw4", "rocks_flat.png")):
+# codex's rocks (raw4/rocks_<place>.png, 12 a sheet; rocks_belts: a row a belt) take the stand-ins' names when drawn
+CODEX_ROCKS = os.path.exists(os.path.join(HERE, "raw4", "rocks_flat.png"))
+ROCK_N = 12 if CODEX_ROCKS else rock_parts.PER
+RK = lambda place, n=ROCK_N: [f"rk_{place}_{i}" for i in range(n)]
+EMB_RK = lambda place: [f"rk_{place}_{i}_emb{v}" for i in range(ROCK_N) for v in range(2)]
+ROCK_W = {"flat": 44, "foot": 38, "slope": 46, "cliff": 36, "snow": 42, "belts": 44}   # the median width, art px
+BELT_ROW = {"hellenic": 0, "nilotic": 1, "mesopotamian": 1, "forest": 2, "norse": 2}   # steppe: the flat sheet's first row
+
+
+def codex_rocks():
+    """-> [(name, image)] the same names as rock_parts.all_rocks, cut from codex's sheets"""
+    out, sheets = [], {}
+    for place in rock_parts.PLACES + ["belts"]:
+        cells = grid_things(os.path.join(HERE, "raw4", f"rocks_{place}.png"), [f"c{k}" for k in range(12)])
+        ws = sorted(im.width for _, im in cells)
+        k = ROCK_W[place] / (ws[len(ws) // 2] if ws else 300)
+        sheets[place] = [(n, quant(im.resize((max(2, round(im.width * k)), max(2, round(im.height * k))), Image.Resampling.BOX), 28)) for n, im in cells]
+    for place in rock_parts.PLACES:
+        out += [(f"rk_{place}_{i}", im) for i, (_, im) in enumerate(sheets[place][:ROCK_N])]
+    for b in rock_parts.BELTS:
+        row = [im for n, im in sheets["belts"] if int(n[1:]) // 4 == BELT_ROW[b]] if b in BELT_ROW else [im for _, im in sheets["flat"][:4]]
+        out += [(f"rk_flat_{b}_{i}", im) for i, im in enumerate(row[:4])]
+        out += [(f"rk_foot_{b}_{i}", im) for i, im in enumerate(row[:2])]
+    return out
+
+
+if True:
     for _c in CLUSTERS:
         nm = _c["name"]
         if nm == "talus":
@@ -265,12 +289,53 @@ if not os.path.exists(os.path.join(HERE, "raw4", "rocks_flat.png")):
             for b, e in _c.get("sets", {}).items():
                 e["rim"] = e["core"] + e["rim"]
                 e["core"] = [f"rk_flat_{b}_{i}" for i in range(rock_parts.PER)]
-    EMBED_RK = {f"rk_{p}_{i}" for p in ("slope", "cliff") for i in range(rock_parts.PER)}
-else:
-    EMBED_RK = set()
+    EMBED_RK = {f"rk_{p}_{i}" for p in ("slope", "cliff") for i in range(ROCK_N)}
 
 # LR-184: the thick grass. Tufts are drawn here in tones of white (dark at the foot, light at the
 # tips) and coloured in the window by the ground's own tones, so one set serves every land.
+# LR-185: the kinds codex drew (raw4/parts_<sheet>.png, a 4 x 3 grid; cells counted left to right, row by row):
+# which cells are trunks, boughs, clumps (the first clump is the crown's main mass). The parts keep codex's
+# proportions; the whole kind is scaled so its trunks (or "ref": its clumps) are h art px tall (median); <part>_k scales one part more.
+CODEX_KITS = {
+    "birch": {"sheet": "birch", "trunks": [0, 1, 2, 3], "boughs": [4, 5, 6, 7], "clumps": [8, 9, 10, 11], "h": 150},
+    "olive": {"sheet": "olive", "trunks": [0, 1, 2, 3], "boughs": [4, 5, 6, 7], "clumps": [8, 9, 10, 11], "h": 150},
+    "linden": {"sheet": "linden_fruit", "trunks": [0, 1, 2, 3], "boughs": [4, 5, 6, 7], "clumps": [8, 9, 11], "h": 110},
+    "fruit": {"sheet": "linden_fruit", "trunks": [0, 1, 2], "boughs": [4, 5, 6, 7], "clumps": [10, 8], "h": 92},
+    "spruce": {"sheet": "spruce", "trunks": [0, 1], "clumps": [4, 5, 6, 7, 8, 9, 10, 11], "h": 236},
+    "pine": {"sheet": "pine", "trunks": [0, 1, 3], "boughs": [4, 5, 6, 7], "clumps": [8, 9, 10, 11], "h": 184},
+    "cypress": {"sheet": "cypress_palm", "trunks": [3], "clumps": [1, 0, 2], "h": 170, "ref": "clumps"},
+    "palm": {"sheet": "cypress_palm", "trunks": [4, 5, 6], "boughs": [8, 9, 10, 11], "clumps": [7], "h": 236, "clumps_k": 0.3},
+    "bush": {"sheet": "bush", "trunks": [], "clumps": [4, 5, 6, 7], "h": 62, "ref": "clumps"},
+    "acacia_dead": {"sheet": "acacia_dead", "trunks": [0, 1, 2, 3, 8, 9], "boughs": [11], "clumps": [], "h": 110},
+}
+
+
+def codex_kit(kind, lay, items):
+    """a kit from a codex sheet by CODEX_KITS: the parts sliced by the grid, scaled together, named kit_<kind>_<part><i>"""
+    form, _, size, sway = kit_parts.kit(kind, 4000 + kit_parts.KINDS.index(kind))
+    cells = dict(grid_things(os.path.join(HERE, "raw4", f"parts_{lay['sheet']}.png"), [f"c{k}" for k in range(12)]))
+    ref = [cells[f"c{i}"].height for i in lay[lay.get("ref", "trunks")] if f"c{i}" in cells]
+    k = lay["h"] / (sorted(ref)[len(ref) // 2] if ref else 300)
+    ent = {"form": form, "trunks": [], "boughs": [], "clumps": [], "size": size, "sway_m": sway}
+    for part in ("trunks", "boughs", "clumps"):
+        for j, i in enumerate(lay.get(part, [])):
+            im = cells.get(f"c{i}")
+            if im is None:
+                continue
+            kp = k * lay.get(part + "_k", 1.0)   # a part drawn too big beside the others (the palm's dates)
+            im = quant(im.resize((max(2, round(im.width * kp)), max(2, round(im.height * kp))), Image.Resampling.BOX), 28)
+            full = f"kit_{kind}_{part[:-1]}{j}"
+            items.append((full, im))
+            if part == "boughs":
+                al = np.array(im)[..., 3] > 0
+                ent["boughs"].append({"name": full, "thick": "right" if al[:, al.shape[1] // 2:].sum() > al[:, : al.shape[1] // 2].sum() else "left"})
+            else:
+                ent[part].append(full)
+                if part == "trunks":
+                    ent.setdefault("trunk_top", []).append(round(kit_parts.top_dx(im), 1))
+    return ent
+
+
 GRASS_VARIANTS = 12
 FLOWER_VARIANTS = 6
 GRASS = {
@@ -422,8 +487,7 @@ def main():
             h = max(4, round(hm[name] * PX))
             w = max(4, round(im.width * h / im.height))
             items.append((f"na_{sheet}_{name}", quant(im.resize((w, h), Image.Resampling.BOX), 28)))
-    if EMBED_RK:   # LR-185: the stand-in rocks
-        items += rock_parts.all_rocks()
+    items += codex_rocks() if CODEX_ROCKS else rock_parts.all_rocks()   # LR-185: the rocks by where they lie
     for name, im in list(items):   # LR-185: the same rocks grown into a slope
         if name in EMBED or name in EMBED_RK:
             for v in range(2):
@@ -431,7 +495,10 @@ def main():
     kits = {}
     for kind in KITS:   # LR-185: the parts of the trees assembled in the window
         pth = os.path.join(HERE, "raw4", f"parts_{kind}.png")
-        if os.path.exists(pth):
+        lay = CODEX_KITS.get(kind)
+        if lay and os.path.exists(os.path.join(HERE, "raw4", f"parts_{lay['sheet']}.png")):
+            ent = codex_kit(kind, lay, items)
+        elif os.path.exists(pth):
             pn = [f"trunk{k}" for k in range(4)] + [f"bough{k}" for k in range(4)] + [f"clump{k}" for k in range(4)]
             ent = {"form": "round", "trunks": [], "boughs": [], "clumps": [], "size": [0.8, 1.15], "sway_m": 0.06}
             for name, im in grid_things(pth, pn):
