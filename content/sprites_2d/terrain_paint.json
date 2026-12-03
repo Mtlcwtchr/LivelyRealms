@@ -5,8 +5,8 @@
  "warp_m": 0.8,
  "rock": {
   "slope": 0.6,
-  "noise": 0.35,
-  "noise_m": 7.0,
+  "noise": 0.12,
+  "noise_m": 16.0,
   "earth_below_m": 40.0
  },
  "snow": {
@@ -14,9 +14,9 @@
   "prominence_m": 30.0,
   "prominence_r_m": 72.0,
   "always_from_m": 100000.0,
-  "noise_m": 18.0,
-  "noise_scale_m": 22.0,
-  "steep_max": 0.85
+  "noise_m": 6.0,
+  "noise_scale_m": 40.0,
+  "steep_max": 0.55
  },
  "ground": {
   "grass": "grass",
@@ -178,8 +178,8 @@
     "#a68a66"
    ],
    "base": 0.58,
-   "light": 1.15,
-   "floor": 1,
+   "light": 0.85,
+   "floor": 2,
    "patch": 0.18,
    "patch_m": 5.0,
    "fine": 0.12,

@@ -2690,6 +2690,26 @@ struct Window::Impl : Ctx {
         std::vector<float> cor(std::size_t(CW) * std::size_t(CHh));
         for (int y = 0; y < CHh; ++y)
             for (int x = 0; x < CW; ++x) cor[std::size_t(y) * CW + x] = float(cornerH(own, x0 + x - 2, y0 + y - 2));
+        // LR-185: the slope that picks rock and snow, taken over 4 m and softened, so a cliff's border is one line
+        // (the pixel's own slope still lights it); per corner of the metre grid
+        std::vector<float> slopeM(std::size_t(w + 1) * std::size_t(h + 1));
+        for (int y = 0; y <= h; ++y)
+            for (int x = 0; x <= w; ++x) {
+                auto C = [&](int ax, int ay) { return double(cor[std::size_t(std::clamp(ay + 2, 0, CHh - 1)) * CW + std::clamp(ax + 2, 0, CW - 1)]); };
+                double sum = 0;
+                for (int d = 1; d <= 2; ++d) {
+                    const double gx2 = (C(x + d, y) - C(x - d, y)) / (2.0 * d), gy2 = (C(x, y + d) - C(x, y - d)) / (2.0 * d);
+                    sum += std::sqrt(gx2 * gx2 + gy2 * gy2);
+                }
+                slopeM[std::size_t(y) * (w + 1) + x] = float(sum / 2);
+            }
+        auto slopeAt = [&](double lx, double ly) {
+            lx = std::clamp(lx, 0.0, double(w) - 1e-6), ly = std::clamp(ly, 0.0, double(h) - 1e-6);
+            const int ix = int(lx), iy = int(ly);
+            const double tx = lx - ix, ty = ly - iy;
+            auto S = [&](int a, int b2) { return double(slopeM[std::size_t(b2) * (w + 1) + a]); };
+            return (S(ix, iy) * (1 - tx) + S(ix + 1, iy) * tx) * (1 - ty) + (S(ix, iy + 1) * (1 - tx) + S(ix + 1, iy + 1) * tx) * ty;
+        };
         // the cells' materials with a ring of 1 (the neighbours' ground where they are known)
         const int GW = w + 2;
         std::vector<int> gm(std::size_t(GW) * std::size_t(h + 2), -2);
@@ -2855,6 +2875,7 @@ struct Window::Impl : Ctx {
                 const double hh = H[hi0];
                 const double gx = (H[hi0 + 1] - H[hi0 - 1]) / (2 * step), gy = (H[hi0 + HW] - H[hi0 - HW]) / (2 * step);
                 const double slope = std::sqrt(gx * gx + gy * gy);
+                const double slopeW = slopeAt((px + 0.5) / P, (py + 0.5) / P);   // the wide slope: rock and snow by it
                 // the cell's material, its border warped
                 int mat = ownMat;
                 if (paintWarp > 0 && !over) {
@@ -2865,7 +2886,7 @@ struct Window::Impl : Ctx {
                 double rim = 1e9;   // how near the material's edge (in its own units)
                 const double rn = fbm(wx / rockNoiseM, wy / rockNoiseM, 71u) - 0.5;
                 if (paintRock >= 0) {
-                    const double over = slope - rockSlope * (1.0 + 2.0 * rockNoise * rn);
+                    const double over = slopeW - rockSlope * (1.0 + 2.0 * rockNoise * rn);
                     if (over > 0) mat = paintEarth >= 0 && hh < earthBelow ? paintEarth : paintRock, rim = over;
                 }
                 if (paintSnow >= 0) {
@@ -2879,7 +2900,8 @@ struct Window::Impl : Ctx {
                         const double lo = (Lw(ix, iy) * (1 - tx) + Lw(ix + 1, iy) * tx) * (1 - ty) + (Lw(ix, iy + 1) * (1 - tx) + Lw(ix + 1, iy + 1) * tx) * ty;
                         sn = std::min(sn, hh + sj * 0.5 - lo - snowProm);
                     }
-                    if (sn > 0 && slope * (1.0 + rn) <= snowSteep) mat = paintSnow, rim = std::min(sn, (snowSteep - slope * (1.0 + rn)) * 3.0);
+                    if (sn > 0 && slopeW * (1.0 + rn) <= snowSteep) mat = paintSnow, rim = std::min(sn, (snowSteep - slopeW * (1.0 + rn)) * 3.0);
+                    else if (sn > 0 && paintRock >= 0 && mat != paintRock) mat = paintRock, rim = std::min(sn, (slopeW * (1.0 + rn) - snowSteep) * 3.0);   // LR-185: too steep for snow up there: bare rock, not turf
                 }
                 if (!over && px % P == P / 2 && py % P == P / 2) cellMat[std::size_t(cyl) * w + cxl] = mat == paintSnow ? 2 : mat == paintRock ? 1 : (mat == paintEarth && mat != ownMat) ? 3 : 0;
                 const PaintMat& pm = paintMats[std::size_t(mat)];
