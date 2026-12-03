@@ -313,6 +313,18 @@ struct Window::Impl : Ctx {
         ui::Colour column = hexc("#74502e");   // LR-184: the posts of a porch
         ui::Colour curb = hexc("#8a8478");     // LR-185: the stone border round the floors
         SDL_FRect curbPic{0, 0, 0, 0};         // its picture: 2 m long, the top's rows over the face's
+        struct Ring {                          // LR-185: a ring of a column's base or capital
+            double r0 = 1, r1 = 1, h = 0.1, k = 1;
+            int sides = 0, mat = 1;            // 0 its faces as the shaft's; mat 0 shaft, 1 trim, 2 stone, 3 col
+        };
+        struct Column {
+            bool on = false;
+            int sides = 8;
+            double r0 = 1, r1 = 1;
+            std::vector<Ring> base, cap;
+            SDL_FRect pic{0, 0, 0, 0}, trim{0, 0, 0, 0};
+            ui::Colour tops[4];
+        } col;
     };
     std::map<std::string, BuildSet> buildSets;
     std::map<std::string, std::string> buildStyleSets;
@@ -1792,6 +1804,7 @@ struct Window::Impl : Ctx {
         slots = keepSlots;
         atlas.clear();
         bigAtlas.clear();
+        tileStones.clear();
         for (auto& [k, c] : chunks) c.painted = false;
         std::cout << "window: data reloaded" << std::endl;
     }
@@ -2096,6 +2109,30 @@ struct Window::Impl : Ctx {
                     const auto a = idx.find(base), b = idx.find(v.get<std::string>());
                     if (a != idx.end() && b != idx.end()) bs.of[a->second] = b->second;
                 }
+                if (const Json cs = j.value("columns", Json::object()).value(name, Json::object()); cs.is_object() && cs.contains("pic")) {
+                    auto& c = bs.col;
+                    const auto spr = [&](const char* k) {
+                        const auto f = buildSprites.find(cs.value(k, std::string()));
+                        return f != buildSprites.end() ? f->second : SDL_FRect{0, 0, 0, 0};
+                    };
+                    c.pic = spr("pic"), c.trim = spr("trim");
+                    c.sides = std::clamp(cs.value("sides", 8), 3, 24), c.r0 = cs.value("r0", 1.0), c.r1 = cs.value("r1", 1.0);
+                    static const char* mats[4] = {"shaft", "trim", "stone", "col"};
+                    const Json tops = cs.value("tops", Json::object());
+                    for (int m = 0; m < 4; ++m) c.tops[m] = hexc(tops.value(mats[m], std::string("#888888")).c_str());
+                    for (const char* part : {"base", "cap"})
+                        for (const auto& r : cs.value(part, Json::array())) {
+                            if (!r.is_object()) continue;
+                            BuildSet::Ring g;
+                            g.r0 = r.value("r0", 1.0), g.r1 = r.value("r1", g.r0), g.h = std::max(0.0, r.value("h", 0.1)), g.k = r.value("k", 1.0);
+                            g.sides = std::clamp(r.value("sides", 0), 0, 24);
+                            const std::string m = r.value("mat", std::string("trim"));
+                            for (int q = 0; q < 4; ++q)
+                                if (m == mats[q]) g.mat = q;
+                            (part[0] == 'b' ? c.base : c.cap).push_back(g);
+                        }
+                    c.on = c.pic.w > 0;
+                }
                 buildSets[name] = bs;
             }
         // furniture
@@ -2248,6 +2285,63 @@ struct Window::Impl : Ctx {
     std::vector<std::uint8_t> edgeSoft;   // by the material: it thins out in scattered pixels, without a lip
     std::vector<std::uint8_t> edgeOnto;   // by the ground's index: a tiled ground the land may overhang
     double wearDirt = 0, wearMoss = 0, wearCrack = 0;   // LR-185: what time left on the paved ground
+    // LR-185: a paved tile's stones and joints (the joints: pixels darker than the tile's mean), each stone its centre
+    struct TileStones {
+        int size = 0;
+        std::vector<game2d::Rgba> px;
+        std::vector<std::int16_t> stone;          // -1 a joint
+        std::vector<std::array<float, 3>> cen;    // x, y, pixels
+        std::vector<std::uint8_t> nearJoint;      // a stone's pixel next to a joint
+    };
+    std::map<std::string, TileStones> tileStones;
+    const TileStones& stonesOf(const std::string& tile) {
+        if (const auto it = tileStones.find(tile); it != tileStones.end()) return it->second;
+        TileStones& t = tileStones[tile];
+        const game2d::Pixels p = sprites.get(tile);
+        const int n = p.size;
+        if (n <= 0 || int(p.px.size()) < n * n) return t;
+        t.size = n, t.px = p.px;
+        std::vector<double> lum(std::size_t(n) * n);
+        double mean = 0;
+        for (std::size_t i = 0; i < lum.size(); ++i) {
+            const game2d::Rgba c = p.px[i];
+            lum[i] = 0.3 * ((c >> 16) & 0xff) + 0.59 * ((c >> 8) & 0xff) + 0.11 * (c & 0xff);
+            mean += lum[i];
+        }
+        mean /= double(lum.size());
+        t.stone.assign(lum.size(), -2);
+        t.nearJoint.assign(lum.size(), 0);
+        for (std::size_t i = 0; i < lum.size(); ++i)
+            if (lum[i] < mean * 0.8) t.stone[i] = -1;
+        // the stones: the joints' gaps filled one by one (the tile wraps round, as it does on the ground)
+        for (int i0 = 0; i0 < n * n; ++i0) {
+            if (t.stone[std::size_t(i0)] != -2) continue;
+            const std::int16_t id = std::int16_t(t.cen.size());
+            std::array<float, 3> c{0, 0, 0};
+            std::vector<int> st{i0};
+            t.stone[std::size_t(i0)] = id;
+            const int ox = i0 % n, oy = i0 / n;
+            while (!st.empty()) {
+                const int i = st.back();
+                st.pop_back();
+                int x = i % n, y = i / n;
+                // keep the stone whole across the tile's border: count its pixels near the seed
+                double ux = x, uy = y;
+                if (ux - ox > n / 2) ux -= n; else if (ox - ux > n / 2) ux += n;
+                if (uy - oy > n / 2) uy -= n; else if (oy - uy > n / 2) uy += n;
+                c[0] += float(ux), c[1] += float(uy), c[2] += 1;
+                const int nb[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+                for (const auto& d : nb) {
+                    const int qx = (x + d[0] + n) % n, qy = (y + d[1] + n) % n, q = qy * n + qx;
+                    if (t.stone[std::size_t(q)] == -1) t.nearJoint[std::size_t(i)] = 1;
+                    if (t.stone[std::size_t(q)] == -2) t.stone[std::size_t(q)] = id, st.push_back(q);
+                }
+            }
+            c[0] /= std::max(1.0f, c[2]), c[1] /= std::max(1.0f, c[2]);
+            t.cen.push_back(c);
+        }
+        return t;
+    }
     int wearDirtMat = -1, wearMossMat = -1;
     bool painted3d() const { return paintOn && use3d(); }
     void loadPaint() {
@@ -2357,6 +2451,7 @@ struct Window::Impl : Ctx {
         const HeightPatch& own = hi->second;
         if (own.w != w || own.h != h) return;
         const int P = paintPpm, PW = w * P, PH = h * P;
+        const Json names = ST.value("ground", Json::array());
         // corners with a ring of 2 round the chunk
         const int CW = w + 5, CHh = h + 5;
         std::vector<float> cor(std::size_t(CW) * std::size_t(CHh));
@@ -2479,23 +2574,43 @@ struct Window::Impl : Ctx {
                     const double reach = bm < 0 ? 0 : edgeOver * (0.25 + 1.5 * noise2(wx / edgeNoiseM, wy / edgeNoiseM, 95u)) * (edgeSoft[std::size_t(bm)] ? 1.6 : 1.0);
                     bool take = bm >= 0 && best < reach;
                     if (take && edgeSoft[std::size_t(bm)] && double(hash2(x0 * P + px, y0 * P + py, 96u) & 0xffff) / 65535.0 > 1.0 - best / reach) take = false;
-                    if (!take) {   // the paving's own wear: dirt trodden in, moss in the joints, cracks
+                    if (!take) {   // the paving's own wear, by its stones and joints: moss and dirt in the joints, stones of their own tone, a sunk one, cracks
                         const std::uint32_t hw = hash2(x0 * P + px, y0 * P + py, 97u);
                         const double rnd = double(hw & 0xffff) / 65535.0;
                         std::uint32_t outc = 0;
-                        if (wearCrack > 0 && fbm(wx / 6.0, wy / 6.0, 98u) > 1.0 - 0.45 * wearCrack && std::abs(noise2(wx / 1.6, wy / 1.6, 99u) - 0.5) < 0.012) outc = 0xb41a140eu;
-                        if (!outc && wearMoss > 0 && wearMossMat >= 0) {
-                            const double mn = fbm(wx / 1.1 + 31, wy / 1.1 - 9, 100u), lim = 1.0 - 0.42 * wearMoss;
-                            if (mn > lim && rnd < (mn - lim) * 9) {
-                                const auto& rp = paintMats[std::size_t(wearMossMat)].ramp;
-                                outc = rp[std::min(rp.size() - 1, std::size_t((hw >> 16) % 3))];
-                            }
-                        }
-                        if (!outc && wearDirt > 0 && wearDirtMat >= 0) {
-                            const double dn = fbm(wx / 2.2 - 13, wy / 2.2 + 5, 101u), lim = 1.0 - 0.45 * wearDirt;
-                            if (dn > lim && rnd < (dn - lim) * 7) {
-                                const auto& rp = paintMats[std::size_t(wearDirtMat)].ramp;
-                                outc = rp[std::min(rp.size() - 1, rp.size() / 2 + std::size_t((hw >> 16) & 1))];
+                        const std::string gname = gi < int(names.size()) && names[std::size_t(gi)].is_string() ? names[std::size_t(gi)].get<std::string>() : std::string();
+                        const TileStones& ts = stonesOf(tileSprite(gname, 0));
+                        if (ts.size > 0) {
+                            const int n = ts.size, tx = std::clamp(int(fx * n), 0, n - 1), ty = std::clamp(int(fy * n), 0, n - 1);
+                            const std::size_t ti = std::size_t(ty * n + tx);
+                            const game2d::Rgba base = ts.px[ti];
+                            const int sid = ts.stone[ti];
+                            const double mossF = fbm(wx / 3.2 + 31, wy / 3.2 - 9, 100u), dirtF = fbm(wx / 2.6 - 13, wy / 2.6 + 5, 101u);
+                            const auto ramp = [&](int m, std::size_t k) { const auto& rp = paintMats[std::size_t(m)].ramp; return rp[std::min(rp.size() - 1, k)]; };
+                            if (sid < 0) {   // a joint: moss where the ground keeps damp, soil trodden in elsewhere
+                                if (wearMoss > 0 && wearMossMat >= 0 && mossF > 1.0 - 0.55 * wearMoss && rnd < 0.85)
+                                    outc = ramp(wearMossMat, (hw >> 16) % 3);
+                                else if (wearDirt > 0 && wearDirtMat >= 0 && dirtF > 1.0 - 0.6 * wearDirt && rnd < 0.7)
+                                    outc = ramp(wearDirtMat, paintMats[std::size_t(wearDirtMat)].ramp.size() / 2 + ((hw >> 16) & 1));
+                            } else {
+                                const auto& c = ts.cen[std::size_t(sid)];
+                                const std::uint32_t hs = hash2(cxl + x0 + int(c[0] * 7), cyl + y0 + int(c[1] * 5), 102u + std::uint32_t(sid));
+                                const double rs = double(hs & 0xffff) / 65535.0;
+                                double k = 0.9 + 0.16 * double((hs >> 16) & 0xff) / 255.0;   // every stone its own tone
+                                if (rs < 0.06 * (wearDirt + wearCrack)) k *= 0.8;          // a sunk stone, dirtier
+                                if (ts.nearJoint[ti] && wearMoss > 0 && wearMossMat >= 0 && mossF > 1.0 - 0.4 * wearMoss && rnd < 0.45)
+                                    outc = ramp(wearMossMat, (hw >> 16) % 3);               // the moss creeps over the stone's edge
+                                else if (wearCrack > 0 && rs > 1.0 - 0.3 * wearCrack && c[2] >= 10) {   // a crack across the stone
+                                    const double ang = double((hs >> 8) & 0xff) / 255.0 * 3.14159265, dx = std::cos(ang), dy = std::sin(ang);
+                                    double lx2 = tx - c[0], ly2 = ty - c[1];
+                                    if (lx2 > n / 2) lx2 -= n; else if (lx2 < -n / 2) lx2 += n;
+                                    if (ly2 > n / 2) ly2 -= n; else if (ly2 < -n / 2) ly2 += n;
+                                    const double across = lx2 * dy - ly2 * dx + (noise2(wx * 3, wy * 3, 103u) - 0.5) * 0.9;
+                                    if (std::abs(across) < 0.5) k *= 0.55;
+                                }
+                                if (!outc && wearDirt > 0 && wearDirtMat >= 0 && dirtF > 1.0 - 0.4 * wearDirt && rnd < (dirtF - (1.0 - 0.4 * wearDirt)) * 5)
+                                    k *= 0.86;                                               // trodden grime
+                                if (!outc && std::abs(k - 1.0) > 0.015) outc = game2d::mulRgb(base, k) | 0xff000000u;
                             }
                         }
                         if (outc) buf[std::size_t(py) * PW + px] = outc;
@@ -3973,6 +4088,7 @@ struct Window::Impl : Ctx {
         bool aged = false;       // LR-185: time left its marks on this house
         bool column = false;     // LR-184: a porch's post: a shaft with a base and a capital
         ui::Colour colC{};
+        std::string colSet;      // LR-185: the set whose column it is (build_mats.json columns)
     };
     struct RoofSolid {
         double x0 = 0, y0 = 0, x1 = 0, y1 = 0, base = 0;   // the building's box, its walls' top
@@ -4120,6 +4236,7 @@ struct Window::Impl : Ctx {
                     c.column = true, c.full = true;
                     const auto bs = buildSets.find(setAt(px, py));
                     c.colC = bs != buildSets.end() ? bs->second.column : hexc("#74502e");
+                    if (bs != buildSets.end()) c.colSet = bs->first;
                     wallBoxes.push_back(c);
                 }
             }
@@ -4185,7 +4302,101 @@ struct Window::Impl : Ctx {
         if (!vb.empty()) SDL_RenderGeometry(ren, grassTex, vb.data(), int(vb.size()), ib.data(), int(ib.size()));
     }
     // LR-184: a post: three boxes in one colour, lit by their sides
+    // LR-185: the light of a face whose normal turns to the angle a (world, 0 east, pi/2 south): the sides' light
+    // (buildSideLight) carried round between them, so a round shaft runs from its lit side to its shaded one
+    float sideLightAt(double a) const {
+        static const int order[4] = {1, 0, 3, 2};                               // east, south, west, north round the turn
+        double t = std::fmod(a, 6.2831853);
+        if (t < 0) t += 6.2831853;
+        const int q = int(t / 1.5707963) % 4;
+        const double f = (t - q * 1.5707963) / 1.5707963;
+        return float(buildSideLight[order[q]] * (1 - f) + buildSideLight[order[(q + 1) % 4]] * f);
+    }
+    // the nearest side (0 south, 1 east, 2 north, 3 west) of the angle a
+    static int sideOfAngle(double a) {
+        const int q = int(std::lround(a / 1.5707963)) & 3;   // 0 east, 1 south, 2 west, 3 north
+        static const int to[4] = {1, 0, 3, 2};
+        return to[q];
+    }
+    // LR-185: a column of the belt's order (build_mats.json columns): rings of faces round the post, the shaft
+    // with its picture unrolled round it (fluted, painted, mosaic, timber), the base and the capital ring by ring
+    bool drawColumnStyled(const WallBox& b) {
+        const auto bs = buildSets.find(b.colSet);
+        if (bs == buildSets.end() || !bs->second.col.on || !buildTex) return false;
+        const BuildSet& set = bs->second;
+        const BuildSet::Column& C = set.col;
+        double tvx, tvy;
+        v3.screenDirToWorld(0, 1, tvx, tvy);
+        const double mx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2, r = (b.x1 - b.x0) / 2, H = b.top - b.base;
+        double hb = 0, hc = 0;
+        for (const auto& g : C.base) hb += g.h;
+        for (const auto& g : C.cap) hc += g.h;
+        if (hb + hc > H * 0.6) return false;
+        const float ppm = float(buildPpm);
+        // a frustum of n faces from z0 (radius ra) to z1 (radius rb); its picture by mat, its top as a polygon
+        auto ring = [&](int n, double z0, double z1, double ra, double rb, int mat, float k, bool top) {
+            const double off = n == 4 ? 0.7853982 : 0.0;   // a square post stands square to the walls
+            const double dz = std::max(1e-3, z1 - z0), tilt = (ra - rb) / dz;   // > 0: the face looks up
+            const double up = tilt / std::sqrt(1 + tilt * tilt);
+            SDL_FRect pic = mat == 0 ? C.pic : mat == 1 ? C.trim : set.curbPic;
+            const bool tex = mat != 3 && pic.w > 0;
+            for (int i = 0; i < n; ++i) {
+                const double a0 = off + 6.2831853 * i / n, a1 = off + 6.2831853 * (i + 1) / n, am = (a0 + a1) / 2;
+                const double nx = std::cos(am), ny = std::sin(am);
+                if (nx * tvx + ny * tvy <= 0.02) continue;
+                float l = sideLightAt(am) * k;
+                l = up > 0 ? float(l * (1 - up) + 1.14 * k * up) : float(l * (1 + 0.6 * up));
+                const double q[4][3] = {{mx + std::cos(a0) * rb, my + std::sin(a0) * rb, b.base + z1}, {mx + std::cos(a1) * rb, my + std::sin(a1) * rb, b.base + z1},
+                                        {mx + std::cos(a1) * ra, my + std::sin(a1) * ra, b.base + z0}, {mx + std::cos(a0) * ra, my + std::sin(a0) * ra, b.base + z0}};
+                if (!tex) {
+                    quad3(q, C.tops[3], nullptr, l * 0.92f);
+                    continue;
+                }
+                SDL_FRect src = pic;
+                if (mat == 0) {   // the shaft: the turn across, the rows from the capital down
+                    src.x = pic.x + pic.w * float(i) / float(n), src.w = pic.w / float(n);
+                    src.h = std::min(pic.h, float(dz) * ppm);
+                } else if (mat == 1) {
+                    src.x = pic.x + pic.w * float(i) / float(n), src.w = pic.w / float(n);
+                } else {          // the curb's face rows, a piece of it round each face
+                    src.x = pic.x + std::fmod(float(i) * 9.0f, std::max(1.0f, pic.w - 10.0f)), src.w = std::min(pic.w, float(std::hypot(std::cos(a1) - std::cos(a0), std::sin(a1) - std::sin(a0)) * ra) * ppm);
+                    src.y = pic.y + 10, src.h = std::max(1.0f, pic.h - 10);
+                }
+                const Sprite sp{litTex(sideOfAngle(am)), src};
+                quad3(q, ui::Colour(1, 1, 1, 1), &sp, l);
+            }
+            if (!top) return;
+            SDL_Vertex v[24];
+            int idx[66], ni = 0;
+            const ui::Colour& tc = C.tops[mat];
+            const float tk = 1.12f * k;
+            for (int i = 0; i < n && i < 24; ++i) {
+                const double a = off + 6.2831853 * i / n;
+                v3.project(mx + std::cos(a) * rb, my + std::sin(a) * rb, b.base + z1, v[i].position.x, v[i].position.y);
+                v[i].color = {tc.r * tk, tc.g * tk, tc.b * tk, 1.0f}, v[i].tex_coord = {0, 0};
+                if (i >= 2) idx[ni++] = 0, idx[ni++] = i - 1, idx[ni++] = i;
+            }
+            SDL_RenderGeometry(ren, nullptr, v, std::min(n, 24), idx, ni);
+        };
+        const double sh[4][3] = {{mx - r * 2, my + r * 1.4, b.base}, {mx + r * 2, my + r * 1.4, b.base}, {mx + r * 2, my + r * 2.6, b.base}, {mx - r * 2, my + r * 2.6, b.base}};
+        quad3(sh, ui::Colour(0, 0, 0, 0.18f), nullptr, 1.0f);
+        double z = 0;
+        for (std::size_t i = 0; i < C.base.size(); ++i) {
+            const auto& g = C.base[i];
+            ring(g.sides ? g.sides : C.sides, z, z + g.h, r * g.r0, r * g.r1, g.mat, float(g.k), true);
+            z += g.h;
+        }
+        ring(C.sides, z, H - hc, r * C.r0, r * C.r1, 0, 1.0f, false);
+        z = H - hc;
+        for (std::size_t i = 0; i < C.cap.size(); ++i) {
+            const auto& g = C.cap[i];
+            ring(g.sides ? g.sides : C.sides, z, z + g.h, r * g.r0, r * g.r1, g.mat, float(g.k), true);
+            z += g.h;
+        }
+        return true;
+    }
     void drawColumn(const WallBox& b) {
+        if (drawColumnStyled(b)) return;
         double tvx, tvy;
         v3.screenDirToWorld(0, 1, tvx, tvy);
         const double mx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2, r = (b.x1 - b.x0) / 2, H = b.top - b.base;
