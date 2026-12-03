@@ -313,7 +313,10 @@ struct Window::Impl : Ctx {
     std::map<std::string, std::string> buildStyleSets;
     // furniture2d.json + its atlas: a thing's picture by the set
     SDL_Texture* furnTex = nullptr;
-    std::map<std::string, std::map<std::string, SDL_FRect>> furnThings;   // object type -> set -> src
+    struct FurnPic {   // LR-185: a thing from the front, from behind, from the side (its front to the east)
+        SDL_FRect front{0, 0, 0, 0}, back{0, 0, 0, 0}, side{0, 0, 0, 0};
+    };
+    std::map<std::string, std::map<std::string, FurnPic>> furnThings;   // object type -> set -> pictures
     double furnPpm = 32.0, furnFoot = 0.4;
     SDL_Texture* buildTex = nullptr;
     float buildSideLight[4] = {1.0f, 0.8f, 0.62f, 0.9f};   // south, east, north, west
@@ -1618,7 +1621,20 @@ struct Window::Impl : Ctx {
                     for (const auto& [set, sn] : e.items()) {
                         if (!sn.is_string() || !fj["sprites"].contains(sn.get<std::string>())) continue;
                         const Json& r = fj["sprites"][sn.get<std::string>()];
-                        furnThings[type][set] = SDL_FRect{float(r.value("x", 0.0)), float(r.value("y", 0.0)), float(r.value("w", 0.0)), float(r.value("h", 0.0))};
+                        auto rect = [&](const std::string& n) {
+                            if (!fj["sprites"].contains(n)) return SDL_FRect{0, 0, 0, 0};
+                            const Json& q = fj["sprites"][n];
+                            return SDL_FRect{float(q.value("x", 0.0)), float(q.value("y", 0.0)), float(q.value("w", 0.0)), float(q.value("h", 0.0))};
+                        };
+                        FurnPic fp;
+                        fp.front = rect(sn.get<std::string>());
+                        if (fj.contains("views") && fj["views"].contains(sn.get<std::string>())) {
+                            const Json& v = fj["views"][sn.get<std::string>()];
+                            if (v.contains("back") && v["back"].is_string()) fp.back = rect(v["back"].get<std::string>());
+                            if (v.contains("side") && v["side"].is_string()) fp.side = rect(v["side"].get<std::string>());
+                        }
+                        (void)r;
+                        furnThings[type][set] = fp;
                     }
                 }
             }
@@ -3988,21 +4004,56 @@ struct Window::Impl : Ctx {
                 auto fs = ft->second.find(setAt(th[2].get<double>(), th[3].get<double>()));
                 if (fs == ft->second.end()) fs = ft->second.find("default");
                 if (fs != ft->second.end()) {
-                    const float k = float(sc * T / furnPpm), w = fs->second.w * k, h = fs->second.h * k;
-                    // LR-184: a wide thing by a wall moves off it, not through it
-                    const double tx = th[2].get<double>(), ty = th[3].get<double>(), hw = fs->second.w / furnPpm / 2 + 0.05;
-                    double lo = -1e9, hi = 1e9;
+                    const double tx = th[2].get<double>(), ty = th[3].get<double>();
+                    // the walls round the thing: the nearest on each side
+                    double lo = -1e9, hi = 1e9, no = -1e9, so = 1e9;
                     for (const WallBox& b : wallBoxes) {
-                        if (b.hz || b.column || ty < b.y0 - 0.45 || ty > b.y1 + 0.45) continue;
-                        const double wx = (b.x0 + b.x1) / 2, th2 = (b.x1 - b.x0) / 2;
-                        if (wx < tx) lo = std::max(lo, wx + th2);
-                        else hi = std::min(hi, wx - th2);
+                        if (b.column) continue;
+                        if (!b.hz) {
+                            if (ty < b.y0 - 0.45 || ty > b.y1 + 0.45) continue;
+                            const double wx = (b.x0 + b.x1) / 2, th2 = (b.x1 - b.x0) / 2;
+                            if (wx < tx) lo = std::max(lo, wx + th2);
+                            else hi = std::min(hi, wx - th2);
+                        } else {
+                            if (tx < b.x0 - 0.45 || tx > b.x1 + 0.45) continue;
+                            const double wy = (b.y0 + b.y1) / 2, th2 = (b.y1 - b.y0) / 2;
+                            if (wy < ty) no = std::max(no, wy + th2);
+                            else so = std::min(so, wy - th2);
+                        }
                     }
-                    double nx = tx;
-                    if (hi - lo < hw * 2) nx = lo > -1e8 && hi < 1e8 ? (lo + hi) / 2 : tx;
-                    else nx = std::clamp(tx, lo + hw, hi - hw);
-                    if (std::abs(nx - tx) > 1e-3 && std::abs(nx - tx) < 1.5) toScreen(nx, ty, sx, sy);
-                    blit(Sprite{furnTex, fs->second}, std::round(sx - w / 2), std::round(sy + float(furnFoot * T * sc) - h), w, h);
+                    // LR-185: the thing stands with its back to the nearest wall; the view of it by the camera's turn
+                    double fxw = 0, fyw = 1;   // faces south when no wall is near
+                    {
+                        const double dN = ty - no, dS = so - ty, dW = tx - lo, dE = hi - tx, best = std::min(std::min(dN, dS), std::min(dW, dE));
+                        if (best < 1.3) {
+                            if (best == dN) fxw = 0, fyw = 1;
+                            else if (best == dW) fxw = 1, fyw = 0;
+                            else if (best == dE) fxw = -1, fyw = 0;
+                            else fxw = 0, fyw = -1;
+                        }
+                    }
+                    double tvx, tvy, rvx, rvy;
+                    v3.screenDirToWorld(0, 1, tvx, tvy), v3.screenDirToWorld(1, 0, rvx, rvy);
+                    const double toward = fxw * tvx + fyw * tvy, right = fxw * rvx + fyw * rvy;
+                    const FurnPic& fp = fs->second;
+                    SDL_FRect src = fp.front;
+                    bool mirror = false;
+                    if (toward < -0.7 && fp.back.w > 0) src = fp.back;
+                    else if (std::abs(toward) <= 0.7 && fp.side.w > 0) src = fp.side, mirror = right < 0;
+                    const float k = float(sc * T / furnPpm), w = src.w * k, h = src.h * k;
+                    // LR-184: a wide thing by a wall moves off it, not through it
+                    const double hw = src.w / furnPpm / 2 + 0.05;
+                    double nx = tx, ny = ty;
+                    if (std::abs(rvx) >= 0.7) {   // the picture's width lies along the world's x
+                        if (hi - lo < hw * 2) nx = lo > -1e8 && hi < 1e8 ? (lo + hi) / 2 : tx;
+                        else nx = std::clamp(tx, lo + hw, hi - hw);
+                    } else {   // the camera is turned: along the world's y
+                        if (so - no < hw * 2) ny = no > -1e8 && so < 1e8 ? (no + so) / 2 : ty;
+                        else ny = std::clamp(ty, no + hw, so - hw);
+                    }
+                    if (std::hypot(nx - tx, ny - ty) > 1e-3 && std::hypot(nx - tx, ny - ty) < 1.5) toScreen(nx, ny, sx, sy);
+                    const SDL_FRect dst{std::round(sx - w / 2), std::round(sy + float(furnFoot * T * sc) - h), w, h};
+                    SDL_RenderTextureRotated(ren, furnTex, &src, &dst, 0.0, nullptr, mirror ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
                     return;
                 }
             }
