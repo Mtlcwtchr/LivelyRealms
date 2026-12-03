@@ -277,6 +277,7 @@ struct Window::Impl : Ctx {
         SDL_FRect gable{0, 0, 0, 0};   // the gable end's panel (w 0 = the wall's own)
         SDL_FRect post{0, 0, 0, 0};    // LR-181: the corner post / quoins at a wall's ends
         SDL_FRect chimney{0, 0, 0, 0}; // the chimney's masonry
+        SDL_FRect door{0, 0, 0, 0}, window{0, 0, 0, 0};   // LR-182: the set's own door and window (sized by the picture)
         ui::Colour top{0.4f, 0.3f, 0.2f, 1.0f};
     };
     struct BuildOpening {
@@ -295,6 +296,18 @@ struct Window::Impl : Ctx {
     };
     std::map<std::string, BuildCover> buildCovers;   // LR-181: a covering's ridge, valley and fascia colours
     Json buildDetails = Json::object();
+    // LR-182: the belts' sets: a culture's build_style -> the set; the set: a base material -> its own, the floor
+    double buildPpm = 16.0;
+    struct BuildSet {
+        std::map<int, int> of;         // base material -> the set's material
+        SDL_FRect floor{0, 0, 0, 0};
+    };
+    std::map<std::string, BuildSet> buildSets;
+    std::map<std::string, std::string> buildStyleSets;
+    // furniture2d.json + its atlas: a thing's picture by the set
+    SDL_Texture* furnTex = nullptr;
+    std::map<std::string, std::map<std::string, SDL_FRect>> furnThings;   // object type -> set -> src
+    double furnPpm = 32.0, furnFoot = 0.4;
     SDL_Texture* buildTex = nullptr;
     float buildSideLight[4] = {1.0f, 0.8f, 0.62f, 0.9f};   // south, east, north, west
     // LR-179: walls3d.json + its atlas: wall modules rendered from 3D models from 8 sides
@@ -1400,9 +1413,84 @@ struct Window::Impl : Ctx {
                 buildCovers[name] = bc;
             }
         buildDetails = j.value("details", Json::object());
+        buildPpm = std::max(1.0, j.value("px_per_m", 16.0));
+        for (const auto& [name, m] : j["materials"].items()) {   // the sets' own doors and windows
+            const auto it = idx.find(name);
+            if (it == idx.end() || !m.is_object()) continue;
+            if (const auto d = buildSprites.find(m.value("door", std::string())); d != buildSprites.end()) buildMats[std::size_t(it->second)].door = d->second;
+            if (const auto d = buildSprites.find(m.value("window", std::string())); d != buildSprites.end()) buildMats[std::size_t(it->second)].window = d->second;
+        }
+        buildSets.clear();
+        buildStyleSets.clear();
+        setPlaces.clear();
+        if (j.contains("style_sets") && j["style_sets"].is_object())
+            for (const auto& [st, v] : j["style_sets"].items())
+                if (v.is_string()) buildStyleSets[st] = v.get<std::string>();
+        if (j.contains("sets") && j["sets"].is_object())
+            for (const auto& [name, e] : j["sets"].items()) {
+                if (!e.is_object()) continue;
+                BuildSet bs;
+                for (const auto& [base, v] : e.items()) {
+                    if (!v.is_string()) continue;
+                    if (base == "floor") {
+                        if (const auto f = buildSprites.find(v.get<std::string>()); f != buildSprites.end()) bs.floor = f->second;
+                        continue;
+                    }
+                    const auto a = idx.find(base), b = idx.find(v.get<std::string>());
+                    if (a != idx.end() && b != idx.end()) bs.of[a->second] = b->second;
+                }
+                buildSets[name] = bs;
+            }
+        // furniture
+        furnThings.clear();
+        if (furnTex) SDL_DestroyTexture(furnTex), furnTex = nullptr;
+        const Json fj = parseOr(readText(dir / "furniture2d.json"), Json::object());
+        if (fj.is_object() && fj.contains("things") && fj.contains("sprites")) {
+            if (SDL_Surface* fs = IMG_Load((dir / fj.value("image", std::string("furniture2d.png"))).string().c_str())) {
+                furnTex = SDL_CreateTextureFromSurface(ren, fs);
+                SDL_DestroySurface(fs);
+            }
+            if (furnTex) {
+                SDL_SetTextureScaleMode(furnTex, SDL_SCALEMODE_NEAREST);
+                SDL_SetTextureBlendMode(furnTex, SDL_BLENDMODE_BLEND);
+                furnPpm = std::max(1.0, fj.value("px_per_m", 32.0)), furnFoot = fj.value("foot_m", 0.4);
+                for (const auto& [type, e] : fj["things"].items()) {
+                    if (!e.is_object()) continue;
+                    for (const auto& [set, sn] : e.items()) {
+                        if (!sn.is_string() || !fj["sprites"].contains(sn.get<std::string>())) continue;
+                        const Json& r = fj["sprites"][sn.get<std::string>()];
+                        furnThings[type][set] = SDL_FRect{float(r.value("x", 0.0)), float(r.value("y", 0.0)), float(r.value("w", 0.0)), float(r.value("h", 0.0))};
+                    }
+                }
+            }
+        }
         const Json sl = j.value("side_light", Json::object());
         static const char* sides[4] = {"south", "east", "north", "west"};
         for (int k = 0; k < 4; ++k) buildSideLight[k] = float(sl.value(sides[k], double(buildSideLight[k])));
+    }
+    // LR-182: the set of the place: the nearest settlement's build style (static `settlements[].style`)
+    mutable std::vector<std::tuple<double, double, std::string>> setPlaces;   // the settlements: x, y, the set
+    const std::string& setAt(double x, double y) const {
+        static const std::string none;
+        if (setPlaces.empty() && ST.is_object() && ST.contains("settlements"))
+            for (const auto& s : ST["settlements"]) {
+                auto it = buildStyleSets.find(str(s, "style"));
+                if (it == buildStyleSets.end()) it = buildStyleSets.find("default");
+                setPlaces.emplace_back(num(s, "x"), num(s, "y"), it == buildStyleSets.end() ? std::string() : it->second);
+            }
+        const std::string* best = &none;
+        double bd = 1e30;
+        for (const auto& [px, py, set] : setPlaces) {
+            const double dx = px - x, dy = py - y, d = dx * dx + dy * dy;
+            if (d < bd) bd = d, best = &set;
+        }
+        return *best;
+    }
+    int buildMatIn(const std::string& set, int base) const {
+        const auto s = buildSets.find(set);
+        if (s == buildSets.end()) return base;
+        const auto m = s->second.of.find(base);
+        return m == s->second.of.end() ? base : m->second;
     }
     int buildMatOf(const std::string& piece) const {
         for (const auto& [sub, m] : buildPieces)
@@ -2615,6 +2703,24 @@ struct Window::Impl : Ctx {
             items.push_back({in3d ? v3.depth(pv.x, pv.y, groundH(pv.x, pv.y)) : pv.y, nullptr, &p});
         }
         std::stable_sort(items.begin(), items.end(), [](const Item& a, const Item& b) { return a.y < b.y; });
+        if (in3d && buildTex && !buildSets.empty()) {   // LR-182: the rooms' floors in the set of the place
+            std::unordered_set<long long> seen;
+            for (const auto& [k, c] : chunks)
+                for (const auto& r : arr(c.j, "rooms")) {
+                    if (num(r, "z") != 0 || !seen.insert(ident(r, "id")).second) continue;
+                    const int x0 = int(num(r, "x0")), y0 = int(num(r, "y0")), x1 = int(num(r, "x1")), y1 = int(num(r, "y1"));
+                    if (x1 < wx0 || x0 > wx1 || y1 < wy0 || y0 > wy1) continue;
+                    const auto bs = buildSets.find(setAt((x0 + x1) / 2.0, (y0 + y1) / 2.0));
+                    if (bs == buildSets.end() || bs->second.floor.w <= 0) continue;
+                    const SDL_FRect& f = bs->second.floor;
+                    const float cw = float(buildPpm), nx = std::max(1.0f, std::floor(f.w / cw)), ny = std::max(1.0f, std::floor(f.h / cw));
+                    for (int y = y0; y < y1; ++y)
+                        for (int x = x0; x < x1; ++x) {
+                            const float ix = float(((x % int(nx)) + int(nx)) % int(nx)), iy = float(((y % int(ny)) + int(ny)) % int(ny));
+                            groundTile(Sprite{buildTex, SDL_FRect{f.x + ix * cw + 0.02f, f.y + iy * cw + 0.02f, cw - 0.04f, cw - 0.04f}}, x, y);
+                        }
+                }
+        }
         // AL-110: the ground's weather, the shadows, what shines (before the drawables cover the ground)
         std::vector<const Json*> things;
         std::vector<const Json*> folk;
@@ -2838,7 +2944,7 @@ struct Window::Impl : Ctx {
                         else if (bld < 0 && qx >= r[0] && qx <= r[2] && qy >= r[1] && qy <= r[3]) bld = (long long)r[4];
                     }
                 }
-                proto.mat = buildTex ? buildMatOf(piece) : -1;
+                proto.mat = buildTex ? buildMatIn(setAt(mx, my), buildMatOf(piece)) : -1;
                 proto.built = built;
                 proto.seed = hash2(int(bld & 0xffff), int((bld >> 16) & 0xffff), 180u);
                 proto.edgeMid = (hz ? ex : ey) + len / 2, proto.edgeLen = len;
@@ -2922,7 +3028,7 @@ struct Window::Impl : Ctx {
         const double th = b.hz ? (b.y1 - b.y0) : (b.x1 - b.x0), ext = th / 2;
         const double x0 = b.x0 - (b.hz && b.first ? ext : 0), x1 = b.x1 + (b.hz && b.last ? ext : 0);
         const double y0 = b.y0 - (!b.hz && b.first ? ext : 0), y1 = b.y1 + (!b.hz && b.last ? ext : 0);
-        const double H = b.top - b.base, ppm = 16.0, texH = face.h / ppm;   // the panel's height in metres
+        const double H = b.top - b.base, ppm = buildPpm, texH = face.h / ppm;   // the panel's height in metres
         const double hShow = std::min(H, texH);
         struct Face {
             double ax, ay, bx, by, nx, ny;
@@ -2967,7 +3073,8 @@ struct Window::Impl : Ctx {
                 if (b.last) part(c1 - pw, c1, 0, hShow, SDL_FRect{ps.x + ps.w, ps.y, -ps.w, ps.h});
             }
             if (!f.along || b.kind == 0) continue;
-            const BuildOpening& o = b.kind == 1 ? buildDoor : ((b.seed >> 8) % 1000 < buildPlainShare * 1000 ? buildWindowPlain : buildWindow);
+            BuildOpening o = b.kind == 1 ? buildDoor : ((b.seed >> 8) % 1000 < buildPlainShare * 1000 ? buildWindowPlain : buildWindow);
+            if (const SDL_FRect& own = b.kind == 1 ? bm.door : bm.window; own.w > 0) o.src = own, o.w = own.w / ppm, o.h = own.h / ppm, o.ok = true;   // LR-182
             if (!o.ok || H < o.sill + 0.3) continue;
             // the opening over the edge's middle: this piece shows its share of it
             const double w = std::min(o.w, b.edgeLen), oc0 = b.edgeMid - w / 2, oc1 = b.edgeMid + w / 2;
@@ -3124,11 +3231,11 @@ struct Window::Impl : Ctx {
                     const double zb = r.base - 0.2;
                     // the panel repeats every 2 m; its middle rows (above the plinth, below the eave's shadow) go up the gable
                     const double c0 = gable == 1 ? wy0 : wx0;
-                    const double u0 = (c0 - std::floor(c0 / 2.0) * 2.0) * 16.0, u1 = u0 + 8.0;
-                    const double vFoot = face.h - 12.0;
+                    const double u0 = (c0 - std::floor(c0 / 2.0) * 2.0) * buildPpm, u1 = u0 + buildPpm / 2;
+                    const double vFoot = face.h - 12.0 * buildPpm / 16.0;
                     auto vOf = [&](double h) {   // up the panel and back down, so the rows never jump
-                        const double R = vFoot - 6.0;
-                        double t = std::fmod(h * 16.0, 2 * R);
+                        const double R = vFoot - 6.0 * buildPpm / 16.0;
+                        double t = std::fmod(h * buildPpm, 2 * R);
                         if (t > R) t = 2 * R - t;
                         return face.y + float(vFoot - t);
                     };
@@ -3190,14 +3297,14 @@ struct Window::Impl : Ctx {
                     const int abase = ((amin % 4) + 4) % 4;
                     // the rows' spacing on the screen, so a texel of the covering stays an art pixel on any slope
                     const double per = tile.src.w;   // the covering's period, texels (it lies twice down the sprite)
-                    double rowPx = 8.0;              // texels per half-metre down the slope
+                    double rowPx = buildPpm / 2;              // texels per half-metre down the slope
                     {
                         const double gl = std::hypot(nx, ny), dz = gl > 1e-9 ? -gl / std::max(1e-9, nz) / v3.vk : 0;   // the fall per metre down the slope
                         const double ddx = alongY ? 0 : sgn, ddy = alongY ? sgn : 0, eex = alongY ? 1 : 0, eey = alongY ? 0 : 1;
                         float o0x, o0y, o1x, o1y, o2x, o2y;
                         v3.project(0, 0, 0, o0x, o0y), v3.project(ddx, ddy, dz, o1x, o1y), v3.project(eex, eey, 0, o2x, o2y);
                         const double ex = o2x - o0x, ey = o2y - o0y, sx = o1x - o0x, sy = o1y - o0y, el = std::hypot(ex, ey);
-                        if (el > 1e-6) rowPx = std::clamp(std::abs(ex * sy - ey * sx) / el / v3.tp, 0.25, 2.5) * 8.0;
+                        if (el > 1e-6) rowPx = std::clamp(std::abs(ex * sy - ey * sx) / el / v3.tp, 0.25, 2.5) * buildPpm / 2;
                     }
                     const double sbase = std::fmod(std::fmod(smin * rowPx, per) + per, per);
                     for (int m = 0; m < 3; ++m) {
@@ -3268,8 +3375,8 @@ struct Window::Impl : Ctx {
             if (roofed(ci, cj) && roofed(ci - 1, cj) && roofed(ci + 1, cj) && roofed(ci, cj - 1) && roofed(ci, cj + 1)) {
                 const double hr = (C(ci, cj).h + C(ci + 1, cj).h + C(ci, cj + 1).h + C(ci + 1, cj + 1).h) / 4;
                 const double x0 = px - cw / 2, x1 = px + cw / 2, y0 = py - cw / 2, y1 = py + cw / 2, zb = hr - 0.4, zt = hr + rise;
-                const double hh = std::min(double(src.h) / 16.0, zt - zb);
-                const Sprite sp{buildTex, SDL_FRect{src.x, src.y, src.w, float(hh * 16.0)}};
+                const double hh = std::min(double(src.h) / buildPpm, zt - zb);
+                const Sprite sp{buildTex, SDL_FRect{src.x, src.y, src.w, float(hh * buildPpm)}};
                 struct F {
                     double ax, ay, bx, by, nx, ny;
                     int side;
@@ -3395,6 +3502,16 @@ struct Window::Impl : Ctx {
                 const SDL_FRect d = uprightRect(up, sx, sy, float(sc));
                 blit(up, d.x, d.y, d.w, d.h);
                 return;
+            }
+        if (furnTex)   // LR-182: furniture and household things in the set of the place
+            if (const auto ft = furnThings.find(type); ft != furnThings.end()) {
+                auto fs = ft->second.find(setAt(th[2].get<double>(), th[3].get<double>()));
+                if (fs == ft->second.end()) fs = ft->second.find("default");
+                if (fs != ft->second.end()) {
+                    const float k = float(sc * T / furnPpm), w = fs->second.w * k, h = fs->second.h * k;
+                    blit(Sprite{furnTex, fs->second}, std::round(sx - w / 2), std::round(sy + float(furnFoot * T * sc) - h), w, h);
+                    return;
+                }
             }
         const Sprite sp = sprite(str(look, "sprite"), look.value("recolour", Json()));
         if (!sp) return;

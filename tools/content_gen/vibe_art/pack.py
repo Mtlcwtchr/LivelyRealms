@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""LR-182: packs the cut sprites (out/, out2/) into the game's atlases:
+  content/sprites_2d/build_mats.png/.json   walls, roofs, doors, windows, floors by the belt's set
+  content/sprites_2d/furniture2d.png/.json  furniture and household things by the set
+The legacy materials of gen_build_mats_2d.py stay in as the fallback (scaled to 32 px per metre).
+Run after slice.py and slice2.py:   python3 tools/content_gen/vibe_art/pack.py"""
+import json, os, subprocess, sys
+import numpy as np
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+SPR = os.path.join(ROOT, "content", "sprites_2d")
+PX = 32
+SETS = ["hellenic", "nilotic", "mesopotamian", "forest", "norse", "steppe"]
+# a culture's build_style -> the set
+STYLE_SETS = {"hellenic": "hellenic", "labyrinth": "hellenic", "cyclopean": "hellenic", "grove": "hellenic", "nilotic": "nilotic",
+              "mesopotamian": "mesopotamian", "sylvan": "forest", "celtic": "forest", "slavic": "forest", "cave": "forest", "lair": "forest",
+              "norse": "norse", "dwarven": "norse", "steppe": "steppe", "default": "forest"}
+# the set's walls: a base material (what the piece is made of) -> wall a/b/c; how the 2 m picture grows to the 3 m panel
+# (t: its top half again above, b: its bottom half again below, m: the middle shared); the roof of a house of this wall
+WALLS = {
+    "hellenic": {"a": ("t", "roof_a"), "b": ("m", "roof_a"), "c": ("m", "roof_a"), "of": {"log": "a", "plank": "a", "daub": "a", "stone": "b", "brick": "c"}},
+    "nilotic": {"a": ("m", "roof_a"), "b": ("m", "roof_b"), "c": ("m", "roof_a"), "of": {"log": "a", "plank": "a", "daub": "a", "stone": "c", "brick": "b"}},
+    "mesopotamian": {"a": ("t", "roof_a"), "b": ("m", "roof_b"), "c": ("m", "roof_a"), "of": {"log": "a", "plank": "a", "daub": "a", "stone": "c", "brick": "b"}},
+    "forest": {"a": ("m", "roof_a"), "b": ("m", "roof_a"), "c": ("m", "roof_b"), "of": {"log": "a", "plank": "a", "daub": "b", "stone": "c", "brick": "c"}},
+    "norse": {"a": ("m", "roof_b"), "b": ("t", "roof_a"), "c": ("m", "roof_b"), "of": {"log": "c", "plank": "a", "daub": "b", "stone": "b", "brick": "b"}},
+    "steppe": {"a": ("t", "roof_a"), "b": ("m", "roof_b"), "c": ("t", "roof_a"), "of": {"log": "a", "plank": "a", "daub": "c", "stone": "a", "brick": "a"}},
+}
+# an object type -> the generic thing and the set's own (the index in <set>_furniture)
+G = "generic"
+FURN = {
+    "bed": {G: "bed", "hellenic": 0, "nilotic": 0, "mesopotamian": 0, "forest": 0, "norse": 0, "steppe": 0},
+    "table": {G: "table", "hellenic": 3, "nilotic": 3, "mesopotamian": 2, "forest": 2, "norse": 2, "steppe": 1},
+    "table_bench": {G: "table", "hellenic": 3, "nilotic": 3, "mesopotamian": 2, "forest": 2, "norse": 2, "steppe": 1},
+    "bench": {G: "bench", "hellenic": 1, "nilotic": 1, "mesopotamian": 1, "forest": 1, "norse": 1},
+    "chest": {G: "chest", "hellenic": 4, "nilotic": 4, "mesopotamian": 3, "forest": 3, "norse": 3, "steppe": 2},
+    "storage": {G: "crate", "hellenic": 4, "nilotic": 4, "mesopotamian": 3, "forest": 3, "norse": 3, "steppe": 7},
+    "storage_jar": {G: "amphorae", "hellenic": 5, "nilotic": 5, "mesopotamian": 4, "steppe": 7},
+    "sack": {G: "basket", "nilotic": 8, "steppe": 7},
+    "ale_barrel": {G: "barrel", "hellenic": 6, "nilotic": 5, "mesopotamian": 11, "forest": 6, "norse": 6, "steppe": 4},
+    "barrel_stand": {G: "barrel", "hellenic": 6, "nilotic": 5, "mesopotamian": 11, "forest": 6, "norse": 6, "steppe": 4},
+    "barrel": {G: "barrel", "hellenic": 6, "nilotic": 5, "mesopotamian": 11, "forest": 6, "norse": 6, "steppe": 4},
+    "brewing_vat": {G: "barrel", "hellenic": 10, "mesopotamian": 11, "forest": 6, "steppe": 9},
+    "cook_pot": {G: "cauldron", "forest": 5, "norse": 5, "steppe": 3},
+    "hearth": {G: "brazier", "hellenic": 7, "nilotic": 9, "mesopotamian": 8, "forest": 4, "norse": 4, "steppe": 3},
+    "common_oven": {G: "oven", "mesopotamian": 5, "forest": 4},
+    "oven": {G: "oven", "mesopotamian": 5, "forest": 4},
+    "forge": {G: "forge"}, "furnace": {G: "forge"}, "anvil": {G: "anvil"}, "well": {G: "well"}, "hay": {G: "haystack"},
+    "workbench": {G: "workbench"},
+    "quern": {"nilotic": 6, "forest": 10},
+    "mortar": {"forest": 9},
+    "shrine": {"hellenic": 9, "nilotic": 10, "mesopotamian": 9, "forest": 11, "steppe": 10},
+    "loom_frame": {G: "loom", "hellenic": 8, "nilotic": 7, "mesopotamian": 7, "forest": 8, "norse": 7},
+    "weaving_frame": {G: "loom", "hellenic": 8, "nilotic": 7, "mesopotamian": 7, "forest": 8, "norse": 7},
+}
+
+
+def load(*p):
+    return Image.open(os.path.join(HERE, *p)).convert("RGBA")
+
+
+def panel(t, mode):
+    """the 2 m x 2 m wall picture grown to the 2 m x 3 m panel"""
+    w, h = t.size
+    out = Image.new("RGBA", (w, h * 3 // 2))
+    if mode == "t":
+        out.paste(t.crop((0, 0, w, h // 2)), (0, 0))
+        out.paste(t, (0, h // 2))
+    elif mode == "b":
+        out.paste(t, (0, 0))
+        out.paste(t.crop((0, h // 2, w, h)), (0, h))
+    else:
+        out.paste(t.crop((0, 0, w, h * 3 // 4)), (0, 0))
+        out.paste(t.crop((0, h // 4, w, h)), (0, h * 3 // 4))
+    return out
+
+
+def twice_down(t):
+    out = Image.new("RGBA", (t.width, t.height * 2))
+    out.paste(t, (0, 0))
+    out.paste(t, (0, t.height))
+    return out
+
+
+def mean_hex(t, k=1.0):
+    a = np.array(t.convert("RGB")).reshape(-1, 3).mean(axis=0) * k
+    return "#%02x%02x%02x" % tuple(int(max(0, min(255, v))) for v in a)
+
+
+def atlas(items, width=1024):
+    """shelf packing with a 1 px gap; -> image, rects"""
+    x = y = 1
+    rowh = 0
+    rects = {}
+    for name, t in items:
+        if x + t.width + 1 > width:
+            x, y, rowh = 1, y + rowh + 1, 0
+        rects[name] = {"x": x, "y": y, "w": t.width, "h": t.height}
+        x += t.width + 1
+        rowh = max(rowh, t.height)
+    im = Image.new("RGBA", (width, y + rowh + 1), (0, 0, 0, 0))
+    for name, t in items:
+        im.paste(t, (rects[name]["x"], rects[name]["y"]))
+    return im, rects
+
+
+def main():
+    # the legacy generator's atlas, twice as large
+    subprocess.check_call([sys.executable, os.path.join(ROOT, "tools", "content_gen", "gen_build_mats_2d.py")])
+    old = json.load(open(os.path.join(SPR, "build_mats.json"), encoding="utf-8"))
+    oim = Image.open(os.path.join(SPR, "build_mats.png")).convert("RGBA")
+    items = []
+    for name, r in old["sprites"].items():
+        t = oim.crop((r["x"], r["y"], r["x"] + r["w"], r["y"] + r["h"]))
+        items.append((name, t.resize((t.width * 2, t.height * 2), Image.NEAREST)))
+    data = {k: v for k, v in old.items() if k != "sprites"}
+    data["px_per_m"] = PX
+    data["_doc"] += (" LR-182: атлас собирает tools/content_gen/vibe_art/pack.py (32 px на метр): к прежним материалам добавлены наборы поясов сеттинга"
+                     " (исходники нарисованы через codex, tools/content_gen/vibe_art/raw2). style_sets: стиль построек культуры (build_style) -> набор;"
+                     " sets: набор -> какой материал набора заменяет базовый (log, plank, daub, stone, brick), пол комнат (floor);"
+                     " у материала набора свои door и window (картинка, размер по ней).")
+    data["style_sets"] = STYLE_SETS
+    data["sets"] = {}
+    for s in SETS:
+        for r in ("roof_a", "roof_b"):
+            t = load("out2", s, r + ".png")
+            items.append((f"{s}_{r}", twice_down(t)))
+            data["covers"][f"{s}_{r}"] = {"ridge": mean_hex(t, 1.22), "valley": mean_hex(t, 0.5), "fascia": mean_hex(t, 0.62)}
+        for o in ("door", "window", "floor"):
+            items.append((f"{s}_{o}", load("out2", s, o + ".png")))
+        ent = {"floor": f"{s}_floor"}
+        for k in ("a", "b", "c"):
+            mode, roof = WALLS[s][k]
+            t = load("out2", s, f"wall_{k}.png")
+            items.append((f"{s}_wall_{k}", panel(t, mode)))
+            data["materials"][f"{s}_{k}"] = {"faces": [f"{s}_wall_{k}"], "top": mean_hex(t, 0.7), "roof": f"{s}_{roof}",
+                                              "door": f"{s}_door", "window": f"{s}_window",
+                                              "chimney": "" if s in ("hellenic", "nilotic", "mesopotamian", "steppe") else "chimney_stone"}
+        for base, k in WALLS[s]["of"].items():
+            ent[base] = f"{s}_{k}"
+        data["sets"][s] = ent
+    im, rects = atlas(items)
+    data["sprites"] = rects
+    im.save(os.path.join(SPR, "build_mats.png"))
+    with open(os.path.join(SPR, "build_mats.json"), "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+        f.write("\n")
+    print("build_mats", im.size, len(rects))
+
+    # furniture
+    items, things = [], {}
+    gen = json.load(open(os.path.join(HERE, "out", "index.json"), encoding="utf-8"))["furniture"]
+    for name in gen:
+        items.append((f"generic_{name}", load("out", name + ".png")))
+    for s in SETS:
+        for k in range(12):
+            p = os.path.join(HERE, "out2", s, f"f{k:02d}.png")
+            if os.path.exists(p):
+                items.append((f"{s}_{k:02d}", Image.open(p).convert("RGBA")))
+    names = {n for n, _ in items}
+    for typ, m in FURN.items():
+        e = {}
+        for key, v in m.items():
+            n = f"generic_{v}" if key == G else f"{key}_{v:02d}"
+            if n in names:
+                e["default" if key == G else key] = n
+        things[typ] = e
+    im, rects = atlas(items)
+    im.save(os.path.join(SPR, "furniture2d.png"))
+    doc = ("LR-182: мебель и утварь 2D-клиента пиксель-артом (32 px на метр; исходники нарисованы через codex, tools/content_gen/vibe_art, сборка pack.py)."
+           " things: тип объекта -> картинка по набору пояса (ключи как sets в build_mats.json; default — если у набора своей нет)."
+           " Картинка ставится стоймя на клетку объекта: низ на foot_m метра южнее центра клетки. Объекты без записи рисуются прежними значками."
+           " style_sets и наборы берутся из build_mats.json. Правка подхватывается при запуске окна.")
+    with open(os.path.join(SPR, "furniture2d.json"), "w", encoding="utf-8") as f:
+        json.dump({"_doc": doc, "image": "furniture2d.png", "px_per_m": PX, "foot_m": 0.4, "things": things, "sprites": rects}, f, ensure_ascii=False, indent=1)
+        f.write("\n")
+    print("furniture2d", im.size, len(rects))
+
+
+if __name__ == "__main__":
+    main()
