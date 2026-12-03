@@ -42,6 +42,10 @@ double Relief::heightAt(Vec2 p) const {
         const double keep = std::clamp(h / (levelM * 2.0), 0.0, 1.0);
         h += detailM * keep * double(gen::fbm(p.x / detailScaleM, p.y / detailScaleM, 4, false, seed ^ 0x5eedu));
     }
+    if (cragM > 0.0 && cragScaleM > 0.0) {
+        const double keep = std::clamp(0.25 + 0.75 * h / std::max(1.0, cragFullAtM), 0.0, 1.0) * std::clamp(h / (levelM * 2.0), 0.0, 1.0);
+        h += cragM * keep * std::pow(double(gen::fbm(p.x / cragScaleM, p.y / cragScaleM, 4, true, seed ^ 0xc7a6u)), cragSharp);
+    }
     for (const auto& f : flats) {
         const double d = dist(p, f.c);
         if (d >= f.r + f.fall) continue;
@@ -110,6 +114,12 @@ void buildRelief(MapGrid& m) {
     r->detailM = num(s, "detail_m", 1.6);
     r->detailScaleM = num(s, "detail_scale_m", 36.0);
     r->climbM = num(s, "climb_m", 6.0);
+    if (const Json cj = s.value("crags", Json::object()); cj.is_object()) {
+        r->cragM = num(cj, "height_m", 0.0);
+        r->cragScaleM = num(cj, "scale_m", 110.0);
+        r->cragSharp = num(cj, "sharp", 2.0);
+        r->cragFullAtM = num(cj, "full_at_m", 80.0);
+    }
     r->seed = s.value("seed", std::uint32_t{1});
     const int n = r->n;
     const std::size_t nn = std::size_t(n) * std::size_t(n);
@@ -173,6 +183,44 @@ void buildRelief(MapGrid& m) {
                 if (ci != i || cj != j) h[g.index(i, j)] = g.at(ci, cj);
             }
         g.heights.swap(h);
+    }
+    // LR-178: mountain ranges and hills over the geology (before the drops and the screes shape
+    // them): ridged noise where a low mask says "ranges", stronger in a ring round the
+    // settlements (they sit in the valleys between), and rolling hills everywhere on land
+    if (const Json rg = s.value("ranges", Json::object()); rg.is_object() && num(rg, "height_m", 0) > 0) {
+        const double hM = num(rg, "height_m", 0), scale = std::max(50.0, num(rg, "scale_m", 2400)), maskScale = std::max(100.0, num(rg, "mask_scale_m", 5000));
+        const double cover = std::clamp(num(rg, "cover", 0.35), 0.0, 1.0), sharp = std::max(0.2, num(rg, "sharp", 1.5));
+        const Json near = rg.value("near_settlements", Json::object());
+        const double nFrom = num(near, "from_m", 0), nTo = num(near, "to_m", 0), nBoost = num(near, "boost", 0);
+        std::vector<Vec2> centres;
+        for (const auto& f : s.value("flats", Json::array()))
+            if (f.is_array() && f.size() >= 2) centres.push_back({f[0].get<double>(), f[1].get<double>()});
+        for (int j = 0; j < n; ++j)
+            for (int i = 0; i < n; ++i) {
+                const std::size_t k = g.index(i, j);
+                if (wet[k]) continue;
+                const double x = i * r->spacing, y = j * r->spacing;
+                double mask = 0.5 + 0.5 * gen::fbm(x / maskScale, y / maskScale, 3, false, r->seed ^ 0x7a11u);
+                if (nBoost > 0 && nTo > nFrom)
+                    for (const Vec2& c : centres) {
+                        const double d = std::hypot(x - c.x, y - c.y);
+                        if (d > nFrom && d < nTo) mask += nBoost * std::sin(3.14159265358979 * (d - nFrom) / (nTo - nFrom));
+                    }
+                const double m = smoothstep01((mask - (1.0 - cover)) / 0.18);
+                if (m <= 0) continue;
+                const double ridge = std::pow(double(gen::fbm(x / scale, y / scale, 5, true, r->seed ^ 0x3d6eu)), sharp);
+                g.heights[k] += float(hM * m * ridge);
+            }
+    }
+    if (const Json hl = s.value("hills", Json::object()); hl.is_object() && num(hl, "height_m", 0) > 0) {
+        const double hM = num(hl, "height_m", 0), scale = std::max(20.0, num(hl, "scale_m", 300));
+        for (int j = 0; j < n; ++j)
+            for (int i = 0; i < n; ++i) {
+                const std::size_t k = g.index(i, j);
+                if (wet[k]) continue;
+                const double nz = 0.5 + 0.5 * gen::fbm(i * r->spacing / scale, j * r->spacing / scale, 3, false, r->seed ^ 0x4111u);
+                g.heights[k] += float(hM * nz);
+            }
     }
     const Json waterJ = s.value("water", Json::object());
     gen::WaterSettings ws;

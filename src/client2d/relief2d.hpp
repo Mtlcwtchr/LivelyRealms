@@ -30,6 +30,11 @@ struct ReliefRules {
     // slopeSpanM) a step between levels is a soft bank (gentleStyle), not a rock face
     int gentleStyle = -1;
     double cliffSlope = 0.1, slopeSpanM = 12.0;
+    // LR-178: the ground of steep slopes (steeper than steepSlope metres a metre, only over the
+    // grounds in steepOver) and of the heights (from snowFromM metres); count: none
+    Ground steepGround = Ground::count, snowGround = Ground::count;
+    double steepSlope = 0.5, snowFromM = 1e9;
+    std::vector<Ground> steepOver;
     int styleOf(const std::string& name) const;  // -1: not a style
     static ReliefRules fromJson(const Json& rules);   // "rules" of cliffs2d.json
 };

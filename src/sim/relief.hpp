@@ -34,6 +34,8 @@ struct Relief {
     std::vector<float> heights;    // n*n metres, row 0 first (y)
     double levelM = 4.0;
     double detailM = 0.0, detailScaleM = 36.0;
+    // LR-178: crags: sharp ridged knolls and ledges at the walking scale, stronger on high ground
+    double cragM = 0.0, cragScaleM = 110.0, cragSharp = 2.0, cragFullAtM = 80.0;
     double climbM = 0.0;
     std::uint32_t seed = 1;
     std::vector<ReliefFlat> flats;

@@ -24,7 +24,7 @@ using sim::Json;
 using sim::Vec2;
 
 // Kinds of ground, in this order (the JSON sends the index, `groundNames` the ids).
-enum class Ground : std::uint8_t { grass, meadow, forest, marsh, water, sand, dirt, road, field, floor, count };
+enum class Ground : std::uint8_t { grass, meadow, forest, marsh, water, sand, dirt, road, field, floor, rock, snow, count };   // LR-178: rock, snow
 const std::vector<std::string>& groundNames();
 Ground groundFromName(const std::string& id, Ground fallback);
 
@@ -105,6 +105,9 @@ struct Grid2d {
     // Empty on a flat world.
     std::vector<std::uint8_t> level, cliff, cliffStyle;
     std::vector<std::string> cliffStyles;
+    // LR-178: the relief's height in metres at the cell corners, (w+1) x (h+1), row by row
+    // from (x0, y0): the 3D view lays the ground over it. Empty on a flat world.
+    std::vector<float> height;
     Ground at(int x, int y) const { return Ground(ground[std::size_t(y - y0) * std::size_t(w) + std::size_t(x - x0)]); }
 };
 
