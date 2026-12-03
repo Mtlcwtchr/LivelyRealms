@@ -1,0 +1,15 @@
+LPC style farm animals
+Source: https://opengameart.org/content/lpc-style-farm-animals
+Author: daneeklu (Daniel Eddeland), commissioned by tebruno99
+Downloaded: 2026-12-03 (all 13 files of the "File(s)" field; no archives). llama_eat_0.png / llama_walk_0.png saved as llama_eat.png / llama_walk.png (names shown on the page).
+
+License(s): CC-BY 3.0, GPL 2.0 (dual licensed; the page notes "GPL2+ / CC-BY")
+  CC-BY 3.0: https://creativecommons.org/licenses/by/3.0/
+  GPL 2.0:   https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
+
+Attribution Instructions (from the page):
+  Attribute to Daniel Eddeland, and link to opengameart (preferably this submission).
+
+Notes from the page: all animals have walking and eating animations. For every animal but the chicken, play the eating
+animation forward to start eating, then backwards to stop; frames 3-4 can repeat to keep eating. Shadow images for cow,
+llama and chicken (one frame fits all); for pig and sheep the llama shadow can be used.

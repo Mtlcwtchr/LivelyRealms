@@ -169,17 +169,27 @@ class Lpc:
         else:
             if spec['outfit'] not in LPC.get('outfits', {}): return None
             lst = LPC['outfits'][spec['outfit']].get(mf, [])
+            g = self.gen('outfits', spec['outfit'], mf)   # LR-183: codex's outfit over the underwear
+            if g: lst = LPC.get('bare', {}).get(mf, []) + g
         for e in lst:   # [layer, colour] or [layer, colour, 'hide']: worn only with nudity hidden
             if len(e) < 3 or spec.get('hide'): add(e[0], e[1])
         free = set()   # LR-176: what the people always wears and the tool: the clip mask leaves them whole
         if not spec['child']:
             drop = set()
             for l, c in pp.get('wear', []): add(l, c); free.add(l)
-            for l, c in LPC.get('tools', {}).get(spec.get('tool') or '', []):
+            tl = self.gen('tools', spec.get('tool') or '', body) or LPC.get('tools', {}).get(spec.get('tool') or '', [])
+            for l, c in tl:
                 f = self.file_of(l, body, 'walk')
                 if f and self.img.get(f) is not None: add(l, c); free.add(l)
         parts.sort(key=lambda p: (p[0], p[1]))
         return {'body': body, 'parts': parts, 'iris': C.get('iris', (74, 58, 42)), 'free': free, 'people': pp, 'child': spec['child']}
+
+    def gen(self, kind, name, body):
+        """LR-183: lpc2d.json gen[kind][name][body] when its first layer's walk sheet is there, else []."""
+        g = LPC.get('gen', {}).get(kind, {}).get(name, {}).get(body) or []
+        if not g: return []
+        f = self.file_of(g[0][0], body, 'walk')
+        return g if f and self.img.get(f) is not None else []
 
     def file_of(self, layer, body, anim):
         return LPC['layers'].get(layer, {}).get('paths', {}).get(body, {}).get(anim, '')

@@ -911,6 +911,8 @@ struct Window::Impl : Ctx {
     bool camHSet = false;
     bool camPinned = false;         // a shot's camera (LR_2D_CAM): nothing moves it
     Json BEASTS = Json::object();   // LR-170: beasts2d.json (the bestiary's 48x64-style beasts)
+    Json ANIM2D = Json::object();   // LR-183: animals2d.json (codex's animals: 4 sides, walk, graze)
+    std::filesystem::file_time_type anim2dTime{};
     std::map<std::string, std::string> UI;
     SpriteSet sprites;
     std::vector<std::pair<std::regex, std::string>> actsRe;
@@ -992,6 +994,7 @@ struct Window::Impl : Ctx {
     std::string shotPath;
     double shotAfter = 6.0;
     int selectIndex = -1;
+    std::string focusSp;   // LR-183: LR_2D_FOCUS_SP, a beast kind for a shot
 
     // ======================================================================
     std::string L(const std::string& k, const std::map<std::string, std::string>& args = {}) const override {
@@ -1411,6 +1414,60 @@ struct Window::Impl : Ctx {
     static float heightK(const Json& p) {
         const std::uint32_t h = idHash(num(p, "id"), 11);
         return 0.94f + float(h % 13) * 0.01f;
+    }
+    // LR-183: an animal of animals2d.json (codex's sheets in content/sprites_2d: rows N W S E, columns
+    // stand, walk 1..4, graze), `n` x `n` art pixels, its feet on row `foot`; empty: none
+    std::map<std::string, std::shared_ptr<Pixels>> animImg;   // sheet file -> the whole sheet (size: width; rows follow)
+    Sprite animalArt(const std::string& sp, char face, int col, int& n, int& foot) {
+        static const Json none = Json::object();
+        const Json& all = ANIM2D.contains("animals") && ANIM2D["animals"].is_object() ? ANIM2D["animals"] : none;
+        const Json& alias = ANIM2D.contains("alias") && ANIM2D["alias"].is_object() ? ANIM2D["alias"] : none;
+        const std::string kind = all.contains(sp) ? sp : alias.contains(sp) && alias[sp].is_string() ? alias[sp].get<std::string>() : sp;
+        if (sp.empty() || !all.contains(kind)) return Sprite{};
+        const Json& a = all[kind];
+        n = int(num(a, "frame", 64)), foot = int(num(a, "foot", n - 2));
+        const int cols = int(num(a, "cols", 6));
+        const Json& rows = ANIM2D.value("rows", Json::object());
+        const int row = int(rows.value(std::string(1, face), 2));
+        col = std::clamp(col, 0, cols - 1);
+        const std::string k = "an:" + sp + face + std::to_string(col);
+        if (const Sprite* s = bigAtlas.find(k)) return *s;
+        const std::string file = str(a, "file");
+        auto it = animImg.find(file);
+        if (it == animImg.end()) {
+            std::shared_ptr<Pixels> sheet;
+            if (SDL_Surface* sf = IMG_Load((root / "content/sprites_2d" / file).string().c_str())) {
+                if (SDL_Surface* c = SDL_ConvertSurface(sf, SDL_PIXELFORMAT_ARGB8888)) {
+                    sheet = std::make_shared<Pixels>();
+                    sheet->size = c->w;
+                    sheet->px.resize(std::size_t(c->w) * std::size_t(c->h));
+                    for (int y = 0; y < c->h; ++y)
+                        std::memcpy(sheet->px.data() + std::size_t(y) * std::size_t(c->w), static_cast<const unsigned char*>(c->pixels) + std::size_t(y) * std::size_t(c->pitch), std::size_t(c->w) * 4);
+                    SDL_DestroySurface(c);
+                }
+                SDL_DestroySurface(sf);
+            }
+            it = animImg.emplace(file, sheet).first;
+        }
+        const Pixels* sh = it->second.get();
+        if (!sh || sh->size < (col + 1) * n || int(sh->px.size()) < (row + 1) * n * sh->size) return Sprite{};
+        Pixels px;
+        px.size = n;
+        px.px.resize(std::size_t(n) * std::size_t(n));
+        for (int y = 0; y < n; ++y)
+            for (int x = 0; x < n; ++x) px.px[std::size_t(y) * n + x] = sh->px[std::size_t(row * n + y) * sh->size + col * n + x];
+        return bigAtlas.put(k, px);
+    }
+    // the column of the animal's sheet: the walk while moving, else mostly standing with a graze now and then
+    static int animalCol(const Json& p, const Vis& v, double ms) {
+        if (v.moving) return 1 + (int(std::floor(v.walked * 2.0)) & 3);
+        const double s = ms / 1000.0 + double(idHash(num(p, "id"), 5) % 1000) / 100.0;
+        return std::fmod(s, 9.0) < 4.0 ? 5 : 0;
+    }
+    // the square it is drawn into: the feet at (sx, sy + sc), at the people's scale
+    SDL_FRect animalRect(int n, int foot, float sx, float sy, float sc) const {
+        const float u = sc * float(figureData().value("world_px_per_art_px", 1.0 / 3.0)), w = float(n) * u;
+        return {sx - w / 2, sy + sc - float(foot + 1) * u, w, w};
     }
     // LR-170: a beast of beasts2d.json, `n` x `n` art pixels with the feet on the last row; empty: none
     Sprite beastArt(const std::string& sp, char face, int& n) {
@@ -5738,8 +5795,13 @@ struct Window::Impl : Ctx {
         if (!sp.empty()) {
             // LR-159: a ridden beast is drawn under its rider, a driven vehicle with its driver
             if (p.contains("rider") || (flag(p, "veh") && p.contains("driver"))) return;
-            if (drawTr(sp, trFace(p, v), trFrame(v), sx, sy, sc)) return;
             int n = 0;
+            if (int foot = 0; const Sprite a = animalArt(sp, v.face, animalCol(p, v, nowMs()), n, foot)) {   // LR-183
+                const SDL_FRect d = animalRect(n, foot, sx, sy, sc);
+                blit(a, d.x, d.y, d.w, d.h, alive ? 1.0f : 0.6f);
+                return;
+            }
+            if (drawTr(sp, trFace(p, v), trFrame(v), sx, sy, sc)) return;
             if (const Sprite b = beastArt(sp, v.face == 'W' ? 'W' : 'E', n)) {   // LR-170
                 const SDL_FRect d = beastArtRect(n, sx, sy, sc);
                 blit(b, d.x, d.y, d.w, d.h, alive ? 1.0f : 0.6f);
@@ -6147,6 +6209,12 @@ struct Window::Impl : Ctx {
         if (beast) {
             int n = 0;
             if (p.contains("rider") || (flag(p, "veh") && p.contains("driver"))) return false;   // LR-159: drawn with them
+            if (int ft = 0; const Sprite a = animalArt(sp, v.face, animalCol(p, v, nowMs()), n, ft)) {   // LR-183
+                img = a;
+                dst = animalRect(n, ft, sx, sy, sc);
+                foot = sy + 1 * sc;
+                return true;
+            }
             if (const Sprite t = trSprite(sp, trFace(p, v), trFrame(v), n)) {
                 img = t;
                 dst = {sx - float(n) / 2 * sc, sy - float(n - 3) * sc, float(n) * sc, float(n) * sc};
@@ -7592,6 +7660,10 @@ struct Window::Impl : Ctx {
         const auto bp = root / "content/sprites_2d/beasts2d.json";   // LR-170: the bestiary's beasts
         beastsTime = std::filesystem::last_write_time(bp, ec);
         BEASTS = parseOr(readText(bp), Json::object());
+        const auto ap = root / "content/sprites_2d/animals2d.json";   // LR-183
+        anim2dTime = std::filesystem::last_write_time(ap, ec);
+        ANIM2D = parseOr(readText(ap), Json::object());
+        animImg.clear();
         // LR-175: LPC people (lpc2d.json); the sheets are read from its root on first use
         const auto lp = root / "content/sprites_2d/lpc2d.json";
         lpcTime = std::filesystem::last_write_time(lp, ec);
@@ -7622,7 +7694,9 @@ struct Window::Impl : Ctx {
         const auto tb = std::filesystem::last_write_time(root / "content/sprites_2d/beasts2d.json", ec3);
         std::error_code ec4;
         const auto tl = std::filesystem::last_write_time(root / "content/sprites_2d/lpc2d.json", ec4);
-        if ((ec || t == partsTime) && (ec2 || tf == figuresTime) && (ec3 || tb == beastsTime) && (ec4 || tl == lpcTime)) return;
+        std::error_code ec5;
+        const auto ta = std::filesystem::last_write_time(root / "content/sprites_2d/animals2d.json", ec5);
+        if ((ec || t == partsTime) && (ec2 || tf == figuresTime) && (ec3 || tb == beastsTime) && (ec4 || tl == lpcTime) && (ec5 || ta == anim2dTime)) return;
         loadPawnParts();
         atlas.clear();
         bigAtlas.clear();   // every sprite is drawn again on demand
@@ -7809,6 +7883,24 @@ struct Window::Impl : Ctx {
         }
     }
     void shotScript(double elapsed) {
+        if (!focusSp.empty() && !people.empty()) {   // LR-183: shots of a beast (LR_2D_FOCUS_SP): the camera on the nearest of that kind
+            const Json* best = nullptr;
+            double bd = 1e300;
+            for (const Json& p : people)
+                if (str(p, "sp") == focusSp && flag(p, "alive")) {
+                    const double d = std::hypot(num(p, "x") - camX, num(p, "y") - camY);
+                    if (d < bd) bd = d, best = &p;
+                }
+            if (best) camX = num(*best, "x"), camY = num(*best, "y"), follow = false, selectIndex = -1, camPinned = true;
+            else {
+                std::set<std::string> kinds;
+                for (const Json& p : people) if (!str(p, "sp").empty()) kinds.insert(str(p, "sp"));
+                std::string all;
+                for (const auto& k : kinds) all += k + " ";
+                std::cerr << "window: no " << focusSp << " to look at; beasts: " << all << std::endl;
+            }
+            focusSp.clear();
+        }
         if (selectIndex >= 0 && selId < 0 && !people.empty()) {
             std::vector<const Json*> humans;
             for (const Json& p : people)
@@ -7849,6 +7941,7 @@ struct Window::Impl : Ctx {
         if (const char* s = SDL_getenv("LR_2D_HIDE_NUDITY")) hideNudity = *s == '1';   // LR-165
         if (const char* s = SDL_getenv("LR_2D_SHOT_AFTER")) shotAfter = std::atof(s);
         if (const char* s = SDL_getenv("LR_2D_SELECT")) selectIndex = std::atoi(s);
+        if (const char* s = SDL_getenv("LR_2D_FOCUS_SP")) focusSp = s;
         if (const char* s = SDL_getenv("LR_2D_ZOOM")) farZoom = std::atoi(s) == 0, zoom = std::clamp(std::atoi(s), 1, 3);
         if (const char* s = SDL_getenv("LR_2D_YAW")) v3.yaw = v3.yawTo = std::atof(s) * 3.14159265358979 / 180.0;   // LR-178: shots
         if (const char* s = SDL_getenv("LR_2D_FLAT"); s && *s == '1') v3.enabled = false;

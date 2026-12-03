@@ -106,6 +106,9 @@ def main():
         import subprocess
         r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lpc_own.py')])
         if r.returncode: print('own layers not drawn (python -m pip install pillow numpy, then python tools/game_2d/lpc_own.py): non-humans keep the old figures')
+        else:   # LR-183: codex's outfits, tools and the centaur's horse (tools/content_gen/char_art/raw) cut into layers
+            r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'content_gen', 'char_art', 'build.py')])
+            if r.returncode: print('codex layers not built (tools/content_gen/char_art/build.py): the LPC outfits stay')
     return 1 if walk_lost else 0
 
 
