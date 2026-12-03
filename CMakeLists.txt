@@ -343,6 +343,7 @@ add_library(lr_sim STATIC
         src/sim/village_plan.cpp
         src/sim/structure_plan.cpp
         src/sim/rooms.cpp
+        src/sim/governance.cpp
         src/sim/ai_eval.cpp
         src/sim/animals.cpp
         src/sim/farming.cpp
@@ -423,6 +424,7 @@ target_link_libraries(lr_client2d PUBLIC lr_sim PRIVATE asr_warnings)
 target_sources(lr_client2d PRIVATE src/client2d/sheet2d.cpp)   # AL-100: the character sheet
 target_sources(lr_client2d PRIVATE src/client2d/culture2d.cpp) # LR-155: culture and faith, inspect
 target_sources(lr_client2d PRIVATE src/client2d/sky2d.cpp)     # AL-110: light, shadows, weather
+target_sources(lr_client2d PRIVATE src/client2d/settle2d.cpp)  # LR-186: the settlement window
 target_sources(lr_client2d PRIVATE src/client2d/farm2d.cpp)   # AL-112: fields and gardens
 target_sources(lr_client2d PRIVATE src/client2d/worldmap2d.cpp)   # LR-153: the world map
 target_sources(lr_client2d PRIVATE src/client2d/relief2d.cpp) # LR-156: heights and cliffs
@@ -565,7 +567,7 @@ if(ASR_BUILD_CLIENT OR ASR_BUILD_ENGINE_EDITOR)
     # AL-94: the 2D client in its own window (tools/game_2d/native): SDL3's GPU renderer (D3D12)
     # and the engine's interface; --web keeps the page. The sim-only tree builds the server alone.
     target_sources(lr_game_2d PRIVATE tools/game_2d/native/window2d.cpp tools/game_2d/native/pixels2d.cpp tools/game_2d/native/figure2d.cpp tools/game_2d/native/lpc2d.cpp
-            tools/game_2d/native/screens2d.cpp tools/game_2d/native/menu2d_view.cpp tools/game_2d/native/talk2d_view.cpp tools/game_2d/native/sheet2d_view.cpp tools/game_2d/native/dynasty2d_view.cpp tools/game_2d/native/culture2d_view.cpp tools/game_2d/native/hud2d_view.cpp
+            tools/game_2d/native/screens2d.cpp tools/game_2d/native/menu2d_view.cpp tools/game_2d/native/talk2d_view.cpp tools/game_2d/native/sheet2d_view.cpp tools/game_2d/native/dynasty2d_view.cpp tools/game_2d/native/culture2d_view.cpp tools/game_2d/native/hud2d_view.cpp tools/game_2d/native/settle2d_view.cpp
             tools/game_2d/native/worldmap2d_view.cpp
             tools/game_2d/native/craft2d_view.cpp tools/game_2d/native/build2d_view.cpp tools/game_2d/native/atmos2d.cpp
             tools/game_2d/native/create2d_view.cpp tools/game_2d/native/fight2d.cpp
@@ -823,6 +825,7 @@ if(ASR_BUILD_TESTS)
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_sheet.cpp)   # AL-100
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_culture.cpp) # LR-155
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_theme.cpp)   # LR-177
+    target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_governance.cpp)   # LR-186
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_worldmap.cpp)   # LR-153
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_bestiary.cpp)   # LR-170
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_sky.cpp)     # AL-110

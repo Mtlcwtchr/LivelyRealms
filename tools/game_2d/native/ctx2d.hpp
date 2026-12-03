@@ -168,7 +168,7 @@ class Screens {
 public:
     explicit Screens(Ctx& c);
     ~Screens();
-    // the screens by id: menu, new, pick, saves, chronicle, sheet, talk, trade, workshop, build, colony
+    // the screens by id: menu, new, pick, saves, chronicle, sheet, talk, trade, workshop, build, colony, settle
     void open(const std::string& id, const Json& args = Json());
     bool isOpen(const std::string& id) const;
     bool any() const { return !stack_.empty(); }
@@ -235,7 +235,8 @@ void openTalk(Ctx& c, Screens& s, long long target, bool trade);                
 void openSheet(Ctx& c, Screens& s, long long id);                                  // sheet2d_view.cpp
 void openWorkshop(Ctx& c, Screens& s);                                             // craft2d_view.cpp
 void openColony(Ctx& c, Screens& s);                                               // build2d_view.cpp
-void openDynasty(Ctx& c, Screens& s);                                              // dynasty2d_view.cpp (LR-145)
+void openDynasty(Ctx& c, Screens& s);
+void openSettle(Ctx& c, Screens& s);                                                // settle2d_view.cpp (LR-186)                                              // dynasty2d_view.cpp (LR-145)
 void openWorldMap(Ctx& c, Screens& s);                                             // worldmap2d_view.cpp (LR-153)
 void openCulture(Ctx& c, Screens& s, long long id);                                // culture2d_view.cpp (LR-162)
 void openInspect(Ctx& c, Screens& s, long long target);                            // culture2d_view.cpp (LR-162)

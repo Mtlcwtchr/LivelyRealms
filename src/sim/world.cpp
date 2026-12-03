@@ -369,7 +369,13 @@ void to_json(Json& j, const Settlement& s) {
         j["road_kind"] = s.roadKind;   // AL-84
         j["entrance"] = s.entrance;
         Json zs = Json::array();
-        for (const auto& z : s.zones) zs.push_back(Json{{"kind", z.kind}, {"rect", {z.c.x, z.c.y, z.yaw, z.hw, z.hd}}});
+        for (const auto& z : s.zones) {
+            Json zj{{"kind", z.kind}, {"rect", {z.c.x, z.c.y, z.yaw, z.hw, z.hd}}};
+            if (!z.govType.empty()) zj["gov_type"] = z.govType;   // LR-186
+            if (!z.owner.empty()) zj["owner"] = z.owner;
+            if (z.family != kNone) zj["family"] = z.family;
+            zs.push_back(std::move(zj));
+        }
         j["zones"] = zs;
     }
     if (s.polity() || !s.full()) {   // AL-92: the realm's numbers
@@ -429,7 +435,12 @@ void from_json(const Json& j, Settlement& s) {
     s.zones.clear();
     for (const auto& z : j.value("zones", Json::array())) {
         const auto r = z.value("rect", std::vector<double>{});
-        if (r.size() == 5) s.zones.push_back({z.value("kind", std::string()), {r[0], r[1]}, r[2], r[3], r[4]});
+        if (r.size() != 5) continue;
+        Settlement::Zone zz{z.value("kind", std::string()), {r[0], r[1]}, r[2], r[3], r[4]};
+        zz.govType = z.value("gov_type", std::string());
+        zz.owner = z.value("owner", std::string());
+        zz.family = z.value("family", kNone);
+        s.zones.push_back(std::move(zz));
     }
     s.structures.clear();
     for (const auto& t : j.value("structures", Json::array())) {
