@@ -100,3 +100,38 @@ for key, F, title in [('sheep', 64, 'Овца'), ('cattle', 96, 'Корова'),
 img = img.crop((0, 0, W, y + 10))
 img.convert('RGB').save(sys.argv[1] if len(sys.argv) > 1 else 'mock2.png')
 print('blocks', len(blocks))
+
+
+def closeup(path, k=5):
+    """Big frames: per outfit S stand, E walk, N stand, W work (in-game look), then the animals beside a person."""
+    picks = [(2, 'walk', 0), (3, 'walk', 2), (0, 'walk', 0), (1, 'work', 1)]
+    figs = []
+    for key, mf, title in ITEMS:
+        r = figure_rows(key, mf)
+        if not r: continue
+        (_, _, fw), (_, _, fk) = r
+        figs.append((title, [cell(fw if kind == 'walk' else fk, 64, row, c) for row, kind, c in picks]))
+    cw = 64 * k
+    W = len(figs) * (2 * cw + 40) + 40
+    im = Image.new('RGBA', (W, 2 * cw + 100 + 96 * 4 + 80), (112, 128, 70, 255))
+    d = ImageDraw.Draw(im)
+    for i, (title, fr) in enumerate(figs):
+        x0 = 40 + i * (2 * cw + 40)
+        d.text((x0, 14), title, font=FB, fill=(245, 236, 210))
+        for j, f in enumerate(fr):
+            im.alpha_composite(f.resize((cw, cw), Image.NEAREST), (x0 + (j % 2) * cw, 50 + (j // 2) * cw))
+    # animals at game scale x4 next to a person (hair, peplos)
+    y = 2 * cw + 80
+    k2 = 4
+    person = figs[0][1][0] if figs else None
+    x = 40
+    if person: im.alpha_composite(person.resize((64 * k2, 64 * k2), Image.NEAREST), (x, y + 32 * k2)); x += 64 * k2
+    for key, F, r, c in [('sheep', 64, 3, 0), ('cattle', 96, 3, 1), ('horse_walk', 96, 3, 0), ('centaur_horse', 96, 3, 1)]:
+        a = load(f'{H}/raw/{key}.png')
+        if a is None: continue
+        im.alpha_composite(cell(a, F, r, c).resize((F * k2, F * k2), Image.NEAREST), (x, y + (96 - F) * k2))
+        x += F * k2 + 10
+    im.crop((0, 0, W, y + 96 * k2 + 10)).convert('RGB').save(path)
+
+
+if len(sys.argv) > 2: closeup(sys.argv[2])
