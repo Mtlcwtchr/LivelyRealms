@@ -373,7 +373,7 @@ TREE_WIND = {"bend": 0.02, "sway": 0.006, "sway_hz": 0.28, "flutter_m": 0.014, "
 GRASS_VARIANTS = 12
 FLOWER_VARIANTS = 6
 GRASS = {
-    "per_m2": 10, "px_per_m": 16, "min_px_per_m": 12, "thin_below_px_per_m": 15,
+    "per_m2": 10, "px_per_m": 16, "min_px_per_m": 12, "thin_below_px_per_m": 20,
     "sprites": [f"gr_{k}" for k in range(GRASS_VARIANTS)], "flowers": [f"gf_{k}" for k in range(FLOWER_VARIANTS)],
     "tone_patch_m": 6.0,
     "wind": {"sway_m": 0.05, "sway_hz": 0.45, "gust_m": 0.2, "gust_speed_m": 3.0, "gust_scale_m": 7.0, "dir": [1.0, 0.35]},

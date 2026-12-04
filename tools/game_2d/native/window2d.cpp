@@ -626,6 +626,8 @@ struct Window::Impl : Ctx {
     };
     std::vector<GrassBand> grassBands;
     std::unordered_map<long long, std::vector<std::pair<float, float>>> grassFeet;   // who walks where, by the cell
+    std::vector<std::uint8_t> feetNear;   // LR-185: 1 where a cell is next to a foot (the view's cells from feetX0, feetY0)
+    int feetX0 = 0, feetY0 = 0, feetW = 0, feetH = 0;
     double grassMx = 0, grassMy = 0, grassMk = 0, grassMt = 0;   // LR-185: the pointer parting the grass (eased), its strength
     std::unordered_map<long long, std::vector<std::uint8_t>> paintCells;   // LR-185: the painted land by the cell: 0 the ground's own, 1 rock, 2 snow, 3 bare earth
     Json NART = Json::object();     // LR-184: nature_art.json (drawn nature by the belts of the setting)
@@ -4538,6 +4540,17 @@ struct Window::Impl : Ctx {
             for (const Json& p : people)
                 if (const auto pv = vis.find(ident(p, "id")); pv != vis.end())
                     grassFeet[(long long)std::floor(pv->second.x) * 100003LL + (long long)std::floor(pv->second.y)].push_back({float(pv->second.x), float(pv->second.y)});
+            // LR-185: the cells near a foot as a bitmap over the view, so a tuft far from everyone asks nothing
+            feetX0 = int(std::floor(wx0)) - 2, feetY0 = int(std::floor(wy0)) - 2;
+            feetW = std::max(1, int(std::ceil(wx1)) + 2 - feetX0), feetH = std::max(1, int(std::ceil(wy1)) + 2 - feetY0);
+            feetNear.assign(std::size_t(feetW) * std::size_t(feetH), 0);
+            for (const auto& [key, list] : grassFeet)
+                for (const auto& [px, py] : list) {
+                    const int cx = int(std::floor(px)) - feetX0, cy = int(std::floor(py)) - feetY0;
+                    for (int dy = -1; dy <= 1; ++dy)
+                        for (int dx = -1; dx <= 1; ++dx)
+                            if (cx + dx >= 0 && cy + dy >= 0 && cx + dx < feetW && cy + dy < feetH) feetNear[std::size_t(cy + dy) * std::size_t(feetW) + std::size_t(cx + dx)] = 1;
+                }
         }
         if (in3d) {   // LR-179: walls and roofs stand up
             buildSolids();
@@ -4833,19 +4846,23 @@ struct Window::Impl : Ctx {
             const HeightPatch& hp = hi->second;
             const int xa = std::max(0, int(std::floor(bx0)) - hp.x0), xb = std::min(hp.w, int(std::ceil(bx1)) - hp.x0);
             const int ya = std::max(0, int(std::floor(by0)) - hp.y0), yb = std::min(hp.h, int(std::ceil(by1)) - hp.y0);
-            for (int y = ya; y < yb; ++y)
-                for (int x = xa; x < xb; ++x) {
+            // LR-185: far out a cell of the mesh spans 2 or 4 metres (a metre is a few pixels there)
+            const int st = tilePx() < 6 ? 4 : tilePx() < 12 ? 2 : 1;
+            for (int y = ya - ya % st; y < yb; y += st)
+                for (int x = xa - xa % st; x < xb; x += st) {
+                    const int xs = std::min(st, hp.w - x), ys = std::min(st, hp.h - y);
+                    if (xs <= 0 || ys <= 0) continue;
                     const double X = hp.x0 + x, Y = hp.y0 + y;
-                    const double h00 = hp.at(x, y), h10 = hp.at(x + 1, y), h01 = hp.at(x, y + 1), h11 = hp.at(x + 1, y + 1);
+                    const double h00 = hp.at(x, y), h10 = hp.at(x + xs, y), h01 = hp.at(x, y + ys), h11 = hp.at(x + xs, y + ys);
                     float sx[4], sy[4];
                     v3.project(X, Y, h00, sx[0], sy[0]);
-                    v3.project(X + 1, Y, h10, sx[1], sy[1]);
-                    v3.project(X, Y + 1, h01, sx[2], sy[2]);
-                    v3.project(X + 1, Y + 1, h11, sx[3], sy[3]);
+                    v3.project(X + xs, Y, h10, sx[1], sy[1]);
+                    v3.project(X, Y + ys, h01, sx[2], sy[2]);
+                    v3.project(X + xs, Y + ys, h11, sx[3], sy[3]);
                     const float mnx = std::min({sx[0], sx[1], sx[2], sx[3]}), mxx = std::max({sx[0], sx[1], sx[2], sx[3]});
                     const float mny = std::min({sy[0], sy[1], sy[2], sy[3]}), mxy = std::max({sy[0], sy[1], sy[2], sy[3]});
                     if (mxx < W0 || mnx > W1 || mxy < H0 || mny > H1) continue;
-                    const float u0 = float(x * T) / tex, u1 = float((x + 1) * T) / tex, t0 = float(y * T) / tex, t1 = float((y + 1) * T) / tex;
+                    const float u0 = float(x * T) / tex, u1 = float((x + xs) * T) / tex, t0 = float(y * T) / tex, t1 = float((y + ys) * T) / tex;
                     const float uu[4] = {u0, u1, u0, u1}, tt[4] = {t0, t0, t1, t1};
                     const double hh[4] = {h00, h10, h01, h11};
                     static const int tri[2][3] = {{0, 1, 3}, {0, 3, 2}};
@@ -4853,7 +4870,7 @@ struct Window::Impl : Ctx {
                     // mountainside is shaded smoothly instead of cell by cell
                     float lc[4];
                     for (int q = 0; q < 4; ++q) {
-                        const int vx = x + (q & 1), vy = y + (q >> 1);
+                        const int vx = x + (q & 1) * xs, vy = y + (q >> 1) * ys;
                         const int xl = std::max(0, vx - 1), xr = std::min(hp.w, vx + 1), yu = std::max(0, vy - 1), yd = std::min(hp.h, vy + 1);
                         const double gx = (hp.at(xr, vy) - hp.at(xl, vy)) / std::max(1, xr - xl) * v3.vk;
                         const double gy = (hp.at(vx, yd) - hp.at(vx, yu)) / std::max(1, yd - yu) * v3.vk;
@@ -4869,8 +4886,8 @@ struct Window::Impl : Ctx {
                             t.v[m].position = {sx[q], sy[q]};
                             t.v[m].tex_coord = {uu[q], tt[q]};
                             t.v[m].color = {lc[q], lc[q], lc[q], 1.0f};
-                            cxw += X + (q & 1), cyw += Y + (q >> 1), chw += hh[q];
-                            t.dmin = std::min(t.dmin, v3.depth(X + (q & 1), Y + (q >> 1), hh[q]));
+                            cxw += X + (q & 1) * xs, cyw += Y + (q >> 1) * ys, chw += hh[q];
+                            t.dmin = std::min(t.dmin, v3.depth(X + (q & 1) * xs, Y + (q >> 1) * ys, hh[q]));
                         }
                         t.depth = v3.depth(cxw / 3, cyw / 3, chw / 3);
                         t.x0 = std::min({t.v[0].position.x, t.v[1].position.x, t.v[2].position.x});
@@ -5076,7 +5093,9 @@ struct Window::Impl : Ctx {
             const double lean = c.swayM * std::sin(t * 6.2832 * c.swayHz + u.ph) + c.gustM * std::max(0.0, gust) * 1.6;
             double ox = wxd * lean, oy = wyd * lean, hk = 1.0, dark = 0.0;
             const int fx = int(std::floor(u.x)), fy = int(std::floor(u.y));
-            if (!grassFeet.empty())
+            const int nx = fx - feetX0, ny = fy - feetY0;
+            const bool nearFoot = !grassFeet.empty() && nx >= 0 && ny >= 0 && nx < feetW && ny < feetH && feetNear[std::size_t(ny) * std::size_t(feetW) + std::size_t(nx)];
+            if (nearFoot)
                 for (int dy = -1; dy <= 1; ++dy)
                     for (int dx = -1; dx <= 1; ++dx) {
                         const auto f = grassFeet.find((long long)(fx + dx) * 100003LL + (fy + dy));

@@ -1591,7 +1591,7 @@
   "per_m2": 10,
   "px_per_m": 16,
   "min_px_per_m": 12,
-  "thin_below_px_per_m": 15,
+  "thin_below_px_per_m": 20,
   "sprites": [
    "gr_0",
    "gr_1",
