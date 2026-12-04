@@ -6466,6 +6466,7 @@ struct Window::Impl : Ctx {
 
     void atmosBegin(const std::vector<const Json*>& things, const std::vector<const Json*>& folk, double sc) {
         atmos.enabled = !glyphs;
+        double tMark = prof.on ? preciseMs() : 0;
         const double t = nowMs();
         const double dt = atmosLast > 0 ? std::min(0.25, (t - atmosLast) / 1000) : 0.0;
         atmosLast = t;
@@ -6474,6 +6475,7 @@ struct Window::Impl : Ctx {
         atmos.frame(mapW(), mapH(), camX, camY, tilePx(), float(sc));
         if (use3d()) atmos.project = [this](double x, double y, float& ox, float& oy) { toScreen(x, y, ox, oy); };   // LR-178
         else atmos.project = nullptr;
+        if (prof.on) { prof.ms["a.update"] += preciseMs() - tMark; tMark = preciseMs(); }
         wlights.clear(), panes.clear(), torches.clear(), roomBoxes.clear(), fxFlames.clear();
         if (!atmos.enabled) return;
         const SkyNow& k = atmos.sky();
@@ -6497,6 +6499,7 @@ struct Window::Impl : Ctx {
             ++rb.all;
             if (str(p, "st") != "Sleep") ++rb.awake;
         }
+        if (prof.on) { prof.ms["a.rooms"] += preciseMs() - tMark; tMark = preciseMs(); }
         std::unordered_map<long long, std::pair<int, int>> houses;   // building -> awake, all
         for (const RoomBox& rb : roomBoxes) {
             auto& hh = houses[rb.building];
@@ -6539,6 +6542,7 @@ struct Window::Impl : Ctx {
             l.smoke = on >= 0.9 && atmos.smokes(type);   // under a roof: out of the chimney
             wlights.push_back(l);
         }
+        if (prof.on) { prof.ms["a.fires"] += preciseMs() - tMark; tMark = preciseMs(); }
         // the windows of a house someone is in: lit while they are up, and in the evening
         if (const Json* W = atmos.lightOf("window"); W && k.lights > 0.05) {
             std::unordered_set<long long> done;
@@ -6580,6 +6584,7 @@ struct Window::Impl : Ctx {
                     wlights.push_back(l);
                 }
         }
+        if (prof.on) { prof.ms["a.windows"] += preciseMs() - tMark; tMark = preciseMs(); }
         // a torch in the hand of whoever is out at night
         if (const Json* Tl = atmos.lightOf("torch"); Tl && k.lights > 0.45)
             for (std::size_t i = 0; i < folk.size(); ++i) {
@@ -6624,8 +6629,10 @@ struct Window::Impl : Ctx {
         }
 
         // the ground: wet, snow; then the sun's shadows of things, people and houses
-        atmos.drawGround();
+        if (prof.on) { prof.ms["a.fx"] += preciseMs() - tMark; tMark = preciseMs(); }
+        timed("a.ground", [&] { atmos.drawGround(); });
         atmos.beginShadows();
+        const double tA0 = prof.on ? preciseMs() : 0;
         const float s = float(sc);
         static const std::regex treeRe("tree|grove|pine");
         for (const Json* th : things) {
@@ -6649,6 +6656,8 @@ struct Window::Impl : Ctx {
             const SDL_FRect d = isTree ? SDL_FRect{sx - 8 * s, sy - 15 * s, 16 * s, 16 * s} : SDL_FRect{sx - 8 * s, sy - 8 * s, 16 * s, 16 * s};
             atmos.shadowSprite(sp.tex, sp.src, d, isTree ? sy : sy + 6 * s, float(k.shadowX * hgt * tp), float(k.shadowY * hgt * tp));
         }
+        if (prof.on) prof.ms["a.shThings"] += preciseMs() - tA0;
+        const double tA1 = prof.on ? preciseMs() : 0;
         for (const Chunk::Decor* dc : shadowDecor) {   // LR-179: scattered trees and boulders
             const Sprite up = sprite(*dc->sprite);
             if (!up) continue;
@@ -6679,7 +6688,8 @@ struct Window::Impl : Ctx {
                                     hgt + 0.9 * std::max(0.0, num(r, "z") - 1));
                 }
         }
-        atmos.endShadows();
+        if (prof.on) prof.ms["a.shDecorFolkRoofs"] += preciseMs() - tA1;
+        timed("a.endShadows", [&] { atmos.endShadows(); });
         // at night the people by a fire cast a shadow away from it
         if (k.lights > 0.3)
             for (const Json* p : folk) {

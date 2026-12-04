@@ -35,6 +35,8 @@ struct GroundRules {
     Ground square = Ground::road;
     double shoreJitterM = 5.0;             // how far the coarse water grid's edge wanders
     double bankM = 1.5;                    // sand between water and land
+    double biomeJitterM = 0.0;             // LR-185: how far a biome's border wanders (the coarse grid's squares broken up)
+    double zoneJitterM = 0.0;              // LR-185: the same for a soft zone (pasture, cemetery): no ruled edge in the grass
     static GroundRules defaults();
     static GroundRules fromJson(const Json& j);   // "ground" of map2d.json; missing keys keep the defaults
 };
