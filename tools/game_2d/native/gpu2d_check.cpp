@@ -53,8 +53,9 @@ SDL_Surface* scene(SDL_Renderer* r) {
         d = {108, 4, 48, 48};
         SDL_RenderTextureRotated(r, tex2, nullptr, &d, 90.0, nullptr, SDL_FLIP_NONE);
         // geometry: coloured, textured, wrapping
-        const SDL_Vertex v[4] = {{{160, 4}, {1, 0, 0, 1}, {0, 0}}, {{252, 4}, {0, 1, 0, 0.5f}, {2, 0}},
-                                 {{252, 60}, {0, 0, 1, 1}, {2, 2}}, {{160, 60}, {1, 1, 1, 1}, {0, 2}}};
+        // uv start off a texel edge: a pixel centre right on one picks either texel, driver by driver
+        const SDL_Vertex v[4] = {{{160, 4}, {1, 0, 0, 1}, {0.01f, 0.01f}}, {{252, 4}, {0, 1, 0, 0.5f}, {2.01f, 0.01f}},
+                                 {{252, 60}, {0, 0, 1, 1}, {2.01f, 2.01f}}, {{160, 60}, {1, 1, 1, 1}, {0.01f, 2.01f}}};
         const int idx[6] = {0, 1, 2, 0, 2, 3};
         SDL_RenderGeometry(r, tex, v, 4, idx, 6);
         SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
