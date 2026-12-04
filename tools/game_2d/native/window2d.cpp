@@ -208,6 +208,7 @@ struct Chunk {
     std::string body;
     SDL_Texture* tex = nullptr;
     bool painted = false, glyph = false, as3d = false;
+    std::uint64_t paintGen = 0;   // LR-196: the paint asked of it (a terrain painted for an older one is dropped)
     double at = 0;
     // LR-179: what the scatter rules grew on this chunk (nature2d.json)
     struct Decor {
@@ -1223,6 +1224,7 @@ struct Window::Impl : Ctx {
     // a new world in play: the map, the people, the camera start over
     void worldChanged(const Json& view) override {
         ++callEpoch;   // LR-196: the answers on the way are the old world's
+        waitPaintJobs();
         chunkAsked.clear(), pollAsked = barAsked = false;
         for (auto& [k, c] : chunks)
             if (c.tex) SDL_DestroyTexture(c.tex);
@@ -2514,6 +2516,7 @@ struct Window::Impl : Ctx {
     // LR-142: the content was reloaded (a JSON changed on disk): read the sprites, the map rules
     // and the HUD again, keep the camera and the quick bar, repaint everything.
     void reloadStatic() {
+        waitPaintJobs();   // LR-196
         const double cx = camX, cy = camY;
         const auto keepSlots = slots;
         UI.clear();
@@ -2526,7 +2529,7 @@ struct Window::Impl : Ctx {
         atlas.clear();
         bigAtlas.clear();
         tileStones.clear();
-        for (auto& [k, c] : chunks) c.painted = false;
+        for (auto& [k, c] : chunks) repaint(c);
         std::cout << "window: data reloaded" << std::endl;
     }
 
@@ -3154,6 +3157,7 @@ struct Window::Impl : Ctx {
     int wearDirtMat = -1, wearMossMat = -1;
     bool painted3d() const { return paintOn && use3d(); }
     void loadPaint() {
+        waitPaintJobs();   // LR-196: they read the paint's settings
         paintMats.clear();
         paintOfGround.clear();
         paintRock = paintSnow = paintEarth = -1;
@@ -3262,7 +3266,7 @@ struct Window::Impl : Ctx {
         snowSteep = sn.value("steep_max", 1e9);
         snowProm = sn.value("prominence_m", 0.0), snowPromR = std::clamp(sn.value("prominence_r_m", 64.0), 8.0, 128.0), snowAlways = sn.value("always_from_m", 1e9);
         if (paintMats.empty()) paintOn = false;
-        for (auto& [k, c] : chunks) c.painted = false;
+        for (auto& [k, c] : chunks) repaint(c);
     }
     // a corner's height anywhere (the chunk's own patch or a neighbour's; clamped into `own`)
     double cornerH(const HeightPatch& own, int gx, int gy) const {
@@ -3279,11 +3283,32 @@ struct Window::Impl : Ctx {
     // the natural ground of a chunk painted pixel by pixel over its tiles: the material by the
     // slope and the height, the tone by the light, the strata and the noise; roads, floors,
     // fields and water stay tiles (their pixels are left clear)
-    void paintTerrain(const Chunk& c, int x0, int y0, int w, int h, const std::string& ground) {
+    // LR-196: the painted terrain of a chunk is made on a thread of its own (a few hundred ms of the pixels'
+    // noise and light); what it reads of the window (the heights round it, the neighbours' ground, the pavings)
+    // is taken here first, and the picture is laid on the chunk's texture when it is ready (paintTerrainOut)
+    struct PaintJob {
+        std::thread th;
+        std::atomic<bool> done{false};
+        std::uint64_t gen = 0;
+        int PW = 0, PH = 0;
+        std::vector<std::uint32_t> buf;
+        std::vector<std::uint8_t> cellMat;
+        bool ok = false;
+        ~PaintJob() {
+            if (th.joinable()) th.join();
+        }
+    };
+    std::map<long long, std::unique_ptr<PaintJob>> paintJobs;
+    std::uint64_t paintSeq = 0;
+    void repaint(Chunk& c) { c.painted = false, c.paintGen = ++paintSeq; }
+    void waitPaintJobs() { paintJobs.clear(); }   // each joins its thread
+    std::unique_ptr<PaintJob> paintTerrainJob(const Chunk& c, int x0, int y0, int w, int h, const std::string& ground) {
+        auto job = std::make_unique<PaintJob>();
+        job->gen = c.paintGen;
         const auto hi = heights.find((long long)int(std::floor(double(x0) / CH)) * 65536 + int(std::floor(double(y0) / CH)));
-        if (hi == heights.end() || w <= 0 || h <= 0) return;
+        if (hi == heights.end() || w <= 0 || h <= 0) { job->done = true; return job; }
         const HeightPatch& own = hi->second;
-        if (own.w != w || own.h != h) return;
+        if (own.w != w || own.h != h) { job->done = true; return job; }
         const int P = paintPpm, PW = w * P, PH = h * P;
         const std::map<std::string, std::string>* beltTiles = nullptr;   // LR-185: the nearest settlement's set paves its own way
         if (!tileBySet.empty())
@@ -3294,26 +3319,6 @@ struct Window::Impl : Ctx {
         std::vector<float> cor(std::size_t(CW) * std::size_t(CHh));
         for (int y = 0; y < CHh; ++y)
             for (int x = 0; x < CW; ++x) cor[std::size_t(y) * CW + x] = float(cornerH(own, x0 + x - 2, y0 + y - 2));
-        // LR-185: the slope that picks rock and snow, taken over 4 m and softened, so a cliff's border is one line
-        // (the pixel's own slope still lights it); per corner of the metre grid
-        std::vector<float> slopeM(std::size_t(w + 1) * std::size_t(h + 1));
-        for (int y = 0; y <= h; ++y)
-            for (int x = 0; x <= w; ++x) {
-                auto C = [&](int ax, int ay) { return double(cor[std::size_t(std::clamp(ay + 2, 0, CHh - 1)) * CW + std::clamp(ax + 2, 0, CW - 1)]); };
-                double sum = 0;
-                for (int d = 1; d <= 2; ++d) {
-                    const double gx2 = (C(x + d, y) - C(x - d, y)) / (2.0 * d), gy2 = (C(x, y + d) - C(x, y - d)) / (2.0 * d);
-                    sum += std::sqrt(gx2 * gx2 + gy2 * gy2);
-                }
-                slopeM[std::size_t(y) * (w + 1) + x] = float(sum / 2);
-            }
-        auto slopeAt = [&](double lx, double ly) {
-            lx = std::clamp(lx, 0.0, double(w) - 1e-6), ly = std::clamp(ly, 0.0, double(h) - 1e-6);
-            const int ix = int(lx), iy = int(ly);
-            const double tx = lx - ix, ty = ly - iy;
-            auto S = [&](int a, int b2) { return double(slopeM[std::size_t(b2) * (w + 1) + a]); };
-            return (S(ix, iy) * (1 - tx) + S(ix + 1, iy) * tx) * (1 - ty) + (S(ix, iy + 1) * (1 - tx) + S(ix + 1, iy + 1) * tx) * ty;
-        };
         // the cells' materials with a ring of 1 (the neighbours' ground where they are known)
         const int GW = w + 2;
         std::vector<int> gm(std::size_t(GW) * std::size_t(h + 2), -2);
@@ -3338,6 +3343,63 @@ struct Window::Impl : Ctx {
                 }
                 gm[std::size_t(y + 1) * GW + (x + 1)] = m;
             }
+        // the lowest ground within snowPromR of a coarse grid's points (every 8 m): a point's
+        // rise over it is how much of a peak it is
+        const int LS = 8, LW = w / LS + 2, LH = h / LS + 2;
+        std::vector<float> low;
+        if (paintSnow >= 0 && snowProm > 0) {
+            // minima of 8 m blocks first, then of the blocks within the radius
+            const int R = int(std::ceil(snowPromR / LS)), BW = LW + 2 * R, BH = LH + 2 * R;
+            std::vector<float> blk(std::size_t(BW) * std::size_t(BH));
+            for (int by = 0; by < BH; ++by)
+                for (int bx = 0; bx < BW; ++bx) {
+                    float m = 1e9f;
+                    for (int sy = 0; sy < 2; ++sy)
+                        for (int sx = 0; sx < 2; ++sx) m = std::min(m, float(cornerH(own, x0 + (bx - R) * LS + sx * 4, y0 + (by - R) * LS + sy * 4)));
+                    blk[std::size_t(by) * BW + bx] = m;
+                }
+            low.resize(std::size_t(LW) * std::size_t(LH));
+            for (int ly2 = 0; ly2 < LH; ++ly2)
+                for (int lx2 = 0; lx2 < LW; ++lx2) {
+                    float m = 1e9f;
+                    for (int dy = -R; dy <= R; ++dy)
+                        for (int dx = -R; dx <= R; ++dx)
+                            if (dx * dx + dy * dy <= R * R) m = std::min(m, blk[std::size_t(ly2 + R + dy) * BW + (lx2 + R + dx)]);
+                    low[std::size_t(ly2) * LW + lx2] = m;
+                }
+        }
+        // LR-185: each ground's paving (the belt's own), found once here: the rows below run on several cores and only read it
+        std::vector<const TileStones*> tileOfGround(names.size(), nullptr);
+        for (std::size_t g = 0; g < names.size(); ++g) {
+            if (!names[g].is_string()) continue;
+            std::string tname = tileSprite(names[g].get<std::string>(), 0);
+            if (beltTiles) if (const auto bt = beltTiles->find(tname); bt != beltTiles->end()) tname = bt->second;
+            tileOfGround[g] = &stonesOf(tname);
+        }
+        const View3d v3c = v3;
+        PaintJob* out = job.get();
+        job->th = std::thread([=, this, ground = std::string(ground)]() mutable {
+        const View3d& v3 = v3c;   // the camera as it was asked with
+        // LR-185: the slope that picks rock and snow, taken over 4 m and softened, so a cliff's border is one line
+        // (the pixel's own slope still lights it); per corner of the metre grid
+        std::vector<float> slopeM(std::size_t(w + 1) * std::size_t(h + 1));
+        for (int y = 0; y <= h; ++y)
+            for (int x = 0; x <= w; ++x) {
+                auto C = [&](int ax, int ay) { return double(cor[std::size_t(std::clamp(ay + 2, 0, CHh - 1)) * CW + std::clamp(ax + 2, 0, CW - 1)]); };
+                double sum = 0;
+                for (int d = 1; d <= 2; ++d) {
+                    const double gx2 = (C(x + d, y) - C(x - d, y)) / (2.0 * d), gy2 = (C(x, y + d) - C(x, y - d)) / (2.0 * d);
+                    sum += std::sqrt(gx2 * gx2 + gy2 * gy2);
+                }
+                slopeM[std::size_t(y) * (w + 1) + x] = float(sum / 2);
+            }
+        auto slopeAt = [&](double lx, double ly) {
+            lx = std::clamp(lx, 0.0, double(w) - 1e-6), ly = std::clamp(ly, 0.0, double(h) - 1e-6);
+            const int ix = int(lx), iy = int(ly);
+            const double tx = lx - ix, ty = ly - iy;
+            auto S = [&](int a, int b2) { return double(slopeM[std::size_t(b2) * (w + 1) + a]); };
+            return (S(ix, iy) * (1 - tx) + S(ix + 1, iy) * tx) * (1 - ty) + (S(ix, iy + 1) * (1 - tx) + S(ix + 1, iy + 1) * tx) * ty;
+        };
         // the smooth height (Catmull-Rom over the corners) on the paint's grid with a ring of 1
         const int HW = PW + 2, HH = PH + 2;
         std::vector<float> H(std::size_t(HW) * std::size_t(HH));
@@ -3371,31 +3433,6 @@ struct Window::Impl : Ctx {
             }
         }
         });
-        // the lowest ground within snowPromR of a coarse grid's points (every 8 m): a point's
-        // rise over it is how much of a peak it is
-        const int LS = 8, LW = w / LS + 2, LH = h / LS + 2;
-        std::vector<float> low;
-        if (paintSnow >= 0 && snowProm > 0) {
-            // minima of 8 m blocks first, then of the blocks within the radius
-            const int R = int(std::ceil(snowPromR / LS)), BW = LW + 2 * R, BH = LH + 2 * R;
-            std::vector<float> blk(std::size_t(BW) * std::size_t(BH));
-            for (int by = 0; by < BH; ++by)
-                for (int bx = 0; bx < BW; ++bx) {
-                    float m = 1e9f;
-                    for (int sy = 0; sy < 2; ++sy)
-                        for (int sx = 0; sx < 2; ++sx) m = std::min(m, float(cornerH(own, x0 + (bx - R) * LS + sx * 4, y0 + (by - R) * LS + sy * 4)));
-                    blk[std::size_t(by) * BW + bx] = m;
-                }
-            low.resize(std::size_t(LW) * std::size_t(LH));
-            for (int ly2 = 0; ly2 < LH; ++ly2)
-                for (int lx2 = 0; lx2 < LW; ++lx2) {
-                    float m = 1e9f;
-                    for (int dy = -R; dy <= R; ++dy)
-                        for (int dx = -R; dx <= R; ++dx)
-                            if (dx * dx + dy * dy <= R * R) m = std::min(m, blk[std::size_t(ly2 + R + dy) * BW + (lx2 + R + dx)]);
-                    low[std::size_t(ly2) * LW + lx2] = m;
-                }
-        }
         const double ln = std::sqrt(v3.light[0] * v3.light[0] + v3.light[1] * v3.light[1] + v3.light[2] * v3.light[2]);
         const double lx = v3.light[0] / ln, ly = v3.light[1] / ln, lz = v3.light[2] / ln;
         auto fbm = [](double x, double y, std::uint32_t seed) { return (noise2(x, y, seed) * 2 + noise2(x * 2.3 + 11.7, y * 2.3 - 4.1, seed + 1u)) / 3; };
@@ -3408,14 +3445,6 @@ struct Window::Impl : Ctx {
         std::vector<std::int16_t> matBuf(buf.size(), -1);   // LR-185: the pixel's material (-1 a tile) and its tone, for the edges
         std::vector<std::uint8_t> toneBuf(buf.size(), 0);
         const double step = 1.0 / P;
-        // LR-185: each ground's paving (the belt's own), found once here: the rows below run on several cores and only read it
-        std::vector<const TileStones*> tileOfGround(names.size(), nullptr);
-        for (std::size_t g = 0; g < names.size(); ++g) {
-            if (!names[g].is_string()) continue;
-            std::string tname = tileSprite(names[g].get<std::string>(), 0);
-            if (beltTiles) if (const auto bt = beltTiles->find(tname); bt != beltTiles->end()) tname = bt->second;
-            tileOfGround[g] = &stonesOf(tname);
-        }
         parallelRows(PH, [&](int r0, int r1) {
         for (int py = r0; py < r1; ++py)
             for (int px = 0; px < PW; ++px) {
@@ -3598,6 +3627,16 @@ struct Window::Impl : Ctx {
                 }
             });
         }
+        out->PW = PW, out->PH = PH, out->buf = std::move(buf), out->cellMat = std::move(cellMat), out->ok = true;
+        out->done = true;
+        });
+        return job;
+    }
+    void paintTerrainOut(const Chunk& c, int x0, int y0, int w, int h, PaintJob& job) {
+        if (!job.ok) return;
+        const int PW = job.PW, PH = job.PH;
+        std::vector<std::uint32_t>& buf = job.buf;
+        std::vector<std::uint8_t>& cellMat = job.cellMat;
         {   // LR-185: what grows follows the painted land
             auto& pc = paintCells[(long long)int(std::floor(double(x0) / CH)) * 65536 + int(std::floor(double(y0) / CH))];
             if (pc != cellMat) pc = std::move(cellMat), const_cast<Chunk&>(c).scattered = false;
@@ -4153,10 +4192,31 @@ struct Window::Impl : Ctx {
                 }
             }
     }
-    void paintChunk(Chunk& c) {
+    // LR-196: false while its painted terrain is still being made (the old picture stays meanwhile)
+    bool paintChunk(Chunk& c) {
+        std::unique_ptr<PaintJob> terrain;
+        if (!glyphs && painted3d()) {
+            const Json& j = c.j;
+            const int w = int(num(j, "w")), h = int(num(j, "h")), x0 = int(num(j, "x0")), y0 = int(num(j, "y0"));
+            const long long key = (long long)int(std::floor(double(x0) / CH)) * 65536 + int(std::floor(double(y0) / CH));
+            std::unique_ptr<PaintJob>& job = paintJobs[key];
+            if (job && job->done && job->gen != c.paintGen) job.reset();   // made for an older paint
+            if (!job) {
+                int running = 0;
+                for (const auto& [k, pj] : paintJobs)
+                    if (pj && !pj->done) ++running;
+                if (running >= 2) return false;
+                timed("p.terrainIn", [&] { job = paintTerrainJob(c, x0, y0, w, h, str(j, "ground")); });
+                if (SDL_getenv("LR_2D_SYNC_PAINT") && job->th.joinable()) job->th.join();
+            }
+            if (!job->done) return false;
+            if (job->th.joinable()) job->th.join();
+            terrain = std::move(job);
+            paintJobs.erase(key);
+        }
         if (!c.tex) {
             c.tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, CH * T, CH * T);
-            if (!c.tex) return;
+            if (!c.tex) return false;
             SDL_SetTextureScaleMode(c.tex, SDL_SCALEMODE_NEAREST);
             SDL_SetTextureBlendMode(c.tex, SDL_BLENDMODE_BLEND);
         }
@@ -4188,8 +4248,8 @@ struct Window::Impl : Ctx {
                 const int rot = turn ? (v >> 4) & 3 : 0;
                 blit(sp, float(x * T), float(y * T), T, T, 1.0f, rot * 90.0);
             }
-        if (!glyphs) blendGround(j, ground, var, names);   // LR-178: pixel edges between the grounds
-        if (!glyphs && painted3d()) paintTerrain(c, x0, y0, w, h, ground);   // LR-179: one painted terrain over the natural ground
+        if (!glyphs) timed("p.blend", [&] { blendGround(j, ground, var, names); });   // LR-178: pixel edges between the grounds
+        if (terrain) timed("p.terrainOut", [&] { paintTerrainOut(c, x0, y0, w, h, *terrain); });   // LR-179: one painted terrain over the natural ground
         // LR-156: the relief: lower ground a little darker (the cliffs come over the crops)
         const std::string level = str(j, "level");
         const Json crules = CLIFFS.value("rules", Json::object());
@@ -4295,6 +4355,11 @@ struct Window::Impl : Ctx {
         c.painted = true;
         c.glyph = glyphs;
         c.as3d = use3d();
+        return true;
+    }
+    bool paintBusy(const Chunk& c) const {   // LR-196: its terrain is being made
+        const long long key = (long long)int(std::floor(num(c.j, "x0") / CH)) * 65536 + int(std::floor(num(c.j, "y0") / CH));
+        return paintJobs.count(key) > 0;
     }
     // LR-185: LR_2D_PROFILE=1: where a frame's time goes, printed every 2 s (ms a frame); LR_2D_PAN="dx,dy" m/s moves the camera
     // LR-196: the chunks of this frame with the ring round the view; a ring chunk's piece of work (a paint, a
@@ -4411,13 +4476,13 @@ struct Window::Impl : Ctx {
         const bool landChanged = !c.painted || !c.j.is_object() || str(nj, "ground") != str(c.j, "ground") || nj.value("hm", Json()) != c.j.value("hm", Json());
         c.body = b;
         c.j = std::move(nj);
-        c.painted = false;
+        repaint(c);
         ++chunkVersion;
         // LR-179: the ground edges and the scatter look over the border: the neighbours follow
         for (int dy = -1; dy <= 1; ++dy)
             for (int dx = -1; dx <= 1; ++dx)
                 if (const auto nb = chunks.find(std::to_string(cx + dx) + "," + std::to_string(cy + dy)); nb != chunks.end() && (landChanged || (dx == 0 && dy == 0)))
-                    nb->second.painted = false, nb->second.scattered = false;
+                    repaint(nb->second), nb->second.scattered = false;
         // LR-178: the corner heights (decimetres) for the 3D view
         const Json& hm = c.j.contains("hm") ? c.j["hm"] : Json();
         const int w = int(num(c.j, "w")), h = int(num(c.j, "h"));
@@ -4925,7 +4990,7 @@ struct Window::Impl : Ctx {
             Chunk& c = it->second;
             if (seen && t - c.at > 8000 && asked < 3 && requestChunk(cx, cy)) ++asked;   // things change: felled trees, new pieces
             // LR-185: a chunk with a picture already waits its turn: one repaint a frame, the old picture meanwhile
-            if ((!c.painted || c.glyph != glyphs || c.as3d != use3d()) && (seen ? !c.tex || repaints++ < 1 : mayBuild(cx, cy)))
+            if ((!c.painted || c.glyph != glyphs || c.as3d != use3d()) && (paintBusy(c) || (seen ? !c.tex || repaints++ < 1 : mayBuild(cx, cy))))
                 timed(seen ? "paint" : "warmPaint", [&] { paintChunk(c); });
             if (!seen || !c.tex) continue;
             if (use3d()) continue;   // LR-178: laid over the relief below (drawGround3d)
@@ -9145,7 +9210,7 @@ struct Window::Impl : Ctx {
             case SDL_EVENT_WINDOW_CLOSE_REQUESTED: return false;
             case SDL_EVENT_RENDER_TARGETS_RESET:
             case SDL_EVENT_RENDER_DEVICE_RESET:
-                for (auto& [k, c] : chunks) c.painted = false;
+                for (auto& [k, c] : chunks) repaint(c);
                 if (e.type == SDL_EVENT_RENDER_DEVICE_RESET) {
                     for (auto& [k, c] : chunks) c.tex = nullptr;
                     atlas.clear();
@@ -9366,7 +9431,7 @@ struct Window::Impl : Ctx {
         host = &h;
         struct StopCaller {
             Impl* w;
-            ~StopCaller() { w->stopCaller(); }
+            ~StopCaller() { w->stopCaller(), w->waitPaintJobs(); }
         } stopCallerAtEnd{this};
         if (const char* s = SDL_getenv("LR_2D_HUD")) useV2 = std::string(s) != "v1", hudOff = std::string(s) == "off";   // LR-177, LR-192
         if (const char* s = SDL_getenv("LR_2D_THEME")) themeForce = s;
