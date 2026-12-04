@@ -3966,6 +3966,9 @@ struct Window::Impl : Ctx {
             return;
         }
         if (prof.on && c.painted) ++prof.n["changed"];
+        // LR-185: a crop grown, a floor laid, a wall raised: the chunk itself is painted again; the
+        // neighbours (their edges look over the border) only when the land itself or the heights changed
+        const bool landChanged = !c.painted || !c.j.is_object() || str(nj, "ground") != str(c.j, "ground") || nj.value("hm", Json()) != c.j.value("hm", Json());
         c.body = b;
         c.j = std::move(nj);
         c.painted = false;
@@ -3973,7 +3976,7 @@ struct Window::Impl : Ctx {
         // LR-179: the ground edges and the scatter look over the border: the neighbours follow
         for (int dy = -1; dy <= 1; ++dy)
             for (int dx = -1; dx <= 1; ++dx)
-                if (const auto nb = chunks.find(std::to_string(cx + dx) + "," + std::to_string(cy + dy)); nb != chunks.end())
+                if (const auto nb = chunks.find(std::to_string(cx + dx) + "," + std::to_string(cy + dy)); nb != chunks.end() && (landChanged || (dx == 0 && dy == 0)))
                     nb->second.painted = false, nb->second.scattered = false;
         // LR-178: the corner heights (decimetres) for the 3D view
         const Json& hm = c.j.contains("hm") ? c.j["hm"] : Json();
@@ -4418,7 +4421,7 @@ struct Window::Impl : Ctx {
         lightProps();   // LR-185: the upright pictures lit for the camera's turn
         fill(0, 0, float(W), float(H), glyphs ? hexc("#100c08") : hexc("#1a2a12"));
         const auto vc = visibleChunks();
-        int asked = 0;
+        int asked = 0, repaints = 0;
         const double t = nowMs();
         for (const auto& [cx, cy] : vc) {
             const std::string k = std::to_string(cx) + "," + std::to_string(cy);
@@ -4432,7 +4435,8 @@ struct Window::Impl : Ctx {
                 ++asked;
                 requestChunk(cx, cy);   // things change: felled trees, new pieces
             }
-            if (!c.painted || c.glyph != glyphs || c.as3d != use3d()) timed("paint", [&] { paintChunk(c); });
+            // LR-185: a chunk with a picture already waits its turn: one repaint a frame, the old picture meanwhile
+            if ((!c.painted || c.glyph != glyphs || c.as3d != use3d()) && (!c.tex || repaints++ < 1)) timed("paint", [&] { paintChunk(c); });
             if (!c.tex) continue;
             if (use3d()) continue;   // LR-178: laid over the relief below (drawGround3d)
             float sx, sy;
