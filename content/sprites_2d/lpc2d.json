@@ -4710,6 +4710,18 @@
     "own"
    ]
   },
+  "gen_tool_spear_m_k0": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_spear_m_k0/walk.png",
+     "slash": "gen/gen_tool_spear_m_k0/slash.png"
+    }
+   },
+   "z": 4,
+   "credits": [
+    "own"
+   ]
+  },
   "gen_tool_spear_m_b1": {
    "paths": {
     "m": {
@@ -4718,6 +4730,18 @@
     }
    },
    "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_spear_m_k1": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_spear_m_k1/walk.png",
+     "slash": "gen/gen_tool_spear_m_k1/slash.png"
+    }
+   },
+   "z": 4,
    "credits": [
     "own"
    ]
@@ -4734,6 +4758,18 @@
     "own"
    ]
   },
+  "gen_tool_spear_f_k0": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_spear_f_k0/walk.png",
+     "slash": "gen/gen_tool_spear_f_k0/slash.png"
+    }
+   },
+   "z": 4,
+   "credits": [
+    "own"
+   ]
+  },
   "gen_tool_spear_f_b1": {
    "paths": {
     "f": {
@@ -4742,6 +4778,18 @@
     }
    },
    "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_spear_f_k1": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_spear_f_k1/walk.png",
+     "slash": "gen/gen_tool_spear_f_k1/slash.png"
+    }
+   },
+   "z": 4,
    "credits": [
     "own"
    ]
@@ -4758,6 +4806,18 @@
     "own"
    ]
   },
+  "gen_tool_hammer_m_k0": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_hammer_m_k0/walk.png",
+     "slash": "gen/gen_tool_hammer_m_k0/slash.png"
+    }
+   },
+   "z": 4,
+   "credits": [
+    "own"
+   ]
+  },
   "gen_tool_hammer_m_b1": {
    "paths": {
     "m": {
@@ -4766,6 +4826,18 @@
     }
    },
    "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_hammer_m_k1": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_hammer_m_k1/walk.png",
+     "slash": "gen/gen_tool_hammer_m_k1/slash.png"
+    }
+   },
+   "z": 4,
    "credits": [
     "own"
    ]
@@ -4782,6 +4854,18 @@
     "own"
    ]
   },
+  "gen_tool_hammer_m_k2": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_hammer_m_k2/walk.png",
+     "slash": "gen/gen_tool_hammer_m_k2/slash.png"
+    }
+   },
+   "z": 4,
+   "credits": [
+    "own"
+   ]
+  },
   "gen_tool_hammer_f_b0": {
    "paths": {
     "f": {
@@ -4790,6 +4874,18 @@
     }
    },
    "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_hammer_f_k0": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_hammer_f_k0/walk.png",
+     "slash": "gen/gen_tool_hammer_f_k0/slash.png"
+    }
+   },
+   "z": 4,
    "credits": [
     "own"
    ]
@@ -4806,6 +4902,18 @@
     "own"
    ]
   },
+  "gen_tool_hammer_f_k1": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_hammer_f_k1/walk.png",
+     "slash": "gen/gen_tool_hammer_f_k1/slash.png"
+    }
+   },
+   "z": 4,
+   "credits": [
+    "own"
+   ]
+  },
   "gen_tool_staff_m_b0": {
    "paths": {
     "m": {
@@ -4814,6 +4922,18 @@
     }
    },
    "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_staff_m_k0": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_staff_m_k0/walk.png",
+     "slash": "gen/gen_tool_staff_m_k0/slash.png"
+    }
+   },
+   "z": 4,
    "credits": [
     "own"
    ]
@@ -4830,6 +4950,18 @@
     "own"
    ]
   },
+  "gen_tool_staff_m_k1": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_staff_m_k1/walk.png",
+     "slash": "gen/gen_tool_staff_m_k1/slash.png"
+    }
+   },
+   "z": 4,
+   "credits": [
+    "own"
+   ]
+  },
   "gen_tool_staff_f_b0": {
    "paths": {
     "f": {
@@ -4838,6 +4970,18 @@
     }
    },
    "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_staff_f_k0": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_staff_f_k0/walk.png",
+     "slash": "gen/gen_tool_staff_f_k0/slash.png"
+    }
+   },
+   "z": 4,
    "credits": [
     "own"
    ]
@@ -4854,14 +4998,14 @@
     "own"
    ]
   },
-  "gen_tool_staff_f_b2": {
+  "gen_tool_staff_f_k1": {
    "paths": {
     "f": {
-     "walk": "gen/gen_tool_staff_f_b2/walk.png",
-     "slash": "gen/gen_tool_staff_f_b2/slash.png"
+     "walk": "gen/gen_tool_staff_f_k1/walk.png",
+     "slash": "gen/gen_tool_staff_f_k1/slash.png"
     }
    },
-   "z": 140,
+   "z": 4,
    "credits": [
     "own"
    ]
@@ -4878,6 +5022,18 @@
     "own"
    ]
   },
+  "gen_tool_sickle_m_k0": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_sickle_m_k0/walk.png",
+     "slash": "gen/gen_tool_sickle_m_k0/slash.png"
+    }
+   },
+   "z": 4,
+   "credits": [
+    "own"
+   ]
+  },
   "gen_tool_sickle_m_b1": {
    "paths": {
     "m": {
@@ -4886,6 +5042,18 @@
     }
    },
    "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_sickle_m_k1": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_sickle_m_k1/walk.png",
+     "slash": "gen/gen_tool_sickle_m_k1/slash.png"
+    }
+   },
+   "z": 4,
    "credits": [
     "own"
    ]
@@ -4902,6 +5070,18 @@
     "own"
    ]
   },
+  "gen_tool_sickle_f_k0": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_sickle_f_k0/walk.png",
+     "slash": "gen/gen_tool_sickle_f_k0/slash.png"
+    }
+   },
+   "z": 4,
+   "credits": [
+    "own"
+   ]
+  },
   "gen_tool_sickle_f_b1": {
    "paths": {
     "f": {
@@ -4910,6 +5090,18 @@
     }
    },
    "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_sickle_f_k1": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_sickle_f_k1/walk.png",
+     "slash": "gen/gen_tool_sickle_f_k1/slash.png"
+    }
+   },
+   "z": 4,
    "credits": [
     "own"
    ]
@@ -4926,6 +5118,18 @@
     "own"
    ]
   },
+  "gen_tool_axe_m_k0": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_axe_m_k0/walk.png",
+     "slash": "gen/gen_tool_axe_m_k0/slash.png"
+    }
+   },
+   "z": 4,
+   "credits": [
+    "own"
+   ]
+  },
   "gen_tool_axe_m_b1": {
    "paths": {
     "m": {
@@ -4934,6 +5138,18 @@
     }
    },
    "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_axe_m_k1": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_axe_m_k1/walk.png",
+     "slash": "gen/gen_tool_axe_m_k1/slash.png"
+    }
+   },
+   "z": 4,
    "credits": [
     "own"
    ]
@@ -4950,6 +5166,66 @@
     "own"
    ]
   },
+  "gen_tool_axe_f_k0": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_axe_f_k0/walk.png",
+     "slash": "gen/gen_tool_axe_f_k0/slash.png"
+    }
+   },
+   "z": 4,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_axe_f_b1": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_axe_f_b1/walk.png",
+     "slash": "gen/gen_tool_axe_f_b1/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_axe_f_k1": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_axe_f_k1/walk.png",
+     "slash": "gen/gen_tool_axe_f_k1/slash.png"
+    }
+   },
+   "z": 4,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_axe_f_b2": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_axe_f_b2/walk.png",
+     "slash": "gen/gen_tool_axe_f_b2/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_axe_f_k2": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_axe_f_k2/walk.png",
+     "slash": "gen/gen_tool_axe_f_k2/slash.png"
+    }
+   },
+   "z": 4,
+   "credits": [
+    "own"
+   ]
+  },
   "gen_tool_knife_m_b0": {
    "paths": {
     "m": {
@@ -4958,6 +5234,18 @@
     }
    },
    "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_knife_m_k0": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_knife_m_k0/walk.png",
+     "slash": "gen/gen_tool_knife_m_k0/slash.png"
+    }
+   },
+   "z": 4,
    "credits": [
     "own"
    ]
@@ -4974,6 +5262,18 @@
     "own"
    ]
   },
+  "gen_tool_knife_m_k1": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_knife_m_k1/walk.png",
+     "slash": "gen/gen_tool_knife_m_k1/slash.png"
+    }
+   },
+   "z": 4,
+   "credits": [
+    "own"
+   ]
+  },
   "gen_tool_knife_f_b0": {
    "paths": {
     "f": {
@@ -4982,6 +5282,18 @@
     }
    },
    "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_knife_f_k0": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_knife_f_k0/walk.png",
+     "slash": "gen/gen_tool_knife_f_k0/slash.png"
+    }
+   },
+   "z": 4,
    "credits": [
     "own"
    ]
@@ -4998,6 +5310,18 @@
     "own"
    ]
   },
+  "gen_tool_knife_f_k1": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_knife_f_k1/walk.png",
+     "slash": "gen/gen_tool_knife_f_k1/slash.png"
+    }
+   },
+   "z": 4,
+   "credits": [
+    "own"
+   ]
+  },
   "gen_tool_bow_m_b0": {
    "paths": {
     "m": {
@@ -5006,6 +5330,18 @@
     }
    },
    "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_bow_m_k0": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_bow_m_k0/walk.png",
+     "slash": "gen/gen_tool_bow_m_k0/slash.png"
+    }
+   },
+   "z": 4,
    "credits": [
     "own"
    ]
@@ -5022,26 +5358,14 @@
     "own"
    ]
   },
-  "gen_tool_bow_m_b2": {
+  "gen_tool_bow_m_k1": {
    "paths": {
     "m": {
-     "walk": "gen/gen_tool_bow_m_b2/walk.png",
-     "slash": "gen/gen_tool_bow_m_b2/slash.png"
+     "walk": "gen/gen_tool_bow_m_k1/walk.png",
+     "slash": "gen/gen_tool_bow_m_k1/slash.png"
     }
    },
-   "z": 140,
-   "credits": [
-    "own"
-   ]
-  },
-  "gen_tool_bow_m_s": {
-   "paths": {
-    "m": {
-     "walk": "gen/gen_tool_bow_m_s/walk.png",
-     "slash": "gen/gen_tool_bow_m_s/slash.png"
-    }
-   },
-   "z": 141,
+   "z": 4,
    "credits": [
     "own"
    ]
@@ -5058,6 +5382,18 @@
     "own"
    ]
   },
+  "gen_tool_bow_f_k0": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_bow_f_k0/walk.png",
+     "slash": "gen/gen_tool_bow_f_k0/slash.png"
+    }
+   },
+   "z": 4,
+   "credits": [
+    "own"
+   ]
+  },
   "gen_tool_bow_f_b1": {
    "paths": {
     "f": {
@@ -5066,6 +5402,18 @@
     }
    },
    "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_bow_f_k1": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_bow_f_k1/walk.png",
+     "slash": "gen/gen_tool_bow_f_k1/slash.png"
+    }
+   },
+   "z": 4,
    "credits": [
     "own"
    ]
@@ -5082,6 +5430,18 @@
     "own"
    ]
   },
+  "gen_tool_bow_f_k2": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_bow_f_k2/walk.png",
+     "slash": "gen/gen_tool_bow_f_k2/slash.png"
+    }
+   },
+   "z": 4,
+   "credits": [
+    "own"
+   ]
+  },
   "gen_tool_pick_m_b0": {
    "paths": {
     "m": {
@@ -5094,38 +5454,14 @@
     "own"
    ]
   },
-  "gen_tool_pick_m_b1": {
+  "gen_tool_pick_m_k0": {
    "paths": {
     "m": {
-     "walk": "gen/gen_tool_pick_m_b1/walk.png",
-     "slash": "gen/gen_tool_pick_m_b1/slash.png"
+     "walk": "gen/gen_tool_pick_m_k0/walk.png",
+     "slash": "gen/gen_tool_pick_m_k0/slash.png"
     }
    },
-   "z": 140,
-   "credits": [
-    "own"
-   ]
-  },
-  "gen_tool_pick_m_b2": {
-   "paths": {
-    "m": {
-     "walk": "gen/gen_tool_pick_m_b2/walk.png",
-     "slash": "gen/gen_tool_pick_m_b2/slash.png"
-    }
-   },
-   "z": 140,
-   "credits": [
-    "own"
-   ]
-  },
-  "gen_tool_pick_m_s": {
-   "paths": {
-    "m": {
-     "walk": "gen/gen_tool_pick_m_s/walk.png",
-     "slash": "gen/gen_tool_pick_m_s/slash.png"
-    }
-   },
-   "z": 141,
+   "z": 4,
    "credits": [
     "own"
    ]
@@ -5142,6 +5478,18 @@
     "own"
    ]
   },
+  "gen_tool_pick_f_k0": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_pick_f_k0/walk.png",
+     "slash": "gen/gen_tool_pick_f_k0/slash.png"
+    }
+   },
+   "z": 4,
+   "credits": [
+    "own"
+   ]
+  },
   "gen_tool_pick_f_b1": {
    "paths": {
     "f": {
@@ -5154,14 +5502,14 @@
     "own"
    ]
   },
-  "gen_tool_pick_f_s": {
+  "gen_tool_pick_f_k1": {
    "paths": {
     "f": {
-     "walk": "gen/gen_tool_pick_f_s/walk.png",
-     "slash": "gen/gen_tool_pick_f_s/slash.png"
+     "walk": "gen/gen_tool_pick_f_k1/walk.png",
+     "slash": "gen/gen_tool_pick_f_k1/slash.png"
     }
    },
-   "z": 141,
+   "z": 4,
    "credits": [
     "own"
    ]
@@ -5178,6 +5526,18 @@
     "own"
    ]
   },
+  "gen_tool_spade_f_k0": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_spade_f_k0/walk.png",
+     "slash": "gen/gen_tool_spade_f_k0/slash.png"
+    }
+   },
+   "z": 4,
+   "credits": [
+    "own"
+   ]
+  },
   "gen_tool_spade_f_b1": {
    "paths": {
     "f": {
@@ -5190,14 +5550,14 @@
     "own"
    ]
   },
-  "gen_tool_spade_f_s": {
+  "gen_tool_spade_f_k1": {
    "paths": {
     "f": {
-     "walk": "gen/gen_tool_spade_f_s/walk.png",
-     "slash": "gen/gen_tool_spade_f_s/slash.png"
+     "walk": "gen/gen_tool_spade_f_k1/walk.png",
+     "slash": "gen/gen_tool_spade_f_k1/slash.png"
     }
    },
-   "z": 141,
+   "z": 4,
    "credits": [
     "own"
    ]
@@ -5214,6 +5574,18 @@
     "own"
    ]
   },
+  "gen_tool_fork_m_k0": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_fork_m_k0/walk.png",
+     "slash": "gen/gen_tool_fork_m_k0/slash.png"
+    }
+   },
+   "z": 4,
+   "credits": [
+    "own"
+   ]
+  },
   "gen_tool_fork_m_b1": {
    "paths": {
     "m": {
@@ -5226,14 +5598,14 @@
     "own"
    ]
   },
-  "gen_tool_fork_m_b2": {
+  "gen_tool_fork_m_k1": {
    "paths": {
     "m": {
-     "walk": "gen/gen_tool_fork_m_b2/walk.png",
-     "slash": "gen/gen_tool_fork_m_b2/slash.png"
+     "walk": "gen/gen_tool_fork_m_k1/walk.png",
+     "slash": "gen/gen_tool_fork_m_k1/slash.png"
     }
    },
-   "z": 140,
+   "z": 4,
    "credits": [
     "own"
    ]
@@ -5246,6 +5618,18 @@
     }
    },
    "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_fork_f_k0": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_fork_f_k0/walk.png",
+     "slash": "gen/gen_tool_fork_f_k0/slash.png"
+    }
+   },
+   "z": 4,
    "credits": [
     "own"
    ]
@@ -7151,20 +7535,36 @@
     "m": [
      [
       "gen_tool_spear_m_b0",
-      "#98582d"
+      "#96552c"
+     ],
+     [
+      "gen_tool_spear_m_k0",
+      "#96552c"
      ],
      [
       "gen_tool_spear_m_b1",
-      "#d9a553"
+      "#e8b75c"
+     ],
+     [
+      "gen_tool_spear_m_k1",
+      "#e8b75c"
      ]
     ],
     "f": [
      [
       "gen_tool_spear_f_b0",
-      "#9d673d"
+      "#a4683d"
+     ],
+     [
+      "gen_tool_spear_f_k0",
+      "#a4683d"
      ],
      [
       "gen_tool_spear_f_b1",
+      "#ffd278"
+     ],
+     [
+      "gen_tool_spear_f_k1",
       "#ffd278"
      ]
     ]
@@ -7173,24 +7573,44 @@
     "m": [
      [
       "gen_tool_hammer_m_b0",
-      "#714428"
+      "#734629"
+     ],
+     [
+      "gen_tool_hammer_m_k0",
+      "#734629"
      ],
      [
       "gen_tool_hammer_m_b1",
       "#ba7b40"
      ],
      [
+      "gen_tool_hammer_m_k1",
+      "#ba7b40"
+     ],
+     [
       "gen_tool_hammer_m_b2",
+      "#edba6d"
+     ],
+     [
+      "gen_tool_hammer_m_k2",
       "#edba6d"
      ]
     ],
     "f": [
      [
       "gen_tool_hammer_f_b0",
-      "#98642f"
+      "#9a6533"
+     ],
+     [
+      "gen_tool_hammer_f_k0",
+      "#9a6533"
      ],
      [
       "gen_tool_hammer_f_b1",
+      "#dea769"
+     ],
+     [
+      "gen_tool_hammer_f_k1",
       "#dea769"
      ]
     ]
@@ -7199,24 +7619,36 @@
     "m": [
      [
       "gen_tool_staff_m_b0",
-      "#8a522e"
+      "#87502d"
+     ],
+     [
+      "gen_tool_staff_m_k0",
+      "#87502d"
      ],
      [
       "gen_tool_staff_m_b1",
+      "#dd9a56"
+     ],
+     [
+      "gen_tool_staff_m_k1",
       "#dd9a56"
      ]
     ],
     "f": [
      [
       "gen_tool_staff_f_b0",
-      "#a0693f"
+      "#bb8350"
+     ],
+     [
+      "gen_tool_staff_f_k0",
+      "#bb8350"
      ],
      [
       "gen_tool_staff_f_b1",
-      "#dca366"
+      "#683f28"
      ],
      [
-      "gen_tool_staff_f_b2",
+      "gen_tool_staff_f_k1",
       "#683f28"
      ]
     ]
@@ -7225,20 +7657,36 @@
     "m": [
      [
       "gen_tool_sickle_m_b0",
-      "#a26338"
+      "#a06036"
+     ],
+     [
+      "gen_tool_sickle_m_k0",
+      "#a06036"
      ],
      [
       "gen_tool_sickle_m_b1",
-      "#e3a964"
+      "#eab069"
+     ],
+     [
+      "gen_tool_sickle_m_k1",
+      "#eab069"
      ]
     ],
     "f": [
      [
       "gen_tool_sickle_f_b0",
-      "#a57249"
+      "#ad794d"
+     ],
+     [
+      "gen_tool_sickle_f_k0",
+      "#ad794d"
      ],
      [
       "gen_tool_sickle_f_b1",
+      "#edbb78"
+     ],
+     [
+      "gen_tool_sickle_f_k1",
       "#edbb78"
      ]
     ]
@@ -7247,17 +7695,45 @@
     "m": [
      [
       "gen_tool_axe_m_b0",
-      "#50352c"
+      "#4a322b"
+     ],
+     [
+      "gen_tool_axe_m_k0",
+      "#4a322b"
      ],
      [
       "gen_tool_axe_m_b1",
-      "#cd8b4a"
+      "#c78345"
+     ],
+     [
+      "gen_tool_axe_m_k1",
+      "#c78345"
      ]
     ],
     "f": [
      [
       "gen_tool_axe_f_b0",
-      "#ba814b"
+      "#be8249"
+     ],
+     [
+      "gen_tool_axe_f_k0",
+      "#be8249"
+     ],
+     [
+      "gen_tool_axe_f_b1",
+      "#f2bf75"
+     ],
+     [
+      "gen_tool_axe_f_k1",
+      "#f2bf75"
+     ],
+     [
+      "gen_tool_axe_f_b2",
+      "#8e5333"
+     ],
+     [
+      "gen_tool_axe_f_k2",
+      "#8e5333"
      ]
     ]
    },
@@ -7265,20 +7741,36 @@
     "m": [
      [
       "gen_tool_knife_m_b0",
-      "#d9a36b"
+      "#daa46c"
+     ],
+     [
+      "gen_tool_knife_m_k0",
+      "#daa46c"
      ],
      [
       "gen_tool_knife_m_b1",
-      "#724928"
+      "#5d3d25"
+     ],
+     [
+      "gen_tool_knife_m_k1",
+      "#5d3d25"
      ]
     ],
     "f": [
      [
       "gen_tool_knife_f_b0",
-      "#b97439"
+      "#be783b"
+     ],
+     [
+      "gen_tool_knife_f_k0",
+      "#be783b"
      ],
      [
       "gen_tool_knife_f_b1",
+      "#f5c276"
+     ],
+     [
+      "gen_tool_knife_f_k1",
       "#f5c276"
      ]
     ]
@@ -7287,32 +7779,44 @@
     "m": [
      [
       "gen_tool_bow_m_b0",
-      "#7d5835"
+      "#7f5935"
+     ],
+     [
+      "gen_tool_bow_m_k0",
+      "#7f5935"
      ],
      [
       "gen_tool_bow_m_b1",
-      "#b59a61"
+      "#c6b071"
      ],
      [
-      "gen_tool_bow_m_b2",
-      "#e8d088"
-     ],
-     [
-      "gen_tool_bow_m_s",
-      "skin"
+      "gen_tool_bow_m_k1",
+      "#c6b071"
      ]
     ],
     "f": [
      [
       "gen_tool_bow_f_b0",
-      "#a56937"
+      "#a56836"
+     ],
+     [
+      "gen_tool_bow_f_k0",
+      "#a56836"
      ],
      [
       "gen_tool_bow_f_b1",
-      "#653b22"
+      "#683c21"
+     ],
+     [
+      "gen_tool_bow_f_k1",
+      "#683c21"
      ],
      [
       "gen_tool_bow_f_b2",
+      "#dba35b"
+     ],
+     [
+      "gen_tool_bow_f_k2",
       "#dba35b"
      ]
     ]
@@ -7321,33 +7825,29 @@
     "m": [
      [
       "gen_tool_pick_m_b0",
-      "#95989f"
+      "#927353"
      ],
      [
-      "gen_tool_pick_m_b1",
-      "#734e2e"
-     ],
-     [
-      "gen_tool_pick_m_b2",
-      "#be8c50"
-     ],
-     [
-      "gen_tool_pick_m_s",
-      "skin"
+      "gen_tool_pick_m_k0",
+      "#927353"
      ]
     ],
     "f": [
      [
       "gen_tool_pick_f_b0",
-      "#b98658"
+      "#c4a17f"
+     ],
+     [
+      "gen_tool_pick_f_k0",
+      "#c4a17f"
      ],
      [
       "gen_tool_pick_f_b1",
-      "#a5a8b7"
+      "#a4734c"
      ],
      [
-      "gen_tool_pick_f_s",
-      "skin"
+      "gen_tool_pick_f_k1",
+      "#a4734c"
      ]
     ]
    },
@@ -7355,15 +7855,19 @@
     "f": [
      [
       "gen_tool_spade_f_b0",
-      "#a66c3d"
+      "#a47043"
+     ],
+     [
+      "gen_tool_spade_f_k0",
+      "#a47043"
      ],
      [
       "gen_tool_spade_f_b1",
-      "#848d8b"
+      "#9ca7a5"
      ],
      [
-      "gen_tool_spade_f_s",
-      "skin"
+      "gen_tool_spade_f_k1",
+      "#9ca7a5"
      ]
     ]
    },
@@ -7374,18 +7878,26 @@
       "#e2a85b"
      ],
      [
-      "gen_tool_fork_m_b1",
-      "#a35f30"
+      "gen_tool_fork_m_k0",
+      "#e2a85b"
      ],
      [
-      "gen_tool_fork_m_b2",
-      "#693823"
+      "gen_tool_fork_m_b1",
+      "#90522c"
+     ],
+     [
+      "gen_tool_fork_m_k1",
+      "#90522c"
      ]
     ],
     "f": [
      [
       "gen_tool_fork_f_b0",
-      "#9f6b40"
+      "#9c693e"
+     ],
+     [
+      "gen_tool_fork_f_k0",
+      "#9c693e"
      ]
     ]
    }

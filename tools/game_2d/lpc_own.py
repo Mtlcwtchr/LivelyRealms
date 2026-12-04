@@ -619,6 +619,65 @@ def gen_clothes():
         for k, v in per_frame(anim, hw, head, hood, body).items(): save(v, k, anim)
 
 
+def hands(b, anim):
+    """The hand in each frame (from the LPC bracers): {(dir, col): (hx, hy, dx, dy) along the forearm or None}.
+    Module level for tools/content_gen/char_art/build.py too (SS must be set)."""
+    br = load(L2['bracers']['paths'][b][anim])[..., 3] > 0
+    body = load(L2['body']['paths'][b][anim])[..., 3] > 0
+    out = {}
+    for d, r, f, sl in frames(anim):
+        m = br[sl]; bb = bbox(body[sl])
+        if not m.any() or bb is None: out[(d, f)] = None; continue
+        lab, n = label(m)
+        blobs = []
+        for i in range(1, n + 1):
+            ys, xs = np.nonzero(lab == i)
+            if len(ys) >= 3: blobs.append((xs.mean(), ys.mean(), xs, ys))
+        if not blobs: out[(d, f)] = None; continue
+        blob = min(blobs, key=lambda q: q[0]) if d == 'W' else max(blobs, key=lambda q: q[0])
+        cx = (bb[0] + bb[2]) / 2.0 if anim == 'walk' else 31.5
+        shx = {'S': cx + 9, 'N': cx + 9, 'E': cx, 'W': cx}[d]; shy = bb[1] + 4
+        far = np.argmax((blob[2] - shx) ** 2 + (blob[3] - shy) ** 2)
+        hx, hy = float(blob[2][far]), float(blob[3][far])
+        dx, dy = hx - shx, hy - shy; L = math.hypot(dx, dy) or 1
+        dx, dy = dx / L, dy / L
+        out[(d, f)] = (hx + dx * 2.5, hy + dy * 2.5, dx, dy)
+    return out
+
+
+def work_hands(body, fallback):
+    """The working hand in the LPC slash frames: the part of the body that moved from the rest frame (col 0), its point
+    farthest from the shoulders; the far arm swings in some rows, which has no bracer. body: the slash body sheet RGBA.
+    -> {(dir, col): (hx, hy, dx, dy)} like lpc_own.hands."""
+    out = {}
+    for r, d in enumerate('NWSE'):
+        rest = body[r * F:(r + 1) * F, 0:F, 3] > 0
+        ys, xs = np.nonzero(rest)
+        top = ys.min(); cx = xs.mean()
+        sh = (cx, top + 6)
+        grow = rest.copy()
+        for _ in range(1):
+            o = grow.copy(); o[1:] |= grow[:-1]; o[:-1] |= grow[1:]; o[:, 1:] |= grow[:, :-1]; o[:, :-1] |= grow[:, 1:]; grow = o
+        for c in range(body.shape[1] // F):
+            m = body[r * F:(r + 1) * F, c * F:(c + 1) * F, 3] > 0
+            mv = m & ~grow
+            lab, n = label(mv)
+            if n:
+                sizes = [(lab == i).sum() for i in range(1, n + 1)]
+                b = int(np.argmax(sizes)) + 1
+            if not n or max(sizes) < 6:
+                out[(d, c)] = fallback.get((d, c)); continue
+            yy, xx = np.nonzero(lab == b)
+            k = np.argmax((xx - sh[0]) ** 2 + (yy - sh[1]) ** 2)
+            hx, hy = float(xx[k]), float(yy[k])
+            # the fist: the moved pixels within 3 px of the tip, their middle
+            near = (xx - hx) ** 2 + (yy - hy) ** 2 <= 9
+            hx, hy = float(xx[near].mean()), float(yy[near].mean())
+            dx, dy = hx - sh[0], hy - sh[1]; L = math.hypot(dx, dy) or 1
+            out[(d, c)] = (hx, hy, dx / L, dy / L)
+    return out
+
+
 def gen_tools():
     W_, M_, G_ = 1, 2, 3   # wood, metal, glow layers
     def tool_fn(name):
@@ -692,32 +751,12 @@ def gen_tools():
         return locals()['f_' + name]
     TOOLS = ['spear', 'hammer', 'staff', 'bread', 'sickle', 'axe', 'knife', 'sword', 'bow', 'stick', 'pick', 'spade', 'fork', 'rod', 'needle', 'spindle', 'saw', 'torch', 'basket', 'bucket']
     UPRIGHT = {'spear': 0, 'staff': 0, 'stick': 0, 'bow': 0, 'rod': 25, 'fork': 0, 'spade': 0, 'torch': 0}   # carried upright (deg forward tilt); others swing with the arm
-    def hands(b, anim):
-        br = load(L2['bracers']['paths'][b][anim])[..., 3] > 0
-        body = load(L2['body']['paths'][b][anim])[..., 3] > 0
-        out = {}
-        for d, r, f, sl in frames(anim):
-            m = br[sl]; bb = bbox(body[sl])
-            if not m.any() or bb is None: out[(d, f)] = None; continue
-            lab, n = label(m)
-            blobs = []
-            for i in range(1, n + 1):
-                ys, xs = np.nonzero(lab == i)
-                if len(ys) >= 3: blobs.append((xs.mean(), ys.mean(), xs, ys))
-            if not blobs: out[(d, f)] = None; continue
-            blob = min(blobs, key=lambda q: q[0]) if d == 'W' else max(blobs, key=lambda q: q[0])
-            cx = (bb[0] + bb[2]) / 2.0 if anim == 'walk' else 31.5
-            shx = {'S': cx + 9, 'N': cx + 9, 'E': cx, 'W': cx}[d]; shy = bb[1] + 4
-            far = np.argmax((blob[2] - shx) ** 2 + (blob[3] - shy) ** 2)
-            hx, hy = float(blob[2][far]), float(blob[3][far])
-            dx, dy = hx - shx, hy - shy; L = math.hypot(dx, dy) or 1
-            dx, dy = dx / L, dy / L
-            out[(d, f)] = (hx + dx * 2.5, hy + dy * 2.5, dx, dy)
-        return out
     def rot(dx, dy, deg):
         a = math.radians(deg); return dx * math.cos(a) - dy * math.sin(a), dx * math.sin(a) + dy * math.cos(a)
     for b in 'mf':
         H = {anim: hands(b, anim) for anim in ANIMS}
+        H['slash'] = work_hands(load(L2['body']['paths'][b]['slash']), H['slash'])   # LR-183: the arm that swings
+        BODY = {anim: load(L2['body']['paths'][b][anim])[..., 3] > 0 for anim in ANIMS}
         for t in TOOLS:
             fn = tool_fn(t)
             for anim, n in ANIMS.items():
@@ -749,6 +788,8 @@ def gen_tools():
                         for dy_, dx_ in ((0, 1), (1, 0), (0, -1), (-1, 0)):
                             yy, xx = y + dy_, x + dx_
                             if 0 <= yy < F and 0 <= xx < F and m[yy, xx]: lay[y, x] = lay[yy, xx]; tone[y, x] = 1; break
+                    if (d == 'E' and hx < 30) or (d == 'W' and hx > 33):   # LR-183: in the far hand, behind the body
+                        lay[BODY[anim][sl]] = 0
                     for k in range(3): sheets[k][sl] = np.where(lay == k + 1, tone, 0)
                 for k, nm in enumerate(('w', 'm', 'g')): save(sheets[k], 'tool_%s_%s_%s' % (t, nm, b), anim)
 

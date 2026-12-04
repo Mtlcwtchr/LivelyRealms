@@ -18,12 +18,15 @@ sys.path.insert(0, H)
 import lpc_sheet as L
 import make_ref as R
 import outfits3
+import retool
+import lpc_own as O
 
 LPC_JSON = os.path.join(REPO, 'content', 'sprites_2d', 'lpc2d.json')
 F = 64
 WALK_COLS = [0, 0, 1, 1, 2, 2, 3, 3, 4]       # LPC walk frame -> our column (stand, walk 1..4)
 SLASH_COLS = [0, 0, 0, 1, 1, 1]               # LPC slash frame -> our work column
 Z_BODY, Z_HEAD, Z_TOOL = 40, 130, 140
+Z_TOOL_BACK = 4                                 # an item in the far hand: behind the body (10)
 
 
 def rgba(im):
@@ -130,6 +133,18 @@ def to_lpc(walk, work):
 def hexs(c): return '#%02x%02x%02x' % c
 
 
+_HANDS = {}
+
+
+def hands(root, mf):
+    """Our hand in each LPC walk / slash frame (lpc_own.hands, from the LPC bracers)."""
+    if mf not in _HANDS:
+        O.SS = root.rstrip('/\\') + '/'
+        _HANDS[mf] = {a: O.hands(mf, a) for a in ('walk', 'slash')}
+        _HANDS[mf]['slash'] = O.work_hands(O.load(O.L2['body']['paths'][mf]['slash']), _HANDS[mf]['slash'])
+    return _HANDS[mf]
+
+
 def build_item(lpc, images, key, mf, root, kind):
     """kind: 'outfit' | 'tool'. -> [[layer, colour, z]] or None."""
     parts = {}
@@ -153,19 +168,22 @@ def build_item(lpc, images, key, mf, root, kind):
         else:
             parts[anim] = (lay, hat, np.zeros(lay.shape[:2], bool))
     out = []
-    if kind == 'tool':
+    if kind == 'tool':   # LR-183: the item re-seated in our hand in every frame (retool.py)
         lw, _, kw = parts['walk']; ls, _, ks = parts['slash']
-        both = np.concatenate([lw, ls], 1); m = np.concatenate([kw, ks], 1)
-        if m.sum() > 20:
-            lid = f'gen_{key}_s'
-            sheet = both.copy(); sheet[~m] = 0
-            W, S = to_lpc(sheet[:, :5 * F], sheet[:, 5 * F:])
-            d = os.path.join(root, 'gen', lid); os.makedirs(d, exist_ok=True)
-            Image.fromarray(W, 'RGBA').save(os.path.join(d, 'walk.png'))
-            Image.fromarray(S, 'RGBA').save(os.path.join(d, 'slash.png'))
-            skin_layer = [lid, 'skin', Z_TOOL + 1]
-        else:
-            skin_layer = None
+        fr = np.concatenate([lw, ls], 1).copy(); fr[np.concatenate([kw, ks], 1)] = 0
+        W, S = retool.retool(fr, key.split('_')[1], hands(root, mf))
+        both = np.concatenate([W, S], 1)
+        far = retool.far_mask(hands(root, mf))          # in the far hand: behind the body (a second layer)
+        for i, (m, mean) in enumerate(clusters(both, both[..., 3] > 0)):
+            for tag, zz, mm in (('b', Z_TOOL, m & ~far), ('k', Z_TOOL_BACK, m & far)):
+                if not mm.any() and tag == 'k': continue
+                lid = f'gen_{key}_{tag}{i}'
+                sheet = both.copy(); sheet[~mm] = 0
+                d = os.path.join(root, 'gen', lid); os.makedirs(d, exist_ok=True)
+                Image.fromarray(sheet[:, :9 * F], 'RGBA').save(os.path.join(d, 'walk.png'))
+                Image.fromarray(sheet[:, 9 * F:], 'RGBA').save(os.path.join(d, 'slash.png'))
+                out.append([lid, hexs(mean), zz])
+        return out
     for zone, z in (('body', Z_TOOL if kind == 'tool' else Z_BODY), ('head', Z_HEAD)):
         # one colour split for both anims: cluster on the walk+slash pixels together
         lw, hw, kw = parts['walk']; ls, hs, ks = parts['slash']
@@ -181,7 +199,6 @@ def build_item(lpc, images, key, mf, root, kind):
             Image.fromarray(W, 'RGBA').save(os.path.join(d, 'walk.png'))
             Image.fromarray(S, 'RGBA').save(os.path.join(d, 'slash.png'))
             out.append([lid, hexs(mean), z])
-    if kind == 'tool' and skin_layer: out.append(skin_layer)
     return out
 
 
