@@ -1,0 +1,157 @@
+{
+ "_doc": "LR-193: UI art of the culture theme (tools/content_gen/ui_art, codex). parts: [x, y, w, h] in image; frame_*: the 9-slice of a window frame (corner: the corners' side, top/bottom/left/right: the bands; edges tile along); inks: the writing on a plate; ends: how wide each end of a stretchy plate stays; mids: a middle kept whole (the rest between stretched); scale: screen px an art px at the 1920x1080 design (times the UI scale).",
+ "image": "forest.png",
+ "set": "slavic",
+ "scale": 1,
+ "frame": {
+  "corner": 53,
+  "top": 34,
+  "bottom": 34,
+  "left": 34,
+  "right": 34,
+  "panel": "#18130d"
+ },
+ "parts": {
+  "frame_fill": [
+   0,
+   0,
+   187,
+   185
+  ],
+  "portrait": [
+   188,
+   0,
+   60,
+   79
+  ],
+  "crest": [
+   249,
+   0,
+   70,
+   68
+  ],
+  "slot": [
+   320,
+   0,
+   56,
+   56
+  ],
+  "flourish": [
+   377,
+   0,
+   57,
+   56
+  ],
+  "frame_tl": [
+   435,
+   0,
+   53,
+   53
+  ],
+  "frame_tr": [
+   0,
+   186,
+   53,
+   53
+  ],
+  "frame_bl": [
+   54,
+   186,
+   53,
+   53
+  ],
+  "frame_br": [
+   108,
+   186,
+   53,
+   53
+  ],
+  "frame_l": [
+   162,
+   186,
+   34,
+   39
+  ],
+  "frame_r": [
+   197,
+   186,
+   34,
+   39
+  ],
+  "banner": [
+   232,
+   186,
+   79,
+   35
+  ],
+  "frame_t": [
+   312,
+   186,
+   59,
+   34
+  ],
+  "frame_b": [
+   372,
+   186,
+   59,
+   34
+  ],
+  "close": [
+   432,
+   186,
+   30,
+   31
+  ],
+  "arrows": [
+   0,
+   240,
+   62,
+   28
+  ],
+  "button": [
+   63,
+   240,
+   70,
+   25
+  ],
+  "button_lit": [
+   134,
+   240,
+   71,
+   25
+  ],
+  "band": [
+   206,
+   240,
+   82,
+   24
+  ],
+  "divider": [
+   289,
+   240,
+   72,
+   23
+  ],
+  "bar": [
+   362,
+   240,
+   79,
+   18
+  ]
+ },
+ "ends": {
+  "button": 21,
+  "button_lit": 21,
+  "banner": 24,
+  "bar": 13,
+  "divider": 6
+ },
+ "mids": {
+  "divider": 26
+ },
+ "inks": {
+  "button": "#f2e8d0",
+  "button_lit": "#f2e8d0",
+  "banner": "#f2e8d0"
+ }
+}
