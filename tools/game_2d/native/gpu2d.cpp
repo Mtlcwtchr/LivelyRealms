@@ -9,13 +9,14 @@
 #include <cstring>
 #include <iostream>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "gpu2d_shaders.h"
 
 namespace {
 
-enum class Kind : std::uint8_t { Draw, Clear, Upload, Mesh, Program };
+enum class Kind : std::uint8_t { Draw, Clear, Upload, Mesh, Program, Replay };
 
 constexpr int kSlots = 8;   // textures one draw call binds (sprite.frag)
 
@@ -42,7 +43,7 @@ struct Cmd {
     std::size_t off = 0;                  // Upload: bytes into the staging blob
     SDL_Rect rect{};                      // Upload: where in the texture
     G2Mesh* mesh = nullptr;               // Mesh: what, with tex[0]/smp[0], shifted by (ox, oy, od) and kz
-    float shift[4] = {};
+    float shift[4] = {};                  // Replay: (dx, dy, the depth, 1) for sprite.vert, its vertices in mesh
     G2Program* prog = nullptr;            // Program: drawn with mesh as its buffer
     std::uint32_t verts = 0, instances = 0;
     std::size_t uoff = 0, ubytes = 0;     // its uniforms in G2Renderer::ublob
@@ -108,6 +109,22 @@ struct G2Mesh {
     std::uint32_t n = 0;
 };
 
+// LR-194 step 4: draws kept on the GPU (g2_BeginRecord): their vertices in a buffer, in batches as addDraw makes them
+struct G2Rec {
+    G2Renderer* r = nullptr;
+    std::vector<V> v;   // while recording
+    struct Seg {
+        G2Texture* tex[kSlots] = {};
+        std::uint8_t smp[kSlots] = {};
+        std::uint8_t slots = 0, blend = 0;
+        std::uint32_t first = 0, count = 0;
+    };
+    std::vector<Seg> segs;
+    bool bad = false;          // drew where a replay cannot (another target, a clip, a mesh)
+    G2Mesh* mesh = nullptr;
+    std::uint64_t gen = 0;     // the renderer's texGen when made: a texture it uses was destroyed since
+};
+
 struct G2Program {
     G2Renderer* r = nullptr;
     SDL_GPUShader* vs = nullptr;
@@ -136,6 +153,9 @@ struct G2Renderer {
     std::vector<std::uint8_t> staging;   // texture uploads of this frame
     std::vector<G2Texture*> dead;        // destroyed, released after the next submit
     std::vector<G2Mesh*> deadMeshes;
+    G2Rec* rec = nullptr;                // recording now (g2_BeginRecord)
+    std::uint64_t texGen = 0;            // bumped when a texture a recording uses is destroyed
+    std::unordered_map<G2Texture*, int> recTex;   // the textures the recordings use, and how many
     struct MeshUp {
         G2Mesh* m;
         std::size_t off, bytes;
@@ -369,7 +389,7 @@ void flush(G2Renderer* r, bool present, ReadBack* read) {
     static int dump = SDL_getenv("LR_2D_GPU_DUMP") ? std::atoi(SDL_getenv("LR_2D_GPU_DUMP")) : -1;
     if (dump >= 0 && present && dump-- == 0)
         for (const Cmd& c : r->cmds)
-            std::cerr << "G2 " << (c.kind == Kind::Draw ? "draw" : c.kind == Kind::Clear ? "clear" : c.kind == Kind::Mesh ? "mesh" : "upload") << " target " << (void*)c.target
+            std::cerr << "G2 " << (c.kind == Kind::Draw ? "draw" : c.kind == Kind::Clear ? "clear" : c.kind == Kind::Mesh ? "mesh" : c.kind == Kind::Replay ? "replay" : c.kind == Kind::Program ? "program" : "upload") << " target " << (void*)c.target
                       << " " << (c.target ? c.target->w : 0) << "x" << (c.target ? c.target->h : 0) << " blend " << int(c.blend) << " slots " << int(c.slots)
                       << " n " << c.count << " tex0 " << (void*)c.tex[0] << "\n";
     for (const Cmd& c : r->cmds) {
@@ -420,11 +440,11 @@ void flush(G2Renderer* r, bool present, ReadBack* read) {
             SDL_PushGPUVertexUniformData(cb, 0, u, sizeof u);
             continue;
         }
-        const bool mesh = c.kind == Kind::Mesh;
+        const bool mesh = c.kind == Kind::Mesh, replay = c.kind == Kind::Replay;
         SDL_GPUGraphicsPipeline* gp = pipeline(r, c.target->gfmt, passDepth, mesh, c.blend);
         if (!gp) continue;
         if (gp != boundPipe) SDL_BindGPUGraphicsPipeline(pass, gp), boundPipe = gp;
-        SDL_GPUBuffer* vbuf = mesh ? c.mesh->buf : r->vbuf;
+        SDL_GPUBuffer* vbuf = mesh || replay ? (c.mesh ? c.mesh->buf : nullptr) : r->vbuf;
         if (!vbuf) continue;
         if (vbuf != boundVb) {
             SDL_GPUBufferBinding vb{vbuf, 0};
@@ -433,6 +453,9 @@ void flush(G2Renderer* r, bool present, ReadBack* read) {
         }
         if (mesh) {
             const float u[8] = {2.0f / float(c.target->w), 2.0f / float(c.target->h), c.shift[3], 0, c.shift[0], c.shift[1], c.shift[2], 0};
+            SDL_PushGPUVertexUniformData(cb, 0, u, sizeof u);
+        } else if (replay) {
+            const float u[8] = {2.0f / float(c.target->w), 2.0f / float(c.target->h), 0, 0, c.shift[0], c.shift[1], c.shift[2], c.shift[3]};
             SDL_PushGPUVertexUniformData(cb, 0, u, sizeof u);
         }
         SDL_GPUTextureSamplerBinding tb[kSlots];
@@ -463,7 +486,7 @@ void flush(G2Renderer* r, bool present, ReadBack* read) {
         }
         SDL_DrawGPUPrimitives(pass, mesh ? c.mesh->n : c.count, 1, mesh ? 0 : c.first, 0);
         ++r->stats.draws;
-        if (mesh) {   // the sprites' uniform back (u_off unused there, but keep the push in step)
+        if (mesh || replay) {   // the sprites' uniform back (u_off unused there, but keep the push in step)
             const float u[8] = {2.0f / float(c.target->w), 2.0f / float(c.target->h), 0, 0, 0, 0, 0, 0};
             SDL_PushGPUVertexUniformData(cb, 0, u, sizeof u);
         }
@@ -685,11 +708,43 @@ void gpuClose(G2Renderer* r) {
 
 // Appends a draw of `n` new vertices (already in r->verts) and merges it with the one before when it can:
 // same target, blend and clip, and the texture is in the batch's slots or there is a free one.
+void recordDraw(G2Renderer* r, G2Texture* t, G2Texture* tex, int b, int sampler, std::uint32_t first, std::uint32_t n) {
+    G2Rec* rc = r->rec;
+    if (rc->bad) return;
+    if (t != &r->back || t->clipOn) {
+        rc->bad = true;
+        return;
+    }
+    int slot = -1;
+    if (!rc->segs.empty()) {
+        G2Rec::Seg& p = rc->segs.back();
+        if (p.blend == b) {
+            for (int i = 0; i < p.slots; ++i)
+                if (p.tex[i] == tex && p.smp[i] == sampler) slot = i;
+            if (slot < 0 && p.slots < kSlots) slot = p.slots++, p.tex[slot] = tex, p.smp[slot] = std::uint8_t(sampler);
+        }
+    }
+    if (slot < 0) {
+        G2Rec::Seg sg;
+        sg.tex[0] = tex, sg.smp[0] = std::uint8_t(sampler), sg.slots = 1, sg.blend = std::uint8_t(b);
+        sg.first = std::uint32_t(rc->v.size());
+        rc->segs.push_back(sg);
+        slot = 0;
+    }
+    for (std::uint32_t i = first; i < first + n; ++i) {
+        V v = r->verts[i];
+        v.slot = float(slot);
+        rc->v.push_back(v);
+    }
+    rc->segs.back().count += n;
+}
+
 void addDraw(G2Renderer* r, G2Texture* tex, SDL_BlendMode blend, int sampler, std::uint32_t first, std::uint32_t n) {
     if (n == 0) return;
     G2Texture* t = cur(r);
     const int b = blendIndex(blend);
     if (!tex) sampler = 0;
+    if (r->rec) recordDraw(r, t, tex, b, sampler, first, n);
     auto setSlot = [&](int slot) {
         for (std::uint32_t i = first; i < first + n; ++i) r->verts[i].slot = float(slot);
     };
@@ -899,6 +954,7 @@ void g2_DestroyTexture(G2Texture* t) {
         return;
     }
     if (r && r->target == t) r->target = nullptr;
+    if (r && r->recTex.erase(t)) ++r->texGen;   // the recordings that drew with it are drawn anew
     if (r && r->dev) {
         r->dead.push_back(t);   // commands of this frame may still use it
         return;
@@ -1323,6 +1379,7 @@ void g2_DestroyMesh(G2Mesh* m) {
 
 bool g2_DrawMesh(G2Renderer* r, G2Mesh* m, G2Texture* t, float ox, float oy, float od, float kz) {
     if (!r || !r->gpu || !m || !m->buf || m->n == 0 || r->target) return false;
+    if (r->rec) r->rec->bad = true;
     ensureBack(r);
     Cmd c;
     c.kind = Kind::Mesh;
@@ -1416,6 +1473,7 @@ G2Program* g2_CreateProgram(G2Renderer* r, const G2ProgramDesc& d) {
 
 bool g2_DrawProgram(G2Renderer* r, G2Program* p, G2Mesh* buf, int vertices, int instances, G2Texture* t, const void* uniforms, int bytes) {
     if (!r || !r->gpu || !p || !buf || r->target || !r->depth || vertices <= 0 || instances <= 0) return false;
+    if (r->rec) r->rec->bad = true;
     ensureBack(r);
     Cmd c;
     c.kind = Kind::Program;
@@ -1432,4 +1490,68 @@ bool g2_DrawProgram(G2Renderer* r, G2Program* p, G2Mesh* buf, int vertices, int 
     r->ublob.insert(r->ublob.end(), static_cast<const std::uint8_t*>(uniforms), static_cast<const std::uint8_t*>(uniforms) + c.ubytes);
     r->cmds.push_back(c);
     return true;
+}
+
+// ==========================================================================================
+// LR-194 step 4: recordings - what the client draws of a still thing (a roof, a wall) kept on the GPU once and
+// drawn again shifted with the camera, at the depth of the moment, instead of building its vertices each frame
+
+bool g2_BeginRecord(G2Renderer* r) {
+    if (!r || !r->gpu || r->rec || r->target) return false;
+    r->rec = new G2Rec();
+    r->rec->r = r;
+    return true;
+}
+
+G2Rec* g2_EndRecord(G2Renderer* r) {
+    if (!r || !r->rec) return nullptr;
+    G2Rec* rc = r->rec;
+    r->rec = nullptr;
+    if (rc->bad || rc->v.empty()) {
+        delete rc;
+        return nullptr;
+    }
+    rc->mesh = g2_CreateBuffer(r, rc->v.data(), rc->v.size() * sizeof(V));
+    std::vector<V>().swap(rc->v);
+    if (!rc->mesh) {
+        delete rc;
+        return nullptr;
+    }
+    rc->gen = r->texGen;
+    for (const G2Rec::Seg& sg : rc->segs)
+        for (int i = 0; i < sg.slots; ++i)
+            if (sg.tex[i]) ++r->recTex[sg.tex[i]];
+    return rc;
+}
+
+bool g2_DrawRecord(G2Renderer* r, G2Rec* rc, float dx, float dy) {
+    if (!r || !rc || !rc->mesh || rc->r != r || rc->gen != r->texGen || r->target || r->rec) return false;
+    ensureBack(r);
+    for (const G2Rec::Seg& sg : rc->segs) {
+        Cmd c;
+        c.kind = Kind::Replay;
+        c.target = &r->back;
+        std::copy(sg.tex, sg.tex + kSlots, c.tex);
+        std::copy(sg.smp, sg.smp + kSlots, c.smp);
+        c.slots = sg.slots;
+        c.blend = sg.blend;
+        c.clipOn = r->back.clipOn;
+        c.clip = r->back.clip;
+        c.first = sg.first, c.count = sg.count;
+        c.mesh = rc->mesh;
+        c.shift[0] = dx * r->sx, c.shift[1] = dy * r->sy, c.shift[2] = r->dz, c.shift[3] = 1;
+        r->cmds.push_back(c);
+    }
+    return true;
+}
+
+void g2_DestroyRecord(G2Rec* rc) {
+    if (!rc) return;
+    G2Renderer* r = rc->r;
+    if (r->rec == rc) r->rec = nullptr;
+    for (const G2Rec::Seg& sg : rc->segs)
+        for (int i = 0; i < sg.slots; ++i)
+            if (const auto it = sg.tex[i] ? r->recTex.find(sg.tex[i]) : r->recTex.end(); it != r->recTex.end() && --it->second <= 0) r->recTex.erase(it);
+    g2_DestroyMesh(rc->mesh);
+    delete rc;
 }

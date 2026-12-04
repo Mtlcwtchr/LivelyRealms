@@ -5069,6 +5069,7 @@ struct Window::Impl : Ctx {
             guard("grassGpu", [&] { drawGrassGpu(vc); });
             profKind(4);
         }
+        recBeginFrame();
         const bool treesGpu = gpuTrees(in3d);
         if (treesGpu) {
             profKind(-1);
@@ -5094,8 +5095,8 @@ struct Window::Impl : Ctx {
                     if (sp.tex == artTex || sp.tex == artSnowTex) drawUprightWind(sp, dd, it.decor->flip, it.wx, it.wy, seedAt(it.wx, it.wy), *it.decor->sprite);
                     else blit(sp, dd.x, dd.y, dd.w, dd.h);
                 }
-            } else if (it.kind == 2) guard("wall", [&] { drawWallBox(wallBoxes[it.idx]); });
-            else if (it.kind == 3) guard("roof", [&] { drawRoofSolid(roofSolids[it.idx]); });
+            } else if (it.kind == 2) guard("wall", [&] { drawWallCached(wallBoxes[it.idx]); });
+            else if (it.kind == 3) guard("roof", [&] { drawRoofCached(roofSolids[it.idx]); });
             else if (it.kind == 4) drawGrassBand(grassBands[it.idx]);
             else if (it.kind == 5) {   // LR-185: a wood's animal
                 const CritterNow& n = critterNow[it.idx];
@@ -6096,6 +6097,120 @@ struct Window::Impl : Ctx {
         return true;
     }
     // a wall piece: the side faces turned to the viewer, then its top; a door's leaf, a window's pane on the faces
+    // LR-181: a chimney's smoke (live: drawn every frame, also over a recorded roof)
+    struct RoofSmoke {
+        bool on = false;
+        double px = 0, py = 0, zt = 0, up = 0;
+        int n = 0;
+        ui::Colour c{};
+        std::uint32_t bh = 0;
+    };
+    RoofSmoke* roofSmokeOut = nullptr;   // set: drawRoofSolid hands the smoke here instead of drawing it
+    void drawRoofSmoke(const RoofSmoke& sm) {
+        if (!sm.on) return;
+        const double now = double(SDL_GetTicks()) / 1000.0;
+        for (int k = 0; k < sm.n; ++k) {
+            const double ph = std::fmod(now * 0.22 + double(k) / sm.n + double(sm.bh & 0xff) / 255.0, 1.0);
+            float sx, sy;
+            v3.project(sm.px, sm.py, sm.zt + 0.15 + sm.up * ph, sx, sy);
+            const float u = float(scale()), sz = std::round(2.0f + 5.0f * float(ph)) * u;
+            const float dx = std::round(float(std::sin(ph * 5.0 + k * 1.7) * 2.0 + ph * 6.0)) * u;
+            SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+            SDL_SetRenderDrawColorFloat(ren, sm.c.r, sm.c.g, sm.c.b, float((1.0 - ph) * 0.55));
+            const SDL_FRect pr{std::round(sx + dx - sz / 2), std::round(sy - sz / 2), sz, sz};
+            SDL_RenderFillRect(ren, &pr);
+        }
+    }
+    // LR-194 step 4: the walls and roofs drawn once and kept on the GPU (gpu2d recordings): a frame only shifts
+    // them with the camera, until they or the view change (LR_2D_NO_GPU_SOLIDS=1: built every frame as before)
+    struct RecSlot {
+        G2Rec* rec = nullptr;
+        std::uint64_t key = 0;
+        bool none = false;    // could not be kept with this key: draw it as before
+        double ox = 0, oy = 0;
+        int seen = 0;
+        RoofSmoke smoke;
+        RecSlot() = default;
+        RecSlot(const RecSlot&) = delete;
+        RecSlot& operator=(const RecSlot&) = delete;
+        RecSlot(RecSlot&& o) noexcept : rec(o.rec), key(o.key), none(o.none), ox(o.ox), oy(o.oy), seen(o.seen), smoke(o.smoke) { o.rec = nullptr; }
+        ~RecSlot() { reset(); }
+        void reset() {
+            if (rec) g2_DestroyRecord(rec);
+            rec = nullptr, none = false;
+        }
+    };
+    std::unordered_map<std::uint64_t, RecSlot> recSlots;
+    int recFrame = 0;
+    std::uint64_t recView = 0;   // this frame's view (the projection, the data): a key part of every recording
+    struct KeyMix {
+        std::uint64_t k = 1469598103934665603ull;
+        KeyMix& operator<<(std::uint64_t v) { k = (k ^ v) * 1099511628211ull; k ^= k >> 29; return *this; }
+        KeyMix& d(double v) { std::uint64_t u; std::memcpy(&u, &v, sizeof u); return *this << u; }
+        KeyMix& str(const std::string& v) { return *this << std::hash<std::string>{}(v); }
+    };
+    bool recOn() const { return gpuDepth() && !SDL_getenv("LR_2D_NO_GPU_SOLIDS"); }
+    void recBeginFrame() {
+        ++recFrame;
+        KeyMix m;
+        m.d(v3.tp).d(v3.c).d(v3.s).d(v3.pR).d(v3.pH).d(v3.dR).d(v3.dH).d(v3.vk) << dataGen << std::uint64_t(W) << std::uint64_t(H);
+        recView = m.k;
+        if (recFrame % 120 == 0)
+            for (auto it = recSlots.begin(); it != recSlots.end();) it = recFrame - it->second.seen > 240 ? recSlots.erase(it) : std::next(it);
+    }
+    template <class F>
+    RecSlot* drawRecorded(std::uint64_t id, std::uint64_t key, F&& draw) {
+        if (!recOn()) {
+            draw();
+            return nullptr;
+        }
+        // the world's origin on the screen: a still thing's vertices move with it
+        const double ox = v3.cx - (v3.camX * v3.c - v3.camY * v3.s) * v3.tp, oy = v3.cy - ((v3.camX * v3.s + v3.camY * v3.c) * v3.pR - v3.camH * v3.pH) * v3.tp;
+        key = (KeyMix() << key << recView).k;
+        RecSlot& sl = recSlots[id];
+        sl.seen = recFrame;
+        if (sl.key == key && sl.rec && g2_DrawRecord(ren, sl.rec, float(ox - sl.ox), float(oy - sl.oy))) return &sl;
+        if (sl.key == key && sl.none) {
+            draw();
+            return &sl;
+        }
+        sl.reset();
+        sl.key = key, sl.ox = ox, sl.oy = oy, sl.smoke = RoofSmoke{};
+        const bool rec = g2_BeginRecord(ren);
+        draw();
+        if (rec) sl.rec = g2_EndRecord(ren);
+        sl.none = !sl.rec;
+        return &sl;
+    }
+    void drawWallCached(const WallBox& b) {
+        KeyMix m;
+        m.d(b.x0).d(b.y0).d(b.x1).d(b.y1).d(b.base) << std::uint64_t(b.kind) << std::uint64_t(b.hz) << std::uint64_t(b.flip);
+        const std::uint64_t id = m.k;
+        m.d(b.top) << std::uint64_t(b.a) << std::uint64_t(b.b) << std::uint64_t(b.full) << std::uint64_t(std::int64_t(b.mat)) << b.seed;
+        m.d(b.edgeMid).d(b.edgeLen).d(b.alpha) << std::uint64_t(b.built) << std::uint64_t(b.first) << std::uint64_t(b.last) << std::uint64_t(b.aged)
+                                               << std::uint64_t(b.column);
+        m.d(b.colC.r).d(b.colC.g).d(b.colC.b).d(b.colC.a).str(b.colSet).str(b.material ? b.material : "");
+        drawRecorded(id, m.k, [&] { drawWallBox(b); });
+    }
+    void drawRoofCached(const RoofSolid& r) {
+        KeyMix m;
+        m << std::uint64_t(r.building) << 7u;
+        m.d(r.x0).d(r.y0);
+        const std::uint64_t id = m.k;
+        m.d(r.x1).d(r.y1).d(r.base) << std::uint64_t(r.gable) << std::uint64_t(std::int64_t(r.wallMat)) << std::uint64_t(aged(r.building));
+        m.str(r.cover);
+        for (const auto& [cx, cy] : r.cells) m << std::uint64_t(std::uint32_t(cx)) << std::uint64_t(std::uint32_t(cy));
+        RoofSmoke sm;
+        bool fresh = false;
+        RecSlot* sl = drawRecorded(id, m.k, [&] {
+            fresh = true;
+            roofSmokeOut = &sm;
+            drawRoofSolid(r);
+            roofSmokeOut = nullptr;
+        });
+        if (sl && fresh) sl->smoke = sm;
+        drawRoofSmoke(sl ? sl->smoke : sm);
+    }
     void drawWallBox(const WallBox& b) {
         const bool modules = V3J.value("solids", Json::object()).value("wall_style", std::string("procedural")) == "modules";
         if (!modules && drawWallProc(b)) return;   // LR-180
@@ -6529,20 +6644,13 @@ struct Window::Impl : Ctx {
                 const double t2[4][3] = {{x0 + in, y0 + in, zt}, {x1 - in, y0 + in, zt}, {x1 - in, y1 - in, zt}, {x0 + in, y1 - in, zt}};
                 quad3(t2, ui::Colour(0.1f, 0.08f, 0.07f, 1.0f), nullptr, 1.0f);
                 if (CH.value("smoke", true)) {
-                    const int n = std::clamp(CH.value("smoke_puffs", 5), 1, 12);
-                    const double up = CH.value("smoke_rise_m", 2.6), now = double(SDL_GetTicks()) / 1000.0;
-                    const ui::Colour sc = hexc(CH.value("smoke_colour", std::string("#e8e4dc")).c_str());
-                    for (int k = 0; k < n; ++k) {
-                        const double ph = std::fmod(now * 0.22 + double(k) / n + double(bh & 0xff) / 255.0, 1.0);
-                        float sx, sy;
-                        v3.project(px, py, zt + 0.15 + up * ph, sx, sy);
-                        const float u = float(scale()), sz = std::round(2.0f + 5.0f * float(ph)) * u;
-                        const float dx = std::round(float(std::sin(ph * 5.0 + k * 1.7) * 2.0 + ph * 6.0)) * u;
-                        SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
-                        SDL_SetRenderDrawColorFloat(ren, sc.r, sc.g, sc.b, float((1.0 - ph) * 0.55));
-                        const SDL_FRect pr{std::round(sx + dx - sz / 2), std::round(sy - sz / 2), sz, sz};
-                        SDL_RenderFillRect(ren, &pr);
-                    }
+                    RoofSmoke sm;
+                    sm.on = true, sm.px = px, sm.py = py, sm.zt = zt, sm.bh = bh;
+                    sm.n = std::clamp(CH.value("smoke_puffs", 5), 1, 12);
+                    sm.up = CH.value("smoke_rise_m", 2.6);
+                    sm.c = hexc(CH.value("smoke_colour", std::string("#e8e4dc")).c_str());
+                    if (roofSmokeOut) *roofSmokeOut = sm;   // LR-194: a recorded roof: the smoke goes on live
+                    else drawRoofSmoke(sm);
                 }
             }
         }
@@ -9116,6 +9224,7 @@ struct Window::Impl : Ctx {
         for (auto& [k, c] : chunks)
             if (c.tex) SDL_DestroyTexture(c.tex);
         groundMeshes.clear();   // LR-194: their GPU meshes go before the renderer
+        recSlots.clear();
         atlas.clear();
         bigAtlas.clear();
         atmos.release();

@@ -113,6 +113,15 @@ G2Mesh* g2_CreateBuffer(G2Renderer* r, const void* data, std::size_t bytes);   /
 G2Program* g2_CreateProgram(G2Renderer* r, const G2ProgramDesc& desc);           // lives as long as the renderer
 bool g2_DrawProgram(G2Renderer* r, G2Program* p, G2Mesh* buf, int vertices, int instances, G2Texture* t, const void* uniforms, int bytes);
 
+// LR-194 step 4: a recording - the draws between g2_BeginRecord and g2_EndRecord (drawn as usual, on the frame)
+// kept on the GPU, to be drawn again shifted by (dx, dy) at the depth set now (g2_SetDrawDepth). Null when they
+// could not be kept (another target, a clip, a mesh, the SDL back end); g2_DrawRecord false: draw them anew.
+struct G2Rec;
+bool g2_BeginRecord(G2Renderer* r);
+G2Rec* g2_EndRecord(G2Renderer* r);
+bool g2_DrawRecord(G2Renderer* r, G2Rec* rec, float dx, float dy);
+void g2_DestroyRecord(G2Rec* rec);
+
 // What the GPU layer did in the last frame (LR_2D_PROFILE).
 struct G2Stats {
     int draws = 0, passes = 0, uploads = 0, vertices = 0, commands = 0;
