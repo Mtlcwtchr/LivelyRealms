@@ -12,6 +12,8 @@
 
 #include <SDL3/SDL.h>
 
+#include <cstddef>
+
 struct G2Renderer;
 struct G2Texture;
 
@@ -87,6 +89,29 @@ G2Mesh* g2_CreateMesh(G2Renderer* r, const G2MeshVertex* v, int n);
 void g2_DestroyMesh(G2Mesh* m);
 // Draws the mesh on the frame shifted by (ox, oy), its depth z = 0.5 - (d + od) * kz, testing and writing it.
 bool g2_DrawMesh(G2Renderer* r, G2Mesh* m, G2Texture* t, float ox, float oy, float od, float kz);
+
+// LR-194 step 3: a vertex shader of the client's (SPIR-V, uniforms in set 1 binding 0, outputs as sprite.vert:
+// colour, uv, flat slot) over a buffer of the client's, on the frame with the depth buffer. `cutout`: the
+// fragment drops see-through pixels and writes the depth (the grass); otherwise it only tests it.
+struct G2Program;
+struct G2Attr {
+    int location;
+    SDL_GPUVertexElementFormat format;
+    int offset;
+};
+struct G2ProgramDesc {
+    const unsigned char* vertexSpv = nullptr;
+    std::size_t vertexSize = 0;
+    int stride = 0;
+    bool perInstance = false;   // the buffer advances per instance (the vertex index picks the corner)
+    G2Attr attrs[8] = {};
+    int numAttrs = 0;
+    bool cutout = false;
+    bool depthOnly = false;   // writes only the depth of the solid pixels (a pass after the colour one)
+};
+G2Mesh* g2_CreateBuffer(G2Renderer* r, const void* data, std::size_t bytes);   // freed by g2_DestroyMesh
+G2Program* g2_CreateProgram(G2Renderer* r, const G2ProgramDesc& desc);           // lives as long as the renderer
+bool g2_DrawProgram(G2Renderer* r, G2Program* p, G2Mesh* buf, int vertices, int instances, G2Texture* t, const void* uniforms, int bytes);
 
 // What the GPU layer did in the last frame (LR_2D_PROFILE).
 struct G2Stats {

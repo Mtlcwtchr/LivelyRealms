@@ -52,6 +52,7 @@
 #include "native/lpc2d.hpp"
 #include "native/pixels2d.hpp"
 #include "native/view3d.hpp"
+#include "native/gpu2d_shaders.h"   // LR-194: the GPU programs of the map (the grass)
 #include "sim/data_fs.hpp"
 
 namespace game2d {
@@ -4596,7 +4597,7 @@ struct Window::Impl : Ctx {
         grassBands.clear();
         if (in3d && grassCfg.on && artTex && v3.tp >= grassCfg.minPx) {   // LR-184: the grass in bands by depth, so a walker stands in it
             std::unordered_map<long long, std::size_t> bandOf;
-            for (const auto& [cx, cy] : vc) {
+            for (const auto& [cx, cy] : gpuGrass(in3d) ? std::vector<std::pair<int, int>>{} : vc) {   // LR-194: on the GPU no bands
                 const auto it = chunks.find(std::to_string(cx) + "," + std::to_string(cy));
                 if (it == chunks.end()) continue;
                 const bool thin = v3.tp < grassCfg.thinPx;
@@ -4844,11 +4845,16 @@ struct Window::Impl : Ctx {
             if (k >= 0) ++prof.n[kindName[k]];
         };
         const bool zItems = in3d && gpuDepth();   // LR-194: the drawables test their foot's depth against the ground
+        if (gpuGrass(in3d) && artTex && v3.tp >= grassCfg.minPx) {
+            profKind(-1);
+            guard("grassGpu", [&] { drawGrassGpu(vc); });
+            profKind(4);
+        }
         for (const Item& it : items) {
             profKind(-1);
             drawTris3d(occl, oi, it.y);
             profKind(std::clamp(it.kind, 0, 5));
-            if (zItems) g2_SetDrawDepth(ren, it.kind == 2 || it.kind == 3 ? 0.0f : depthZ(it.y));   // walls and roofs as before
+            if (zItems) g2_SetDrawDepth(ren, depthZ(it.y));
             if (it.kind == 1) {
                 float fx, fy;
                 toScreen(it.wx, it.wy, fx, fy);
@@ -4969,6 +4975,12 @@ struct Window::Impl : Ctx {
         GpuMesh gpu;               // LR-194: the same triangles on the GPU (when the frame has a depth buffer)
         float bx0 = 0, by0 = 0, bx1 = 0, by1 = 0;   // the screen box with the camera at the origin
         double dMid = 0;                            // the depth of its middle, to draw the chunks far first
+        GpuMesh grass;                              // LR-194: the chunk's tufts as instances (grass.vert)
+        int grassN = 0;
+        const void* grassSrc = nullptr;
+        std::size_t grassSrcN = 0;
+        unsigned grassVer = 0;
+        double gtp = 0, gc = 1, gs = 0, gpR = 0, gpH = 0, gdR = 0, gdH = 0;
         SDL_Texture* tex = nullptr;
         unsigned ver = 0;
         int st = 1;
@@ -5062,6 +5074,106 @@ struct Window::Impl : Ctx {
     static constexpr double kDepthZ = 1.0 / 4096.0;   // depth units (metres) -> the depth buffer's z
     static constexpr double kFootBias = 0.6;           // a drawable's foot counts this much nearer: its feet stay on a slope
     float depthZ(double d) const { return float(std::clamp(0.5 - (d + kFootBias) * kDepthZ, 0.0001, 0.9999)); }
+    // LR-194 step 3: the grass on the GPU - each chunk's tufts once as instances, the wind, the feet and the
+    // pointer in grass.vert; the tufts write the depth, so a walker behind a tuft is hidden by it
+    struct GrassInst {
+        float wx, wy, gh, ph;
+        float bx, by, d, flower;
+        float r, g, b, a;
+        float u0, v0, u1, v1;
+        float sw, sh;
+    };
+    G2Program* grassProg = nullptr;       // the tufts' colour: blended far first, testing the depth
+    G2Program* grassDepthProg = nullptr;  // then the depth of their solid pixels, for the walkers behind them
+    bool gpuGrass(bool in3d) const { return in3d && gpuDepth() && grassCfg.on && grassTex && !SDL_getenv("LR_2D_NO_GPU_GRASS"); }
+    void buildGrassGpu(GroundMesh& gm, const Chunk& ch, const HeightPatch& hp) {
+        gm.grass.reset();
+        gm.grassN = 0;
+        gm.grassSrc = ch.grass.data(), gm.grassSrcN = ch.grass.size(), gm.grassVer = hp.ver;
+        gm.gtp = v3.tp, gm.gc = v3.c, gm.gs = v3.s, gm.gpR = v3.pR, gm.gpH = v3.pH, gm.gdR = v3.dR, gm.gdH = v3.dH;
+        if (ch.grass.empty()) return;
+        const GrassCfg& c = grassCfg;
+        float tw = 1, th = 1;
+        SDL_GetTextureSize(grassTex, &tw, &th);
+        std::vector<GrassInst> v;
+        v.reserve(ch.grass.size());
+        for (const Chunk::Tuft& u : ch.grass) {
+            const SDL_FRect& src = u.flower ? c.flowers[u.spr] : c.spr[u.spr];
+            const double gh = groundH(u.x, u.y), X = u.x, Y = u.y;
+            const float bx = float((X * v3.c - Y * v3.s) * v3.tp), by = float(((X * v3.s + Y * v3.c) * v3.pR - gh * v3.pH) * v3.tp);
+            const float d = float((X * v3.s + Y * v3.c) * v3.dR + gh * v3.dH);
+            v.push_back({u.x, u.y, float(gh), u.ph, bx, by, d, u.flower ? 1.0f : 0.0f, u.r, u.g, u.b, 1.0f,
+                         (src.x + 0.01f) / tw, (src.y + 0.01f) / th, (src.x + src.w - 0.01f) / tw, (src.y + src.h - 0.01f) / th, src.w, src.h});
+        }
+        // far first, as the bands were drawn (the thinning keeps every other of the chunk's own order)
+        std::vector<int> ord(v.size());
+        for (std::size_t i = 0; i < ord.size(); ++i) ord[i] = int(i);
+        std::stable_sort(ord.begin(), ord.end(), [&](int a, int b) { return v[std::size_t(a)].d < v[std::size_t(b)].d; });
+        std::vector<GrassInst> sorted(v.size());
+        for (std::size_t i = 0; i < ord.size(); ++i) sorted[i] = v[std::size_t(ord[i])], sorted[i].a = float(ord[i] & 1);
+        v.swap(sorted);
+        gm.grass.m = g2_CreateBuffer(ren, v.data(), v.size() * sizeof(GrassInst));
+        gm.grassN = gm.grass.m ? int(v.size()) : 0;
+    }
+    void drawGrassGpu(const std::vector<std::pair<int, int>>& vc) {
+        if (!grassProg) {
+            G2ProgramDesc d;
+            d.vertexSpv = g2_grass_vert_spv, d.vertexSize = sizeof g2_grass_vert_spv;
+            d.stride = int(sizeof(GrassInst));
+            d.perInstance = true;
+            d.attrs[0] = {0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, int(offsetof(GrassInst, wx))};
+            d.attrs[1] = {1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, int(offsetof(GrassInst, bx))};
+            d.attrs[2] = {2, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, int(offsetof(GrassInst, r))};
+            d.attrs[3] = {3, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, int(offsetof(GrassInst, u0))};
+            d.attrs[4] = {4, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, int(offsetof(GrassInst, sw))};
+            d.numAttrs = 5;
+            grassProg = g2_CreateProgram(ren, d);
+            d.depthOnly = true;
+            grassDepthProg = g2_CreateProgram(ren, d);
+            if (!grassProg || !grassDepthProg) return;
+        }
+        const GrassCfg& c = grassCfg;
+        struct U {
+            float size[4], off[4], jx[4], jy[4], wind[4], sway[4], mouse[4], part[4], bend[4], feet[32][4];
+        } u{};
+        const float ox = float(v3.cx - (v3.camX * v3.c - v3.camY * v3.s) * v3.tp);
+        const float oy = float(v3.cy - ((v3.camX * v3.s + v3.camY * v3.c) * v3.pR - v3.camH * v3.pH) * v3.tp);
+        const double od = -(v3.camX * v3.s + v3.camY * v3.c) * v3.dR - v3.camH * v3.dH;
+        const double dl = std::max(1e-6, std::hypot(c.dirX, c.dirY));
+        const float tp = float(v3.tp);
+        u.size[0] = 2.0f / float(W), u.size[1] = 2.0f / float(H), u.size[2] = float(kDepthZ), u.size[3] = float(nowMs() / 1000.0);
+        u.off[0] = ox, u.off[1] = oy, u.off[2] = float(od), u.off[3] = v3.tp < c.thinPx ? 1.0f : 0.0f;
+        u.jx[0] = float(v3.c) * tp, u.jx[1] = float(-v3.s) * tp, u.jx[2] = 0, u.jx[3] = float(v3.tp / c.ppm);
+        u.jy[0] = float(v3.s * v3.pR) * tp, u.jy[1] = float(v3.c * v3.pR) * tp, u.jy[2] = float(-v3.pH) * tp, u.jy[3] = float(c.ppm);
+        u.wind[0] = float(c.dirX / dl), u.wind[1] = float(c.dirY / dl), u.wind[2] = float(c.gustSpeed), u.wind[3] = float(c.gustScale);
+        u.sway[0] = float(c.swayM), u.sway[1] = float(c.swayHz), u.sway[2] = float(c.gustM);
+        u.mouse[0] = float(grassMx), u.mouse[1] = float(grassMy), u.mouse[2] = float(grassMk), u.mouse[3] = float(c.mouseR);
+        u.part[0] = float(c.mousePush), u.part[1] = float(c.mouseSquash), u.part[2] = float(c.bendR), u.part[3] = float(c.bendPush);
+        int nf = 0;
+        for (const auto& [key, list] : grassFeet)
+            for (const auto& [px, py] : list)
+                if (nf < 64) u.feet[nf / 2][(nf & 1) * 2] = px, u.feet[nf / 2][(nf & 1) * 2 + 1] = py, ++nf;
+        u.bend[0] = float(c.bendSquash), u.bend[1] = float(nf);
+        const float W0 = -float(tilePx()) * 4, H0 = -float(tilePx()) * 2, W1 = mapW() + float(tilePx()) * 4, H1 = mapH() + float(tilePx()) * 6;
+        for (const auto& [cx, cy] : vc) {
+            const long long key = (long long)cx * 65536 + cy;
+            const auto ci = chunks.find(std::to_string(cx) + "," + std::to_string(cy));
+            const auto hi = heights.find(key);
+            const auto gi = groundMeshes.find(key);
+            if (ci == chunks.end() || hi == heights.end() || gi == groundMeshes.end()) continue;
+            GroundMesh& gm = gi->second;
+            if (gm.bx1 + ox < W0 || gm.bx0 + ox > W1 || gm.by1 + oy < H0 || gm.by0 + oy > H1) continue;
+            const Chunk& ch = ci->second;
+            if (gm.grassSrc != ch.grass.data() || gm.grassSrcN != ch.grass.size() || gm.grassVer != hi->second.ver || gm.gtp != v3.tp ||
+                gm.gc != v3.c || gm.gs != v3.s || gm.gpR != v3.pR || gm.gpH != v3.pH || gm.gdR != v3.dR || gm.gdH != v3.dH)
+                timed("grassBuild", [&] { buildGrassGpu(gm, ch, hi->second); });
+            if (gm.grassN > 0) {
+                g2_DrawProgram(ren, grassProg, gm.grass.m, 6, gm.grassN, grassTex, &u, int(sizeof u));
+                g2_DrawProgram(ren, grassDepthProg, gm.grass.m, 6, gm.grassN, grassTex, &u, int(sizeof u));
+            }
+        }
+    }
+
     // every visible cell as two triangles over its corners' heights, its tile from the chunk's
     // texture, lit by its slope; drawn far to near
     void drawGround3d(const std::vector<std::pair<int, int>>& vc) {
