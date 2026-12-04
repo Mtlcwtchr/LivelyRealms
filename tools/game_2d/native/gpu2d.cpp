@@ -115,6 +115,7 @@ struct G2Renderer {
     SDL_GPUDevice* dev = nullptr;
     bool claimed = false;
     int vsync = 1;
+    Uint64 paceNs = 0, nextNs = 0;   // vsync over MAILBOX: frames held to the display's refresh
     G2Texture back;              // the frame; blitted to the swapchain on present
     G2Texture* target = nullptr; // null = back
     float dr = 1, dg = 1, db = 1, da = 1;
@@ -504,23 +505,28 @@ void flush(G2Renderer* r, bool present, ReadBack* read) {
     if (r->staging.capacity() > (64u << 20)) std::vector<std::uint8_t>().swap(r->staging);
 }
 
-// The swapchain's present mode. With vsync FIFO and up to 3 frames in flight (on a laptop whose screen hangs
-// on the other GPU, 2 frames make FIFO wait an extra refresh); without it MAILBOX, else IMMEDIATE.
+// The swapchain's present mode. FIFO waits a whole extra refresh and more on a laptop whose screen hangs on
+// the other GPU (RTX 3070 + Intel UHD at 144 Hz: exactly 30 FPS), so vsync is MAILBOX where the window has
+// it, paced to the display's refresh here, and FIFO otherwise. Without vsync MAILBOX, else IMMEDIATE.
 // LR_2D_PRESENT=fifo|mailbox|immediate and LR_2D_FRAMES=1..3 override (measuring).
 bool applyPresent(G2Renderer* r) {
     auto ok = [&](SDL_GPUPresentMode m) { return SDL_WindowSupportsGPUPresentMode(r->dev, r->win, m); };
     SDL_GPUPresentMode m = SDL_GPU_PRESENTMODE_VSYNC;
-    if (r->vsync == 0) {
-        if (ok(SDL_GPU_PRESENTMODE_MAILBOX)) m = SDL_GPU_PRESENTMODE_MAILBOX;
-        else if (ok(SDL_GPU_PRESENTMODE_IMMEDIATE)) m = SDL_GPU_PRESENTMODE_IMMEDIATE;
-    }
+    if (ok(SDL_GPU_PRESENTMODE_MAILBOX)) m = SDL_GPU_PRESENTMODE_MAILBOX;
+    else if (r->vsync == 0 && ok(SDL_GPU_PRESENTMODE_IMMEDIATE)) m = SDL_GPU_PRESENTMODE_IMMEDIATE;
     if (const char* e = SDL_getenv("LR_2D_PRESENT")) {
         const std::string v = e;
         const SDL_GPUPresentMode want = v == "mailbox" ? SDL_GPU_PRESENTMODE_MAILBOX
                                         : v == "immediate" ? SDL_GPU_PRESENTMODE_IMMEDIATE : SDL_GPU_PRESENTMODE_VSYNC;
         if (ok(want)) m = want;
     }
-    int frames = 3;
+    r->paceNs = 0;
+    if (r->vsync != 0 && m == SDL_GPU_PRESENTMODE_MAILBOX) {
+        const SDL_DisplayMode* dm = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(r->win));
+        const float hz = dm && dm->refresh_rate > 1 ? dm->refresh_rate : 60.0f;
+        r->paceNs = Uint64(1e9 / hz);
+    }
+    int frames = 2;
     if (const char* e = SDL_getenv("LR_2D_FRAMES")) frames = std::clamp(std::atoi(e), 1, 3);
     SDL_SetGPUAllowedFramesInFlight(r->dev, Uint32(frames));
     return SDL_SetGPUSwapchainParameters(r->dev, r->win, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, m);
@@ -1213,6 +1219,11 @@ bool g2_RenderPresent(G2Renderer* r) {
     if (!r->gpu) return SDL_RenderPresent(r->sdl);
     ensureBack(r);
     flush(r, true, nullptr);
+    if (r->paceNs) {   // vsync over MAILBOX: no faster than the display shows
+        const Uint64 now = SDL_GetTicksNS();
+        if (r->nextNs > now) SDL_DelayPrecise(r->nextNs - now);
+        r->nextNs = std::max(r->nextNs + r->paceNs, SDL_GetTicksNS());
+    }
     r->last = r->stats;
     r->stats = {};
     return true;
