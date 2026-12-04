@@ -1,0 +1,4 @@
+openings_sheet.png exit=0
+roofs_sheet.png exit=0
+furniture_b.png exit=0
+furniture_a.png exit=0

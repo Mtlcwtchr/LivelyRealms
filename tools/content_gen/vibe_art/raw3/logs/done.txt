@@ -1,0 +1,8 @@
+nature_mountain exit 0
+nature_nile exit 0
+crops exit 0
+nature_forest exit 0
+nature_north exit 0
+nature_mediterranean exit 0
+nature_steppe exit 0
+village_decor exit 0
