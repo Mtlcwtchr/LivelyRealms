@@ -5744,13 +5744,23 @@ struct Window::Impl : Ctx {
     std::vector<WallBox> wallBoxes;
     std::vector<RoofSolid> roofSolids;
     // this frame's walls (1 m pieces of the edges) and roofs (a hip roof over each closed building)
+    std::uint64_t solidsKey = 0;   // LR-194: what the walls and roofs were last made from (kept until it changes)
     void buildSolids() {
+        const auto open = roofMode == "auto" ? openBuildings() : std::vector<long long>{};
+        {
+            KeyMix m;
+            m << std::uint64_t(chunkVersion) << dataGen << std::uint64_t(reinterpret_cast<std::uintptr_t>(buildTex))
+              << std::uint64_t(reinterpret_cast<std::uintptr_t>(decalTex)) << open.size();
+            m.d(decalShare).str(roofMode);
+            for (long long b : open) m << std::uint64_t(b);
+            if (m.k == solidsKey && !SDL_getenv("LR_2D_NO_SOLIDS_CACHE")) return;
+            solidsKey = m.k;
+        }
         wallBoxes.clear();
         roofSolids.clear();
         const Json S = V3J.value("solids", Json::object());
         const double wallM = S.value("wall_m", 2.6), openM = S.value("wall_open_m", 0.7), thick = S.value("wall_thick_m", 0.3), planM = S.value("wall_plan_m", 0.25);
         const bool none = roofMode == "none";
-        const auto open = roofMode == "auto" ? openBuildings() : std::vector<long long>{};
         auto isOpen = [&](long long b) { return none || std::find(open.begin(), open.end(), b) != open.end(); };
         // the rooms of the open buildings: their walls are cut low
         std::vector<std::array<double, 4>> openRooms;
