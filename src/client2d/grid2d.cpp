@@ -47,6 +47,8 @@ GroundRules GroundRules::fromJson(const Json& j) {
     if (j.contains("square")) r.square = groundFromName(j.value("square", std::string("road")), Ground::road);
     r.shoreJitterM = j.value("shore_jitter_m", r.shoreJitterM);
     r.bankM = j.value("bank_m", r.bankM);
+    r.biomeJitterM = j.value("biome_jitter_m", r.biomeJitterM);
+    r.zoneJitterM = j.value("zone_jitter_m", r.zoneJitterM);
     return r;
 }
 
@@ -120,7 +122,11 @@ Ground groundAt(const World& w, const GroundRules& r, int x, int y) {
         for (const auto& z : s.zones) {
             bool found = false;
             const Ground zg = zoneGround(r, z.kind, found);
-            if (found && insideZone(z, p)) g = zg;
+            // LR-185: a field keeps its ruled edge; a pasture's grass runs into the land round it
+            const bool soft = zg == Ground::grass || zg == Ground::meadow || zg == Ground::forest;
+            const double zj = soft ? r.zoneJitterM : 0.0;
+            const Vec2 q = zj > 0 ? Vec2{p.x + zj * vnoise(p.x, p.y, 6.0, 21), p.y + zj * vnoise(p.x, p.y, 6.0, 22)} : p;
+            if (found && insideZone(z, q)) g = zg;
         }
         if (s.squareR > 0 && dist(p, s.square) <= s.squareR) g = r.square;
         for (std::size_t i = 0; i < s.roads.size(); ++i) {
@@ -143,7 +149,13 @@ Ground groundAt(const World& w, const GroundRules& r, int x, int y) {
             wetAt(w, r, p.x, p.y - b))
             return Ground::sand;
     }
-    const std::string& biome = w.map().biomeAt(p);
+    // LR-185: the biome grid is coarse (cellM squares): its borders wander, big bays and small tongues
+    Vec2 bp = p;
+    if (const double j = r.biomeJitterM; j > 0) {
+        bp.x += j * (vnoise(p.x, p.y, 70.0, 31) + 0.3 * vnoise(p.x, p.y, 17.0, 33) + 0.1 * vnoise(p.x, p.y, 5.0, 35));
+        bp.y += j * (vnoise(p.x, p.y, 70.0, 32) + 0.3 * vnoise(p.x, p.y, 17.0, 34) + 0.1 * vnoise(p.x, p.y, 5.0, 36));
+    }
+    const std::string& biome = w.map().biomeAt(bp);
     auto it = r.biome.find(biome);
     return it == r.biome.end() ? Ground::grass : it->second;
 }

@@ -25,7 +25,9 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iomanip>
 #include <map>
+#include <thread>
 #include <queue>
 #include <regex>
 #include <set>
@@ -79,6 +81,7 @@ constexpr int T = 16, CH = 64;
 constexpr int kPage = 1024, kCell = 34;   // atlas pages, one picture a cell with a gap round it (LR-159: up to 32 px)
 
 double nowMs() { return double(SDL_GetTicks()); }
+double preciseMs() { return double(SDL_GetTicksNS()) / 1e6; }   // LR-185: the profile's clock
 
 // LR-142: through the data layers (mods, the data folder beside the exe): a JSON file is the
 // layered JSON, anything else the top layer's file.
@@ -231,6 +234,7 @@ struct Chunk {
 struct HeightPatch {
     int x0 = 0, y0 = 0, w = 0, h = 0;
     std::vector<float> v;
+    unsigned ver = 0;   // LR-185: bumped on each new set of heights (the cached ground mesh follows)
     float at(int x, int y) const { return v[std::size_t(y) * std::size_t(w + 1) + std::size_t(x)]; }
 };
 
@@ -623,6 +627,8 @@ struct Window::Impl : Ctx {
     };
     std::vector<GrassBand> grassBands;
     std::unordered_map<long long, std::vector<std::pair<float, float>>> grassFeet;   // who walks where, by the cell
+    std::vector<std::uint8_t> feetNear;   // LR-185: 1 where a cell is next to a foot (the view's cells from feetX0, feetY0)
+    int feetX0 = 0, feetY0 = 0, feetW = 0, feetH = 0;
     double grassMx = 0, grassMy = 0, grassMk = 0, grassMt = 0;   // LR-185: the pointer parting the grass (eased), its strength
     std::unordered_map<long long, std::vector<std::uint8_t>> paintCells;   // LR-185: the painted land by the cell: 0 the ground's own, 1 rock, 2 snow, 3 bare earth
     Json NART = Json::object();     // LR-184: nature_art.json (drawn nature by the belts of the setting)
@@ -2443,6 +2449,19 @@ struct Window::Impl : Ctx {
                         if (auto v = names(list); !v.empty()) tallOfSet[set][type] = std::move(v);
         for (auto& [k, c] : chunks) c.scattered = false;
     }
+    // LR-185: rows [0, n) split over the cores (the painting of a chunk: each row writes only its own pixels)
+    template <class F>
+    static void parallelRows(int n, F&& f) {
+        static const int cores = SDL_getenv("LR_2D_PAINT_THREADS") ? std::max(1, std::atoi(SDL_getenv("LR_2D_PAINT_THREADS"))) : int(std::clamp(std::thread::hardware_concurrency(), 1u, 12u));
+        const int k = std::min(cores, std::max(1, n / 16));
+        if (k <= 1) return void(f(0, n));
+        std::vector<std::thread> ts;
+        ts.reserve(std::size_t(k - 1));
+        const int per = (n + k - 1) / k;
+        for (int i = 1; i < k; ++i) ts.emplace_back([&, i] { f(std::min(n, i * per), std::min(n, (i + 1) * per)); });
+        f(0, std::min(n, per));
+        for (auto& t : ts) t.join();
+    }
     static std::uint32_t hash2(int x, int y, std::uint32_t seed) {
         std::uint32_t h = std::uint32_t(x) * 374761393u + std::uint32_t(y) * 668265263u + seed * 2246822519u;
         h = (h ^ (h >> 13)) * 1274126177u;
@@ -3033,7 +3052,8 @@ struct Window::Impl : Ctx {
             ixs[std::size_t(px)] = int(f);
             cr(u - f, &wxs[std::size_t(px) * 4]);
         }
-        for (int py = 0; py < HH; ++py) {
+        parallelRows(HH, [&](int r0, int r1) {
+        for (int py = r0; py < r1; ++py) {
             const double v = (py - 1 + 0.5) / P, fv = std::floor(v);
             const int iy = int(fv);
             double wy[4];
@@ -3049,6 +3069,7 @@ struct Window::Impl : Ctx {
                 H[std::size_t(py) * HW + px] = float(sum);
             }
         }
+        });
         // the lowest ground within snowPromR of a coarse grid's points (every 8 m): a point's
         // rise over it is how much of a peak it is
         const int LS = 8, LW = w / LS + 2, LH = h / LS + 2;
@@ -3086,7 +3107,16 @@ struct Window::Impl : Ctx {
         std::vector<std::int16_t> matBuf(buf.size(), -1);   // LR-185: the pixel's material (-1 a tile) and its tone, for the edges
         std::vector<std::uint8_t> toneBuf(buf.size(), 0);
         const double step = 1.0 / P;
-        for (int py = 0; py < PH; ++py)
+        // LR-185: each ground's paving (the belt's own), found once here: the rows below run on several cores and only read it
+        std::vector<const TileStones*> tileOfGround(names.size(), nullptr);
+        for (std::size_t g = 0; g < names.size(); ++g) {
+            if (!names[g].is_string()) continue;
+            std::string tname = tileSprite(names[g].get<std::string>(), 0);
+            if (beltTiles) if (const auto bt = beltTiles->find(tname); bt != beltTiles->end()) tname = bt->second;
+            tileOfGround[g] = &stonesOf(tname);
+        }
+        parallelRows(PH, [&](int r0, int r1) {
+        for (int py = r0; py < r1; ++py)
             for (int px = 0; px < PW; ++px) {
                 const int cxl = px / P, cyl = py / P;
                 int ownMat = gm[std::size_t(cyl + 1) * GW + (cxl + 1)];
@@ -3115,10 +3145,8 @@ struct Window::Impl : Ctx {
                         const std::uint32_t hw = hash2(x0 * P + px, y0 * P + py, 97u);
                         const double rnd = double(hw & 0xffff) / 65535.0;
                         std::uint32_t outc = 0;
-                        const std::string gname = gi < int(names.size()) && names[std::size_t(gi)].is_string() ? names[std::size_t(gi)].get<std::string>() : std::string();
-                        std::string tname = tileSprite(gname, 0);
-                        if (beltTiles) if (const auto bt = beltTiles->find(tname); bt != beltTiles->end()) tname = bt->second;   // the belt's own paving
-                        const TileStones& ts = stonesOf(tname);
+                        static const TileStones noStones;
+                        const TileStones& ts = gi < int(tileOfGround.size()) && tileOfGround[std::size_t(gi)] ? *tileOfGround[std::size_t(gi)] : noStones;
                         if (ts.size > 0) {
                             // a drawn texture spans period metres of the world; a 1 m tile its cell
                             const double ux = ts.period > 1 ? wx / ts.period - std::floor(wx / ts.period) : fx, uy = ts.period > 1 ? wy / ts.period - std::floor(wy / ts.period) : fy;
@@ -3231,13 +3259,15 @@ struct Window::Impl : Ctx {
                 buf[std::size_t(py) * PW + px] = pm.ramp[std::size_t(k)];
                 matBuf[std::size_t(py) * PW + px] = std::int16_t(mat), toneBuf[std::size_t(py) * PW + px] = std::uint8_t(k);
             }
+        });
         if (edgeOver > 0) {   // LR-185: the lip of the higher surface and its shadow on the lower one
             auto rk = [&](int px, int py, int self) {
                 if (px < 0 || py < 0 || px >= PW || py >= PH) return self;
                 const int m = matBuf[std::size_t(py) * PW + px];
                 return m < 0 ? -1 : edgeRank[std::size_t(m)] < 0 ? -2 : edgeSoft[std::size_t(m)] ? 0 : 1 + edgeRank[std::size_t(m)];
             };
-            for (int py = 0; py < PH; ++py)
+            parallelRows(PH, [&](int r0, int r1) {
+            for (int py = r0; py < r1; ++py)
                 for (int px = 0; px < PW; ++px) {
                     const std::size_t i = std::size_t(py) * PW + px;
                     const int m = matBuf[i];
@@ -3265,6 +3295,7 @@ struct Window::Impl : Ctx {
                         else if (hi2 >= 1 && ((px + py) & 1)) buf[i] = std::uint32_t(edgeShadowA * 2 / 3) << 24 | 0x1a140e;
                     }
                 }
+            });
         }
         {   // LR-185: what grows follows the painted land
             auto& pc = paintCells[(long long)int(std::floor(double(x0) / CH)) * 65536 + int(std::floor(double(y0) / CH))];
@@ -3964,30 +3995,83 @@ struct Window::Impl : Ctx {
         c.glyph = glyphs;
         c.as3d = use3d();
     }
+    // LR-185: LR_2D_PROFILE=1: where a frame's time goes, printed every 2 s (ms a frame); LR_2D_PAN="dx,dy" m/s moves the camera
+    struct Prof {
+        bool on = false;
+        double since = 0;
+        int frames = 0;
+        std::map<std::string, double> ms;   // a part -> its ms over the window
+        std::map<std::string, int> n;       // a count -> over the window
+    } prof;
+    double panX = 0, panY = 0;
+    template <class F>
+    void timed(const char* what, F&& f) {
+        if (!prof.on) return void(f());
+        const double t0 = preciseMs();
+        f();
+        prof.ms[what] += preciseMs() - t0, ++prof.n[what];
+    }
+    void profFrame() {
+        if (!prof.on) return;
+        ++prof.frames;
+        const double t = preciseMs();
+        if (prof.since == 0) prof.since = t;
+        if (t - prof.since < 2000) return;
+        const double f = std::max(1, prof.frames);
+        std::cerr << "PROF fps " << int(f * 1000 / (t - prof.since)) << " zoom " << zoom << (farZoom ? " far" : "") << " chunks " << chunks.size() << " |";
+        for (const auto& [k, v] : prof.ms) std::cerr << " " << k << " " << std::fixed << std::setprecision(1) << v / f;
+        std::cerr << " | per frame:";
+        for (const auto& [k, v] : prof.n) std::cerr << " " << k << " " << std::setprecision(2) << v / f;
+        std::cerr << std::endl;
+        prof.ms.clear(), prof.n.clear(), prof.frames = 0, prof.since = t;
+    }
     void requestChunk(int cx, int cy) {
         const std::string k = std::to_string(cx) + "," + std::to_string(cy);
         int code = 0;
-        const std::string b = host->call("GET", "/api/grid?x=" + std::to_string(cx * CH) + "&y=" + std::to_string(cy * CH) +
-                                                    "&w=" + std::to_string(CH) + "&h=" + std::to_string(CH),
-                                         "", &code);
+        std::string b;
+        timed("req", [&] { b = host->call("GET", "/api/grid?x=" + std::to_string(cx * CH) + "&y=" + std::to_string(cy * CH) +
+                                                     "&w=" + std::to_string(CH) + "&h=" + std::to_string(CH),
+                                          "", &code); });
         if (code != 200) return;
         Chunk& c = chunks[k];
         c.at = nowMs();
         if (c.painted && c.body == b) return;
+        Json nj = parseOr(b, Json::object());
+        // LR-185: only the things changed (a felled tree, a dropped pot, a crop's growth shows in "things" too): the
+        // painted ground and its neighbours stay as they are; a repaint of nine chunks every few seconds was a stall
+        auto groundSig = [](const Json& j) {
+            std::string sig;
+            for (const char* k : {"w", "h", "x0", "y0", "ground", "var", "level", "crop", "hm", "edges", "rooms", "roofs"})
+                if (const auto it = j.find(k); it != j.end()) sig += it->dump(), sig += '|';
+            return sig;
+        };
+        if (c.painted && c.j.is_object() && groundSig(nj) == groundSig(c.j)) {
+            if (prof.on) ++prof.n["things"];
+            c.body = b;
+            c.j = std::move(nj);
+            c.scattered = false;   // the scatter keeps clear of the things (its own chunk only; the grass comes out the same)
+            ++chunkVersion;
+            return;
+        }
+        if (prof.on && c.painted) ++prof.n["changed"];
+        // LR-185: a crop grown, a floor laid, a wall raised: the chunk itself is painted again; the
+        // neighbours (their edges look over the border) only when the land itself or the heights changed
+        const bool landChanged = !c.painted || !c.j.is_object() || str(nj, "ground") != str(c.j, "ground") || nj.value("hm", Json()) != c.j.value("hm", Json());
         c.body = b;
-        c.j = parseOr(b, Json::object());
+        c.j = std::move(nj);
         c.painted = false;
         ++chunkVersion;
         // LR-179: the ground edges and the scatter look over the border: the neighbours follow
         for (int dy = -1; dy <= 1; ++dy)
             for (int dx = -1; dx <= 1; ++dx)
-                if (const auto nb = chunks.find(std::to_string(cx + dx) + "," + std::to_string(cy + dy)); nb != chunks.end())
+                if (const auto nb = chunks.find(std::to_string(cx + dx) + "," + std::to_string(cy + dy)); nb != chunks.end() && (landChanged || (dx == 0 && dy == 0)))
                     nb->second.painted = false, nb->second.scattered = false;
         // LR-178: the corner heights (decimetres) for the 3D view
         const Json& hm = c.j.contains("hm") ? c.j["hm"] : Json();
         const int w = int(num(c.j, "w")), h = int(num(c.j, "h"));
         if (hm.is_array() && w > 0 && h > 0 && hm.size() == std::size_t(w + 1) * std::size_t(h + 1)) {
             HeightPatch& hp = heights[(long long)cx * 65536 + cy];
+            ++hp.ver;
             hp.x0 = int(num(c.j, "x0")), hp.y0 = int(num(c.j, "y0")), hp.w = w, hp.h = h;
             hp.v.resize(hm.size());
             for (std::size_t i = 0; i < hm.size(); ++i) hp.v[i] = hm[i].is_number() ? hm[i].get<float>() / 10.0f : 0.0f;
@@ -4426,7 +4510,7 @@ struct Window::Impl : Ctx {
         lightProps();   // LR-185: the upright pictures lit for the camera's turn
         fill(0, 0, float(W), float(H), glyphs ? hexc("#100c08") : hexc("#1a2a12"));
         const auto vc = visibleChunks();
-        int asked = 0;
+        int asked = 0, repaints = 0;
         const double t = nowMs();
         for (const auto& [cx, cy] : vc) {
             const std::string k = std::to_string(cx) + "," + std::to_string(cy);
@@ -4440,7 +4524,8 @@ struct Window::Impl : Ctx {
                 ++asked;
                 requestChunk(cx, cy);   // things change: felled trees, new pieces
             }
-            if (!c.painted || c.glyph != glyphs || c.as3d != use3d()) paintChunk(c);
+            // LR-185: a chunk with a picture already waits its turn: one repaint a frame, the old picture meanwhile
+            if ((!c.painted || c.glyph != glyphs || c.as3d != use3d()) && (!c.tex || repaints++ < 1)) timed("paint", [&] { paintChunk(c); });
             if (!c.tex) continue;
             if (use3d()) continue;   // LR-178: laid over the relief below (drawGround3d)
             float sx, sy;
@@ -4465,6 +4550,8 @@ struct Window::Impl : Ctx {
             double wx = 0, wy = 0;
         };
         std::vector<Item> items;
+        double tItems = prof.on ? preciseMs() : 0;   // LR-185: the profile of the list's making
+        auto lap = [&](const char* k) { if (prof.on) { const double n = preciseMs(); prof.ms[k] += n - tItems; tItems = n; } };
         critterNow.clear();
         const Json thin = MAP.value("thin", Json::object());
         for (const auto& [cx, cy] : vc) {
@@ -4484,7 +4571,7 @@ struct Window::Impl : Ctx {
             }
             if (in3d) {   // LR-179: the scatter
                 Chunk& ch = it->second;
-                if (!ch.scattered) scatterChunk(ch);
+                if (!ch.scattered) timed("scatter", [&] { scatterChunk(ch); });
                 for (const Chunk::Decor& d : ch.decor) {
                     if (d.x < wx0 || d.x > wx1 || d.y < wy0 || d.y > wy1) continue;
                     Item q{v3.depth(d.x, d.y, groundH(d.x, d.y)), nullptr, nullptr};
@@ -4501,6 +4588,7 @@ struct Window::Impl : Ctx {
                 }
             }
         }
+        lap("m.things");
         grassBands.clear();
         if (in3d && grassCfg.on && artTex && v3.tp >= grassCfg.minPx) {   // LR-184: the grass in bands by depth, so a walker stands in it
             std::unordered_map<long long, std::size_t> bandOf;
@@ -4548,7 +4636,19 @@ struct Window::Impl : Ctx {
             for (const Json& p : people)
                 if (const auto pv = vis.find(ident(p, "id")); pv != vis.end())
                     grassFeet[(long long)std::floor(pv->second.x) * 100003LL + (long long)std::floor(pv->second.y)].push_back({float(pv->second.x), float(pv->second.y)});
+            // LR-185: the cells near a foot as a bitmap over the view, so a tuft far from everyone asks nothing
+            feetX0 = int(std::floor(wx0)) - 2, feetY0 = int(std::floor(wy0)) - 2;
+            feetW = std::max(1, int(std::ceil(wx1)) + 2 - feetX0), feetH = std::max(1, int(std::ceil(wy1)) + 2 - feetY0);
+            feetNear.assign(std::size_t(feetW) * std::size_t(feetH), 0);
+            for (const auto& [key, list] : grassFeet)
+                for (const auto& [px, py] : list) {
+                    const int cx = int(std::floor(px)) - feetX0, cy = int(std::floor(py)) - feetY0;
+                    for (int dy = -1; dy <= 1; ++dy)
+                        for (int dx = -1; dx <= 1; ++dx)
+                            if (cx + dx >= 0 && cy + dy >= 0 && cx + dx < feetW && cy + dy < feetH) feetNear[std::size_t(cy + dy) * std::size_t(feetW) + std::size_t(cx + dx)] = 1;
+                }
         }
+        lap("m.grassList");
         if (in3d) {   // LR-179: walls and roofs stand up
             buildSolids();
             for (std::size_t i = 0; i < wallBoxes.size(); ++i) {
@@ -4574,7 +4674,9 @@ struct Window::Impl : Ctx {
             const Vis& pv = it->second;
             items.push_back({in3d ? v3.depth(pv.x, pv.y, groundH(pv.x, pv.y)) : pv.y, nullptr, &p});
         }
+        lap("m.solids");
         std::stable_sort(items.begin(), items.end(), [](const Item& a, const Item& b) { return a.y < b.y; });
+        lap("m.sort");
         if (in3d && buildTex && !buildSets.empty()) {   // LR-182: the rooms' floors in the set of the place
             std::unordered_set<long long> seen;
             for (const auto& [k, c] : chunks)
@@ -4671,6 +4773,7 @@ struct Window::Impl : Ctx {
                 }
             }
         }
+        lap("m.floors");
         // AL-110: the ground's weather, the shadows, what shines (before the drawables cover the ground)
         std::vector<const Json*> things;
         std::vector<const Json*> folk;
@@ -4679,7 +4782,9 @@ struct Window::Impl : Ctx {
         shadowDecor.clear();
         for (const Item& it : items)
             if (it.kind == 1 && it.decor->shadow) shadowDecor.push_back(it.decor);
+        lap("m.lists");
         guard("atmos", [&] { atmosBegin(things, folk, sc); });
+        lap("m.atmosIn");
         // LR-178: in 3D the ground in front of a drawable that rises over it is drawn again in turn
         std::vector<double> itemDepth;
         std::vector<SDL_FRect> itemBox;
@@ -4720,10 +4825,24 @@ struct Window::Impl : Ctx {
                 itemBox.push_back({fx - bw / 2 * s, fy - bh * s, bw * s, bh * s});
             }
         }
+        lap("m.boxes");
         std::vector<std::size_t> occl = in3d ? occluders(itemDepth, itemBox) : std::vector<std::size_t>{};
+        lap("m.occl");
         std::size_t oi = 0;
+        static const char* kindName[6] = {"d.thing", "d.tree", "d.wall", "d.roof", "d.grass", "d.critter"};
+        double pt = prof.on ? preciseMs() : 0;
+        int pk = -1;
+        auto profKind = [&](int k) {   // LR-185: the profile: each kind of drawable, and the ground drawn again in front
+            if (!prof.on) return;
+            const double t = preciseMs();
+            prof.ms[pk >= 0 ? kindName[pk] : "d.tris"] += t - pt;
+            pt = t, pk = k;
+            if (k >= 0) ++prof.n[kindName[k]];
+        };
         for (const Item& it : items) {
+            profKind(-1);
             drawTris3d(occl, oi, it.y);
+            profKind(std::clamp(it.kind, 0, 5));
             if (it.kind == 1) {
                 float fx, fy;
                 toScreen(it.wx, it.wy, fx, fy);
@@ -4753,7 +4872,9 @@ struct Window::Impl : Ctx {
             else if (it.thing) guard("thing", [&] { drawThing(*it.thing, sc); });
             else guard("pawn", [&] { drawPawn(*it.person, vis[ident(*it.person, "id")], sc); });
         }
+        profKind(-1);
         drawTris3d(occl, oi, 1e300);
+        profKind(-1);
         guard("fights", [&] { fights.drawWorld(*this, t, float(sc)); });   // LR-152: weapons, sparks, blood, words
         guard("rites", [&] { drawRites(sc); });   // LR-171: the rites' smoke, sparks, petals; the woohoo cloud
         guard("stamina", [&] { drawStaminaPawn(sc); });
@@ -4816,68 +4937,126 @@ struct Window::Impl : Ctx {
     std::vector<const Chunk::Decor*> shadowDecor;   // LR-179: this frame's scattered things that cast a shadow
     // every visible cell as two triangles over its corners' heights, its tile from the chunk's
     // texture, lit by its slope; drawn far to near
+    // LR-185: a chunk's ground mesh, made once in screen pixels with the camera at the world's origin;
+    // a frame only shifts it by the camera (the view does not turn then) and culls it to the screen
+    struct GroundMesh {
+        std::vector<Tri3d> tris;   // far first
+        SDL_Texture* tex = nullptr;
+        unsigned ver = 0;
+        int st = 1;
+        double tp = 0, c = 1, s = 0, pR = 0, pH = 0, dR = 0, dH = 0, vk = 0;
+        bool painted = false;
+        bool fits(const View3d& v, SDL_Texture* t, unsigned hv, int step, bool pnt) const {
+            return t == tex && hv == ver && step == st && pnt == painted && v.tp == tp && v.c == c && v.s == s && v.pR == pR && v.pH == pH &&
+                   v.dR == dR && v.dH == dH && v.vk == vk;
+        }
+    };
+    std::unordered_map<long long, GroundMesh> groundMeshes;
+    void buildGroundMesh(GroundMesh& gm, const HeightPatch& hp, SDL_Texture* texture, int st) {
+        gm.tris.clear();
+        gm.tex = texture, gm.ver = hp.ver, gm.st = st, gm.painted = painted3d();
+        gm.tp = v3.tp, gm.c = v3.c, gm.s = v3.s, gm.pR = v3.pR, gm.pH = v3.pH, gm.dR = v3.dR, gm.dH = v3.dH, gm.vk = v3.vk;
+        const double tp = v3.tp, c = v3.c, sn = v3.s, pR = v3.pR, pH = v3.pH, dR = v3.dR, dH = v3.dH;
+        auto proj = [&](double X, double Y, double h, float& sx, float& sy) {
+            sx = float((X * c - Y * sn) * tp);
+            sy = float(((X * sn + Y * c) * pR - h * pH) * tp);
+        };
+        auto depth = [&](double X, double Y, double h) { return (X * sn + Y * c) * dR + h * dH; };
+        const float tex = float(CH * T);
+        gm.tris.reserve(std::size_t(hp.w / st + 1) * std::size_t(hp.h / st + 1) * 2);
+        for (int y = 0; y < hp.h; y += st)
+            for (int x = 0; x < hp.w; x += st) {
+                const int xs = std::min(st, hp.w - x), ys = std::min(st, hp.h - y);
+                const double X = hp.x0 + x, Y = hp.y0 + y;
+                const double h00 = hp.at(x, y), h10 = hp.at(x + xs, y), h01 = hp.at(x, y + ys), h11 = hp.at(x + xs, y + ys);
+                float sx[4], sy[4];
+                proj(X, Y, h00, sx[0], sy[0]);
+                proj(X + xs, Y, h10, sx[1], sy[1]);
+                proj(X, Y + ys, h01, sx[2], sy[2]);
+                proj(X + xs, Y + ys, h11, sx[3], sy[3]);
+                const float u0 = float(x * T) / tex, u1 = float((x + xs) * T) / tex, t0 = float(y * T) / tex, t1 = float((y + ys) * T) / tex;
+                const float uu[4] = {u0, u1, u0, u1}, tt[4] = {t0, t0, t1, t1};
+                const double hh[4] = {h00, h10, h01, h11};
+                static const int tri[2][3] = {{0, 1, 3}, {0, 3, 2}};
+                // LR-179: the light by the corner (the slope over two cells round it), so a
+                // mountainside is shaded smoothly instead of cell by cell
+                float lc[4];
+                for (int q = 0; q < 4; ++q) {
+                    const int vx = x + (q & 1) * xs, vy = y + (q >> 1) * ys;
+                    const int xl = std::max(0, vx - 1), xr = std::min(hp.w, vx + 1), yu = std::max(0, vy - 1), yd = std::min(hp.h, vy + 1);
+                    const double gx = (hp.at(xr, vy) - hp.at(xl, vy)) / std::max(1, xr - xl) * v3.vk;
+                    const double gy = (hp.at(vx, yd) - hp.at(vx, yu)) / std::max(1, yd - yu) * v3.vk;
+                    lc[q] = gm.painted ? 1.0f : float(v3.shade(-gx, -gy, 1.0));   // the painted terrain carries its own light
+                }
+                for (const auto& k : tri) {
+                    Tri3d t;
+                    t.tex = texture;
+                    double cxw = 0, cyw = 0, chw = 0;
+                    t.dmin = 1e300;
+                    for (int m = 0; m < 3; ++m) {
+                        const int q = k[m];
+                        t.v[m].position = {sx[q], sy[q]};
+                        t.v[m].tex_coord = {uu[q], tt[q]};
+                        t.v[m].color = {lc[q], lc[q], lc[q], 1.0f};
+                        cxw += X + (q & 1) * xs, cyw += Y + (q >> 1) * ys, chw += hh[q];
+                        t.dmin = std::min(t.dmin, depth(X + (q & 1) * xs, Y + (q >> 1) * ys, hh[q]));
+                    }
+                    t.depth = depth(cxw / 3, cyw / 3, chw / 3);
+                    t.x0 = std::min({t.v[0].position.x, t.v[1].position.x, t.v[2].position.x});
+                    t.x1 = std::max({t.v[0].position.x, t.v[1].position.x, t.v[2].position.x});
+                    t.y0 = std::min({t.v[0].position.y, t.v[1].position.y, t.v[2].position.y});
+                    t.y1 = std::max({t.v[0].position.y, t.v[1].position.y, t.v[2].position.y});
+                    gm.tris.push_back(t);
+                }
+            }
+        std::sort(gm.tris.begin(), gm.tris.end(), [](const Tri3d& a, const Tri3d& b) { return a.depth < b.depth; });
+    }
+    // every visible cell as two triangles over its corners' heights, its tile from the chunk's
+    // texture, lit by its slope; drawn far to near
     void drawGround3d(const std::vector<std::pair<int, int>>& vc) {
         tris3d.clear();
-        double bx0, by0, bx1, by1;
-        viewBox(1, bx0, by0, bx1, by1);
         const float W0 = -float(tilePx()) * 2, H0 = -float(tilePx()) * 2, W1 = mapW() + float(tilePx()) * 2, H1 = mapH() + float(tilePx()) * 4;
-        const float tex = float(CH * T);
+        // LR-185: far out a cell of the mesh spans 2 or 4 metres (a metre is a few pixels there)
+        const int st = tilePx() < 6 ? 4 : tilePx() < 12 ? 2 : 1;
+        // the camera's shift of the origin's mesh (View3d::project with the world's origin taken out)
+        const float ox = float(v3.cx - (v3.camX * v3.c - v3.camY * v3.s) * v3.tp);
+        const float oy = float(v3.cy - ((v3.camX * v3.s + v3.camY * v3.c) * v3.pR - v3.camH * v3.pH) * v3.tp);
+        const double od = -(v3.camX * v3.s + v3.camY * v3.c) * v3.dR - v3.camH * v3.dH;
+        std::size_t runs = 0;
+        std::vector<std::size_t> cuts{0};
         for (const auto& [cx, cy] : vc) {
             const auto ci = chunks.find(std::to_string(cx) + "," + std::to_string(cy));
             const auto hi = heights.find((long long)cx * 65536 + cy);
             if (ci == chunks.end() || !ci->second.tex || hi == heights.end()) continue;
-            const HeightPatch& hp = hi->second;
-            const int xa = std::max(0, int(std::floor(bx0)) - hp.x0), xb = std::min(hp.w, int(std::ceil(bx1)) - hp.x0);
-            const int ya = std::max(0, int(std::floor(by0)) - hp.y0), yb = std::min(hp.h, int(std::ceil(by1)) - hp.y0);
-            for (int y = ya; y < yb; ++y)
-                for (int x = xa; x < xb; ++x) {
-                    const double X = hp.x0 + x, Y = hp.y0 + y;
-                    const double h00 = hp.at(x, y), h10 = hp.at(x + 1, y), h01 = hp.at(x, y + 1), h11 = hp.at(x + 1, y + 1);
-                    float sx[4], sy[4];
-                    v3.project(X, Y, h00, sx[0], sy[0]);
-                    v3.project(X + 1, Y, h10, sx[1], sy[1]);
-                    v3.project(X, Y + 1, h01, sx[2], sy[2]);
-                    v3.project(X + 1, Y + 1, h11, sx[3], sy[3]);
-                    const float mnx = std::min({sx[0], sx[1], sx[2], sx[3]}), mxx = std::max({sx[0], sx[1], sx[2], sx[3]});
-                    const float mny = std::min({sy[0], sy[1], sy[2], sy[3]}), mxy = std::max({sy[0], sy[1], sy[2], sy[3]});
-                    if (mxx < W0 || mnx > W1 || mxy < H0 || mny > H1) continue;
-                    const float u0 = float(x * T) / tex, u1 = float((x + 1) * T) / tex, t0 = float(y * T) / tex, t1 = float((y + 1) * T) / tex;
-                    const float uu[4] = {u0, u1, u0, u1}, tt[4] = {t0, t0, t1, t1};
-                    const double hh[4] = {h00, h10, h01, h11};
-                    static const int tri[2][3] = {{0, 1, 3}, {0, 3, 2}};
-                    // LR-179: the light by the corner (the slope over two cells round it), so a
-                    // mountainside is shaded smoothly instead of cell by cell
-                    float lc[4];
-                    for (int q = 0; q < 4; ++q) {
-                        const int vx = x + (q & 1), vy = y + (q >> 1);
-                        const int xl = std::max(0, vx - 1), xr = std::min(hp.w, vx + 1), yu = std::max(0, vy - 1), yd = std::min(hp.h, vy + 1);
-                        const double gx = (hp.at(xr, vy) - hp.at(xl, vy)) / std::max(1, xr - xl) * v3.vk;
-                        const double gy = (hp.at(vx, yd) - hp.at(vx, yu)) / std::max(1, yd - yu) * v3.vk;
-                        lc[q] = painted3d() ? 1.0f : float(v3.shade(-gx, -gy, 1.0));   // the painted terrain carries its own light
-                    }
-                    for (const auto& k : tri) {
-                        Tri3d t;
-                        t.tex = ci->second.tex;
-                        double cxw = 0, cyw = 0, chw = 0;
-                        t.dmin = 1e300;
-                        for (int m = 0; m < 3; ++m) {
-                            const int q = k[m];
-                            t.v[m].position = {sx[q], sy[q]};
-                            t.v[m].tex_coord = {uu[q], tt[q]};
-                            t.v[m].color = {lc[q], lc[q], lc[q], 1.0f};
-                            cxw += X + (q & 1), cyw += Y + (q >> 1), chw += hh[q];
-                            t.dmin = std::min(t.dmin, v3.depth(X + (q & 1), Y + (q >> 1), hh[q]));
-                        }
-                        t.depth = v3.depth(cxw / 3, cyw / 3, chw / 3);
-                        t.x0 = std::min({t.v[0].position.x, t.v[1].position.x, t.v[2].position.x});
-                        t.x1 = std::max({t.v[0].position.x, t.v[1].position.x, t.v[2].position.x});
-                        t.y0 = std::min({t.v[0].position.y, t.v[1].position.y, t.v[2].position.y});
-                        t.y1 = std::max({t.v[0].position.y, t.v[1].position.y, t.v[2].position.y});
-                        tris3d.push_back(t);
-                    }
-                }
+            GroundMesh& gm = groundMeshes[(long long)cx * 65536 + cy];
+            if (!gm.fits(v3, ci->second.tex, hi->second.ver, st, painted3d())) timed("meshBuild", [&] { buildGroundMesh(gm, hi->second, ci->second.tex, st); });
+            for (const Tri3d& src : gm.tris) {
+                if (src.x1 + ox < W0 || src.x0 + ox > W1 || src.y1 + oy < H0 || src.y0 + oy > H1) continue;
+                Tri3d& t = tris3d.emplace_back(src);
+                for (SDL_Vertex& v : t.v) v.position.x += ox, v.position.y += oy;
+                t.x0 += ox, t.x1 += ox, t.y0 += oy, t.y1 += oy;
+                t.depth += od, t.dmin += od;
+            }
+            if (tris3d.size() > cuts.back()) cuts.push_back(tris3d.size()), ++runs;
         }
-        std::sort(tris3d.begin(), tris3d.end(), [](const Tri3d& a, const Tri3d& b) { return a.depth < b.depth; });
+        // each chunk's run is far first already: merge the runs pairwise instead of sorting it all
+        while (cuts.size() > 2) {
+            std::vector<std::size_t> next{0};
+            for (std::size_t i = 0; i + 2 < cuts.size(); i += 2) {
+                std::inplace_merge(tris3d.begin() + std::ptrdiff_t(cuts[i]), tris3d.begin() + std::ptrdiff_t(cuts[i + 1]),
+                                   tris3d.begin() + std::ptrdiff_t(cuts[i + 2]), [](const Tri3d& a, const Tri3d& b) { return a.depth < b.depth; });
+                next.push_back(cuts[i + 2]);
+            }
+            if (cuts.size() % 2 == 0) next.push_back(cuts.back());
+            cuts.swap(next);
+        }
+        (void)runs;
+        if (groundMeshes.size() > chunks.size() + 16)   // the chunks forgotten: their meshes go too
+            for (auto it = groundMeshes.begin(); it != groundMeshes.end();) {
+                const long long k = it->first;
+                const int kx = int(k / 65536), ky = int(k % 65536);
+                it = chunks.count(std::to_string(kx) + "," + std::to_string(ky)) ? std::next(it) : groundMeshes.erase(it);
+            }
         std::vector<std::size_t> all(tris3d.size());
         for (std::size_t i = 0; i < all.size(); ++i) all[i] = i;
         std::size_t at = 0;
@@ -5072,7 +5251,9 @@ struct Window::Impl : Ctx {
             const double lean = c.swayM * std::sin(t * 6.2832 * c.swayHz + u.ph) + c.gustM * std::max(0.0, gust) * 1.6;
             double ox = wxd * lean, oy = wyd * lean, hk = 1.0, dark = 0.0;
             const int fx = int(std::floor(u.x)), fy = int(std::floor(u.y));
-            if (!grassFeet.empty())
+            const int nx = fx - feetX0, ny = fy - feetY0;
+            const bool nearFoot = !grassFeet.empty() && nx >= 0 && ny >= 0 && nx < feetW && ny < feetH && feetNear[std::size_t(ny) * std::size_t(feetW) + std::size_t(nx)];
+            if (nearFoot)
                 for (int dy = -1; dy <= 1; ++dy)
                     for (int dx = -1; dx <= 1; ++dx) {
                         const auto f = grassFeet.find((long long)(fx + dx) * 100003LL + (fy + dy));
@@ -5846,7 +6027,8 @@ struct Window::Impl : Ctx {
     }
     // the triangles list[at..] nearer than `until` is far, batched by texture
     void drawTris3d(const std::vector<std::size_t>& list, std::size_t& at, double until) {
-        std::vector<SDL_Vertex> vb;
+        static std::vector<SDL_Vertex> vb;   // LR-185: one buffer for every call of the frame
+        vb.clear();
         SDL_Texture* tex = nullptr;
         auto flush = [&] {
             if (!vb.empty()) SDL_RenderGeometry(ren, tex, vb.data(), int(vb.size()), nullptr, 0);
@@ -6462,6 +6644,7 @@ struct Window::Impl : Ctx {
 
     void atmosBegin(const std::vector<const Json*>& things, const std::vector<const Json*>& folk, double sc) {
         atmos.enabled = !glyphs;
+        double tMark = prof.on ? preciseMs() : 0;
         const double t = nowMs();
         const double dt = atmosLast > 0 ? std::min(0.25, (t - atmosLast) / 1000) : 0.0;
         atmosLast = t;
@@ -6470,6 +6653,7 @@ struct Window::Impl : Ctx {
         atmos.frame(mapW(), mapH(), camX, camY, tilePx(), float(sc));
         if (use3d()) atmos.project = [this](double x, double y, float& ox, float& oy) { toScreen(x, y, ox, oy); };   // LR-178
         else atmos.project = nullptr;
+        if (prof.on) { prof.ms["a.update"] += preciseMs() - tMark; tMark = preciseMs(); }
         wlights.clear(), panes.clear(), torches.clear(), roomBoxes.clear(), fxFlames.clear();
         if (!atmos.enabled) return;
         const SkyNow& k = atmos.sky();
@@ -6493,6 +6677,7 @@ struct Window::Impl : Ctx {
             ++rb.all;
             if (str(p, "st") != "Sleep") ++rb.awake;
         }
+        if (prof.on) { prof.ms["a.rooms"] += preciseMs() - tMark; tMark = preciseMs(); }
         std::unordered_map<long long, std::pair<int, int>> houses;   // building -> awake, all
         for (const RoomBox& rb : roomBoxes) {
             auto& hh = houses[rb.building];
@@ -6535,6 +6720,7 @@ struct Window::Impl : Ctx {
             l.smoke = on >= 0.9 && atmos.smokes(type);   // under a roof: out of the chimney
             wlights.push_back(l);
         }
+        if (prof.on) { prof.ms["a.fires"] += preciseMs() - tMark; tMark = preciseMs(); }
         // the windows of a house someone is in: lit while they are up, and in the evening
         if (const Json* W = atmos.lightOf("window"); W && k.lights > 0.05) {
             std::unordered_set<long long> done;
@@ -6576,6 +6762,7 @@ struct Window::Impl : Ctx {
                     wlights.push_back(l);
                 }
         }
+        if (prof.on) { prof.ms["a.windows"] += preciseMs() - tMark; tMark = preciseMs(); }
         // a torch in the hand of whoever is out at night
         if (const Json* Tl = atmos.lightOf("torch"); Tl && k.lights > 0.45)
             for (std::size_t i = 0; i < folk.size(); ++i) {
@@ -6620,8 +6807,10 @@ struct Window::Impl : Ctx {
         }
 
         // the ground: wet, snow; then the sun's shadows of things, people and houses
-        atmos.drawGround();
+        if (prof.on) { prof.ms["a.fx"] += preciseMs() - tMark; tMark = preciseMs(); }
+        timed("a.ground", [&] { atmos.drawGround(); });
         atmos.beginShadows();
+        const double tA0 = prof.on ? preciseMs() : 0;
         const float s = float(sc);
         static const std::regex treeRe("tree|grove|pine");
         for (const Json* th : things) {
@@ -6645,6 +6834,8 @@ struct Window::Impl : Ctx {
             const SDL_FRect d = isTree ? SDL_FRect{sx - 8 * s, sy - 15 * s, 16 * s, 16 * s} : SDL_FRect{sx - 8 * s, sy - 8 * s, 16 * s, 16 * s};
             atmos.shadowSprite(sp.tex, sp.src, d, isTree ? sy : sy + 6 * s, float(k.shadowX * hgt * tp), float(k.shadowY * hgt * tp));
         }
+        if (prof.on) prof.ms["a.shThings"] += preciseMs() - tA0;
+        const double tA1 = prof.on ? preciseMs() : 0;
         for (const Chunk::Decor* dc : shadowDecor) {   // LR-179: scattered trees and boulders
             const Sprite up = sprite(*dc->sprite);
             if (!up) continue;
@@ -6675,7 +6866,8 @@ struct Window::Impl : Ctx {
                                     hgt + 0.9 * std::max(0.0, num(r, "z") - 1));
                 }
         }
-        atmos.endShadows();
+        if (prof.on) prof.ms["a.shDecorFolkRoofs"] += preciseMs() - tA1;
+        timed("a.endShadows", [&] { atmos.endShadows(); });
         // at night the people by a fire cast a shadow away from it
         if (k.lights > 0.3)
             for (const Json* p : folk) {
@@ -8144,6 +8336,7 @@ struct Window::Impl : Ctx {
         if ((wasd && k[SDL_SCANCODE_D]) || k[SDL_SCANCODE_RIGHT]) rx += pan, follow = false;
         if ((wasd && k[SDL_SCANCODE_W]) || k[SDL_SCANCODE_UP]) ry -= pan, follow = false;
         if ((wasd && k[SDL_SCANCODE_S]) || k[SDL_SCANCODE_DOWN]) ry += pan, follow = false;
+        if (panX || panY) rx += panX * dt, ry += panY * dt, follow = false;   // LR-185: a profile's flight
         if (rx || ry) {
             double dx = rx, dy = ry;
             if (use3d()) v3.screenDirToWorld(rx, ry, dx, dy);   // LR-178: the turned camera
@@ -8194,6 +8387,8 @@ struct Window::Impl : Ctx {
     double lastComplaint = -1e9;
     template <class F>
     void guard(const char* what, F&& f) {
+        const double t0 = prof.on ? preciseMs() : 0;
+        struct Done { Impl* w; const char* k; double t0; ~Done() { if (w->prof.on) w->prof.ms[k] += preciseMs() - t0; } } done{this, what, t0};
         try {
             f();
         } catch (const std::exception& e) {
@@ -8216,6 +8411,8 @@ struct Window::Impl : Ctx {
         if (const char* s = SDL_getenv("LR_2D_SHOT_AFTER")) shotAfter = std::atof(s);
         if (const char* s = SDL_getenv("LR_2D_SELECT")) selectIndex = std::atoi(s);
         if (const char* s = SDL_getenv("LR_2D_FOCUS_SP")) focusSp = s;
+        if (const char* s = SDL_getenv("LR_2D_PROFILE")) prof.on = *s == '1';
+        if (const char* s = SDL_getenv("LR_2D_PAN")) std::sscanf(s, "%lf,%lf", &panX, &panY);
         if (const char* s = SDL_getenv("LR_2D_ZOOM")) farZoom = std::atoi(s) == 0, zoom = std::clamp(std::atoi(s), 1, 3);
         if (const char* s = SDL_getenv("LR_2D_YAW")) v3.yaw = v3.yawTo = std::atof(s) * 3.14159265358979 / 180.0;   // LR-178: shots
         if (const char* s = SDL_getenv("LR_2D_FLAT"); s && *s == '1') v3.enabled = false;
@@ -8251,7 +8448,7 @@ struct Window::Impl : Ctx {
                 post("/api/quit", {{"autosave", true}});
                 break;
             }
-            measure();
+            timed("measure", [&] { measure(); });
             const double t = nowMs(), dt = std::min(0.1, (t - lastFrame) / 1000);
             lastFrame = t;
             // LR-192: LR_2D_CLICKS="sec:x:y[:r][:key],..." - a click (r: right) at screen pixels, or a key
@@ -8289,17 +8486,17 @@ struct Window::Impl : Ctx {
                         break;   // one a frame
                     } else ++it;
             }
-            host->pump(8);
+            timed("pump", [&] { host->pump(8); });
             if (t - lastPoll > 250) guard("poll", [&] { poll(); });
             if (t - lastBar > 1200) guard("bar", [&] { checkBar(); });
             if (lr::sim::data::generation() != dataGen) {   // LR-142: hot reload
                 dataGen = lr::sim::data::generation();
                 guard("reload", [&] { reloadStatic(); });
             }
-            camera(dt);
-            stepVis(dt);
+            timed("camera", [&] { camera(dt); });
+            timed("stepVis", [&] { stepVis(dt); });
             guard("walk", [&] { walkMe(dt); });
-            frame3d(dt);   // LR-178: the camera's ground, its turn
+            timed("frame3d", [&] { frame3d(dt); });   // LR-178: the camera's ground, its turn
             shotScript((t - start) / 1000);
             SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
             SDL_RenderClear(ren);
@@ -8342,7 +8539,8 @@ struct Window::Impl : Ctx {
                     post("/api/quit", {{"autosave", false}});
                 }
             }
-            SDL_RenderPresent(ren);
+            timed("present", [&] { SDL_RenderPresent(ren); });
+            profFrame();
             perfFrame();
         }
         SDL_StopTextInput(win);
