@@ -109,6 +109,23 @@ SCATTER = {
 # the sim's things standing upright: type -> sprites; by the set
 TALL = {"tree": N(F, "oak", "birch", "linden"), "pine_tree": N(F, "spruce", "pine"), "fruit_tree": N(F, "rowan"), "oak_grove": N(F, "oak", "linden"),
         "berry_bush": N(F, "raspberry"), "hazel_thicket": N(F, "hazel"), "bee_tree": N(F, "linden")}
+# LR-200: every thing of the land the sim keeps stands as a picture of the land (no 16 px stand-ins, the «ясень» circle):
+# the species trees, sources, deposits and the things content/world/nature.json makes of the scatter's pictures
+TALL.update({
+    "oak_tree": N(F, "oak"), "ash_tree": N(F, "linden", "oak"), "birch_tree": N(F, "birch"), "linden_tree": N(F, "linden"),
+    "yew_tree": N(F, "spruce"), "willow_stand": N(F, "hazel"), "deadwood": N(F, "log") + N(MT, "snag"), "tree_stump": N(F, "stump"),
+    "olive_grove": N(M, "olive_old", "olive_young"), "fig_tree": N(M, "fig"), "date_palm": N(NI, "date_palm"), "wild_palm": N(NI, "date_palm", "doum_palm"),
+    "wild_fruit_tree": N(F, "rowan"), "grapevine": N(M, "vine"), "hop_vine": N(M, "vine"),
+    "shrub": N(F, "hazel"), "reed_bed": N(NI, "reed", "papyrus") + ["up_reed1", "up_reed2"],
+    "grass_patch": ["up_tuft_tall", "up_tuft1", "up_tuft2"], "wild_grass": ["up_tuft_tall", "up_tuft1"], "hay_meadow": ["up_tuft_tall", "up_tuft_dry"],
+    "wild_hemp": ["up_tuft_tall"], "nettle_patch": ["up_tuft_dark"], "wild_greens_patch": ["up_tuft_dark", "up_fern1"], "herb_patch": N(F, "fern"),
+    "root_patch": N(F, "fern"), "mushroom_glade": N(F, "fern"), "ramsons": N(F, "fern"), "hemlock_stand": ["up_tuft_tall"],
+    "hellebore_patch": ["up_flowers_v"], "poppy_patch": ["up_flowers_r"], "yarrow_patch": ["up_flowers_w"],
+    "silphium_patch": ["up_flowers_y"], "wormwood_steppe": N(S, "wormwood"),
+    "boulder": N(F, "boulder") + N(MT, "boulder"), "loose_stones": ["up_rock1", "up_rock2", "up_pebbles1"], "rock_outcrop": N(MT, "crag_small"),
+    "flint_scree": N(MT, "scree"), "limestone_outcrop": N(MT, "rock_pile"), "copper_vein": N(MT, "rock_pile"), "bog_ore_bed": N(NO, "moss_stones"),
+    "peat_bog": ["up_tuft_dark"], "sand_bar": ["up_pebbles2"], "natron_flat": ["up_pebbles1"], "salt_spring": ["up_pebbles2"],
+})
 TALL_SETS = {
     "hellenic": {"tree": N(M, "olive_old", "olive_young", "cypress"), "pine_tree": N(M, "stone_pine", "cypress"), "fruit_tree": N(M, "fig", "olive_young"),
                  "oak_grove": N(M, "olive_old", "laurel"), "berry_bush": N(M, "myrtle"), "hazel_thicket": N(M, "oleander")},

@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <cmath>
 #include <tuple>
+#include <set>
 
+#include "sim/nature.hpp"
 #include "sim/building.hpp"
 #include "sim/village_plan.hpp"
 
@@ -247,9 +249,22 @@ Grid2d buildGrid(const World& w, const GroundRules& rules, int x0, int y0, int w
             g.roofs.push_back(r);
         }
     }
+    const std::set<EntityId> claimed = sim::natureClaimedIds(w);   // LR-200
     for (const auto& [id, o] : w.objects())
-        if (o.pos.x >= g.x0 - 1 && o.pos.x < x1 + 1 && o.pos.y >= g.y0 - 1 && o.pos.y < y1 + 1)
-            g.things.push_back({id, o.type, o.pos.x, o.pos.y, o.storey, o.ownerFamily});
+        if (o.pos.x >= g.x0 - 1 && o.pos.x < x1 + 1 && o.pos.y >= g.y0 - 1 && o.pos.y < y1 + 1) {
+            Thing2d t{id, o.type, o.pos.x, o.pos.y, o.storey, o.ownerFamily};
+            if (const auto d = w.content().objects.find(o.type); d != w.content().objects.end() && !d->second.maxStock.empty()) {
+                double have = 0, most = 0;
+                for (const auto& [k, n] : d->second.maxStock) {
+                    most += n;
+                    if (const auto s = o.stock.find(k); s != o.stock.end()) have += std::min(s->second, n);
+                }
+                if (most > 0) t.fill = have / most;
+            }
+            t.nature = claimed.count(id) > 0;
+            g.things.push_back(std::move(t));
+        }
+    for (const auto& n : sim::natureGoneIn(w, g.x0 - 1, g.y0 - 1, x1 + 1, y1 + 1)) g.natureGone.push_back({n.x, n.y, n.left});
     return g;
 }
 
@@ -285,9 +300,20 @@ Json toJson(const Grid2d& g) {
         rf.push_back({{"x", x.x}, {"y", x.y}, {"len", x.len}, {"z", x.z}, {"building", x.building}, {"piece", x.piece}});
     j["roofs"] = rf;
     Json t = Json::array();
-    for (const auto& x : g.things)
-        t.push_back({x.id, x.type, std::round(x.x * 100) / 100, std::round(x.y * 100) / 100, x.storey, x.owner});
+    for (const auto& x : g.things) {
+        Json e = {x.id, x.type, std::round(x.x * 100) / 100, std::round(x.y * 100) / 100, x.storey, x.owner};
+        if (x.fill >= 0 || x.nature) {   // LR-200: [6] how full it is (-1 none), [7] 1: claimed from a picture of the land
+            e.push_back(std::round(x.fill * 100) / 100);
+            e.push_back(x.nature ? 1 : 0);
+        }
+        t.push_back(std::move(e));
+    }
     j["things"] = t;
+    if (!g.natureGone.empty()) {   // LR-200: [x, y, left] the places gone, what they left ("" nothing)
+        Json ng = Json::array();
+        for (const auto& n : g.natureGone) ng.push_back({n.x, n.y, n.left});
+        j["nature_gone"] = ng;
+    }
     // AL-112: fields and gardens: one char per cell, '.' none, '0' + k the tile k of crop_tiles
     if (!g.crop.empty()) {
         std::string cs(g.crop.size(), '.');

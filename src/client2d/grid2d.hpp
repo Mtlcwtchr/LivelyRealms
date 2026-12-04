@@ -71,6 +71,14 @@ struct Thing2d {
     double x = 0, y = 0;
     int storey = 0;
     EntityId owner = sim::kNone;
+    double fill = -1;     // LR-200: stock / max_stock of a thing that regrows (grass mown, a bush picked); -1: none
+    bool nature = false;  // LR-200: claimed from a picture of the land (the client draws the picture)
+};
+
+// LR-200: a place of the land's nature gone for good (a tree felled, a boulder broken) and what it left
+struct NatureGone2d {
+    double x = 0, y = 0;
+    std::string left;
 };
 
 // AL-112: a tile of a field / garden cell: the sprite and quarter turns (1: rows run along y).
@@ -96,6 +104,7 @@ struct Grid2d {
     std::vector<Room2d> rooms;
     std::vector<Roof2d> roofs;
     std::vector<Thing2d> things;
+    std::vector<NatureGone2d> natureGone;   // LR-200
     // AL-112 (farm2d.cpp, paintCrops): fields and gardens over the ground; crop is w*h
     // indices into cropTiles + 1 (0: none), empty when no plot reaches the window
     std::vector<std::uint16_t> crop;

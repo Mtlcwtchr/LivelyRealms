@@ -1,0 +1,23 @@
+{
+ "_doc": "LR-200: living nature (content/ai/nature).",
+ "object.shrub.name": "shrub",
+ "object.grass_patch.name": "grass",
+ "object.boulder.name": "boulder",
+ "object.loose_stones.name": "stones",
+ "object.tree_stump.name": "stump",
+ "object.wild_fruit_tree.name": "wild fruit tree",
+ "object.wild_palm.name": "palm",
+ "interaction.break_branches.name": "Break off branches",
+ "interaction.pull_grass.name": "Pull grass",
+ "interaction.mow_grass.name": "Mow the grass",
+ "interaction.break_boulder.name": "Break the stone",
+ "interaction.pick_up_stone.name": "Pick up stones",
+ "interaction.uproot_stump.name": "Uproot the stump",
+ "interaction.fell_wild_fruit_tree.name": "Fell the tree",
+ "interaction.pick_wild_fruit.name": "Pick the fruit",
+ "interaction.fell_wild_palm.name": "Fell the palm",
+ "interaction.pick_wild_dates.name": "Pick dates",
+ "interaction.cut_palm_fronds.name": "Cut fronds",
+ "interaction.fell_olive_tree.name": "Fell the olive",
+ "risk.stone_chip.name": "a stone chip"
+}

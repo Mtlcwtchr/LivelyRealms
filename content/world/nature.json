@@ -1,0 +1,241 @@
+{
+ "_doc": "LR-200: живая природа. Каждое дерево, куст, камень и пучок травы, которые рисует клиент (россыпь, леса, осыпи, густая трава), становится объектом сима, когда к нему обращаются (правый клик, действие): sim/nature.cpp, команда nature_claim {x, y, art}. art — имя картинки клиента (nature_art.json / nature2d.json; дерево набора kit:<имя>; густая трава — grass). Правила идут по порядку, первое совпавшее решает: match — подстроки имени, object — тип объекта сима (content/ai/*/objects.json), none — не трогается (идолы, курганы, скалы обрыва). spent — запасы, по исчерпании которых вещь уходит из мира насовсем (дерево срублено, валун разбит); пока они есть или правила нет, вещь стоит и отрастает по regrow своего объекта. leaves — что остаётся на месте ушедшей вещи (картинка stump клиента, её правило ниже). Место держится по сантиметрам (x, y), так что одно и то же дерево у всех игроков и после сохранения то же. grass.cell_m — размер клетки густой травы, которую рвут и косят целиком.",
+ "grass": {
+  "object": "grass_patch",
+  "cell_m": 2.0
+ },
+ "rules": [
+  {
+   "match": [
+    "rk_cliff",
+    "rk_slope",
+    "rk_snow",
+    "runestone",
+    "stone_baba",
+    "kurgan",
+    "ox_skull",
+    "crystals",
+    "_ice",
+    "snowdrift",
+    "_mound",
+    "spire",
+    "crag_big",
+    "crag_snow",
+    "up_crag"
+   ],
+   "none": true
+  },
+  {
+   "match": [
+    "stump"
+   ],
+   "object": "tree_stump",
+   "spent": [
+    "firewood"
+   ]
+  },
+  {
+   "match": [
+    "_log",
+    "snag",
+    "dead_tree",
+    "bare_tree",
+    "acacia_dead",
+    "tumbleweed"
+   ],
+   "object": "deadwood"
+  },
+  {
+   "match": [
+    "oak"
+   ],
+   "object": "oak_tree",
+   "spent": [
+    "log"
+   ],
+   "leaves": "stump"
+  },
+  {
+   "match": [
+    "dwarf_birch"
+   ],
+   "object": "shrub"
+  },
+  {
+   "match": [
+    "birch"
+   ],
+   "object": "birch_tree",
+   "spent": [
+    "log"
+   ],
+   "leaves": "stump"
+  },
+  {
+   "match": [
+    "linden"
+   ],
+   "object": "linden_tree",
+   "spent": [
+    "log"
+   ],
+   "leaves": "stump"
+  },
+  {
+   "match": [
+    "pine",
+    "spruce"
+   ],
+   "object": "pine_tree",
+   "spent": [
+    "pine_log"
+   ],
+   "leaves": "stump"
+  },
+  {
+   "match": [
+    "olive"
+   ],
+   "object": "olive_grove",
+   "spent": [
+    "log"
+   ],
+   "leaves": "stump"
+  },
+  {
+   "match": [
+    "date_palm",
+    "doum_palm",
+    "kit:palm"
+   ],
+   "object": "wild_palm",
+   "spent": [
+    "log"
+   ],
+   "leaves": "stump"
+  },
+  {
+   "match": [
+    "_fig"
+   ],
+   "object": "wild_fruit_tree",
+   "spent": [
+    "log"
+   ],
+   "leaves": "stump"
+  },
+  {
+   "match": [
+    "kit:fruit",
+    "rowan",
+    "apple"
+   ],
+   "object": "wild_fruit_tree",
+   "spent": [
+    "log"
+   ],
+   "leaves": "stump"
+  },
+  {
+   "match": [
+    "cypress",
+    "acacia",
+    "sycomore",
+    "tamarisk",
+    "elm",
+    "laurel"
+   ],
+   "object": "tree",
+   "spent": [
+    "log"
+   ],
+   "leaves": "stump"
+  },
+  {
+   "match": [
+    "raspberry",
+    "lingon",
+    "rosehip",
+    "bush_berry"
+   ],
+   "object": "berry_bush"
+  },
+  {
+   "match": [
+    "hazel"
+   ],
+   "object": "hazel_thicket"
+  },
+  {
+   "match": [
+    "_vine"
+   ],
+   "object": "grapevine"
+  },
+  {
+   "match": [
+    "reed",
+    "papyrus",
+    "lotus"
+   ],
+   "object": "reed_bed"
+  },
+  {
+   "match": [
+    "kit:bush",
+    "up_bush",
+    "shrub",
+    "oleander",
+    "myrtle",
+    "henna",
+    "thornbush",
+    "juniper",
+    "sapling",
+    "agave"
+   ],
+   "object": "shrub"
+  },
+  {
+   "match": [
+    "boulder",
+    "rock_pile",
+    "crag_small",
+    "moss_stones",
+    "rk_foot",
+    "rk_flat",
+    "rock_moss",
+    "rock_snow"
+   ],
+   "object": "boulder",
+   "spent": [
+    "stone"
+   ]
+  },
+  {
+   "match": [
+    "up_rock",
+    "pebble",
+    "scree"
+   ],
+   "object": "loose_stones",
+   "spent": [
+    "stone"
+   ]
+  },
+  {
+   "match": [
+    "tuft",
+    "feather",
+    "wormwood",
+    "thistle",
+    "fern",
+    "heather",
+    "tulips",
+    "flowers",
+    "thyme",
+    "edelweiss"
+   ],
+   "object": "grass_patch"
+  }
+ ]
+}

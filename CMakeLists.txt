@@ -380,7 +380,8 @@ add_library(lr_sim STATIC
         src/sim/alchemy.cpp
         src/sim/building.cpp
         src/sim/need_tiers.cpp
-        src/sim/caravan.cpp)
+        src/sim/caravan.cpp
+        src/sim/nature.cpp)
 target_include_directories(lr_sim PUBLIC src)
 target_link_libraries(lr_sim PUBLIC nlohmann_json lr_combat lr_terrain_gen PRIVATE asr_warnings)
 
@@ -853,6 +854,7 @@ if(ASR_BUILD_TESTS)
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_worldmap.cpp)   # LR-153
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_bestiary.cpp)   # LR-170
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_sky.cpp)     # AL-110
+    target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_nature.cpp)       # LR-200
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_crops.cpp)   # AL-112
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_relief.cpp)  # LR-156
     target_sources(lr_sim_tests PRIVATE tests/test_lr_need_tiers.cpp)       # LR-140

@@ -976,6 +976,9 @@ Content Content::load(const std::string& dir) {
     // LR-168: the regional pack (things of the belts: clothes, arms, goods, offerings, their crafts)
     ExpansionData regional =
         mergeExpansion(dir + "/regional", items, objects, needs, traits, htn, interactions, config, knowledge);
+    // LR-200: living nature (what the client draws becomes an object when touched: sim/nature.hpp)
+    ExpansionData nature =
+        mergeExpansion(dir + "/nature", items, objects, needs, traits, htn, interactions, config, knowledge);
     ExpansionData expansion =
         mergeExpansion(dir + "/expansion", items, objects, needs, traits, htn, interactions, config, knowledge);
     for (const auto& e : cuisine.errors) expansion.errors.push_back("cuisine: " + e);
@@ -985,6 +988,8 @@ Content Content::load(const std::string& dir) {
     for (const auto& e : alchemy.errors) expansion.errors.push_back("alchemy: " + e);
     for (const auto& k : alchemy.kept) expansion.kept.push_back("alchemy:" + k);
     for (const auto& e : regional.errors) expansion.errors.push_back("regional: " + e);
+    for (const auto& e : nature.errors) expansion.errors.push_back("nature: " + e);
+    for (const auto& k : nature.kept) expansion.kept.push_back("nature:" + k);
     for (const auto& k : regional.kept) expansion.kept.push_back("regional:" + k);
     // A pack may annotate items it does not add (base and expansion ones): its category tags
     // join theirs, other fields (worth, quality, material) fill in where the item has none.

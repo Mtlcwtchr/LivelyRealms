@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "sim/nature.hpp"
 #include "sim/dialogue_say.hpp"
 #include "sim/ai.hpp"
 #include "sim/craft_sim.hpp"
@@ -718,6 +719,7 @@ void installAi(World& w) {
             pantheonDaily(world); // LR-169: the gods' standing and favour, prayers due, the world laws, identification
             budgetDaily(world);  // AL-83: each person keeps what his share of the memory budget allows
         }
+        natureTick(world);  // LR-200: claimed trees felled to the last log, boulders broken, leave the world
         fieldsTick(world);  // AL-115: the cells' fields, fire, the integrity of things
         healWounds(world); // wounds in the profile heal in the ordinary ticks
         buildingTick(world);  // finished sites leave, a dead chief's mandate passes on
@@ -752,6 +754,7 @@ void installAi(World& w) {
     installWorldMap(w);   // LR-153: the world map (fealty at the start, battlefields)
     installCaravans(w); // LR-154: caravans, peddlers, supply trains
     installFields(w);
+    installNature(w); // LR-200: nature_claim (the client's trees, stones, grass become things)
     installMagic(w);
     installMagicSociety(w);
     installCulture(w);

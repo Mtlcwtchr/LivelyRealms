@@ -924,6 +924,67 @@ def check_rites(L):
 CHECKS["rites"] = check_rites  # LR-171
 
 
+# ---------------------------------------------------------------- LR-200: living nature
+def check_nature(L):
+    """LR-200: всё, что клиент рисует природой (россыпь, леса, осыпи, стоячие вещи), — объект сима: у каждой картинки есть правило
+    world/nature.json (объект или none), объекты правил существуют и у каждого есть действия; у каждой природной вещи сима
+    (с biomes или из пакета nature) есть стоячая картинка nature_art.json tall, без 16-px заглушек («ясень»-кружок), либо она скрыта (map2d.json hidden)."""
+    r = Report("nature")
+    root = L["root"]
+    np_, art_p, n2_p, map_p = root / "world" / "nature.json", root / "sprites_2d" / "nature_art.json", root / "sprites_2d" / "nature2d.json", root / "sprites_2d" / "map2d.json"
+    if not np_.exists() or not art_p.exists():
+        r.warn("нет world/nature.json или sprites_2d/nature_art.json, пропуск"); return r
+    nat, art = jload(np_), jload(art_p)
+    n2 = jload(n2_p) if n2_p.exists() else {}
+    hidden = set(jload(map_p).get("hidden", [])) if map_p.exists() else set()
+    objs, acts = {}, {}
+    for f in sorted((root / "ai").rglob("objects.json")):
+        for o in jload(f).get("objects", []):
+            if isinstance(o, dict) and "id" in o: objs.setdefault(o["id"], (o, f.parent.name))
+    for f in sorted((root / "ai").rglob("interactions.json")):
+        d = jload(f); lst = d.get("interactions", []) if isinstance(d, dict) else d
+        for i in lst:
+            t = i.get("target", "") if isinstance(i, dict) else ""
+            if t.startswith("object:"): acts.setdefault(t[7:], []).append(i["id"])
+    rules = nat.get("rules", [])
+    def rule(a):
+        for x in rules:
+            if any(m and m in a for m in x.get("match", [])): return x
+        return None
+    used = {x.get("object") for x in rules if not x.get("none")} | {nat.get("grass", {}).get("object", "grass_patch")}
+    for o in sorted(u for u in used if u):
+        if o not in objs: r.err(f"nature.json: объекта {o} нет в content/ai")
+        elif not acts.get(o): r.err(f"nature.json: у объекта {o} нет ни одного действия (target object:{o})")
+    for x in rules:
+        if x.get("leaves") and not rule(x["leaves"]): r.err(f"nature.json: leaves {x['leaves']} не попадает ни в одно правило")
+        o = objs.get(x.get("object") or "", ({}, ""))[0]
+        for k in x.get("spent", []):
+            if o and k not in o.get("stock", {}): r.err(f"nature.json: spent {k} — нет такого запаса у {x['object']}")
+    known = set(art.get("sprites", {})) | set(n2.get("sprites", {})) | {"kit:" + k for k in art.get("kits", {})}
+    names = set()
+    def walk(v):
+        if isinstance(v, str): names.add(v)
+        elif isinstance(v, list):
+            for e in v: walk(e)
+        elif isinstance(v, dict):
+            for e in v.values(): walk(e)
+    for rr in art.get("scatter_ground", {}).values(): walk(rr)
+    walk(art.get("clusters", [])); walk(art.get("forests", {}).get("sets", {}))
+    for rr in n2.get("scatter", {}).get("ground", {}).values(): walk(rr)
+    for n in sorted(x for x in names if x in known and not x.startswith(("gr_", "gf_"))):
+        if rule(n) is None: r.err(f"картинка {n}: нет правила в nature.json (объект или none)")
+    tall = set(art.get("tall", {})) | set(n2.get("tall", {}))
+    nature_pack = {i for i, (o, pack) in objs.items() if pack == "nature"}
+    for i, (o, pack) in sorted(objs.items()):
+        if (o.get("biomes") or i in nature_pack) and i not in hidden and i not in tall:
+            r.err(f"природная вещь {i} без стоячей картинки (nature_art.json tall, pack_nature.py TALL): рисовалась бы 16-px заглушкой")
+    r.info = f"правил {len(rules)}, картинок {len(names & known)}, природных вещей с картинкой {len([i for i in objs if i in tall])}"
+    return r
+
+
+CHECKS["nature"] = check_nature  # LR-200
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmds", nargs="*")
