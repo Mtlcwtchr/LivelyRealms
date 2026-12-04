@@ -300,9 +300,10 @@ struct Craft {
     void bench(const ui::Rect& r) {
         const float U = c.u();
         const float lw = 330 * U, rw = 360 * U;
-        c.fill(r.x - 12 * U, r.y, lw + 12 * U, r.h + 12 * U, ui::Colour(0, 0, 0, 0.12f));
-        c.fill(r.x + lw, r.y, B(3), r.h + 12 * U, pal::fd);
-        c.fill(r.right() - rw, r.y, B(3), r.h + 12 * U, pal::fd);
+        // LR-197: the columns stay inside the body (the frame's band is the culture's)
+        c.fill(r.x, r.y, lw, r.h, ui::Colour(0, 0, 0, 0.12f));
+        c.fill(r.x + lw, r.y, B(3), r.h, pal::fd);
+        c.fill(r.right() - rw, r.y, B(3), r.h, pal::fd);
         left({r.x + 10 * U, r.y + 16 * U, lw - 26 * U, r.h - 16 * U});
         middle({r.x + lw + 24 * U, r.y + 18 * U, r.w - lw - rw - 48 * U, r.h - 18 * U});
         right({r.right() - rw + 22 * U, r.y + 16 * U, rw - 34 * U, r.h - 16 * U});
@@ -379,7 +380,7 @@ struct Craft {
         float y = r.y;
         label(bx, y, L("ui2d.craft.blank"));
         y += 22 * U;
-        c.head(bx, y, c.fit(p ? (f.is_object() && !jstr(f, "likely").empty() ? jstr(f, "likely") : jstr(*p, "name")) : L("ui2d.craft.pick_short"), bw, 30 * U),
+        c.head(bx, y, c.fitHead(p ? (f.is_object() && !jstr(f, "likely").empty() ? jstr(f, "likely") : jstr(*p, "name")) : L("ui2d.craft.pick_short"), bw, 30 * U),
                pal::text, 30 * U);
         y += 40 * U;
         if (p) {
@@ -548,7 +549,7 @@ struct Craft {
             c.fill(r.x, y, r.w, h, pal::panel2);
             label(r.x + 14 * U, y + 12 * U, L("ui2d.craft.comes_out"));
             float yy = y + 36 * U;
-            for (const auto& row : rows) c.head(r.x + 14 * U, yy, row, pal::text, 19 * U), yy += 24 * U;
+            for (const auto& row : rows) c.text(r.x + 14 * U, yy, row, pal::text, 19 * U), yy += 24 * U;   // LR-197: wrapped by this face
             for (const auto& [n, col] : fx) c.text(r.x + 14 * U, yy, c.fit(n, r.w - 28 * U, 15 * U), col, 15 * U), yy += 21 * U;
             y += h + 14 * U;
         }
@@ -870,7 +871,7 @@ void openWorkshop(Ctx& c, Screens& s) {
         const float lineY = body.y + 62 * U;
         c.text(body.x, body.y + 6 * U, c.fit(c.L("ui2d.craft.free_line"), body.w * 0.5f, 16 * U), pal::dim, 16 * U);
         cr.tabs({body.x + body.w * 0.4f, body.y, body.w * 0.6f, lineY - body.y});
-        c.fill(body.x - 12 * U, lineY, body.w + 24 * U, std::max(1.0f, std::round(3 * U)), pal::fd);
+        c.fill(body.x, lineY, body.w, std::max(1.0f, std::round(3 * U)), pal::fd);
         const ui::Rect page{body.x, lineY + std::round(3 * U), body.w, body.bottom() - lineY - std::round(3 * U)};
         if (w.tab == "things") cr.things({page.x + 16 * U, page.y + 16 * U, page.w - 32 * U, page.h - 16 * U});
         else cr.bench(page);

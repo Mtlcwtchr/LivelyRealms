@@ -155,7 +155,7 @@ void overview(Ctx& c, Win& w, const Json& d, const ui::Rect& r) {
         c.fill(row.x, row.y, row.w, row.h, pal::panel2);
         c.fill(x + 10 * U, y + 8 * U, 40 * U, 40 * U, ui::Colour(0, 0, 0, 0.2f));
         c.glyph(jstr(p, "icon"), x + 16 * U, y + 14 * U, 28 * U, pal::ink, pal::fl);
-        c.head(x + 62 * U, y + 6 * U, c.fit(jstr(p, "n"), c1 - 70 * U, 18 * U), pal::ink, 18 * U);
+        c.head(x + 62 * U, y + 6 * U, c.fitHead(jstr(p, "n"), c1 - 70 * U, 18 * U), pal::ink, 18 * U);
         c.text(x + 62 * U, y + 30 * U, c.fit(jstr(p, "d"), c1 - 70 * U, 14 * U), pal::dim, 14 * U);
         y += 56 * U + 10 * U;
     }
@@ -244,7 +244,7 @@ void overview(Ctx& c, Win& w, const Json& d, const ui::Rect& r) {
         c.fill(x, y, cw, h, pal::panel2);
         c.fill(x, y, 4 * U, h, col);
         c.glyph(jstr(e, "icon"), x + 14 * U, y + 10 * U, 26 * U, col, pal::panel2);
-        c.head(x + 52 * U, y + 8 * U, c.fit(jstr(e, "n"), cw - 60 * U, 18 * U), pal::ink, 18 * U);
+        c.head(x + 52 * U, y + 8 * U, c.fitHead(jstr(e, "n"), cw - 60 * U, 18 * U), pal::ink, 18 * U);
         float yy = y + 34 * U;
         for (std::size_t k = 0; k < rows.size() && k < 3; ++k, yy += 19 * U) c.text(x + 52 * U, yy, rows[k], pal::dim, 15 * U);
         const std::string a = jstr(e, "a") + " →";
@@ -754,7 +754,7 @@ void build(Ctx& c, Win& w, const Json& d, const ui::Rect& r) {
         if (clicked(c, fr)) w.data["tool"] = id;
         fx += bw + 4 * U;
     }
-    c.text(gr.x, fy + 40 * U, S(c, "place_hint"), pal::dim, 13 * U);
+    wrapText(c, gr.x, fy + 40 * U, gr.w, S(c, "place_hint"), pal::dim, 13 * U, 17 * U);   // LR-197: within the plan's width
     // what it reads as, right
     x = gr.right() + gap;
     const float pw = r.right() - x;
@@ -767,7 +767,7 @@ void build(Ctx& c, Win& w, const Json& d, const ui::Rect& r) {
         const float h = 74 * U + float(drows.size()) * 19 * U;
         box(c, {x, y, pw, h}, pal::panel2, match ? pal::good : pal::fd, std::round(3 * U));
         c.text(x + 14 * U, y + 10 * U, S(c, "recognised"), pal::dim, 14 * U);
-        c.head(x + 14 * U, y + 30 * U, c.fit(jstr(room, "name"), pw - 28 * U, 28 * U), match ? pal::good : jflag(room, "purpose") ? pal::ink : pal::warn, 28 * U);
+        c.head(x + 14 * U, y + 30 * U, c.fitHead(jstr(room, "name"), pw - 28 * U, 28 * U), match ? pal::good : jflag(room, "purpose") ? pal::ink : pal::warn, 28 * U);
         float yy = y + 66 * U;
         for (const auto& row : drows) c.text(x + 14 * U, yy, row, pal::dim, 15 * U), yy += 19 * U;
         y += h + 12 * U;

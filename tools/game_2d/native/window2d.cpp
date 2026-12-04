@@ -1158,6 +1158,7 @@ struct Window::Impl : Ctx {
     float screenW() const override { return float(W); }
     float screenH() const override { return float(H); }
     std::string fit(const std::string& s, float width, float px) const override { return ui.fit(s, width, fs(px)); }
+    std::string fitHead(const std::string& s, float width, float px) const override { return ui.fit(s, width, fs(px), true); }
     bool spriteAt(const std::string& name, const Json& recolour, float x, float y, float size, float alpha) override {
         const Sprite sp = sprite(name, recolour);
         if (!sp) return false;
@@ -1353,6 +1354,7 @@ struct Window::Impl : Ctx {
 
     // --- drawing primitives --------------------------------------------------------------
     void fill(float x, float y, float w, float h, const ui::Colour& c) override {
+        if (lay.on && c.a > 0.02f) layCheck({x, y, w, h}, "", false);
         SDL_SetRenderDrawColorFloat(ren, c.r, c.g, c.b, c.a);
         const SDL_FRect r{x, y, w, h};
         SDL_RenderFillRect(ren, &r);
@@ -1447,6 +1449,7 @@ struct Window::Impl : Ctx {
     }
     float fs(float px) const { return px / (15.0f * U); }   // a text scale for a size in pixels
     void text(float x, float y, const std::string& s, const ui::Colour& c, float px, bool shadow = false) override {
+        if (lay.on && !s.empty()) layCheck({x, y, textW(s, px), textH(px)}, s, true);
         if (shadow) ui.text(x + std::max(1.0f, U), y + std::max(1.0f, U), s, ui::Colour(0, 0, 0, c.a), fs(px));
         ui.text(x, y, s, c, fs(px));
     }
@@ -1944,12 +1947,13 @@ struct Window::Impl : Ctx {
         pixelFont = fontFace != nullptr;
         if (!fontFace) fontFace = ui::FontFace::load(root / "assets/fonts/Kurale-Regular.ttf");
         fontBold = fontFace;
+        bool sized = false;
         if (const char* sz = SDL_getenv("LR_2D_SIZE")) {   // shots: the window's size, "1920x1080"
             int ww = 0, wh = 0;
-            if (std::sscanf(sz, "%dx%d", &ww, &wh) == 2 && ww > 0 && wh > 0) SDL_SetWindowSize(win, ww, wh);
+            if (std::sscanf(sz, "%dx%d", &ww, &wh) == 2 && ww > 0 && wh > 0) SDL_SetWindowSize(win, ww, wh), sized = true;
         }
         measure();
-        SDL_MaximizeWindow(win);
+        if (!sized) SDL_MaximizeWindow(win);   // LR-197: a given size stays (shots at 1280x720, 2560x1440)
         SDL_ShowWindow(win);
         loadingFrame("");
         return true;
@@ -1959,7 +1963,11 @@ struct Window::Impl : Ctx {
         int ww = 1, wh = 1;
         SDL_GetWindowSize(win, &ww, &wh);
         mouseK = ww > 0 ? float(W) / float(ww) : 1.0f;
-        U = std::clamp(SDL_GetWindowDisplayScale(win), 1.0f, 3.0f);
+        // LR-197: the display's scale, shrunk on a window too small for the design's windows
+        // (1500x840 of the 1920x1080 layout, with the culture frames' bands) - 1280x720, a
+        // 125% display at 1080p - so they fit whole; never below 0.75
+        const float dpi = std::clamp(SDL_GetWindowDisplayScale(win), 1.0f, 3.0f);
+        U = std::clamp(std::min({dpi, float(W) / 1540.0f, float(H) / 880.0f}), 0.75f, 3.0f);
         if (fontFace) ui.setFont(fontFace, fontBold ? fontBold : fontFace, 15.0f * U, 1.0f);
         skin();
     }
@@ -2446,7 +2454,144 @@ struct Window::Impl : Ctx {
         const float k = std::max(1.0f, std::round(size / 12.0f)), sz = 12 * k;
         blit(s, std::round(x + (size - sz) / 2), std::round(y + (size - sz) / 2), sz, sz, alpha);
     }
-    void head(float x, float y, const std::string& s, const ui::Colour& c, float px) override { ui.text(x, y, s, c, fs(px), true); }
+    void head(float x, float y, const std::string& s, const ui::Colour& c, float px) override {
+        if (lay.on && !s.empty()) layCheck({x, y, headW(s, px), textH(px)}, s, true);
+        ui.text(x, y, s, c, fs(px), true);
+    }
+    // --- LR-197: the layout check ------------------------------------------------------------
+    // LR_2D_LAYOUT_CHECK=1 walks every window (and its tabs), the HUD and its drawers in every
+    // culture theme at 1280x720, 1920x1080 and 2560x1440; what a window draws must lie inside
+    // its frame's inside, what the HUD draws inside the screen, and no two texts may overlap.
+    // The findings go to stdout ("layout: ..."), the count last; the run then quits.
+    struct Lay {
+        bool on = false, record = false;
+        std::string scope;
+        ui::Rect bounds{};
+        std::vector<std::pair<ui::Rect, std::string>> texts;
+        std::map<std::string, int> issues;   // a finding -> how often
+    } lay;
+    // the walk: each step a theme, a size, a window (and tab) or a HUD drawer; laid out 4 frames, the 4th recorded
+    struct LayStep {
+        std::string theme;
+        int w = 0, h = 0;
+        std::string screen, tab, drawer;
+    };
+    std::vector<LayStep> layPlan;
+    std::size_t layAt = 0;
+    int layFrame = 0;
+    void layoutDriver() {
+        static bool init = false;
+        if (!init) {
+            init = true;
+            if (!SDL_getenv("LR_2D_LAYOUT_CHECK")) return;
+            lay.on = true;
+            const std::vector<std::pair<std::string, std::string>> scr = {
+                {"", ""}, {"", "journal"}, {"", "gods"}, {"sheet", "overview"}, {"sheet", "things"}, {"sheet", "skills"}, {"sheet", "relations"},
+                {"sheet", "chronicle"}, {"settle", "overview"}, {"settle", "rights"}, {"settle", "zones"}, {"settle", "orders"}, {"settle", "build"},
+                {"colony", ""}, {"workshop", "bench"}, {"workshop", "things"}, {"dynasty", ""}, {"death", ""}, {"menu", ""}, {"lineage", ""},
+                {"new", ""}, {"map", ""}, {"culture", ""}, {"chronicle", ""}, {"talk", ""}, {"trade", ""}, {"build", ""}};
+            std::vector<std::string> themesL = {"hellenic", "assyrian", "egyptian", "steppe", "northern", "forest"};
+            if (const char* t = SDL_getenv("LR_2D_LAYOUT_THEMES")) {
+                themesL.clear();
+                std::stringstream ss(t);
+                for (std::string x; std::getline(ss, x, ',');) themesL.push_back(x);
+            }
+            for (const auto& [w0, h0] : std::vector<std::pair<int, int>>{{1280, 720}, {1920, 1080}, {2560, 1440}})
+                for (const auto& th : themesL)
+                    for (const auto& [s, tb] : scr) {
+                        LayStep st;
+                        st.theme = th, st.w = w0, st.h = h0;
+                        if (s.empty()) st.drawer = tb;
+                        else st.screen = s, st.tab = tb;
+                        layPlan.push_back(st);
+                    }
+        }
+        if (!lay.on || people.empty() || me < 0) return;
+        lay.record = false;
+        if (layAt >= layPlan.size()) {
+            int n = 0;
+            for (const auto& [k, c] : lay.issues) {
+                std::cout << "layout: " << k << " (x" << c << ")" << std::endl;
+                ++n;
+            }
+            std::cout << "layout: " << n << " findings in " << layPlan.size() << " views" << std::endl;
+            lay.on = false;
+            post("/api/quit", {{"autosave", false}});
+            return;
+        }
+        const LayStep& st = layPlan[layAt];
+        if (layFrame == 0) {
+            if (themeForce != st.theme) themeForce = st.theme, themeId.clear();
+            if (W != st.w || H != st.h) {
+                SDL_RestoreWindow(win);
+                SDL_SetWindowSize(win, st.w, st.h);
+            }
+            screens->closeAll();
+            menuOpen = false;
+            hudV2Drawer(st.drawer);
+            if (!st.screen.empty()) {
+                Json arg;
+                if (st.screen == "death") arg = -1;
+                if (st.screen == "talk" || st.screen == "trade") {   // the nearest other person
+                    double best = 1e18;
+                    if (const Json* mp = person(me))
+                        for (const Json& p : people)
+                            if (str(p, "sp").empty() && flag(p, "alive") && ident(p, "id") != me) {
+                                const double dd = std::hypot(num(p, "x") - num(*mp, "x"), num(p, "y") - num(*mp, "y"));
+                                if (dd < best) best = dd, arg = ident(p, "id");
+                            }
+                }
+                screens->open(st.screen, arg);
+                if (!st.tab.empty() && screens->top()) screens->top()->tab = st.tab;
+            }
+        }
+        ++layFrame;
+        if (layFrame == 4) lay.record = true;
+        if (layFrame >= 5) {
+            if (W != st.w || H != st.h) ++lay.issues["window " + std::to_string(st.w) + "x" + std::to_string(st.h) + " came out " + std::to_string(W) + "x" + std::to_string(H)];
+            layFrame = 0;
+            ++layAt;
+        }
+    }
+    void layoutScope(const std::string& scope, const ui::Rect& bounds) override {
+        lay.scope = scope;
+        lay.bounds = bounds;
+        lay.texts.clear();
+    }
+    void layCheck(const ui::Rect& r0, const std::string& what, bool isText) {
+        if (!lay.record || lay.scope.empty() || r0.w <= 0 || r0.h <= 0) return;
+        ui::Rect r = r0;
+        // a part clipped away (a scrolled list) is not seen: only its visible part counts
+        if (SDL_RenderClipEnabled(ren)) {
+            SDL_Rect cl;
+            if (SDL_GetRenderClipRect(ren, &cl)) {
+                const float x0 = std::max(r.x, float(cl.x)), y0 = std::max(r.y, float(cl.y));
+                const float x1 = std::min(r.right(), float(cl.x + cl.w)), y1 = std::min(r.bottom(), float(cl.y + cl.h));
+                if (x1 <= x0 || y1 <= y0) return;
+                r = {x0, y0, x1 - x0, y1 - y0};
+            }
+        }
+        const float tol = 1.5f;
+        const ui::Rect& b = lay.bounds;
+        const std::string tag = lay.scope + " " + std::to_string(W) + "x" + std::to_string(H) + " " + theme().id + ": ";
+        char d[96];
+        if (r.x < b.x - tol || r.y < b.y - tol || r.right() > b.right() + tol || r.bottom() > b.bottom() + tol) {
+            std::snprintf(d, sizeof d, "out of bounds by L%.0f T%.0f R%.0f B%.0f", std::max(0.0f, b.x - r.x), std::max(0.0f, b.y - r.y),
+                          std::max(0.0f, r.right() - b.right()), std::max(0.0f, r.bottom() - b.bottom()));
+            char at[64];
+            std::snprintf(at, sizeof at, " box %.0f,%.0f %.0fx%.0f", r0.x, r0.y, r0.w, r0.h);
+            ++lay.issues[tag + d + (isText ? " text \"" + what.substr(0, 40) + "\"" : std::string(at))];
+        }
+        if (!isText) return;
+        for (const auto& [t, s] : lay.texts) {
+            const float ix = std::min(t.right(), r.right()) - std::max(t.x, r.x), iy = std::min(t.bottom(), r.bottom()) - std::max(t.y, r.y);
+            if (ix <= 2 || iy <= 2) continue;
+            if (s == what && std::abs(t.x - r.x) < 3 && std::abs(t.y - r.y) < 3) continue;   // a shadow, a redraw
+            if (ix * iy < 0.25f * std::min(t.w * t.h, r.w * r.h)) continue;
+            ++lay.issues[tag + "texts overlap: \"" + s.substr(0, 30) + "\" / \"" + what.substr(0, 30) + "\""];
+        }
+        lay.texts.push_back({r, what});
+    }
     float headW(const std::string& s, float px) const override { return ui.textWidth(s, fs(px), true); }
 
     void loadStatic() {
@@ -8766,7 +8911,7 @@ struct Window::Impl : Ctx {
     // own kin, LR-138), Inspect; on oneself or a thing the acts at once
     void drawMenuV2() {
         const float w = std::round(340 * U), rowH = std::round(34 * U), fr = float(theme().border + theme().inner + theme().seam) * U;
-        const float pad = std::round(6 * U) + fr;
+        float pad = std::round(6 * U) + fr;
         const Json* tp = menuTarget >= 0 ? person(menuTarget) : nullptr;
         const bool withPerson = tp && str(*tp, "sp").empty();
         const Json* mp = person(me);
@@ -8807,8 +8952,14 @@ struct Window::Impl : Ctx {
             rows.push_back({"map", L("ui2d.hv.follow_them"), "F", pal::text, 6});
         }
         const float headH = 30 * U + (sub.empty() ? 0 : 20 * U) + 10 * U;
-        const float listMax = float(H) - 40 * U - headH - 2 * pad;
-        const float h = std::round(headH + std::min(listMax, float(rows.size()) * rowH) + 2 * pad);
+        float listMax = float(H) - 40 * U - headH - 2 * pad;
+        float h = std::round(headH + std::min(listMax, float(rows.size()) * rowH) + 2 * pad);
+        // LR-197: a menu big enough for the culture's drawn frame keeps its rows inside the frame
+        if (const float fin = frameIn({0, 0, w, h}); fin + std::round(6 * U) > pad) {
+            pad = fin + std::round(6 * U);
+            listMax = float(H) - 40 * U - headH - 2 * pad;
+            h = std::round(headH + std::min(listMax, float(rows.size()) * rowH) + 2 * pad);
+        }
         const float x = std::round(std::min(menuX + 14 * U, float(W) - w - 10 * U)), y = std::round(std::max(10 * U, std::min(menuY - 10 * U, float(H) - h - 10 * U)));
         const ui::Rect box{x, y, w, h};
         panel(box);
@@ -9549,6 +9700,7 @@ struct Window::Impl : Ctx {
             guard("walk", [&] { walkMe(dt); });
             timed("frame3d", [&] { frame3d(dt); });   // LR-178: the camera's ground, its turn
             shotScript((t - start) / 1000);
+            layoutDriver();   // LR-197
             SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
             SDL_RenderClear(ren);
             guard("theme", [&] { pickTheme(); });   // LR-177: the led person's culture
@@ -9557,7 +9709,9 @@ struct Window::Impl : Ctx {
             const Uint64 pf0 = SDL_GetPerformanceCounter();
             guard("map", [&] { drawMap(); });
             const Uint64 pf1 = SDL_GetPerformanceCounter();
+            layoutScope("hud", {0, 0, float(W), float(H)});   // LR-197: the HUD lies inside the screen
             guard("overlay", [&] { drawOverlay(); });
+            layoutScope("", {});
             if (!useV2 && !hudOff) {
                 guard("side", [&] { drawSide(); });
                 guard("bar", [&] { drawBar(); });

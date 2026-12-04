@@ -205,7 +205,9 @@ void Screens::draw() {
     Win& w = *stack_.back();
     if (w.bare) {   // LR-188: a whole screen of its own
         g.claim({0, 0, W, H});
+        c_.layoutScope(w.id, {0, 0, W, H});   // LR-197
         if (w.render) w.render(c_, w, {0, 0, W, H});
+        c_.layoutScope("", {});
         ++w.frames;
         return;
     }
@@ -276,6 +278,9 @@ void Screens::draw() {
     if (!(art && dh > 0 && c_.artPlate("divider", {box.x + pad, std::round(box.y + headH - dh), box.w - 2 * pad, dh})))
         c_.fill(box.x + pad, box.y + headH + 2 * U, box.w - 2 * pad, std::max(1.0f, U), pal::bronze);
     const ui::Rect body{box.x + pad, box.y + headH + 10 * U, box.w - 2 * pad, box.h - headH - 10 * U - pad};
+    // LR-197: the window's content lies inside its frame's band
+    const float lin = c_.frameIn(box);
+    c_.layoutScope(w.id + (w.tab.empty() ? "" : "/" + w.tab), {box.x + lin, box.y + lin, box.w - 2 * lin, box.h - 2 * lin});
     if (w.autoFit) {
         // laid out at the full height, measured by how far down it drew
         const ui::Rect full{body.x, body.y, body.w, fullH - headH - 10 * U - pad};
@@ -285,6 +290,7 @@ void Screens::draw() {
         g.inkTo(nullptr);
         w.fitH = std::ceil(ink - body.y + 8 * U);
     } else if (w.render) w.render(c_, w, body);
+    c_.layoutScope("", {});
     if (outside && w.frames > 0) w.closing = true;   // not the click that opened it
     ++w.frames;
 }

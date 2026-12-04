@@ -226,7 +226,7 @@ void openLineage(Ctx& c, Screens& s, const std::string& beltArg) {
                 if (!on) c.frame(r.x + 7 * K, r.y + 7 * K, r.w - 14 * K, r.h - 14 * K, fl, std::max(1.0f, 3 * K));
                 c.fill(r.x + 10 * K, r.y + 12 * K, r.w - 20 * K, std::max(2.0f, 6 * K), acc.withAlpha(0.8f));
                 const Json Bb = lin.value("belts", Json::object()).value(bid, Json::object());
-                c.head(r.x + 16 * K, r.y + 26 * K, c.fit(jstr(b, "culture_name"), r.w * 0.6f, 28 * K), ink, 28 * K);
+                c.head(r.x + 16 * K, r.y + 26 * K, c.fitHead(jstr(b, "culture_name"), r.w * 0.6f, 28 * K), ink, 28 * K);
                 const std::string faith = jstr(Bb, "faith");
                 c.text(r.right() - 16 * K - c.textW(faith, 14 * K), r.y + 34 * K, c.fit(faith, r.w * 0.35f, 14 * K), dim, 14 * K);
                 c.text(r.x + 16 * K, r.y + 60 * K, c.fit(jstr(b, "name"), r.w - 32 * K, 14 * K), acc, 14 * K);
@@ -244,10 +244,13 @@ void openLineage(Ctx& c, Screens& s, const std::string& beltArg) {
         const ui::Rect P{500 * K, 124 * K, 880 * K, 900 * K};
         c.panel(P);
         const lr::client2d::Theme2d& th = c.theme();
-        const float oh = th.ornamentH() > 0 ? float(th.ornamentH()) * std::max(1.0f, std::round(float(th.ornamentScale) * c.u())) : 0;
+        // LR-197: a drawn culture frame is the ornament and is thick: the content keeps inside it
+        const float pin = c.frameIn(P);
+        const bool drawn = pin > float(th.border) * c.u() + 0.5f;
+        const float oh = drawn ? 0 : th.ornamentH() > 0 ? float(th.ornamentH()) * std::max(1.0f, std::round(float(th.ornamentScale) * c.u())) : 0;
         if (oh > 0) c.ornament(P.x + 10 * K, P.y + 10 * K, P.w - 20 * K);
-        float x = P.x + 28 * K, y = P.y + 20 * K + oh + 10 * K;
-        const float iw = P.w - 56 * K;
+        float x = P.x + std::max(28 * K, pin + 14 * K), y = P.y + std::max(20 * K + oh + 10 * K, pin + 12 * K);
+        const float iw = P.w - 2 * (x - P.x);
         auto lab = [&](const std::string& k) {
             c.text(x, y, c.L("ui2d.nl." + k), pal::acc, 13 * K);
             y += 24 * K;
@@ -269,7 +272,7 @@ void openLineage(Ctx& c, Screens& s, const std::string& beltArg) {
                 const ui::Rect r{x + float(i) * (fw + 8 * K), y, fw, fh};
                 c.fill(r.x, r.y, r.w, r.h, on ? pal::acc : pal::fd);
                 c.fill(r.x + 3 * K, r.y + 3 * K, r.w - 6 * K, r.h - 6 * K, on ? pal::panel2 : pal::panel);
-                c.head(r.x + 12 * K, r.y + 10 * K, c.fit(jstr(f, "name"), r.w - 24 * K, 17 * K), pal::text, 17 * K);
+                c.head(r.x + 12 * K, r.y + 10 * K, c.fitHead(jstr(f, "name"), r.w - 24 * K, 17 * K), pal::text, 17 * K);
                 float ty = r.y + 36 * K;
                 const auto rows = c.wrap(jstr(f, "desc"), r.w - 24 * K, 14 * K);
                 for (std::size_t k = 0; k < rows.size() && k < 3; ++k) c.text(r.x + 12 * K, ty, rows[k], on ? pal::text : pal::dim, 14 * K), ty += 18 * K;
@@ -336,27 +339,30 @@ void openLineage(Ctx& c, Screens& s, const std::string& beltArg) {
             std::vector<std::pair<std::string, std::string>> rows = {{c.L("ui2d.nl.i.gods"), ""}, {c.L("ui2d.nl.i.law"), jstr(B, "law")},
                                                                      {c.L("ui2d.nl.i.mat"), jstr(B, "mat")}, {c.L("ui2d.nl.i.funeral"), jstr(B, "funeral")}};
             for (const auto& gname : jarr(B, "gods")) rows[0].second += (rows[0].second.empty() ? "" : ", ") + gname.get<std::string>();
-            float h = 70 * K;
-            for (const auto& [k, v] : rows) h += float(std::max<std::size_t>(1, c.wrap(v, rw - 170 * K, 15 * K).size())) * 20 * K + 6 * K;
+            // LR-197: the frame's band first, then the rows inside it
+            const float in = std::max(20 * K, c.frameIn({rx, ry, rw, 300 * K}) + 10 * K);
+            float h = 50 * K + 2 * in;
+            for (const auto& [k, v] : rows) h += float(std::max<std::size_t>(1, c.wrap(v, rw - 2 * in - 120 * K, 15 * K).size())) * 20 * K + 6 * K;
             const ui::Rect r{rx, ry, rw, h};
             c.panel(r);
-            c.head(r.x + 20 * K, r.y + 16 * K, cname, pal::text, 28 * K);
-            float yy = r.y + 60 * K;
+            c.head(r.x + in, r.y + in - 4 * K, c.fitHead(cname, rw - 2 * in, 28 * K), pal::text, 28 * K);
+            float yy = r.y + in + 40 * K;
             for (const auto& [k, v] : rows) {
-                c.text(r.x + 20 * K, yy, k, pal::dim, 15 * K);
-                for (const auto& row : c.wrap(v, rw - 170 * K, 15 * K)) c.text(r.x + 140 * K, yy, row, pal::text, 15 * K), yy += 20 * K;
+                c.text(r.x + in, yy, k, pal::dim, 15 * K);
+                for (const auto& row : c.wrap(v, rw - 2 * in - 120 * K, 15 * K)) c.text(r.x + in + 120 * K, yy, row, pal::text, 15 * K), yy += 20 * K;
                 yy += 6 * K;
             }
             ry = r.bottom() + 14 * K;
         }
         {
-            const auto rows = c.wrap(c.L("ui2d.nl.note"), rw - 40 * K, 15 * K);
-            const ui::Rect r{rx, ry, rw, 30 * K + float(rows.size()) * 20 * K + 50 * K};
+            const float in = std::max(20 * K, c.frameIn({rx, ry, rw, 300 * K}) + 10 * K);
+            const auto rows = c.wrap(c.L("ui2d.nl.note"), rw - 2 * in, 15 * K);
+            const ui::Rect r{rx, ry, rw, 2 * in + float(rows.size()) * 20 * K + 44 * K};
             c.panel(r);
-            float yy = r.y + 16 * K;
-            for (const auto& row : rows) c.text(r.x + 20 * K, yy, row, pal::text, 15 * K), yy += 20 * K;
+            float yy = r.y + in;
+            for (const auto& row : rows) c.text(r.x + in, yy, row, pal::text, 15 * K), yy += 20 * K;
             const std::string fine = c.L("ui2d.nl.fine");
-            const ui::Rect fr{r.x + 20 * K, r.bottom() - 44 * K, c.textW(fine, 15 * K) + 24 * K, 30 * K};
+            const ui::Rect fr{r.x + in, r.bottom() - in - 34 * K, c.textW(fine, 15 * K) + 24 * K, 30 * K};
             c.frame(fr.x, fr.y, fr.w, fr.h, pal::fd, std::max(1.0f, 2 * K));
             c.text(fr.x + 12 * K, fr.y + 6 * K, fine, overR(c, fr) ? pal::acc : pal::text, 15 * K);
             if (clickR(c, fr)) {

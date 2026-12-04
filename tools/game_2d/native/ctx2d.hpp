@@ -89,6 +89,9 @@ public:
     // LR-192: a cached layer: `draw` paints into a screen-sized texture only when `key` changes
     // (the state it shows), else the texture is put down as it was (the HUD's static parts)
     virtual void layer(const std::string& name, const std::string& key, const std::function<void()>& draw) = 0;
+    // LR-197: the layout check (LR_2D_LAYOUT_CHECK=1): what is drawn from now on belongs to `scope`
+    // and must lie inside `bounds` (a window's inside of its frame, the screen); "" ends the scope
+    virtual void layoutScope(const std::string& scope, const ui::Rect& bounds) = 0;
     virtual std::string word(const std::string& w) const = 0;
     virtual void panel(const ui::Rect& r) = 0;
     virtual float ornament(float x, float y, float w) = 0;
@@ -105,6 +108,8 @@ public:
     virtual float artW(const std::string& part) const = 0;
     virtual float artH(const std::string& part) const = 0;
     virtual float headW(const std::string& s, float px) const = 0;
+    // LR-197: `s` cut to `width` by the heading face's metrics (fit() measures the pixel face)
+    virtual std::string fitHead(const std::string& s, float width, float px) const = 0;
     virtual const Json& hudV2() const = 0;
     // a picture of the sprite set (content/sprites_2d/sprites.json), `size` pixels square; false: no such sprite
     virtual bool spriteAt(const std::string& name, const Json& recolour, float x, float y, float size, float alpha = 1.0f) = 0;

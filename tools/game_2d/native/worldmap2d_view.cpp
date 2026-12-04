@@ -331,6 +331,7 @@ void drawMap(Ctx& c, Win& w, View& v, const Json& d, const ui::Rect& R) {
         if (v.labels && (v.zoom >= 2 || v.pick == key)) c.textC(x, y + s / 2, jstr(q, "name"), pal::parch.withAlpha(0.85f), 12 * U, true);
     }
     const Json& me = d.value("me", Json::object());
+    std::vector<ui::Rect> labelsAt;   // LR-197: a name that would lie over another is left out
     for (const auto& s : jarr(d, "settlements")) {
         const float x = sx(kmx(s)), y = sy(kmy(s));
         if (!R.inset(iconPx / 2).contains(x, y)) continue;
@@ -344,7 +345,15 @@ void drawMap(Ctx& c, Win& w, View& v, const Json& d, const ui::Rect& R) {
         if (v.labels) {
             const std::string nm = jstr(s, "name");
             const ui::Colour col = jid(me, "at") == id ? pal::gold : pal::parch;
-            c.textC(x, y + sz / 2, nm, col, 16 * U, true);
+            const float lw = c.textW(nm, 16 * U), lh = c.textH(16 * U);
+            const ui::Rect lr{x - lw / 2, y + sz / 2, lw, lh};
+            bool clash = false;
+            for (const auto& o : labelsAt)
+                clash = clash || (lr.x < o.right() && o.x < lr.right() && lr.y < o.bottom() && o.y < lr.bottom());
+            if (!clash || jid(me, "at") == id) {
+                c.textC(x, y + sz / 2, nm, col, 16 * U, true);
+                labelsAt.push_back(lr);
+            }
         }
     }
     // LR-163: who is on the road: a route to where they go, the wagon or the pack
