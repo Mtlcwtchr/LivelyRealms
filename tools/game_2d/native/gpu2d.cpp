@@ -129,7 +129,13 @@ struct G2Program {
     G2Renderer* r = nullptr;
     SDL_GPUShader* vs = nullptr;
     G2ProgramDesc desc{};
-    SDL_GPUGraphicsPipeline* p[kBlends] = {};
+    SDL_GPUGraphicsPipeline* p[kBlends] = {};   // on the frame, with its depth buffer
+    struct Flat {                               // LR-194 step 4: on a texture target (no depth), made when first used
+        SDL_GPUTextureFormat fmt;
+        SDL_GPUGraphicsPipeline* p[kBlends];
+        bool tried[kBlends];
+    };
+    std::vector<Flat> flat;
 };
 
 struct G2Renderer {
@@ -187,6 +193,8 @@ struct G2Renderer {
     SDL_GPUFence* lastFence = nullptr;   // headless: one frame in flight
     G2Stats stats, last;
 };
+
+SDL_GPUGraphicsPipeline* programFor(G2Renderer* r, G2Program* p, SDL_GPUTextureFormat fmt, bool depth, int b);
 
 namespace {
 
@@ -415,7 +423,7 @@ void flush(G2Renderer* r, bool present, ReadBack* read) {
         if (!pass) continue;
         if (c.kind == Kind::Program) {
             G2Program* pr = c.prog;
-            SDL_GPUGraphicsPipeline* gp = passDepth ? pr->p[c.blend] : nullptr;
+            SDL_GPUGraphicsPipeline* gp = programFor(r, pr, c.target->gfmt, passDepth, c.blend);
             if (!gp || !c.mesh || !c.mesh->buf) continue;
             if (gp != boundPipe) SDL_BindGPUGraphicsPipeline(pass, gp), boundPipe = gp;
             if (c.mesh->buf != boundVb) {
@@ -685,6 +693,9 @@ void gpuClose(G2Renderer* r) {
     for (G2Program* p : r->programs) {
         for (auto* g : p->p)
             if (g) SDL_ReleaseGPUGraphicsPipeline(r->dev, g);
+        for (auto& f : p->flat)
+            for (auto* g : f.p)
+                if (g) SDL_ReleaseGPUGraphicsPipeline(r->dev, g);
         if (p->vs) SDL_ReleaseGPUShader(r->dev, p->vs);
         delete p;
     }
@@ -1418,6 +1429,58 @@ G2Mesh* g2_CreateBuffer(G2Renderer* r, const void* data, std::size_t bytes) {
     return m;
 }
 
+SDL_GPUGraphicsPipeline* programPipe(G2Renderer* r, G2Program* p, SDL_GPUTextureFormat fmt, bool depth, int b) {
+    const G2ProgramDesc& d = p->desc;
+    SDL_GPUGraphicsPipelineCreateInfo pi{};
+    pi.vertex_shader = p->vs;
+    pi.fragment_shader = d.cutout || d.depthOnly ? r->cfs : r->fs;
+    SDL_GPUVertexBufferDescription vb{};
+    vb.slot = 0;
+    vb.pitch = std::uint32_t(d.stride);
+    vb.input_rate = d.perInstance ? SDL_GPU_VERTEXINPUTRATE_INSTANCE : SDL_GPU_VERTEXINPUTRATE_VERTEX;
+    SDL_GPUVertexAttribute at[8]{};
+    for (int i = 0; i < d.numAttrs && i < 8; ++i) at[i] = {std::uint32_t(d.attrs[i].location), 0, d.attrs[i].format, std::uint32_t(d.attrs[i].offset)};
+    pi.vertex_input_state.vertex_buffer_descriptions = &vb;
+    pi.vertex_input_state.num_vertex_buffers = 1;
+    pi.vertex_input_state.vertex_attributes = at;
+    pi.vertex_input_state.num_vertex_attributes = std::uint32_t(std::min(d.numAttrs, 8));
+    pi.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+    pi.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+    pi.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+    pi.rasterizer_state.front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
+    SDL_GPUColorTargetDescription ct{};
+    ct.format = fmt;
+    ct.blend_state = blendState(b);
+    if (d.depthOnly) ct.blend_state.enable_color_write_mask = true, ct.blend_state.color_write_mask = 0;
+    pi.target_info.color_target_descriptions = &ct;
+    pi.target_info.num_color_targets = 1;
+    if (depth) {
+        pi.target_info.has_depth_stencil_target = true;
+        pi.target_info.depth_stencil_format = r->depthFmt;
+        pi.depth_stencil_state.enable_depth_test = true;
+        pi.depth_stencil_state.enable_depth_write = d.cutout || d.depthOnly;
+        pi.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
+    }
+    SDL_GPUGraphicsPipeline* g = SDL_CreateGPUGraphicsPipeline(r->dev, &pi);
+    if (!g) std::cerr << "gpu2d: program pipeline: " << SDL_GetError() << "\n";
+    return g;
+}
+
+// the program's pipeline for a pass: on the frame with its depth, or on a texture target without one
+SDL_GPUGraphicsPipeline* programFor(G2Renderer* r, G2Program* p, SDL_GPUTextureFormat fmt, bool depth, int b) {
+    if (depth) return p->p[b];
+    if (p->desc.depthOnly) return nullptr;
+    for (auto& f : p->flat)
+        if (f.fmt == fmt) {
+            if (!f.tried[b]) f.tried[b] = true, f.p[b] = programPipe(r, p, fmt, false, b);
+            return f.p[b];
+        }
+    G2Program::Flat f{fmt, {}, {}};
+    f.tried[b] = true, f.p[b] = programPipe(r, p, fmt, false, b);
+    p->flat.push_back(f);
+    return f.p[b];
+}
+
 G2Program* g2_CreateProgram(G2Renderer* r, const G2ProgramDesc& d) {
     if (!r || !r->gpu || !d.vertexSpv || !r->depthFmt) return nullptr;
     auto* p = new G2Program();
@@ -1435,49 +1498,18 @@ G2Program* g2_CreateProgram(G2Renderer* r, const G2ProgramDesc& d) {
         delete p;
         return nullptr;
     }
-    for (int b = 0; b < kBlends; ++b) {
-        SDL_GPUGraphicsPipelineCreateInfo pi{};
-        pi.vertex_shader = p->vs;
-        pi.fragment_shader = d.cutout || d.depthOnly ? r->cfs : r->fs;
-        SDL_GPUVertexBufferDescription vb{};
-        vb.slot = 0;
-        vb.pitch = std::uint32_t(d.stride);
-        vb.input_rate = d.perInstance ? SDL_GPU_VERTEXINPUTRATE_INSTANCE : SDL_GPU_VERTEXINPUTRATE_VERTEX;
-        SDL_GPUVertexAttribute at[8]{};
-        for (int i = 0; i < d.numAttrs && i < 8; ++i) at[i] = {std::uint32_t(d.attrs[i].location), 0, d.attrs[i].format, std::uint32_t(d.attrs[i].offset)};
-        pi.vertex_input_state.vertex_buffer_descriptions = &vb;
-        pi.vertex_input_state.num_vertex_buffers = 1;
-        pi.vertex_input_state.vertex_attributes = at;
-        pi.vertex_input_state.num_vertex_attributes = std::uint32_t(std::min(d.numAttrs, 8));
-        pi.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
-        pi.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
-        pi.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
-        pi.rasterizer_state.front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
-        SDL_GPUColorTargetDescription ct{};
-        ct.format = r->back.gfmt;
-        ct.blend_state = blendState(b);
-        if (d.depthOnly) ct.blend_state.enable_color_write_mask = true, ct.blend_state.color_write_mask = 0;
-        pi.target_info.color_target_descriptions = &ct;
-        pi.target_info.num_color_targets = 1;
-        pi.target_info.has_depth_stencil_target = true;
-        pi.target_info.depth_stencil_format = r->depthFmt;
-        pi.depth_stencil_state.enable_depth_test = true;
-        pi.depth_stencil_state.enable_depth_write = d.cutout || d.depthOnly;
-        pi.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
-        p->p[b] = SDL_CreateGPUGraphicsPipeline(r->dev, &pi);
-        if (!p->p[b]) std::cerr << "gpu2d: program pipeline: " << SDL_GetError() << "\n";
-    }
+    for (int b = 0; b < kBlends; ++b) p->p[b] = programPipe(r, p, r->back.gfmt, true, b);
     r->programs.push_back(p);
     return p;
 }
 
 bool g2_DrawProgram(G2Renderer* r, G2Program* p, G2Mesh* buf, int vertices, int instances, G2Texture* t, const void* uniforms, int bytes) {
-    if (!r || !r->gpu || !p || !buf || r->target || !r->depth || vertices <= 0 || instances <= 0) return false;
+    if (!r || !r->gpu || !p || !buf || vertices <= 0 || instances <= 0 || (!r->target && !r->depth)) return false;
     if (r->rec) r->rec->bad = true;
     ensureBack(r);
     Cmd c;
     c.kind = Kind::Program;
-    c.target = &r->back;
+    c.target = cur(r);   // the frame (with its depth) or a texture target
     c.prog = p;
     c.mesh = buf;
     c.verts = std::uint32_t(vertices), c.instances = std::uint32_t(instances);

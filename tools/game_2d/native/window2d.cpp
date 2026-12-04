@@ -5007,7 +5007,9 @@ struct Window::Impl : Ctx {
         for (const Item& it : items)
             if (it.kind == 1 && it.decor->shadow) shadowDecor.push_back(it.decor);
         lap("m.lists");
+        frameVc = &vc;
         guard("atmos", [&] { atmosBegin(things, folk, sc); });
+        frameVc = nullptr;
         lap("m.atmosIn");
         // LR-178: in 3D the ground in front of a drawable that rises over it is drawn again in turn
         std::vector<double> itemDepth;
@@ -5216,6 +5218,9 @@ struct Window::Impl : Ctx {
         std::vector<TreeBatch> trees;
         float tbx0 = 0, tby0 = 0, tbx1 = 0, tby1 = 0;   // their screen box with the camera at the origin
         std::uint64_t treeKey = 0;                      // what they were built from
+        std::vector<TreeBatch> shadows;                 // LR-194: the scatter's sun shadows (shadow.vert)
+        float sbx0 = 0, sby0 = 0, sbx1 = 0, sby1 = 0, shMax = 0;   // the feet's box, the tallest caster (m)
+        std::uint64_t shadowKey = 0;
         SDL_Texture* tex = nullptr;
         unsigned ver = 0;
         int st = 1;
@@ -5501,6 +5506,92 @@ struct Window::Impl : Ctx {
             b.n = b.buf.m ? int(v.size()) : 0;
             if (b.n) gm.trees.push_back(std::move(b));
         }
+    }
+    // LR-194 step 4: the scatter's sun shadows on the GPU - each chunk's shadow casters once as instances by
+    // texture, sheared along the sun in shadow.vert, into the shadow buffer (LR_2D_NO_GPU_SHADOWS=1: as before)
+    struct ShadowInst {
+        float bx, by, w, h;
+        float u0, v0, u1, v1;
+    };
+    G2Program* shadowProg = nullptr;
+    const std::vector<std::pair<int, int>>* frameVc = nullptr;   // this frame's chunks (for the atmosphere)
+    bool gpuShadows() const { return use3d() && gpuDepth() && !SDL_getenv("LR_2D_NO_GPU_SHADOWS"); }
+    void buildShadowsGpu(GroundMesh& gm, const Chunk& ch, const HeightPatch& hp, std::uint64_t key) {
+        gm.shadows.clear();
+        gm.shadowKey = key;
+        gm.sbx0 = gm.sby0 = 1e30f, gm.sbx1 = gm.sby1 = -1e30f, gm.shMax = 0;
+        std::vector<std::pair<SDL_Texture*, std::vector<ShadowInst>>> by;
+        for (const Chunk::Decor& d : ch.decor) {
+            if (!d.shadow) continue;
+            const Sprite up = sprite(*d.sprite);
+            if (!up || !up.tex) continue;
+            float tw = 1, th = 1;
+            SDL_GetTextureSize(up.tex, &tw, &th);
+            const double gh = groundH(d.x, d.y), X = d.x, Y = d.y;
+            const float bx = float((X * v3.c - Y * v3.s) * v3.tp), byy = float(((X * v3.s + Y * v3.c) * v3.pR - gh * v3.pH) * v3.tp);
+            const float km = spK(up) / float(T), w = up.src.w * km, h = up.src.h * km;
+            std::vector<ShadowInst>* v = nullptr;
+            for (auto& b : by)
+                if (b.first == up.tex) v = &b.second;
+            if (!v) by.push_back({up.tex, {}}), v = &by.back().second;
+            v->push_back({bx, byy, w, h, up.src.x / tw, up.src.y / th, (up.src.x + up.src.w) / tw, (up.src.y + up.src.h) / th});
+            const float hw = w * float(v3.tp) / 2;
+            gm.sbx0 = std::min(gm.sbx0, bx - hw), gm.sbx1 = std::max(gm.sbx1, bx + hw);
+            gm.sby0 = std::min(gm.sby0, byy), gm.sby1 = std::max(gm.sby1, byy);
+            gm.shMax = std::max(gm.shMax, h);
+        }
+        (void)hp;
+        for (auto& [tex, v] : by) {
+            GroundMesh::TreeBatch b;
+            b.tex = tex;
+            b.buf.m = g2_CreateBuffer(ren, v.data(), v.size() * sizeof(ShadowInst));
+            b.n = b.buf.m ? int(v.size()) : 0;
+            if (b.n) gm.shadows.push_back(std::move(b));
+        }
+    }
+    // false: not drawn here (the CPU loop draws them)
+    bool drawShadowsGpu(double shX, double shY) {
+        if (!frameVc || !atmos.shadowsOpen()) return false;
+        if (!shadowProg) {
+            G2ProgramDesc d;
+            d.vertexSpv = g2_shadow_vert_spv, d.vertexSize = sizeof g2_shadow_vert_spv;
+            d.stride = int(sizeof(ShadowInst));
+            d.perInstance = true;
+            d.attrs[0] = {0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, int(offsetof(ShadowInst, bx))};
+            d.attrs[1] = {1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, int(offsetof(ShadowInst, u0))};
+            d.numAttrs = 2;
+            shadowProg = g2_CreateProgram(ren, d);
+        }
+        SDL_Texture* tgt = SDL_GetRenderTarget(ren);
+        if (!shadowProg || !tgt) return false;
+        float tw = 1, th = 1;
+        SDL_GetTextureSize(tgt, &tw, &th);
+        struct U {
+            float size[4], off[4], sun[4];
+        } u{};
+        const float ox = float(v3.cx - (v3.camX * v3.c - v3.camY * v3.s) * v3.tp);
+        const float oy = float(v3.cy - ((v3.camX * v3.s + v3.camY * v3.c) * v3.pR - v3.camH * v3.pH) * v3.tp);
+        u.size[0] = 2.0f / tw, u.size[1] = 2.0f / th;
+        u.off[0] = ox, u.off[1] = oy, u.off[2] = float(v3.tp), u.off[3] = float(v3.tp / T);
+        u.sun[0] = float(shX), u.sun[1] = float(shY);
+        KeyMix vk;
+        vk.d(v3.tp).d(v3.c).d(v3.s).d(v3.pR).d(v3.pH) << dataGen << std::uint64_t(reinterpret_cast<std::uintptr_t>(artTex));
+        for (const auto& [cx, cy] : *frameVc) {
+            const long long key = (long long)cx * 65536 + cy;
+            const auto ci = chunks.find(std::to_string(cx) + "," + std::to_string(cy));
+            const auto hi = heights.find(key);
+            const auto gi = groundMeshes.find(key);
+            if (ci == chunks.end() || hi == heights.end() || gi == groundMeshes.end()) continue;
+            const Chunk& ch = ci->second;
+            GroundMesh& gm = gi->second;
+            const std::uint64_t k = (KeyMix() << vk.k << std::uint64_t(reinterpret_cast<std::uintptr_t>(ch.decor.data())) << ch.decor.size() << hi->second.ver).k;
+            if (gm.shadowKey != k) timed("shadowBuild", [&] { buildShadowsGpu(gm, ch, hi->second, k); });
+            if (gm.shadows.empty()) continue;
+            const float reach = gm.shMax * float(v3.tp), ex = float(std::abs(shX)) * reach, ey = float(std::abs(shY)) * reach;
+            if (gm.sbx1 + ox + ex < 0 || gm.sbx0 + ox - ex > tw || gm.sby1 + oy + ey < 0 || gm.sby0 + oy - reach - ey > th) continue;
+            for (const GroundMesh::TreeBatch& b : gm.shadows) g2_DrawProgram(ren, shadowProg, b.buf.m, 6, b.n, b.tex, &u, int(sizeof u));
+        }
+        return true;
     }
     void drawTreesGpu(const std::vector<std::pair<int, int>>& vc) {
         if (!treeProg) {
@@ -7504,7 +7595,8 @@ struct Window::Impl : Ctx {
         }
         if (prof.on) prof.ms["a.shThings"] += preciseMs() - tA0;
         const double tA1 = prof.on ? preciseMs() : 0;
-        for (const Chunk::Decor* dc : shadowDecor) {   // LR-179: scattered trees and boulders
+        const bool decorGpu = gpuShadows() && drawShadowsGpu(k.shadowX, k.shadowY);   // LR-194
+        for (const Chunk::Decor* dc : decorGpu ? std::vector<const Chunk::Decor*>{} : shadowDecor) {   // LR-179: scattered trees and boulders
             const Sprite up = sprite(*dc->sprite);
             if (!up) continue;
             float sx, sy;
@@ -7512,6 +7604,8 @@ struct Window::Impl : Ctx {
             const double uh = up.src.h * spK(up) / T;
             atmos.shadowSprite(up.tex, up.src, uprightRect(up, sx, sy, s), sy, float(k.shadowX * uh * tp), float(k.shadowY * uh * tp));
         }
+        if (prof.on) prof.ms["a.shDecor"] += preciseMs() - tA1;
+        const double tA2 = prof.on ? preciseMs() : 0;
         for (const Json* p : folk) {
             const auto v = vis.find(ident(*p, "id"));
             if (v == vis.end()) continue;
@@ -7523,6 +7617,7 @@ struct Window::Impl : Ctx {
             const double hgt = atmos.heightOf(beast ? "beast" : "pawn", beast ? 1.0 : 1.7);
             atmos.shadowSprite(img.tex, img.src, d, foot, float(k.shadowX * hgt * tp), float(k.shadowY * hgt * tp));
         }
+        if (prof.on) prof.ms["a.shFolk"] += preciseMs() - tA2;
         {
             std::unordered_set<long long> seen;
             const double hgt = atmos.heightOf("roof", 3.2);
