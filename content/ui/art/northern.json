@@ -1,0 +1,157 @@
+{
+ "_doc": "LR-193: UI art of the culture theme (tools/content_gen/ui_art, codex). parts: [x, y, w, h] in image; frame_*: the 9-slice of a window frame (corner: the corners' side, top/bottom/left/right: the bands; edges tile along); inks: the writing on a plate; ends: how wide each end of a stretchy plate stays; mids: a middle kept whole (the rest between stretched); scale: screen px an art px at the 1920x1080 design (times the UI scale).",
+ "image": "northern.png",
+ "set": "norse",
+ "scale": 1,
+ "frame": {
+  "corner": 61,
+  "top": 38,
+  "bottom": 37,
+  "left": 38,
+  "right": 38,
+  "panel": "#0e0e10"
+ },
+ "parts": {
+  "frame_fill": [
+   0,
+   0,
+   179,
+   179
+  ],
+  "portrait": [
+   180,
+   0,
+   70,
+   76
+  ],
+  "crest": [
+   251,
+   0,
+   72,
+   75
+  ],
+  "flourish": [
+   324,
+   0,
+   64,
+   66
+  ],
+  "frame_tl": [
+   389,
+   0,
+   61,
+   61
+  ],
+  "frame_tr": [
+   451,
+   0,
+   61,
+   61
+  ],
+  "frame_bl": [
+   0,
+   180,
+   61,
+   61
+  ],
+  "frame_br": [
+   62,
+   180,
+   61,
+   61
+  ],
+  "slot": [
+   124,
+   180,
+   57,
+   59
+  ],
+  "banner": [
+   182,
+   180,
+   83,
+   44
+  ],
+  "frame_l": [
+   266,
+   180,
+   38,
+   39
+  ],
+  "frame_r": [
+   305,
+   180,
+   38,
+   39
+  ],
+  "close": [
+   344,
+   180,
+   38,
+   39
+  ],
+  "frame_t": [
+   383,
+   180,
+   39,
+   38
+  ],
+  "frame_b": [
+   423,
+   180,
+   39,
+   37
+  ],
+  "arrows": [
+   0,
+   242,
+   67,
+   31
+  ],
+  "button": [
+   68,
+   242,
+   81,
+   29
+  ],
+  "button_lit": [
+   150,
+   242,
+   82,
+   29
+  ],
+  "divider": [
+   233,
+   242,
+   82,
+   22
+  ],
+  "bar": [
+   316,
+   242,
+   88,
+   21
+  ],
+  "band": [
+   405,
+   242,
+   82,
+   17
+  ]
+ },
+ "ends": {
+  "button": 24,
+  "button_lit": 25,
+  "banner": 25,
+  "bar": 14,
+  "divider": 7
+ },
+ "mids": {
+  "divider": 30
+ },
+ "inks": {
+  "button": "#f2e8d0",
+  "button_lit": "#f2e8d0",
+  "banner": "#f2e8d0"
+ }
+}

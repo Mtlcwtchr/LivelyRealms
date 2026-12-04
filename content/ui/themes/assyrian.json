@@ -97,5 +97,6 @@
   "ruler": "ui2d.word.assyrian.ruler",
   "council": "ui2d.word.assyrian.council",
   "glory": "ui2d.word.assyrian.glory"
- }
+ },
+ "art": "assyrian"
 }

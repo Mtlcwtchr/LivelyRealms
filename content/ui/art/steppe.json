@@ -1,0 +1,157 @@
+{
+ "_doc": "LR-193: UI art of the culture theme (tools/content_gen/ui_art, codex). parts: [x, y, w, h] in image; frame_*: the 9-slice of a window frame (corner: the corners' side, top/bottom/left/right: the bands; edges tile along); inks: the writing on a plate; ends: how wide each end of a stretchy plate stays; mids: a middle kept whole (the rest between stretched); scale: screen px an art px at the 1920x1080 design (times the UI scale).",
+ "image": "steppe.png",
+ "set": "steppe",
+ "scale": 1,
+ "frame": {
+  "corner": 44,
+  "top": 27,
+  "bottom": 27,
+  "left": 27,
+  "right": 27,
+  "panel": "#30110d"
+ },
+ "parts": {
+  "frame_fill": [
+   0,
+   0,
+   142,
+   141
+  ],
+  "portrait": [
+   143,
+   0,
+   56,
+   61
+  ],
+  "crest": [
+   200,
+   0,
+   62,
+   60
+  ],
+  "flourish": [
+   263,
+   0,
+   51,
+   53
+  ],
+  "slot": [
+   315,
+   0,
+   47,
+   46
+  ],
+  "frame_tl": [
+   363,
+   0,
+   44,
+   44
+  ],
+  "frame_tr": [
+   408,
+   0,
+   44,
+   44
+  ],
+  "frame_bl": [
+   453,
+   0,
+   44,
+   44
+  ],
+  "frame_br": [
+   0,
+   142,
+   44,
+   44
+  ],
+  "close": [
+   45,
+   142,
+   33,
+   33
+  ],
+  "arrows": [
+   79,
+   142,
+   63,
+   29
+  ],
+  "divider": [
+   143,
+   142,
+   63,
+   28
+  ],
+  "frame_t": [
+   207,
+   142,
+   21,
+   27
+  ],
+  "frame_b": [
+   229,
+   142,
+   21,
+   27
+  ],
+  "banner": [
+   251,
+   142,
+   67,
+   27
+  ],
+  "bar": [
+   319,
+   142,
+   73,
+   27
+  ],
+  "button": [
+   393,
+   142,
+   66,
+   24
+  ],
+  "button_lit": [
+   0,
+   187,
+   66,
+   24
+  ],
+  "frame_l": [
+   67,
+   187,
+   27,
+   21
+  ],
+  "frame_r": [
+   95,
+   187,
+   27,
+   21
+  ],
+  "band": [
+   123,
+   187,
+   64,
+   21
+  ]
+ },
+ "ends": {
+  "button": 20,
+  "button_lit": 20,
+  "banner": 20,
+  "bar": 12,
+  "divider": 5
+ },
+ "mids": {
+  "divider": 23
+ },
+ "inks": {
+  "button": "#f2e8d0",
+  "button_lit": "#1c120a",
+  "banner": "#f2e8d0"
+ }
+}
