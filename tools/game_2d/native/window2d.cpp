@@ -5069,7 +5069,14 @@ struct Window::Impl : Ctx {
             guard("grassGpu", [&] { drawGrassGpu(vc); });
             profKind(4);
         }
+        const bool treesGpu = gpuTrees(in3d);
+        if (treesGpu) {
+            profKind(-1);
+            guard("treesGpu", [&] { drawTreesGpu(vc); });
+            profKind(1);
+        }
         for (const Item& it : items) {
+            if (treesGpu && it.kind == 1) continue;   // LR-194: drawn above, on the GPU
             profKind(-1);
             drawTris3d(occl, oi, it.y);
             profKind(std::clamp(it.kind, 0, 5));
@@ -5200,6 +5207,14 @@ struct Window::Impl : Ctx {
         std::size_t grassSrcN = 0;
         unsigned grassVer = 0;
         double gtp = 0, gc = 1, gs = 0, gpR = 0, gpH = 0, gdR = 0, gdH = 0;
+        struct TreeBatch {                          // LR-194 step 4: the scatter's parts by texture (tree.vert)
+            SDL_Texture* tex = nullptr;
+            GpuMesh buf;
+            int n = 0;
+        };
+        std::vector<TreeBatch> trees;
+        float tbx0 = 0, tby0 = 0, tbx1 = 0, tby1 = 0;   // their screen box with the camera at the origin
+        std::uint64_t treeKey = 0;                      // what they were built from
         SDL_Texture* tex = nullptr;
         unsigned ver = 0;
         int st = 1;
@@ -5393,6 +5408,147 @@ struct Window::Impl : Ctx {
         }
     }
 
+    // LR-194 step 4: the scatter on the GPU - each chunk's trees (their parts), drawn pictures and rocks once as
+    // instances by texture, the wind's bend and the crowns' flutter in tree.vert; colour far first testing the
+    // depth, then the depth of the solid pixels (a walker behind a trunk is hidden by it, as the grass does)
+    struct TreeInst {
+        float wx, wy, phS, phF;
+        float bx, by, d, mode;
+        float lx, ty, w, h;
+        float u0, v0, u1, v1;
+        float shade, kk, hm, crown;
+    };
+    G2Program* treeProg = nullptr;
+    G2Program* treeDepthProg = nullptr;
+    bool gpuTrees(bool in3d) const { return in3d && gpuDepth() && !SDL_getenv("LR_2D_NO_GPU_TREES"); }
+    std::uint64_t treeBuildKey(const Chunk& ch, const HeightPatch& hp) const {
+        std::uint64_t k = 1469598103934665603ull;
+        auto mix = [&](std::uint64_t v) { k = (k ^ v) * 1099511628211ull; };
+        auto mixd = [&](double d) { std::uint64_t v; std::memcpy(&v, &d, sizeof v); mix(v); };
+        mix(std::uint64_t(reinterpret_cast<std::uintptr_t>(ch.decor.data()))), mix(ch.decor.size()), mix(hp.ver), mix(dataGen);
+        mix(std::uint64_t(reinterpret_cast<std::uintptr_t>(treeTex))), mix(std::uint64_t(reinterpret_cast<std::uintptr_t>(treeSnowTex)));
+        mix(std::uint64_t(reinterpret_cast<std::uintptr_t>(artTex))), mix(std::uint64_t(reinterpret_cast<std::uintptr_t>(artSnowTex)));
+        mixd(v3.tp), mixd(v3.c), mixd(v3.s), mixd(v3.pR), mixd(v3.pH), mixd(v3.dR), mixd(v3.dH), mix(treeWind.on);
+        return k;
+    }
+    void buildTreesGpu(GroundMesh& gm, const Chunk& ch, const HeightPatch& hp) {
+        gm.trees.clear();
+        gm.treeKey = treeBuildKey(ch, hp);
+        gm.tbx0 = gm.tby0 = 1e30f, gm.tbx1 = gm.tby1 = -1e30f;
+        std::vector<std::pair<SDL_Texture*, std::vector<TreeInst>>> by;
+        auto batch = [&](SDL_Texture* t) -> std::vector<TreeInst>& {
+            for (auto& b : by)
+                if (b.first == t) return b.second;
+            by.push_back({t, {}});
+            return by.back().second;
+        };
+        std::vector<std::pair<double, const Chunk::Decor*>> ord;
+        ord.reserve(ch.decor.size());
+        for (const Chunk::Decor& d : ch.decor) ord.push_back({v3.depth(d.x, d.y, groundH(d.x, d.y)), &d});
+        std::stable_sort(ord.begin(), ord.end(), [](const auto& a, const auto& b) { return a.first < b.first; });   // far first
+        const float tp = float(v3.tp), footM = 1.0f / float(T);
+        for (const auto& [dep, dp] : ord) {
+            const Chunk::Decor& d = *dp;
+            const std::uint32_t seed = seedAt(d.x, d.y);
+            const double gh = groundH(d.x, d.y), X = d.x, Y = d.y;
+            const float bx = float((X * v3.c - Y * v3.s) * v3.tp), by0 = float(((X * v3.s + Y * v3.c) * v3.pR - gh * v3.pH) * v3.tp);
+            const float dz = float((X * v3.s + Y * v3.c) * v3.dR + gh * v3.dH + kFootBias);
+            const float phS = float(double(seed % 628) / 100.0);
+            auto put = [&](SDL_Texture* tex, const SDL_FRect& src, bool flip, float lx, float ty, float w, float h, float mode, float phF, float shade,
+                           float kk, float hm, bool crown, bool inset) {
+                float tw = 1, th = 1;
+                SDL_GetTextureSize(tex, &tw, &th);
+                const float e = inset ? 0.01f : 0.0f;
+                float u0 = (src.x + e) / tw, u1 = (src.x + src.w - e) / tw;
+                if (flip) std::swap(u0, u1);
+                batch(tex).push_back({d.x, d.y, phS, phF, bx, by0, dz, mode, lx, ty, w, h, u0, (src.y + e) / th, u1, (src.y + src.h - e) / th, shade, kk, hm,
+                                      crown ? 1.0f : 0.0f});
+                const float x0 = bx + lx * tp, y1 = by0 + footM * tp, y0 = y1 - ty * tp, mg = 8 + 0.3f * h * tp;
+                gm.tbx0 = std::min(gm.tbx0, x0 - mg), gm.tbx1 = std::max(gm.tbx1, x0 + w * tp + mg);
+                gm.tby0 = std::min(gm.tby0, y0 - 8), gm.tby1 = std::max(gm.tby1, y0 + h * tp + 8);
+            };
+            if (const TreeKit* k = kitOf(*d.sprite)) {
+                SDL_Texture* tt = d.snow && treeSnowTex ? treeSnowTex : treeTex;
+                if (!tt) continue;
+                const std::vector<TreePart>& parts = treeParts(*d.sprite, *k, seed);
+                const float um = d.scale / float(artPpm);   // metres an art pixel
+                float hm = 0;
+                for (const TreePart& p : parts) hm = std::max(hm, (p.y + p.h / 2) * um);
+                const float kk = float(std::max(0.3, k->sway / 0.06));
+                std::uint32_t i = 0;
+                for (const TreePart& p : parts) {
+                    ++i;
+                    const float shade = float(Uint8(std::clamp(p.shade, 0.0f, 1.0f) * 255.0f)) / 255.0f;
+                    put(tt, p.src, p.flip, (p.x - p.w / 2) * um, (p.y + p.h / 2) * um, p.w * um, p.h * um, 1.0f, float(double(seed % 97) + i * 1.7),
+                        shade, kk, hm, p.crown, treeWind.on);
+                }
+            } else {
+                Sprite sp = sprite(*d.sprite);
+                if (!sp.tex) continue;
+                const bool art = sp.tex == artTex || sp.tex == artSnowTex;
+                if (d.snow && sp.tex == artTex && artSnowTex) sp.tex = artSnowTex;
+                const float km = d.scale * spK(sp) / float(T);   // metres a sprite pixel
+                const float w = sp.src.w * km, h = sp.src.h * km;
+                const bool wind = art && treeWind.on && !stillPicture(*d.sprite);
+                put(sp.tex, sp.src, art && d.flip, -w / 2, h, w, h, wind ? 2.0f : 0.0f, float(seed % 97), 1.0f, 1.0f, h, false, wind);
+            }
+        }
+        for (auto& [tex, v] : by) {
+            GroundMesh::TreeBatch b;
+            b.tex = tex;
+            b.buf.m = g2_CreateBuffer(ren, v.data(), v.size() * sizeof(TreeInst));
+            b.n = b.buf.m ? int(v.size()) : 0;
+            if (b.n) gm.trees.push_back(std::move(b));
+        }
+    }
+    void drawTreesGpu(const std::vector<std::pair<int, int>>& vc) {
+        if (!treeProg) {
+            G2ProgramDesc d;
+            d.vertexSpv = g2_tree_vert_spv, d.vertexSize = sizeof g2_tree_vert_spv;
+            d.stride = int(sizeof(TreeInst));
+            d.perInstance = true;
+            d.attrs[0] = {0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, int(offsetof(TreeInst, wx))};
+            d.attrs[1] = {1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, int(offsetof(TreeInst, bx))};
+            d.attrs[2] = {2, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, int(offsetof(TreeInst, lx))};
+            d.attrs[3] = {3, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, int(offsetof(TreeInst, u0))};
+            d.attrs[4] = {4, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, int(offsetof(TreeInst, shade))};
+            d.numAttrs = 5;
+            treeProg = g2_CreateProgram(ren, d);
+            d.depthOnly = true;
+            treeDepthProg = g2_CreateProgram(ren, d);
+        }
+        if (!treeProg || !treeDepthProg) return;
+        const GrassCfg& c = grassCfg;
+        struct U {
+            float size[4], off[4], wind[4], tw[4], tw2[4];
+        } u{};
+        const float ox = float(v3.cx - (v3.camX * v3.c - v3.camY * v3.s) * v3.tp);
+        const float oy = float(v3.cy - ((v3.camX * v3.s + v3.camY * v3.c) * v3.pR - v3.camH * v3.pH) * v3.tp);
+        const double od = -(v3.camX * v3.s + v3.camY * v3.c) * v3.dR - v3.camH * v3.dH;
+        const double dl = std::max(1e-6, std::hypot(c.dirX, c.dirY));
+        u.size[0] = 2.0f / float(W), u.size[1] = 2.0f / float(H), u.size[2] = float(kDepthZ), u.size[3] = float(nowMs() / 1000.0);
+        u.off[0] = ox, u.off[1] = oy, u.off[2] = float(od), u.off[3] = float(v3.tp);
+        u.wind[0] = float(c.dirX / dl), u.wind[1] = float(c.dirY / dl), u.wind[2] = float(c.gustSpeed), u.wind[3] = float(c.gustScale);
+        u.tw[0] = float(treeWind.sway), u.tw[1] = float(treeWind.bend), u.tw[2] = float(treeWind.flutter), u.tw[3] = float(treeWind.flutterHz);
+        u.tw2[0] = float(treeWind.swayHz), u.tw2[1] = float(v3.tp / T), u.tw2[2] = treeWind.on ? 1.0f : 0.0f;
+        const float W0 = -float(tilePx()) * 4, H0 = -float(tilePx()) * 2, W1 = mapW() + float(tilePx()) * 4, H1 = mapH() + float(tilePx()) * 6;
+        for (const auto& [cx, cy] : vc) {
+            const long long key = (long long)cx * 65536 + cy;
+            const auto ci = chunks.find(std::to_string(cx) + "," + std::to_string(cy));
+            const auto hi = heights.find(key);
+            const auto gi = groundMeshes.find(key);
+            if (ci == chunks.end() || hi == heights.end() || gi == groundMeshes.end()) continue;
+            Chunk& ch = ci->second;
+            if (!ch.scattered) timed("scatter", [&] { scatterChunk(ch); });
+            GroundMesh& gm = gi->second;
+            if (gm.treeKey != treeBuildKey(ch, hi->second)) timed("treeBuild", [&] { buildTreesGpu(gm, ch, hi->second); });
+            if (gm.trees.empty() || gm.tbx1 + ox < W0 || gm.tbx0 + ox > W1 || gm.tby1 + oy < H0 || gm.tby0 + oy > H1) continue;
+            for (const GroundMesh::TreeBatch& b : gm.trees) {   // each texture's depth before the next one's colour
+                g2_DrawProgram(ren, treeProg, b.buf.m, 60, b.n, b.tex, &u, int(sizeof u));
+                g2_DrawProgram(ren, treeDepthProg, b.buf.m, 60, b.n, b.tex, &u, int(sizeof u));
+            }
+        }
+    }
     // every visible cell as two triangles over its corners' heights, its tile from the chunk's
     // texture, lit by its slope; drawn far to near
     void drawGround3d(const std::vector<std::pair<int, int>>& vc) {
