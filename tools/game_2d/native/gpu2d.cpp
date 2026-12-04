@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <iostream>
 #include <string>
@@ -410,6 +411,28 @@ void flush(G2Renderer* r, bool present, ReadBack* read) {
     if (r->staging.capacity() > (64u << 20)) std::vector<std::uint8_t>().swap(r->staging);
 }
 
+// The swapchain's present mode. With vsync FIFO and up to 3 frames in flight (on a laptop whose screen hangs
+// on the other GPU, 2 frames make FIFO wait an extra refresh); without it MAILBOX, else IMMEDIATE.
+// LR_2D_PRESENT=fifo|mailbox|immediate and LR_2D_FRAMES=1..3 override (measuring).
+bool applyPresent(G2Renderer* r) {
+    auto ok = [&](SDL_GPUPresentMode m) { return SDL_WindowSupportsGPUPresentMode(r->dev, r->win, m); };
+    SDL_GPUPresentMode m = SDL_GPU_PRESENTMODE_VSYNC;
+    if (r->vsync == 0) {
+        if (ok(SDL_GPU_PRESENTMODE_MAILBOX)) m = SDL_GPU_PRESENTMODE_MAILBOX;
+        else if (ok(SDL_GPU_PRESENTMODE_IMMEDIATE)) m = SDL_GPU_PRESENTMODE_IMMEDIATE;
+    }
+    if (const char* e = SDL_getenv("LR_2D_PRESENT")) {
+        const std::string v = e;
+        const SDL_GPUPresentMode want = v == "mailbox" ? SDL_GPU_PRESENTMODE_MAILBOX
+                                        : v == "immediate" ? SDL_GPU_PRESENTMODE_IMMEDIATE : SDL_GPU_PRESENTMODE_VSYNC;
+        if (ok(want)) m = want;
+    }
+    int frames = 3;
+    if (const char* e = SDL_getenv("LR_2D_FRAMES")) frames = std::clamp(std::atoi(e), 1, 3);
+    SDL_SetGPUAllowedFramesInFlight(r->dev, Uint32(frames));
+    return SDL_SetGPUSwapchainParameters(r->dev, r->win, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, m);
+}
+
 bool gpuOpen(G2Renderer* r, SDL_Window* win) {
     const char* drv = SDL_getenv("LR_2D_GPU_DRIVER");   // default vulkan; the shaders are SPIR-V
     r->dev = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, SDL_getenv("LR_2D_GPU_DEBUG") != nullptr, drv ? drv : "vulkan");
@@ -421,7 +444,7 @@ bool gpuOpen(G2Renderer* r, SDL_Window* win) {
     if (win) {
         r->claimed = SDL_ClaimWindowForGPUDevice(r->dev, win);
         if (!r->claimed) std::cerr << "gpu2d: no swapchain (" << SDL_GetError() << "), drawing headless\n";
-        else SDL_SetGPUSwapchainParameters(r->dev, win, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, SDL_GPU_PRESENTMODE_VSYNC);
+        else applyPresent(r);
     }
     SDL_GPUShaderCreateInfo si{};
     si.code = g2_sprite_vert_spv, si.code_size = sizeof g2_sprite_vert_spv;
@@ -610,13 +633,7 @@ G2Stats g2_LastFrameStats(G2Renderer* r) { return r ? r->last : G2Stats{}; }
 bool g2_SetRenderVSync(G2Renderer* r, int vsync) {
     if (!r->gpu) return SDL_SetRenderVSync(r->sdl, vsync);
     r->vsync = vsync;
-    if (!r->claimed) return true;
-    SDL_GPUPresentMode m = SDL_GPU_PRESENTMODE_VSYNC;
-    if (vsync == 0) {
-        if (SDL_WindowSupportsGPUPresentMode(r->dev, r->win, SDL_GPU_PRESENTMODE_MAILBOX)) m = SDL_GPU_PRESENTMODE_MAILBOX;
-        else if (SDL_WindowSupportsGPUPresentMode(r->dev, r->win, SDL_GPU_PRESENTMODE_IMMEDIATE)) m = SDL_GPU_PRESENTMODE_IMMEDIATE;
-    }
-    return SDL_SetGPUSwapchainParameters(r->dev, r->win, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, m);
+    return !r->claimed || applyPresent(r);
 }
 
 bool g2_GetRenderOutputSize(G2Renderer* r, int* w, int* h) {
