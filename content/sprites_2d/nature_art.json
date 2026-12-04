@@ -279,6 +279,153 @@
   ],
   "bee_tree": [
    "kit:linden"
+  ],
+  "oak_tree": [
+   "kit:oak"
+  ],
+  "ash_tree": [
+   "kit:linden",
+   "kit:oak"
+  ],
+  "birch_tree": [
+   "kit:birch"
+  ],
+  "linden_tree": [
+   "kit:linden"
+  ],
+  "yew_tree": [
+   "kit:spruce"
+  ],
+  "willow_stand": [
+   "kit:bush"
+  ],
+  "deadwood": [
+   "na_forest_log",
+   "kit:acacia_dead"
+  ],
+  "tree_stump": [
+   "na_forest_stump"
+  ],
+  "olive_grove": [
+   "kit:olive",
+   "kit:olive"
+  ],
+  "fig_tree": [
+   "kit:fruit"
+  ],
+  "date_palm": [
+   "kit:palm"
+  ],
+  "wild_palm": [
+   "kit:palm",
+   "kit:palm"
+  ],
+  "wild_fruit_tree": [
+   "kit:fruit"
+  ],
+  "grapevine": [
+   "na_mediterranean_vine"
+  ],
+  "hop_vine": [
+   "na_mediterranean_vine"
+  ],
+  "shrub": [
+   "kit:bush"
+  ],
+  "reed_bed": [
+   "na_nile_reed",
+   "na_nile_papyrus",
+   "up_reed1",
+   "up_reed2"
+  ],
+  "grass_patch": [
+   "up_tuft_tall",
+   "up_tuft1",
+   "up_tuft2"
+  ],
+  "wild_grass": [
+   "up_tuft_tall",
+   "up_tuft1"
+  ],
+  "hay_meadow": [
+   "up_tuft_tall",
+   "up_tuft_dry"
+  ],
+  "wild_hemp": [
+   "up_tuft_tall"
+  ],
+  "nettle_patch": [
+   "up_tuft_dark"
+  ],
+  "wild_greens_patch": [
+   "up_tuft_dark",
+   "up_fern1"
+  ],
+  "herb_patch": [
+   "na_forest_fern"
+  ],
+  "root_patch": [
+   "na_forest_fern"
+  ],
+  "mushroom_glade": [
+   "na_forest_fern"
+  ],
+  "ramsons": [
+   "na_forest_fern"
+  ],
+  "hemlock_stand": [
+   "up_tuft_tall"
+  ],
+  "hellebore_patch": [
+   "up_flowers_v"
+  ],
+  "poppy_patch": [
+   "up_flowers_r"
+  ],
+  "yarrow_patch": [
+   "up_flowers_w"
+  ],
+  "silphium_patch": [
+   "up_flowers_y"
+  ],
+  "wormwood_steppe": [
+   "na_steppe_wormwood"
+  ],
+  "boulder": [
+   "na_forest_boulder",
+   "na_mountain_boulder"
+  ],
+  "loose_stones": [
+   "up_rock1",
+   "up_rock2",
+   "up_pebbles1"
+  ],
+  "rock_outcrop": [
+   "na_mountain_crag_small"
+  ],
+  "flint_scree": [
+   "na_mountain_scree"
+  ],
+  "limestone_outcrop": [
+   "na_mountain_rock_pile"
+  ],
+  "copper_vein": [
+   "na_mountain_rock_pile"
+  ],
+  "bog_ore_bed": [
+   "na_north_moss_stones"
+  ],
+  "peat_bog": [
+   "up_tuft_dark"
+  ],
+  "sand_bar": [
+   "up_pebbles2"
+  ],
+  "natron_flat": [
+   "up_pebbles1"
+  ],
+  "salt_spring": [
+   "up_pebbles2"
   ]
  },
  "tall_sets": {

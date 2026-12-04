@@ -101,6 +101,7 @@ struct App {
     double tps = 2.0;   // sim ticks per real second (1 tick = 10 game minutes)
     double lastStepMs = 0.0;
     std::map<int, std::string> lastResult;   // LR-160: per player
+    long long cmdObject = -1;                // LR-200: the thing the last command gave (nature_claim), -1 none
     // LR-152: the combat state: while the led person's fight plays in the window the world waits
     std::chrono::steady_clock::time_point holdUntil{};
     c2::ActCatalog acts;        // AL-96: the act menu's catalog
@@ -378,6 +379,7 @@ std::string handleCmd(App& a, const Json& body) {
         cmd.args["player"] = pl;   // a client acts only as itself
         const Command r = w.applyNow(cmd);
         a.lastResult[pl] = cmd.type + ": " + (r.result.empty() ? "ok" : r.result);
+        if (r.args.contains("object") && r.args["object"].is_number_integer()) a.cmdObject = r.args["object"].get<long long>();
         return r.result == "ok" ? std::string() : r.result;
     } else if (op == "say_topic") {
         // AL-98: the player's person brings a topic of the talk window up
@@ -709,12 +711,15 @@ void dispatch(App& a, Reply& s, const std::string& method, const std::string& pa
             respond(s, 200, "application/json", st.dump());
         } else if (path.rfind("/api/cmd", 0) == 0 && method == "POST") {
             std::string r;
+            a.cmdObject = -1;
             try {
                 r = handleCmd(a, Json::parse(body.empty() ? "{}" : body));
             } catch (const std::exception& e) {
                 r = std::string("rejected:") + e.what();
             }
-            respond(s, 200, "application/json", Json{{"result", r}, {"text", c2::resultText(a.text, r)}}.dump());
+            Json out{{"result", r}, {"text", c2::resultText(a.text, r)}};
+            if (a.cmdObject >= 0) out["object"] = a.cmdObject;   // LR-200: nature_claim's thing
+            respond(s, 200, "application/json", out.dump());
         } else if (path.rfind("/api/chronicle", 0) == 0) {
             respond(s, 200, "application/json",
                     c2::chronicleJson(*a.world, a.text, std::size_t(std::max(0, intParam(path, "since", 0)))).dump());

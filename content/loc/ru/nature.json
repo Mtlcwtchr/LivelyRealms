@@ -1,0 +1,79 @@
+{
+ "_doc": "LR-200: живая природа (content/ai/nature).",
+ "object.shrub.name": {
+  "nom": "куст",
+  "gen": "куста",
+  "dat": "кусту",
+  "acc": "куст",
+  "ins": "кустом",
+  "pre": "кусте",
+  "g": "m"
+ },
+ "object.grass_patch.name": {
+  "nom": "трава",
+  "gen": "травы",
+  "dat": "траве",
+  "acc": "траву",
+  "ins": "травой",
+  "pre": "траве",
+  "g": "f"
+ },
+ "object.boulder.name": {
+  "nom": "валун",
+  "gen": "валуна",
+  "dat": "валуну",
+  "acc": "валун",
+  "ins": "валуном",
+  "pre": "валуне",
+  "g": "m"
+ },
+ "object.loose_stones.name": {
+  "nom": "камни",
+  "gen": "камней",
+  "dat": "камням",
+  "acc": "камни",
+  "ins": "камнями",
+  "pre": "камнях",
+  "g": "pl"
+ },
+ "object.tree_stump.name": {
+  "nom": "пень",
+  "gen": "пня",
+  "dat": "пню",
+  "acc": "пень",
+  "ins": "пнём",
+  "pre": "пне",
+  "g": "m"
+ },
+ "object.wild_fruit_tree.name": {
+  "nom": "дикая яблоня",
+  "gen": "дикой яблони",
+  "dat": "дикой яблоне",
+  "acc": "дикую яблоню",
+  "ins": "дикой яблоней",
+  "pre": "дикой яблоне",
+  "g": "f"
+ },
+ "object.wild_palm.name": {
+  "nom": "пальма",
+  "gen": "пальмы",
+  "dat": "пальме",
+  "acc": "пальму",
+  "ins": "пальмой",
+  "pre": "пальме",
+  "g": "f"
+ },
+ "interaction.break_branches.name": "Наломать веток",
+ "interaction.pull_grass.name": "Нарвать травы",
+ "interaction.mow_grass.name": "Скосить траву",
+ "interaction.break_boulder.name": "Долбить камень",
+ "interaction.pick_up_stone.name": "Собрать камни",
+ "interaction.uproot_stump.name": "Выкорчевать пень",
+ "interaction.fell_wild_fruit_tree.name": "Срубить дерево",
+ "interaction.pick_wild_fruit.name": "Собрать плоды",
+ "interaction.fell_wild_palm.name": "Срубить пальму",
+ "interaction.pick_wild_dates.name": "Собрать финики",
+ "interaction.cut_palm_fronds.name": "Нарезать листьев",
+ "interaction.fell_olive_tree.name": "Срубить оливу",
+ "risk.stone_chip.name": "осколок камня"
+}

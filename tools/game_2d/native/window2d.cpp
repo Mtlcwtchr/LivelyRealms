@@ -227,7 +227,9 @@ struct Chunk {
         std::uint32_t seed = 0;
     };
     std::vector<Critter> critters;
+    std::unordered_set<long long> natShown;   // LR-200: claimed things drawn as their pictures of the scatter (not as things)
     bool scattered = false;
+    std::uint32_t decorGen = 0;   // LR-200: bumped by every scatter (the GPU batches rebuild; a vector refilled keeps its address)
     // LR-184: the thick grass: a tuft's foot, its picture, its colour and its own beat in the wind
     struct Tuft {
         float x = 0, y = 0, r = 1, g = 1, b = 1, ph = 0;
@@ -2690,6 +2692,7 @@ struct Window::Impl : Ctx {
         paintDir = dir;
         loadPaint();
         NATURE = parseOr(readText(dir / "nature2d.json"), Json::object());   // LR-179: upright nature, scatter
+        loadNatureRules(parseOr(readText(dir / ".." / "world" / "nature.json"), Json::object()));   // LR-200: what of it is a thing of the sim
         sprites.merge(NATURE);
         loadNatureArt(dir);
         loadNature();
@@ -4050,11 +4053,164 @@ struct Window::Impl : Ctx {
                 busy[std::size_t(ci)] = 2;
             }
     }
+    // ======================================================================
+    // LR-200: living nature. Each tree, shrub, stone and tuft the scatter draws is a thing of the sim once one turns to
+    // it: the sim makes the object where the picture stands (nature_claim, content/world/nature.json says of what type
+    // by the picture's name), the acts of that type work on it; spent, it goes for good (nature_gone of the grid: the
+    // picture is dropped or its stump drawn). A claimed thing ([7] = 1 in the grid's things) is drawn as its picture.
+    struct NatRule {
+        std::vector<std::string> match;
+        std::string object;
+        bool none = false;
+    };
+    std::vector<NatRule> natRules;
+    std::string natGrassObject = "grass_patch";
+    double natGrassCell = 2.0;
+    const std::string natStump = "na_forest_stump", natStumpOld = "up_stump";
+    void loadNatureRules(const Json& j) {
+        natRules.clear();
+        if (const Json g = j.value("grass", Json::object()); g.is_object())
+            natGrassObject = g.value("object", std::string("grass_patch")), natGrassCell = std::max(0.5, g.value("cell_m", 2.0));
+        for (const auto& r : j.value("rules", Json::array())) {
+            if (!r.is_object()) continue;
+            NatRule n;
+            for (const auto& m : r.value("match", Json::array()))
+                if (m.is_string()) n.match.push_back(m.get<std::string>());
+            n.object = r.value("object", std::string());
+            n.none = r.value("none", false);
+            natRules.push_back(std::move(n));
+        }
+    }
+    // the object type a picture becomes ("" none: not to be touched)
+    const std::string& natObjectOf(const std::string& art) const {
+        static const std::string none;
+        for (const NatRule& r : natRules)
+            for (const auto& m : r.match)
+                if (!m.empty() && art.find(m) != std::string::npos) return r.none ? none : r.object;
+        return none;
+    }
+    static long long natCm(double v) { return std::llround(v * 100.0); }
+    static long long natKey(double x, double y) { return natCm(x) * 4294967296LL + (natCm(y) & 0xffffffffLL); }
+    static bool natureThing(const Json& th) { return th.is_array() && th.size() >= 8 && th[7].is_number() && th[7].get<double>() > 0; }
+    static double thingFill(const Json& th) { return th.is_array() && th.size() >= 7 && th[6].is_number() ? th[6].get<double>() : -1.0; }
+    // after the scatter: the places gone dropped (or their stumps), the grass mown, the claimed things matched to their pictures
+    void applyNature(Chunk& c) {
+        c.natShown.clear();
+        const Json& j = c.j;
+        const double x0 = num(j, "x0"), y0 = num(j, "y0"), x1 = x0 + num(j, "w"), y1 = y0 + num(j, "h");
+        std::unordered_map<long long, std::string> gone;
+        for (const auto& g : arr(j, "nature_gone"))
+            if (g.is_array() && g.size() >= 3) gone[natKey(g[0].get<double>(), g[1].get<double>())] = g[2].get<std::string>();
+        std::unordered_map<long long, const Json*> claimed;
+        std::vector<const Json*> mown;   // the grass cells cut down
+        for (const auto& th : arr(j, "things")) {
+            if (!natureThing(th)) continue;
+            claimed[natKey(th[2].get<double>(), th[3].get<double>())] = &th;
+            if (th[1].get<std::string>() == natGrassObject && thingFill(th) >= 0 && thingFill(th) < 0.99) mown.push_back(&th);
+        }
+        if (!gone.empty() || !claimed.empty()) {
+            const std::string& stump = sprite(natStump) ? natStump : natStumpOld;
+            std::vector<Chunk::Decor> keep;
+            keep.reserve(c.decor.size());
+            for (Chunk::Decor d : c.decor) {
+                const long long k = natKey(d.x, d.y);
+                if (const auto g = gone.find(k); g != gone.end()) {
+                    if (g->second.empty()) continue;   // nothing left there
+                    d.sprite = &stump, d.shadow = false, d.scale = 1.0f;
+                    gone.erase(g);
+                }
+                if (const auto t = claimed.find(k); t != claimed.end()) {
+                    c.natShown.insert((*t->second)[0].get<long long>());
+                    // grass and plants picked bare are not seen until they grow again
+                    if ((*t->second)[1].get<std::string>() == natGrassObject && thingFill(*t->second) >= 0 && thingFill(*t->second) < 0.5) continue;
+                }
+                keep.push_back(d);
+            }
+            for (const auto& [k, left] : gone) {   // a stump of a tree the scatter does not grow now (the land repainted): still there
+                if (left.empty()) continue;
+                const double gx = double(k >> 32) / 100.0, gy = double(std::int32_t(k & 0xffffffffLL)) / 100.0;
+                if (gx < x0 || gx >= x1 || gy < y0 || gy >= y1) continue;
+                Chunk::Decor d;
+                d.x = float(gx), d.y = float(gy), d.sprite = &stump, d.snow = snowyAt(gx, gy);
+                keep.push_back(d);
+                if (const auto t = claimed.find(k); t != claimed.end()) c.natShown.insert((*t->second)[0].get<long long>());
+            }
+            c.decor = std::move(keep);
+        }
+        if (!mown.empty()) {   // a mown cell keeps only as many tufts as have grown back
+            const double hc = natGrassCell / 2;
+            std::vector<Chunk::Tuft> keep;
+            keep.reserve(c.grass.size());
+            for (const Chunk::Tuft& t : c.grass) {
+                bool cut = false;
+                for (const Json* m : mown) {
+                    if (std::abs(t.x - (*m)[2].get<double>()) > hc || std::abs(t.y - (*m)[3].get<double>()) > hc) continue;
+                    cut = double(hash2(int(t.x * 64), int(t.y * 64), 200u) & 0xffff) / 65536.0 >= thingFill(*m);
+                    break;
+                }
+                if (!cut) keep.push_back(t);
+            }
+            c.grass = std::move(keep);
+        }
+    }
+    // the picture of the scatter under a point of the screen (the frontmost whose picture covers it), null: none
+    const Chunk::Decor* decorAtScreen(float px, float py, std::string* object = nullptr) {
+        const Chunk::Decor* best = nullptr;
+        double bestDepth = -1e300;
+        const float sc = float(scale());
+        for (const auto& [k, c] : chunks)
+            for (const Chunk::Decor& d : c.decor) {
+                if (!d.sprite) continue;
+                const std::string& ob = natObjectOf(*d.sprite);
+                if (ob.empty()) continue;
+                float sx, sy;
+                toScreen(d.x, d.y, sx, sy);
+                // the picture's box: a kit's tree is about its size of metres tall, a drawn one by its pixels
+                float w, h;
+                if (d.sprite->rfind("kit:", 0) == 0) h = float(6.0 * d.scale * T * sc), w = h * 0.55f;
+                else {
+                    const Sprite sp = sprite(*d.sprite);
+                    if (!sp) continue;
+                    const SDL_FRect r = uprightRect(sp, sx, sy, sc * d.scale);
+                    w = std::max(r.w, float(0.5 * T * sc)), h = std::max(r.h, float(0.4 * T * sc));
+                }
+                if (px < sx - w / 2 || px > sx + w / 2 || py < sy - h || py > sy + float(0.25 * T * sc)) continue;
+                const double dp = use3d() ? v3.depth(d.x, d.y, groundH(d.x, d.y)) : d.y;
+                if (dp > bestDepth) bestDepth = dp, best = &d, object && (*object = ob, true);
+            }
+        return best;
+    }
+    // the grass under a world point: a tuft of the thick grass within reach of it
+    bool grassAt(double wx, double wy) const {
+        for (const auto& [k, c] : chunks) {
+            const double x0 = num(c.j, "x0"), y0 = num(c.j, "y0");
+            if (wx < x0 - 1 || wy < y0 - 1 || wx > x0 + num(c.j, "w") + 1 || wy > y0 + num(c.j, "h") + 1) continue;
+            for (const Chunk::Tuft& t : c.grass)
+                if (!t.flower && std::abs(t.x - wx) < 0.6 && std::abs(t.y - wy) < 0.6) return true;
+        }
+        return false;
+    }
+    // the sim's thing for a picture of the land (made on the first turn to it); -1: none to be had
+    long long claimNature(double x, double y, const std::string& art) {
+        const Json r = cmd({{"op", "cmd"}, {"type", "nature_claim"}, {"args", {{"x", double(natCm(x)) / 100.0}, {"y", double(natCm(y)) / 100.0}, {"art", art}}}});
+        if (!str(r, "result").empty() && str(r, "result") != "ok") {
+            toast(str(r, "text").empty() ? str(r, "result") : str(r, "text"));
+            return -1;
+        }
+        for (auto& [k, c] : chunks)   // the grid round it again soon: the thing shows as claimed
+            if (std::abs(num(c.j, "x0") + num(c.j, "w") / 2 - x) < CH && std::abs(num(c.j, "y0") + num(c.j, "h") / 2 - y) < CH) c.at = 0;
+        return r.contains("object") && r["object"].is_number() ? r["object"].get<long long>() : -1;
+    }
     void scatterChunk(Chunk& c) {
+        scatterChunkRules(c);
+        applyNature(c);
+    }
+    void scatterChunkRules(Chunk& c) {
         c.decor.clear();
         c.critters.clear();
         c.grass.clear();
         c.scattered = true;
+        ++c.decorGen;
         if (scatterRules.empty()) return;
         const Json& j = c.j;
         const int w = int(num(j, "w")), h = int(num(j, "h")), x0 = int(num(j, "x0")), y0 = int(num(j, "y0"));
@@ -4077,7 +4233,7 @@ struct Window::Impl : Ctx {
             }
             for (const auto& r : arr(o.j, "rooms")) mark(num(r, "x0"), num(r, "y0"), num(r, "x1"), num(r, "y1"));
             for (const auto& th : arr(o.j, "things"))
-                if (th.is_array() && th.size() >= 4) mark(th[2].get<double>() + clear - 0.6, th[3].get<double>() + clear - 0.6, th[2].get<double>() - clear + 0.6, th[3].get<double>() - clear + 0.6);
+                if (th.is_array() && th.size() >= 4 && !natureThing(th)) mark(th[2].get<double>() + clear - 0.6, th[3].get<double>() + clear - 0.6, th[2].get<double>() - clear + 0.6, th[3].get<double>() - clear + 0.6);
         }
         const std::string& placeSet = setAt(x0 + w / 2.0, y0 + h / 2.0);   // LR-184: the belt's own plants
         const auto pcIt = paintCells.find((long long)(x0 / CH) * 65536 + y0 / CH);
@@ -5262,6 +5418,7 @@ struct Window::Impl : Ctx {
                 if (x < x0 || x >= x0 + w || y < y0 || y >= y0 + h) continue;
                 if (x < wx0 || x > wx1 || y < wy0 || y > wy1) continue;
                 if (thin.contains(type) && thin[type].get<int>() > 1 && th[0].get<long long>() % thin[type].get<int>()) continue;
+                if (in3d && natureThing(th) && it->second.natShown.count(th[0].get<long long>())) continue;   // LR-200: its picture is drawn
                 items.push_back({in3d ? v3.depth(x, y, groundH(x, y)) : y, &th, nullptr});
             }
             if (in3d) {   // LR-179: the scatter
@@ -5679,6 +5836,7 @@ struct Window::Impl : Ctx {
         int grassN = 0;
         const void* grassSrc = nullptr;
         std::size_t grassSrcN = 0;
+        std::uint32_t grassGen = 0;   // LR-200
         unsigned grassVer = 0;
         double gtp = 0, gc = 1, gs = 0, gpR = 0, gpH = 0, gdR = 0, gdH = 0;
         struct TreeBatch {                          // LR-194 step 4: the scatter's parts by texture (tree.vert)
@@ -5800,7 +5958,7 @@ struct Window::Impl : Ctx {
     void buildGrassGpu(GroundMesh& gm, const Chunk& ch, const HeightPatch& hp) {
         gm.grass.reset();
         gm.grassN = 0;
-        gm.grassSrc = ch.grass.data(), gm.grassSrcN = ch.grass.size(), gm.grassVer = hp.ver;
+        gm.grassSrc = ch.grass.data(), gm.grassSrcN = ch.grass.size(), gm.grassVer = hp.ver, gm.grassGen = ch.decorGen;
         gm.gtp = v3.tp, gm.gc = v3.c, gm.gs = v3.s, gm.gpR = v3.pR, gm.gpH = v3.pH, gm.gdR = v3.dR, gm.gdH = v3.dH;
         if (ch.grass.empty()) return;
         const GrassCfg& c = grassCfg;
@@ -5874,7 +6032,7 @@ struct Window::Impl : Ctx {
             if (ci == chunks.end() || hi == heights.end() || gi == groundMeshes.end()) continue;
             GroundMesh& gm = gi->second;
             const Chunk& ch = ci->second;
-            if (gm.grassSrc != ch.grass.data() || gm.grassSrcN != ch.grass.size() || gm.grassVer != hi->second.ver || gm.gtp != v3.tp ||
+            if (gm.grassSrc != ch.grass.data() || gm.grassSrcN != ch.grass.size() || gm.grassGen != ch.decorGen || gm.grassVer != hi->second.ver || gm.gtp != v3.tp ||
                 gm.gc != v3.c || gm.gs != v3.s || gm.gpR != v3.pR || gm.gpH != v3.pH || gm.gdR != v3.dR || gm.gdH != v3.dH) {
                 if (!mayBuild(cx, cy)) continue;   // LR-196
                 timed("grassBuild", [&] { buildGrassGpu(gm, ch, hi->second); });
@@ -5904,7 +6062,7 @@ struct Window::Impl : Ctx {
         std::uint64_t k = 1469598103934665603ull;
         auto mix = [&](std::uint64_t v) { k = (k ^ v) * 1099511628211ull; };
         auto mixd = [&](double d) { std::uint64_t v; std::memcpy(&v, &d, sizeof v); mix(v); };
-        mix(std::uint64_t(reinterpret_cast<std::uintptr_t>(ch.decor.data()))), mix(ch.decor.size()), mix(hp.ver), mix(dataGen);
+        mix(std::uint64_t(reinterpret_cast<std::uintptr_t>(ch.decor.data()))), mix(ch.decor.size()), mix(ch.decorGen), mix(hp.ver), mix(dataGen);
         mix(std::uint64_t(reinterpret_cast<std::uintptr_t>(treeTex))), mix(std::uint64_t(reinterpret_cast<std::uintptr_t>(treeSnowTex)));
         mix(std::uint64_t(reinterpret_cast<std::uintptr_t>(artTex))), mix(std::uint64_t(reinterpret_cast<std::uintptr_t>(artSnowTex)));
         mixd(v3.tp), mixd(v3.c), mixd(v3.s), mixd(v3.pR), mixd(v3.pH), mixd(v3.dR), mixd(v3.dH), mix(treeWind.on);
@@ -9585,6 +9743,15 @@ struct Window::Impl : Ctx {
                 const std::string ty = (*t)[1].get<std::string>();
                 const Json objs = ST.value("objects", Json::object());
                 openMenu((*t)[0].get<long long>(), objs.contains(ty) ? objs[ty].get<std::string>() : ty, clickX, clickY);
+            } else if (std::string ob; const Chunk::Decor* d = use3d() ? decorAtScreen(clickX, clickY, &ob) : nullptr) {   // LR-200: a tree, a stone, a shrub of the land
+                const Json objs = ST.value("objects", Json::object());
+                const std::string art = *d->sprite;
+                const double dx = d->x, dy = d->y;
+                if (const long long id = claimNature(dx, dy, art); id >= 0) openMenu(id, objs.contains(ob) ? objs[ob].get<std::string>() : ob, clickX, clickY);
+            } else if (grassAt(wx, wy)) {   // LR-200: the thick grass: its cell
+                const Json objs = ST.value("objects", Json::object());
+                if (const long long id = claimNature(wx, wy, "grass"); id >= 0)
+                    openMenu(id, objs.contains(natGrassObject) ? objs[natGrassObject].get<std::string>() : natGrassObject, clickX, clickY);
             } else menuOpen = false;
         }
         clickedWorld = rclickedWorld = false;
