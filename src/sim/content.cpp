@@ -884,6 +884,7 @@ CareDef parseCare(const Json& j, std::vector<std::string>& W) {
     d.charityDays = opt(j, "charity_days", d.charityDays);
     d.charitySpare = opt(j, "charity_spare_days", d.charitySpare);
     d.circles = opt(j, "circles", std::map<std::string, double>{});
+    if (j.contains("in_hand")) d.inHand = opt(j, "in_hand", std::map<std::string, std::string>{});
     for (const auto& x : j.value("dependents", Json::array())) {
         warnUnknown(x, {"id", "age_lt", "age_ge", "health_lt", "trait", "weight", "needs", "_doc"}, "care.dependents", W);
         DependentDef dd;
@@ -1054,7 +1055,9 @@ Content Content::load(const std::string& dir) {
         c.formulas = FormulaBook::load(dir + "/formulas", &ferr);
         c.formulas.finalize(&ferr, [&c](const std::string& n, std::string* why) { return charExprNameKnown(c, n, why); });
     }
+    c.bindings = parseBindings(f("bindings.json"));
     ValidationReport v = validate(c);
+    validateBindings(c, v);
     for (auto& e : ferr) v.errors.push_back(e.rfind("templates: ", 0) == 0 ? e : "formulas: " + e);
     for (auto& w : v.warnings) c.warnings.push_back(w);
     if (!v.ok()) {

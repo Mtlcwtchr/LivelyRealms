@@ -113,7 +113,7 @@ bool anyTag(const Content& c, const std::string& item, const std::vector<std::st
 
 bool isMoney(const Content& c, const std::string& item) { return hasTag(c, item, "money"); }
 bool edible(const Content& c, const std::string& item) {
-    return hasTag(c, item, "food") || hasTag(c, item, "drink");
+    return hasTag(c, item, c.bindings.foodTag) || hasTag(c, item, c.bindings.drinkTag);
 }
 
 double roundTo(double v, double step = 0.1) { return std::round(v / step) * step; }
@@ -180,11 +180,8 @@ int coins(const Content& c, const Goods& g) {
     return n;
 }
 
-std::string coinItem(const Content& c) {
-    for (const auto& [id, d] : c.items)
-        if (std::find(d.tags.begin(), d.tags.end(), "money") != d.tags.end()) return id;
-    return "coin";
-}
+// The money (content/ai/bindings.json item.currency).
+std::string coinItem(const Content& c) { return c.bindings.currency; }
 
 // Says a line of the deal: {give} / {get} are the offerer's sides, {price} coins.
 void line(World& w, Character& speaker, Character& listener, const std::string& act, const std::string& intent,
@@ -221,8 +218,8 @@ void moveItem(World& w, Character& from, Character* to, const std::string& item,
 void eat(const Content& c, Character& who, const std::string& item) {
     auto it = c.items.find(item);
     if (it == c.items.end()) return;
-    if (hasTag(c, item, "food") && it->second.nutrition > 0) who.needs["hunger"] = clamp01(who.need("hunger") + it->second.nutrition);
-    if (hasTag(c, item, "drink") && who.needs.count("thirst")) who.needs["thirst"] = clamp01(who.need("thirst") + 0.35);
+    if (hasTag(c, item, c.bindings.foodTag) && it->second.nutrition > 0) who.needs[c.bindings.hunger] = clamp01(who.need(c.bindings.hunger) + it->second.nutrition);
+    if (hasTag(c, item, c.bindings.drinkTag) && who.needs.count(c.bindings.thirst)) who.needs[c.bindings.thirst] = clamp01(who.need(c.bindings.thirst) + c.bindings.drinkRelief);
 }
 
 Json rounds(Character& r, EntityId with) {
@@ -319,7 +316,7 @@ double baseValue(const Content& c, const std::string& item) {
         best = tagged ? std::max(best, tv->second) : tv->second;
         tagged = true;
     }
-    if (hasTag(c, item, "food")) best += it->second.nutrition * R->c("nutrition_value", 4.0);
+    if (hasTag(c, item, c.bindings.foodTag)) best += it->second.nutrition * R->c("nutrition_value", 4.0);
     return std::max(0.1, best);
 }
 
@@ -388,10 +385,10 @@ double worthTo(const World& w, const Character& judge, const std::string& item, 
     const TradeRole* role = roleOf(w, judge);
     if (!role || !role->ignoresNeed) {
         const double full = std::max(0.05, R->c("need_full", 0.7));
-        if (hasTag(C, item, "food"))
-            v *= 1.0 + R->c("food_need_k", 0.8) * clamp01((full - judge.need("hunger")) / full);
-        if (hasTag(C, item, "drink") && judge.needs.count("thirst"))
-            v *= 1.0 + R->c("drink_need_k", 0.6) * clamp01((full - judge.need("thirst")) / full);
+        if (hasTag(C, item, C.bindings.foodTag))
+            v *= 1.0 + R->c("food_need_k", 0.8) * clamp01((full - judge.need(C.bindings.hunger)) / full);
+        if (hasTag(C, item, C.bindings.drinkTag) && judge.needs.count(C.bindings.thirst))
+            v *= 1.0 + R->c("drink_need_k", 0.6) * clamp01((full - judge.need(C.bindings.thirst)) / full);
         const int has = judge.id == holder.id ? std::max(0, judge.has(item) - 1) : judge.has(item);
         if (has == 0) v *= 1.0 + R->c("lack_bonus", 0.15);
         else if (anyTag(C, item, {"tool", "weapon", "clothing", "armour"})) v *= R->c("tool_spare_mult", 0.6);
@@ -458,10 +455,10 @@ DealEval weighDeal(const World& w, const Character& A, const Character& Rp, cons
             if (!edible(C, it)) return refuse("nothing");
         bool food = false, drink = false;
         for (const auto& [it, n] : o.give) {
-            food = food || hasTag(C, it, "food");
-            drink = drink || hasTag(C, it, "drink");
+            food = food || hasTag(C, it, C.bindings.foodTag);
+            drink = drink || hasTag(C, it, C.bindings.drinkTag);
         }
-        if (food && !drink && Rp.need("hunger") >= R->c("full_hunger", 0.95)) return refuse("full");
+        if (food && !drink && Rp.need(C.bindings.hunger) >= R->c("full_hunger", 0.95)) return refuse("full");
         if (e.taste <= -0.5) return refuse("dislike");
     }
     if (o.mode == "meal")
@@ -540,14 +537,14 @@ Offer defaultOffer(const World& w, const Character& A, const Character& Rp, cons
     const double keepR = keepOf(*R, w, Rp, A);
     const TradeRole* rrole = roleOf(w, Rp);
     if (mode == "buy" || mode == "meal") {
-        const bool foodOnly = mode == "meal" || A.need("hunger") < 0.6 ||
+        const bool foodOnly = mode == "meal" || A.need(C.bindings.hunger) < 0.6 ||
                               (rrole && !rrole->sellsTags.empty());
         std::string best;
         int bestPrice = 0;
         double bestScore = -1.0;
         for (const auto& [it, n] : Rp.inventory) {
             if (isMoney(C, it) || spare(Rp, it) <= 0) continue;
-            if (mode == "meal" && !hasTag(C, it, "food")) continue;
+            if (mode == "meal" && !hasTag(C, it, C.bindings.foodTag)) continue;
             if (foodOnly && !edible(C, it)) continue;
             if (rrole && !rrole->sellsTags.empty() && !anyTag(C, it, rrole->sellsTags)) continue;
             const int price = std::max(1, static_cast<int>(std::ceil(worthTo(w, Rp, it, Rp) * keepR - 1e-9)));
@@ -933,7 +930,7 @@ bool queuedTrade(const World& w, const Character& c) {
 
 bool hasFood(const Content& C, const Character& c) {
     for (const auto& [it, n] : c.inventory)
-        if (n > 0 && hasTag(C, it, "food") && spare(c, it) > 0) return true;
+        if (n > 0 && hasTag(C, it, C.bindings.foodTag) && spare(c, it) > 0) return true;
     return false;
 }
 
@@ -1036,7 +1033,7 @@ void tradeTick(World& w) {
         for (const auto& [oid, rel] : k->relations) {
             Character* o = w.character(oid);
             if (!person(o) || o->id == k->id || rel.affinity < R->c("npc_treat_affinity", 0.3)) continue;
-            if (dist(o->pos, k->pos) > range || o->need("hunger") > 0.8) continue;
+            if (dist(o->pos, k->pos) > range || o->need(C.bindings.hunger) > 0.8) continue;
             friendP = o;
             break;
         }
@@ -1049,7 +1046,7 @@ void tradeTick(World& w) {
     // the hungry with coin and nothing to eat go to the tavern
     for (auto& [id, c] : w.characters()) {
         if (!person(&c) || c.controller.isPlayer() || c.occupation == "tavernkeeper" || c.body.stage() == "child") continue;
-        if (c.need("hunger") >= R->c("npc_hungry_below", 0.45) || spare(c, coin) <= 0 || hasFood(C, c)) continue;
+        if (c.need(C.bindings.hunger) >= R->c("npc_hungry_below", 0.45) || spare(c, coin) <= 0 || hasFood(C, c)) continue;
         if (c.ai.social.active() || queuedTrade(w, c) || c.captivity.held() || c.body.downUntil > now) continue;
         Character* best = nullptr;
         double bd = 1e18;

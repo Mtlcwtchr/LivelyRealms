@@ -576,7 +576,7 @@ Character& newBeast(World& w, const std::string& species, EntityId family, Vec2 
     a.den = at;
     a.pos = at;
     a.status.family = family;
-    a.needs["hunger"] = r.range(0.6, 0.9);
+    a.needs[w.content().bindings.hunger] = r.range(0.6, 0.9);
     a.body.ageDays = r.irange(3, 9) * kDaysPerYear;
     a.body.sex = r.chance(0.5) ? 'f' : 'm';
     return w.addCharacter(std::move(a));

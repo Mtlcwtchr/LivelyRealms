@@ -140,6 +140,9 @@ struct Ctx {
     int day;
 };
 
+// The ids this code names by role (content/ai/bindings.json).
+const Bindings& roles(const Ctx& x) { return x.w.content().bindings; }
+
 std::string key(EntityId id) { return std::to_string(id); }
 double dkm(Vec2 a, Vec2 b) { return std::hypot(a.x - b.x, a.y - b.y); }
 bool alive(const Character* c) { return c && c->body.alive && !c->isAnimal(); }
@@ -316,14 +319,14 @@ void marketsDaily(Ctx& x) {
 
 // --- people -------------------------------------------------------------------------------
 
-double purseOf(const World& w, const Character& c) { return c.standing.purse + (onMap(w, c) ? c.has("coin") : 0); }
+double purseOf(const World& w, const Character& c) { return c.standing.purse + (onMap(w, c) ? c.has(w.content().bindings.currency) : 0); }
 void pay(World& w, Character& c, double v) {
     if (onMap(w, c)) {
         // on the map coin is the item; a fraction stays in the purse
-        const double total = c.standing.purse + c.has("coin") + v;
+        const double total = c.standing.purse + c.has(w.content().bindings.currency) + v;
         const int coin = std::max(0, static_cast<int>(std::floor(total)));
-        c.inventory["coin"] = coin;
-        if (coin == 0) c.inventory.erase("coin");
+        c.inventory[w.content().bindings.currency] = coin;
+        if (coin == 0) c.inventory.erase(w.content().bindings.currency);
         c.standing.purse = total - coin;
     } else {
         c.standing.purse = std::max(0.0, c.standing.purse + v);
@@ -745,8 +748,8 @@ void walkOff(Ctx& x, Venture& v) {
     for (EntityId id : v.members) {
         Character* c = x.w.character(id);
         if (!c || !c->body.alive) continue;
-        const int coin = c->has("coin");
-        if (coin > 0) c->inventory.erase("coin"), c->standing.purse += coin;
+        const int coin = c->has(roles(x).currency);
+        if (coin > 0) c->inventory.erase(roles(x).currency), c->standing.purse += coin;
         c->ai.queue.clear();
         c->ai.goal = GoalInstance{};
         c->ai.plan = Plan{};
@@ -775,7 +778,7 @@ void marketDay(Ctx& x, Venture& v) {
     for (Character* c : folk) {
         if (buyers <= 0 && sellers <= 0) break;
         std::string why;
-        if (buyers > 0 && spare(*c, "coin") > 0) {
+        if (buyers > 0 && spare(*c, roles(x).currency) > 0) {
             Offer o = defaultOffer(x.w, *c, *m, "buy");
             bool fromCargo = false;
             for (const auto& [it, n] : o.take) fromCargo |= x.r.goods.count(it) > 0;

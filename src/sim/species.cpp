@@ -568,7 +568,7 @@ std::string raceId(const Content& ct, const Character& c) {
     return c.race.empty() ? ct.peoples.defaultRace : c.race;
 }
 
-bool raceAppliesTo(const Character& c) { return !c.isAnimal() && !c.hasTrait("undead"); }
+bool raceAppliesTo(const Content& ct, const Character& c) { return !c.isAnimal() && !c.hasTrait(ct.bindings.undead); }
 
 int raceAgeDays(const RaceDef& r, double humanYears) {
     double y;
@@ -766,7 +766,7 @@ double lightOn(const World& w, const Character& c, bool underRoof) {
 }
 
 bool raceBodyTick(World& w, Character& c, bool underRoof) {
-    if (!raceAppliesTo(c)) return true;
+    if (!raceAppliesTo(w.content(), c)) return true;
     const Content& ct = w.content();
     const RaceDef* r = ct.raceOf(c.race);
     if (!r) return true;

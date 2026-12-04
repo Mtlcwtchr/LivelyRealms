@@ -267,6 +267,9 @@ struct Ctx {
     int day;
 };
 
+// The ids this code names by role (content/ai/bindings.json).
+const Bindings& roles(const Ctx& x) { return x.w.content().bindings; }
+
 bool person(const Character* c) { return c && c->body.alive && !c->isAnimal(); }
 int years(const Character& c) { return c.body.lifeYears(); } // AL-114: in human years
 double dkm(Vec2 a, Vec2 b) { return std::hypot(a.x - b.x, a.y - b.y); }
@@ -345,20 +348,20 @@ std::vector<Character*> residents(Ctx& x, EntityId p) {
 }
 
 // Coin: the purse while away, the coin item on the map (moved across when the person crosses).
-double wealthOf(const Ctx& x, const Character& c) { return c.standing.purse + (onMap(x, c) ? c.has("coin") : 0); }
+double wealthOf(const Ctx& x, const Character& c) { return c.standing.purse + (onMap(x, c) ? c.has(roles(x).currency) : 0); }
 void earn(Ctx& x, Character& c, double v) {
     c.standing.purse += v;
-    if (onMap(x, c) && c.standing.purse >= 1.0 && x.w.content().items.count("coin")) {
+    if (onMap(x, c) && c.standing.purse >= 1.0 && x.w.content().items.count(roles(x).currency)) {
         const int n = static_cast<int>(std::floor(c.standing.purse));
-        c.inventory["coin"] += n;
+        c.inventory[roles(x).currency] += n;
         c.standing.purse -= n;
     }
     if (c.standing.purse < 0.0) {
         // spent more than the purse: from the coin
         const int need = static_cast<int>(std::ceil(-c.standing.purse));
-        const int have = c.has("coin");
+        const int have = c.has(roles(x).currency);
         const int take = std::min(have, need);
-        if (take > 0) c.inventory["coin"] = have - take;
+        if (take > 0) c.inventory[roles(x).currency] = have - take;
         c.standing.purse = std::min(0.0, c.standing.purse + take);
         if (c.standing.purse < 0.0) c.standing.purse = 0.0;
     }
@@ -464,10 +467,10 @@ void syncFull(Ctx& x, Settlement& p) {
     for (WorldObject* o : localStores(x, p))
         for (const auto& [item, n] : o->stock) {
             if (n <= 0) continue;
-            if (item == "coin") coin += n;
+            if (item == roles(x).currency) coin += n;
             else food += n * itemFood(x.w.content(), item);
         }
-    for (Character* c : people) coin += c->has("coin");
+    for (Character* c : people) coin += c->has(roles(x).currency);
     const double meal = num(x.r.eco, "local_meal_per_day", 1.0);
     p.food = p.pop > 0 ? food / meal : 0.0; // person-days
     p.wealth = coin * num(x.r.eco, "local_wealth_per_coin", 1.0);
@@ -1204,7 +1207,7 @@ Character* materialize(Ctx& x, Character& f, Settlement& at, int stayDays, Entit
     if (!c) return nullptr;
     // a child on the way comes with her: the village's own birth (village_life) takes it
     for (const auto& m : c->moodlets)
-        if (m.id == "pregnant" && m.until > x.w.now()) {
+        if (m.id == roles(x).pregnant && m.until > x.w.now()) {
             Event e;
             e.tick = m.until - 1;
             e.type = "village_birth";
@@ -1218,8 +1221,8 @@ Character* materialize(Ctx& x, Character& f, Settlement& at, int stayDays, Entit
     c->ai.goal = GoalInstance{};
     c->ai.plan = Plan{};
     c->ai.nextThink = x.w.now();
-    if (c->need("hunger") < 0.5) c->needs["hunger"] = 0.6;
-    if (c->need("thirst") < 0.5) c->needs["thirst"] = 0.6;
+    if (c->need(roles(x).hunger) < 0.5) c->needs[roles(x).hunger] = 0.6;
+    if (c->need(roles(x).thirst) < 0.5) c->needs[roles(x).thirst] = 0.6;
     earn(x, *c, 0.0); // the purse into coin
     c->pos = arrivalPoint(x, at, from ? from->km : Vec2{1, 0}, rng);
     for (const auto& [oid, o] : x.w.objects())
@@ -1246,8 +1249,8 @@ bool canLeave(const Ctx& x, const Character& c) {
 // The person leaves the map: the same object moves offstage, its coin into the purse.
 void park(Ctx& x, Character& f) {
     if (!onMap(x, f) || !f.body.alive) return; // the dead stay where they fell
-    const int coin = f.has("coin");
-    if (coin > 0) f.inventory.erase("coin"), f.standing.purse += coin;
+    const int coin = f.has(roles(x).currency);
+    if (coin > 0) f.inventory.erase(roles(x).currency), f.standing.purse += coin;
     f.ai.queue.clear();
     f.ai.goal = GoalInstance{};
     f.ai.plan = Plan{};
@@ -1311,13 +1314,13 @@ RealmQuest* postQuest(Ctx& x, const std::string& kind, EntityId polity, EntityId
 double localPurse(Ctx& x, const Settlement& p) {
     const Character* chief = x.w.character(p.chief);
     if (!chief) return 0.0;
-    double coin = chief->has("coin");
+    double coin = chief->has(roles(x).currency);
     auto f = x.w.families().find(chief->status.family);
     if (f != x.w.families().end())
         if (const WorldObject* o = x.w.object(f->second.storage)) {
-            auto it = o->stock.find("coin");
+            auto it = o->stock.find(roles(x).currency);
             if (it != o->stock.end()) coin += it->second;
-            auto g = o->stock.find("grain");
+            auto g = o->stock.find(roles(x).stapleGrain);
             if (g != o->stock.end()) coin += g->second * 0.5;
         }
     return coin;
@@ -1336,12 +1339,12 @@ double payFromVillage(Ctx& x, const Settlement& p, double amount, Character* to)
         interactionTally()["realm:pay_" + item] += n;
         left -= n * rate;
     };
-    take(chief->inventory, "coin", 1.0);
+    take(chief->inventory, roles(x).currency, 1.0);
     auto f = x.w.families().find(chief->status.family);
     if (f != x.w.families().end())
         if (WorldObject* o = x.w.object(f->second.storage)) {
-            take(o->stock, "coin", 1.0);
-            take(o->stock, "grain", 0.5);
+            take(o->stock, roles(x).currency, 1.0);
+            take(o->stock, roles(x).stapleGrain, 0.5);
         }
     const double paid = amount - std::max(0.0, left);
     if (to) earn(x, *to, paid);
@@ -1402,13 +1405,13 @@ double raidLocal(Ctx& x, Settlement& by, Settlement& on, double share) {
         for (auto& [item, n] : o->stock) {
             if (n <= 0) continue;
             const double food = itemFood(x.w.content(), item);
-            if (item != "coin" && food <= 0.0) continue;
+            if (item != roles(x).currency && food <= 0.0) continue;
             const int t = static_cast<int>(std::floor(n * share));
             if (t <= 0) continue;
             n -= t;
             loot[item] += t;
             interactionTally()["realm:raid_" + item] += t;
-            taken += item == "coin" ? t : t * food;
+            taken += item == roles(x).currency ? t : t * food;
         }
     Rng rng = rngOf(x, on.id, "realm:raid_hurt");
     auto people = levy(x, on);
@@ -1431,7 +1434,7 @@ double raidLocal(Ctx& x, Settlement& by, Settlement& on, double share) {
             c->moodlets.push_back({"frightened", md->second.value, x.w.now() + md->second.ttl});
     }
     by.food += taken;
-    by.wealth += loot.count("coin") ? loot["coin"] : 0;
+    by.wealth += loot.count(roles(x).currency) ? loot[roles(x).currency] : 0;
     Json goods = Json::object();
     for (const auto& [k, v] : loot) goods[k] = v;
     log(x, "raid_village", {{"pol", by.id}, {"goods", goods}, {"n", static_cast<int>(std::round(taken))}});
@@ -1740,7 +1743,7 @@ void figuresDaily(Ctx& x) {
         const bool resident = home && residentOf(*f, home->id) && !home->full();
         // hunger by expectation: the household eats while the settlement has bread
         const bool hungry = resident && home->food <= 0.0;
-        double& h = f->needs["hunger"];
+        double& h = f->needs[roles(x).hunger];
         h = hungry ? std::max(0.0, h - num(d, "hunger_drop_per_day", 0.12)) : 1.0;
         const std::string stage = f->body.stage();
         if (hungry && h < 0.25) {
@@ -1784,10 +1787,10 @@ void figuresDaily(Ctx& x) {
         }
         if (!resident || f->body.sex != 'f') continue;
         // the child is due
-        if (hasMood(*f, "pregnant", 0)) {
-            if (!hasMood(*f, "pregnant", now + 1)) {
+        if (hasMood(*f, roles(x).pregnant, 0)) {
+            if (!hasMood(*f, roles(x).pregnant, now + 1)) {
                 for (auto it = f->moodlets.begin(); it != f->moodlets.end(); ++it)
-                    if (it->id == "pregnant") {
+                    if (it->id == roles(x).pregnant) {
                         f->moodlets.erase(it);
                         break;
                     }
@@ -1806,7 +1809,7 @@ void figuresDaily(Ctx& x) {
             if (const Character* ch = fig(x, k); ch && ch->body.alive && ch->body.ageDays < vl.birthSpacingDays) spaced = false;
         if (!spaced) continue;
         if (rng.chance(num(d, "intimacy_daily", 0.006) * conceiveChanceOf(*f, vl)))
-            setMood(*f, "pregnant", now + static_cast<Tick>(vl.pregnancyDays) * kTicksPerDay + 1);
+            setMood(*f, roles(x).pregnant, now + static_cast<Tick>(vl.pregnancyDays) * kTicksPerDay + 1);
     }
     // the unmarried marry within their settlement (the courtship's outcome as a daily chance)
     for (Settlement& p : polities(x)) {
@@ -2663,8 +2666,8 @@ void tributeDaily(Ctx& x) {
             for (WorldObject* o : localStores(x, p)) {
                 for (auto& [item, n] : o->stock) {
                     if (paid >= p.tribute || n <= 0) continue;
-                    if (item != "coin" && item != "grain") continue;
-                    const double rate = item == "coin" ? 1.0 : 0.5;
+                    if (item != roles(x).currency && item != roles(x).stapleGrain) continue;
+                    const double rate = item == roles(x).currency ? 1.0 : 0.5;
                     const int t = std::min(n, static_cast<int>(std::ceil((p.tribute - paid) / rate)));
                     n -= t;
                     interactionTally()["realm:tribute_" + item] += t;

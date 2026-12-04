@@ -692,7 +692,7 @@ std::vector<InteractionDef> designInteractions(const Content& ct) {
         const auto od = ct.objects.find(objType);
         const bool owned = od != ct.objects.end() && (od->second.owned || od->second.perFamily > 0);
         if (owned) a.pre.push_back(parseCondition("target_owner:family")); // one's own hearth, not a neighbour's
-        if (owned && heatPlace >= 0 && ct.items.count("firewood")) a.pre.push_back(parseCondition("home:firewood>=1"));
+        if (owned && heatPlace >= 0 && ct.items.count(ct.bindings.firewood)) a.pre.push_back(parseCondition("home:" + ct.bindings.firewood + ">=1"));
         for (const auto& [item, n] : need) a.pre.push_back(parseCondition("has:" + item + ">=" + std::to_string(n)));
         for (const auto& t : tools) a.pre.push_back(parseCondition("has:" + t + ">=1"));
         for (const auto& t : carried) a.pre.push_back(parseCondition("has:" + t + ">=1"));

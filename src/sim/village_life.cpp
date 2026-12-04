@@ -346,8 +346,8 @@ void betroth(World& w, Character& a, Character& b) {
     setPair(w, a, b, "betrothed", true);
     memo(w, a, "betrothed", b.id, 0.6, 0.8);
     memo(w, b, "betrothed", a.id, 0.6, 0.8);
-    moodlet(w, a, "in_love");
-    moodlet(w, b, "in_love");
+    moodlet(w, a, w.content().bindings.inLove);
+    moodlet(w, b, w.content().bindings.inLove);
     w.chronicle("betrothal", {a.id, b.id}, "chronicle.village.betrothal", {{"a", a.id}, {"b", b.id}});
 }
 
@@ -371,8 +371,8 @@ void wed(World& w, Character& a, Character& b, const VillageLifeRules& r) {
     }
     memo(w, a, "married_to", b.id, 0.7, 0.9);
     memo(w, b, "married_to", a.id, 0.7, 0.9);
-    moodlet(w, a, "in_love");
-    moodlet(w, b, "in_love");
+    moodlet(w, a, w.content().bindings.inLove);
+    moodlet(w, b, w.content().bindings.inLove);
     w.chronicle("wedding", {a.id, b.id}, "chronicle.village.wedding",
                 {{"a", a.id}, {"b", b.id}, {"family", fam}, {"moved", mover->id}});
 }
@@ -380,7 +380,7 @@ void wed(World& w, Character& a, Character& b, const VillageLifeRules& r) {
 // --- conception and birth ----------------------------------------------------
 
 void startPregnancy(World& w, Character& mother, EntityId father, Tick due) {
-    moodlet(w, mother, "pregnant", due + 1);
+    moodlet(w, mother, w.content().bindings.pregnant, due + 1);
     memo(w, mother, "with_child", father, 0.4, 0.8);
     Event e;
     e.tick = due;
@@ -501,14 +501,14 @@ bool onBirth(World& w, const Event& e) {
     const VillageLifeRules& r = R(w);
     Character* mother = w.character(e.a);
     if (!mother) return true;
-    dropMoodlet(*mother, "pregnant");
+    dropMoodlet(*mother, w.content().bindings.pregnant);
     if (!mother->body.alive) return true; // the child died with her
     Character* father = e.b == kNone ? nullptr : w.character(e.b);
     Rng rng = w.rng(mother->id, "village:birth");
     memo(w, *mother, "gave_birth", kNone, 0.5, 0.8);
     if (rng.chance(r.stillbirth)) {
-        moodlet(w, *mother, "grieving");
-        if (father && father->body.alive) moodlet(w, *father, "grieving");
+        moodlet(w, *mother, w.content().bindings.grieving);
+        if (father && father->body.alive) moodlet(w, *father, w.content().bindings.grieving);
         w.chronicle("stillbirth", {mother->id}, "chronicle.village.stillbirth",
                     {{"mother", mother->id}, {"father", e.b}});
     } else {
@@ -519,10 +519,10 @@ bool onBirth(World& w, const Event& e) {
             father = e.b == kNone ? nullptr : w.character(e.b);
             const Character* child = w.character(cid);
             memo(w, *mother, "child_born", cid, 0.8, 0.9);
-            moodlet(w, *mother, "new_parent");
+            moodlet(w, *mother, w.content().bindings.newParent);
             if (father && father->body.alive) {
                 memo(w, *father, "child_born", cid, 0.8, 0.9);
-                moodlet(w, *father, "new_parent");
+                moodlet(w, *father, w.content().bindings.newParent);
             }
             w.chronicle("birth", {cid, mother->id, e.b}, "chronicle.village.birth",
                         {{"child", cid}, {"mother", mother->id}, {"father", e.b}, {"sex", std::string(1, child->body.sex)},
@@ -544,7 +544,7 @@ void widowsAndHeads(World& w) {
         if (s) setPair(w, c, *s, "married", false);
         c.status.spouse = kNone;
         memo(w, c, "widowed", dead, -0.7, 0.9);
-        moodlet(w, c, "grieving");
+        moodlet(w, c, w.content().bindings.grieving);
     }
     for (auto& [fid, f] : w.families()) {
         const Character* deadHead = nullptr;
@@ -608,7 +608,7 @@ void bodyDaily(World& w, Character& c, const VillageLifeRules& r, const std::map
     double p = r.illDaily * m(w.season().c_str());
     if (stage == "child") p *= m("child");
     if (stage == "elder") p *= m("elder");
-    if (c.need("hunger") < 0.25) p *= m("hungry");
+    if (c.need(w.content().bindings.hunger) < 0.25) p *= m("hungry");
     if (c.need("warmth") < 0.3) p *= m("cold");
     if (drinksTaintedWater(w, c)) p *= m("tainted_water"); // AL-115: taint in the well or the stream
     if (auto it = sickIn.find(c.status.family); it != sickIn.end()) p += r.contagion * it->second;
@@ -876,8 +876,7 @@ std::vector<std::string> checkVillageLife(const Content& c) {
     for (const auto& q : r.quarrelActs) act(q.act, "quarrels.acts");
     for (const auto& k : r.illnesses)
         if (!c.moodlets.count(k.moodlet)) err.push_back("village_life.illness: unknown moodlet '" + k.moodlet + "'");
-    for (const char* m : {"pregnant", "in_love", "new_parent", "grieving", "rejected"})
-        if (!c.moodlets.count(m)) err.push_back(std::string("village_life: moodlet '") + m + "' missing in needs.json");
+    // the life-event moodlets are bindings roles (content/ai/bindings.json), checked at load
     if (r.residence != "patrilocal" && r.residence != "matrilocal")
         err.push_back("village_life.courtship.residence: patrilocal | matrilocal");
     if (std::find(c.config.deathCauses.begin(), c.config.deathCauses.end(), "childbirth") == c.config.deathCauses.end())
@@ -897,7 +896,7 @@ std::vector<std::string> villageLifeLocKeys() {
     return k;
 }
 
-bool isPregnant(const World& w, const Character& c) { return c.hasMoodlet("pregnant", w.now()); }
+bool isPregnant(const World& w, const Character& c) { return c.hasMoodlet(w.content().bindings.pregnant, w.now()); }
 
 bool kinOrHousehold(const World& w, const Character& a, const Character& b) {
     if (a.status.family != kNone && a.status.family == b.status.family) return true;
@@ -961,7 +960,7 @@ void villageAfterAct(World& w, Character& actor, const InteractionDef& d, Charac
             betroth(w, actor, *t);
         } else if (!success) {
             memo(w, actor, "proposal_refused", t->id, -0.5, 0.6);
-            moodlet(w, actor, "rejected");
+            moodlet(w, actor, w.content().bindings.rejected);
             w.chronicle("proposal_refused", {actor.id, t->id}, "chronicle.village.proposal_refused",
                         {{"a", actor.id}, {"b", t->id}});
         }

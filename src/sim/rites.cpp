@@ -348,9 +348,9 @@ AimArgs aimArgs(const World& w, const Character& c) {
     AimArgs a;
     a.sick = sickOf(w, c);
     a.v["sick"] = a.sick != kNone;
-    a.v["grief"] = hasMoodlet(w, c, "grieving");
+    a.v["grief"] = hasMoodlet(w, c, w.content().bindings.grieving);
     a.v["drought"] = drought(w, c.status.settlement);
-    a.v["war"] = recentMemory(w, c, {"war_declared", "raid", "attacked_by_beast"}, 20) || hasMoodlet(w, c, "alarmed");
+    a.v["war"] = recentMemory(w, c, {"war_declared", "raid", "attacked_by_beast"}, 20) || hasMoodlet(w, c, w.content().bindings.alarmed);
     const Settlement* s = settlementOf(w, c.status.settlement);
     a.v["travel"] = (s && dist(c.pos, s->center) > 1500.0) || c.occupation == "trader" || c.occupation.rfind("caravan", 0) == 0;
     a.v["sea"] = c.skills.count("fishing") && c.skills.at("fishing") > 0.3;

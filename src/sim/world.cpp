@@ -287,7 +287,7 @@ void World::updateBodies() {
             auto sm = n.seasonMult.find(season());
             if (sm != n.seasonMult.end()) rate *= sm->second;
             if (n.shelteredMult != 1.0 && sheltered(c, roofs)) rate *= n.shelteredMult;
-            if (!c.race.empty() && raceAppliesTo(c)) rate *= raceNeedMult(*content_, c, n.id); // AL-114
+            if (!c.race.empty() && raceAppliesTo(*content_, c)) rate *= raceNeedMult(*content_, c, n.id); // AL-114
             for (const auto& [item, mult] : n.clothingMult)
                 if (c.has(item) > 0) rate *= mult;
             for (const auto& t : c.traits) {
@@ -298,7 +298,7 @@ void World::updateBodies() {
             }
             double& v = c.needs[n.id];
             v = clamp01(v - rate);
-            if (n.id == "hunger" && v <= 0.0) starving = true;
+            if (n.id == content_->bindings.hunger && v <= 0.0) starving = true;
         }
         // Moodlets expire.
         c.moodlets.erase(std::remove_if(c.moodlets.begin(), c.moodlets.end(),
@@ -309,7 +309,7 @@ void World::updateBodies() {
             c.body.health = clamp01(c.body.health - 1.0 / (kTicksPerDay * 12.0));
             ++c.ai.stats.starvingTicks;
             if (tick_ % kTicksPerDay == 0) remember(c, {0, "starved", {}, kNone, -0.6, 0.0, "seen", 1.0});
-        } else if (c.body.health < 1.0 && c.need("hunger") > 0.3 && c.wounds.empty()) {
+        } else if (c.body.health < 1.0 && c.need(content_->bindings.hunger) > 0.3 && c.wounds.empty()) {
             // (a wound gives its share of health back as it heals: wounds.cpp)
             c.body.health = clamp01(c.body.health + 1.0 / (kTicksPerDay * 20.0));
         }

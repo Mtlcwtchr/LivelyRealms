@@ -293,6 +293,7 @@ add_library(lr_terrain_gen STATIC src/terrain_core/terrain_gen.cpp)
 target_include_directories(lr_terrain_gen PUBLIC src)
 
 add_library(lr_sim STATIC
+        src/sim/bindings.cpp
         src/sim/relief.cpp
         src/sim/world_fields.cpp
         src/sim/world_reactions.cpp
@@ -795,7 +796,7 @@ if(ASR_BUILD_TESTS)
             tests/test_lr_sim_build.cpp tests/test_lr_sim_backstory.cpp tests/test_lr_sim_charcreate.cpp
             tests/test_lr_sim_collide.cpp tests/test_lr_sim_actinfo.cpp tests/test_lr_qa_al120.cpp tests/test_lr_sim_player_acts.cpp tests/test_lr_sim_reach.cpp
             tests/test_lr_sim_gear.cpp tests/test_lr_sim_regional.cpp tests/test_lr_sim_transport.cpp tests/test_lr_sim_village.cpp tests/test_lr_sim_structures.cpp tests/test_lr_sim_rooms.cpp
-            tests/test_lr_sim_consequences.cpp tests/test_lr_sim_dialogue_gen.cpp
+            tests/test_lr_sim_consequences.cpp tests/test_lr_sim_bindings.cpp tests/test_lr_sim_dialogue_gen.cpp
             tests/test_lr_sim_dialogue_rules.cpp
             tests/test_lr_sim_rumor_noise.cpp tests/test_lr_sim_rumor_spread.cpp tests/test_lr_sim_dialogue_say.cpp
             tests/test_lr_sim_justice.cpp tests/test_lr_sim_facts.cpp

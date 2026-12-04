@@ -117,7 +117,7 @@ void validateBackstories(const Content& c, ValidationReport& r) {
             if (n <= 0) r.errors.push_back(at + "item " + it + " count <= 0");
         }
         if (b.coins < 0) r.errors.push_back(at + "coins < 0");
-        if (b.coins > 0 && !c.items.count("coin")) r.errors.push_back(at + "coins but no item coin");
+        if (b.coins > 0 && !c.items.count(c.bindings.currency)) r.errors.push_back(at + "coins but no item coin");
         for (const auto& d : b.recipes)
             if (c.craft.loaded && !c.craft.design(d)) r.errors.push_back(at + "unknown design " + d);
         for (const auto& m : b.made) {
@@ -207,7 +207,7 @@ bool applyBackstory(World& w, Character& c, const BackstoryDef& b, std::string& 
     // belongings and purse
     c.inventory.clear();
     for (const auto& [it, n] : b.items) c.inventory[it] += n;
-    if (b.coins > 0) c.inventory["coin"] += b.coins;
+    if (b.coins > 0) c.inventory[w.content().bindings.currency] += b.coins;
     // LR-122: what was worn went with the old belongings; the new ones are put on
     // (plain clothes for what the backstory does not bring)
     pruneGear(c);

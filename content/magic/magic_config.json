@@ -94,7 +94,14 @@
   "heal_health_below": 0.75,
   "daily": 0.6
  },
+ "moodlets": {
+  "dread": "dread_dark_magic",
+  "spoke_with_dead": "spoke_with_dead",
+  "healed": "healed_by_magic",
+  "obsessed_with_return": "obsessed_with_return"
+ },
  "lich": {
+  "trait": "lich",
   "death_k": 0.9,
   "raised_min": 4,
   "chance_daily": 0.02

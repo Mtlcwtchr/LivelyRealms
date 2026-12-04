@@ -38,7 +38,7 @@ bool matches(const DependentDef& d, const Character& c) {
 }
 
 double deficit(const CareDef& cd, const Character& ward, const std::string& need) {
-    if (need == "hunger" && ward.has("meal") > 0) return 0.0; // has food in hand
+    if (auto h = cd.inHand.find(need); h != cd.inHand.end() && ward.has(h->second) > 0) return 0.0; // has it in hand
     const double t = std::max(0.05, cd.threshold);
     return std::clamp((t - ward.need(need)) / t, 0.0, 1.0);
 }

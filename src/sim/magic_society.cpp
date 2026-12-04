@@ -141,7 +141,7 @@ int classRank(const std::string& cls) {
     return it == kClasses.end() ? 0 : static_cast<int>(it - kClasses.begin());
 }
 
-bool person(const Character& c) { return !c.isAnimal() && c.body.alive && !isUndead(c); }
+bool person(const World& w, const Character& c) { return !c.isAnimal() && c.body.alive && !isUndead(w, c); }
 
 const Settlement* settlementOf(const World& w, EntityId id) {
     auto it = w.settlements().find(id);
@@ -155,7 +155,7 @@ const Character* rulerOf(const World& w, EntityId sid, EntityId except = kNone) 
     if (const Character* ch = w.person(s->chief); ch && ch->body.alive && ch->id != except) return ch;
     const Character* eldest = nullptr;
     for (const auto& [id, c] : w.characters())
-        if (person(c) && c.status.settlement == sid && id != except && c.body.stage() != "child" &&
+        if (person(w, c) && c.status.settlement == sid && id != except && c.body.stage() != "child" &&
             (!eldest || c.body.ageDays > eldest->body.ageDays))
             eldest = &c;
     return eldest;
@@ -225,7 +225,7 @@ void leaveSettlement(World& w, Character& c, double m) {
 std::vector<Character*> servantsOf(World& w, EntityId master) {
     std::vector<Character*> out;
     for (auto& [id, c] : w.characters())
-        if (c.body.alive && isUndead(c) && undeadMaster(w, c) == master) out.push_back(&c);
+        if (c.body.alive && isUndead(w, c) && undeadMaster(w, c) == master) out.push_back(&c);
     return out;
 }
 
@@ -394,7 +394,7 @@ Evidence evidenceOf(const World& w, const Character& caster) {
     if (!r.loaded || sid == kNone) return e;
     const Tick since = w.now() - static_cast<Tick>(r.memoryDays * kTicksPerDay);
     for (const auto& [id, o] : w.characters()) {
-        if (!person(o) || id == caster.id || o.status.settlement != sid) continue;
+        if (!person(w, o) || id == caster.id || o.status.settlement != sid) continue;
         double mine = 0.0;
         for (const auto& m : o.memory) {
             if (m.who.empty() || m.who.front() != caster.id || m.tick < since) continue;
@@ -507,7 +507,7 @@ std::string holdTrial(World& w, Character& accused) {
     if (v == "shame") {
         accused.standing.honor = std::max(0.0, accused.standing.honor - 0.08);
         for (auto& [id, o2] : w.characters())
-            if (person(o2) && o2.status.settlement == sid && id != accused.id)
+            if (person(w, o2) && o2.status.settlement == sid && id != accused.id)
                 o2.relations[accused.id].trust = std::max(-1.0, o2.relations[accused.id].trust - 0.1);
     }
     s["trials"][idKey(accused.id)]["verdict"] = v;
@@ -526,7 +526,7 @@ std::string holdTrial(World& w, Character& accused) {
     } else if (v == "tolerate") {
         // a settled matter: the fear of the neighbours eases a little
         for (auto& [id, o2] : w.characters())
-            if (person(o2) && o2.status.settlement == sid && id != accused.id)
+            if (person(w, o2) && o2.status.settlement == sid && id != accused.id)
                 o2.relations[accused.id].fear = std::max(0.0, o2.relations[accused.id].fear - 0.05);
     }
     return v;
@@ -546,18 +546,18 @@ double payForMagic(World& w, Character& payer, Character& to, double fee) {
         return n;
     };
     std::map<std::string, int> got;
-    got["coin"] += take(payer.inventory, "coin", 1.0);
+    got[w.content().bindings.currency] += take(payer.inventory, w.content().bindings.currency, 1.0);
     WorldObject* store = nullptr;
     if (auto f = w.families().find(payer.status.family); f != w.families().end()) store = w.object(f->second.storage);
     if (store) {
-        got["coin"] += take(store->stock, "coin", 1.0);
-        got["grain"] += take(store->stock, "grain", 0.5);
+        got[w.content().bindings.currency] += take(store->stock, w.content().bindings.currency, 1.0);
+        got[w.content().bindings.stapleGrain] += take(store->stock, w.content().bindings.stapleGrain, 0.5);
     }
     WorldObject* into = nullptr;
     if (auto f = w.families().find(to.status.family); f != w.families().end()) into = w.object(f->second.storage);
     for (const auto& [item, n] : got) {
         if (n <= 0) continue;
-        if (item == "coin" || !into) to.inventory[item] += n;
+        if (item == w.content().bindings.currency || !into) to.inventory[item] += n;
         else into->stock[item] += n;
     }
     const double paid = fee - std::max(0.0, left);
@@ -582,7 +582,7 @@ Character* payerOf(World& w, EntityId family) {
     if (f == w.families().end()) return nullptr;
     Character* best = nullptr;
     for (EntityId id : f->second.members)
-        if (Character* c = w.character(id); c && person(*c) && c->body.stage() != "child")
+        if (Character* c = w.character(id); c && person(w, *c) && c->body.stage() != "child")
             if (!best || c->status.role == "head") best = c;
     return best;
 }
@@ -639,7 +639,7 @@ void workDaily(World& w) {
     const SocietyRules& r = societyRules(w.content());
     if (r.work.empty()) return;
     for (auto& [id, c] : w.characters()) {
-        if (!person(c) || c.controller.isPlayer() || c.body.stage() == "child" || c.status.settlement == kNone) continue;
+        if (!person(w, c) || c.controller.isPlayer() || c.body.stage() == "child" || c.status.settlement == kNone) continue;
         if (c.captivity.held()) continue;
         Rng rng = w.rng(id, "magic_work");
         if (!rng.chance(r.workDaily)) continue;
@@ -677,7 +677,7 @@ void trialsDaily(World& w) {
     const SocietyRules& r = societyRules(w.content());
     std::vector<EntityId> accused;
     for (const auto& [id, c] : w.characters()) {
-        if (!person(c) || c.status.settlement == kNone || c.controller.isPlayer()) continue;
+        if (!person(w, c) || c.status.settlement == kNone || c.controller.isPlayer()) continue;
         if (w.day() - lastTrial(w, id) < r.retrialDays) continue;
         if (accusationWeight(w, c) >= r.accuseAt) accused.push_back(id);
     }
@@ -717,13 +717,13 @@ void trialsDaily(World& w) {
 void undeadWitnessDaily(World& w) {
     const MagicRules& mr = magicRules(w.content());
     for (auto& [uid, u] : w.characters()) {
-        if (!u.body.alive || !isUndead(u)) continue;
+        if (!u.body.alive || !isUndead(w, u)) continue;
         const EntityId master = undeadMaster(w, u);
         if (master == kNone) continue;
         const Character* mc = w.character(master);
         if (!mc || !mc->body.alive || dist(mc->pos, u.pos) > 30.0) continue;
         for (auto& [id, o] : w.characters()) {
-            if (!person(o) || id == master || dist(o.pos, u.pos) > mr.undeadWitnessM) continue;
+            if (!person(w, o) || id == master || dist(o.pos, u.pos) > mr.undeadWitnessM) continue;
             bool knows = false;
             for (const auto& m : o.memory)
                 knows |= m.type == "saw_necromancy" && !m.who.empty() && m.who.front() == master &&
@@ -746,7 +746,7 @@ void guildsDaily(World& w) {
         if (p.full()) {
             int mages = 0;
             for (const auto& [id, c] : w.characters()) {
-                if (!person(c) || c.status.settlement != sid) continue;
+                if (!person(w, c) || c.status.settlement != sid) continue;
                 const MagicSelf ms = magicOf(w, c);
                 for (const auto& [a, k] : ms.aspects)
                     if (k >= r.guildKnowledge && m.aspect(a) && !m.aspect(a)->hasTag("forbidden")) {
@@ -786,7 +786,7 @@ void guildHealDaily(World& w) {
         if (!home) continue;
         bool local = false;
         for (const auto& [id, c] : w.characters())
-            local |= person(c) && c.status.settlement == home->id && aspectKnowledge(w, c, m.healAspect) >= m.healMinK;
+            local |= person(w, c) && c.status.settlement == home->id && aspectKnowledge(w, c, m.healAspect) >= m.healMinK;
         if (local) continue;
         const Settlement* guild = nullptr;
         for (const auto& [sid, p] : w.settlements())
@@ -807,9 +807,9 @@ void guildHealDaily(World& w) {
             i->second -= n;
             left -= n * rate;
         };
-        take(payer->inventory, "coin", 1.0);
+        take(payer->inventory, w.content().bindings.currency, 1.0);
         if (auto f = w.families().find(payer->status.family); f != w.families().end())
-            if (WorldObject* o = w.object(f->second.storage)) take(o->stock, "coin", 1.0), take(o->stock, "grain", 0.5);
+            if (WorldObject* o = w.object(f->second.storage)) take(o->stock, w.content().bindings.currency, 1.0), take(o->stock, w.content().bindings.stapleGrain, 0.5);
         if (left >= r.guildHealFee) continue; // nothing to pay with
         gh[idKey(pt)] = w.day();
         applyAspectsTo(w, *patient, {{m.healAspect, '+', 1.0}}, kNone);
@@ -822,7 +822,7 @@ void guildHealDaily(World& w) {
 // --- the undead ---------------------------------------------------------------------------------
 
 bool undeadHeld(const World& w, const Character& c) {
-    if (!c.body.alive || !isUndead(c) || c.controller.isPlayer()) return false;
+    if (!c.body.alive || !isUndead(w, c) || c.controller.isPlayer()) return false;
     return c.hasTrait(magicRules(w.content()).mindlessTrait) && societyRules(w.content()).loaded;
 }
 
@@ -844,7 +844,7 @@ void undeadTick(World& w) {
             // unbound: to the nearest of the living
             double best = r.wanderM;
             for (auto& [oid, o] : w.characters())
-                if (person(o) && dist(o.pos, u.pos) < best) best = dist(o.pos, u.pos), prey = &o;
+                if (person(w, o) && dist(o.pos, u.pos) < best) best = dist(o.pos, u.pos), prey = &o;
             if (!prey) {
                 u.ai.fsm.state = "Idle";
                 continue;
@@ -900,7 +900,7 @@ void realmMagic(World& w, RealmState& rs) {
             for (auto& [id, c] : w.characters()) {
                 if (c.isAnimal() || !c.body.alive) continue;
                 const bool near = dist(c.pos, p.center) < 800.0;
-                if (!isUndead(c)) {
+                if (!isUndead(w, c)) {
                     living += c.status.settlement == sid;
                     continue;
                 }

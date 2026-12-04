@@ -118,7 +118,10 @@ struct MagicRules {
     // death and the undead
     std::string deathAspect = "death", markTrait = "death_touched";
     int markAfter = 3;
-    std::string undeadTrait = "undead", mindlessTrait = "mindless";
+    std::string undeadTrait = "undead", mindlessTrait = "mindless", lichTrait = "lich";
+    // moodlets magic gives (magic_config.json "moodlets")
+    std::string dreadMoodlet = "dread_dark_magic", spokeWithDeadMoodlet = "spoke_with_dead",
+                healedMoodlet = "healed_by_magic", obsessedMoodlet = "obsessed_with_return";
     double raiseMinPower = 0.8, wholeMindPower = 2.0, undeadHealth = 0.55, undeadDecay = 0.04, upkeepMana = 0.12,
            undeadWitnessM = 18.0, undeadFear = 0.35;
     int maxDeadDays = 60, unboundAfterDays = 2;
@@ -176,7 +179,7 @@ MagicSelf magicOf(const World& w, const Character& c);
 void setMagicOf(World& w, const Character& c, const MagicSelf& m);
 
 bool isGifted(const World& w, const Character& c);
-bool isUndead(const Character& c);
+bool isUndead(const World& w, const Character& c); // bindings trait.undead
 double manaMax(const World& w, const Character& c);
 double manaNow(const World& w, const Character& c);
 double aspectKnowledge(const World& w, const Character& c, const std::string& aspect);

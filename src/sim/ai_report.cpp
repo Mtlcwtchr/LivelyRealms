@@ -61,7 +61,7 @@ Json aiReport(const World& w) {
         for (const auto& [k, v] : s.failReasons) failAll[k] += v;
         for (const auto& [k, v] : s.methodUse) methodAll[k] += v;
         for (const auto& [k, v] : s.goalTicks) goalAll[k] += v;
-        if (s.starvingTicks > 0 || c.need("hunger") < 0.15) {
+        if (s.starvingTicks > 0 || c.need(w.content().bindings.hunger) < 0.15) {
             Json why = Json::array();
             auto it = s.lastGoalFail.find("eat");
             if (it != s.lastGoalFail.end()) why.push_back(it->second);
@@ -70,7 +70,7 @@ Json aiReport(const World& w) {
                     k.find("obtain_food") != std::string::npos)
                     why.push_back(k);
             hunger.push_back({{"id", id}, {"name", c.name}, {"starving_ticks", s.starvingTicks},
-                              {"hunger", r3(c.need("hunger"))}, {"why", why}});
+                              {"hunger", r3(c.need(w.content().bindings.hunger))}, {"why", why}});
         }
     }
     auto top = [](const std::map<std::string, std::int64_t>& m, size_t n) {

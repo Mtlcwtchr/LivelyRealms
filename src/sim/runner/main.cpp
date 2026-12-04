@@ -48,7 +48,7 @@ void writeLedger(std::ostream& out, const World& w, bool header) {
         out << ",dead,acts\n";
     }
     const Content& ct = w.content();
-    const NeedDef* hn = ct.need("hunger");
+    const NeedDef* hn = ct.need(ct.bindings.hunger);
     const double perDay = hn ? hn->decayPerDay : 0.55;
     int alive = 0, children = 0, hungry = 0, starving = 0;
     double carried = 0.0;
@@ -58,8 +58,8 @@ void writeLedger(std::ostream& out, const World& w, bool header) {
         if (!c.body.alive) { ++dead[c.body.causeOfDeath.empty() ? "?" : c.body.causeOfDeath]; continue; }
         ++alive;
         if (c.body.stage() == "child" || c.body.stage() == "infant") ++children;
-        if (c.need("hunger") < 0.3) ++hungry;
-        if (c.need("hunger") < 0.1) ++starving;
+        if (c.need(ct.bindings.hunger) < 0.3) ++hungry;
+        if (c.need(ct.bindings.hunger) < 0.1) ++starving;
         for (const auto& [item, n] : c.inventory) {
             auto d = ct.items.find(item);
             if (d != ct.items.end()) carried += d->second.nutrition * n;
@@ -234,7 +234,7 @@ int main(int argc, char** argv) {
             installCaravans(world); // LR-154
             for (int d = 0; d < days; ++d) {
                 for (auto& [id, c] : world.characters())
-                    if (!c.isAnimal() && c.body.alive) c.needs["hunger"] = 1.0, c.needs["thirst"] = 1.0;
+                    if (!c.isAnimal() && c.body.alive) c.needs[world.content().bindings.hunger] = 1.0, c.needs[world.content().bindings.thirst] = 1.0;
                 world.run(kTicksPerDay);
                 realmDaily(world);
             }

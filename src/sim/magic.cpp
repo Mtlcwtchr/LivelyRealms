@@ -218,7 +218,13 @@ void loadRules(MagicRules& r, const fs::path& dir) {
         r.healMinK = sv.value("heal_min_k", r.healMinK);
         r.healBelow = sv.value("heal_health_below", r.healBelow);
         r.healDaily = sv.value("daily", r.healDaily);
+        const Json mo = cfg.value("moodlets", Json::object());
+        r.dreadMoodlet = mo.value("dread", r.dreadMoodlet);
+        r.spokeWithDeadMoodlet = mo.value("spoke_with_dead", r.spokeWithDeadMoodlet);
+        r.healedMoodlet = mo.value("healed", r.healedMoodlet);
+        r.obsessedMoodlet = mo.value("obsessed_with_return", r.obsessedMoodlet);
         const Json li = cfg.value("lich", Json::object());
+        r.lichTrait = li.value("trait", r.lichTrait);
         r.lichDeathK = li.value("death_k", r.lichDeathK);
         r.lichRaisedMin = li.value("raised_min", r.lichRaisedMin);
         r.lichDaily = li.value("chance_daily", r.lichDaily);
@@ -319,10 +325,11 @@ std::vector<std::string> checkMagic(const Content& c) {
             for (const auto& n : s.next)
                 if (!t.stages.count(n.to)) err.push_back("coping." + tid + "." + sid + ": unknown next '" + n.to + "'");
     }
-    for (const char* tr : {"gifted", "undead", "mindless", "death_touched", "lich"})
-        if (!c.traits.count(tr)) err.push_back(std::string("traits: no '") + tr + "' for magic");
-    for (const char* m : {"spoke_with_dead", "dread_dark_magic", "healed_by_magic", "obsessed_with_return", "grieving"})
-        if (!c.moodlets.count(m)) err.push_back(std::string("moodlets: no '") + m + "' for magic");
+    for (const std::string& tr : {r.giftTrait, r.undeadTrait, r.mindlessTrait, r.markTrait, r.lichTrait})
+        if (!c.traits.count(tr)) err.push_back("traits: no '" + tr + "' for magic");
+    for (const std::string& m :
+         {r.spokeWithDeadMoodlet, r.dreadMoodlet, r.healedMoodlet, r.obsessedMoodlet, c.bindings.grieving})
+        if (!c.moodlets.count(m)) err.push_back("moodlets: no '" + m + "' for magic");
     return err;
 }
 
@@ -434,7 +441,7 @@ void setMagicOf(World& w, const Character& c, const MagicSelf& m) {
 }
 
 bool isGifted(const World& w, const Character& c) { return c.hasTrait(magicRules(w.content()).giftTrait); }
-bool isUndead(const Character& c) { return c.hasTrait("undead"); }
+bool isUndead(const World& w, const Character& c) { return c.hasTrait(w.content().bindings.undead); }
 
 double manaMax(const World& w, const Character& c) {
     const MagicRules& r = magicRules(w.content());
@@ -496,7 +503,7 @@ void witness(World& w, const Character& caster, const AspectDef* main, bool sile
     if (silent) return;
     const bool dark = main && (main->hasTag("dark") || main->hasTag("forbidden"));
     for (Character* o : peopleNear(w, caster.pos, radius, caster.id)) {
-        if (!isPerson(*o) || isUndead(*o)) continue;
+        if (!isPerson(*o) || isUndead(w, *o)) continue;
         // AL-118: what was seen (the aspect) goes with the memory: the law judges by it
         const bool forbidden = main && main->hasTag("forbidden");
         MemoryEntry seen{0, forbidden ? "saw_necromancy" : dark ? "saw_dark_magic" : "saw_magic", {caster.id}, kNone,
@@ -510,7 +517,7 @@ void witness(World& w, const Character& caster, const AspectDef* main, bool sile
             setMagicOf(w, *o, om);
         }
         if (dark) {
-            addMoodlet(w, *o, "dread_dark_magic");
+            addMoodlet(w, *o, magicRules(w.content()).dreadMoodlet);
             o->relations[caster.id].fear = clamp01(o->relations[caster.id].fear + 0.15);
         }
     }
@@ -529,12 +536,12 @@ void markDeath(World& w, Character& c, MagicSelf& m) {
 bool applyBodyKey(World& w, Character& t, const std::string& key, double v, Character* src, bool& raisedOut,
                   EntityId& raisedId) {
     const MagicRules& r = magicRules(w.content());
-    const bool undead = isUndead(t);
+    const bool undead = isUndead(w, t);
     if (!t.body.alive && key != "raise" && key != "speak_dead") return false;
     if (key == "health") {
         if (undead) return false; // life and death work the other way on the undead: undead_harm/undead_heal
         t.body.health = clamp01(t.body.health + v);
-        if (v > 0) addMoodlet(w, t, "healed_by_magic");
+        if (v > 0) addMoodlet(w, t, magicRules(w.content()).healedMoodlet);
     } else if (key == "cure_illness") {
         if (undead || v < 0.5) return false;
         auto ill = std::find_if(t.moodlets.begin(), t.moodlets.end(),
@@ -559,7 +566,7 @@ bool applyBodyKey(World& w, Character& t, const std::string& key, double v, Char
         t.body.health = clamp01(t.body.health - 0.05 * v);
     } else if (key == "thirst") {
         if (undead) return false;
-        t.needs["thirst"] = clamp01(t.need("thirst") - v);
+        t.needs[w.content().bindings.thirst] = clamp01(t.need(w.content().bindings.thirst) - v);
     } else if (key == "fatigue") {
         if (undead) return false;
         t.body.fatigue = clamp01(t.body.fatigue + v);
@@ -608,7 +615,7 @@ bool applyBodyKey(World& w, Character& t, const std::string& key, double v, Char
         }
     } else if (key == "speak_dead") {
         if (t.body.alive) return false;
-        if (src) addMoodlet(w, *src, "spoke_with_dead");
+        if (src) addMoodlet(w, *src, magicRules(w.content()).spokeWithDeadMoodlet);
     } else if (key == "push" || key == "pull" || key == "blink") {
         if (!src) return false;
         const double dx = t.pos.x - src->pos.x, dy = t.pos.y - src->pos.y, d = std::max(0.01, std::hypot(dx, dy));
@@ -1027,7 +1034,7 @@ bool raiseUndead(World& w, Character& necro, Character& corpse, double power) {
 
 EntityId undeadMaster(const World& w, const Character& c) {
     const Json* s = stateC(w);
-    if (!s || !isUndead(c) || !s->contains("undead")) return kNone;
+    if (!s || !isUndead(w, c) || !s->contains("undead")) return kNone;
     auto it = (*s)["undead"].find(idKey(c.id));
     if (it == (*s)["undead"].end()) return kNone;
     return it->value("master", kNone);
@@ -1077,7 +1084,7 @@ bool healOnce(World& w, Character& healer, Character& patient) {
 
 bool needsHealing(const World& w, const Character& c) {
     const MagicRules& r = magicRules(w.content());
-    if (!c.body.alive || isUndead(c) || c.isAnimal()) return false;
+    if (!c.body.alive || isUndead(w, c) || c.isAnimal()) return false;
     if (c.body.health < r.healBelow || !c.wounds.empty()) return true;
     for (const auto& m : c.moodlets)
         if (m.id.rfind("ill_", 0) == 0 && m.until > w.now()) return true;
@@ -1089,7 +1096,7 @@ Character* findHealer(World& w, const Character& near, EntityId except = kNone) 
     Character* best = nullptr;
     double bestK = 0.0;
     for (auto& [id, c] : w.characters()) {
-        if (!c.body.alive || c.isAnimal() || isUndead(c) || id == except) continue;
+        if (!c.body.alive || c.isAnimal() || isUndead(w, c) || id == except) continue;
         if (c.status.settlement != near.status.settlement && near.status.settlement != kNone) continue;
         const double k = aspectKnowledge(w, c, r.healAspect);
         if (k >= r.healMinK && k > bestK && manaNow(w, c) > 0.1) {
@@ -1115,7 +1122,7 @@ void rollGift(World& w, Character& c, MagicSelf& m) {
 // The aspect a gifted person wakes into, by what the person lives through.
 std::string awakenAspect(World& w, const Character& c, Rng& rng) {
     const MagicRules& r = magicRules(w.content());
-    if (c.hasMoodlet("grieving", w.now())) return rng.chance(0.5) ? "death" : "life";
+    if (c.hasMoodlet(w.content().bindings.grieving, w.now())) return rng.chance(0.5) ? "death" : "life";
     if (!c.wounds.empty() || !c.injuries.empty()) return rng.chance(0.5) ? "blood" : "life";
     std::vector<std::pair<std::string, double>> pool;
     double total = 0.0;
@@ -1139,7 +1146,7 @@ void undeadDaily(World& w) {
     std::vector<std::string> gone;
     for (auto it = s["undead"].begin(); it != s["undead"].end(); ++it) {
         Character* u = w.character(static_cast<EntityId>(std::stoul(it.key())));
-        if (!u || !u->body.alive || !isUndead(*u)) {
+        if (!u || !u->body.alive || !isUndead(w, *u)) {
             gone.push_back(it.key());
             continue;
         }
@@ -1180,8 +1187,8 @@ void undeadDaily(World& w) {
         }
         // the living who see the walking dead
         for (Character* o : peopleNear(w, u->pos, r.undeadWitnessM, u->id)) {
-            if (o->isAnimal() || isUndead(*o) || o->id == mid) continue;
-            addMoodlet(w, *o, "dread_dark_magic");
+            if (o->isAnimal() || isUndead(w, *o) || o->id == mid) continue;
+            addMoodlet(w, *o, magicRules(w.content()).dreadMoodlet);
             o->relations[u->id].fear = clamp01(o->relations[u->id].fear + r.undeadFear * 0.2);
             if (master) o->relations[master->id].fear = clamp01(o->relations[master->id].fear + 0.02);
         }
@@ -1228,7 +1235,7 @@ Character* freshCorpseNear(World& w, const Character& c, EntityId except, double
     const Json& seen = state(w)["dead_seen"];
     Character* best = nullptr;
     for (auto& [id, o] : w.characters()) {
-        if (o.body.alive || id == except || isUndead(o)) continue;
+        if (o.body.alive || id == except || isUndead(w, o)) continue;
         if (o.isAnimal()) continue;
         if (dist(o.pos, c.pos) > radius && o.status.settlement != c.status.settlement) continue;
         const std::string k = idKey(id);
@@ -1245,11 +1252,11 @@ bool doStage(World& w, Character& c, const std::string& trouble, const std::stri
     const MagicRules& r = magicRules(w.content());
     MagicSelf m = magicOf(w, c);
     if (act == "grieve") {
-        addMoodlet(w, c, "grieving");
+        addMoodlet(w, c, w.content().bindings.grieving);
         return true;
     }
     if (act == "ask_around") {
-        if (trouble == "kin_death") addMoodlet(w, c, "obsessed_with_return");
+        if (trouble == "kin_death") addMoodlet(w, c, magicRules(w.content()).obsessedMoodlet);
         if (!m.aware && rng.chance(0.25)) {
             m.aware = true;
             setMagicOf(w, c, m);
@@ -1274,9 +1281,9 @@ bool doStage(World& w, Character& c, const std::string& trouble, const std::stri
                 break;
             }
         if (medium) {
-            addMoodlet(w, c, "spoke_with_dead");
+            addMoodlet(w, c, magicRules(w.content()).spokeWithDeadMoodlet);
             c.moodlets.erase(std::remove_if(c.moodlets.begin(), c.moodlets.end(),
-                                            [](const Moodlet& x) { return x.id == "obsessed_with_return"; }),
+                                            [&w](const Moodlet& x) { return x.id == magicRules(w.content()).obsessedMoodlet; }),
                              c.moodlets.end());
             if (medium->id != c.id) {
                 MagicSelf mm = magicOf(w, *medium);
@@ -1287,7 +1294,7 @@ bool doStage(World& w, Character& c, const std::string& trouble, const std::stri
         return true;
     }
     if (act == "study_forbidden") {
-        addMoodlet(w, c, "obsessed_with_return");
+        addMoodlet(w, c, magicRules(w.content()).obsessedMoodlet);
         learnAspect(w, c, r.deathAspect, 0.012, "forbidden_study");
         return aspectKnowledge(w, c, r.deathAspect) >= r.useMin; // the stage ends only once the first spell can be held
     }
@@ -1309,7 +1316,7 @@ bool doStage(World& w, Character& c, const std::string& trouble, const std::stri
     }
     if (act == "raise") {
         if (!about) return true;
-        if (about->body.alive) return isUndead(*about); // already walks
+        if (about->body.alive) return isUndead(w, *about); // already walks
         const Vec2 was = c.pos;
         c.pos = about->pos;
         CastTarget t;
@@ -1329,11 +1336,11 @@ bool doStage(World& w, Character& c, const std::string& trouble, const std::stri
         return false;
     }
     if (act == "keep") {
-        if (about && about->body.alive && isUndead(*about)) {
+        if (about && about->body.alive && isUndead(w, *about)) {
             // the household lives with it
             for (auto& [id, o] : w.characters())
-                if (o.body.alive && !o.isAnimal() && !isUndead(o) && id != c.id && o.status.family == c.status.family) {
-                    addMoodlet(w, o, "dread_dark_magic");
+                if (o.body.alive && !o.isAnimal() && !isUndead(w, o) && id != c.id && o.status.family == c.status.family) {
+                    addMoodlet(w, o, magicRules(w.content()).dreadMoodlet);
                     o.relations[c.id].fear = clamp01(o.relations[c.id].fear + 0.01);
                 }
         }
@@ -1341,7 +1348,7 @@ bool doStage(World& w, Character& c, const std::string& trouble, const std::stri
     }
     if (act == "exposure") {
         for (auto& [id, o] : w.characters())
-            if (o.body.alive && !o.isAnimal() && !isUndead(o) && id != c.id && o.status.settlement == c.status.settlement) {
+            if (o.body.alive && !o.isAnimal() && !isUndead(w, o) && id != c.id && o.status.settlement == c.status.settlement) {
                 bool knows = false;
                 for (const auto& mem : o.memory)
                     if (mem.type == "necromancy" && !mem.who.empty() && mem.who.front() == c.id) knows = true;
@@ -1386,14 +1393,14 @@ bool doStage(World& w, Character& c, const std::string& trouble, const std::stri
                     u->body.causeOfDeath = "laid_to_rest";
                 }
         c.moodlets.erase(std::remove_if(c.moodlets.begin(), c.moodlets.end(),
-                                        [](const Moodlet& x) { return x.id == "obsessed_with_return"; }),
+                                        [&w](const Moodlet& x) { return x.id == magicRules(w.content()).obsessedMoodlet; }),
                          c.moodlets.end());
         c.standing.honor = std::min(1.0, c.standing.honor + 0.05);
         return true;
     }
     if (act == "lich") {
         if (aspectKnowledge(w, c, r.deathAspect) >= r.lichDeathK && m.raised >= r.lichRaisedMin) {
-            addTrait(c, "lich");
+            addTrait(c, magicRules(w.content()).lichTrait);
             w.chronicle("magic", {c.id}, "chronicle.magic.lich", {{"who", c.id}});
             return true;
         }
@@ -1415,18 +1422,18 @@ void copingDaily(World& w) {
         const std::string k = idKey(id);
         if (s["dead_seen"].contains(k)) continue;
         s["dead_seen"][k] = today(w);
-        if (!isUndead(c)) fresh.push_back(&c);
+        if (!isUndead(w, c)) fresh.push_back(&c);
     }
     if (r.troubles.count("kin_death"))
         for (Character* dead : fresh)
             for (auto& [id, c] : w.characters()) {
-                if (!c.body.alive || c.isAnimal() || isUndead(c)) continue;
+                if (!c.body.alive || c.isAnimal() || isUndead(w, c)) continue;
                 const double bond = bondOf(c, *dead);
                 if (bond >= r.troubles.at("kin_death").bondMin) startTrouble(w, c, "kin_death", dead->id, bond);
             }
     // maimings and a kin's illness
     for (auto& [id, c] : w.characters()) {
-        if (!c.body.alive || c.isAnimal() || isUndead(c) || c.controller.isPlayer()) continue;
+        if (!c.body.alive || c.isAnimal() || isUndead(w, c) || c.controller.isPlayer()) continue;
         if (!c.injuries.empty() && r.troubles.count("maimed")) {
             const std::string flag = "maimed_seen";
             const std::string k = idKey(id);
@@ -1448,7 +1455,7 @@ void copingDaily(World& w) {
                 sought |= it.value().value("trouble", "") == "ill_kin" && it.value().value("about", kNone) == id;
             if (sought) continue;
             for (auto& [oid, c] : w.characters())
-                if (oid != id && c.body.alive && !c.isAnimal() && !isUndead(c) && !c.controller.isPlayer()) {
+                if (oid != id && c.body.alive && !c.isAnimal() && !isUndead(w, c) && !c.controller.isPlayer()) {
                     const double bond = bondOf(c, sick);
                     if (bond >= r.troubles.at("ill_kin").bondMin && !s["coping"].contains(idKey(oid))) {
                         startTrouble(w, c, "ill_kin", id, bond);
@@ -1564,7 +1571,7 @@ void magicDaily(World& w) {
     if (!r.loaded) return;
     // the gift of new people, awakening, teaching within the household
     for (auto& [id, c] : w.characters()) {
-        if (!c.body.alive || c.isAnimal() || isUndead(c)) continue;
+        if (!c.body.alive || c.isAnimal() || isUndead(w, c)) continue;
         MagicSelf m = magicOf(w, c);
         if (!m.rolled) {
             rollGift(w, c, m);
@@ -1573,7 +1580,7 @@ void magicDaily(World& w) {
         if (isGifted(w, c) && m.aspects.empty()) {
             Rng rng = w.rng(c.id, "magic_awaken");
             double ch = r.awakenDaily;
-            if (c.hasMoodlet("grieving", w.now()) || !c.wounds.empty()) ch *= 5.0;
+            if (c.hasMoodlet(w.content().bindings.grieving, w.now()) || !c.wounds.empty()) ch *= 5.0;
             if (rng.chance(ch)) {
                 const std::string a = awakenAspect(w, c, rng);
                 if (!a.empty()) {
@@ -1584,7 +1591,7 @@ void magicDaily(World& w) {
         }
     }
     for (auto& [id, c] : w.characters()) {
-        if (!c.body.alive || c.isAnimal() || isUndead(c) || c.controller.isPlayer()) continue;
+        if (!c.body.alive || c.isAnimal() || isUndead(w, c) || c.controller.isPlayer()) continue;
         const MagicSelf m = magicOf(w, c);
         for (const auto& [aspect, k] : m.aspects) {
             if (k < r.solo) continue;
@@ -1594,7 +1601,7 @@ void magicDaily(World& w) {
             if (!rng.chance(0.05)) continue;
             Character* pupil = nullptr;
             for (auto& [oid, o] : w.characters())
-                if (oid != id && o.body.alive && !o.isAnimal() && !isUndead(o) && o.status.family == c.status.family &&
+                if (oid != id && o.body.alive && !o.isAnimal() && !isUndead(w, o) && o.status.family == c.status.family &&
                     o.body.stage() != "child" && aspectKnowledge(w, o, aspect) < k) {
                     if (!pupil || (isGifted(w, o) && !isGifted(w, *pupil))) pupil = &o;
                 }
@@ -1603,7 +1610,7 @@ void magicDaily(World& w) {
     }
     // healers' rounds: magic as a service
     for (auto& [id, c] : w.characters()) {
-        if (!c.body.alive || c.isAnimal() || isUndead(c) || c.controller.isPlayer()) continue;
+        if (!c.body.alive || c.isAnimal() || isUndead(w, c) || c.controller.isPlayer()) continue;
         if (aspectKnowledge(w, c, r.healAspect) < r.healMinK) continue;
         Rng rng = w.rng(c.id, "magic_heal");
         if (!rng.chance(r.healDaily)) continue;

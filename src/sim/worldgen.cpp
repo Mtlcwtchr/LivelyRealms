@@ -788,7 +788,7 @@ World makeTestWorld(const Content& content, const Json& cfg, std::uint64_t seedO
                                               daysToHarvest * share.at(1).get<double>() * gap});
         Rng yr(hashCombine(seed, hashStr("last_year")));
         const double villageLuck = yr.range(0.75, 1.2); // last year's weather for everyone
-        const NeedDef* hungerNeed = content.need("hunger");
+        const NeedDef* hungerNeed = content.need(content.bindings.hunger);
         const double perDay = hungerNeed ? hungerNeed->decayPerDay : 0.5;
         for (auto& [fid, fam] : w.families()) {
             WorldObject* store = w.object(fam.storage);
@@ -866,7 +866,7 @@ World makeTestWorld(const Content& content, const Json& cfg, std::uint64_t seedO
                 }
             }
             if (fieldGrain >= 0.0) {
-                const auto gd = content.items.find("grain");
+                const auto gd = content.items.find(content.bindings.stapleGrain);
                 const double nut = gd == content.items.end() ? 0.45 : std::max(0.05, gd->second.nutrition);
                 const int sinceHarvest = ((doy - harvestDay) % kDaysPerYear + kDaysPerYear) % kDaysPerYear;
                 const double eaten = sinceHarvest * people * perDay * grain / nut;
@@ -876,29 +876,33 @@ World makeTestWorld(const Content& content, const Json& cfg, std::uint64_t seedO
                 // staple to the next harvest.
                 const double floorGrain = 0.8 * std::max(10, daysToHarvest) * people * perDay * grain / nut;
                 const double left = std::max(fieldGrain - eaten, floorGrain) * work * fr.range(0.9, 1.1);
-                store->stock["grain"] += static_cast<int>(std::round(left));
+                store->stock[content.bindings.stapleGrain] += static_cast<int>(std::round(left));
             } else {
-                put("grain", grain);
+                put(content.bindings.stapleGrain, grain);
             }
-            put("smoked_fish", fish);
-            put("dried_meat", meat);
-            put("dried_berries", berries);
+            put(content.bindings.provisionFish, fish);
+            put(content.bindings.provisionMeat, meat);
+            put(content.bindings.provisionBerries, berries);
             // Tools kept from last year: every adult a knife, hunters a spear,
             // fishers a line, the household a digging stick.
             for (EntityId id : fam.members) {
                 Character* ch = w.character(id);
                 if (!ch || ch->body.stage() == "child") continue;
-                auto give = [&](const char* item) {
+                // content/ai/bindings.json start_kit
+                const StartKit& kit = content.bindings.startKit;
+                auto give = [&](const std::string& item) {
                     if (content.items.count(item)) ch->inventory[item] += 1;
                 };
-                give("stone_blade");
-                if (ch->knowledge.count("hunting")) give("spear");
-                if (ch->knowledge.count("fishing")) give("fishing_line");
+                for (const auto& item : kit.adult) give(item);
+                for (const auto& [kn, items] : kit.byKnowledge)
+                    if (ch->knowledge.count(kn))
+                        for (const auto& item : items) give(item);
             }
-            if (content.items.count("digging_stick")) store->stock["digging_stick"] += 1;
+            for (const auto& item : content.bindings.startKit.household)
+                if (content.items.count(item)) store->stock[item] += 1;
             // Firewood: a few days' worth, more in the cold half of the year.
             const bool cold = season == "autumn" || season == "winter";
-            store->stock["firewood"] += static_cast<int>(std::round(fr.range(4.0, 10.0) * (cold ? 2.0 : 1.0)));
+            store->stock[content.bindings.firewood] += static_cast<int>(std::round(fr.range(4.0, 10.0) * (cold ? 2.0 : 1.0)));
             w.chronicle("last_year", {fam.members.empty() ? kNone : fam.members.front()}, "chronicle.last_year",
                         {{"family", fam.name}, {"days", std::round(days)}});
         }

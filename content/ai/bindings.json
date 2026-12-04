@@ -1,0 +1,37 @@
+{
+  "_doc": "The content ids the code names by role (src/sim/bindings.hpp). Change the id here, not in code; every id is checked at load.",
+  "item": {
+    "currency": "coin",
+    "staple_grain": "grain",
+    "firewood": "firewood",
+    "provision_fish": "smoked_fish",
+    "provision_meat": "dried_meat",
+    "provision_berries": "dried_berries"
+  },
+  "need": {
+    "hunger": "hunger",
+    "thirst": "thirst"
+  },
+  "tag": {
+    "food": "food",
+    "drink": "drink"
+  },
+  "moodlet": {
+    "pregnant": "pregnant",
+    "in_love": "in_love",
+    "new_parent": "new_parent",
+    "grieving": "grieving",
+    "alarmed": "alarmed",
+    "rejected": "rejected"
+  },
+  "trait": {
+    "undead": "undead"
+  },
+  "start_kit": {
+    "_doc": "What a starting household kept from last year: each adult, by knowledge, the household store.",
+    "adult": ["stone_blade"],
+    "by_knowledge": {"hunting": ["spear"], "fishing": ["fishing_line"]},
+    "household": ["digging_stick"]
+  },
+  "drink_relief": 0.35
+}

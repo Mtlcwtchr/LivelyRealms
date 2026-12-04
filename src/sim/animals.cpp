@@ -98,8 +98,8 @@ void bite(World& w, Character& wolf, Character& victim, const SpeciesDef& s) {
     if (md != w.content().moodlets.end())
         victim.moodlets.push_back({"mauled", md->second.value, w.now() + md->second.ttl});
     // The beast backs off after a bite; a fed one leaves.
-    wolf.needs["hunger"] = clamp01(wolf.need("hunger") + 0.05);
-    wolf.moodlets.push_back({"alarmed", 0.0, w.now() + 12});
+    wolf.needs[w.content().bindings.hunger] = clamp01(wolf.need(w.content().bindings.hunger) + 0.05);
+    wolf.moodlets.push_back({w.content().bindings.alarmed, 0.0, w.now() + 12});
     if (victim.body.health <= 0.0 && victim.body.alive) {
         victim.body.alive = false;
         victim.body.causeOfDeath = "beast";
@@ -112,7 +112,7 @@ void bite(World& w, Character& wolf, Character& victim, const SpeciesDef& s) {
 // no more going at people for the species' sated_days_after_kill (one death,
 // not a winter of them).
 void fedOnKill(World& w, Character& pack) {
-    pack.needs["hunger"] = 1.0;
+    pack.needs[w.content().bindings.hunger] = 1.0;
     const SpeciesDef* s = w.content().speciesOf(pack.species);
     if (s && s->mythic.growsOnKill && pack.group < s->maxGroup) ++pack.group; // LR-170: the victim joins (upyr)
     if (s && s->attackSatedDays > 0) pack.moodlets.push_back({"sated", 0.0, w.now() + s->attackSatedDays * kTicksPerDay});
@@ -131,7 +131,7 @@ bool packFight(World& w, Character& pack, Character& victim) {
     const std::vector<EntityId> wit = witnessesOf(w, pack, *d, &victim);
     applyGroupResult(w, sides, *d, r, nullptr, wit);
     // Win or lose, the pack backs off for a while; a kill feeds it.
-    pack.moodlets.push_back({"alarmed", 0.0, w.now() + 12});
+    pack.moodlets.push_back({w.content().bindings.alarmed, 0.0, w.now() + 12});
     if (!victim.body.alive) fedOnKill(w, pack);
     return true;
 }
@@ -146,7 +146,7 @@ Character* nearestPrey(World& w, const Character& a, const SpeciesDef& s, double
         if (o.group <= s.leaveHeads) continue;
         const SpeciesDef* ps = w.content().speciesOf(o.species);
         if (ps && o.group <= static_cast<int>(std::ceil(ps->refugeShare * ps->maxGroup))) continue;
-        if (const SpeciesDef* ps = w.content().speciesOf(o.species); ps && ps->domestic && a.need("hunger") > 0.15) {
+        if (const SpeciesDef* ps = w.content().speciesOf(o.species); ps && ps->domestic && a.need(w.content().bindings.hunger) > 0.15) {
             // A fed pack keeps away from the houses: livestock in the village is safe from it.
             bool village = false;
             for (const auto& [sid, st] : w.settlements())
@@ -203,7 +203,7 @@ int roundChance(World& w, EntityId id, const std::string& salt, double x) {
 // Tame drivers: no flight from people; out to graze by day, in by night,
 // kept in when there is nothing to graze.
 void livestockThink(World& w, Character& a, const SpeciesDef& s) {
-    double& hunger = a.needs["hunger"];
+    double& hunger = a.needs[w.content().bindings.hunger];
     const bool graze = grazesOn(s, dayOfYear(w));
     if (w.isNight() || !graze) {
         if (dist(a.pos, a.den) > 5.0) moveToward(w, a, a.den, s.speedMPerTick * 0.6);
@@ -221,7 +221,7 @@ void livestockThink(World& w, Character& a, const SpeciesDef& s) {
 
 void livestockDaily(World& w, Character& a, const SpeciesDef& s) {
     const int doy = dayOfYear(w);
-    double& hunger = a.needs["hunger"];
+    double& hunger = a.needs[w.content().bindings.hunger];
     const int heads = std::max(0, a.group);
     // The trough: fodder when the grass is gone.
     if (!grazesOn(s, doy) && !s.fodder.empty() && s.fodderPerHead > 0.0 && heads > 0) {
@@ -303,7 +303,7 @@ double herdOf(const World& w, const Character& a, const SpeciesDef& s, const std
                 }
             const int carry = static_cast<int>(have / (s.fodderPerHead * std::max(1, stalledDaysLeft(s, doy))));
             if (carry < heads) over = std::max(over, heads - std::max(1, carry));
-            if (a.need("hunger") < 0.25 && invOf(a, s.fodder) == 0) over = std::max(over, heads > 1 ? 1 : 0);
+            if (a.need(w.content().bindings.hunger) < 0.25 && invOf(a, s.fodder) == 0) over = std::max(over, heads > 1 ? 1 : 0);
         }
         return std::max(0, over);
     }
@@ -420,7 +420,7 @@ void spawnLivestock(World& w, std::uint64_t seed) {
             a.den = {store->pos.x + r.range(-6.0, 6.0), store->pos.y + r.range(-6.0, 6.0)};
             a.pos = a.den;
             a.status.family = fid;
-            a.needs["hunger"] = r.range(0.6, 0.9);
+            a.needs[w.content().bindings.hunger] = r.range(0.6, 0.9);
             a.body.ageDays = 2 * kDaysPerYear;
             a.body.sex = 'f';
             w.addCharacter(std::move(a));
@@ -505,7 +505,7 @@ bool mythicThink(World& w, Character& a, const SpeciesDef& s, const AnimalTick& 
         if (toDen > 5.0) moveToward(w, a, a.den, s.speedMPerTick * 1.2);
         return true;
     }
-    const bool alarmed = a.hasMoodlet("alarmed", now);
+    const bool alarmed = a.hasMoodlet(w.content().bindings.alarmed, now);
     // the lair's guard: anyone who comes near is fallen upon, hungry or not
     if (m.guardM > 0.0) {
         const Character* p = nearestPerson(tick, a, std::max(s.noticeM, m.guardM) + toDen);
@@ -563,7 +563,7 @@ void animalThink(World& w, Character& a, const AnimalTick& tick) {
     const SpeciesDef& s = *sp;
     const Tick now = w.now();
     // Hunger: per tick.
-    double& hunger = a.needs["hunger"];
+    double& hunger = a.needs[w.content().bindings.hunger];
     hunger = clamp01(hunger - s.hungerPerDay / static_cast<double>(kTicksPerDay));
     if (s.speedMPerTick <= 0.0) return; // fish: no movement drivers
     if (s.domestic && harnessed(w, a.id)) return; // LR-159: ridden or in a team, it goes where it is led
@@ -571,14 +571,14 @@ void animalThink(World& w, Character& a, const AnimalTick& tick) {
     // AL-115: beasts run from fire, heat and poison in the cells' fields
     if (Vec2 away; !isElemental(w, a.species) && fieldDanger(w, a.pos, 60.0, &away)) {
         moveToward(w, a, clampToMap(w, away), s.speedMPerTick * 1.4);
-        if (!a.hasMoodlet("alarmed", w.now())) a.moodlets.push_back({"alarmed", 0.0, w.now() + 6});
+        if (!a.hasMoodlet(w.content().bindings.alarmed, w.now())) a.moodlets.push_back({w.content().bindings.alarmed, 0.0, w.now() + 6});
         // LR-170: fire stops a hydra's heads growing back
         if (s.mythic.regrowDays > 0) addMoodlet(w, a, "burned", 3 * kTicksPerDay, 0.0);
         return;
     }
     if (s.mythic.set && mythicThink(w, a, s, tick)) return; // LR-170
 
-    const bool alarmed = a.hasMoodlet("alarmed", now);
+    const bool alarmed = a.hasMoodlet(w.content().bindings.alarmed, now);
     // --- threat ---------------------------------------------------------------
     const Character* person = nearestPerson(tick, a, alarmed ? s.fleeM : s.noticeM);
     // A hunter stalking this very group (walking up to it or in the middle of
@@ -608,7 +608,7 @@ void animalThink(World& w, Character& a, const AnimalTick& tick) {
         Vec2 to{a.pos.x + (away.x - a.pos.x) * 10.0, a.pos.y + (away.y - a.pos.y) * 10.0};
         to = clampToMap(w, to);
         moveToward(w, a, to, s.speedMPerTick * 1.3);
-        if (!alarmed) a.moodlets.push_back({"alarmed", 0.0, now + 6});
+        if (!alarmed) a.moodlets.push_back({w.content().bindings.alarmed, 0.0, now + 6});
         return;
     }
     // Grazers also run from predators that hunt them.
@@ -659,7 +659,7 @@ void animalThink(World& w, Character& a, const AnimalTick& tick) {
                         hunger = clamp01(hunger + eat * s.hungerPerDay);
                         a.needs["carcass_days"] += days - eat;
                     }
-                    prey->moodlets.push_back({"alarmed", 0.0, now + 24});
+                    prey->moodlets.push_back({w.content().bindings.alarmed, 0.0, now + 24});
                 }
                 return;
             }
@@ -704,7 +704,7 @@ double habitatKm2(const World& w, const SpeciesDef& s) {
 // a young group off into free land nearby, as long as the land around holds
 // fewer groups than it carries. Predators bear young only when well fed.
 void wildGrowth(World& w, Character& a, const SpeciesDef& s, double fedEnough, std::vector<Character>& born) {
-    if (s.hungerPerDay > 0.0 && a.need("hunger") <= fedEnough) return;
+    if (s.hungerPerDay > 0.0 && a.need(w.content().bindings.hunger) <= fedEnough) return;
     const double g = std::max(2, a.group); // a group stands for a breeding pair at least
     const double room = std::max(0.0, 1.0 - g / std::max(1, s.maxGroup));
     double& credit = a.needs["breed_credit"];
@@ -774,7 +774,7 @@ void immigrate(World& w) {
             a.group = r.irange(s.groupLo, s.groupHi);
             a.pos = p;
             a.den = p;
-            a.needs["hunger"] = 0.6;
+            a.needs[w.content().bindings.hunger] = 0.6;
             a.body.ageDays = 2 * kDaysPerYear;
             a.body.sex = 'f';
             w.addCharacter(std::move(a));
@@ -830,7 +830,7 @@ void animalsDaily(World& w) {
         mythicRegrow(w, a, s);
         Rng r = w.rng(a.id, "daily");
         // Starvation: a starving group loses heads.
-        if (s.hungerPerDay > 0.0 && a.need("hunger") <= 0.05) {
+        if (s.hungerPerDay > 0.0 && a.need(w.content().bindings.hunger) <= 0.05) {
             if (++a.starveDays >= s.starveDays) {
                 loseHeads(w, a, 1, "starvation");
                 a.starveDays = 0;
@@ -859,7 +859,7 @@ void animalsDaily(World& w) {
         const double fedEnough = s.diet == "prey" ? 0.65 : 0.45;
         if (s.growthPerYear > 0.0) {
             wildGrowth(w, a, s, fedEnough, born);
-        } else if (s.breedEveryDays > 0 && (s.hungerPerDay <= 0.0 || a.need("hunger") > fedEnough) &&
+        } else if (s.breedEveryDays > 0 && (s.hungerPerDay <= 0.0 || a.need(w.content().bindings.hunger) > fedEnough) &&
             r.uniform() < 1.0 / s.breedEveryDays) {
             // Large broods (fish) grow by a share of the group, beasts by one head.
             const int brood = s.habitat == "water" ? std::max(1, a.group / 5) : 1;
@@ -887,13 +887,13 @@ void animalsDaily(World& w) {
             }
         }
         // Migration: a hungry grazer moves its den toward better ground; predators follow prey.
-        if (s.hungerPerDay > 0.0 && a.need("hunger") < 0.25 && r.uniform() < 0.5) {
+        if (s.hungerPerDay > 0.0 && a.need(w.content().bindings.hunger) < 0.25 && r.uniform() < 0.5) {
             const double ang = r.range(0.0, 2.0 * kPi);
             const Vec2 to = clampToMap(w, {a.den.x + std::cos(ang) * 1500.0, a.den.y + std::sin(ang) * 1500.0});
             if (inBiome(w, s, to)) a.den = to;
         }
         // Being hunted near the village pushes the den away (the herd learns).
-        if (a.hasMoodlet("alarmed", w.now()) && r.uniform() < 0.2) {
+        if (a.hasMoodlet(w.content().bindings.alarmed, w.now()) && r.uniform() < 0.2) {
             for (const auto& [sid, st] : w.settlements())
                 if (st.full() && dist(a.den, st.center) < 2500.0) {
                     Vec2 away{a.den.x + (a.den.x - st.center.x) * 0.3, a.den.y + (a.den.y - st.center.y) * 0.3};
@@ -933,7 +933,7 @@ void spawnAnimals(World& w, std::uint64_t seed) {
                         if (st.full() && dist(a.pos, st.center) < 400.0 && s.habitat != "water") nearVillage = true;
                     if (nearVillage) continue;
                     a.den = a.pos;
-                    a.needs["hunger"] = cr.range(0.5, 0.9);
+                    a.needs[w.content().bindings.hunger] = cr.range(0.5, 0.9);
                     a.body.ageDays = 2 * kDaysPerYear;
                     a.body.sex = 'f';
                     w.addCharacter(std::move(a));

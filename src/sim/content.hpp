@@ -11,6 +11,7 @@
 #include "sim/craft/craft_data.hpp"
 #include "sim/rules.hpp"
 #include "sim/formulas.hpp"
+#include "sim/bindings.hpp"
 
 namespace lr::sim {
 
@@ -98,6 +99,7 @@ struct CareDef {
     std::vector<DependentDef> dependents;
     std::map<std::string, double> circles; // household, kin, neighbour
     double threshold = 0.55;               // a need below this starts to count
+    std::map<std::string, std::string> inHand = {{"hunger", "meal"}}; // need -> item a ward holding it lacks nothing of
 };
 
 struct ObjectDef {
@@ -711,6 +713,7 @@ struct Content {
     BackstoryConfig backstoryCfg;
     Json charCreation = Json::object(); // AL-136: content/ai/character_creation.json (sim/charcreate.hpp)
     FormulaBook formulas;               // LR-142: content/ai/formulas/*.json (sim/formulas.hpp)
+    Bindings bindings;                  // content/ai/bindings.json: the ids code names by role (sim/bindings.hpp)
     const BackstoryDef* backstory(const std::string& id) const {
         for (const auto& b : backstories)
             if (b.id == id) return &b;

@@ -221,7 +221,7 @@ EntityId findPerson(const World& w, const Character& c, const InteractionDef& d,
         if (!passes(o)) continue;
         double score = d0 / 100.0;
         if (o.status.family == c.status.family) score -= 3.0;
-        if (gift) score -= 4.0 * (1.0 - o.need("hunger"));
+        if (gift) score -= 4.0 * (1.0 - o.need(w.content().bindings.hunger));
         score -= 2.0 * c.relations.at(id).affinity;
         if (score < bestScore || (score == bestScore && id < best)) {
             bestScore = score;
@@ -291,7 +291,7 @@ double consentChance(const World& w, const Character& actor, const Character& ta
     // Asked to give away food while hungry yourself: unlikely.
     for (const auto& e : d.eff)
         if (e.onTarget && e.subject == "has" && e.signedDelta() < 0.0) {
-            if (target.need("hunger") < 0.35) p -= 0.5;
+            if (target.need(w.content().bindings.hunger) < 0.35) p -= 0.5;
             // ...or out of a thin store: another household's need is weighed
             // against the days your own family has left.
             if (target.status.family != actor.status.family)
@@ -437,7 +437,7 @@ double homeFoodDays(const World& w, const Character& c) {
     }
     int members = 1;
     if (const Family* f = w.familyOf(c)) members = std::max<int>(1, static_cast<int>(f->members.size()));
-    const NeedDef* hunger = w.content().need("hunger");
+    const NeedDef* hunger = w.content().need(w.content().bindings.hunger);
     const double perDay = hunger ? hunger->decayPerDay : 0.5;
     return food / (members * std::max(0.05, perDay));
 }
@@ -696,7 +696,7 @@ double legalPrice(const World& w, const Character& c, const std::string& tag, do
         if (lp != td->second.legalPenalty.end()) m *= lp->second;
     }
     // Desperation lowers the price of breaking a norm (AI_ARCHITECTURE §3.4).
-    const double desperation = c.need("hunger") < 0.2 ? 0.35 : 1.0;
+    const double desperation = c.need(w.content().bindings.hunger) < 0.2 ? 0.35 : 1.0;
     return ct.config.legalBase * m * desperation;
 }
 

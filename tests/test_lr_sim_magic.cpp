@@ -241,7 +241,7 @@ TEST(lr_sim_magic_raise_and_upkeep) {
     const CastOutcome o = castUntil(w, necro, spell("death", '~', "touch", 2), t, 20);
     CHECK_EQ(o.raised, dead.id);
     CHECK(dead.body.alive);
-    CHECK(isUndead(dead));
+    CHECK(isUndead(w, dead));
     CHECK_EQ(undeadMaster(w, dead), necro.id);
     CHECK(chronicled(w, "chronicle.magic.raise") == 1);
     // the undead's needs stand still
@@ -314,7 +314,7 @@ TEST(lr_sim_magic_path_of_the_necromancer) {
         w.run(kTicksPerDay);
     }
     CHECK(lost->body.alive);
-    CHECK(isUndead(*lost));
+    CHECK(isUndead(w, *lost));
     CHECK_EQ(undeadMaster(w, *lost), mourner->id);
 }
 

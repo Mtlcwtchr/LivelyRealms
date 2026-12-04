@@ -145,7 +145,7 @@ Character& born(World& w, const ElementalDef& d, Vec2 at, double strength) {
     a.group = 1;
     a.pos = at;
     a.den = at;
-    a.needs["hunger"] = 1.0;
+    a.needs[w.content().bindings.hunger] = 1.0;
     a.body.health = std::clamp(strength, 0.1, 1.0);
     a.body.sex = 'f';
     return w.addCharacter(std::move(a));

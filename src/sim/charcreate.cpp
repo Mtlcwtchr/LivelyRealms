@@ -267,7 +267,7 @@ EntityId creationCandidate(const World& w, char sex) {
     EntityId head = kNone, spouse = kNone, adult = kNone;
     for (const auto& [id, c] : w.characters()) {
         if (c.isAnimal() || !c.body.alive || c.body.stage() == "child" || c.controller.isPlayer() || c.body.sex != sex) continue;
-        if (c.hasTrait("undead")) continue;
+        if (c.hasTrait(w.content().bindings.undead)) continue;
         // only the people of the map's village (the fully simulated one)
         const auto st = w.settlements().find(c.status.settlement);
         if (st == w.settlements().end() || !st->second.full()) continue;

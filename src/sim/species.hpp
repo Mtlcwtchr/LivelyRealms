@@ -159,7 +159,7 @@ const RaceDef& raceOf(const Content& ct, const Character& c);
 const RaceDef* findRace(const Content& ct, const std::string& id);
 std::string raceId(const Content& ct, const Character& c);
 // Animals have their own rules; the undead (trait undead, AL-116) neither eat nor age by the race.
-bool raceAppliesTo(const Character& c);
+bool raceAppliesTo(const Content& ct, const Character& c);
 
 // Sets the kind and what the body takes from it (Body adult/elder years).
 void setRace(const Content& ct, Character& c, const std::string& race);
