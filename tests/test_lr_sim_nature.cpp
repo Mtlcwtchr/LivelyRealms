@@ -3,11 +3,16 @@
 // acts of its type work on it, spent it leaves the world for good (a stump
 // stays), and the grid tells the client what to drop and what to draw.
 
+#include <cmath>
+#include <chrono>
 #include <cstdio>
+#include <map>
+#include <set>
 #include <string>
 
 #include "framework.hpp"
 #include "client2d/grid2d.hpp"
+#include "client2d/nature_src.hpp"
 #include "sim/act_info.hpp"
 #include "sim/ai.hpp"
 #include "sim/nature.hpp"
@@ -198,4 +203,127 @@ TEST(lr_sim_nature_refusals_and_boulder) {
     CHECK(w.object(b) == nullptr);
     const auto gone = natureGoneIn(w, p.x + 4, p.y - 1, p.x + 6, p.y + 1);
     CHECK(gone.size() == 1 && gone[0].left.empty());
+}
+
+// LR-201: the window's placement run by the server on the world's own chunks: the trees,
+// stones and grass round the village are there, the same on every call (one land for all).
+TEST(lr_sim_nature_source_places_the_land) {
+    World w = natureWorld();
+    c2::NatureLandSource src(std::string(LR_SIM_SOURCE_DIR) + "/content/sprites_2d");
+    CHECK(src.loaded());
+    Vec2 c{};
+    for (const auto& [id, s] : w.settlements())
+        if (s.full()) c = s.center;
+    const auto a = src.spots(w, c.x, c.y, 120);
+    const auto b = src.spots(w, c.x, c.y, 120);
+    CHECK_EQ(a.size(), b.size());
+    std::map<std::string, int> types;
+    const NatureConfig& cfg = natureConfig(w);
+    for (std::size_t i = 0; i < a.size() && i < b.size(); ++i) {
+        CHECK(a[i].x == b[i].x && a[i].y == b[i].y && a[i].art == b[i].art);
+        CHECK(std::hypot(a[i].x - c.x, a[i].y - c.y) <= 120.0);
+        const NatureRule* r = a[i].art == "grass" ? nullptr : cfg.ruleOf(a[i].art);
+        ++types[a[i].art == "grass" ? cfg.grassObject : r ? r->object : "-"];
+    }
+    std::printf("  spots %zu:", a.size());
+    for (const auto& [t, n] : types) std::printf(" %s %d", t.c_str(), n);
+    std::printf("\n");
+    CHECK(a.size() > 50);
+    CHECK(types.size() >= 3);   // trees, stones or shrubs, grass
+    // a chunk placed alone is the chunk placed within the circle (no state between calls)
+    const int cx = int(c.x) / c2::NatureLandSource::kChunk, cy = int(c.y) / c2::NatureLandSource::kChunk;
+    const auto d1 = src.chunkDecor(w, cx, cy), d2 = src.chunkDecor(w, cx, cy);
+    CHECK_EQ(d1.size(), d2.size());
+}
+
+// LR-201: each settlement claims the nearest places of each nature type once a day and its
+// people know them (wherever they are); a second day adds nothing while they stand.
+TEST(lr_sim_nature_settlements_claim_their_land) {
+    World w = natureWorld();
+    std::vector<NatureSpot> land;
+    Vec2 c{};
+    EntityId sid = kNone;
+    for (const auto& [id, s] : w.settlements())
+        if (s.full()) c = s.center, sid = id;
+    for (int k = 0; k < 10; ++k) {   // a ring of oaks and boulders round the village, a grass cell
+        land.push_back({c.x + 40 + k, c.y + 30.5, "kit:oak"});
+        land.push_back({c.x - 50 - k, c.y - 20.25, "rk_foot_forest_2"});
+    }
+    land.push_back({c.x + 20.3, c.y + 20.3, "grass"});
+    land.push_back({c.x + 500, c.y, "kit:oak"});   // too far
+    setNatureSource([&](const World&, double, double, double) { return land; });
+    const int made = natureClaimForSettlements(w);
+    const NatureConfig& cfg = natureConfig(w);
+    int oaks = 0, boulders = 0, grass = 0;
+    for (const EntityId id : natureClaimedIds(w))
+        if (const WorldObject* o = w.object(id)) {
+            oaks += o->type == "oak_tree", boulders += o->type == "boulder", grass += o->type == cfg.grassObject;
+            CHECK(dist(o->pos, c) < 100);
+        }
+    std::printf("  claimed %d: oaks %d, boulders %d, grass %d\n", made, oaks, boulders, grass);
+    CHECK(oaks == cfg.npcPerType && boulders == cfg.npcPerType && grass == 1);
+    // the nearest first
+    for (const EntityId id : natureClaimedIds(w))
+        if (const WorldObject* o = w.object(id); o && o->type == "oak_tree") CHECK(o->pos.x < c.x + 40 + cfg.npcPerType);
+    // the settlement's people know them, even one far away now
+    int knowing = 0, people = 0;
+    for (auto& [id, ch] : w.characters())
+        if (!ch.isAnimal() && ch.body.alive && ch.status.settlement == sid) {
+            ++people;
+            bool all = true;
+            for (const EntityId t : natureClaimedIds(w)) all = all && ch.knownObjects.count(t);
+            knowing += all;
+        }
+    CHECK(people > 0 && knowing == people);
+    CHECK_EQ(natureClaimForSettlements(w), 0);
+    // a tree felled: the next day another takes its place
+    for (const EntityId id : natureClaimedIds(w))
+        if (WorldObject* o = w.object(id); o && o->type == "oak_tree") {
+            o->stock["log"] = 0;
+            break;
+        }
+    for (int i = 0; i < 12; ++i) w.step();
+    CHECK_EQ(natureClaimForSettlements(w), 1);
+    setNatureSource({});
+}
+
+// LR-201: with the land's source the village's people go out to the trees and stones of the
+// picture: within days some of what was claimed for them is worked (stock taken or gone).
+TEST(lr_sim_nature_npcs_work_the_land) {
+    World w = natureWorld();
+    auto src = c2::makeNatureSource(std::string(LR_SIM_SOURCE_DIR) + "/content/sprites_2d");
+    setNatureSource(src);
+    {
+        World probe = natureWorld();
+        const auto t0 = std::chrono::steady_clock::now();
+        const int n = natureClaimForSettlements(probe);
+        const auto t1 = std::chrono::steady_clock::now();
+        natureClaimForSettlements(probe);   // the next day's: the relief kept
+        const auto ms = [](auto a, auto b) { return (long long)std::chrono::duration_cast<std::chrono::milliseconds>(b - a).count(); };
+        std::printf("  a day's claim: %d things, %lld ms; the next %lld ms\n", n, ms(t0, t1), ms(t1, std::chrono::steady_clock::now()));
+    }
+    w.run(kTicksPerDay);   // the first noon's claim
+    const std::set<EntityId> claimed = natureClaimedIds(w);
+    std::map<EntityId, std::map<std::string, int>> stock0;
+    for (const EntityId id : claimed)
+        if (const WorldObject* o = w.object(id)) stock0[id] = o->stock;
+    std::printf("  claimed for the settlements: %zu\n", claimed.size());
+    CHECK(claimed.size() > 3);
+    w.run(4 * kTicksPerDay);
+    int worked = 0;
+    for (const auto& [id, s0] : stock0) {
+        const WorldObject* o = w.object(id);
+        if (!o) {
+            ++worked;
+            continue;
+        }
+        for (const auto& [k, v] : s0)
+            if (o->stock.count(k) && o->stock.at(k) < v) {
+                ++worked;
+                break;
+            }
+    }
+    std::printf("  worked by the people: %d of %zu\n", worked, stock0.size());
+    CHECK(worked > 0);
+    setNatureSource({});
 }

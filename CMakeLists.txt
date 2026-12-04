@@ -425,6 +425,7 @@ target_include_directories(lr_client2d PUBLIC src)
 target_link_libraries(lr_client2d PUBLIC lr_sim PRIVATE asr_warnings)
 target_sources(lr_client2d PRIVATE src/client2d/sheet2d.cpp)   # AL-100: the character sheet
 target_sources(lr_client2d PRIVATE src/client2d/culture2d.cpp) # LR-155: culture and faith, inspect
+target_sources(lr_client2d PRIVATE src/client2d/nature_place.cpp src/client2d/nature_src.cpp)   # LR-201: the land's nature placed for the window and the sim
 target_sources(lr_client2d PRIVATE src/client2d/sky2d.cpp)     # AL-110: light, shadows, weather
 target_sources(lr_client2d PRIVATE src/client2d/settle2d.cpp)  # LR-186: the settlement window
 target_sources(lr_client2d PRIVATE src/client2d/control2d.cpp) # LR-195: the camera's mode, the hero's pace

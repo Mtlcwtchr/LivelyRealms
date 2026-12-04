@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <map>
 #include <memory>
 #include <mutex>
 
@@ -75,6 +76,11 @@ NatureConfig parseNatureConfig(const Json& j) {
     if (const Json g = j.value("grass", Json::object()); g.is_object()) {
         c.grassObject = g.value("object", c.grassObject);
         c.grassCellM = std::max(0.5, g.value("cell_m", c.grassCellM));
+    }
+    if (const Json n = j.value("npc", Json::object()); n.is_object()) {
+        c.npcRadiusM = std::max(0.0, n.value("radius_m", c.npcRadiusM));
+        c.npcPerType = std::max(0, n.value("per_type", c.npcPerType));
+        c.npcEveryDays = std::max(1, n.value("every_days", c.npcEveryDays));
     }
     for (const auto& r : j.value("rules", Json::array())) {
         if (!r.is_object()) continue;
@@ -181,7 +187,78 @@ std::set<EntityId> natureClaimedIds(const World& w) {
     return ids;
 }
 
+namespace {
+std::mutex sourceMu;
+NatureSource& sourceSlot() {
+    static NatureSource src;
+    return src;
+}
+} // namespace
+
+void setNatureSource(NatureSource src) {
+    std::lock_guard<std::mutex> lock(sourceMu);
+    sourceSlot() = std::move(src);
+}
+
+int natureClaimForSettlements(World& w) {
+    NatureSource src;
+    {
+        std::lock_guard<std::mutex> lock(sourceMu);
+        src = sourceSlot();
+    }
+    const NatureConfig& cfg = natureConfig(w);
+    if (!src || cfg.npcPerType <= 0 || cfg.npcRadiusM <= 0) return 0;
+    int made = 0;
+    std::set<EntityId> peopled;   // only the settlements people live in (not a realm's far places)
+    for (const auto& [cid, ch] : w.characters())
+        if (!ch.isAnimal() && ch.body.alive && ch.status.settlement != kNone) peopled.insert(ch.status.settlement);
+    for (const auto& [sid, s] : w.settlements()) {
+        if (!peopled.count(sid)) continue;
+        const Vec2 c = s.center;
+        const double R = cfg.npcRadiusM;
+        // what each type already has claimed and standing near the settlement
+        std::map<std::string, int> have;
+        if (const Json* st = static_cast<const World&>(w).moduleState("nature"); st && st->is_object() && st->contains("claimed"))
+            for (const auto& [k, v] : (*st)["claimed"].items())
+                if (const WorldObject* o = w.object(v.value("id", kNone)); o && dist(o->pos, c) <= R) ++have[o->type];
+        std::vector<NatureSpot> spots = src(w, c.x, c.y, R);
+        std::vector<std::pair<double, std::size_t>> order;
+        order.reserve(spots.size());
+        for (std::size_t i = 0; i < spots.size(); ++i) {
+            const double d = std::hypot(spots[i].x - c.x, spots[i].y - c.y);
+            if (d <= R) order.push_back({d, i});
+        }
+        std::sort(order.begin(), order.end());
+        std::vector<EntityId> got;
+        for (const auto& [d, i] : order) {
+            const NatureSpot& sp = spots[i];
+            const NatureRule* r = sp.art == "grass" ? nullptr : cfg.ruleOf(sp.art);
+            const std::string type = sp.art == "grass" ? cfg.grassObject : r ? r->object : std::string();
+            if (type.empty() || have[type] >= cfg.npcPerType) continue;
+            if (const Json* st = static_cast<const World&>(w).moduleState("nature"); st && st->contains("claimed")) {
+                const double q = sp.art == "grass" ? cfg.grassCellM : 0.0;   // the grass's cell is keyed by its centre
+                const double kx = q > 0 ? (std::floor(sp.x / q) + 0.5) * q : sp.x, ky = q > 0 ? (std::floor(sp.y / q) + 0.5) * q : sp.y;
+                if ((*st)["claimed"].contains(natureKey(kx, ky))) continue;   // claimed already (and counted, if near)
+            }
+            const EntityId id = natureClaim(w, sp.x, sp.y, sp.art);
+            if (id == kNone) continue;
+            ++have[type], ++made;
+            got.push_back(id);
+        }
+        if (got.empty()) continue;
+        // the settlement's own people know them wherever they are now
+        for (auto& [cid, ch] : w.characters())
+            if (!ch.isAnimal() && ch.body.alive && ch.status.settlement == sid)
+                for (const EntityId id : got) ch.knownObjects.insert(id);
+    }
+    return made;
+}
+
 void natureTick(World& w) {
+    if (w.now() % kTicksPerDay == kTicksPerDay / 2) {   // LR-201: at noon, every every_days
+        const int every = natureConfig(w).npcEveryDays;
+        if (w.day() % every == 0) natureClaimForSettlements(w);
+    }
     if (w.now() % kCheckEvery != 0) return;
     const Json* peek = static_cast<const World&>(w).moduleState("nature");
     if (!peek || !peek->is_object() || !peek->contains("claimed") || (*peek)["claimed"].empty()) return;
