@@ -65,7 +65,7 @@ T = {
   band="running gold triangles and red felt zigzags", btn="stitched felt edges with gold studs at the ends",
   banner="a leather strap with gold plaque ends shaped like stag heads", divider="a gold curled stag", portrait="gold felt-applique border",
   flourish="a gold griffin head", crest="a gold torc ring"),
- "northern": dict(
+ "slavic": dict(
   mat="dark carved pine wood with bone inlay, like Slavic forest woodwork", panel="#1c1913 (dark wood black-brown)",
   tex="dark wood grain", pal="near black #090806, wood brown #7a5634, dark wood #28231a, bone white #d8cfbd, moss green #9cc06a",
   corner="carved wooden horse heads and solar rosettes (kolovrat-like six-petal rosette)",
@@ -79,7 +79,7 @@ T = {
   band="an interlaced ribbon of a long thin serpent, Viking knotwork", btn="carved ends with small dragon-head terminals",
   banner="a carved board with dragon-head prow ends like a longship", divider="a round Viking shield boss", portrait="a runestone-shaped arch with a carved serpent border",
   flourish="a carved dragon head and knotwork", crest="a ring of interlaced serpent"),
- "forest": dict(
+ "celtic": dict(
   mat="dark oak wood and green bronze, Celtic La Tene style", panel="#18201a (dark green-black)",
   tex="faint mossy wood grain", pal="near black #0a0d0a, oak brown #6a4a2a, bronze green #4f8a5a, verdigris #7fb89a, bone #e0d8c0, gold #c8a040",
   corner="Celtic triskele spirals in bronze",

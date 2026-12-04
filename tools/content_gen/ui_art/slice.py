@@ -99,9 +99,10 @@ def frame9(a):
     panel = np.median(a[cy - H // 8: cy + H // 8, cx - W // 8: cx + W // 8, :3].reshape(-1, 3), axis=0).astype(np.uint8)
     # the border: from each side inwards along the middle line until the panel colour holds for 4 px
     def depth(line):
-        ok = close(line, panel[None], 36)
-        for i in range(len(line) - 4):
-            if ok[i: i + 4].all():
+        # near the panel colour (its texture lines may differ more: 5 of 6 suffice)
+        ok = close(line, panel[None], 60)
+        for i in range(len(line) - 6):
+            if ok[i: i + 6].sum() >= 5 and ok[i]:
                 return i
         return len(line) // 4
     top = max(depth(a[:, x]) for x in range(cx - 3, cx + 4))
@@ -120,6 +121,9 @@ def frame9(a):
         while i > 0 and d[i - 1] <= thr:
             i -= 1
         return i
+    # a side read far thinner than the others ran into a dark line of the band: take the widest
+    big = max(top, bot, lef, rig)
+    top, bot, lef, rig = (v if v >= 0.6 * big else big for v in (top, bot, lef, rig))
     # the corners stand out of the band: the columns (rows) from the ends whose art starts
     # above (left of) where the band's starts
     def stick(alpha):   # alpha: rows x cols, the side along axis 1, outside at row 0

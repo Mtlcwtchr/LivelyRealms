@@ -1,0 +1,157 @@
+{
+ "_doc": "LR-193: UI art of the culture theme (tools/content_gen/ui_art, codex). parts: [x, y, w, h] in image; frame_*: the 9-slice of a window frame (corner: the corners' side, top/bottom/left/right: the bands; edges tile along); inks: the writing on a plate; ends: how wide each end of a stretchy plate stays; mids: a middle kept whole (the rest between stretched); scale: screen px an art px at the 1920x1080 design (times the UI scale).",
+ "image": "assyrian.png",
+ "set": "assyrian",
+ "scale": 1,
+ "frame": {
+  "corner": 57,
+  "top": 46,
+  "bottom": 46,
+  "left": 39,
+  "right": 39,
+  "panel": "#101f4a"
+ },
+ "parts": {
+  "frame_fill": [
+   0,
+   0,
+   182,
+   187
+  ],
+  "crest": [
+   183,
+   0,
+   77,
+   77
+  ],
+  "portrait": [
+   261,
+   0,
+   56,
+   71
+  ],
+  "flourish": [
+   318,
+   0,
+   66,
+   63
+  ],
+  "frame_tl": [
+   385,
+   0,
+   57,
+   57
+  ],
+  "frame_tr": [
+   443,
+   0,
+   57,
+   57
+  ],
+  "frame_bl": [
+   0,
+   188,
+   57,
+   57
+  ],
+  "frame_br": [
+   58,
+   188,
+   57,
+   57
+  ],
+  "slot": [
+   116,
+   188,
+   55,
+   55
+  ],
+  "frame_t": [
+   172,
+   188,
+   68,
+   46
+  ],
+  "frame_b": [
+   241,
+   188,
+   68,
+   46
+  ],
+  "close": [
+   310,
+   188,
+   33,
+   35
+  ],
+  "banner": [
+   344,
+   188,
+   80,
+   33
+  ],
+  "button": [
+   425,
+   188,
+   80,
+   31
+  ],
+  "button_lit": [
+   0,
+   246,
+   80,
+   31
+  ],
+  "arrows": [
+   81,
+   246,
+   67,
+   30
+  ],
+  "band": [
+   149,
+   246,
+   79,
+   29
+  ],
+  "divider": [
+   229,
+   246,
+   77,
+   24
+  ],
+  "bar": [
+   307,
+   246,
+   79,
+   23
+  ],
+  "frame_l": [
+   387,
+   246,
+   39,
+   22
+  ],
+  "frame_r": [
+   427,
+   246,
+   39,
+   22
+  ]
+ },
+ "ends": {
+  "button": 24,
+  "button_lit": 24,
+  "banner": 24,
+  "bar": 13,
+  "divider": 6
+ },
+ "mids": {
+  "divider": 28
+ },
+ "inks": {
+  "button": "#f2e8d0",
+  "button_lit": "#1c120a",
+  "banner": "#f2e8d0"
+ }
+}

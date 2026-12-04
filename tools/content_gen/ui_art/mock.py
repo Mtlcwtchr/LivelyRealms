@@ -7,10 +7,10 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONTS = os.path.join(HERE, "..", "..", "..", "assets", "fonts")
 HEAD = {"hellenic": "Forum-Regular.ttf", "egyptian": "CormorantSC-SemiBold.ttf", "assyrian": "AlegreyaSC-Medium.ttf",
-        "steppe": "RuslanDisplay-Regular.ttf", "northern": "KellySlab-Regular.ttf", "forest": "KellySlab-Regular.ttf"}
+        "steppe": "RuslanDisplay-Regular.ttf", "slavic": "KellySlab-Regular.ttf", "norse": "KellySlab-Regular.ttf", "celtic": "KellySlab-Regular.ttf"}
 WORDS = {"hellenic": ("Ойкос Ксанфидов", "Ликомед, сын Ксанфа"), "egyptian": ("Пер Нехту", "Неферхотеп"),
          "assyrian": ("Бит Адапы", "Набу-нацир"), "steppe": ("Ставка рода Колаксая", "Ариант"),
-         "northern": ("Двор рода Бера", "Ратмир, сын Бера"), "forest": ("Род Бренна", "Бренн")}
+         "slavic": ("Двор рода Бера", "Ратмир, сын Бера"), "norse": ("Двор Хальвдана", "Хальвдан"), "celtic": ("Род Бренна", "Бренн")}
 W, H, S = 1920, 1080, 1   # the screen, screen px an art px
 
 

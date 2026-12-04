@@ -94,5 +94,6 @@
   "ruler": "ui2d.word.steppe.ruler",
   "council": "ui2d.word.steppe.council",
   "glory": "ui2d.word.steppe.glory"
- }
+ },
+ "art": "steppe"
 }

@@ -659,6 +659,22 @@ bool Ui::pressedOn(std::uint64_t id, bool over) {
     return active_ == id && input_->released && over;
 }
 
+// LR-193: the theme's drawn plate under a button, when it has one; `ink` may change with it
+bool Ui::skinned(const Rect& r, int state, Colour& ink) {
+    if (!theme_.buttonSkin) return false;
+    Colour want = ink;
+    if (!record(r, Hash().add(std::uint64_t(193)).add(r).add(std::uint64_t(state)).h)) {
+        // not painted this frame: the plate is still the skin's, the writing takes its colour
+        Colour probe = ink;
+        const bool has = theme_.buttonSkin(Rect{0, 0, 0, 0}, state, &probe);
+        if (has) ink = probe;
+        return has;
+    }
+    if (!theme_.buttonSkin(r, state, &want)) return false;
+    ink = want;
+    return true;
+}
+
 void Ui::panel(const Rect& r, bool paper) {
     // A shadow first, so a panel sits over the world instead of being painted on
     // it. Two soft rectangles rather than a blur: at this size nobody can tell.
@@ -677,10 +693,13 @@ bool Ui::button(std::uint64_t id, const Rect& r, const std::string& label, bool 
                        : active_ == id && over ? theme_.slotDown
                        : over ? theme_.slotHot
                               : theme_.slot;
-    roundRect(r, face, 4.0f);
-    bevel(r, !(active_ == id && over));
-    border(r, over && theme_.pixel <= 0 ? theme_.accent.withAlpha(0.8f) : theme_.slotEdge);
-    textCentred(r, fit(label, r.w - 8), enabled ? (over && theme_.pixel > 0 ? theme_.accent : theme_.label) : theme_.labelSoft);
+    Colour ink = enabled ? (over && theme_.pixel > 0 ? theme_.accent : theme_.label) : theme_.labelSoft;
+    if (!skinned(r, !enabled ? 3 : active_ == id && over ? 2 : over ? 1 : 0, ink)) {
+        roundRect(r, face, 4.0f);
+        bevel(r, !(active_ == id && over));
+        border(r, over && theme_.pixel <= 0 ? theme_.accent.withAlpha(0.8f) : theme_.slotEdge);
+    }
+    textCentred(r, fit(label, r.w - 8), ink);
     claim(r);
     return clicked;
 }
@@ -723,11 +742,13 @@ bool Ui::toggle(std::uint64_t id, const Rect& r, const std::string& label, bool 
                        : active_ == id && over ? theme_.slotDown
                        : over ? theme_.slotHot
                               : theme_.slot;
-    roundRect(r, face, 4.0f);
-    bevel(r, !active);
-    border(r, active ? theme_.accent : over ? theme_.accent.withAlpha(0.6f) : theme_.slotEdge);
-    textCentred(r, fit(label, r.w - 8), !enabled ? theme_.labelSoft : active ? theme_.accent : theme_.label, 1.0f,
-                active);
+    Colour ink = !enabled ? theme_.labelSoft : active ? theme_.accent : theme_.label;
+    if (!skinned(r, !enabled ? 3 : active || (active_ == id && over) ? 2 : over ? 1 : 0, ink)) {
+        roundRect(r, face, 4.0f);
+        bevel(r, !active);
+        border(r, active ? theme_.accent : over ? theme_.accent.withAlpha(0.6f) : theme_.slotEdge);
+    }
+    textCentred(r, fit(label, r.w - 8), ink, 1.0f, active);
     claim(r);
     return clicked;
 }

@@ -24,6 +24,7 @@
 // painting off, compares the number, and paints only when the picture changed.
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -107,6 +108,11 @@ struct Theme {
     float rowHeight = 22.0f;
     float pad = 8.0f;
     float textScale = 1.0f;       // the base size of a line of writing
+    // LR-193: a drawn plate under buttons and toggles (the 2D client's culture art). Called with the
+    // rectangle and the state (0 idle, 1 under the mouse, 2 held or on, 3 disabled); true when it
+    // drew one, and then the face, bevel and border are not drawn. It may set the writing's colour.
+    // An empty rectangle asks only (nothing is drawn): the frame is not being painted.
+    std::function<bool(const Rect&, int state, Colour* ink)> buttonSkin;
 };
 
 // What the mouse and keyboard did this frame, in one place. Filled by the client
@@ -315,6 +321,7 @@ private:
     // One primitive: its hash into the signature and into every tile under
     // `bounds`; then whether to draw it (painting, and not clipped away).
     bool record(const Rect& bounds, std::uint64_t hash);
+    bool skinned(const Rect& r, int state, Colour& ink);   // LR-193
     Rect textBounds(float x, float y, const std::string& s, float scale, bool bold) const;
     bool pressedOn(std::uint64_t id, bool over);
     void note(const Rect& r, const std::string& label);

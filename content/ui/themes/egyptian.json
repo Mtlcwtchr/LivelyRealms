@@ -102,5 +102,6 @@
   "ruler": "ui2d.word.egyptian.ruler",
   "council": "ui2d.word.egyptian.council",
   "glory": "ui2d.word.egyptian.glory"
- }
+ },
+ "art": "egyptian"
 }
