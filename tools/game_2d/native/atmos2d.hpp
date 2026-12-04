@@ -62,6 +62,7 @@ public:
     // The footprint of a box (world rect x0,y0 - x1,y1) of `heightM` swept along the sun.
     void shadowBox(double x0, double y0, double x1, double y1, double heightM);
     void endShadows();                   // the buffer onto the ground
+    bool shadowsOpen() const { return shadowsOpen_; }   // LR-194: between beginShadows and endShadows, the target is the buffer
     void fireShadow(SDL_Texture* tex, const SDL_FRect& src, const SDL_FRect& dst, float footY, float ox, float oy, float alpha);
 
     // --- ground and air (lit by the light map after) ------------------------------

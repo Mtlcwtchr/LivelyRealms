@@ -40,6 +40,7 @@ SDL_Surface* scene(SDL_Renderer* r) {
     SDL_SetTextureBlendMode(rgba, SDL_BLENDMODE_BLEND);
     SDL_SetTextureScaleMode(rgba, SDL_SCALEMODE_NEAREST);
     SDL_Surface* out = nullptr;
+    G2Rec* rec = nullptr;
     for (int frame = 0; frame < 2; ++frame) {   // twice: the second frame reuses everything
         SDL_SetRenderDrawColor(r, 30, 60, 90, 255);
         SDL_RenderClear(r);
@@ -108,10 +109,25 @@ SDL_Surface* scene(SDL_Renderer* r) {
         SDL_SetTextureColorModFloat(tex2, 1, 1, 1);
         d = {4, 160, 28, 28};
         SDL_RenderTexture(r, tex2, nullptr, &d);
+        // a recording (the GPU back end keeps it in frame 0, draws it again shifted in frame 1; SDL draws it anew)
+        auto still = [&](float ox, float oy) {
+            SDL_SetRenderDrawColor(r, 90, 200, 230, 255);
+            d = {ox + 130, oy + 96, 20, 10};
+            SDL_RenderFillRect(r, &d);
+            d = {ox + 136, oy + 100, 16, 16};
+            SDL_RenderTexture(r, tex, nullptr, &d);
+        };
+        if (frame == 0) {
+            if (g2_BeginRecord(r)) {
+                still(0, 0);
+                rec = g2_EndRecord(r);
+            } else still(0, 0);
+        } else if (!rec || !g2_DrawRecord(r, rec, 10, 6)) still(10, 6);
         if (frame == 1) out = SDL_RenderReadPixels(r, nullptr);
         SDL_RenderPresent(r);
         SDL_SetTextureColorModFloat(tex2, 0.4f, 1.0f, 0.6f);
     }
+    g2_DestroyRecord(rec);
     SDL_DestroyTexture(tex);
     SDL_DestroyTexture(tex2);
     SDL_DestroyTexture(lm);

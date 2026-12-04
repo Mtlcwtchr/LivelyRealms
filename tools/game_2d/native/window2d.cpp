@@ -5007,7 +5007,9 @@ struct Window::Impl : Ctx {
         for (const Item& it : items)
             if (it.kind == 1 && it.decor->shadow) shadowDecor.push_back(it.decor);
         lap("m.lists");
+        frameVc = &vc;
         guard("atmos", [&] { atmosBegin(things, folk, sc); });
+        frameVc = nullptr;
         lap("m.atmosIn");
         // LR-178: in 3D the ground in front of a drawable that rises over it is drawn again in turn
         std::vector<double> itemDepth;
@@ -5069,7 +5071,15 @@ struct Window::Impl : Ctx {
             guard("grassGpu", [&] { drawGrassGpu(vc); });
             profKind(4);
         }
+        recBeginFrame();
+        const bool treesGpu = gpuTrees(in3d);
+        if (treesGpu) {
+            profKind(-1);
+            guard("treesGpu", [&] { drawTreesGpu(vc); });
+            profKind(1);
+        }
         for (const Item& it : items) {
+            if (treesGpu && it.kind == 1) continue;   // LR-194: drawn above, on the GPU
             profKind(-1);
             drawTris3d(occl, oi, it.y);
             profKind(std::clamp(it.kind, 0, 5));
@@ -5087,8 +5097,8 @@ struct Window::Impl : Ctx {
                     if (sp.tex == artTex || sp.tex == artSnowTex) drawUprightWind(sp, dd, it.decor->flip, it.wx, it.wy, seedAt(it.wx, it.wy), *it.decor->sprite);
                     else blit(sp, dd.x, dd.y, dd.w, dd.h);
                 }
-            } else if (it.kind == 2) guard("wall", [&] { drawWallBox(wallBoxes[it.idx]); });
-            else if (it.kind == 3) guard("roof", [&] { drawRoofSolid(roofSolids[it.idx]); });
+            } else if (it.kind == 2) guard("wall", [&] { drawWallCached(wallBoxes[it.idx]); });
+            else if (it.kind == 3) guard("roof", [&] { drawRoofCached(roofSolids[it.idx]); });
             else if (it.kind == 4) drawGrassBand(grassBands[it.idx]);
             else if (it.kind == 5) {   // LR-185: a wood's animal
                 const CritterNow& n = critterNow[it.idx];
@@ -5200,6 +5210,17 @@ struct Window::Impl : Ctx {
         std::size_t grassSrcN = 0;
         unsigned grassVer = 0;
         double gtp = 0, gc = 1, gs = 0, gpR = 0, gpH = 0, gdR = 0, gdH = 0;
+        struct TreeBatch {                          // LR-194 step 4: the scatter's parts by texture (tree.vert)
+            SDL_Texture* tex = nullptr;
+            GpuMesh buf;
+            int n = 0;
+        };
+        std::vector<TreeBatch> trees;
+        float tbx0 = 0, tby0 = 0, tbx1 = 0, tby1 = 0;   // their screen box with the camera at the origin
+        std::uint64_t treeKey = 0;                      // what they were built from
+        std::vector<TreeBatch> shadows;                 // LR-194: the scatter's sun shadows (shadow.vert)
+        float sbx0 = 0, sby0 = 0, sbx1 = 0, sby1 = 0, shMax = 0;   // the feet's box, the tallest caster (m)
+        std::uint64_t shadowKey = 0;
         SDL_Texture* tex = nullptr;
         unsigned ver = 0;
         int st = 1;
@@ -5393,6 +5414,233 @@ struct Window::Impl : Ctx {
         }
     }
 
+    // LR-194 step 4: the scatter on the GPU - each chunk's trees (their parts), drawn pictures and rocks once as
+    // instances by texture, the wind's bend and the crowns' flutter in tree.vert; colour far first testing the
+    // depth, then the depth of the solid pixels (a walker behind a trunk is hidden by it, as the grass does)
+    struct TreeInst {
+        float wx, wy, phS, phF;
+        float bx, by, d, mode;
+        float lx, ty, w, h;
+        float u0, v0, u1, v1;
+        float shade, kk, hm, crown;
+    };
+    G2Program* treeProg = nullptr;
+    G2Program* treeDepthProg = nullptr;
+    bool gpuTrees(bool in3d) const { return in3d && gpuDepth() && !SDL_getenv("LR_2D_NO_GPU_TREES"); }
+    std::uint64_t treeBuildKey(const Chunk& ch, const HeightPatch& hp) const {
+        std::uint64_t k = 1469598103934665603ull;
+        auto mix = [&](std::uint64_t v) { k = (k ^ v) * 1099511628211ull; };
+        auto mixd = [&](double d) { std::uint64_t v; std::memcpy(&v, &d, sizeof v); mix(v); };
+        mix(std::uint64_t(reinterpret_cast<std::uintptr_t>(ch.decor.data()))), mix(ch.decor.size()), mix(hp.ver), mix(dataGen);
+        mix(std::uint64_t(reinterpret_cast<std::uintptr_t>(treeTex))), mix(std::uint64_t(reinterpret_cast<std::uintptr_t>(treeSnowTex)));
+        mix(std::uint64_t(reinterpret_cast<std::uintptr_t>(artTex))), mix(std::uint64_t(reinterpret_cast<std::uintptr_t>(artSnowTex)));
+        mixd(v3.tp), mixd(v3.c), mixd(v3.s), mixd(v3.pR), mixd(v3.pH), mixd(v3.dR), mixd(v3.dH), mix(treeWind.on);
+        return k;
+    }
+    void buildTreesGpu(GroundMesh& gm, const Chunk& ch, const HeightPatch& hp) {
+        gm.trees.clear();
+        gm.treeKey = treeBuildKey(ch, hp);
+        gm.tbx0 = gm.tby0 = 1e30f, gm.tbx1 = gm.tby1 = -1e30f;
+        std::vector<std::pair<SDL_Texture*, std::vector<TreeInst>>> by;
+        auto batch = [&](SDL_Texture* t) -> std::vector<TreeInst>& {
+            for (auto& b : by)
+                if (b.first == t) return b.second;
+            by.push_back({t, {}});
+            return by.back().second;
+        };
+        std::vector<std::pair<double, const Chunk::Decor*>> ord;
+        ord.reserve(ch.decor.size());
+        for (const Chunk::Decor& d : ch.decor) ord.push_back({v3.depth(d.x, d.y, groundH(d.x, d.y)), &d});
+        std::stable_sort(ord.begin(), ord.end(), [](const auto& a, const auto& b) { return a.first < b.first; });   // far first
+        const float tp = float(v3.tp), footM = 1.0f / float(T);
+        for (const auto& [dep, dp] : ord) {
+            const Chunk::Decor& d = *dp;
+            const std::uint32_t seed = seedAt(d.x, d.y);
+            const double gh = groundH(d.x, d.y), X = d.x, Y = d.y;
+            const float bx = float((X * v3.c - Y * v3.s) * v3.tp), by0 = float(((X * v3.s + Y * v3.c) * v3.pR - gh * v3.pH) * v3.tp);
+            const float dz = float((X * v3.s + Y * v3.c) * v3.dR + gh * v3.dH + kFootBias);
+            const float phS = float(double(seed % 628) / 100.0);
+            auto put = [&](SDL_Texture* tex, const SDL_FRect& src, bool flip, float lx, float ty, float w, float h, float mode, float phF, float shade,
+                           float kk, float hm, bool crown, bool inset) {
+                float tw = 1, th = 1;
+                SDL_GetTextureSize(tex, &tw, &th);
+                const float e = inset ? 0.01f : 0.0f;
+                float u0 = (src.x + e) / tw, u1 = (src.x + src.w - e) / tw;
+                if (flip) std::swap(u0, u1);
+                batch(tex).push_back({d.x, d.y, phS, phF, bx, by0, dz, mode, lx, ty, w, h, u0, (src.y + e) / th, u1, (src.y + src.h - e) / th, shade, kk, hm,
+                                      crown ? 1.0f : 0.0f});
+                const float x0 = bx + lx * tp, y1 = by0 + footM * tp, y0 = y1 - ty * tp, mg = 8 + 0.3f * h * tp;
+                gm.tbx0 = std::min(gm.tbx0, x0 - mg), gm.tbx1 = std::max(gm.tbx1, x0 + w * tp + mg);
+                gm.tby0 = std::min(gm.tby0, y0 - 8), gm.tby1 = std::max(gm.tby1, y0 + h * tp + 8);
+            };
+            if (const TreeKit* k = kitOf(*d.sprite)) {
+                SDL_Texture* tt = d.snow && treeSnowTex ? treeSnowTex : treeTex;
+                if (!tt) continue;
+                const std::vector<TreePart>& parts = treeParts(*d.sprite, *k, seed);
+                const float um = d.scale / float(artPpm);   // metres an art pixel
+                float hm = 0;
+                for (const TreePart& p : parts) hm = std::max(hm, (p.y + p.h / 2) * um);
+                const float kk = float(std::max(0.3, k->sway / 0.06));
+                std::uint32_t i = 0;
+                for (const TreePart& p : parts) {
+                    ++i;
+                    const float shade = float(Uint8(std::clamp(p.shade, 0.0f, 1.0f) * 255.0f)) / 255.0f;
+                    put(tt, p.src, p.flip, (p.x - p.w / 2) * um, (p.y + p.h / 2) * um, p.w * um, p.h * um, 1.0f, float(double(seed % 97) + i * 1.7),
+                        shade, kk, hm, p.crown, treeWind.on);
+                }
+            } else {
+                Sprite sp = sprite(*d.sprite);
+                if (!sp.tex) continue;
+                const bool art = sp.tex == artTex || sp.tex == artSnowTex;
+                if (d.snow && sp.tex == artTex && artSnowTex) sp.tex = artSnowTex;
+                const float km = d.scale * spK(sp) / float(T);   // metres a sprite pixel
+                const float w = sp.src.w * km, h = sp.src.h * km;
+                const bool wind = art && treeWind.on && !stillPicture(*d.sprite);
+                put(sp.tex, sp.src, art && d.flip, -w / 2, h, w, h, wind ? 2.0f : 0.0f, float(seed % 97), 1.0f, 1.0f, h, false, wind);
+            }
+        }
+        for (auto& [tex, v] : by) {
+            GroundMesh::TreeBatch b;
+            b.tex = tex;
+            b.buf.m = g2_CreateBuffer(ren, v.data(), v.size() * sizeof(TreeInst));
+            b.n = b.buf.m ? int(v.size()) : 0;
+            if (b.n) gm.trees.push_back(std::move(b));
+        }
+    }
+    // LR-194 step 4: the scatter's sun shadows on the GPU - each chunk's shadow casters once as instances by
+    // texture, sheared along the sun in shadow.vert, into the shadow buffer (LR_2D_NO_GPU_SHADOWS=1: as before)
+    struct ShadowInst {
+        float bx, by, w, h;
+        float u0, v0, u1, v1;
+    };
+    G2Program* shadowProg = nullptr;
+    const std::vector<std::pair<int, int>>* frameVc = nullptr;   // this frame's chunks (for the atmosphere)
+    bool gpuShadows() const { return use3d() && gpuDepth() && !SDL_getenv("LR_2D_NO_GPU_SHADOWS"); }
+    void buildShadowsGpu(GroundMesh& gm, const Chunk& ch, const HeightPatch& hp, std::uint64_t key) {
+        gm.shadows.clear();
+        gm.shadowKey = key;
+        gm.sbx0 = gm.sby0 = 1e30f, gm.sbx1 = gm.sby1 = -1e30f, gm.shMax = 0;
+        std::vector<std::pair<SDL_Texture*, std::vector<ShadowInst>>> by;
+        for (const Chunk::Decor& d : ch.decor) {
+            if (!d.shadow) continue;
+            const Sprite up = sprite(*d.sprite);
+            if (!up || !up.tex) continue;
+            float tw = 1, th = 1;
+            SDL_GetTextureSize(up.tex, &tw, &th);
+            const double gh = groundH(d.x, d.y), X = d.x, Y = d.y;
+            const float bx = float((X * v3.c - Y * v3.s) * v3.tp), byy = float(((X * v3.s + Y * v3.c) * v3.pR - gh * v3.pH) * v3.tp);
+            const float km = spK(up) / float(T), w = up.src.w * km, h = up.src.h * km;
+            std::vector<ShadowInst>* v = nullptr;
+            for (auto& b : by)
+                if (b.first == up.tex) v = &b.second;
+            if (!v) by.push_back({up.tex, {}}), v = &by.back().second;
+            v->push_back({bx, byy, w, h, up.src.x / tw, up.src.y / th, (up.src.x + up.src.w) / tw, (up.src.y + up.src.h) / th});
+            const float hw = w * float(v3.tp) / 2;
+            gm.sbx0 = std::min(gm.sbx0, bx - hw), gm.sbx1 = std::max(gm.sbx1, bx + hw);
+            gm.sby0 = std::min(gm.sby0, byy), gm.sby1 = std::max(gm.sby1, byy);
+            gm.shMax = std::max(gm.shMax, h);
+        }
+        (void)hp;
+        for (auto& [tex, v] : by) {
+            GroundMesh::TreeBatch b;
+            b.tex = tex;
+            b.buf.m = g2_CreateBuffer(ren, v.data(), v.size() * sizeof(ShadowInst));
+            b.n = b.buf.m ? int(v.size()) : 0;
+            if (b.n) gm.shadows.push_back(std::move(b));
+        }
+    }
+    // false: not drawn here (the CPU loop draws them)
+    bool drawShadowsGpu(double shX, double shY) {
+        if (!frameVc || !atmos.shadowsOpen()) return false;
+        if (!shadowProg) {
+            G2ProgramDesc d;
+            d.vertexSpv = g2_shadow_vert_spv, d.vertexSize = sizeof g2_shadow_vert_spv;
+            d.stride = int(sizeof(ShadowInst));
+            d.perInstance = true;
+            d.attrs[0] = {0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, int(offsetof(ShadowInst, bx))};
+            d.attrs[1] = {1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, int(offsetof(ShadowInst, u0))};
+            d.numAttrs = 2;
+            shadowProg = g2_CreateProgram(ren, d);
+        }
+        SDL_Texture* tgt = SDL_GetRenderTarget(ren);
+        if (!shadowProg || !tgt) return false;
+        float tw = 1, th = 1;
+        SDL_GetTextureSize(tgt, &tw, &th);
+        struct U {
+            float size[4], off[4], sun[4];
+        } u{};
+        const float ox = float(v3.cx - (v3.camX * v3.c - v3.camY * v3.s) * v3.tp);
+        const float oy = float(v3.cy - ((v3.camX * v3.s + v3.camY * v3.c) * v3.pR - v3.camH * v3.pH) * v3.tp);
+        u.size[0] = 2.0f / tw, u.size[1] = 2.0f / th;
+        u.off[0] = ox, u.off[1] = oy, u.off[2] = float(v3.tp), u.off[3] = float(v3.tp / T);
+        u.sun[0] = float(shX), u.sun[1] = float(shY);
+        KeyMix vk;
+        vk.d(v3.tp).d(v3.c).d(v3.s).d(v3.pR).d(v3.pH) << dataGen << std::uint64_t(reinterpret_cast<std::uintptr_t>(artTex));
+        for (const auto& [cx, cy] : *frameVc) {
+            const long long key = (long long)cx * 65536 + cy;
+            const auto ci = chunks.find(std::to_string(cx) + "," + std::to_string(cy));
+            const auto hi = heights.find(key);
+            const auto gi = groundMeshes.find(key);
+            if (ci == chunks.end() || hi == heights.end() || gi == groundMeshes.end()) continue;
+            const Chunk& ch = ci->second;
+            GroundMesh& gm = gi->second;
+            const std::uint64_t k = (KeyMix() << vk.k << std::uint64_t(reinterpret_cast<std::uintptr_t>(ch.decor.data())) << ch.decor.size() << hi->second.ver).k;
+            if (gm.shadowKey != k) timed("shadowBuild", [&] { buildShadowsGpu(gm, ch, hi->second, k); });
+            if (gm.shadows.empty()) continue;
+            const float reach = gm.shMax * float(v3.tp), ex = float(std::abs(shX)) * reach, ey = float(std::abs(shY)) * reach;
+            if (gm.sbx1 + ox + ex < 0 || gm.sbx0 + ox - ex > tw || gm.sby1 + oy + ey < 0 || gm.sby0 + oy - reach - ey > th) continue;
+            for (const GroundMesh::TreeBatch& b : gm.shadows) g2_DrawProgram(ren, shadowProg, b.buf.m, 6, b.n, b.tex, &u, int(sizeof u));
+        }
+        return true;
+    }
+    void drawTreesGpu(const std::vector<std::pair<int, int>>& vc) {
+        if (!treeProg) {
+            G2ProgramDesc d;
+            d.vertexSpv = g2_tree_vert_spv, d.vertexSize = sizeof g2_tree_vert_spv;
+            d.stride = int(sizeof(TreeInst));
+            d.perInstance = true;
+            d.attrs[0] = {0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, int(offsetof(TreeInst, wx))};
+            d.attrs[1] = {1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, int(offsetof(TreeInst, bx))};
+            d.attrs[2] = {2, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, int(offsetof(TreeInst, lx))};
+            d.attrs[3] = {3, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, int(offsetof(TreeInst, u0))};
+            d.attrs[4] = {4, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, int(offsetof(TreeInst, shade))};
+            d.numAttrs = 5;
+            treeProg = g2_CreateProgram(ren, d);
+            d.depthOnly = true;
+            treeDepthProg = g2_CreateProgram(ren, d);
+        }
+        if (!treeProg || !treeDepthProg) return;
+        const GrassCfg& c = grassCfg;
+        struct U {
+            float size[4], off[4], wind[4], tw[4], tw2[4];
+        } u{};
+        const float ox = float(v3.cx - (v3.camX * v3.c - v3.camY * v3.s) * v3.tp);
+        const float oy = float(v3.cy - ((v3.camX * v3.s + v3.camY * v3.c) * v3.pR - v3.camH * v3.pH) * v3.tp);
+        const double od = -(v3.camX * v3.s + v3.camY * v3.c) * v3.dR - v3.camH * v3.dH;
+        const double dl = std::max(1e-6, std::hypot(c.dirX, c.dirY));
+        u.size[0] = 2.0f / float(W), u.size[1] = 2.0f / float(H), u.size[2] = float(kDepthZ), u.size[3] = float(nowMs() / 1000.0);
+        u.off[0] = ox, u.off[1] = oy, u.off[2] = float(od), u.off[3] = float(v3.tp);
+        u.wind[0] = float(c.dirX / dl), u.wind[1] = float(c.dirY / dl), u.wind[2] = float(c.gustSpeed), u.wind[3] = float(c.gustScale);
+        u.tw[0] = float(treeWind.sway), u.tw[1] = float(treeWind.bend), u.tw[2] = float(treeWind.flutter), u.tw[3] = float(treeWind.flutterHz);
+        u.tw2[0] = float(treeWind.swayHz), u.tw2[1] = float(v3.tp / T), u.tw2[2] = treeWind.on ? 1.0f : 0.0f;
+        const float W0 = -float(tilePx()) * 4, H0 = -float(tilePx()) * 2, W1 = mapW() + float(tilePx()) * 4, H1 = mapH() + float(tilePx()) * 6;
+        for (const auto& [cx, cy] : vc) {
+            const long long key = (long long)cx * 65536 + cy;
+            const auto ci = chunks.find(std::to_string(cx) + "," + std::to_string(cy));
+            const auto hi = heights.find(key);
+            const auto gi = groundMeshes.find(key);
+            if (ci == chunks.end() || hi == heights.end() || gi == groundMeshes.end()) continue;
+            Chunk& ch = ci->second;
+            if (!ch.scattered) timed("scatter", [&] { scatterChunk(ch); });
+            GroundMesh& gm = gi->second;
+            if (gm.treeKey != treeBuildKey(ch, hi->second)) timed("treeBuild", [&] { buildTreesGpu(gm, ch, hi->second); });
+            if (gm.trees.empty() || gm.tbx1 + ox < W0 || gm.tbx0 + ox > W1 || gm.tby1 + oy < H0 || gm.tby0 + oy > H1) continue;
+            for (const GroundMesh::TreeBatch& b : gm.trees) {   // each texture's depth before the next one's colour
+                g2_DrawProgram(ren, treeProg, b.buf.m, 60, b.n, b.tex, &u, int(sizeof u));
+                g2_DrawProgram(ren, treeDepthProg, b.buf.m, 60, b.n, b.tex, &u, int(sizeof u));
+            }
+        }
+    }
     // every visible cell as two triangles over its corners' heights, its tile from the chunk's
     // texture, lit by its slope; drawn far to near
     void drawGround3d(const std::vector<std::pair<int, int>>& vc) {
@@ -5940,6 +6188,120 @@ struct Window::Impl : Ctx {
         return true;
     }
     // a wall piece: the side faces turned to the viewer, then its top; a door's leaf, a window's pane on the faces
+    // LR-181: a chimney's smoke (live: drawn every frame, also over a recorded roof)
+    struct RoofSmoke {
+        bool on = false;
+        double px = 0, py = 0, zt = 0, up = 0;
+        int n = 0;
+        ui::Colour c{};
+        std::uint32_t bh = 0;
+    };
+    RoofSmoke* roofSmokeOut = nullptr;   // set: drawRoofSolid hands the smoke here instead of drawing it
+    void drawRoofSmoke(const RoofSmoke& sm) {
+        if (!sm.on) return;
+        const double now = double(SDL_GetTicks()) / 1000.0;
+        for (int k = 0; k < sm.n; ++k) {
+            const double ph = std::fmod(now * 0.22 + double(k) / sm.n + double(sm.bh & 0xff) / 255.0, 1.0);
+            float sx, sy;
+            v3.project(sm.px, sm.py, sm.zt + 0.15 + sm.up * ph, sx, sy);
+            const float u = float(scale()), sz = std::round(2.0f + 5.0f * float(ph)) * u;
+            const float dx = std::round(float(std::sin(ph * 5.0 + k * 1.7) * 2.0 + ph * 6.0)) * u;
+            SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+            SDL_SetRenderDrawColorFloat(ren, sm.c.r, sm.c.g, sm.c.b, float((1.0 - ph) * 0.55));
+            const SDL_FRect pr{std::round(sx + dx - sz / 2), std::round(sy - sz / 2), sz, sz};
+            SDL_RenderFillRect(ren, &pr);
+        }
+    }
+    // LR-194 step 4: the walls and roofs drawn once and kept on the GPU (gpu2d recordings): a frame only shifts
+    // them with the camera, until they or the view change (LR_2D_NO_GPU_SOLIDS=1: built every frame as before)
+    struct RecSlot {
+        G2Rec* rec = nullptr;
+        std::uint64_t key = 0;
+        bool none = false;    // could not be kept with this key: draw it as before
+        double ox = 0, oy = 0;
+        int seen = 0;
+        RoofSmoke smoke;
+        RecSlot() = default;
+        RecSlot(const RecSlot&) = delete;
+        RecSlot& operator=(const RecSlot&) = delete;
+        RecSlot(RecSlot&& o) noexcept : rec(o.rec), key(o.key), none(o.none), ox(o.ox), oy(o.oy), seen(o.seen), smoke(o.smoke) { o.rec = nullptr; }
+        ~RecSlot() { reset(); }
+        void reset() {
+            if (rec) g2_DestroyRecord(rec);
+            rec = nullptr, none = false;
+        }
+    };
+    std::unordered_map<std::uint64_t, RecSlot> recSlots;
+    int recFrame = 0;
+    std::uint64_t recView = 0;   // this frame's view (the projection, the data): a key part of every recording
+    struct KeyMix {
+        std::uint64_t k = 1469598103934665603ull;
+        KeyMix& operator<<(std::uint64_t v) { k = (k ^ v) * 1099511628211ull; k ^= k >> 29; return *this; }
+        KeyMix& d(double v) { std::uint64_t u; std::memcpy(&u, &v, sizeof u); return *this << u; }
+        KeyMix& str(const std::string& v) { return *this << std::hash<std::string>{}(v); }
+    };
+    bool recOn() const { return gpuDepth() && !SDL_getenv("LR_2D_NO_GPU_SOLIDS"); }
+    void recBeginFrame() {
+        ++recFrame;
+        KeyMix m;
+        m.d(v3.tp).d(v3.c).d(v3.s).d(v3.pR).d(v3.pH).d(v3.dR).d(v3.dH).d(v3.vk) << dataGen << std::uint64_t(W) << std::uint64_t(H);
+        recView = m.k;
+        if (recFrame % 120 == 0)
+            for (auto it = recSlots.begin(); it != recSlots.end();) it = recFrame - it->second.seen > 240 ? recSlots.erase(it) : std::next(it);
+    }
+    template <class F>
+    RecSlot* drawRecorded(std::uint64_t id, std::uint64_t key, F&& draw) {
+        if (!recOn()) {
+            draw();
+            return nullptr;
+        }
+        // the world's origin on the screen: a still thing's vertices move with it
+        const double ox = v3.cx - (v3.camX * v3.c - v3.camY * v3.s) * v3.tp, oy = v3.cy - ((v3.camX * v3.s + v3.camY * v3.c) * v3.pR - v3.camH * v3.pH) * v3.tp;
+        key = (KeyMix() << key << recView).k;
+        RecSlot& sl = recSlots[id];
+        sl.seen = recFrame;
+        if (sl.key == key && sl.rec && g2_DrawRecord(ren, sl.rec, float(ox - sl.ox), float(oy - sl.oy))) return &sl;
+        if (sl.key == key && sl.none) {
+            draw();
+            return &sl;
+        }
+        sl.reset();
+        sl.key = key, sl.ox = ox, sl.oy = oy, sl.smoke = RoofSmoke{};
+        const bool rec = g2_BeginRecord(ren);
+        draw();
+        if (rec) sl.rec = g2_EndRecord(ren);
+        sl.none = !sl.rec;
+        return &sl;
+    }
+    void drawWallCached(const WallBox& b) {
+        KeyMix m;
+        m.d(b.x0).d(b.y0).d(b.x1).d(b.y1).d(b.base) << std::uint64_t(b.kind) << std::uint64_t(b.hz) << std::uint64_t(b.flip);
+        const std::uint64_t id = m.k;
+        m.d(b.top) << std::uint64_t(b.a) << std::uint64_t(b.b) << std::uint64_t(b.full) << std::uint64_t(std::int64_t(b.mat)) << b.seed;
+        m.d(b.edgeMid).d(b.edgeLen).d(b.alpha) << std::uint64_t(b.built) << std::uint64_t(b.first) << std::uint64_t(b.last) << std::uint64_t(b.aged)
+                                               << std::uint64_t(b.column);
+        m.d(b.colC.r).d(b.colC.g).d(b.colC.b).d(b.colC.a).str(b.colSet).str(b.material ? b.material : "");
+        drawRecorded(id, m.k, [&] { drawWallBox(b); });
+    }
+    void drawRoofCached(const RoofSolid& r) {
+        KeyMix m;
+        m << std::uint64_t(r.building) << 7u;
+        m.d(r.x0).d(r.y0);
+        const std::uint64_t id = m.k;
+        m.d(r.x1).d(r.y1).d(r.base) << std::uint64_t(r.gable) << std::uint64_t(std::int64_t(r.wallMat)) << std::uint64_t(aged(r.building));
+        m.str(r.cover);
+        for (const auto& [cx, cy] : r.cells) m << std::uint64_t(std::uint32_t(cx)) << std::uint64_t(std::uint32_t(cy));
+        RoofSmoke sm;
+        bool fresh = false;
+        RecSlot* sl = drawRecorded(id, m.k, [&] {
+            fresh = true;
+            roofSmokeOut = &sm;
+            drawRoofSolid(r);
+            roofSmokeOut = nullptr;
+        });
+        if (sl && fresh) sl->smoke = sm;
+        drawRoofSmoke(sl ? sl->smoke : sm);
+    }
     void drawWallBox(const WallBox& b) {
         const bool modules = V3J.value("solids", Json::object()).value("wall_style", std::string("procedural")) == "modules";
         if (!modules && drawWallProc(b)) return;   // LR-180
@@ -6373,20 +6735,13 @@ struct Window::Impl : Ctx {
                 const double t2[4][3] = {{x0 + in, y0 + in, zt}, {x1 - in, y0 + in, zt}, {x1 - in, y1 - in, zt}, {x0 + in, y1 - in, zt}};
                 quad3(t2, ui::Colour(0.1f, 0.08f, 0.07f, 1.0f), nullptr, 1.0f);
                 if (CH.value("smoke", true)) {
-                    const int n = std::clamp(CH.value("smoke_puffs", 5), 1, 12);
-                    const double up = CH.value("smoke_rise_m", 2.6), now = double(SDL_GetTicks()) / 1000.0;
-                    const ui::Colour sc = hexc(CH.value("smoke_colour", std::string("#e8e4dc")).c_str());
-                    for (int k = 0; k < n; ++k) {
-                        const double ph = std::fmod(now * 0.22 + double(k) / n + double(bh & 0xff) / 255.0, 1.0);
-                        float sx, sy;
-                        v3.project(px, py, zt + 0.15 + up * ph, sx, sy);
-                        const float u = float(scale()), sz = std::round(2.0f + 5.0f * float(ph)) * u;
-                        const float dx = std::round(float(std::sin(ph * 5.0 + k * 1.7) * 2.0 + ph * 6.0)) * u;
-                        SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
-                        SDL_SetRenderDrawColorFloat(ren, sc.r, sc.g, sc.b, float((1.0 - ph) * 0.55));
-                        const SDL_FRect pr{std::round(sx + dx - sz / 2), std::round(sy - sz / 2), sz, sz};
-                        SDL_RenderFillRect(ren, &pr);
-                    }
+                    RoofSmoke sm;
+                    sm.on = true, sm.px = px, sm.py = py, sm.zt = zt, sm.bh = bh;
+                    sm.n = std::clamp(CH.value("smoke_puffs", 5), 1, 12);
+                    sm.up = CH.value("smoke_rise_m", 2.6);
+                    sm.c = hexc(CH.value("smoke_colour", std::string("#e8e4dc")).c_str());
+                    if (roofSmokeOut) *roofSmokeOut = sm;   // LR-194: a recorded roof: the smoke goes on live
+                    else drawRoofSmoke(sm);
                 }
             }
         }
@@ -7240,7 +7595,8 @@ struct Window::Impl : Ctx {
         }
         if (prof.on) prof.ms["a.shThings"] += preciseMs() - tA0;
         const double tA1 = prof.on ? preciseMs() : 0;
-        for (const Chunk::Decor* dc : shadowDecor) {   // LR-179: scattered trees and boulders
+        const bool decorGpu = gpuShadows() && drawShadowsGpu(k.shadowX, k.shadowY);   // LR-194
+        for (const Chunk::Decor* dc : decorGpu ? std::vector<const Chunk::Decor*>{} : shadowDecor) {   // LR-179: scattered trees and boulders
             const Sprite up = sprite(*dc->sprite);
             if (!up) continue;
             float sx, sy;
@@ -7248,6 +7604,8 @@ struct Window::Impl : Ctx {
             const double uh = up.src.h * spK(up) / T;
             atmos.shadowSprite(up.tex, up.src, uprightRect(up, sx, sy, s), sy, float(k.shadowX * uh * tp), float(k.shadowY * uh * tp));
         }
+        if (prof.on) prof.ms["a.shDecor"] += preciseMs() - tA1;
+        const double tA2 = prof.on ? preciseMs() : 0;
         for (const Json* p : folk) {
             const auto v = vis.find(ident(*p, "id"));
             if (v == vis.end()) continue;
@@ -7259,6 +7617,7 @@ struct Window::Impl : Ctx {
             const double hgt = atmos.heightOf(beast ? "beast" : "pawn", beast ? 1.0 : 1.7);
             atmos.shadowSprite(img.tex, img.src, d, foot, float(k.shadowX * hgt * tp), float(k.shadowY * hgt * tp));
         }
+        if (prof.on) prof.ms["a.shFolk"] += preciseMs() - tA2;
         {
             std::unordered_set<long long> seen;
             const double hgt = atmos.heightOf("roof", 3.2);
@@ -8960,6 +9319,7 @@ struct Window::Impl : Ctx {
         for (auto& [k, c] : chunks)
             if (c.tex) SDL_DestroyTexture(c.tex);
         groundMeshes.clear();   // LR-194: their GPU meshes go before the renderer
+        recSlots.clear();
         atlas.clear();
         bigAtlas.clear();
         atmos.release();
