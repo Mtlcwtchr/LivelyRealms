@@ -1084,8 +1084,11 @@ int main(int argc, char** argv) {
         bool quit = false;
         game2d::Host host;
         host.remote = to.host + ":" + std::to_string(to.port);
+        std::mutex remoteMu;   // LR-196: the window asks from two threads, the connection takes one call at a time
         host.call = [&](const std::string& method, const std::string& path, const std::string& body, int* code) {
+            std::unique_lock<std::mutex> lk(remoteMu);
             const std::string out = remote.call(method, path, body, code);
+            lk.unlock();
             if (path.rfind("/api/quit", 0) == 0) quit = true;   // the server only lets us go; the window closes
             return out;
         };
@@ -1094,6 +1097,7 @@ int main(int argc, char** argv) {
         host.connect = [&](const std::string& addr) {
             if (!relaunch(argc, argv, addr, playerName)) return false;
             int code = 0;
+            std::lock_guard<std::mutex> lk(remoteMu);
             remote.call("POST", "/api/quit", "{}", &code);
             quit = true;
             return true;
@@ -1250,8 +1254,11 @@ int main(int argc, char** argv) {
         };
         auto pump = [&](long waitUs, int budgetMs) {
             const bool async = app.hasWindow;
-            if (stepper.joinable() && stepDone) joinStep();
-            const bool busy = stepper.joinable();   // a step runs: what touches the world waits for the next round
+            // LR-196: the window asks the world from a thread of its own too: what touches the world here takes
+            // worldMu, and when that thread has it now, waits for the next round instead of holding the frame
+            std::unique_lock<std::mutex> wl(worldMu, std::defer_lock);
+            if (stepper.joinable() && stepDone && wl.try_lock()) joinStep();
+            const bool busy = stepper.joinable() || !(wl.owns_lock() || wl.try_lock());   // a step runs: what touches the world waits for the next round
             const auto pp0 = Clock::now();
             ++ppCalls;
             if (pumpProf && ms(ppSince, pp0) > 2000) {
@@ -1274,7 +1281,8 @@ int main(int argc, char** argv) {
 #endif
                     socket_t cs = accept(ls, reinterpret_cast<sockaddr*>(&peer), &plen);
                     if (cs == INVALID_SOCKET) break;
-                    std::lock_guard<std::mutex> lk(worldMu);
+                    std::unique_lock<std::mutex> lk(worldMu, std::defer_lock);
+                    if (!wl.owns_lock()) lk.lock();
                     serveOne(cs, peer);
                 }
             }
@@ -1312,6 +1320,7 @@ int main(int argc, char** argv) {
                 const long long held = app.talkHeld;
                 const int want = int(std::floor(owed));
                 stepRan = 0, stepMs = stepMaxMs = 0;
+                if (wl.owns_lock()) wl.unlock();   // the step takes it itself
                 stepper = std::thread([&, want, solo, held, budgetMs] {
                     try {
                         std::lock_guard<std::mutex> lk(worldMu);
@@ -1349,7 +1358,31 @@ int main(int argc, char** argv) {
             game2d::Host host;
             host.call = [&](const std::string& method, const std::string& path, const std::string& body, int* code) {
                 Reply r;
+                const auto w0 = Clock::now();
                 std::lock_guard<std::mutex> lk(worldMu);   // LR-185: not while a step runs
+                // LR-196: LR_2D_PROFILE=1: how long the window's calls wait for the world and run, every 2 s
+                struct CallProf {
+                    Clock::time_point a, b;
+                    const std::string& p;
+                    ~CallProf() {
+                        if (!pumpProf) return;
+                        static std::mutex mu;
+                        static double wait = 0, run = 0, wmax = 0, rmax = 0;
+                        static std::string rworst;
+                        static int n = 0;
+                        static auto since = Clock::now();
+                        std::lock_guard<std::mutex> lk(mu);
+                        const auto e = Clock::now();
+                        const double w = std::chrono::duration<double, std::milli>(b - a).count(), r = std::chrono::duration<double, std::milli>(e - b).count();
+                        wait += w, run += r, wmax = std::max(wmax, w), ++n;
+                        if (r > rmax) rmax = r, rworst = p.substr(0, p.find('?'));
+                        if (std::chrono::duration<double, std::milli>(e - since).count() > 2000) {
+                            std::cout << "CALLS " << n << " | wait " << wait << " ms (max " << wmax << ") run " << run << " ms (max " << rmax << " " << rworst << ")"
+                                      << std::endl;
+                            wait = run = wmax = rmax = 0, n = 0, since = e;
+                        }
+                    }
+                } callProf{w0, Clock::now(), path};
                 app.text.player = 1;   // LR-160: the host's own window
                 app.loopback = true;
                 dispatch(app, r, method, path, body);

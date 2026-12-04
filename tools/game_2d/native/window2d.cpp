@@ -21,7 +21,10 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <condition_variable>
 #include <deque>
+#include <functional>
+#include <mutex>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -206,6 +209,7 @@ struct Chunk {
     std::string body;
     SDL_Texture* tex = nullptr;
     bool painted = false, glyph = false, as3d = false;
+    std::uint64_t paintGen = 0;   // LR-196: the paint asked of it (a terrain painted for an older one is dropped)
     double at = 0;
     // LR-179: what the scatter rules grew on this chunk (nature2d.json)
     struct Decor {
@@ -960,7 +964,7 @@ struct Window::Impl : Ctx {
     int zoom = 2;
     bool follow = false, glyphs = false, altDown = false, fullscreen = false;
     std::string roofMode = "auto";
-    double lastFrame = 0, lastPoll = -1e9, lastBar = -1e9;
+    double lastFrame = 0, lastPoll = -1e9, lastBar = -1e9, lastPollAsk = -1e9;
     long long lastInvite = 0;   // LR-157: the NPC's ask the talk window was opened for
     long long worldGen = -1;     // LR-160: the server's world (a new game or a load changes it)
     long long eventSeq = -1;     // LR-160: the shared acts seen
@@ -1060,6 +1064,82 @@ struct Window::Impl : Ctx {
         return code == 200 ? parseOr(b, Json()) : Json();
     }
     Json cmd(const Json& body) override { return post("/api/cmd", body); }
+    // LR-196: the map's chunks, the state's poll and the bar's check go to the world from a thread of their own:
+    // a call waits for the sim's step (the world is the step's while it runs) and a chunk's answer is a big
+    // JSON to make and to read, so on the frame's thread they were the stalls of a walk. The answers come
+    // back to the frame's thread (takeCalls) and are used there; a new world drops the ones still on the way.
+    struct Call {
+        std::string method, path, body;
+        std::function<void(int, std::string&, Json&)> done;
+        bool parse = true;
+        int epoch = 0;
+        int code = 0;
+        std::string out;
+        Json j;
+    };
+    std::mutex callMu;
+    std::condition_variable callCv;
+    std::deque<Call> callTodo, callDone;
+    std::thread caller;
+    bool callStop = false;
+    int callEpoch = 0;
+    void callAsync(const std::string& method, const std::string& path, const std::string& body, std::function<void(int, std::string&, Json&)> done,
+                   bool parse = true) {
+        if (!caller.joinable()) {   // no thread (stopped): as before, at once
+            Call c{method, path, body, std::move(done), parse};
+            c.out = host->call(method, path, body, &c.code);
+            if (parse && c.code == 200) c.j = parseOr(c.out, Json());
+            c.done(c.code, c.out, c.j);
+            return;
+        }
+        std::lock_guard<std::mutex> lk(callMu);
+        callTodo.push_back(Call{method, path, body, std::move(done), parse, callEpoch});
+        callCv.notify_one();
+    }
+    void startCaller() {
+        if (caller.joinable() || SDL_getenv("LR_2D_SYNC_CALLS")) return;
+        callStop = false;
+        caller = std::thread([this] {
+            for (;;) {
+                Call c;
+                {
+                    std::unique_lock<std::mutex> lk(callMu);
+                    callCv.wait(lk, [&] { return callStop || !callTodo.empty(); });
+                    if (callStop) return;
+                    c = std::move(callTodo.front());
+                    callTodo.pop_front();
+                }
+                try {
+                    c.out = host->call(c.method, c.path, c.body, &c.code);
+                    if (c.parse && c.code == 200) c.j = parseOr(c.out, Json());
+                } catch (const std::exception& e) {
+                    c.code = 0, c.out = e.what();
+                }
+                std::lock_guard<std::mutex> lk(callMu);
+                callDone.push_back(std::move(c));
+            }
+        });
+    }
+    void stopCaller() {
+        if (!caller.joinable()) return;
+        {
+            std::lock_guard<std::mutex> lk(callMu);
+            callStop = true;
+            callTodo.clear();
+        }
+        callCv.notify_all();
+        caller.join();
+        callDone.clear();
+    }
+    void takeCalls() {
+        std::deque<Call> got;
+        {
+            std::lock_guard<std::mutex> lk(callMu);
+            got.swap(callDone);
+        }
+        for (Call& c : got)
+            if (c.epoch == callEpoch) c.done(c.code, c.out, c.j);
+    }
     void toast(const std::string& t) override {
         if (t.empty()) return;
         toastText = t;
@@ -1146,6 +1226,9 @@ struct Window::Impl : Ctx {
     void menuPause(bool on) override { cmd({{"op", "pause"}, {"on", on}, {"menu", true}}); }
     // a new world in play: the map, the people, the camera start over
     void worldChanged(const Json& view) override {
+        ++callEpoch;   // LR-196: the answers on the way are the old world's
+        waitPaintJobs();
+        chunkAsked.clear(), pollAsked = barAsked = false;
         for (auto& [k, c] : chunks)
             if (c.tex) SDL_DestroyTexture(c.tex);
         chunks.clear();
@@ -2436,6 +2519,7 @@ struct Window::Impl : Ctx {
     // LR-142: the content was reloaded (a JSON changed on disk): read the sprites, the map rules
     // and the HUD again, keep the camera and the quick bar, repaint everything.
     void reloadStatic() {
+        waitPaintJobs();   // LR-196
         const double cx = camX, cy = camY;
         const auto keepSlots = slots;
         UI.clear();
@@ -2448,7 +2532,7 @@ struct Window::Impl : Ctx {
         atlas.clear();
         bigAtlas.clear();
         tileStones.clear();
-        for (auto& [k, c] : chunks) c.painted = false;
+        for (auto& [k, c] : chunks) repaint(c);
         std::cout << "window: data reloaded" << std::endl;
     }
 
@@ -2673,10 +2757,12 @@ struct Window::Impl : Ctx {
         for (auto& [k, c] : chunks) c.scattered = false;
     }
     // LR-185: rows [0, n) split over the cores (the painting of a chunk: each row writes only its own pixels)
+    static inline thread_local bool paintJobThread = false;   // LR-196
     template <class F>
     static void parallelRows(int n, F&& f) {
         static const int cores = SDL_getenv("LR_2D_PAINT_THREADS") ? std::max(1, std::atoi(SDL_getenv("LR_2D_PAINT_THREADS"))) : int(std::clamp(std::thread::hardware_concurrency(), 1u, 12u));
-        const int k = std::min(cores, std::max(1, n / 16));
+        // LR-196: a terrain painted on a thread of its own takes a third of the cores, the frame keeps the rest
+        const int k = std::min(paintJobThread ? std::max(1, cores / 3) : cores, std::max(1, n / 16));
         if (k <= 1) return void(f(0, n));
         std::vector<std::thread> ts;
         ts.reserve(std::size_t(k - 1));
@@ -3076,6 +3162,7 @@ struct Window::Impl : Ctx {
     int wearDirtMat = -1, wearMossMat = -1;
     bool painted3d() const { return paintOn && use3d(); }
     void loadPaint() {
+        waitPaintJobs();   // LR-196: they read the paint's settings
         paintMats.clear();
         paintOfGround.clear();
         paintRock = paintSnow = paintEarth = -1;
@@ -3184,7 +3271,7 @@ struct Window::Impl : Ctx {
         snowSteep = sn.value("steep_max", 1e9);
         snowProm = sn.value("prominence_m", 0.0), snowPromR = std::clamp(sn.value("prominence_r_m", 64.0), 8.0, 128.0), snowAlways = sn.value("always_from_m", 1e9);
         if (paintMats.empty()) paintOn = false;
-        for (auto& [k, c] : chunks) c.painted = false;
+        for (auto& [k, c] : chunks) repaint(c);
     }
     // a corner's height anywhere (the chunk's own patch or a neighbour's; clamped into `own`)
     double cornerH(const HeightPatch& own, int gx, int gy) const {
@@ -3201,11 +3288,32 @@ struct Window::Impl : Ctx {
     // the natural ground of a chunk painted pixel by pixel over its tiles: the material by the
     // slope and the height, the tone by the light, the strata and the noise; roads, floors,
     // fields and water stay tiles (their pixels are left clear)
-    void paintTerrain(const Chunk& c, int x0, int y0, int w, int h, const std::string& ground) {
+    // LR-196: the painted terrain of a chunk is made on a thread of its own (a few hundred ms of the pixels'
+    // noise and light); what it reads of the window (the heights round it, the neighbours' ground, the pavings)
+    // is taken here first, and the picture is laid on the chunk's texture when it is ready (paintTerrainOut)
+    struct PaintJob {
+        std::thread th;
+        std::atomic<bool> done{false};
+        std::uint64_t gen = 0;
+        int PW = 0, PH = 0;
+        std::vector<std::uint32_t> buf;
+        std::vector<std::uint8_t> cellMat;
+        bool ok = false;
+        ~PaintJob() {
+            if (th.joinable()) th.join();
+        }
+    };
+    std::map<long long, std::unique_ptr<PaintJob>> paintJobs;
+    std::uint64_t paintSeq = 0;
+    void repaint(Chunk& c) { c.painted = false, c.paintGen = ++paintSeq; }
+    void waitPaintJobs() { paintJobs.clear(); }   // each joins its thread
+    std::unique_ptr<PaintJob> paintTerrainJob(const Chunk& c, int x0, int y0, int w, int h, const std::string& ground) {
+        auto job = std::make_unique<PaintJob>();
+        job->gen = c.paintGen;
         const auto hi = heights.find((long long)int(std::floor(double(x0) / CH)) * 65536 + int(std::floor(double(y0) / CH)));
-        if (hi == heights.end() || w <= 0 || h <= 0) return;
+        if (hi == heights.end() || w <= 0 || h <= 0) { job->done = true; return job; }
         const HeightPatch& own = hi->second;
-        if (own.w != w || own.h != h) return;
+        if (own.w != w || own.h != h) { job->done = true; return job; }
         const int P = paintPpm, PW = w * P, PH = h * P;
         const std::map<std::string, std::string>* beltTiles = nullptr;   // LR-185: the nearest settlement's set paves its own way
         if (!tileBySet.empty())
@@ -3216,26 +3324,6 @@ struct Window::Impl : Ctx {
         std::vector<float> cor(std::size_t(CW) * std::size_t(CHh));
         for (int y = 0; y < CHh; ++y)
             for (int x = 0; x < CW; ++x) cor[std::size_t(y) * CW + x] = float(cornerH(own, x0 + x - 2, y0 + y - 2));
-        // LR-185: the slope that picks rock and snow, taken over 4 m and softened, so a cliff's border is one line
-        // (the pixel's own slope still lights it); per corner of the metre grid
-        std::vector<float> slopeM(std::size_t(w + 1) * std::size_t(h + 1));
-        for (int y = 0; y <= h; ++y)
-            for (int x = 0; x <= w; ++x) {
-                auto C = [&](int ax, int ay) { return double(cor[std::size_t(std::clamp(ay + 2, 0, CHh - 1)) * CW + std::clamp(ax + 2, 0, CW - 1)]); };
-                double sum = 0;
-                for (int d = 1; d <= 2; ++d) {
-                    const double gx2 = (C(x + d, y) - C(x - d, y)) / (2.0 * d), gy2 = (C(x, y + d) - C(x, y - d)) / (2.0 * d);
-                    sum += std::sqrt(gx2 * gx2 + gy2 * gy2);
-                }
-                slopeM[std::size_t(y) * (w + 1) + x] = float(sum / 2);
-            }
-        auto slopeAt = [&](double lx, double ly) {
-            lx = std::clamp(lx, 0.0, double(w) - 1e-6), ly = std::clamp(ly, 0.0, double(h) - 1e-6);
-            const int ix = int(lx), iy = int(ly);
-            const double tx = lx - ix, ty = ly - iy;
-            auto S = [&](int a, int b2) { return double(slopeM[std::size_t(b2) * (w + 1) + a]); };
-            return (S(ix, iy) * (1 - tx) + S(ix + 1, iy) * tx) * (1 - ty) + (S(ix, iy + 1) * (1 - tx) + S(ix + 1, iy + 1) * tx) * ty;
-        };
         // the cells' materials with a ring of 1 (the neighbours' ground where they are known)
         const int GW = w + 2;
         std::vector<int> gm(std::size_t(GW) * std::size_t(h + 2), -2);
@@ -3260,6 +3348,64 @@ struct Window::Impl : Ctx {
                 }
                 gm[std::size_t(y + 1) * GW + (x + 1)] = m;
             }
+        // the lowest ground within snowPromR of a coarse grid's points (every 8 m): a point's
+        // rise over it is how much of a peak it is
+        const int LS = 8, LW = w / LS + 2, LH = h / LS + 2;
+        std::vector<float> low;
+        if (paintSnow >= 0 && snowProm > 0) {
+            // minima of 8 m blocks first, then of the blocks within the radius
+            const int R = int(std::ceil(snowPromR / LS)), BW = LW + 2 * R, BH = LH + 2 * R;
+            std::vector<float> blk(std::size_t(BW) * std::size_t(BH));
+            for (int by = 0; by < BH; ++by)
+                for (int bx = 0; bx < BW; ++bx) {
+                    float m = 1e9f;
+                    for (int sy = 0; sy < 2; ++sy)
+                        for (int sx = 0; sx < 2; ++sx) m = std::min(m, float(cornerH(own, x0 + (bx - R) * LS + sx * 4, y0 + (by - R) * LS + sy * 4)));
+                    blk[std::size_t(by) * BW + bx] = m;
+                }
+            low.resize(std::size_t(LW) * std::size_t(LH));
+            for (int ly2 = 0; ly2 < LH; ++ly2)
+                for (int lx2 = 0; lx2 < LW; ++lx2) {
+                    float m = 1e9f;
+                    for (int dy = -R; dy <= R; ++dy)
+                        for (int dx = -R; dx <= R; ++dx)
+                            if (dx * dx + dy * dy <= R * R) m = std::min(m, blk[std::size_t(ly2 + R + dy) * BW + (lx2 + R + dx)]);
+                    low[std::size_t(ly2) * LW + lx2] = m;
+                }
+        }
+        // LR-185: each ground's paving (the belt's own), found once here: the rows below run on several cores and only read it
+        std::vector<const TileStones*> tileOfGround(names.size(), nullptr);
+        for (std::size_t g = 0; g < names.size(); ++g) {
+            if (!names[g].is_string()) continue;
+            std::string tname = tileSprite(names[g].get<std::string>(), 0);
+            if (beltTiles) if (const auto bt = beltTiles->find(tname); bt != beltTiles->end()) tname = bt->second;
+            tileOfGround[g] = &stonesOf(tname);
+        }
+        const View3d v3c = v3;
+        PaintJob* out = job.get();
+        job->th = std::thread([=, this, ground = std::string(ground)]() mutable {
+        const View3d& v3 = v3c;   // the camera as it was asked with
+        paintJobThread = true;
+        // LR-185: the slope that picks rock and snow, taken over 4 m and softened, so a cliff's border is one line
+        // (the pixel's own slope still lights it); per corner of the metre grid
+        std::vector<float> slopeM(std::size_t(w + 1) * std::size_t(h + 1));
+        for (int y = 0; y <= h; ++y)
+            for (int x = 0; x <= w; ++x) {
+                auto C = [&](int ax, int ay) { return double(cor[std::size_t(std::clamp(ay + 2, 0, CHh - 1)) * CW + std::clamp(ax + 2, 0, CW - 1)]); };
+                double sum = 0;
+                for (int d = 1; d <= 2; ++d) {
+                    const double gx2 = (C(x + d, y) - C(x - d, y)) / (2.0 * d), gy2 = (C(x, y + d) - C(x, y - d)) / (2.0 * d);
+                    sum += std::sqrt(gx2 * gx2 + gy2 * gy2);
+                }
+                slopeM[std::size_t(y) * (w + 1) + x] = float(sum / 2);
+            }
+        auto slopeAt = [&](double lx, double ly) {
+            lx = std::clamp(lx, 0.0, double(w) - 1e-6), ly = std::clamp(ly, 0.0, double(h) - 1e-6);
+            const int ix = int(lx), iy = int(ly);
+            const double tx = lx - ix, ty = ly - iy;
+            auto S = [&](int a, int b2) { return double(slopeM[std::size_t(b2) * (w + 1) + a]); };
+            return (S(ix, iy) * (1 - tx) + S(ix + 1, iy) * tx) * (1 - ty) + (S(ix, iy + 1) * (1 - tx) + S(ix + 1, iy + 1) * tx) * ty;
+        };
         // the smooth height (Catmull-Rom over the corners) on the paint's grid with a ring of 1
         const int HW = PW + 2, HH = PH + 2;
         std::vector<float> H(std::size_t(HW) * std::size_t(HH));
@@ -3293,31 +3439,6 @@ struct Window::Impl : Ctx {
             }
         }
         });
-        // the lowest ground within snowPromR of a coarse grid's points (every 8 m): a point's
-        // rise over it is how much of a peak it is
-        const int LS = 8, LW = w / LS + 2, LH = h / LS + 2;
-        std::vector<float> low;
-        if (paintSnow >= 0 && snowProm > 0) {
-            // minima of 8 m blocks first, then of the blocks within the radius
-            const int R = int(std::ceil(snowPromR / LS)), BW = LW + 2 * R, BH = LH + 2 * R;
-            std::vector<float> blk(std::size_t(BW) * std::size_t(BH));
-            for (int by = 0; by < BH; ++by)
-                for (int bx = 0; bx < BW; ++bx) {
-                    float m = 1e9f;
-                    for (int sy = 0; sy < 2; ++sy)
-                        for (int sx = 0; sx < 2; ++sx) m = std::min(m, float(cornerH(own, x0 + (bx - R) * LS + sx * 4, y0 + (by - R) * LS + sy * 4)));
-                    blk[std::size_t(by) * BW + bx] = m;
-                }
-            low.resize(std::size_t(LW) * std::size_t(LH));
-            for (int ly2 = 0; ly2 < LH; ++ly2)
-                for (int lx2 = 0; lx2 < LW; ++lx2) {
-                    float m = 1e9f;
-                    for (int dy = -R; dy <= R; ++dy)
-                        for (int dx = -R; dx <= R; ++dx)
-                            if (dx * dx + dy * dy <= R * R) m = std::min(m, blk[std::size_t(ly2 + R + dy) * BW + (lx2 + R + dx)]);
-                    low[std::size_t(ly2) * LW + lx2] = m;
-                }
-        }
         const double ln = std::sqrt(v3.light[0] * v3.light[0] + v3.light[1] * v3.light[1] + v3.light[2] * v3.light[2]);
         const double lx = v3.light[0] / ln, ly = v3.light[1] / ln, lz = v3.light[2] / ln;
         auto fbm = [](double x, double y, std::uint32_t seed) { return (noise2(x, y, seed) * 2 + noise2(x * 2.3 + 11.7, y * 2.3 - 4.1, seed + 1u)) / 3; };
@@ -3330,14 +3451,6 @@ struct Window::Impl : Ctx {
         std::vector<std::int16_t> matBuf(buf.size(), -1);   // LR-185: the pixel's material (-1 a tile) and its tone, for the edges
         std::vector<std::uint8_t> toneBuf(buf.size(), 0);
         const double step = 1.0 / P;
-        // LR-185: each ground's paving (the belt's own), found once here: the rows below run on several cores and only read it
-        std::vector<const TileStones*> tileOfGround(names.size(), nullptr);
-        for (std::size_t g = 0; g < names.size(); ++g) {
-            if (!names[g].is_string()) continue;
-            std::string tname = tileSprite(names[g].get<std::string>(), 0);
-            if (beltTiles) if (const auto bt = beltTiles->find(tname); bt != beltTiles->end()) tname = bt->second;
-            tileOfGround[g] = &stonesOf(tname);
-        }
         parallelRows(PH, [&](int r0, int r1) {
         for (int py = r0; py < r1; ++py)
             for (int px = 0; px < PW; ++px) {
@@ -3520,6 +3633,16 @@ struct Window::Impl : Ctx {
                 }
             });
         }
+        out->PW = PW, out->PH = PH, out->buf = std::move(buf), out->cellMat = std::move(cellMat), out->ok = true;
+        out->done = true;
+        });
+        return job;
+    }
+    void paintTerrainOut(const Chunk& c, int x0, int y0, int w, int h, PaintJob& job) {
+        if (!job.ok) return;
+        const int PW = job.PW, PH = job.PH;
+        std::vector<std::uint32_t>& buf = job.buf;
+        std::vector<std::uint8_t>& cellMat = job.cellMat;
         {   // LR-185: what grows follows the painted land
             auto& pc = paintCells[(long long)int(std::floor(double(x0) / CH)) * 65536 + int(std::floor(double(y0) / CH))];
             if (pc != cellMat) pc = std::move(cellMat), const_cast<Chunk&>(c).scattered = false;
@@ -4021,6 +4144,10 @@ struct Window::Impl : Ctx {
             }
         return atlas.put(k, p);
     }
+    // LR-196: a cell the painted terrain covers whole (its ground has a paint): its tile and edges are not drawn under it
+    bool paintedOver(int gi) const {
+        return !glyphs && painted3d() && gi >= 0 && gi < int(paintOfGround.size()) && paintOfGround[std::size_t(gi)] >= 0 && !SDL_getenv("LR_2D_TILES_UNDER");
+    }
     void blendGround(const Json& j, const std::string& ground, const std::string& var, const Json& names) {
         const Json B = MAP.value("blend", Json::object());
         if (!B.contains("order") || !B["order"].is_array()) return;
@@ -4051,7 +4178,7 @@ struct Window::Impl : Ctx {
         for (int y = 0; y < h; ++y)
             for (int x = 0; x < w; ++x) {
                 const int own = G(x, y), ro = R(own);
-                if (ro < 0) continue;
+                if (ro < 0 || paintedOver(own)) continue;
                 const std::size_t i = std::size_t(y * w + x);
                 const int v = i * 2 + 1 < var.size() ? std::stoi(var.substr(i * 2, 2), nullptr, 16) : 0;
                 // the higher grounds round the cell, lowest rank first so the highest lies on top
@@ -4075,10 +4202,31 @@ struct Window::Impl : Ctx {
                 }
             }
     }
-    void paintChunk(Chunk& c) {
+    // LR-196: false while its painted terrain is still being made (the old picture stays meanwhile)
+    bool paintChunk(Chunk& c) {
+        std::unique_ptr<PaintJob> terrain;
+        if (!glyphs && painted3d()) {
+            const Json& j = c.j;
+            const int w = int(num(j, "w")), h = int(num(j, "h")), x0 = int(num(j, "x0")), y0 = int(num(j, "y0"));
+            const long long key = (long long)int(std::floor(double(x0) / CH)) * 65536 + int(std::floor(double(y0) / CH));
+            std::unique_ptr<PaintJob>& job = paintJobs[key];
+            if (job && job->done && job->gen != c.paintGen) job.reset();   // made for an older paint
+            if (!job) {
+                int running = 0;
+                for (const auto& [k, pj] : paintJobs)
+                    if (pj && !pj->done) ++running;
+                if (running >= 1) return false;
+                timed("p.terrainIn", [&] { job = paintTerrainJob(c, x0, y0, w, h, str(j, "ground")); });
+                if (SDL_getenv("LR_2D_SYNC_PAINT") && job->th.joinable()) job->th.join();
+            }
+            if (!job->done) return false;
+            if (job->th.joinable()) job->th.join();
+            terrain = std::move(job);
+            paintJobs.erase(key);
+        }
         if (!c.tex) {
             c.tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, CH * T, CH * T);
-            if (!c.tex) return;
+            if (!c.tex) return false;
             SDL_SetTextureScaleMode(c.tex, SDL_SCALEMODE_NEAREST);
             SDL_SetTextureBlendMode(c.tex, SDL_BLENDMODE_BLEND);
         }
@@ -4095,6 +4243,7 @@ struct Window::Impl : Ctx {
             for (int x = 0; x < w; ++x) {
                 const std::size_t i = std::size_t(y * w + x);
                 const int gi = i < ground.size() ? ground[i] - 97 : 0;
+                if (paintedOver(gi)) continue;
                 int v = 0;
                 if (i * 2 + 1 < var.size()) v = std::stoi(var.substr(i * 2, 2), nullptr, 16);
                 const std::string gname = gi >= 0 && gi < int(names.size()) ? names[std::size_t(gi)].get<std::string>() : "grass";
@@ -4110,8 +4259,8 @@ struct Window::Impl : Ctx {
                 const int rot = turn ? (v >> 4) & 3 : 0;
                 blit(sp, float(x * T), float(y * T), T, T, 1.0f, rot * 90.0);
             }
-        if (!glyphs) blendGround(j, ground, var, names);   // LR-178: pixel edges between the grounds
-        if (!glyphs && painted3d()) paintTerrain(c, x0, y0, w, h, ground);   // LR-179: one painted terrain over the natural ground
+        if (!glyphs) timed("p.blend", [&] { blendGround(j, ground, var, names); });   // LR-178: pixel edges between the grounds
+        if (terrain) timed("p.terrainOut", [&] { paintTerrainOut(c, x0, y0, w, h, *terrain); });   // LR-179: one painted terrain over the natural ground
         // LR-156: the relief: lower ground a little darker (the cliffs come over the crops)
         const std::string level = str(j, "level");
         const Json crules = CLIFFS.value("rules", Json::object());
@@ -4217,14 +4366,34 @@ struct Window::Impl : Ctx {
         c.painted = true;
         c.glyph = glyphs;
         c.as3d = use3d();
+        return true;
+    }
+    bool paintBusy(const Chunk& c) const {   // LR-196: its terrain is being made
+        const long long key = (long long)int(std::floor(num(c.j, "x0") / CH)) * 65536 + int(std::floor(num(c.j, "y0") / CH));
+        return paintJobs.count(key) > 0;
     }
     // LR-185: LR_2D_PROFILE=1: where a frame's time goes, printed every 2 s (ms a frame); LR_2D_PAN="dx,dy" m/s moves the camera
+    // LR-196: the chunks of this frame with the ring round the view; a ring chunk's piece of work (a paint, a
+    // mesh, the scatter, the grass, the trees, the shadows) only one a frame
+    std::vector<std::pair<int, int>> warmVc;
+    std::set<long long> warmKeys;
+    bool warmUsed = false;
+    bool mayBuild(int cx, int cy) {
+        if (warmKeys.count((long long)cx * 65536 + cy)) return true;
+        if (warmUsed) return false;
+        warmUsed = true;
+        return true;
+    }
     struct Prof {
         bool on = false;
         double since = 0;
         int frames = 0;
         std::map<std::string, double> ms;   // a part -> its ms over the window
         std::map<std::string, int> n;       // a count -> over the window
+        // LR-194: the worst frame of the window (a hitch) and where its time went
+        double last = 0, worst = 0;
+        std::map<std::string, double> before, worstParts;
+        int hitches = 0;   // frames over 33 ms
     } prof;
     double panX = 0, panY = 0;
     template <class F>
@@ -4239,6 +4408,21 @@ struct Window::Impl : Ctx {
         ++prof.frames;
         const double t = preciseMs();
         if (prof.since == 0) prof.since = t;
+        if (prof.last > 0) {
+            const double dt = t - prof.last;
+            if (dt > 33) ++prof.hitches;
+            if (dt > prof.worst) {
+                prof.worst = dt;
+                prof.worstParts.clear();
+                for (const auto& [k, v] : prof.ms) {
+                    const auto b = prof.before.find(k);
+                    const double d = v - (b == prof.before.end() ? 0.0 : b->second);
+                    if (d > 0.5) prof.worstParts[k] = d;
+                }
+            }
+        }
+        prof.last = t;
+        prof.before = prof.ms;
         if (t - prof.since < 2000) return;
         const double f = std::max(1, prof.frames);
         std::cerr << "PROF fps " << int(f * 1000 / (t - prof.since)) << " zoom " << zoom << (farZoom ? " far" : "") << " chunks " << chunks.size() << " |";
@@ -4250,20 +4434,37 @@ struct Window::Impl : Ctx {
             std::cerr << " | gpu draws " << g.draws << " passes " << g.passes << " uploads " << g.uploads << " cmds " << g.commands << " verts " << g.vertices;
         }
         std::cerr << std::endl;
+        {   // LR-194: the hitches
+            std::vector<std::pair<double, std::string>> top;
+            for (const auto& [k, v] : prof.worstParts) top.push_back({v, k});
+            std::sort(top.rbegin(), top.rend());
+            std::cerr << "HITCH worst " << std::fixed << std::setprecision(1) << prof.worst << " ms, frames over 33 ms " << prof.hitches << " |";
+            for (std::size_t i = 0; i < top.size() && i < 10; ++i) std::cerr << " " << top[i].second << " " << top[i].first;
+            std::cerr << std::endl;
+        }
         prof.ms.clear(), prof.n.clear(), prof.frames = 0, prof.since = t;
+        prof.before.clear(), prof.worstParts.clear(), prof.worst = 0, prof.hitches = 0;
     }
-    void requestChunk(int cx, int cy) {
+    std::set<long long> chunkAsked;   // LR-196: chunks asked for, their answers on the way
+    // a chunk asked for (from the calls' thread); false when it is on the way already or too many are
+    bool requestChunk(int cx, int cy) {
+        const long long key = (long long)cx * 65536 + cy;
+        if (chunkAsked.count(key) || (caller.joinable() && chunkAsked.size() >= 4)) return false;
+        chunkAsked.insert(key);
+        callAsync("GET",
+                  "/api/grid?x=" + std::to_string(cx * CH) + "&y=" + std::to_string(cy * CH) + "&w=" + std::to_string(CH) + "&h=" + std::to_string(CH), "",
+                  [this, cx, cy, key](int code, std::string& b, Json& nj) {
+                      chunkAsked.erase(key);
+                      if (code == 200) timed("chunkIn", [&] { chunkCame(cx, cy, b, nj); });
+                  });
+        return true;
+    }
+    void chunkCame(int cx, int cy, std::string& b, Json& nj) {
         const std::string k = std::to_string(cx) + "," + std::to_string(cy);
-        int code = 0;
-        std::string b;
-        timed("req", [&] { b = host->call("GET", "/api/grid?x=" + std::to_string(cx * CH) + "&y=" + std::to_string(cy * CH) +
-                                                     "&w=" + std::to_string(CH) + "&h=" + std::to_string(CH),
-                                          "", &code); });
-        if (code != 200) return;
         Chunk& c = chunks[k];
         c.at = nowMs();
         if (c.painted && c.body == b) return;
-        Json nj = parseOr(b, Json::object());
+        if (!nj.is_object()) nj = Json::object();
         // LR-185: only the things changed (a felled tree, a dropped pot, a crop's growth shows in "things" too): the
         // painted ground and its neighbours stay as they are; a repaint of nine chunks every few seconds was a stall
         auto groundSig = [](const Json& j) {
@@ -4286,13 +4487,13 @@ struct Window::Impl : Ctx {
         const bool landChanged = !c.painted || !c.j.is_object() || str(nj, "ground") != str(c.j, "ground") || nj.value("hm", Json()) != c.j.value("hm", Json());
         c.body = b;
         c.j = std::move(nj);
-        c.painted = false;
+        repaint(c);
         ++chunkVersion;
         // LR-179: the ground edges and the scatter look over the border: the neighbours follow
         for (int dy = -1; dy <= 1; ++dy)
             for (int dx = -1; dx <= 1; ++dx)
                 if (const auto nb = chunks.find(std::to_string(cx + dx) + "," + std::to_string(cy + dy)); nb != chunks.end() && (landChanged || (dx == 0 && dy == 0)))
-                    nb->second.painted = false, nb->second.scattered = false;
+                    repaint(nb->second), nb->second.scattered = false;
         // LR-178: the corner heights (decimetres) for the 3D view
         const Json& hm = c.j.contains("hm") ? c.j["hm"] : Json();
         const int w = int(num(c.j, "w")), h = int(num(c.j, "h"));
@@ -4355,14 +4556,34 @@ struct Window::Impl : Ctx {
     // --- polling -----------------------------------------------------------------------------
     std::set<std::string> shownOutcomes;   // LR-125
     bool outcomesPrimed = false;
-    void poll() {
-        lastPoll = nowMs();
+    bool pollAsked = false, barAsked = false;   // LR-196
+    std::string pollQuery() const {
         const int r = int(std::ceil(std::hypot(mapW(), mapH()) / tilePx())) + 30;
         std::string q = "/api/state?vx=" + std::to_string(int(std::lround(camX))) + "&vy=" + std::to_string(int(std::lround(camY))) +
                         "&vr=" + std::to_string(r);
         if (selId >= 0) q += "&sel=" + std::to_string(selId);
         q += "&fs=" + std::to_string(fightSeen);   // LR-152: the fights after the last one seen
-        const Json s = get(q);
+        return q;
+    }
+    int pollSeq = 0;
+    void poll() {
+        lastPoll = nowMs();
+        ++pollSeq;   // an answer still on the way is older than this one
+        polled(get(pollQuery()));
+    }
+    // LR-196: the poll of every quarter second from the calls' thread
+    void pollAsync() {
+        if (pollAsked) return;
+        pollAsked = true;
+        lastPollAsk = nowMs();
+        callAsync("GET", pollQuery(), "", [this, seq = pollSeq](int code, std::string&, Json& s) {
+            pollAsked = false;
+            if (code != 200 || seq != pollSeq) return;
+            lastPoll = nowMs();
+            timed("polled", [&] { polled(s); });
+        });
+    }
+    void polled(const Json& s) {
         if (!s.is_object()) return;
         // LR-160: another player made a new world or loaded one: this window starts over on it
         if (const long long gen = s.contains("world_gen") && s["world_gen"].is_number() ? s["world_gen"].get<long long>() : -1;
@@ -4457,13 +4678,25 @@ struct Window::Impl : Ctx {
         selCard = Json();
         poll();
     }
+    Json barBody() const {
+        Json list = Json::array();
+        for (const Slot& s : slots) list.push_back({{"kind", s.kind}, {"id", s.id}, {"target", s.target}});
+        return {{"slots", list}, {"target", selId >= 0 && selId != me ? selId : 0}};
+    }
     void checkBar() {
         lastBar = nowMs();
         if (me < 0) return;
-        Json list = Json::array();
-        for (const Slot& s : slots) list.push_back({{"kind", s.kind}, {"id", s.id}, {"target", s.target}});
-        const Json c = post("/api/bar", {{"slots", list}, {"target", selId >= 0 && selId != me ? selId : 0}});
+        const Json c = post("/api/bar", barBody());
         if (c.is_array()) checked = c;
+    }
+    void checkBarAsync() {   // LR-196
+        lastBar = nowMs();
+        if (me < 0 || barAsked) return;
+        barAsked = true;
+        callAsync("POST", "/api/bar", barBody().dump(), [this](int code, std::string&, Json& c) {
+            barAsked = false;
+            if (code == 200 && c.is_array()) checked = c;
+        });
     }
 
     // --- smoothing: pawns slide over the cells toward where the sim puts them --------------
@@ -4743,21 +4976,38 @@ struct Window::Impl : Ctx {
         const auto vc = visibleChunks();
         int asked = 0, repaints = 0;
         const double t = nowMs();
-        for (const auto& [cx, cy] : vc) {
+        // LR-196: the ring of chunks round the view comes and is made ready ahead (asked, painted, its meshes and
+        // scatter built), one piece of work a frame (mayBuild), so a walk finds them ready at the edge
+        warmUsed = false;
+        warmVc = vc;
+        warmKeys.clear();
+        for (const auto& [cx, cy] : vc) warmKeys.insert((long long)cx * 65536 + cy);
+        if (vc.size() <= 48 && !SDL_getenv("LR_2D_NO_WARM")) {
+            int x0 = 1 << 30, y0 = 1 << 30, x1 = -1, y1 = -1;
+            for (const auto& [cx, cy] : vc) x0 = std::min(x0, cx), y0 = std::min(y0, cy), x1 = std::max(x1, cx), y1 = std::max(y1, cy);
+            const double size = num(ST, "size", 12000);
+            std::vector<std::pair<double, std::pair<int, int>>> ring;
+            for (int cy = y0 - 1; cy <= y1 + 1; ++cy)
+                for (int cx = x0 - 1; cx <= x1 + 1; ++cx)
+                    if (cx >= 0 && cy >= 0 && cx * CH < size && cy * CH < size && !warmKeys.count((long long)cx * 65536 + cy))
+                        ring.push_back({std::hypot((cx + 0.5) * CH - camX, (cy + 0.5) * CH - camY), {cx, cy}});
+            std::sort(ring.begin(), ring.end());
+            for (const auto& r : ring) warmVc.push_back(r.second);
+        }
+        for (const auto& [cx, cy] : warmVc) {
+            const bool seen = warmKeys.count((long long)cx * 65536 + cy) > 0;
             const std::string k = std::to_string(cx) + "," + std::to_string(cy);
             auto it = chunks.find(k);
             if (it == chunks.end()) {
-                if (asked++ < 3) requestChunk(cx, cy);
+                if (asked < 3 && requestChunk(cx, cy)) ++asked;
                 continue;
             }
             Chunk& c = it->second;
-            if (t - c.at > 8000 && asked < 3) {
-                ++asked;
-                requestChunk(cx, cy);   // things change: felled trees, new pieces
-            }
+            if (seen && t - c.at > 8000 && asked < 3 && requestChunk(cx, cy)) ++asked;   // things change: felled trees, new pieces
             // LR-185: a chunk with a picture already waits its turn: one repaint a frame, the old picture meanwhile
-            if ((!c.painted || c.glyph != glyphs || c.as3d != use3d()) && (!c.tex || repaints++ < 1)) timed("paint", [&] { paintChunk(c); });
-            if (!c.tex) continue;
+            if ((!c.painted || c.glyph != glyphs || c.as3d != use3d()) && (paintBusy(c) || (seen ? !c.tex || repaints++ < 1 : mayBuild(cx, cy))))
+                timed(seen ? "paint" : "warmPaint", [&] { paintChunk(c); });
+            if (!seen || !c.tex) continue;
             if (use3d()) continue;   // LR-178: laid over the relief below (drawGround3d)
             float sx, sy;
             toScreen(num(c.j, "x0"), num(c.j, "y0"), sx, sy);
@@ -4767,7 +5017,7 @@ struct Window::Impl : Ctx {
         }
         forgetFarChunks();
         const bool in3d = use3d();
-        if (in3d) guard("ground3d", [&] { drawGround3d(vc); });
+        if (in3d) guard("ground3d", [&] { drawGround3d(gpuDepth() ? warmVc : vc); });
         // drawables sorted by their foot: things, pawns (LR-178: in 3D by depth)
         double wx0, wy0, wx1, wy1;
         viewBox(2, wx0, wy0, wx1, wy1);
@@ -5014,7 +5264,7 @@ struct Window::Impl : Ctx {
         for (const Item& it : items)
             if (it.kind == 1 && it.decor->shadow) shadowDecor.push_back(it.decor);
         lap("m.lists");
-        frameVc = &vc;
+        frameVc = &warmVc;
         guard("atmos", [&] { atmosBegin(things, folk, sc); });
         frameVc = nullptr;
         lap("m.atmosIn");
@@ -5075,14 +5325,14 @@ struct Window::Impl : Ctx {
         const bool zItems = in3d && gpuDepth();   // LR-194: the drawables test their foot's depth against the ground
         if (gpuGrass(in3d) && artTex && v3.tp >= grassCfg.minPx) {
             profKind(-1);
-            guard("grassGpu", [&] { drawGrassGpu(vc); });
+            guard("grassGpu", [&] { drawGrassGpu(warmVc); });
             profKind(4);
         }
         recBeginFrame();
         const bool treesGpu = gpuTrees(in3d);
         if (treesGpu) {
             profKind(-1);
-            guard("treesGpu", [&] { drawTreesGpu(vc); });
+            guard("treesGpu", [&] { drawTreesGpu(warmVc); });
             profKind(1);
         }
         for (const Item& it : items) {
@@ -5409,11 +5659,13 @@ struct Window::Impl : Ctx {
             const auto gi = groundMeshes.find(key);
             if (ci == chunks.end() || hi == heights.end() || gi == groundMeshes.end()) continue;
             GroundMesh& gm = gi->second;
-            if (gm.bx1 + ox < W0 || gm.bx0 + ox > W1 || gm.by1 + oy < H0 || gm.by0 + oy > H1) continue;
             const Chunk& ch = ci->second;
             if (gm.grassSrc != ch.grass.data() || gm.grassSrcN != ch.grass.size() || gm.grassVer != hi->second.ver || gm.gtp != v3.tp ||
-                gm.gc != v3.c || gm.gs != v3.s || gm.gpR != v3.pR || gm.gpH != v3.pH || gm.gdR != v3.dR || gm.gdH != v3.dH)
+                gm.gc != v3.c || gm.gs != v3.s || gm.gpR != v3.pR || gm.gpH != v3.pH || gm.gdR != v3.dR || gm.gdH != v3.dH) {
+                if (!mayBuild(cx, cy)) continue;   // LR-196
                 timed("grassBuild", [&] { buildGrassGpu(gm, ch, hi->second); });
+            }
+            if (gm.bx1 + ox < W0 || gm.bx0 + ox > W1 || gm.by1 + oy < H0 || gm.by0 + oy > H1) continue;
             if (gm.grassN > 0) {
                 g2_DrawProgram(ren, grassProg, gm.grass.m, 6, gm.grassN, grassTex, &u, int(sizeof u));
                 g2_DrawProgram(ren, grassDepthProg, gm.grass.m, 6, gm.grassN, grassTex, &u, int(sizeof u));
@@ -5592,7 +5844,10 @@ struct Window::Impl : Ctx {
             const Chunk& ch = ci->second;
             GroundMesh& gm = gi->second;
             const std::uint64_t k = (KeyMix() << vk.k << std::uint64_t(reinterpret_cast<std::uintptr_t>(ch.decor.data())) << ch.decor.size() << hi->second.ver).k;
-            if (gm.shadowKey != k) timed("shadowBuild", [&] { buildShadowsGpu(gm, ch, hi->second, k); });
+            if (gm.shadowKey != k) {
+                if (!mayBuild(cx, cy)) continue;   // LR-196
+                timed("shadowBuild", [&] { buildShadowsGpu(gm, ch, hi->second, k); });
+            }
             if (gm.shadows.empty()) continue;
             const float reach = gm.shMax * float(v3.tp), ex = float(std::abs(shX)) * reach, ey = float(std::abs(shY)) * reach;
             if (gm.sbx1 + ox + ex < 0 || gm.sbx0 + ox - ex > tw || gm.sby1 + oy + ey < 0 || gm.sby0 + oy - reach - ey > th) continue;
@@ -5638,9 +5893,15 @@ struct Window::Impl : Ctx {
             const auto gi = groundMeshes.find(key);
             if (ci == chunks.end() || hi == heights.end() || gi == groundMeshes.end()) continue;
             Chunk& ch = ci->second;
-            if (!ch.scattered) timed("scatter", [&] { scatterChunk(ch); });
+            if (!ch.scattered) {
+                if (!mayBuild(cx, cy)) continue;   // LR-196
+                timed("scatter", [&] { scatterChunk(ch); });
+            }
             GroundMesh& gm = gi->second;
-            if (gm.treeKey != treeBuildKey(ch, hi->second)) timed("treeBuild", [&] { buildTreesGpu(gm, ch, hi->second); });
+            if (gm.treeKey != treeBuildKey(ch, hi->second)) {
+                if (!mayBuild(cx, cy)) continue;
+                timed("treeBuild", [&] { buildTreesGpu(gm, ch, hi->second); });
+            }
             if (gm.trees.empty() || gm.tbx1 + ox < W0 || gm.tbx0 + ox > W1 || gm.tby1 + oy < H0 || gm.tby0 + oy > H1) continue;
             for (const GroundMesh::TreeBatch& b : gm.trees) {   // each texture's depth before the next one's colour
                 g2_DrawProgram(ren, treeProg, b.buf.m, 60, b.n, b.tex, &u, int(sizeof u));
@@ -5666,8 +5927,10 @@ struct Window::Impl : Ctx {
                 const auto hi = heights.find((long long)cx * 65536 + cy);
                 if (ci == chunks.end() || !ci->second.tex || hi == heights.end()) continue;
                 GroundMesh& gm = groundMeshes[(long long)cx * 65536 + cy];
-                if (!gm.fits(v3, ci->second.tex, hi->second.ver, st, painted3d()) || !gm.gpu.m)
+                if (!gm.fits(v3, ci->second.tex, hi->second.ver, st, painted3d()) || !gm.gpu.m) {
+                    if (!mayBuild(cx, cy)) continue;   // LR-196
                     timed("meshBuild", [&] { buildGroundMesh(gm, hi->second, ci->second.tex, st); });
+                }
                 if (!gm.gpu.m || gm.bx1 + ox < W0 || gm.bx0 + ox > W1 || gm.by1 + oy < H0 || gm.by0 + oy > H1) continue;
                 draw.push_back({gm.dMid, &gm});
             }
@@ -8962,7 +9225,7 @@ struct Window::Impl : Ctx {
             case SDL_EVENT_WINDOW_CLOSE_REQUESTED: return false;
             case SDL_EVENT_RENDER_TARGETS_RESET:
             case SDL_EVENT_RENDER_DEVICE_RESET:
-                for (auto& [k, c] : chunks) c.painted = false;
+                for (auto& [k, c] : chunks) repaint(c);
                 if (e.type == SDL_EVENT_RENDER_DEVICE_RESET) {
                     for (auto& [k, c] : chunks) c.tex = nullptr;
                     atlas.clear();
@@ -9181,6 +9444,10 @@ struct Window::Impl : Ctx {
 
     void run(Host& h) {
         host = &h;
+        struct StopCaller {
+            Impl* w;
+            ~StopCaller() { w->stopCaller(), w->waitPaintJobs(); }
+        } stopCallerAtEnd{this};
         if (const char* s = SDL_getenv("LR_2D_HUD")) useV2 = std::string(s) != "v1", hudOff = std::string(s) == "off";   // LR-177, LR-192
         if (const char* s = SDL_getenv("LR_2D_THEME")) themeForce = s;
         loadingFrame("");
@@ -9204,6 +9471,8 @@ struct Window::Impl : Ctx {
         SDL_StartTextInput(win);
         screens = std::make_unique<Screens>(*this);
         poll();
+        startCaller();   // LR-196
+        if (const char* s = SDL_getenv("LR_2D_TPS")) tps = std::atof(s), cmd({{"op", "speed"}, {"tps", tps}}), cmd({{"op", "pause"}, {"on", false}});   // checks of a running world
         if (!SDL_getenv("LR_2D_SHOT")) screens->start();
         if (const char* o = SDL_getenv("LR_2D_OPEN")) {   // a shot of a screen: LR_2D_OPEN=menu|new|pick|saves|chronicle|...
             const char* arg = SDL_getenv("LR_2D_OPEN_ARG");
@@ -9268,8 +9537,9 @@ struct Window::Impl : Ctx {
                     } else ++it;
             }
             timed("pump", [&] { host->pump(8); });
-            if (t - lastPoll > 250) guard("poll", [&] { poll(); });
-            if (t - lastBar > 1200) guard("bar", [&] { checkBar(); });
+            guard("calls", [&] { takeCalls(); });   // LR-196: the world's answers from the calls' thread
+            if (t - lastPoll > 250 && t - lastPollAsk > 250) guard("poll", [&] { pollAsync(); });
+            if (t - lastBar > 1200) guard("bar", [&] { checkBarAsync(); });
             if (lr::sim::data::generation() != dataGen) {   // LR-142: hot reload
                 dataGen = lr::sim::data::generation();
                 guard("reload", [&] { reloadStatic(); });
