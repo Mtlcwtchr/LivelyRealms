@@ -106,3 +106,51 @@ TEST(lr_client2d_theme_shipped) {
     CHECK_EQ(book.forCulture("no_such_people")->id, std::string("hellenic"));
     CHECK_EQ(book.forCulture("")->id, std::string("hellenic"));
 }
+
+// LR-193: a theme's drawn art: the parser, and every shipped theme that names art has a whole
+// frame, its parts inside the atlas image, and the widgets the window draws
+namespace {
+bool pngSize(const std::filesystem::path& p, int& w, int& h) {
+    std::ifstream f(p, std::ios::binary);
+    unsigned char b[24] = {};
+    if (!f.read(reinterpret_cast<char*>(b), 24) || b[1] != 'P' || b[2] != 'N' || b[3] != 'G') return false;
+    w = b[16] << 24 | b[17] << 16 | b[18] << 8 | b[19];
+    h = b[20] << 24 | b[21] << 16 | b[22] << 8 | b[23];
+    return true;
+}
+} // namespace
+
+TEST(lr_client2d_theme_art) {
+    const Json j = {{"image", "x.png"},
+                    {"scale", 0},
+                    {"frame", {{"corner", 40}, {"top", 30}, {"bottom", 31}, {"left", 29}, {"right", 30}, {"panel", "#102030"}}},
+                    {"parts", {{"button", {0, 0, 80, 20}}, {"bad", {0, 0, -1, 4}}, {"short", {1, 2}}}},
+                    {"ends", {{"button", 20}, {"neg", -3}}}};
+    const c2::ThemeArt a = c2::themeArtFromJson(j);
+    CHECK_EQ(a.scale, 1);
+    CHECK_EQ(a.band(), 31);
+    CHECK(a.panel == 0x102030ffu);
+    CHECK(a.has("button") && !a.has("bad") && !a.has("short"));
+    CHECK_EQ(a.end("button"), 20);
+    CHECK(!a.hasFrame());
+    CHECK(a.ends.count("neg") == 0);
+    CHECK_EQ(c2::themeArtFromJson(Json::array()).parts.size(), std::size_t(0));
+
+    const Json regions = readFile(kRoot + "/content/ai/regional/regions.json");
+    const c2::ThemeBook book = c2::ThemeBook::make(shippedThemes(), regions);
+    int withArt = 0;
+    for (const std::string& id : book.ids()) {
+        const c2::Theme2d* t = book.find(id);
+        if (!t || t->art.empty()) continue;
+        ++withArt;
+        const auto dir = std::filesystem::path(kRoot) / "content/ui/art";
+        const c2::ThemeArt art = c2::themeArtFromJson(readFile(dir / (t->art + ".json")));
+        CHECK(art.hasFrame());
+        int w = 0, h = 0;
+        CHECK(pngSize(dir / art.image, w, h));
+        for (const auto& [name, b] : art.parts) CHECK(b.x + b.w <= w && b.y + b.h <= h);
+        for (const char* n : {"button", "button_lit", "banner", "close", "band"}) CHECK(art.has(n));
+        CHECK(art.corner * 2 < 200);   // a window of 200 px still fits its corners
+    }
+    CHECK(withArt >= 2);
+}

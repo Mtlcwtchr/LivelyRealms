@@ -214,8 +214,12 @@ void Screens::draw() {
     // LR-177: the theme's ornament strip across the top of the frame, the head under it
     const lr::client2d::Theme2d& th = c_.theme();
     const float ornK = std::max(1.0f, std::round(float(th.ornamentScale) * U));
-    const float orn = th.ornamentH() > 0 ? float(th.ornamentH()) * ornK + 6 * U : 0;
-    const float pad = 12 * U, headH = 40 * U + orn;
+    // LR-193: a theme with a drawn frame: its band is the ornament, the content starts inside it
+    const float fin = c_.frameIn({0, 0, W, H});
+    const bool art = fin > float(th.border) * U + 0.5f;
+    const float orn = art ? fin - 6 * U : th.ornamentH() > 0 ? float(th.ornamentH()) * ornK + 6 * U : 0;
+    const float divH = art ? c_.artH("divider") : 0;   // the drawn line under the head, half of it below
+    const float pad = art ? fin + 6 * U : 12 * U, headH = 40 * U + orn + divH / 2;
     const float fw = w.place.w > 0 ? std::round(w.place.w * U) : std::min(W - 40 * U, w.wantW > 0 ? w.wantW : std::max(420 * U, W * w.width));
     const float fullH = std::min(H - 40 * U, std::max(300 * U, H * w.height));
     const float fh = std::min(H - 40 * U, w.fitH > 0 ? std::max(160 * U, w.fitH + headH + 10 * U + pad) : fullH);
@@ -236,22 +240,41 @@ void Screens::draw() {
     const bool outside = in.pressed && !box.contains(in.mouseX, in.mouseY);
     g.claim({0, 0, W, H});
     c_.carved(box);
-    if (orn > 0) {
+    if (orn > 0 && !art) {
         const float inset = float(th.border) * U + 6 * U;
         c_.ornament(box.x + inset, box.y + inset, box.w - 2 * inset);
     }
     const float hy = box.y + orn;
-    // the head: title (the theme's heading face), tabs, close
-    c_.head(box.x + pad, hy + 8 * U, w.title, pal::text, 24 * U);
-    float tx = box.x + pad + c_.headW(w.title, 24 * U) + 20 * U;
+    // the head: title (the theme's heading face), tabs, close; LR-193: the title on the theme's
+    // banner across the top of the frame
+    float tx = box.x + pad;
+    const float bh = c_.artH("banner");
+    if (art && bh > 0 && !w.title.empty()) {
+        const float tw = c_.headW(w.title, 24 * U), bw = std::min(box.w - 2 * fin, tw + 2.6f * bh);
+        const ui::Rect br{std::round(box.x + (box.w - bw) / 2), std::round(box.y + fin / 2 - bh / 2), std::round(bw), bh};
+        c_.artPlate("banner", br);
+        c_.head(br.x + (br.w - tw) / 2, br.y + (br.h - c_.textH(24 * U)) / 2 + 2 * U, w.title, c_.artInk("banner", pal::text), 24 * U);
+    } else {
+        c_.head(box.x + pad, hy + 8 * U, w.title, pal::text, 24 * U);
+        tx += c_.headW(w.title, 24 * U) + 20 * U;
+    }
     int ti = 0;
     for (const auto& [id, label] : w.tabs) {
         const float tw = c_.textW(label, 14 * U) + 24 * U;
         if (g.toggle(ui::widgetId("win.tab", ti++), {tx, hy + 8 * U, tw, 28 * U}, label, w.tab == id)) w.tab = id;
         tx += tw + 4 * U;
     }
-    if (g.button(ui::widgetId("win.close"), {box.right() - pad - 30 * U, hy + 8 * U, 30 * U, 28 * U}, "X")) w.closing = true;
-    c_.fill(box.x + pad, box.y + headH + 2 * U, box.w - 2 * pad, std::max(1.0f, U), pal::bronze);
+    const float cw = art && c_.artW("close") > 0 ? c_.artW("close") : 30 * U, chh = art && c_.artH("close") > 0 ? c_.artH("close") : 28 * U;
+    // LR-193: the drawn close sits on the frame's top band, left of the corner
+    const float cornerW = art ? c_.frameIn(box) * 1.4f : 0;
+    const ui::Rect closeR = art && c_.artW("close") > 0
+        ? ui::Rect{std::round(box.right() - cornerW - cw - 6 * U), std::round(box.y + fin / 2 - chh / 2), cw, chh}
+        : ui::Rect{box.right() - pad - cw, hy + 8 * U, cw, chh};
+    if (g.button(ui::widgetId("win.close"), closeR, "X")) w.closing = true;
+    if (art) c_.artPlate("close", closeR);
+    const float dh = c_.artH("divider");
+    if (!(art && dh > 0 && c_.artPlate("divider", {box.x + pad, std::round(box.y + headH - dh), box.w - 2 * pad, dh})))
+        c_.fill(box.x + pad, box.y + headH + 2 * U, box.w - 2 * pad, std::max(1.0f, U), pal::bronze);
     const ui::Rect body{box.x + pad, box.y + headH + 10 * U, box.w - 2 * pad, box.h - headH - 10 * U - pad};
     if (w.autoFit) {
         // laid out at the full height, measured by how far down it drew
