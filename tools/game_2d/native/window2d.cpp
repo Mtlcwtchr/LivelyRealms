@@ -1844,7 +1844,8 @@ struct Window::Impl : Ctx {
             err = SDL_GetError();
             return false;
         }
-        SDL_SetRenderVSync(ren, 1);
+        const char* vs = SDL_getenv("LR_2D_VSYNC");   // LR-194: LR_2D_VSYNC=0 for measuring the frame without the display's pace
+        SDL_SetRenderVSync(ren, vs && *vs == '0' ? 0 : 1);
         std::cout << "renderer: " << SDL_GetRendererName(ren) << std::endl;
         atlas.attach(ren);
         bigAtlas.attach(ren);
