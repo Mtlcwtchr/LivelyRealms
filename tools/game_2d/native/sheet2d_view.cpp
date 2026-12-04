@@ -743,9 +743,9 @@ void render(Ctx& c, Screens& s, Win& w, const ui::Rect& body) {
         }
         // LR-138: one leads only one's own kin
         const bool canLead = mine || !d.contains("lead") || jflag(d, "lead");
-        if (alive && canLead && btn(S(c, mine ? "release" : "lead"))) {
-            if (mine) c.cmdToast({{"op", "cmd"}, {"type", "release_control"}, {"args", Json::object()}});
-            else c.cmdToast({{"op", "cmd"}, {"type", "take_control"}, {"args", {{"id", id}}}});
+        // LR-192: one never lets one's person go: only another kin is led ("play as")
+        if (alive && canLead && !mine && btn(S(c, "lead"))) {
+            c.cmdToast({{"op", "cmd"}, {"type", "take_control"}, {"args", {{"id", id}}}});
             c.refresh();
             load(c, w);
         }
