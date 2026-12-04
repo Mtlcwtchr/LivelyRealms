@@ -4494,6 +4494,90 @@
     "own"
    ]
   },
+  "gen_south_exomis_m_b0": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_south_exomis_m_b0/walk.png",
+     "slash": "gen/gen_south_exomis_m_b0/slash.png"
+    }
+   },
+   "z": 40,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_south_sailor_m_b0": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_south_sailor_m_b0/walk.png",
+     "slash": "gen/gen_south_sailor_m_b0/slash.png"
+    }
+   },
+   "z": 40,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_south_sailor_m_b1": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_south_sailor_m_b1/walk.png",
+     "slash": "gen/gen_south_sailor_m_b1/slash.png"
+    }
+   },
+   "z": 40,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_south_sailor_m_b2": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_south_sailor_m_b2/walk.png",
+     "slash": "gen/gen_south_sailor_m_b2/slash.png"
+    }
+   },
+   "z": 40,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_south_sailor_m_h0": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_south_sailor_m_h0/walk.png",
+     "slash": "gen/gen_south_sailor_m_h0/slash.png"
+    }
+   },
+   "z": 130,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_south_sailor_m_h1": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_south_sailor_m_h1/walk.png",
+     "slash": "gen/gen_south_sailor_m_h1/slash.png"
+    }
+   },
+   "z": 130,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_south_sailor_m_h2": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_south_sailor_m_h2/walk.png",
+     "slash": "gen/gen_south_sailor_m_h2/slash.png"
+    }
+   },
+   "z": 130,
+   "credits": [
+    "own"
+   ]
+  },
   "gen_north_shirt_f_b0": {
    "paths": {
     "f": {
@@ -4610,6 +4694,558 @@
     }
    },
    "z": 40,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_spear_m_b0": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_spear_m_b0/walk.png",
+     "slash": "gen/gen_tool_spear_m_b0/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_spear_m_b1": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_spear_m_b1/walk.png",
+     "slash": "gen/gen_tool_spear_m_b1/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_spear_f_b0": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_spear_f_b0/walk.png",
+     "slash": "gen/gen_tool_spear_f_b0/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_spear_f_b1": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_spear_f_b1/walk.png",
+     "slash": "gen/gen_tool_spear_f_b1/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_hammer_m_b0": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_hammer_m_b0/walk.png",
+     "slash": "gen/gen_tool_hammer_m_b0/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_hammer_m_b1": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_hammer_m_b1/walk.png",
+     "slash": "gen/gen_tool_hammer_m_b1/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_hammer_m_b2": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_hammer_m_b2/walk.png",
+     "slash": "gen/gen_tool_hammer_m_b2/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_hammer_f_b0": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_hammer_f_b0/walk.png",
+     "slash": "gen/gen_tool_hammer_f_b0/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_hammer_f_b1": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_hammer_f_b1/walk.png",
+     "slash": "gen/gen_tool_hammer_f_b1/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_staff_m_b0": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_staff_m_b0/walk.png",
+     "slash": "gen/gen_tool_staff_m_b0/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_staff_m_b1": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_staff_m_b1/walk.png",
+     "slash": "gen/gen_tool_staff_m_b1/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_staff_f_b0": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_staff_f_b0/walk.png",
+     "slash": "gen/gen_tool_staff_f_b0/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_staff_f_b1": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_staff_f_b1/walk.png",
+     "slash": "gen/gen_tool_staff_f_b1/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_staff_f_b2": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_staff_f_b2/walk.png",
+     "slash": "gen/gen_tool_staff_f_b2/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_sickle_m_b0": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_sickle_m_b0/walk.png",
+     "slash": "gen/gen_tool_sickle_m_b0/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_sickle_m_b1": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_sickle_m_b1/walk.png",
+     "slash": "gen/gen_tool_sickle_m_b1/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_sickle_f_b0": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_sickle_f_b0/walk.png",
+     "slash": "gen/gen_tool_sickle_f_b0/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_sickle_f_b1": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_sickle_f_b1/walk.png",
+     "slash": "gen/gen_tool_sickle_f_b1/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_axe_m_b0": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_axe_m_b0/walk.png",
+     "slash": "gen/gen_tool_axe_m_b0/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_axe_m_b1": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_axe_m_b1/walk.png",
+     "slash": "gen/gen_tool_axe_m_b1/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_axe_f_b0": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_axe_f_b0/walk.png",
+     "slash": "gen/gen_tool_axe_f_b0/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_knife_m_b0": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_knife_m_b0/walk.png",
+     "slash": "gen/gen_tool_knife_m_b0/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_knife_m_b1": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_knife_m_b1/walk.png",
+     "slash": "gen/gen_tool_knife_m_b1/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_knife_f_b0": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_knife_f_b0/walk.png",
+     "slash": "gen/gen_tool_knife_f_b0/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_knife_f_b1": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_knife_f_b1/walk.png",
+     "slash": "gen/gen_tool_knife_f_b1/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_bow_m_b0": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_bow_m_b0/walk.png",
+     "slash": "gen/gen_tool_bow_m_b0/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_bow_m_b1": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_bow_m_b1/walk.png",
+     "slash": "gen/gen_tool_bow_m_b1/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_bow_m_b2": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_bow_m_b2/walk.png",
+     "slash": "gen/gen_tool_bow_m_b2/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_bow_m_s": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_bow_m_s/walk.png",
+     "slash": "gen/gen_tool_bow_m_s/slash.png"
+    }
+   },
+   "z": 141,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_bow_f_b0": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_bow_f_b0/walk.png",
+     "slash": "gen/gen_tool_bow_f_b0/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_bow_f_b1": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_bow_f_b1/walk.png",
+     "slash": "gen/gen_tool_bow_f_b1/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_bow_f_b2": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_bow_f_b2/walk.png",
+     "slash": "gen/gen_tool_bow_f_b2/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_pick_m_b0": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_pick_m_b0/walk.png",
+     "slash": "gen/gen_tool_pick_m_b0/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_pick_m_b1": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_pick_m_b1/walk.png",
+     "slash": "gen/gen_tool_pick_m_b1/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_pick_m_b2": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_pick_m_b2/walk.png",
+     "slash": "gen/gen_tool_pick_m_b2/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_pick_m_s": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_pick_m_s/walk.png",
+     "slash": "gen/gen_tool_pick_m_s/slash.png"
+    }
+   },
+   "z": 141,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_pick_f_b0": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_pick_f_b0/walk.png",
+     "slash": "gen/gen_tool_pick_f_b0/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_pick_f_b1": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_pick_f_b1/walk.png",
+     "slash": "gen/gen_tool_pick_f_b1/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_pick_f_s": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_pick_f_s/walk.png",
+     "slash": "gen/gen_tool_pick_f_s/slash.png"
+    }
+   },
+   "z": 141,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_spade_f_b0": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_spade_f_b0/walk.png",
+     "slash": "gen/gen_tool_spade_f_b0/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_spade_f_b1": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_spade_f_b1/walk.png",
+     "slash": "gen/gen_tool_spade_f_b1/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_spade_f_s": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_spade_f_s/walk.png",
+     "slash": "gen/gen_tool_spade_f_s/slash.png"
+    }
+   },
+   "z": 141,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_fork_m_b0": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_fork_m_b0/walk.png",
+     "slash": "gen/gen_tool_fork_m_b0/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_fork_m_b1": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_fork_m_b1/walk.png",
+     "slash": "gen/gen_tool_fork_m_b1/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_fork_m_b2": {
+   "paths": {
+    "m": {
+     "walk": "gen/gen_tool_fork_m_b2/walk.png",
+     "slash": "gen/gen_tool_fork_m_b2/slash.png"
+    }
+   },
+   "z": 140,
+   "credits": [
+    "own"
+   ]
+  },
+  "gen_tool_fork_f_b0": {
+   "paths": {
+    "f": {
+     "walk": "gen/gen_tool_fork_f_b0/walk.png",
+     "slash": "gen/gen_tool_fork_f_b0/slash.png"
+    }
+   },
+   "z": 140,
    "credits": [
     "own"
    ]
@@ -6421,6 +7057,42 @@
      ]
     ]
    },
+   "south_exomis": {
+    "m": [
+     [
+      "gen_south_exomis_m_b0",
+      "#665349"
+     ]
+    ]
+   },
+   "south_sailor": {
+    "m": [
+     [
+      "gen_south_sailor_m_b0",
+      "#f1e8cf"
+     ],
+     [
+      "gen_south_sailor_m_b1",
+      "#504137"
+     ],
+     [
+      "gen_south_sailor_m_b2",
+      "#a49780"
+     ],
+     [
+      "gen_south_sailor_m_h0",
+      "#2c455c"
+     ],
+     [
+      "gen_south_sailor_m_h1",
+      "#6aa3c4"
+     ],
+     [
+      "gen_south_sailor_m_h2",
+      "#a6d4e8"
+     ]
+    ]
+   },
    "north_shirt": {
     "f": [
      [
@@ -6474,7 +7146,250 @@
     ]
    }
   },
-  "tools": {}
+  "tools": {
+   "spear": {
+    "m": [
+     [
+      "gen_tool_spear_m_b0",
+      "#98582d"
+     ],
+     [
+      "gen_tool_spear_m_b1",
+      "#d9a553"
+     ]
+    ],
+    "f": [
+     [
+      "gen_tool_spear_f_b0",
+      "#9d673d"
+     ],
+     [
+      "gen_tool_spear_f_b1",
+      "#ffd278"
+     ]
+    ]
+   },
+   "hammer": {
+    "m": [
+     [
+      "gen_tool_hammer_m_b0",
+      "#714428"
+     ],
+     [
+      "gen_tool_hammer_m_b1",
+      "#ba7b40"
+     ],
+     [
+      "gen_tool_hammer_m_b2",
+      "#edba6d"
+     ]
+    ],
+    "f": [
+     [
+      "gen_tool_hammer_f_b0",
+      "#98642f"
+     ],
+     [
+      "gen_tool_hammer_f_b1",
+      "#dea769"
+     ]
+    ]
+   },
+   "staff": {
+    "m": [
+     [
+      "gen_tool_staff_m_b0",
+      "#8a522e"
+     ],
+     [
+      "gen_tool_staff_m_b1",
+      "#dd9a56"
+     ]
+    ],
+    "f": [
+     [
+      "gen_tool_staff_f_b0",
+      "#a0693f"
+     ],
+     [
+      "gen_tool_staff_f_b1",
+      "#dca366"
+     ],
+     [
+      "gen_tool_staff_f_b2",
+      "#683f28"
+     ]
+    ]
+   },
+   "sickle": {
+    "m": [
+     [
+      "gen_tool_sickle_m_b0",
+      "#a26338"
+     ],
+     [
+      "gen_tool_sickle_m_b1",
+      "#e3a964"
+     ]
+    ],
+    "f": [
+     [
+      "gen_tool_sickle_f_b0",
+      "#a57249"
+     ],
+     [
+      "gen_tool_sickle_f_b1",
+      "#edbb78"
+     ]
+    ]
+   },
+   "axe": {
+    "m": [
+     [
+      "gen_tool_axe_m_b0",
+      "#50352c"
+     ],
+     [
+      "gen_tool_axe_m_b1",
+      "#cd8b4a"
+     ]
+    ],
+    "f": [
+     [
+      "gen_tool_axe_f_b0",
+      "#ba814b"
+     ]
+    ]
+   },
+   "knife": {
+    "m": [
+     [
+      "gen_tool_knife_m_b0",
+      "#d9a36b"
+     ],
+     [
+      "gen_tool_knife_m_b1",
+      "#724928"
+     ]
+    ],
+    "f": [
+     [
+      "gen_tool_knife_f_b0",
+      "#b97439"
+     ],
+     [
+      "gen_tool_knife_f_b1",
+      "#f5c276"
+     ]
+    ]
+   },
+   "bow": {
+    "m": [
+     [
+      "gen_tool_bow_m_b0",
+      "#7d5835"
+     ],
+     [
+      "gen_tool_bow_m_b1",
+      "#b59a61"
+     ],
+     [
+      "gen_tool_bow_m_b2",
+      "#e8d088"
+     ],
+     [
+      "gen_tool_bow_m_s",
+      "skin"
+     ]
+    ],
+    "f": [
+     [
+      "gen_tool_bow_f_b0",
+      "#a56937"
+     ],
+     [
+      "gen_tool_bow_f_b1",
+      "#653b22"
+     ],
+     [
+      "gen_tool_bow_f_b2",
+      "#dba35b"
+     ]
+    ]
+   },
+   "pick": {
+    "m": [
+     [
+      "gen_tool_pick_m_b0",
+      "#95989f"
+     ],
+     [
+      "gen_tool_pick_m_b1",
+      "#734e2e"
+     ],
+     [
+      "gen_tool_pick_m_b2",
+      "#be8c50"
+     ],
+     [
+      "gen_tool_pick_m_s",
+      "skin"
+     ]
+    ],
+    "f": [
+     [
+      "gen_tool_pick_f_b0",
+      "#b98658"
+     ],
+     [
+      "gen_tool_pick_f_b1",
+      "#a5a8b7"
+     ],
+     [
+      "gen_tool_pick_f_s",
+      "skin"
+     ]
+    ]
+   },
+   "spade": {
+    "f": [
+     [
+      "gen_tool_spade_f_b0",
+      "#a66c3d"
+     ],
+     [
+      "gen_tool_spade_f_b1",
+      "#848d8b"
+     ],
+     [
+      "gen_tool_spade_f_s",
+      "skin"
+     ]
+    ]
+   },
+   "fork": {
+    "m": [
+     [
+      "gen_tool_fork_m_b0",
+      "#e2a85b"
+     ],
+     [
+      "gen_tool_fork_m_b1",
+      "#a35f30"
+     ],
+     [
+      "gen_tool_fork_m_b2",
+      "#693823"
+     ]
+    ],
+    "f": [
+     [
+      "gen_tool_fork_f_b0",
+      "#9f6b40"
+     ]
+    ]
+   }
+  }
  },
  "_doc_gen": "LR-183: наряды и инструменты, нарисованные codex (tools/content_gen/char_art, build.py пишет листы в root/gen/ и этот раздел). gen.outfits[наряд][m|f] и gen.tools[предмет][m|f]: [[слой, цвет]] вместо outfits/tools, если лист первого слоя есть; под нарядом остаётся bare (бельё)."
 }

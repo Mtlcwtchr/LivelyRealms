@@ -139,14 +139,38 @@ def build_item(lpc, images, key, mf, root, kind):
         base = np.asarray(R.sheet(lpc, R.BASE['base_' + mf], scale=1, poses=poses).convert('RGBA'))
         base = rgba(Image.fromarray(base))
         lay = diff(base, load_raw(p))
-        hat = split_head(lay, head_mask(images, mf, anim, cols)) if kind == 'outfit' else np.zeros(lay.shape[:2], bool)
-        parts[anim] = (lay, hat)
+        hm = head_mask(images, mf, anim, cols)
+        hat = split_head(lay, hm) if kind == 'outfit' else np.zeros(lay.shape[:2], bool)
+        if kind == 'tool':   # the arm codex moved to grip the item: a skin layer, not the item's colours
+            sk = base[hm & (base[..., 3] > 0)][:, :3].astype(int)
+            sk = np.unique(sk[lum(sk.astype(float)) >= 70], axis=0)
+            on = lay[..., 3] > 0
+            px = lay[on][:, :3].astype(int)
+            near = np.zeros(len(px), bool)
+            for c in sk: near |= np.abs(px - c).sum(1) < 36
+            skin = np.zeros(on.shape, bool); skin[on] = near
+            parts[anim] = (lay, hat, skin)
+        else:
+            parts[anim] = (lay, hat, np.zeros(lay.shape[:2], bool))
     out = []
+    if kind == 'tool':
+        lw, _, kw = parts['walk']; ls, _, ks = parts['slash']
+        both = np.concatenate([lw, ls], 1); m = np.concatenate([kw, ks], 1)
+        if m.sum() > 20:
+            lid = f'gen_{key}_s'
+            sheet = both.copy(); sheet[~m] = 0
+            W, S = to_lpc(sheet[:, :5 * F], sheet[:, 5 * F:])
+            d = os.path.join(root, 'gen', lid); os.makedirs(d, exist_ok=True)
+            Image.fromarray(W, 'RGBA').save(os.path.join(d, 'walk.png'))
+            Image.fromarray(S, 'RGBA').save(os.path.join(d, 'slash.png'))
+            skin_layer = [lid, 'skin', Z_TOOL + 1]
+        else:
+            skin_layer = None
     for zone, z in (('body', Z_TOOL if kind == 'tool' else Z_BODY), ('head', Z_HEAD)):
         # one colour split for both anims: cluster on the walk+slash pixels together
-        lw, hw = parts['walk']; ls, hs = parts['slash']
-        mw = (lw[..., 3] > 0) & (hw if zone == 'head' else ~hw)
-        ms = (ls[..., 3] > 0) & (hs if zone == 'head' else ~hs)
+        lw, hw, kw = parts['walk']; ls, hs, ks = parts['slash']
+        mw = (lw[..., 3] > 0) & (hw if zone == 'head' else ~hw) & ~kw
+        ms = (ls[..., 3] > 0) & (hs if zone == 'head' else ~hs) & ~ks
         both = np.concatenate([lw, ls], 1); mb = np.concatenate([mw, ms], 1)
         for i, (m, mean) in enumerate(clusters(both, mb)):
             lid = f'gen_{key}_{zone[0]}{i}'
@@ -157,6 +181,7 @@ def build_item(lpc, images, key, mf, root, kind):
             Image.fromarray(W, 'RGBA').save(os.path.join(d, 'walk.png'))
             Image.fromarray(S, 'RGBA').save(os.path.join(d, 'slash.png'))
             out.append([lid, hexs(mean), z])
+    if kind == 'tool' and skin_layer: out.append(skin_layer)
     return out
 
 
