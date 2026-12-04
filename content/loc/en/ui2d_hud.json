@@ -97,5 +97,7 @@
  "ui2d.hv.cancel_act": "Drop the task",
  "ui2d.hv.chronicle_all": "The whole chronicle",
  "ui2d.hv.sheet_of": "Character sheet",
- "ui2d.hv.follow_them": "Show and follow"
+ "ui2d.hv.follow_them": "Show and follow",
+ "ui2d.hv.give": "Give a thing",
+ "ui2d.refused.always_lead": "You cannot let your hero go: switch through \"Play as\" or the dynasty window"
 }

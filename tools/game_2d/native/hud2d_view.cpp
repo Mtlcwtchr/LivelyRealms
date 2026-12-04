@@ -179,27 +179,44 @@ void kinColumn(Ctx& c, HudFeed& f) {
     std::stable_sort(kin.begin(), kin.end(), [](const Json* a, const Json* b) { return jnum(*a, "age") > jnum(*b, "age"); });
     const float U = c.u(), sz = std::round(48 * U), bd = std::round(3 * U);
     const float x = std::round(30 * U);
-    float y = std::max(std::round(178 * U), f.top + 6 * U);
-    int n = 0;
+    const float y0 = std::max(std::round(178 * U), f.top + 6 * U);
+    // LR-192: the faces are drawn again only when who, the selection, the hover or a bar changes
+    struct K {
+        const Json* p;
+        ui::Rect r;
+        bool hot;
+    };
+    std::vector<K> shown;
+    std::string key = std::to_string(c.selected());
+    float y = y0;
     for (const Json* k : kin) {
-        if (n++ >= 8 || y + sz > c.screenH() - 120 * U) break;
-        const long long id = jid(*k, "id");
+        if (shown.size() >= 8 || y + sz > c.screenH() - 120 * U) break;
         const ui::Rect r{x, y, sz, sz};
-        const bool hot = over(c, r);
-        const float dx = hot ? std::round(3 * U) : 0;
-        c.fill(r.x + dx, r.y, r.w, r.h, id == c.selected() ? pal::acc : pal::fd);
-        c.fill(r.x + dx + bd, r.y + bd, r.w - 2 * bd, r.h - 2 * bd, pal::panel2);
-        c.face(id, jstr(*k, "name"), r.x + dx + bd, r.y + bd, r.w - 2 * bd);
-        const double sta = std::clamp(jnum(*k, "sta", 1), 0.0, 1.0);
-        c.fill(r.x + dx, r.bottom() - 4 * U, std::round(r.w * float(sta)), 4 * U, sta < 0.4 ? pal::bad : pal::good);
-        c.gui().claim(r);
-        if (hot) {
-            std::string t = jstr(*k, "name") + ", " + std::to_string(int(jnum(*k, "age")));
-            if (!jstr(*k, "act").empty()) t += " · " + jstr(*k, "act");
+        shown.push_back({k, r, over(c, r)});
+        key += "|" + std::to_string(jid(*k, "id")) + (shown.back().hot ? "h" : "") + std::to_string(int(std::lround(jnum(*k, "sta", 1) * 20)));
+        y += sz + 6 * U;
+    }
+    c.layer("kin", key, [&] {
+        for (const auto& e : shown) {
+            const long long id = jid(*e.p, "id");
+            const ui::Rect& r = e.r;
+            const float dx = e.hot ? std::round(3 * U) : 0;
+            c.fill(r.x + dx, r.y, r.w, r.h, id == c.selected() ? pal::acc : pal::fd);
+            c.fill(r.x + dx + bd, r.y + bd, r.w - 2 * bd, r.h - 2 * bd, pal::panel2);
+            c.face(id, jstr(*e.p, "name"), r.x + dx + bd, r.y + bd, r.w - 2 * bd);
+            const double sta = std::clamp(jnum(*e.p, "sta", 1), 0.0, 1.0);
+            c.fill(r.x + dx, r.bottom() - 4 * U, std::round(r.w * float(sta)), 4 * U, sta < 0.4 ? pal::bad : pal::good);
+        }
+    });
+    for (const auto& e : shown) {
+        const long long id = jid(*e.p, "id");
+        c.gui().claim(e.r);
+        if (e.hot) {
+            std::string t = jstr(*e.p, "name") + ", " + std::to_string(int(jnum(*e.p, "age")));
+            if (!jstr(*e.p, "act").empty()) t += " · " + jstr(*e.p, "act");
             f.tip = t;
         }
-        if (clicked(c, r) && f.personMenu) f.personMenu(id, r.right() + 8 * U, r.y);
-        y += sz + 6 * U;
+        if (clicked(c, e.r) && f.personMenu) f.personMenu(id, e.r.right() + 8 * U, e.r.y);
     }
 }
 
@@ -388,22 +405,45 @@ void rail(Ctx& c, Screens& s, HudFeed&) {
     const float n = std::max(1.0f, float(railList.size()));
     const float sz = std::round(std::min(56 * U, avail / n - 6 * U)), bd = std::round(3 * U), ring = std::round(2 * U);
     const float x = std::round(c.screenW() - 24 * U - sz);
+    // the state the icons show (which is on, which is under the pointer): drawn again only when it changes
+    std::string key;
+    std::vector<ui::Rect> boxes;
+    std::vector<bool> ons, hots;
     float y = top0;
     for (const auto& r : railList) {
         const ui::Rect box{x, y, sz, sz};
-        const bool on = railOn(s, r), hot = over(c, box);
-        const ui::Colour bg = on ? pal::acc : pal::panel;
-        c.fill(box.x, box.y, box.w, box.h, pal::fd);
-        c.fill(box.x + bd, box.y + bd, box.w - 2 * bd, box.h - 2 * bd, on ? pal::acc : pal::fl);
-        c.fill(box.x + bd + ring, box.y + bd + ring, box.w - 2 * (bd + ring), box.h - 2 * (bd + ring), hot && !on ? bg.withAlpha(0.8f) : bg);
-        const float gs = std::min(32 * U, sz - 16 * U);
-        c.glyph(jstr(r, "icon"), box.x + (sz - gs) / 2, box.y + (sz - gs) / 2, gs, on ? pal::onAcc : pal::text, on ? pal::fd : pal::fl);
-        const std::string key = jstr(r, "key");
-        c.text(box.right() - 4 * U - c.textW(key, 10 * U), box.bottom() - c.textH(10 * U) - 2 * U, key, on ? pal::onAcc : pal::dim, 10 * U);
+        boxes.push_back(box);
+        ons.push_back(railOn(s, r));
+        hots.push_back(over(c, box));
+        key += ons.back() ? '1' : '0';
+        key += hots.back() ? 'h' : '.';
+        y += sz + 6 * U;
+    }
+    c.layer("rail", key, [&] {
+        std::size_t i = 0;
+        for (const auto& r : railList) {
+            const ui::Rect& box = boxes[i];
+            const bool on = ons[i], hot = hots[i];
+            ++i;
+            const ui::Colour bg = on ? pal::acc : pal::panel;
+            c.fill(box.x, box.y, box.w, box.h, pal::fd);
+            c.fill(box.x + bd, box.y + bd, box.w - 2 * bd, box.h - 2 * bd, on ? pal::acc : pal::fl);
+            c.fill(box.x + bd + ring, box.y + bd + ring, box.w - 2 * (bd + ring), box.h - 2 * (bd + ring), hot && !on ? bg.withAlpha(0.8f) : bg);
+            const float gs = std::min(32 * U, sz - 16 * U);
+            c.glyph(jstr(r, "icon"), box.x + (sz - gs) / 2, box.y + (sz - gs) / 2, gs, on ? pal::onAcc : pal::text, on ? pal::fd : pal::fl);
+            const std::string k = jstr(r, "key");
+            c.text(box.right() - 4 * U - c.textW(k, 10 * U), box.bottom() - c.textH(10 * U) - 2 * U, k, on ? pal::onAcc : pal::dim, 10 * U);
+        }
+    });
+    std::size_t i = 0;
+    for (const auto& r : railList) {
+        const ui::Rect& box = boxes[i];
+        const bool hot = hots[i];
+        ++i;
         c.gui().claim(box);
         if (hot) {
             // the name and key beside the rail
-            const std::string t = c.L(jstr(r, "name")) + "  [" + key + "]";
+            const std::string t = c.L(jstr(r, "name")) + "  [" + jstr(r, "key") + "]";
             const float tw = c.textW(t, 15 * U) + 20 * U, th = 30 * U;
             const ui::Rect tr{box.x - tw - 8 * U, box.y + (sz - th) / 2, tw, th};
             c.fill(tr.x, tr.y, tr.w, tr.h, pal::fd);
@@ -411,7 +451,6 @@ void rail(Ctx& c, Screens& s, HudFeed&) {
             c.text(tr.x + 10 * U, tr.y + (th - c.textH(15 * U)) / 2, t, pal::text, 15 * U);
         }
         if (clicked(c, box)) railGo(c, s, r);
-        y += sz + 6 * U;
     }
 }
 

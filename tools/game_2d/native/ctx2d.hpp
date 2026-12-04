@@ -86,6 +86,9 @@ public:
     // LR-189: the theme a culture wears (null: none), and wearing it now ("": back to the led one's)
     virtual const lr::client2d::Theme2d* themeOf(const std::string& culture) const = 0;
     virtual void previewTheme(const std::string& culture) = 0;
+    // LR-192: a cached layer: `draw` paints into a screen-sized texture only when `key` changes
+    // (the state it shows), else the texture is put down as it was (the HUD's static parts)
+    virtual void layer(const std::string& name, const std::string& key, const std::function<void()>& draw) = 0;
     virtual std::string word(const std::string& w) const = 0;
     virtual void panel(const ui::Rect& r) = 0;
     virtual float ornament(float x, float y, float w) = 0;

@@ -97,5 +97,7 @@
  "ui2d.hv.cancel_act": "Бросить дело",
  "ui2d.hv.chronicle_all": "Вся хроника",
  "ui2d.hv.sheet_of": "Лист персонажа",
- "ui2d.hv.follow_them": "Показать и следить"
+ "ui2d.hv.follow_them": "Показать и следить",
+ "ui2d.hv.give": "Подарить",
+ "ui2d.refused.always_lead": "Своего героя не отпустить: сменить можно через «Играть за…» или окно рода"
 }

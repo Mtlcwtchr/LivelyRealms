@@ -2066,6 +2066,39 @@ struct Window::Impl : Ctx {
         ui.claim(r);
     }
     std::map<std::string, SDL_Texture*> panelTex;   // LR-192: the panels' textures by theme and size
+    struct Layer {
+        SDL_Texture* tex = nullptr;
+        std::string key;
+        int w = 0, h = 0;
+    };
+    std::map<std::string, Layer> layers;   // LR-192
+    void layer(const std::string& name, const std::string& key, const std::function<void()>& draw) override {
+        Layer& l = layers[name];
+        const std::string k = key + "|" + theme().id + "|" + std::to_string(W) + "x" + std::to_string(H);
+        if (!l.tex || l.w != W || l.h != H) {
+            if (l.tex) SDL_DestroyTexture(l.tex);
+            l.tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, W, H);
+            l.w = W, l.h = H, l.key.clear();
+            if (l.tex) {
+                SDL_SetTextureScaleMode(l.tex, SDL_SCALEMODE_NEAREST);
+                SDL_SetTextureBlendMode(l.tex, SDL_BLENDMODE_BLEND);
+            }
+        }
+        if (!l.tex) {   // no target textures: draw as before
+            draw();
+            return;
+        }
+        if (l.key != k) {
+            SDL_Texture* was = SDL_GetRenderTarget(ren);
+            SDL_SetRenderTarget(ren, l.tex);
+            SDL_SetRenderDrawColor(ren, 0, 0, 0, 0);
+            SDL_RenderClear(ren);
+            draw();
+            SDL_SetRenderTarget(ren, was);
+            l.key = k;
+        }
+        SDL_RenderTexture(ren, l.tex, nullptr, nullptr);
+    }
     float ornament(float x, float y, float w) override {
         const lr::client2d::Theme2d& t = theme();
         if (t.ornament.empty()) return 0;
@@ -7322,7 +7355,10 @@ struct Window::Impl : Ctx {
                 f.place = placeOf(wx, wy);
             }
             if (selId >= 0 && selId != me && selCard.is_object()) f.target = selCard, f.targetId = selId;
-            if (hoverId >= 0 || haveHover) f.hint = hintText();
+            if (hoverId >= 0 || haveHover) {   // the map's own hint, not the keys' help (that is in the menu)
+                f.hint = hintText();
+                if (f.hint == L("ui2d.hint.keys")) f.hint.clear();
+            }
             f.personMenu = [this](long long id, float x, float y) {
                 const Json* p = person(id);
                 openMenu(id == me ? -1 : id, id == me ? L("ui2d.self") : p ? str(*p, "name") : std::string(), x, y);
@@ -7517,6 +7553,7 @@ struct Window::Impl : Ctx {
         if (withPerson) {
             rows.push_back({"talk", L("ui2d.talk.open"), "T", pal::text, 0});
             rows.push_back({"coin", L("ui2d.talk.trade"), "", pal::text, 1});
+            rows.push_back({"bag", L("ui2d.hv.give"), "", pal::text, 1});   // LR-192: the design's "give a thing": the trade window's gift
             rows.push_back({"hand", L("ui2d.hv.ask"), menuAsk ? "v" : ">", pal::text, 2});
         }
         if (showActs) {
@@ -7645,7 +7682,8 @@ struct Window::Impl : Ctx {
             perform(str(a, "id"), target);
             return;
         }
-        if (in.pressed && !box.contains(in.mouseX, in.mouseY)) menuOpen = false;
+        if (menuJust) menuJust = false;
+        else if (in.pressed && !box.contains(in.mouseX, in.mouseY)) menuOpen = false;
     }
     void drawMenu() {
         if (!menuOpen) return;
@@ -7768,7 +7806,9 @@ struct Window::Impl : Ctx {
         menuX = sx, menuY = sy;
         menuOpen = true;
         menuAsk = false;
+        menuJust = true;   // LR-192: the click that opened it is not a click outside it
     }
+    bool menuJust = false;
     void perform(const std::string& id, long long target) {
         path.clear();
         if (vis.count(me)) vis[me].driven = false;
@@ -8214,6 +8254,41 @@ struct Window::Impl : Ctx {
             measure();
             const double t = nowMs(), dt = std::min(0.1, (t - lastFrame) / 1000);
             lastFrame = t;
+            // LR-192: LR_2D_CLICKS="sec:x:y[:r][:key],..." - a click (r: right) at screen pixels, or a key
+            // (SDL scancode name), at a second of the run: the live check of the HUD by a script
+            {
+                static std::vector<std::tuple<double, float, float, bool, std::string>> clicks = [] {
+                    std::vector<std::tuple<double, float, float, bool, std::string>> v;
+                    if (const char* e = SDL_getenv("LR_2D_CLICKS")) {
+                        std::string all = e, item;
+                        std::stringstream ss(all);
+                        while (std::getline(ss, item, ',')) {
+                            std::vector<std::string> f;
+                            std::stringstream is(item);
+                            std::string part;
+                            while (std::getline(is, part, ':')) f.push_back(part);
+                            if (f.size() >= 2 && f[1] == "key") v.emplace_back(std::atof(f[0].c_str()), 0.f, 0.f, false, f.size() > 2 ? f[2] : "");
+                            else if (f.size() >= 3) v.emplace_back(std::atof(f[0].c_str()), float(std::atof(f[1].c_str())), float(std::atof(f[2].c_str())), f.size() > 3 && f[3] == "r", "");
+                        }
+                    }
+                    return v;
+                }();
+                const double sec = (t - start) / 1000;
+                for (auto it = clicks.begin(); it != clicks.end();)
+                    if (std::get<0>(*it) <= sec) {
+                        if (!std::get<4>(*it).empty()) {
+                            const SDL_Scancode sc = SDL_GetScancodeFromName(std::get<4>(*it).c_str());
+                            if (sc != SDL_SCANCODE_UNKNOWN) key(sc);
+                        } else {
+                            in.mouseX = std::get<1>(*it), in.mouseY = std::get<2>(*it);
+                            if (std::get<3>(*it)) in.rightPressed = true;
+                            else in.pressed = true;
+                        }
+                        std::cout << "click " << std::get<0>(*it) << std::endl;
+                        it = clicks.erase(it);
+                        break;   // one a frame
+                    } else ++it;
+            }
             host->pump(8);
             if (t - lastPoll > 250) guard("poll", [&] { poll(); });
             if (t - lastBar > 1200) guard("bar", [&] { checkBar(); });
@@ -8276,6 +8351,8 @@ struct Window::Impl : Ctx {
     ~Impl() {
         for (auto& [k, t] : panelTex)
             if (t) SDL_DestroyTexture(t);
+        for (auto& [k, l] : layers)
+            if (l.tex) SDL_DestroyTexture(l.tex);
         for (auto& [k, c] : chunks)
             if (c.tex) SDL_DestroyTexture(c.tex);
         atlas.clear();
