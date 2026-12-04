@@ -234,6 +234,7 @@ struct Chunk {
 struct HeightPatch {
     int x0 = 0, y0 = 0, w = 0, h = 0;
     std::vector<float> v;
+    unsigned ver = 0;   // LR-185: bumped on each new set of heights (the cached ground mesh follows)
     float at(int x, int y) const { return v[std::size_t(y) * std::size_t(w + 1) + std::size_t(x)]; }
 };
 
@@ -4070,6 +4071,7 @@ struct Window::Impl : Ctx {
         const int w = int(num(c.j, "w")), h = int(num(c.j, "h"));
         if (hm.is_array() && w > 0 && h > 0 && hm.size() == std::size_t(w + 1) * std::size_t(h + 1)) {
             HeightPatch& hp = heights[(long long)cx * 65536 + cy];
+            ++hp.ver;
             hp.x0 = int(num(c.j, "x0")), hp.y0 = int(num(c.j, "y0")), hp.w = w, hp.h = h;
             hp.v.resize(hm.size());
             for (std::size_t i = 0; i < hm.size(); ++i) hp.v[i] = hm[i].is_number() ? hm[i].get<float>() / 10.0f : 0.0f;
@@ -4935,72 +4937,126 @@ struct Window::Impl : Ctx {
     std::vector<const Chunk::Decor*> shadowDecor;   // LR-179: this frame's scattered things that cast a shadow
     // every visible cell as two triangles over its corners' heights, its tile from the chunk's
     // texture, lit by its slope; drawn far to near
+    // LR-185: a chunk's ground mesh, made once in screen pixels with the camera at the world's origin;
+    // a frame only shifts it by the camera (the view does not turn then) and culls it to the screen
+    struct GroundMesh {
+        std::vector<Tri3d> tris;   // far first
+        SDL_Texture* tex = nullptr;
+        unsigned ver = 0;
+        int st = 1;
+        double tp = 0, c = 1, s = 0, pR = 0, pH = 0, dR = 0, dH = 0, vk = 0;
+        bool painted = false;
+        bool fits(const View3d& v, SDL_Texture* t, unsigned hv, int step, bool pnt) const {
+            return t == tex && hv == ver && step == st && pnt == painted && v.tp == tp && v.c == c && v.s == s && v.pR == pR && v.pH == pH &&
+                   v.dR == dR && v.dH == dH && v.vk == vk;
+        }
+    };
+    std::unordered_map<long long, GroundMesh> groundMeshes;
+    void buildGroundMesh(GroundMesh& gm, const HeightPatch& hp, SDL_Texture* texture, int st) {
+        gm.tris.clear();
+        gm.tex = texture, gm.ver = hp.ver, gm.st = st, gm.painted = painted3d();
+        gm.tp = v3.tp, gm.c = v3.c, gm.s = v3.s, gm.pR = v3.pR, gm.pH = v3.pH, gm.dR = v3.dR, gm.dH = v3.dH, gm.vk = v3.vk;
+        const double tp = v3.tp, c = v3.c, sn = v3.s, pR = v3.pR, pH = v3.pH, dR = v3.dR, dH = v3.dH;
+        auto proj = [&](double X, double Y, double h, float& sx, float& sy) {
+            sx = float((X * c - Y * sn) * tp);
+            sy = float(((X * sn + Y * c) * pR - h * pH) * tp);
+        };
+        auto depth = [&](double X, double Y, double h) { return (X * sn + Y * c) * dR + h * dH; };
+        const float tex = float(CH * T);
+        gm.tris.reserve(std::size_t(hp.w / st + 1) * std::size_t(hp.h / st + 1) * 2);
+        for (int y = 0; y < hp.h; y += st)
+            for (int x = 0; x < hp.w; x += st) {
+                const int xs = std::min(st, hp.w - x), ys = std::min(st, hp.h - y);
+                const double X = hp.x0 + x, Y = hp.y0 + y;
+                const double h00 = hp.at(x, y), h10 = hp.at(x + xs, y), h01 = hp.at(x, y + ys), h11 = hp.at(x + xs, y + ys);
+                float sx[4], sy[4];
+                proj(X, Y, h00, sx[0], sy[0]);
+                proj(X + xs, Y, h10, sx[1], sy[1]);
+                proj(X, Y + ys, h01, sx[2], sy[2]);
+                proj(X + xs, Y + ys, h11, sx[3], sy[3]);
+                const float u0 = float(x * T) / tex, u1 = float((x + xs) * T) / tex, t0 = float(y * T) / tex, t1 = float((y + ys) * T) / tex;
+                const float uu[4] = {u0, u1, u0, u1}, tt[4] = {t0, t0, t1, t1};
+                const double hh[4] = {h00, h10, h01, h11};
+                static const int tri[2][3] = {{0, 1, 3}, {0, 3, 2}};
+                // LR-179: the light by the corner (the slope over two cells round it), so a
+                // mountainside is shaded smoothly instead of cell by cell
+                float lc[4];
+                for (int q = 0; q < 4; ++q) {
+                    const int vx = x + (q & 1) * xs, vy = y + (q >> 1) * ys;
+                    const int xl = std::max(0, vx - 1), xr = std::min(hp.w, vx + 1), yu = std::max(0, vy - 1), yd = std::min(hp.h, vy + 1);
+                    const double gx = (hp.at(xr, vy) - hp.at(xl, vy)) / std::max(1, xr - xl) * v3.vk;
+                    const double gy = (hp.at(vx, yd) - hp.at(vx, yu)) / std::max(1, yd - yu) * v3.vk;
+                    lc[q] = gm.painted ? 1.0f : float(v3.shade(-gx, -gy, 1.0));   // the painted terrain carries its own light
+                }
+                for (const auto& k : tri) {
+                    Tri3d t;
+                    t.tex = texture;
+                    double cxw = 0, cyw = 0, chw = 0;
+                    t.dmin = 1e300;
+                    for (int m = 0; m < 3; ++m) {
+                        const int q = k[m];
+                        t.v[m].position = {sx[q], sy[q]};
+                        t.v[m].tex_coord = {uu[q], tt[q]};
+                        t.v[m].color = {lc[q], lc[q], lc[q], 1.0f};
+                        cxw += X + (q & 1) * xs, cyw += Y + (q >> 1) * ys, chw += hh[q];
+                        t.dmin = std::min(t.dmin, depth(X + (q & 1) * xs, Y + (q >> 1) * ys, hh[q]));
+                    }
+                    t.depth = depth(cxw / 3, cyw / 3, chw / 3);
+                    t.x0 = std::min({t.v[0].position.x, t.v[1].position.x, t.v[2].position.x});
+                    t.x1 = std::max({t.v[0].position.x, t.v[1].position.x, t.v[2].position.x});
+                    t.y0 = std::min({t.v[0].position.y, t.v[1].position.y, t.v[2].position.y});
+                    t.y1 = std::max({t.v[0].position.y, t.v[1].position.y, t.v[2].position.y});
+                    gm.tris.push_back(t);
+                }
+            }
+        std::sort(gm.tris.begin(), gm.tris.end(), [](const Tri3d& a, const Tri3d& b) { return a.depth < b.depth; });
+    }
+    // every visible cell as two triangles over its corners' heights, its tile from the chunk's
+    // texture, lit by its slope; drawn far to near
     void drawGround3d(const std::vector<std::pair<int, int>>& vc) {
         tris3d.clear();
-        double bx0, by0, bx1, by1;
-        viewBox(1, bx0, by0, bx1, by1);
         const float W0 = -float(tilePx()) * 2, H0 = -float(tilePx()) * 2, W1 = mapW() + float(tilePx()) * 2, H1 = mapH() + float(tilePx()) * 4;
-        const float tex = float(CH * T);
+        // LR-185: far out a cell of the mesh spans 2 or 4 metres (a metre is a few pixels there)
+        const int st = tilePx() < 6 ? 4 : tilePx() < 12 ? 2 : 1;
+        // the camera's shift of the origin's mesh (View3d::project with the world's origin taken out)
+        const float ox = float(v3.cx - (v3.camX * v3.c - v3.camY * v3.s) * v3.tp);
+        const float oy = float(v3.cy - ((v3.camX * v3.s + v3.camY * v3.c) * v3.pR - v3.camH * v3.pH) * v3.tp);
+        const double od = -(v3.camX * v3.s + v3.camY * v3.c) * v3.dR - v3.camH * v3.dH;
+        std::size_t runs = 0;
+        std::vector<std::size_t> cuts{0};
         for (const auto& [cx, cy] : vc) {
             const auto ci = chunks.find(std::to_string(cx) + "," + std::to_string(cy));
             const auto hi = heights.find((long long)cx * 65536 + cy);
             if (ci == chunks.end() || !ci->second.tex || hi == heights.end()) continue;
-            const HeightPatch& hp = hi->second;
-            const int xa = std::max(0, int(std::floor(bx0)) - hp.x0), xb = std::min(hp.w, int(std::ceil(bx1)) - hp.x0);
-            const int ya = std::max(0, int(std::floor(by0)) - hp.y0), yb = std::min(hp.h, int(std::ceil(by1)) - hp.y0);
-            // LR-185: far out a cell of the mesh spans 2 or 4 metres (a metre is a few pixels there)
-            const int st = tilePx() < 6 ? 4 : tilePx() < 12 ? 2 : 1;
-            for (int y = ya - ya % st; y < yb; y += st)
-                for (int x = xa - xa % st; x < xb; x += st) {
-                    const int xs = std::min(st, hp.w - x), ys = std::min(st, hp.h - y);
-                    if (xs <= 0 || ys <= 0) continue;
-                    const double X = hp.x0 + x, Y = hp.y0 + y;
-                    const double h00 = hp.at(x, y), h10 = hp.at(x + xs, y), h01 = hp.at(x, y + ys), h11 = hp.at(x + xs, y + ys);
-                    float sx[4], sy[4];
-                    v3.project(X, Y, h00, sx[0], sy[0]);
-                    v3.project(X + xs, Y, h10, sx[1], sy[1]);
-                    v3.project(X, Y + ys, h01, sx[2], sy[2]);
-                    v3.project(X + xs, Y + ys, h11, sx[3], sy[3]);
-                    const float mnx = std::min({sx[0], sx[1], sx[2], sx[3]}), mxx = std::max({sx[0], sx[1], sx[2], sx[3]});
-                    const float mny = std::min({sy[0], sy[1], sy[2], sy[3]}), mxy = std::max({sy[0], sy[1], sy[2], sy[3]});
-                    if (mxx < W0 || mnx > W1 || mxy < H0 || mny > H1) continue;
-                    const float u0 = float(x * T) / tex, u1 = float((x + xs) * T) / tex, t0 = float(y * T) / tex, t1 = float((y + ys) * T) / tex;
-                    const float uu[4] = {u0, u1, u0, u1}, tt[4] = {t0, t0, t1, t1};
-                    const double hh[4] = {h00, h10, h01, h11};
-                    static const int tri[2][3] = {{0, 1, 3}, {0, 3, 2}};
-                    // LR-179: the light by the corner (the slope over two cells round it), so a
-                    // mountainside is shaded smoothly instead of cell by cell
-                    float lc[4];
-                    for (int q = 0; q < 4; ++q) {
-                        const int vx = x + (q & 1) * xs, vy = y + (q >> 1) * ys;
-                        const int xl = std::max(0, vx - 1), xr = std::min(hp.w, vx + 1), yu = std::max(0, vy - 1), yd = std::min(hp.h, vy + 1);
-                        const double gx = (hp.at(xr, vy) - hp.at(xl, vy)) / std::max(1, xr - xl) * v3.vk;
-                        const double gy = (hp.at(vx, yd) - hp.at(vx, yu)) / std::max(1, yd - yu) * v3.vk;
-                        lc[q] = painted3d() ? 1.0f : float(v3.shade(-gx, -gy, 1.0));   // the painted terrain carries its own light
-                    }
-                    for (const auto& k : tri) {
-                        Tri3d t;
-                        t.tex = ci->second.tex;
-                        double cxw = 0, cyw = 0, chw = 0;
-                        t.dmin = 1e300;
-                        for (int m = 0; m < 3; ++m) {
-                            const int q = k[m];
-                            t.v[m].position = {sx[q], sy[q]};
-                            t.v[m].tex_coord = {uu[q], tt[q]};
-                            t.v[m].color = {lc[q], lc[q], lc[q], 1.0f};
-                            cxw += X + (q & 1) * xs, cyw += Y + (q >> 1) * ys, chw += hh[q];
-                            t.dmin = std::min(t.dmin, v3.depth(X + (q & 1) * xs, Y + (q >> 1) * ys, hh[q]));
-                        }
-                        t.depth = v3.depth(cxw / 3, cyw / 3, chw / 3);
-                        t.x0 = std::min({t.v[0].position.x, t.v[1].position.x, t.v[2].position.x});
-                        t.x1 = std::max({t.v[0].position.x, t.v[1].position.x, t.v[2].position.x});
-                        t.y0 = std::min({t.v[0].position.y, t.v[1].position.y, t.v[2].position.y});
-                        t.y1 = std::max({t.v[0].position.y, t.v[1].position.y, t.v[2].position.y});
-                        tris3d.push_back(t);
-                    }
-                }
+            GroundMesh& gm = groundMeshes[(long long)cx * 65536 + cy];
+            if (!gm.fits(v3, ci->second.tex, hi->second.ver, st, painted3d())) timed("meshBuild", [&] { buildGroundMesh(gm, hi->second, ci->second.tex, st); });
+            for (const Tri3d& src : gm.tris) {
+                if (src.x1 + ox < W0 || src.x0 + ox > W1 || src.y1 + oy < H0 || src.y0 + oy > H1) continue;
+                Tri3d& t = tris3d.emplace_back(src);
+                for (SDL_Vertex& v : t.v) v.position.x += ox, v.position.y += oy;
+                t.x0 += ox, t.x1 += ox, t.y0 += oy, t.y1 += oy;
+                t.depth += od, t.dmin += od;
+            }
+            if (tris3d.size() > cuts.back()) cuts.push_back(tris3d.size()), ++runs;
         }
-        std::sort(tris3d.begin(), tris3d.end(), [](const Tri3d& a, const Tri3d& b) { return a.depth < b.depth; });
+        // each chunk's run is far first already: merge the runs pairwise instead of sorting it all
+        while (cuts.size() > 2) {
+            std::vector<std::size_t> next{0};
+            for (std::size_t i = 0; i + 2 < cuts.size(); i += 2) {
+                std::inplace_merge(tris3d.begin() + std::ptrdiff_t(cuts[i]), tris3d.begin() + std::ptrdiff_t(cuts[i + 1]),
+                                   tris3d.begin() + std::ptrdiff_t(cuts[i + 2]), [](const Tri3d& a, const Tri3d& b) { return a.depth < b.depth; });
+                next.push_back(cuts[i + 2]);
+            }
+            if (cuts.size() % 2 == 0) next.push_back(cuts.back());
+            cuts.swap(next);
+        }
+        (void)runs;
+        if (groundMeshes.size() > chunks.size() + 16)   // the chunks forgotten: their meshes go too
+            for (auto it = groundMeshes.begin(); it != groundMeshes.end();) {
+                const long long k = it->first;
+                const int kx = int(k / 65536), ky = int(k % 65536);
+                it = chunks.count(std::to_string(kx) + "," + std::to_string(ky)) ? std::next(it) : groundMeshes.erase(it);
+            }
         std::vector<std::size_t> all(tris3d.size());
         for (std::size_t i = 0; i < all.size(); ++i) all[i] = i;
         std::size_t at = 0;
@@ -5971,7 +6027,8 @@ struct Window::Impl : Ctx {
     }
     // the triangles list[at..] nearer than `until` is far, batched by texture
     void drawTris3d(const std::vector<std::size_t>& list, std::size_t& at, double until) {
-        std::vector<SDL_Vertex> vb;
+        static std::vector<SDL_Vertex> vb;   // LR-185: one buffer for every call of the frame
+        vb.clear();
         SDL_Texture* tex = nullptr;
         auto flush = [&] {
             if (!vb.empty()) SDL_RenderGeometry(ren, tex, vb.data(), int(vb.size()), nullptr, 0);
