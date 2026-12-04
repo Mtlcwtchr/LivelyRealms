@@ -4457,6 +4457,8 @@ struct Window::Impl : Ctx {
             double wx = 0, wy = 0;
         };
         std::vector<Item> items;
+        double tItems = prof.on ? preciseMs() : 0;   // LR-185: the profile of the list's making
+        auto lap = [&](const char* k) { if (prof.on) { const double n = preciseMs(); prof.ms[k] += n - tItems; tItems = n; } };
         critterNow.clear();
         const Json thin = MAP.value("thin", Json::object());
         for (const auto& [cx, cy] : vc) {
@@ -4493,6 +4495,7 @@ struct Window::Impl : Ctx {
                 }
             }
         }
+        lap("m.things");
         grassBands.clear();
         if (in3d && grassCfg.on && artTex && v3.tp >= grassCfg.minPx) {   // LR-184: the grass in bands by depth, so a walker stands in it
             std::unordered_map<long long, std::size_t> bandOf;
@@ -4552,6 +4555,7 @@ struct Window::Impl : Ctx {
                             if (cx + dx >= 0 && cy + dy >= 0 && cx + dx < feetW && cy + dy < feetH) feetNear[std::size_t(cy + dy) * std::size_t(feetW) + std::size_t(cx + dx)] = 1;
                 }
         }
+        lap("m.grassList");
         if (in3d) {   // LR-179: walls and roofs stand up
             buildSolids();
             for (std::size_t i = 0; i < wallBoxes.size(); ++i) {
@@ -4577,7 +4581,9 @@ struct Window::Impl : Ctx {
             const Vis& pv = it->second;
             items.push_back({in3d ? v3.depth(pv.x, pv.y, groundH(pv.x, pv.y)) : pv.y, nullptr, &p});
         }
+        lap("m.solids");
         std::stable_sort(items.begin(), items.end(), [](const Item& a, const Item& b) { return a.y < b.y; });
+        lap("m.sort");
         if (in3d && buildTex && !buildSets.empty()) {   // LR-182: the rooms' floors in the set of the place
             std::unordered_set<long long> seen;
             for (const auto& [k, c] : chunks)
@@ -4674,6 +4680,7 @@ struct Window::Impl : Ctx {
                 }
             }
         }
+        lap("m.floors");
         // AL-110: the ground's weather, the shadows, what shines (before the drawables cover the ground)
         std::vector<const Json*> things;
         std::vector<const Json*> folk;
@@ -4682,7 +4689,9 @@ struct Window::Impl : Ctx {
         shadowDecor.clear();
         for (const Item& it : items)
             if (it.kind == 1 && it.decor->shadow) shadowDecor.push_back(it.decor);
+        lap("m.lists");
         guard("atmos", [&] { atmosBegin(things, folk, sc); });
+        lap("m.atmosIn");
         // LR-178: in 3D the ground in front of a drawable that rises over it is drawn again in turn
         std::vector<double> itemDepth;
         std::vector<SDL_FRect> itemBox;
@@ -4723,7 +4732,9 @@ struct Window::Impl : Ctx {
                 itemBox.push_back({fx - bw / 2 * s, fy - bh * s, bw * s, bh * s});
             }
         }
+        lap("m.boxes");
         std::vector<std::size_t> occl = in3d ? occluders(itemDepth, itemBox) : std::vector<std::size_t>{};
+        lap("m.occl");
         std::size_t oi = 0;
         static const char* kindName[6] = {"d.thing", "d.tree", "d.wall", "d.roof", "d.grass", "d.critter"};
         double pt = prof.on ? preciseMs() : 0;
@@ -8230,20 +8241,20 @@ struct Window::Impl : Ctx {
                 post("/api/quit", {{"autosave", true}});
                 break;
             }
-            measure();
+            timed("measure", [&] { measure(); });
             const double t = nowMs(), dt = std::min(0.1, (t - lastFrame) / 1000);
             lastFrame = t;
-            host->pump(8);
+            timed("pump", [&] { host->pump(8); });
             if (t - lastPoll > 250) guard("poll", [&] { poll(); });
             if (t - lastBar > 1200) guard("bar", [&] { checkBar(); });
             if (lr::sim::data::generation() != dataGen) {   // LR-142: hot reload
                 dataGen = lr::sim::data::generation();
                 guard("reload", [&] { reloadStatic(); });
             }
-            camera(dt);
-            stepVis(dt);
+            timed("camera", [&] { camera(dt); });
+            timed("stepVis", [&] { stepVis(dt); });
             guard("walk", [&] { walkMe(dt); });
-            frame3d(dt);   // LR-178: the camera's ground, its turn
+            timed("frame3d", [&] { frame3d(dt); });   // LR-178: the camera's ground, its turn
             shotScript((t - start) / 1000);
             SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
             SDL_RenderClear(ren);
