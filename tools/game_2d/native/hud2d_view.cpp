@@ -73,7 +73,14 @@ void plate(Ctx& c, Screens& s, HudFeed& f) {
     if (!d.is_object() || id < 0) return;
     const float U = c.u();
     const float x = std::round(24 * U), y = std::round(24 * U), port = std::round(84 * U), colW = std::round(300 * U);
-    const float pl = 12 * U, pt = 12 * U, pr = 16 * U, gap = 14 * U;
+    float pl = 12 * U, pt = 12 * U, pr = 16 * U;
+    const float gap = 14 * U;
+    // LR-197: a drawn culture frame is thicker: the content keeps clear of it
+    {
+        const float fr = c.frameIn({x, y, std::round(pl + port + gap + colW + pr), std::round(pt * 2 + 112 * U)});
+        const float extra = std::max(0.0f, fr + 6 * U - pl);
+        pl += extra, pt += extra, pr += extra;
+    }
     const float h = std::round(pt * 2 + 112 * U), w = std::round(pl + port + gap + colW + pr);
     const ui::Rect box{x, y, w, h};
     c.panel(box);
@@ -88,7 +95,7 @@ void plate(Ctx& c, Screens& s, HudFeed& f) {
             if (jstr(r, "id") == "items") railGo(c, s, r);
     float tx = pr0.right() + gap, ty = y + pt;
     const std::string name = jsx(d, "name");
-    c.head(tx, ty, c.fit(name, colW * 0.6f, 26 * U), pal::text, 26 * U);
+    c.head(tx, ty, c.fitHead(name, colW * 0.6f, 26 * U), pal::text, 26 * U);
     std::string epithet = jsx(d, "roleName");
     if (epithet.empty()) epithet = jsx(d, "occ");
     if (!jsx(d, "famn").empty()) epithet += (epithet.empty() ? "" : " · ") + jsx(d, "famn");
@@ -487,18 +494,21 @@ void news(Ctx& c, HudFeed& f) {
 // --- the drawers -------------------------------------------------------------------------------
 ui::Rect drawerBox(Ctx& c, float h, const std::string& title, bool& close) {
     const float U = c.u(), w = std::round(440 * U);
-    const ui::Rect box{std::round(c.screenW() - 96 * U - w), std::round(120 * U), w, std::round(h)};
+    // LR-197: no taller than the screen leaves (its shadow included)
+    const ui::Rect box{std::round(c.screenW() - 96 * U - w), std::round(120 * U), w, std::round(std::min(h, c.screenH() - 120 * U - 24 * U - 10 * U))};
     c.panel(box);
-    const float inset = float(c.theme().border) * U;
+    // LR-197: inside the frame, however thick the culture's drawn one is
+    const float inset = c.frameIn(box), thin = float(c.theme().border) * U;
+    const float pad = std::max(18 * U, inset + 10 * U);
     float y = box.y + inset + 6 * U;
-    y += c.ornament(box.x + inset + 6 * U, y, box.w - 2 * (inset + 6 * U));
+    if (inset <= thin + 0.5f) y += c.ornament(box.x + inset + 6 * U, y, box.w - 2 * (inset + 6 * U));   // the drawn frame is the ornament
     y += 12 * U;
-    c.head(box.x + 18 * U, y, title, pal::text, 28 * U);
-    const ui::Rect x{box.right() - 18 * U - 24 * U, y, 24 * U, 24 * U};
+    c.head(box.x + pad, y, title, pal::text, 28 * U);
+    const ui::Rect x{box.right() - pad - 24 * U, y, 24 * U, 24 * U};
     c.text(x.x + 6 * U, x.y + 4 * U, "X", over(c, x) ? pal::text : pal::dim, 14 * U);
     close = clicked(c, x);
     c.gui().claim(box);
-    return {box.x + 18 * U, y + 40 * U, box.w - 36 * U, box.bottom() - (y + 40 * U) - 18 * U};
+    return {box.x + pad, y + 40 * U, box.w - 2 * pad, box.bottom() - (y + 40 * U) - pad};
 }
 
 void journal(Ctx& c, HudFeed& f) {
@@ -516,7 +526,8 @@ void journal(Ctx& c, HudFeed& f) {
     // LR-192: the whole chronicle (v1's J screen), from the drawer
     if (f.openScreen) {
         const std::string all = c.L("ui2d.hv.chronicle_all");
-        const ui::Rect ar{body.right() - c.textW(all, 13 * U) - 16 * U, body.y - 30 * U, c.textW(all, 13 * U) + 16 * U, 22 * U};
+        // LR-197: left of the drawer's X (that sits at the body's right, 40 above it)
+        const ui::Rect ar{body.right() - 40 * U - c.textW(all, 13 * U) - 16 * U, body.y - 38 * U, c.textW(all, 13 * U) + 16 * U, 22 * U};
         c.fill(ar.x, ar.y, ar.w, ar.h, pal::fd);
         c.fill(ar.x + U, ar.y + U, ar.w - 2 * U, ar.h - 2 * U, over(c, ar) ? pal::panel2 : pal::panel);
         c.text(ar.x + 8 * U, ar.y + 4 * U, all, pal::text, 13 * U);

@@ -514,7 +514,7 @@ void pageGear(Ctx& c, Win& w, const Json& d, const ui::Rect& r) {
     else c.glyph(jstr(*e, "glyph"), ic.x + 12 * U, ic.y + 12 * U, 72 * U, pal::text, pal::panel2, 0.4f);
     const float tx = ic.right() + 18 * U, tw = pr.right() - 16 * U - tx;
     const std::string nm = item.empty() ? S(c, "h.empty") : jstr(*e, "name");
-    c.head(tx, pr.y + 14 * U, c.fit(nm, tw * 0.6f, 26 * U), pal::text, 26 * U);
+    c.head(tx, pr.y + 14 * U, c.fitHead(nm, tw * 0.6f, 26 * U), pal::text, 26 * U);
     std::string meta;
     char kb[24];
     std::snprintf(kb, sizeof kb, "%.1f", jnum(*e, "kg"));
@@ -633,7 +633,7 @@ void pageTies(Ctx& c, Win& w, const Json& d, const ui::Rect& r) {
         if (id == sel) c.frame(row.x, row.y, row.w, row.h, pal::acc, B(c, 2));
         const float ty = y + (row.h - c.textH(16 * U)) / 2;
         const ui::Colour nc = jflag(rr, "alive") ? pal::text : pal::dim;
-        c.head(xs[0], ty, c.fit(jstr(rr, "name"), cn, 16 * U), nc, 16 * U);
+        c.head(xs[0], ty, c.fitHead(jstr(rr, "name"), cn, 16 * U), nc, 16 * U);
         std::string who;
         for (const auto& k : jarr(rr, "kin")) who += (who.empty() ? "" : ", ") + k.get<std::string>();
         for (const auto& k : jarr(rr, "pairs")) who += (who.empty() ? "" : ", ") + k.get<std::string>();
@@ -760,7 +760,7 @@ void render(Ctx& c, Screens& s, Win& w, const ui::Rect& body) {
             return;
         }
     }
-    c.fill(body.x - 12 * U, lineY, body.w + 24 * U, B(c, 3), pal::fd);
+    c.fill(body.x, lineY, body.w, B(c, 3), pal::fd);
     const ui::Rect page{body.x + 16 * U, lineY + 22 * U, body.w - 32 * U, body.bottom() - lineY - 30 * U};
     if (w.tab == "relations") pageTies(c, w, d, page);
     else if (w.tab == "things") pageGear(c, w, d, page);

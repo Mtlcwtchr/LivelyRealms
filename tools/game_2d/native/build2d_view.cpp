@@ -602,9 +602,11 @@ void buildPanel(Ctx& c, Screens& s) {
     const float h = std::max(300 * U, B.panelBottom > y0 ? B.panelBottom - y0 : 600 * U);
     const ui::Rect box{x0, y0, w, h};
     c.panel(box);
-    const float inset = float(c.theme().border) * U, pad = 18 * U, x = x0 + pad, iw = w - 2 * pad;
+    // LR-197: inside the frame, however thick the culture's drawn one is
+    const float inset = c.frameIn(box), pad = std::max(18 * U, inset + 10 * U), x = x0 + pad, iw = w - 2 * pad;
     float y = y0 + inset + 6 * U;
-    y += c.ornament(x0 + inset + 6 * U, y, w - 2 * (inset + 6 * U)) + 12 * U;
+    if (inset <= float(c.theme().border) * U + 0.5f) y += c.ornament(x0 + inset + 6 * U, y, w - 2 * (inset + 6 * U));
+    y += 12 * U;
     c.head(x, y, c.L("ui2d.screen.build"), pal::text, 28 * U);
     {
         const ui::Rect xr{box.right() - pad - 24 * U, y, 24 * U, 24 * U};

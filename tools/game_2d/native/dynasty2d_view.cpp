@@ -218,7 +218,7 @@ void drawTree(Ctx& c, Win& w, const Json& d, const ui::Rect& r) {
         c.face(id, jstr(m, "name"), cr.x + 9 * U, cr.y + 9 * U, fs);
         if (!alive) c.fill(cr.x + B(c, 3), cr.y + B(c, 3), cr.w - 2 * B(c, 3), cr.h - 2 * B(c, 3), pal::panel.withAlpha(0.45f));
         const float tx = cr.x + 9 * U + fs + 10 * U, tw = cr.right() - 9 * U - tx;
-        c.head(tx, cr.y + 8 * U, c.fit(jstr(m, "name"), tw, 18 * U), alive ? pal::text : pal::dim, 18 * U);
+        c.head(tx, cr.y + 8 * U, c.fitHead(jstr(m, "name"), tw, 18 * U), alive ? pal::text : pal::dim, 18 * U);
         std::string sub = alive ? c.L("ui2d.age", {{"n", std::to_string(int(jnum(m, "age")))}})
                                 : D(c, "dead_at", {{"n", std::to_string(int(jnum(m, "age")))}});
         if (!alive && !jstr(m, "cause").empty()) sub += ", " + jstr(m, "cause");
@@ -269,12 +269,12 @@ void render(Ctx& c, Screens& s, Win& w, const ui::Rect& body) {
         c.text(body.x, body.y + 2 * U, sub, pal::dim, 17 * U);
     }
     const float top = body.y + 30 * U;
-    c.fill(body.x - 12 * U, top, body.w + 24 * U, B(c, 3), pal::fd);
+    c.fill(body.x, top, body.w, B(c, 3), pal::fd);
     const float pw = 420 * U;
     const ui::Rect tree{body.x + 28 * U, top + 26 * U, body.w - pw - 56 * U, body.bottom() - top - 30 * U};
     drawTree(c, w, d, tree);
     // --- the right panel: the law, if the led one dies, the legacy ---
-    const ui::Rect p{body.right() - pw, top + B(c, 3), pw + 12 * U, body.bottom() - top};
+    const ui::Rect p{body.right() - pw, top + B(c, 3), pw, body.bottom() - top - B(c, 3)};
     c.fill(p.x, p.y, p.w, p.h, ui::Colour(0, 0, 0, 0.12f));
     c.fill(p.x - B(c, 3), p.y, B(c, 3), p.h, pal::fd);
     const float x = p.x + 24 * U, pw2 = pw - 40 * U;
@@ -426,7 +426,7 @@ void renderDeath(Ctx& c, Win& w, const ui::Rect& S) {
         return;
     }
     const float kw = std::min(420 * U, (S.w - 80 * U - float(n - 1) * 24 * U) / float(n)), gap = 24 * U;
-    const float kh = std::min(S.bottom() - oh - 30 * U - y, 330 * U);
+    const float kh = std::min(S.bottom() - oh - 30 * U - y, 380 * U);   // LR-197: room for a thick frame
     float kx = cx - (float(n) * kw + float(n - 1) * gap) / 2;
     const Json chosen = d.value("chosen", Json());
     for (int i = 0; i < n; ++i) {
@@ -436,12 +436,14 @@ void renderDeath(Ctx& c, Win& w, const ui::Rect& S) {
         const ui::Rect kr{kx, y, kw, kh};
         if (law1) c.fill(kr.x - 4 * U, kr.y - 4 * U, kr.w + 8 * U, kr.h + 8 * U, pal::acc);
         c.panel(kr);
-        const float px = kr.x + 20 * U, py = kr.y + 20 * U;
+        // LR-197: inside the culture's frame however thick it is drawn
+        const float in = std::max(20 * U, c.frameIn(kr) + 8 * U);
+        const float px = kr.x + in, py = kr.y + in;
         c.fill(px, py, 84 * U, 84 * U, pal::fd);
         c.fill(px + B(c, 3), py + B(c, 3), 84 * U - 2 * B(c, 3), 84 * U - 2 * B(c, 3), pal::panel2);
         c.face(jid(h, "id"), jstr(h, "name"), px + B(c, 3), py + B(c, 3), 84 * U - 2 * B(c, 3));
-        const float tx = px + 98 * U, tw = kr.right() - 20 * U - tx;
-        c.head(tx, py, c.fit(jstr(h, "name"), tw, 30 * U), pal::text, 30 * U);
+        const float tx = px + 98 * U, tw = kr.right() - in - tx;
+        c.head(tx, py, c.fitHead(jstr(h, "name"), tw, 30 * U), pal::text, 30 * U);
         std::string sub = c.L("ui2d.age", {{"n", std::to_string(int(jnum(h, "age")))}});
         if (!jstr(h, "kin").empty()) sub += " · " + jstr(h, "kin");
         c.text(tx, py + 36 * U, c.fit(sub, tw, 16 * U), pal::dim, 16 * U);
@@ -451,16 +453,16 @@ void renderDeath(Ctx& c, Win& w, const ui::Rect& S) {
         c.text(tx + 7 * U, py + 63 * U, tag, law1 ? pal::onAcc : custom ? ui::Colour(1, 1, 1, 1) : pal::text, 12 * U);
         float ly = py + 100 * U;
         for (const auto& pt : jarr(h, "points")) {
-            if (ly > kr.bottom() - 80 * U) break;
+            if (ly > kr.bottom() - in - 66 * U) break;
             const std::string m = jstr(pt, "m") == "*" ? "+" : jstr(pt, "m");
-            c.text(px, ly, c.fit(m + " " + jstr(pt, "text"), kr.w - 40 * U, 16 * U), toneOf(jstr(pt, "tone")), 16 * U);
+            c.text(px, ly, c.fit(m + " " + jstr(pt, "text"), kr.w - 2 * in, 16 * U), toneOf(jstr(pt, "tone")), 16 * U);
             ly += 22 * U;
         }
         // the act: go on as the heir, call the kin council, or go against the custom
         const bool led = jflag(h, "led");
         std::string bt = law1 || led ? D(c, "go_on", {{"name", jstr(h, "name")}}) : custom ? D(c, "against_custom") : D(c, "call_council");
         if (chosen.is_number()) bt = chosen.get<long long>() == jid(h, "id") ? D(c, "chosen") : "-";
-        const ui::Rect br{kr.x + 20 * U, kr.bottom() - 62 * U, kr.w - 40 * U, 44 * U};
+        const ui::Rect br{kr.x + in, kr.bottom() - in - 46 * U, kr.w - 2 * in, 44 * U};
         if (flatButton(c, br, bt, law1 ? pal::acc : pal::panel2, law1 ? pal::onAcc : pal::text, 19)) {
             if (preview) c.toast(D(c, "preview_note"));
             else if (!chosen.is_number()) {
