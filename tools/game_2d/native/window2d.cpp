@@ -2754,10 +2754,12 @@ struct Window::Impl : Ctx {
         for (auto& [k, c] : chunks) c.scattered = false;
     }
     // LR-185: rows [0, n) split over the cores (the painting of a chunk: each row writes only its own pixels)
+    static inline thread_local bool paintJobThread = false;   // LR-196
     template <class F>
     static void parallelRows(int n, F&& f) {
         static const int cores = SDL_getenv("LR_2D_PAINT_THREADS") ? std::max(1, std::atoi(SDL_getenv("LR_2D_PAINT_THREADS"))) : int(std::clamp(std::thread::hardware_concurrency(), 1u, 12u));
-        const int k = std::min(cores, std::max(1, n / 16));
+        // LR-196: a terrain painted on a thread of its own takes a third of the cores, the frame keeps the rest
+        const int k = std::min(paintJobThread ? std::max(1, cores / 3) : cores, std::max(1, n / 16));
         if (k <= 1) return void(f(0, n));
         std::vector<std::thread> ts;
         ts.reserve(std::size_t(k - 1));
@@ -3380,6 +3382,7 @@ struct Window::Impl : Ctx {
         PaintJob* out = job.get();
         job->th = std::thread([=, this, ground = std::string(ground)]() mutable {
         const View3d& v3 = v3c;   // the camera as it was asked with
+        paintJobThread = true;
         // LR-185: the slope that picks rock and snow, taken over 4 m and softened, so a cliff's border is one line
         // (the pixel's own slope still lights it); per corner of the metre grid
         std::vector<float> slopeM(std::size_t(w + 1) * std::size_t(h + 1));
@@ -4138,6 +4141,10 @@ struct Window::Impl : Ctx {
             }
         return atlas.put(k, p);
     }
+    // LR-196: a cell the painted terrain covers whole (its ground has a paint): its tile and edges are not drawn under it
+    bool paintedOver(int gi) const {
+        return !glyphs && painted3d() && gi >= 0 && gi < int(paintOfGround.size()) && paintOfGround[std::size_t(gi)] >= 0 && !SDL_getenv("LR_2D_TILES_UNDER");
+    }
     void blendGround(const Json& j, const std::string& ground, const std::string& var, const Json& names) {
         const Json B = MAP.value("blend", Json::object());
         if (!B.contains("order") || !B["order"].is_array()) return;
@@ -4168,7 +4175,7 @@ struct Window::Impl : Ctx {
         for (int y = 0; y < h; ++y)
             for (int x = 0; x < w; ++x) {
                 const int own = G(x, y), ro = R(own);
-                if (ro < 0) continue;
+                if (ro < 0 || paintedOver(own)) continue;
                 const std::size_t i = std::size_t(y * w + x);
                 const int v = i * 2 + 1 < var.size() ? std::stoi(var.substr(i * 2, 2), nullptr, 16) : 0;
                 // the higher grounds round the cell, lowest rank first so the highest lies on top
@@ -4205,7 +4212,7 @@ struct Window::Impl : Ctx {
                 int running = 0;
                 for (const auto& [k, pj] : paintJobs)
                     if (pj && !pj->done) ++running;
-                if (running >= 2) return false;
+                if (running >= 1) return false;
                 timed("p.terrainIn", [&] { job = paintTerrainJob(c, x0, y0, w, h, str(j, "ground")); });
                 if (SDL_getenv("LR_2D_SYNC_PAINT") && job->th.joinable()) job->th.join();
             }
@@ -4233,6 +4240,7 @@ struct Window::Impl : Ctx {
             for (int x = 0; x < w; ++x) {
                 const std::size_t i = std::size_t(y * w + x);
                 const int gi = i < ground.size() ? ground[i] - 97 : 0;
+                if (paintedOver(gi)) continue;
                 int v = 0;
                 if (i * 2 + 1 < var.size()) v = std::stoi(var.substr(i * 2, 2), nullptr, 16);
                 const std::string gname = gi >= 0 && gi < int(names.size()) ? names[std::size_t(gi)].get<std::string>() : "grass";
