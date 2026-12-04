@@ -4022,6 +4022,10 @@ struct Window::Impl : Ctx {
         for (const auto& [k, v] : prof.ms) std::cerr << " " << k << " " << std::fixed << std::setprecision(1) << v / f;
         std::cerr << " | per frame:";
         for (const auto& [k, v] : prof.n) std::cerr << " " << k << " " << std::setprecision(2) << v / f;
+        if (g2_IsGpu(ren)) {   // LR-194: what the GPU layer did in the last frame
+            const G2Stats g = g2_LastFrameStats(ren);
+            std::cerr << " | gpu draws " << g.draws << " passes " << g.passes << " uploads " << g.uploads << " cmds " << g.commands << " verts " << g.vertices;
+        }
         std::cerr << std::endl;
         prof.ms.clear(), prof.n.clear(), prof.frames = 0, prof.since = t;
     }

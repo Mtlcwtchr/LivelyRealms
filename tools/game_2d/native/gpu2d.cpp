@@ -1,0 +1,1089 @@
+// LR-194: the 2D client's renderer on SDL_GPU, with SDL_Renderer's functions. See gpu2d.hpp.
+// Built without gpu2d_redirect.hpp (G2_IMPL): SDL_Renderer and SDL_Texture here are SDL's own.
+#include "gpu2d.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <iostream>
+#include <string>
+#include <vector>
+
+#include "gpu2d_shaders.h"
+
+namespace {
+
+enum class Kind : std::uint8_t { Draw, Clear, Upload };
+
+constexpr int kSlots = 8;   // textures one draw call binds (sprite.frag)
+
+// SDL_Vertex and the slot of the batch's texture it samples
+struct V {
+    SDL_FPoint pos;
+    SDL_FColor color;
+    SDL_FPoint uv;
+    float slot;
+};
+
+struct Cmd {
+    Kind kind = Kind::Draw;
+    G2Texture* target = nullptr;   // never null: the frame is a texture too
+    G2Texture* tex[kSlots] = {};   // Draw: the textures of the batch (null = white)
+    std::uint8_t smp[kSlots] = {}; // and their samplers: bit 0 linear, bit 1 wrap
+    std::uint8_t slots = 0;
+    std::uint8_t blend = 0;        // index into the pipeline table
+    bool clipOn = false;
+    SDL_Rect clip{};
+    std::uint32_t first = 0, count = 0;   // Draw: vertices
+    SDL_FColor color{};                   // Clear
+    std::size_t off = 0;                  // Upload: bytes into the staging blob
+    SDL_Rect rect{};                      // Upload: where in the texture
+};
+
+constexpr int kBlends = 7;   // NONE, BLEND, ADD, MOD, MUL, BLEND_PREMULTIPLIED, ADD_PREMULTIPLIED
+
+int blendIndex(SDL_BlendMode m) {
+    switch (m) {
+        case SDL_BLENDMODE_BLEND: return 1;
+        case SDL_BLENDMODE_ADD: return 2;
+        case SDL_BLENDMODE_MOD: return 3;
+        case SDL_BLENDMODE_MUL: return 4;
+        case SDL_BLENDMODE_BLEND_PREMULTIPLIED: return 5;
+        case SDL_BLENDMODE_ADD_PREMULTIPLIED: return 6;
+        default: return 0;
+    }
+}
+
+SDL_GPUColorTargetBlendState blendState(int i) {
+    SDL_GPUColorTargetBlendState b{};
+    b.color_blend_op = SDL_GPU_BLENDOP_ADD;
+    b.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
+    b.enable_blend = i != 0;
+    using F = SDL_GPUBlendFactor;
+    auto set = [&](F sc, F dc, F sa, F da) {
+        b.src_color_blendfactor = sc, b.dst_color_blendfactor = dc, b.src_alpha_blendfactor = sa, b.dst_alpha_blendfactor = da;
+    };
+    switch (i) {
+        case 1: set(SDL_GPU_BLENDFACTOR_SRC_ALPHA, SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_GPU_BLENDFACTOR_ONE, SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA); break;
+        case 2: set(SDL_GPU_BLENDFACTOR_SRC_ALPHA, SDL_GPU_BLENDFACTOR_ONE, SDL_GPU_BLENDFACTOR_ZERO, SDL_GPU_BLENDFACTOR_ONE); break;
+        case 3: set(SDL_GPU_BLENDFACTOR_ZERO, SDL_GPU_BLENDFACTOR_SRC_COLOR, SDL_GPU_BLENDFACTOR_ZERO, SDL_GPU_BLENDFACTOR_ONE); break;
+        case 4: set(SDL_GPU_BLENDFACTOR_DST_COLOR, SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_GPU_BLENDFACTOR_ZERO, SDL_GPU_BLENDFACTOR_ONE); break;
+        case 5: set(SDL_GPU_BLENDFACTOR_ONE, SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_GPU_BLENDFACTOR_ONE, SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA); break;
+        case 6: set(SDL_GPU_BLENDFACTOR_ONE, SDL_GPU_BLENDFACTOR_ONE, SDL_GPU_BLENDFACTOR_ZERO, SDL_GPU_BLENDFACTOR_ONE); break;
+        default: set(SDL_GPU_BLENDFACTOR_ONE, SDL_GPU_BLENDFACTOR_ZERO, SDL_GPU_BLENDFACTOR_ONE, SDL_GPU_BLENDFACTOR_ZERO); break;
+    }
+    return b;
+}
+
+bool formatHasAlpha(SDL_PixelFormat f) { return SDL_ISPIXELFORMAT_ALPHA(f); }
+
+}  // namespace
+
+struct G2Texture {
+    G2Renderer* r = nullptr;
+    SDL_Texture* sdl = nullptr;      // SDL back end
+    SDL_GPUTexture* gpu = nullptr;   // GPU back end
+    SDL_GPUTextureFormat gfmt = SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM;
+    SDL_PixelFormat fmt = SDL_PIXELFORMAT_ARGB8888;
+    SDL_TextureAccess access = SDL_TEXTUREACCESS_STATIC;
+    int w = 0, h = 0;
+    SDL_BlendMode blend = SDL_BLENDMODE_NONE;
+    SDL_ScaleMode scale = SDL_SCALEMODE_LINEAR;
+    float cr = 1, cg = 1, cb = 1, ca = 1;
+    bool clipOn = false;   // the clip rect of this texture as a render target
+    SDL_Rect clip{};
+};
+
+struct G2Renderer {
+    bool gpu = false;
+    std::string name;
+    // SDL back end
+    SDL_Renderer* sdl = nullptr;
+    // GPU back end
+    SDL_Window* win = nullptr;
+    SDL_GPUDevice* dev = nullptr;
+    bool claimed = false;
+    int vsync = 1;
+    G2Texture back;              // the frame; blitted to the swapchain on present
+    G2Texture* target = nullptr; // null = back
+    float dr = 1, dg = 1, db = 1, da = 1;
+    SDL_BlendMode dblend = SDL_BLENDMODE_NONE;
+    float sx = 1, sy = 1;
+    std::vector<V> verts;
+    std::vector<Cmd> cmds;
+    std::vector<std::uint8_t> staging;   // texture uploads of this frame
+    std::vector<G2Texture*> dead;        // destroyed, released after the next submit
+    SDL_GPUShader* vs = nullptr;
+    SDL_GPUShader* fs = nullptr;
+    struct Pipe {
+        SDL_GPUTextureFormat fmt;
+        SDL_GPUGraphicsPipeline* p[kBlends];
+    };
+    std::vector<Pipe> pipes;
+    SDL_GPUSampler* samplers[4] = {};
+    G2Texture* white = nullptr;
+    G2Texture* debugFont = nullptr;
+    SDL_GPUBuffer* vbuf = nullptr;
+    std::uint32_t vbufCap = 0;
+    SDL_GPUTransferBuffer* tbuf = nullptr;
+    std::uint32_t tbufCap = 0;
+    SDL_GPUFence* lastFence = nullptr;   // headless: one frame in flight
+    G2Stats stats, last;
+};
+
+namespace {
+
+G2Texture* cur(G2Renderer* r) { return r->target ? r->target : &r->back; }
+
+SDL_GPUGraphicsPipeline* pipeline(G2Renderer* r, SDL_GPUTextureFormat fmt, int blend) {
+    for (auto& p : r->pipes)
+        if (p.fmt == fmt) return p.p[blend];
+    G2Renderer::Pipe np{fmt, {}};
+    for (int b = 0; b < kBlends; ++b) {
+        SDL_GPUGraphicsPipelineCreateInfo pi{};
+        pi.vertex_shader = r->vs;
+        pi.fragment_shader = r->fs;
+        SDL_GPUVertexBufferDescription vb{};
+        vb.slot = 0;
+        vb.pitch = sizeof(V);
+        vb.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
+        SDL_GPUVertexAttribute at[4]{};
+        at[0] = {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, offsetof(V, pos)};
+        at[1] = {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, offsetof(V, color)};
+        at[2] = {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, offsetof(V, uv)};
+        at[3] = {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, offsetof(V, slot)};
+        pi.vertex_input_state.vertex_buffer_descriptions = &vb;
+        pi.vertex_input_state.num_vertex_buffers = 1;
+        pi.vertex_input_state.vertex_attributes = at;
+        pi.vertex_input_state.num_vertex_attributes = 4;
+        pi.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+        pi.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+        pi.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+        pi.rasterizer_state.front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
+        SDL_GPUColorTargetDescription ct{};
+        ct.format = fmt;
+        ct.blend_state = blendState(b);
+        pi.target_info.color_target_descriptions = &ct;
+        pi.target_info.num_color_targets = 1;
+        np.p[b] = SDL_CreateGPUGraphicsPipeline(r->dev, &pi);
+        if (!np.p[b]) std::cerr << "gpu2d: pipeline: " << SDL_GetError() << "\n";
+    }
+    r->pipes.push_back(np);
+    return r->pipes.back().p[blend];
+}
+
+SDL_GPUTexture* makeGpuTexture(G2Renderer* r, SDL_GPUTextureFormat fmt, int w, int h) {
+    SDL_GPUTextureCreateInfo ti{};
+    ti.type = SDL_GPU_TEXTURETYPE_2D;
+    ti.format = fmt;
+    ti.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER | SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+    ti.width = std::uint32_t(std::max(1, w));
+    ti.height = std::uint32_t(std::max(1, h));
+    ti.layer_count_or_depth = 1;
+    ti.num_levels = 1;
+    ti.sample_count = SDL_GPU_SAMPLECOUNT_1;
+    SDL_GPUTexture* t = SDL_CreateGPUTexture(r->dev, &ti);
+    if (!t) std::cerr << "gpu2d: texture " << w << "x" << h << ": " << SDL_GetError() << "\n";
+    return t;
+}
+
+// The frame follows the window's size; only between frames, never under recorded commands.
+void ensureBack(G2Renderer* r) {
+    if (!r->cmds.empty()) return;
+    int w = r->back.w, h = r->back.h;
+    if (r->win) SDL_GetWindowSizeInPixels(r->win, &w, &h);
+    w = std::max(1, w), h = std::max(1, h);
+    if (r->back.gpu && w == r->back.w && h == r->back.h) return;
+    if (r->back.gpu) SDL_ReleaseGPUTexture(r->dev, r->back.gpu);
+    r->back.gpu = makeGpuTexture(r, SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM, w, h);
+    r->back.w = w, r->back.h = h;
+}
+
+std::uint32_t align16(std::size_t n) { return std::uint32_t((n + 15) & ~std::size_t(15)); }
+
+// Runs the recorded commands into one command buffer. `read` downloads a rect of a target at the end.
+struct ReadBack {
+    G2Texture* t = nullptr;
+    SDL_Rect rect{};
+    SDL_Surface* out = nullptr;
+};
+
+void flush(G2Renderer* r, bool present, ReadBack* read) {
+    SDL_GPUCommandBuffer* cb = SDL_AcquireGPUCommandBuffer(r->dev);
+    if (!cb) {
+        std::cerr << "gpu2d: command buffer: " << SDL_GetError() << "\n";
+        r->verts.clear(), r->cmds.clear(), r->staging.clear();
+        return;
+    }
+    // one transfer: vertices first, then the texture uploads
+    const std::size_t vbytes = r->verts.size() * sizeof(V);
+    const std::size_t total = align16(vbytes) + r->staging.size();
+    if (total > 0) {
+        if (total > r->tbufCap) {
+            if (r->tbuf) SDL_ReleaseGPUTransferBuffer(r->dev, r->tbuf);
+            r->tbufCap = std::max<std::uint32_t>(align16(total * 3 / 2), 1u << 20);
+            SDL_GPUTransferBufferCreateInfo ti{SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, r->tbufCap, 0};
+            r->tbuf = SDL_CreateGPUTransferBuffer(r->dev, &ti);
+        }
+        if (vbytes > r->vbufCap) {
+            if (r->vbuf) SDL_ReleaseGPUBuffer(r->dev, r->vbuf);
+            r->vbufCap = std::max<std::uint32_t>(align16(vbytes * 3 / 2), 1u << 20);
+            SDL_GPUBufferCreateInfo bi{SDL_GPU_BUFFERUSAGE_VERTEX, r->vbufCap, 0};
+            r->vbuf = SDL_CreateGPUBuffer(r->dev, &bi);
+        }
+        auto* p = static_cast<std::uint8_t*>(SDL_MapGPUTransferBuffer(r->dev, r->tbuf, true));
+        if (p) {
+            if (vbytes) std::memcpy(p, r->verts.data(), vbytes);
+            if (!r->staging.empty()) std::memcpy(p + align16(vbytes), r->staging.data(), r->staging.size());
+            SDL_UnmapGPUTransferBuffer(r->dev, r->tbuf);
+        }
+        if (vbytes) {
+            SDL_GPUCopyPass* cp = SDL_BeginGPUCopyPass(cb);
+            SDL_GPUTransferBufferLocation src{r->tbuf, 0};
+            SDL_GPUBufferRegion dst{r->vbuf, 0, std::uint32_t(vbytes)};
+            SDL_UploadToGPUBuffer(cp, &src, &dst, true);
+            SDL_EndGPUCopyPass(cp);
+        }
+    }
+    const std::uint32_t upBase = align16(vbytes);
+
+    SDL_GPURenderPass* pass = nullptr;
+    G2Texture* passTarget = nullptr;
+    SDL_GPUGraphicsPipeline* boundPipe = nullptr;
+    SDL_GPUTextureSamplerBinding bound[kSlots]{};
+    bool scissorFull = true;
+    SDL_Rect boundClip{-1, -1, -1, -1};
+    auto endPass = [&] {
+        if (pass) SDL_EndGPURenderPass(pass);
+        pass = nullptr, passTarget = nullptr;
+    };
+    auto beginPass = [&](G2Texture* t, const SDL_FColor* clear) {
+        endPass();
+        SDL_GPUColorTargetInfo ci{};
+        ci.texture = t->gpu;
+        ci.load_op = clear ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
+        if (clear) ci.clear_color = *clear;
+        ci.store_op = SDL_GPU_STOREOP_STORE;
+        pass = SDL_BeginGPURenderPass(cb, &ci, 1, nullptr);
+        passTarget = t;
+        boundPipe = nullptr, boundClip = {-1, -1, -1, -1}, scissorFull = false;
+        for (auto& b : bound) b = {};
+        ++r->stats.passes;
+        if (!pass) return;
+        SDL_GPUViewport vp{0, 0, float(t->w), float(t->h), 0, 1};
+        SDL_SetGPUViewport(pass, &vp);
+        SDL_GPUBufferBinding vb{r->vbuf, 0};
+        if (r->vbuf) SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
+        const float u[4] = {2.0f / float(t->w), 2.0f / float(t->h), 0, 0};
+        SDL_PushGPUVertexUniformData(cb, 0, u, sizeof u);
+    };
+
+    static int dump = SDL_getenv("LR_2D_GPU_DUMP") ? std::atoi(SDL_getenv("LR_2D_GPU_DUMP")) : -1;
+    if (dump >= 0 && present && dump-- == 0)
+        for (const Cmd& c : r->cmds)
+            std::cerr << "G2 " << (c.kind == Kind::Draw ? "draw" : c.kind == Kind::Clear ? "clear" : "upload") << " target " << (void*)c.target
+                      << " " << (c.target ? c.target->w : 0) << "x" << (c.target ? c.target->h : 0) << " blend " << int(c.blend) << " slots " << int(c.slots)
+                      << " n " << c.count << " tex0 " << (void*)c.tex[0] << "\n";
+    for (const Cmd& c : r->cmds) {
+        if (!c.target || !c.target->gpu) continue;
+        if (c.kind == Kind::Clear) {
+            beginPass(c.target, &c.color);
+            continue;
+        }
+        if (c.kind == Kind::Upload) {
+            endPass();
+            SDL_GPUCopyPass* cp = SDL_BeginGPUCopyPass(cb);
+            SDL_GPUTextureTransferInfo src{r->tbuf, upBase + std::uint32_t(c.off), std::uint32_t(c.rect.w), std::uint32_t(c.rect.h)};
+            SDL_GPUTextureRegion dst{};
+            dst.texture = c.target->gpu;
+            dst.x = std::uint32_t(c.rect.x), dst.y = std::uint32_t(c.rect.y);
+            dst.w = std::uint32_t(c.rect.w), dst.h = std::uint32_t(c.rect.h), dst.d = 1;
+            SDL_UploadToGPUTexture(cp, &src, &dst, false);
+            SDL_EndGPUCopyPass(cp);
+            ++r->stats.uploads;
+            continue;
+        }
+        if (!pass || passTarget != c.target) beginPass(c.target, nullptr);
+        if (!pass) continue;
+        SDL_GPUGraphicsPipeline* gp = pipeline(r, c.target->gfmt, c.blend);
+        if (!gp) continue;
+        if (gp != boundPipe) SDL_BindGPUGraphicsPipeline(pass, gp), boundPipe = gp;
+        SDL_GPUTextureSamplerBinding tb[kSlots];
+        bool same = true;
+        for (int i = 0; i < kSlots; ++i) {
+            G2Texture* t = i < c.slots && c.tex[i] && c.tex[i]->gpu ? c.tex[i] : r->white;
+            tb[i] = {t->gpu, r->samplers[i < c.slots ? c.smp[i] : 0]};
+            same = same && tb[i].texture == bound[i].texture && tb[i].sampler == bound[i].sampler;
+        }
+        if (!same) {
+            SDL_BindGPUFragmentSamplers(pass, 0, tb, kSlots);
+            std::copy(tb, tb + kSlots, bound);
+        }
+        if (c.clipOn) {
+            SDL_Rect cl = c.clip;
+            const int x0 = std::clamp(cl.x, 0, c.target->w), y0 = std::clamp(cl.y, 0, c.target->h);
+            const int x1 = std::clamp(cl.x + cl.w, 0, c.target->w), y1 = std::clamp(cl.y + cl.h, 0, c.target->h);
+            if (x1 <= x0 || y1 <= y0) continue;
+            cl = {x0, y0, x1 - x0, y1 - y0};
+            if (scissorFull || cl.x != boundClip.x || cl.y != boundClip.y || cl.w != boundClip.w || cl.h != boundClip.h) {
+                SDL_SetGPUScissor(pass, &cl);
+                boundClip = cl, scissorFull = false;
+            }
+        } else if (!scissorFull) {
+            const SDL_Rect all{0, 0, c.target->w, c.target->h};
+            SDL_SetGPUScissor(pass, &all);
+            scissorFull = true;
+        }
+        SDL_DrawGPUPrimitives(pass, c.count, 1, c.first, 0);
+        ++r->stats.draws;
+    }
+    endPass();
+    r->stats.vertices = int(r->verts.size());
+    r->stats.commands = int(r->cmds.size());
+
+    SDL_GPUTransferBuffer* down = nullptr;
+    if (read && read->t && read->t->gpu && read->rect.w > 0 && read->rect.h > 0) {
+        const std::uint32_t bytes = std::uint32_t(read->rect.w * read->rect.h * 4);
+        SDL_GPUTransferBufferCreateInfo ti{SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD, bytes, 0};
+        down = SDL_CreateGPUTransferBuffer(r->dev, &ti);
+        SDL_GPUCopyPass* cp = SDL_BeginGPUCopyPass(cb);
+        SDL_GPUTextureRegion src{};
+        src.texture = read->t->gpu;
+        src.x = std::uint32_t(read->rect.x), src.y = std::uint32_t(read->rect.y);
+        src.w = std::uint32_t(read->rect.w), src.h = std::uint32_t(read->rect.h), src.d = 1;
+        SDL_GPUTextureTransferInfo dst{down, 0, std::uint32_t(read->rect.w), std::uint32_t(read->rect.h)};
+        SDL_DownloadFromGPUTexture(cp, &src, &dst);
+        SDL_EndGPUCopyPass(cp);
+    }
+    if (present && r->claimed) {
+        SDL_GPUTexture* sw = nullptr;
+        Uint32 sw_w = 0, sw_h = 0;
+        if (SDL_WaitAndAcquireGPUSwapchainTexture(cb, r->win, &sw, &sw_w, &sw_h) && sw) {
+            SDL_GPUBlitInfo bi{};
+            bi.source.texture = r->back.gpu;
+            bi.source.w = std::uint32_t(r->back.w), bi.source.h = std::uint32_t(r->back.h);
+            bi.destination.texture = sw;
+            bi.destination.w = sw_w, bi.destination.h = sw_h;
+            bi.load_op = SDL_GPU_LOADOP_DONT_CARE;
+            bi.filter = SDL_GPU_FILTER_NEAREST;
+            SDL_BlitGPUTexture(cb, &bi);
+        }
+    }
+    const bool wait = down || !r->claimed;
+    SDL_GPUFence* fence = nullptr;
+    if (wait) fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cb);
+    else SDL_SubmitGPUCommandBuffer(cb);
+    if (down) {
+        if (fence) SDL_WaitForGPUFences(r->dev, true, &fence, 1);
+        if (fence) SDL_ReleaseGPUFence(r->dev, fence), fence = nullptr;
+        const SDL_PixelFormat pf = read->t->gfmt == SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM ? SDL_PIXELFORMAT_RGBA32 : SDL_PIXELFORMAT_ARGB8888;
+        read->out = SDL_CreateSurface(read->rect.w, read->rect.h, pf);
+        if (auto* p = static_cast<const std::uint8_t*>(SDL_MapGPUTransferBuffer(r->dev, down, false))) {
+            if (read->out)
+                for (int y = 0; y < read->rect.h; ++y)
+                    std::memcpy(static_cast<std::uint8_t*>(read->out->pixels) + y * read->out->pitch, p + y * read->rect.w * 4, std::size_t(read->rect.w) * 4);
+            SDL_UnmapGPUTransferBuffer(r->dev, down);
+        }
+        SDL_ReleaseGPUTransferBuffer(r->dev, down);
+    } else if (fence) {
+        // headless: no swapchain holds the pace, so keep at most one frame in flight
+        if (r->lastFence) {
+            SDL_WaitForGPUFences(r->dev, true, &r->lastFence, 1);
+            SDL_ReleaseGPUFence(r->dev, r->lastFence);
+        }
+        r->lastFence = fence;
+    }
+    // what was destroyed during the frame goes now; SDL keeps the GPU objects until the GPU is done
+    for (G2Texture* t : r->dead) {
+        if (t->gpu) SDL_ReleaseGPUTexture(r->dev, t->gpu);
+        delete t;
+    }
+    r->dead.clear();
+    r->verts.clear();
+    r->cmds.clear();
+    r->staging.clear();
+    if (r->tbufCap > (64u << 20)) {   // a burst of uploads (loading the atlases) does not keep its buffer
+        SDL_ReleaseGPUTransferBuffer(r->dev, r->tbuf);
+        r->tbuf = nullptr, r->tbufCap = 0;
+    }
+    if (r->staging.capacity() > (64u << 20)) std::vector<std::uint8_t>().swap(r->staging);
+}
+
+bool gpuOpen(G2Renderer* r, SDL_Window* win) {
+    const char* drv = SDL_getenv("LR_2D_GPU_DRIVER");   // default vulkan; the shaders are SPIR-V
+    r->dev = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, SDL_getenv("LR_2D_GPU_DEBUG") != nullptr, drv ? drv : "vulkan");
+    if (!r->dev) {
+        std::cerr << "gpu2d: no GPU device (" << SDL_GetError() << "), using SDL_Renderer\n";
+        return false;
+    }
+    r->win = win;
+    if (win) {
+        r->claimed = SDL_ClaimWindowForGPUDevice(r->dev, win);
+        if (!r->claimed) std::cerr << "gpu2d: no swapchain (" << SDL_GetError() << "), drawing headless\n";
+        else SDL_SetGPUSwapchainParameters(r->dev, win, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, SDL_GPU_PRESENTMODE_VSYNC);
+    }
+    SDL_GPUShaderCreateInfo si{};
+    si.code = g2_sprite_vert_spv, si.code_size = sizeof g2_sprite_vert_spv;
+    si.entrypoint = "main";
+    si.format = SDL_GPU_SHADERFORMAT_SPIRV;
+    si.stage = SDL_GPU_SHADERSTAGE_VERTEX;
+    si.num_uniform_buffers = 1;
+    r->vs = SDL_CreateGPUShader(r->dev, &si);
+    si = {};
+    si.code = g2_sprite_frag_spv, si.code_size = sizeof g2_sprite_frag_spv;
+    si.entrypoint = "main";
+    si.format = SDL_GPU_SHADERFORMAT_SPIRV;
+    si.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
+    si.num_samplers = kSlots;
+    r->fs = SDL_CreateGPUShader(r->dev, &si);
+    if (!r->vs || !r->fs) {
+        std::cerr << "gpu2d: shaders: " << SDL_GetError() << "\n";
+        return false;
+    }
+    for (int i = 0; i < 4; ++i) {
+        SDL_GPUSamplerCreateInfo sc{};
+        sc.min_filter = sc.mag_filter = (i & 1) ? SDL_GPU_FILTER_LINEAR : SDL_GPU_FILTER_NEAREST;
+        sc.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST;
+        sc.address_mode_u = sc.address_mode_v = sc.address_mode_w =
+                (i & 2) ? SDL_GPU_SAMPLERADDRESSMODE_REPEAT : SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+        r->samplers[i] = SDL_CreateGPUSampler(r->dev, &sc);
+    }
+    r->back.r = r;
+    r->back.access = SDL_TEXTUREACCESS_TARGET;
+    ensureBack(r);
+    r->gpu = true;
+    r->name = std::string("gpu2d/") + SDL_GetGPUDeviceDriver(r->dev);
+    r->white = g2_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, 1, 1);
+    const std::uint32_t px = 0xffffffffu;
+    g2_UpdateTexture(r->white, nullptr, &px, 4);
+    return r->back.gpu != nullptr;
+}
+
+void gpuClose(G2Renderer* r) {
+    if (!r->dev) return;
+    SDL_WaitForGPUIdle(r->dev);
+    if (r->lastFence) SDL_ReleaseGPUFence(r->dev, r->lastFence);
+    for (G2Texture* t : r->dead) {
+        if (t->gpu) SDL_ReleaseGPUTexture(r->dev, t->gpu);
+        delete t;
+    }
+    r->dead.clear();
+    if (r->white) SDL_ReleaseGPUTexture(r->dev, r->white->gpu), delete r->white;
+    if (r->debugFont) SDL_ReleaseGPUTexture(r->dev, r->debugFont->gpu), delete r->debugFont;
+    if (r->back.gpu) SDL_ReleaseGPUTexture(r->dev, r->back.gpu);
+    for (auto& p : r->pipes)
+        for (auto* g : p.p)
+            if (g) SDL_ReleaseGPUGraphicsPipeline(r->dev, g);
+    for (auto* s : r->samplers)
+        if (s) SDL_ReleaseGPUSampler(r->dev, s);
+    if (r->vs) SDL_ReleaseGPUShader(r->dev, r->vs);
+    if (r->fs) SDL_ReleaseGPUShader(r->dev, r->fs);
+    if (r->vbuf) SDL_ReleaseGPUBuffer(r->dev, r->vbuf);
+    if (r->tbuf) SDL_ReleaseGPUTransferBuffer(r->dev, r->tbuf);
+    if (r->claimed) SDL_ReleaseWindowFromGPUDevice(r->dev, r->win);
+    SDL_DestroyGPUDevice(r->dev);
+    r->dev = nullptr;
+}
+
+// Appends a draw of `n` new vertices (already in r->verts) and merges it with the one before when it can:
+// same target, blend and clip, and the texture is in the batch's slots or there is a free one.
+void addDraw(G2Renderer* r, G2Texture* tex, SDL_BlendMode blend, int sampler, std::uint32_t first, std::uint32_t n) {
+    if (n == 0) return;
+    G2Texture* t = cur(r);
+    const int b = blendIndex(blend);
+    if (!tex) sampler = 0;
+    auto setSlot = [&](int slot) {
+        for (std::uint32_t i = first; i < first + n; ++i) r->verts[i].slot = float(slot);
+    };
+    if (!r->cmds.empty()) {
+        Cmd& p = r->cmds.back();
+        if (p.kind == Kind::Draw && p.target == t && p.blend == b && p.clipOn == t->clipOn &&
+            (!t->clipOn || (p.clip.x == t->clip.x && p.clip.y == t->clip.y && p.clip.w == t->clip.w && p.clip.h == t->clip.h)) &&
+            p.first + p.count == first) {
+            int slot = -1;
+            for (int i = 0; i < p.slots; ++i)
+                if (p.tex[i] == tex && p.smp[i] == sampler) slot = i;
+            if (slot < 0 && p.slots < kSlots) slot = p.slots++, p.tex[slot] = tex, p.smp[slot] = std::uint8_t(sampler);
+            if (slot >= 0) {
+                setSlot(slot);
+                p.count += n;
+                return;
+            }
+        }
+    }
+    Cmd c;
+    c.kind = Kind::Draw;
+    c.target = t;
+    c.tex[0] = tex;
+    c.smp[0] = std::uint8_t(sampler);
+    c.slots = 1;
+    c.blend = std::uint8_t(b);
+    c.clipOn = t->clipOn;
+    c.clip = t->clip;
+    c.first = first;
+    c.count = n;
+    setSlot(0);
+    r->cmds.push_back(c);
+}
+
+int samplerOf(const G2Texture* t, bool wrap) { return (t && t->scale != SDL_SCALEMODE_NEAREST ? 1 : 0) | (wrap ? 2 : 0); }
+
+void pushQuad(G2Renderer* r, const SDL_FPoint p[4], const SDL_FPoint uv[4], SDL_FColor col) {
+    static const int order[6] = {0, 1, 2, 0, 2, 3};
+    for (int i : order) r->verts.push_back(V{{p[i].x * r->sx, p[i].y * r->sy}, col, uv[i], 0});
+}
+
+void fillQuad(G2Renderer* r, float x, float y, float w, float h) {
+    if (w <= 0 || h <= 0) return;
+    ensureBack(r);
+    const std::uint32_t first = std::uint32_t(r->verts.size());
+    const SDL_FPoint p[4] = {{x, y}, {x + w, y}, {x + w, y + h}, {x, y + h}};
+    const SDL_FPoint uv[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+    pushQuad(r, p, uv, {r->dr, r->dg, r->db, r->da});
+    addDraw(r, nullptr, r->dblend, 0, first, 6);
+}
+
+void texQuad(G2Renderer* r, G2Texture* t, const SDL_FRect* src, const SDL_FPoint p[4], bool flipH, bool flipV) {
+    ensureBack(r);
+    SDL_FRect s = src ? *src : SDL_FRect{0, 0, float(t->w), float(t->h)};
+    float u0 = s.x / float(t->w), v0 = s.y / float(t->h), u1 = (s.x + s.w) / float(t->w), v1 = (s.y + s.h) / float(t->h);
+    if (flipH) std::swap(u0, u1);
+    if (flipV) std::swap(v0, v1);
+    const SDL_FPoint uv[4] = {{u0, v0}, {u1, v0}, {u1, v1}, {u0, v1}};
+    const std::uint32_t first = std::uint32_t(r->verts.size());
+    pushQuad(r, p, uv, {t->cr, t->cg, t->cb, t->ca});
+    addDraw(r, t, t->blend, samplerOf(t, false), first, 6);
+}
+
+SDL_GPUTextureFormat gpuFormat(SDL_PixelFormat f) {
+    switch (f) {
+        case SDL_PIXELFORMAT_RGBA32: return SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;   // = ABGR8888 on little endian
+        default: return SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM;                     // ARGB8888, XRGB8888
+    }
+}
+
+}  // namespace
+
+// ==========================================================================================
+// renderer
+
+G2Renderer* g2_CreateRenderer(SDL_Window* window, const char* name) {
+    auto* r = new G2Renderer();
+    const char* mode = SDL_getenv("LR_2D_RENDER");
+    const char* drv = SDL_getenv("SDL_RENDER_DRIVER");
+    const bool sdl = (mode && std::strcmp(mode, "sdl") == 0) || (drv && std::strcmp(drv, "software") == 0) || name;
+    if (!sdl && gpuOpen(r, window)) return r;
+    gpuClose(r);
+    r->gpu = false;
+    r->sdl = SDL_CreateRenderer(window, name);
+    if (!r->sdl) {
+        delete r;
+        return nullptr;
+    }
+    r->name = SDL_GetRendererName(r->sdl);
+    return r;
+}
+
+G2Renderer* g2_CreateSoftwareRenderer(SDL_Surface* surface) {
+    auto* r = new G2Renderer();
+    r->sdl = SDL_CreateSoftwareRenderer(surface);
+    if (!r->sdl) {
+        delete r;
+        return nullptr;
+    }
+    r->name = "software";
+    return r;
+}
+
+void g2_DestroyRenderer(G2Renderer* r) {
+    if (!r) return;
+    if (r->gpu) gpuClose(r);
+    if (r->sdl) SDL_DestroyRenderer(r->sdl);
+    delete r;
+}
+
+const char* g2_GetRendererName(G2Renderer* r) { return r ? r->name.c_str() : nullptr; }
+bool g2_IsGpu(G2Renderer* r) { return r && r->gpu; }
+G2Stats g2_LastFrameStats(G2Renderer* r) { return r ? r->last : G2Stats{}; }
+
+bool g2_SetRenderVSync(G2Renderer* r, int vsync) {
+    if (!r->gpu) return SDL_SetRenderVSync(r->sdl, vsync);
+    r->vsync = vsync;
+    if (!r->claimed) return true;
+    SDL_GPUPresentMode m = SDL_GPU_PRESENTMODE_VSYNC;
+    if (vsync == 0) {
+        if (SDL_WindowSupportsGPUPresentMode(r->dev, r->win, SDL_GPU_PRESENTMODE_MAILBOX)) m = SDL_GPU_PRESENTMODE_MAILBOX;
+        else if (SDL_WindowSupportsGPUPresentMode(r->dev, r->win, SDL_GPU_PRESENTMODE_IMMEDIATE)) m = SDL_GPU_PRESENTMODE_IMMEDIATE;
+    }
+    return SDL_SetGPUSwapchainParameters(r->dev, r->win, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, m);
+}
+
+bool g2_GetRenderOutputSize(G2Renderer* r, int* w, int* h) {
+    if (!r->gpu) return SDL_GetRenderOutputSize(r->sdl, w, h);
+    ensureBack(r);
+    if (r->win) return SDL_GetWindowSizeInPixels(r->win, w, h);
+    if (w) *w = r->back.w;
+    if (h) *h = r->back.h;
+    return true;
+}
+
+bool g2_SetRenderScale(G2Renderer* r, float sx, float sy) {
+    if (!r->gpu) return SDL_SetRenderScale(r->sdl, sx, sy);
+    r->sx = sx, r->sy = sy;
+    return true;
+}
+bool g2_GetRenderScale(G2Renderer* r, float* sx, float* sy) {
+    if (!r->gpu) return SDL_GetRenderScale(r->sdl, sx, sy);
+    if (sx) *sx = r->sx;
+    if (sy) *sy = r->sy;
+    return true;
+}
+
+// ==========================================================================================
+// textures
+
+G2Texture* g2_CreateTexture(G2Renderer* r, SDL_PixelFormat format, SDL_TextureAccess access, int w, int h) {
+    if (!r || w <= 0 || h <= 0) return nullptr;
+    auto* t = new G2Texture();
+    t->r = r, t->fmt = format, t->access = access, t->w = w, t->h = h;
+    t->blend = formatHasAlpha(format) ? SDL_BLENDMODE_BLEND : SDL_BLENDMODE_NONE;
+    if (!r->gpu) {
+        t->sdl = SDL_CreateTexture(r->sdl, format, access, w, h);
+        if (!t->sdl) {
+            delete t;
+            return nullptr;
+        }
+        return t;
+    }
+    t->gfmt = gpuFormat(format);
+    t->gpu = makeGpuTexture(r, t->gfmt, w, h);
+    if (!t->gpu) {
+        delete t;
+        return nullptr;
+    }
+    return t;
+}
+
+G2Texture* g2_CreateTextureFromSurface(G2Renderer* r, SDL_Surface* s) {
+    if (!r || !s) return nullptr;
+    if (!r->gpu) {
+        auto* t = new G2Texture();
+        t->r = r;
+        t->sdl = SDL_CreateTextureFromSurface(r->sdl, s);
+        if (!t->sdl) {
+            delete t;
+            return nullptr;
+        }
+        t->w = s->w, t->h = s->h;
+        SDL_GetTextureBlendMode(t->sdl, &t->blend);
+        return t;
+    }
+    // as SDL: alpha (or a colour key) blends, the surface's own blend mode and mods carry over
+    SDL_Surface* c = s->format == SDL_PIXELFORMAT_ARGB8888 ? s : SDL_ConvertSurface(s, SDL_PIXELFORMAT_ARGB8888);
+    if (!c) return nullptr;
+    G2Texture* t = g2_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, s->w, s->h);
+    if (t) {
+        g2_UpdateTexture(t, nullptr, c->pixels, c->pitch);
+        const bool alpha = formatHasAlpha(s->format) || SDL_SurfaceHasColorKey(s);
+        SDL_BlendMode bm = SDL_BLENDMODE_NONE;
+        SDL_GetSurfaceBlendMode(s, &bm);
+        t->blend = alpha ? (bm == SDL_BLENDMODE_NONE ? SDL_BLENDMODE_BLEND : bm) : bm;
+        Uint8 cr = 255, cg = 255, cb = 255, ca = 255;
+        SDL_GetSurfaceColorMod(s, &cr, &cg, &cb);
+        SDL_GetSurfaceAlphaMod(s, &ca);
+        t->cr = cr / 255.0f, t->cg = cg / 255.0f, t->cb = cb / 255.0f, t->ca = ca / 255.0f;
+    }
+    if (c != s) SDL_DestroySurface(c);
+    return t;
+}
+
+void g2_DestroyTexture(G2Texture* t) {
+    if (!t) return;
+    G2Renderer* r = t->r;
+    if (t->sdl) {
+        if (r && r->target == t) r->target = nullptr;
+        SDL_DestroyTexture(t->sdl);
+        delete t;
+        return;
+    }
+    if (r && r->target == t) r->target = nullptr;
+    if (r && r->dev) {
+        r->dead.push_back(t);   // commands of this frame may still use it
+        return;
+    }
+    delete t;
+}
+
+bool g2_UpdateTexture(G2Texture* t, const SDL_Rect* rect, const void* pixels, int pitch) {
+    if (!t || !pixels) return false;
+    if (t->sdl) return SDL_UpdateTexture(t->sdl, rect, pixels, pitch);
+    G2Renderer* r = t->r;
+    SDL_Rect rc = rect ? *rect : SDL_Rect{0, 0, t->w, t->h};
+    const int x0 = std::max(0, rc.x), y0 = std::max(0, rc.y);
+    const int x1 = std::min(t->w, rc.x + rc.w), y1 = std::min(t->h, rc.y + rc.h);
+    if (x1 <= x0 || y1 <= y0) return true;
+    const auto* src = static_cast<const std::uint8_t*>(pixels) + std::ptrdiff_t(y0 - rc.y) * pitch + std::ptrdiff_t(x0 - rc.x) * 4;
+    rc = {x0, y0, x1 - x0, y1 - y0};
+    ensureBack(r);
+    const std::size_t off = r->staging.size();
+    const std::size_t row = std::size_t(rc.w) * 4;
+    r->staging.resize(off + align16(row * std::size_t(rc.h)));
+    for (int y = 0; y < rc.h; ++y) std::memcpy(r->staging.data() + off + std::size_t(y) * row, src + std::ptrdiff_t(y) * pitch, row);
+    Cmd c;
+    c.kind = Kind::Upload;
+    c.target = t;
+    c.off = off;
+    c.rect = rc;
+    r->cmds.push_back(c);
+    return true;
+}
+
+bool g2_GetTextureSize(G2Texture* t, float* w, float* h) {
+    if (!t) return false;
+    if (w) *w = float(t->w);
+    if (h) *h = float(t->h);
+    return true;
+}
+bool g2_SetTextureBlendMode(G2Texture* t, SDL_BlendMode mode) {
+    if (!t) return false;
+    t->blend = mode;
+    return t->sdl ? SDL_SetTextureBlendMode(t->sdl, mode) : true;
+}
+bool g2_GetTextureBlendMode(G2Texture* t, SDL_BlendMode* mode) {
+    if (!t) return false;
+    if (mode) *mode = t->blend;
+    return true;
+}
+bool g2_SetTextureScaleMode(G2Texture* t, SDL_ScaleMode mode) {
+    if (!t) return false;
+    t->scale = mode;
+    return t->sdl ? SDL_SetTextureScaleMode(t->sdl, mode) : true;
+}
+bool g2_GetTextureScaleMode(G2Texture* t, SDL_ScaleMode* mode) {
+    if (!t) return false;
+    if (mode) *mode = t->scale;
+    return true;
+}
+bool g2_SetTextureColorMod(G2Texture* t, Uint8 r, Uint8 g, Uint8 b) {
+    return g2_SetTextureColorModFloat(t, r / 255.0f, g / 255.0f, b / 255.0f);
+}
+bool g2_SetTextureColorModFloat(G2Texture* t, float r, float g, float b) {
+    if (!t) return false;
+    t->cr = r, t->cg = g, t->cb = b;
+    return t->sdl ? SDL_SetTextureColorModFloat(t->sdl, r, g, b) : true;
+}
+bool g2_GetTextureColorModFloat(G2Texture* t, float* r, float* g, float* b) {
+    if (!t) return false;
+    if (r) *r = t->cr;
+    if (g) *g = t->cg;
+    if (b) *b = t->cb;
+    return true;
+}
+bool g2_SetTextureAlphaMod(G2Texture* t, Uint8 a) { return g2_SetTextureAlphaModFloat(t, a / 255.0f); }
+bool g2_SetTextureAlphaModFloat(G2Texture* t, float a) {
+    if (!t) return false;
+    t->ca = a;
+    return t->sdl ? SDL_SetTextureAlphaModFloat(t->sdl, a) : true;
+}
+bool g2_GetTextureAlphaModFloat(G2Texture* t, float* a) {
+    if (!t) return false;
+    if (a) *a = t->ca;
+    return true;
+}
+
+// ==========================================================================================
+// state
+
+bool g2_SetRenderTarget(G2Renderer* r, G2Texture* t) {
+    if (!r->gpu) {
+        if (!SDL_SetRenderTarget(r->sdl, t ? t->sdl : nullptr)) return false;
+        r->target = t;
+        return true;
+    }
+    if (t && t->access != SDL_TEXTUREACCESS_TARGET) return SDL_SetError("gpu2d: not a target texture");
+    r->target = t;
+    return true;
+}
+G2Texture* g2_GetRenderTarget(G2Renderer* r) { return r->target; }
+bool g2_SetRenderDrawColor(G2Renderer* r, Uint8 cr, Uint8 cg, Uint8 cb, Uint8 ca) {
+    return g2_SetRenderDrawColorFloat(r, cr / 255.0f, cg / 255.0f, cb / 255.0f, ca / 255.0f);
+}
+bool g2_SetRenderDrawColorFloat(G2Renderer* r, float cr, float cg, float cb, float ca) {
+    r->dr = cr, r->dg = cg, r->db = cb, r->da = ca;
+    return r->gpu ? true : SDL_SetRenderDrawColorFloat(r->sdl, cr, cg, cb, ca);
+}
+bool g2_GetRenderDrawColor(G2Renderer* r, Uint8* cr, Uint8* cg, Uint8* cb, Uint8* ca) {
+    auto q = [](float v) { return Uint8(std::lround(std::clamp(v, 0.0f, 1.0f) * 255.0f)); };
+    if (cr) *cr = q(r->dr);
+    if (cg) *cg = q(r->dg);
+    if (cb) *cb = q(r->db);
+    if (ca) *ca = q(r->da);
+    return true;
+}
+bool g2_GetRenderDrawColorFloat(G2Renderer* r, float* cr, float* cg, float* cb, float* ca) {
+    if (cr) *cr = r->dr;
+    if (cg) *cg = r->dg;
+    if (cb) *cb = r->db;
+    if (ca) *ca = r->da;
+    return true;
+}
+bool g2_SetRenderDrawBlendMode(G2Renderer* r, SDL_BlendMode mode) {
+    r->dblend = mode;
+    return r->gpu ? true : SDL_SetRenderDrawBlendMode(r->sdl, mode);
+}
+bool g2_GetRenderDrawBlendMode(G2Renderer* r, SDL_BlendMode* mode) {
+    if (mode) *mode = r->dblend;
+    return true;
+}
+bool g2_SetRenderClipRect(G2Renderer* r, const SDL_Rect* rect) {
+    if (!r->gpu) return SDL_SetRenderClipRect(r->sdl, rect);
+    G2Texture* t = cur(r);
+    t->clipOn = rect != nullptr;
+    if (rect) t->clip = *rect;
+    return true;
+}
+bool g2_GetRenderClipRect(G2Renderer* r, SDL_Rect* rect) {
+    if (!r->gpu) return SDL_GetRenderClipRect(r->sdl, rect);
+    G2Texture* t = cur(r);
+    if (rect) *rect = t->clipOn ? t->clip : SDL_Rect{0, 0, 0, 0};
+    return true;
+}
+bool g2_RenderClipEnabled(G2Renderer* r) { return r->gpu ? cur(r)->clipOn : SDL_RenderClipEnabled(r->sdl); }
+
+// ==========================================================================================
+// drawing
+
+bool g2_RenderClear(G2Renderer* r) {
+    if (!r->gpu) return SDL_RenderClear(r->sdl);
+    ensureBack(r);
+    Cmd c;
+    c.kind = Kind::Clear;
+    c.target = cur(r);
+    c.color = {r->dr, r->dg, r->db, r->da};
+    r->cmds.push_back(c);
+    return true;
+}
+
+bool g2_RenderGeometry(G2Renderer* r, G2Texture* t, const SDL_Vertex* v, int nv, const int* idx, int ni) {
+    if (!r->gpu) return SDL_RenderGeometry(r->sdl, t ? t->sdl : nullptr, v, nv, idx, ni);
+    if (!v || nv <= 0) return true;
+    ensureBack(r);
+    const std::uint32_t first = std::uint32_t(r->verts.size());
+    bool wrap = false;
+    auto put = [&](const SDL_Vertex& s) {
+        if (t && (s.tex_coord.x < 0 || s.tex_coord.x > 1 || s.tex_coord.y < 0 || s.tex_coord.y > 1)) wrap = true;
+        r->verts.push_back(V{{s.position.x * r->sx, s.position.y * r->sy}, s.color, s.tex_coord, 0});
+    };
+    if (idx) {
+        const int n = ni - ni % 3;
+        r->verts.reserve(r->verts.size() + std::size_t(n));
+        for (int i = 0; i < n; ++i) {
+            const int k = idx[i];
+            if (k < 0 || k >= nv) {
+                r->verts.resize(first);
+                return SDL_SetError("gpu2d: index out of range");
+            }
+            put(v[k]);
+        }
+    } else {
+        const int n = nv - nv % 3;
+        r->verts.reserve(r->verts.size() + std::size_t(n));
+        for (int i = 0; i < n; ++i) put(v[i]);
+    }
+    const std::uint32_t n = std::uint32_t(r->verts.size()) - first;
+    addDraw(r, t, t ? t->blend : r->dblend, t ? samplerOf(t, wrap) : 0, first, n);
+    return true;
+}
+
+bool g2_RenderTexture(G2Renderer* r, G2Texture* t, const SDL_FRect* src, const SDL_FRect* dst) {
+    if (!t) return false;
+    if (!r->gpu) return SDL_RenderTexture(r->sdl, t->sdl, src, dst);
+    ensureBack(r);
+    G2Texture* tg = cur(r);
+    const SDL_FRect d = dst ? *dst : SDL_FRect{0, 0, float(tg->w) / r->sx, float(tg->h) / r->sy};
+    const SDL_FPoint p[4] = {{d.x, d.y}, {d.x + d.w, d.y}, {d.x + d.w, d.y + d.h}, {d.x, d.y + d.h}};
+    texQuad(r, t, src, p, false, false);
+    return true;
+}
+
+bool g2_RenderTextureRotated(G2Renderer* r, G2Texture* t, const SDL_FRect* src, const SDL_FRect* dst, double angle,
+                             const SDL_FPoint* center, SDL_FlipMode flip) {
+    if (!t) return false;
+    if (!r->gpu) return SDL_RenderTextureRotated(r->sdl, t->sdl, src, dst, angle, center, flip);
+    ensureBack(r);
+    G2Texture* tg = cur(r);
+    const SDL_FRect d = dst ? *dst : SDL_FRect{0, 0, float(tg->w) / r->sx, float(tg->h) / r->sy};
+    const SDL_FPoint c = center ? *center : SDL_FPoint{d.w / 2, d.h / 2};
+    SDL_FPoint p[4] = {{d.x, d.y}, {d.x + d.w, d.y}, {d.x + d.w, d.y + d.h}, {d.x, d.y + d.h}};
+    if (angle != 0.0) {
+        const double a = angle * SDL_PI_D / 180.0;
+        const float cs = float(std::cos(a)), sn = float(std::sin(a));
+        const float cx = d.x + c.x, cy = d.y + c.y;
+        for (auto& q : p) {
+            const float x = q.x - cx, y = q.y - cy;
+            q = {cx + x * cs - y * sn, cy + x * sn + y * cs};
+        }
+    }
+    texQuad(r, t, src, p, (flip & SDL_FLIP_HORIZONTAL) != 0, (flip & SDL_FLIP_VERTICAL) != 0);
+    return true;
+}
+
+bool g2_RenderTextureTiled(G2Renderer* r, G2Texture* t, const SDL_FRect* src, float scale, const SDL_FRect* dst) {
+    if (!t) return false;
+    if (!r->gpu) return SDL_RenderTextureTiled(r->sdl, t->sdl, src, scale, dst);
+    if (scale <= 0) return true;
+    ensureBack(r);
+    G2Texture* tg = cur(r);
+    const SDL_FRect d = dst ? *dst : SDL_FRect{0, 0, float(tg->w) / r->sx, float(tg->h) / r->sy};
+    const SDL_FPoint p[4] = {{d.x, d.y}, {d.x + d.w, d.y}, {d.x + d.w, d.y + d.h}, {d.x, d.y + d.h}};
+    const bool whole = !src || (src->x == 0 && src->y == 0 && src->w == float(t->w) && src->h == float(t->h));
+    if (whole) {
+        // the whole texture repeats: one quad with the sampler wrapping
+        const float tw = float(t->w) * scale, th = float(t->h) * scale;
+        const SDL_FPoint uv[4] = {{0, 0}, {d.w / tw, 0}, {d.w / tw, d.h / th}, {0, d.h / th}};
+        const std::uint32_t first = std::uint32_t(r->verts.size());
+        pushQuad(r, p, uv, {t->cr, t->cg, t->cb, t->ca});
+        addDraw(r, t, t->blend, samplerOf(t, true), first, 6);
+        return true;
+    }
+    const float tw = src->w * scale, th = src->h * scale;
+    if (tw <= 0 || th <= 0) return true;
+    for (float y = 0; y < d.h; y += th)
+        for (float x = 0; x < d.w; x += tw) {
+            const float w = std::min(tw, d.w - x), h = std::min(th, d.h - y);
+            const SDL_FRect s{src->x, src->y, w / scale, h / scale};
+            const SDL_FPoint q[4] = {{d.x + x, d.y + y}, {d.x + x + w, d.y + y}, {d.x + x + w, d.y + y + h}, {d.x + x, d.y + y + h}};
+            texQuad(r, t, &s, q, false, false);
+        }
+    return true;
+}
+
+bool g2_RenderFillRect(G2Renderer* r, const SDL_FRect* rect) {
+    if (!r->gpu) return SDL_RenderFillRect(r->sdl, rect);
+    G2Texture* tg = cur(r);
+    const SDL_FRect d = rect ? *rect : SDL_FRect{0, 0, float(tg->w) / r->sx, float(tg->h) / r->sy};
+    fillQuad(r, d.x, d.y, d.w, d.h);
+    return true;
+}
+bool g2_RenderFillRects(G2Renderer* r, const SDL_FRect* rects, int n) {
+    if (!r->gpu) return SDL_RenderFillRects(r->sdl, rects, n);
+    for (int i = 0; i < n; ++i) fillQuad(r, rects[i].x, rects[i].y, rects[i].w, rects[i].h);
+    return true;
+}
+bool g2_RenderRect(G2Renderer* r, const SDL_FRect* rect) {
+    if (!r->gpu) return SDL_RenderRect(r->sdl, rect);
+    G2Texture* tg = cur(r);
+    const SDL_FRect d = rect ? *rect : SDL_FRect{0, 0, float(tg->w) / r->sx, float(tg->h) / r->sy};
+    if (d.w <= 0 || d.h <= 0) return true;
+    // SDL's outline: one pixel inside the rect on each side
+    fillQuad(r, d.x, d.y, d.w, 1);
+    if (d.h > 1) fillQuad(r, d.x, d.y + d.h - 1, d.w, 1);
+    if (d.h > 2) {
+        fillQuad(r, d.x, d.y + 1, 1, d.h - 2);
+        if (d.w > 1) fillQuad(r, d.x + d.w - 1, d.y + 1, 1, d.h - 2);
+    }
+    return true;
+}
+bool g2_RenderRects(G2Renderer* r, const SDL_FRect* rects, int n) {
+    for (int i = 0; i < n; ++i) g2_RenderRect(r, &rects[i]);
+    return true;
+}
+bool g2_RenderLine(G2Renderer* r, float x1, float y1, float x2, float y2) {
+    if (!r->gpu) return SDL_RenderLine(r->sdl, x1, y1, x2, y2);
+    ensureBack(r);
+    // a one-pixel band through the pixel centres, half a pixel past each end
+    const float ax = x1 + 0.5f, ay = y1 + 0.5f, bx = x2 + 0.5f, by = y2 + 0.5f;
+    float dx = bx - ax, dy = by - ay;
+    const float len = std::sqrt(dx * dx + dy * dy);
+    if (len < 1e-4f) {
+        fillQuad(r, x1, y1, 1, 1);
+        return true;
+    }
+    dx /= len, dy /= len;
+    const float nx = -dy * 0.5f, ny = dx * 0.5f, ex = dx * 0.5f, ey = dy * 0.5f;
+    const SDL_FPoint p[4] = {{ax - ex + nx, ay - ey + ny}, {bx + ex + nx, by + ey + ny}, {bx + ex - nx, by + ey - ny}, {ax - ex - nx, ay - ey - ny}};
+    const SDL_FPoint uv[4] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+    const std::uint32_t first = std::uint32_t(r->verts.size());
+    pushQuad(r, p, uv, {r->dr, r->dg, r->db, r->da});
+    addDraw(r, nullptr, r->dblend, 0, first, 6);
+    return true;
+}
+bool g2_RenderLines(G2Renderer* r, const SDL_FPoint* pts, int n) {
+    if (!r->gpu) return SDL_RenderLines(r->sdl, pts, n);
+    for (int i = 0; i + 1 < n; ++i) g2_RenderLine(r, pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y);
+    return true;
+}
+bool g2_RenderPoint(G2Renderer* r, float x, float y) {
+    if (!r->gpu) return SDL_RenderPoint(r->sdl, x, y);
+    fillQuad(r, std::floor(x), std::floor(y), 1, 1);
+    return true;
+}
+
+// SDL's 8x8 debug font, drawn once by SDL's own software renderer into a strip of glyphs 32..126.
+bool g2_RenderDebugText(G2Renderer* r, float x, float y, const char* s) {
+    if (!r->gpu) return SDL_RenderDebugText(r->sdl, x, y, s);
+    if (!s) return true;
+    if (!r->debugFont) {
+        const int n = 95;
+        SDL_Surface* sf = SDL_CreateSurface(n * 8, 8, SDL_PIXELFORMAT_ARGB8888);
+        if (!sf) return false;
+        SDL_Renderer* sw = SDL_CreateSoftwareRenderer(sf);
+        if (!sw) {
+            SDL_DestroySurface(sf);
+            return false;
+        }
+        SDL_SetRenderDrawColor(sw, 0, 0, 0, 0);
+        SDL_RenderClear(sw);
+        SDL_SetRenderDrawColor(sw, 255, 255, 255, 255);
+        for (int i = 0; i < n; ++i) {
+            const char c[2] = {char(32 + i), 0};
+            SDL_RenderDebugText(sw, float(i * 8), 0, c);
+        }
+        SDL_RenderPresent(sw);
+        SDL_DestroyRenderer(sw);
+        r->debugFont = g2_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, n * 8, 8);
+        if (r->debugFont) {
+            g2_UpdateTexture(r->debugFont, nullptr, sf->pixels, sf->pitch);
+            r->debugFont->blend = SDL_BLENDMODE_BLEND;
+            r->debugFont->scale = SDL_SCALEMODE_NEAREST;
+        }
+        SDL_DestroySurface(sf);
+        if (!r->debugFont) return false;
+    }
+    G2Texture* f = r->debugFont;
+    f->cr = r->dr, f->cg = r->dg, f->cb = r->db, f->ca = r->da;
+    float cx = x;
+    Uint32 ch;
+    while ((ch = SDL_StepUTF8(&s, nullptr)) != 0) {
+        if (ch > 32 && ch < 127) {
+            const SDL_FRect src{float((ch - 32) * 8), 0, 8, 8};
+            const SDL_FPoint p[4] = {{cx, y}, {cx + 8, y}, {cx + 8, y + 8}, {cx, y + 8}};
+            texQuad(r, f, &src, p, false, false);
+        }
+        cx += 8;
+    }
+    return true;
+}
+
+SDL_Surface* g2_RenderReadPixels(G2Renderer* r, const SDL_Rect* rect) {
+    if (!r->gpu) return SDL_RenderReadPixels(r->sdl, rect);
+    ensureBack(r);
+    ReadBack rb;
+    rb.t = cur(r);
+    SDL_Rect rc = rect ? *rect : SDL_Rect{0, 0, rb.t->w, rb.t->h};
+    const int x0 = std::max(0, rc.x), y0 = std::max(0, rc.y);
+    const int x1 = std::min(rb.t->w, rc.x + rc.w), y1 = std::min(rb.t->h, rc.y + rc.h);
+    rb.rect = {x0, y0, std::max(0, x1 - x0), std::max(0, y1 - y0)};
+    flush(r, false, &rb);
+    return rb.out;
+}
+
+bool g2_RenderPresent(G2Renderer* r) {
+    if (!r->gpu) return SDL_RenderPresent(r->sdl);
+    ensureBack(r);
+    flush(r, true, nullptr);
+    r->last = r->stats;
+    r->stats = {};
+    return true;
+}
