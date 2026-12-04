@@ -174,6 +174,23 @@ def trim_strip(band, w, h):
     return out
 
 
+# LR-185: a frieze along the wall under the roof (codex's strip): the set -> its walls, the strip, its rows, its top row in the panel
+FRIEZES = {"hellenic": (("a", "b", "c"), "meander", 9, 40), "norse": (("a", "b", "c"), "carved_wood", 8, 40)}
+
+
+def with_frieze(p, s, k):
+    """the wall panel with the belt's frieze laid across it, a little below the roof's eave"""
+    f = FRIEZES.get(s)
+    band = trim_band(f[1]) if f and k in f[0] else None
+    if band is None:
+        return p
+    strip = trim_strip(band, p.width, f[2])
+    out = p.copy()
+    out.alpha_composite(Image.new("RGBA", (p.width, 1), (0, 0, 0, 90)), (0, f[3] + f[2]))   # its shadow on the wall under it
+    out.alpha_composite(strip, (0, f[3]))
+    return out
+
+
 def trim_curb(s):
     """the border round the floors from codex's kerb: the upper 10 rows its top, the lower 6 its face (darker, the lip's shadow)"""
     band = trim_band(TRIM_CURB[s])
@@ -357,7 +374,7 @@ def main():
                      " LR-185: aged и aged_shade у материала — панели состаренной стены (солнечная и теневая сторона, втрое длиннее обычной), aged у покрытия —"
                      " состаренная кровля; их делает weather.py по маскам (рельеф картинки, швы, высота над землёй, потёки от свеса, шум): грязь и мох в швах и у земли,"
                      " потёки, сколы и трещины с освещением по нормалям. Стареют дома из decals.json share. covers.<покрытие>.finial — навершие на концах конька"
-                     " двускатной крыши (knob, cross, none); бортик вокруг полов (curb_pic) из полос codex (raw6/trim_kerb_*); details: cap_outline_px обводка конька и рёбер, edge_px линии по краям ската, fascia_m высота карнизной"
+                     " двускатной крыши (knob, cross, none); бортик вокруг полов (curb_pic) из полос codex (raw6/trim_kerb_*), фриз под крышей на части стен (FRIEZES в pack.py: меандр у эллинов, резьба на Севере); details: cap_outline_px обводка конька и рёбер, edge_px линии по краям ската, fascia_m высота карнизной"
                      " доски, verge_board во сколько ветровая доска светлее, slope_grade тон ската от свеса к коньку, finial_m высота навершия, back_shade тон ската, уходящего от зрителя."
                      " columns: колонны веранды по набору: sides граней ствола, r0/r1 радиус ствола у подножия и вверху (в полуширинах столба),"
                      " base и cap — кольца базы и капители снизу вверх (r0, r1, h в метрах, sides, mat: shaft, trim, stone — бортик, col — цвет column; k — тон),"
@@ -383,7 +400,7 @@ def main():
         for k in ("a", "b", "c"):
             mode, roof = WALLS[s][k]
             t = load("out2", s, f"wall_{k}.png")
-            items.append((f"{s}_wall_{k}", panel(t, mode)))
+            items.append((f"{s}_wall_{k}", with_frieze(panel(t, mode), s, k)))   # LR-185: a frieze (codex) on some
             data["materials"][f"{s}_{k}"] = {"faces": [f"{s}_wall_{k}"], "top": mean_hex(t, 0.7), "roof": f"{s}_{roof}",
                                               "door": f"{s}_door", "window": f"{s}_window",
                                               "chimney": "" if s in ("hellenic", "nilotic", "mesopotamian", "steppe") else "chimney_stone"}
