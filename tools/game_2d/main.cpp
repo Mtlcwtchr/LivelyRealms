@@ -357,6 +357,10 @@ std::string handleCmd(App& a, const Json& body) {
         Command cmd;
         cmd.source = "player:" + std::to_string(pl);
         cmd.type = body.value("type", std::string());
+        // LR-192: the player always leads a person of the house; one changes whom by "play as",
+        // the dynasty window or the death screen, never by letting go (the lobby still releases
+        // the person of a player who left, the sim itself)
+        if (cmd.type == "release_control") return "rejected:always_lead";
         cmd.args = body.value("args", Json::object());
         cmd.args["player"] = pl;   // a client acts only as itself
         const Command r = w.applyNow(cmd);

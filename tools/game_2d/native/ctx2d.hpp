@@ -226,6 +226,15 @@ struct HudFeed {
     std::function<void(long long, float, float)> personMenu;     // the context menu of a person at (x, y)
     std::string tip;                                             // out: the hint under the pointer
     float top = 0;                                               // out: the plate's bottom
+    // LR-192: what v1's bar and frames had: the camera follows, 3D, the roofs' mode, a key's
+    // act (the same as pressing it), a screen; where the led one is, the selected other one,
+    // the map's hint under the pointer
+    bool follow = false, threeD = false;
+    std::string roofs, place, hint;
+    Json target;
+    long long targetId = -1;
+    std::function<void(SDL_Scancode)> press;
+    std::function<void(const std::string&)> openScreen;
 };
 void drawHudV2(Ctx& c, Screens& s, HudFeed& f);
 bool hudV2Key(Ctx& c, Screens& s, SDL_Scancode sc);   // the rail's keys, Esc for a drawer; true when taken
