@@ -426,6 +426,7 @@ target_sources(lr_client2d PRIVATE src/client2d/sheet2d.cpp)   # AL-100: the cha
 target_sources(lr_client2d PRIVATE src/client2d/culture2d.cpp) # LR-155: culture and faith, inspect
 target_sources(lr_client2d PRIVATE src/client2d/sky2d.cpp)     # AL-110: light, shadows, weather
 target_sources(lr_client2d PRIVATE src/client2d/settle2d.cpp)  # LR-186: the settlement window
+target_sources(lr_client2d PRIVATE src/client2d/control2d.cpp) # LR-195: the camera's mode, the hero's pace
 target_sources(lr_client2d PRIVATE src/client2d/farm2d.cpp)   # AL-112: fields and gardens
 target_sources(lr_client2d PRIVATE src/client2d/worldmap2d.cpp)   # LR-153: the world map
 target_sources(lr_client2d PRIVATE src/client2d/relief2d.cpp) # LR-156: heights and cliffs
@@ -848,6 +849,7 @@ if(ASR_BUILD_TESTS)
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_theme.cpp)   # LR-177
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_governance.cpp)   # LR-186
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_succession.cpp)   # LR-188
+    target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_control.cpp)   # LR-195
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_worldmap.cpp)   # LR-153
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_bestiary.cpp)   # LR-170
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_sky.cpp)     # AL-110

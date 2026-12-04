@@ -43,6 +43,7 @@
 #include <SDL3_image/SDL_image.h>
 #include <nlohmann/json.hpp>
 
+#include "client2d/control2d.hpp"
 #include "engine/ui/font.hpp"
 #include "engine/ui/ui.hpp"
 #include "native/atmos2d.hpp"
@@ -1124,9 +1125,11 @@ struct Window::Impl : Ctx {
     void lookAt(double x, double y) override {
         camX = x;
         camY = y;
-        follow = false;
+        follow = lr::client2d::cameraFollowAfter(follow, lr::client2d::CamEvent::LookAt, true);
     }
     void setFollow(bool on) override { follow = on; }
+    // LR-195: the normal speed of time (content/ui/hud_v2.json normal_tps): the hero's pace is 1 there
+    double normalTps() const { return HV2.value("normal_tps", 2.0); }
     void refresh() override { poll(); }
     bool isPaused() const override { return paused; }
     void setPaused(bool on) override {
@@ -4377,7 +4380,9 @@ struct Window::Impl : Ctx {
         paused = flag(s, "paused");
         tps = num(s, "tps", 2);
         const long long m = s.contains("me") && s["me"].is_number() && s["me"].get<long long>() > 0 ? s["me"].get<long long>() : -1;
-        if (m >= 0 && m != me) follow = true;
+        // LR-195: a new led person leaves the camera as the player set it
+        if (m >= 0 && m != me)
+            follow = lr::client2d::cameraFollowAfter(follow, me < 0 ? lr::client2d::CamEvent::FirstLed : lr::client2d::CamEvent::NewLed, true);
         // LR-188: the led one died and the house went to the heir: whose hearth burns on
         if (me >= 0 && m >= 0 && m != me && screens && !screens->isOpen("death")) {
             const Json dj = get("/api/dynasty/death?dead=" + std::to_string(me));
@@ -4660,8 +4665,9 @@ struct Window::Impl : Ctx {
         }
         if (dx || dy) {
             // LR-159: on a horse or at the reins the step is the sim's (spd)
+            // LR-195: one tempo with the world: the walk scales with the speed of time
             const double spd = person(me) ? std::max(0.05, num(*person(me), "spd", 1.0)) : 1.0;
-            const double len = std::hypot(dx, dy), sp = (run ? 7.5 : 4.2) * dt * spd;
+            const double len = std::hypot(dx, dy), sp = lr::client2d::heroWalkMps(run, spd, paused ? 0.0 : tps, normalTps()) * dt;
             double s = sp;
             if (!path.empty()) s = std::min(sp, std::hypot(path.front().first - v.x, path.front().second - v.y));
             const double nx = v.x + dx / len * s, ny = v.y + dy / len * s;
@@ -4677,10 +4683,11 @@ struct Window::Impl : Ctx {
             v.moving = true;
             v.driven = true;
             lastMove = t;
-            follow = true;
+            follow = lr::client2d::cameraFollowAfter(follow, lr::client2d::CamEvent::HeroWalk, true);   // LR-195: the walk keeps the mode
         } else if (v.driven) v.moving = false;
         if (v.driven && t - lastSteer > 120 && (!haveSteer || std::hypot(steerX - v.x, steerY - v.y) > 0.05)) {
-            const double sdt = std::clamp((t - lastSteer) / 1000.0, 0.0, 1.0);   // LR-152: real seconds for the stamina
+            // LR-152, LR-195: the seconds of the walk for the stamina, at the world's pace
+            const double sdt = std::clamp((t - lastSteer) / 1000.0 * lr::client2d::paceScale(paused ? 0.0 : tps, normalTps()), 0.0, 1.0);
             lastSteer = t;
             haveSteer = true;
             steerX = v.x, steerY = v.y;
@@ -8192,7 +8199,7 @@ struct Window::Impl : Ctx {
             x -= 3 * U;
             return hit;
         };
-        if (btn("bar.follow", L("ui2d.follow"), 84 * U, follow)) follow = !follow && (selId >= 0 || me >= 0);
+        if (btn("bar.follow", L("ui2d.follow"), 84 * U, follow)) follow = lr::client2d::cameraFollowAfter(follow, lr::client2d::CamEvent::Toggle, selId >= 0 || me >= 0);
         if (btn("bar.mode", L(glyphs ? "ui2d.mode.glyphs" : "ui2d.mode.sprites"), 84 * U, false)) glyphs = !glyphs;
         if (btn("bar.roofs", L("ui2d.roofs." + roofMode), 104 * U, false)) cycleRoofs();
         if (btn("bar.zoom", L("ui2d.zoom", {{"n", std::to_string(zoom)}}), 64 * U, false)) zoom = zoom % 3 + 1;
@@ -8618,7 +8625,7 @@ struct Window::Impl : Ctx {
             menuOpen = false;
             select(target);
             if (const Json* p = person(target)) lookAt(num(*p, "x"), num(*p, "y"));
-            follow = true;
+            follow = lr::client2d::cameraFollowAfter(follow, lr::client2d::CamEvent::ShowAndFollow, true);
             return;
         }
         if (pick >= 10) {
@@ -8869,7 +8876,7 @@ struct Window::Impl : Ctx {
         case SDL_SCANCODE_F4: v3.enabled = !v3.enabled; return true;
         case SDL_SCANCODE_COMMA: v3.turn(-1); return true;              // LR-178: turn the camera
         case SDL_SCANCODE_PERIOD: v3.turn(1); return true;
-        case SDL_SCANCODE_F: follow = !follow && (selId >= 0 || me >= 0); return true;
+        case SDL_SCANCODE_F: follow = lr::client2d::cameraFollowAfter(follow, lr::client2d::CamEvent::Toggle, selId >= 0 || me >= 0); return true;
         case SDL_SCANCODE_F11: toggleFullscreen(); return true;
         case SDL_SCANCODE_ESCAPE:
             if (menuOpen) menuOpen = false;
@@ -9251,8 +9258,9 @@ struct Window::Impl : Ctx {
                             if (sc != SDL_SCANCODE_UNKNOWN) key(sc);
                         } else {
                             in.mouseX = std::get<1>(*it), in.mouseY = std::get<2>(*it);
-                            if (std::get<3>(*it)) in.rightPressed = true;
-                            else in.pressed = true;
+                            if (std::get<3>(*it)) in.rightPressed = true, rclickedWorld = true;
+                            else in.pressed = true, clickedWorld = true;   // a click on the map too (worldInput)
+                            clickX = in.mouseX, clickY = in.mouseY;
                         }
                         std::cout << "click " << std::get<0>(*it) << std::endl;
                         it = clicks.erase(it);
