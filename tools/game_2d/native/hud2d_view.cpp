@@ -8,6 +8,8 @@
 // Sizes are the design's pixels at 1920x1080 times the interface scale.
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <iostream>
 #include <regex>
 
 #include "native/ctx2d.hpp"
@@ -177,27 +179,44 @@ void kinColumn(Ctx& c, HudFeed& f) {
     std::stable_sort(kin.begin(), kin.end(), [](const Json* a, const Json* b) { return jnum(*a, "age") > jnum(*b, "age"); });
     const float U = c.u(), sz = std::round(48 * U), bd = std::round(3 * U);
     const float x = std::round(30 * U);
-    float y = std::max(std::round(178 * U), f.top + 6 * U);
-    int n = 0;
+    const float y0 = std::max(std::round(178 * U), f.top + 6 * U);
+    // LR-192: the faces are drawn again only when who, the selection, the hover or a bar changes
+    struct K {
+        const Json* p;
+        ui::Rect r;
+        bool hot;
+    };
+    std::vector<K> shown;
+    std::string key = std::to_string(c.selected());
+    float y = y0;
     for (const Json* k : kin) {
-        if (n++ >= 8 || y + sz > c.screenH() - 120 * U) break;
-        const long long id = jid(*k, "id");
+        if (shown.size() >= 8 || y + sz > c.screenH() - 120 * U) break;
         const ui::Rect r{x, y, sz, sz};
-        const bool hot = over(c, r);
-        const float dx = hot ? std::round(3 * U) : 0;
-        c.fill(r.x + dx, r.y, r.w, r.h, id == c.selected() ? pal::acc : pal::fd);
-        c.fill(r.x + dx + bd, r.y + bd, r.w - 2 * bd, r.h - 2 * bd, pal::panel2);
-        c.face(id, jstr(*k, "name"), r.x + dx + bd, r.y + bd, r.w - 2 * bd);
-        const double sta = std::clamp(jnum(*k, "sta", 1), 0.0, 1.0);
-        c.fill(r.x + dx, r.bottom() - 4 * U, std::round(r.w * float(sta)), 4 * U, sta < 0.4 ? pal::bad : pal::good);
-        c.gui().claim(r);
-        if (hot) {
-            std::string t = jstr(*k, "name") + ", " + std::to_string(int(jnum(*k, "age")));
-            if (!jstr(*k, "act").empty()) t += " · " + jstr(*k, "act");
+        shown.push_back({k, r, over(c, r)});
+        key += "|" + std::to_string(jid(*k, "id")) + (shown.back().hot ? "h" : "") + std::to_string(int(std::lround(jnum(*k, "sta", 1) * 20)));
+        y += sz + 6 * U;
+    }
+    c.layer("kin", key, [&] {
+        for (const auto& e : shown) {
+            const long long id = jid(*e.p, "id");
+            const ui::Rect& r = e.r;
+            const float dx = e.hot ? std::round(3 * U) : 0;
+            c.fill(r.x + dx, r.y, r.w, r.h, id == c.selected() ? pal::acc : pal::fd);
+            c.fill(r.x + dx + bd, r.y + bd, r.w - 2 * bd, r.h - 2 * bd, pal::panel2);
+            c.face(id, jstr(*e.p, "name"), r.x + dx + bd, r.y + bd, r.w - 2 * bd);
+            const double sta = std::clamp(jnum(*e.p, "sta", 1), 0.0, 1.0);
+            c.fill(r.x + dx, r.bottom() - 4 * U, std::round(r.w * float(sta)), 4 * U, sta < 0.4 ? pal::bad : pal::good);
+        }
+    });
+    for (const auto& e : shown) {
+        const long long id = jid(*e.p, "id");
+        c.gui().claim(e.r);
+        if (e.hot) {
+            std::string t = jstr(*e.p, "name") + ", " + std::to_string(int(jnum(*e.p, "age")));
+            if (!jstr(*e.p, "act").empty()) t += " · " + jstr(*e.p, "act");
             f.tip = t;
         }
-        if (clicked(c, r) && f.personMenu) f.personMenu(id, r.right() + 8 * U, r.y);
-        y += sz + 6 * U;
+        if (clicked(c, e.r) && f.personMenu) f.personMenu(id, e.r.right() + 8 * U, e.r.y);
     }
 }
 
@@ -211,6 +230,8 @@ void loadGods(Ctx& c, HudFeed& f, bool force) {
     const Json r = c.get("/api/culture?id=" + std::to_string(me));
     H.gods = r.is_object() ? r.value("faith", Json::object()) : Json::object();
 }
+
+void clockTools(Ctx& c, HudFeed& f, const ui::Rect& clockBox);
 
 void clock(Ctx& c, Screens&, HudFeed& f) {
     const float U = c.u();
@@ -274,6 +295,77 @@ void clock(Ctx& c, Screens&, HudFeed& f) {
     if (over(c, om))
         f.tip = sign ? c.L(wrath ? "ui2d.hv.omen.wrath" : "ui2d.hv.omen.favour", {{"god", jstr(*sign, "name")}}) : c.L("ui2d.hv.rail.gods");
     if (clicked(c, om)) H.drawer = H.drawer == "gods" ? "" : "gods";
+    clockTools(c, f, box);
+}
+
+// LR-192: what v1's bottom bar had, under the clock: the camera follows (F), the roofs (Y), 3D (F4),
+// slower / faster (- / =) with the speed now, the menu (Esc); then where the led one is and the
+// selected other one (a click: their menu)
+void clockTools(Ctx& c, HudFeed& f, const ui::Rect& clockBox) {
+    const float U = c.u(), bh = std::round(28 * U), gap = std::round(4 * U), b = std::max(1.0f, std::round(2 * U));
+    struct T {
+        std::string label, tip;
+        bool on;
+        SDL_Scancode key;
+        std::string screen;
+    };
+    char tps[32];
+    std::snprintf(tps, sizeof tps, "x%g", f.paused ? 0.0 : f.tps);
+    const std::vector<T> tools = {
+        {c.L(f.follow ? "ui2d.hv.cam_locked" : "ui2d.hv.cam_free"), c.L("ui2d.hv.cam_tip") + " [F]", f.follow, SDL_SCANCODE_F, ""},
+        {c.L("ui2d.hv.roofs." + (f.roofs.empty() ? std::string("auto") : f.roofs)), c.L("ui2d.hv.roofs_tip") + " [Y]", f.roofs != "auto", SDL_SCANCODE_Y, ""},
+        {"3D", c.L("ui2d.hv.td_tip") + " [F4]", f.threeD, SDL_SCANCODE_F4, ""},
+        {"-", c.L("ui2d.hv.slower") + " [-]", false, SDL_SCANCODE_MINUS, ""},
+        {tps, c.L("ui2d.hv.speed_now"), false, SDL_SCANCODE_UNKNOWN, ""},
+        {"+", c.L("ui2d.hv.faster") + " [=]", false, SDL_SCANCODE_EQUALS, ""},
+        {c.L("ui2d.hv.menu"), c.L("ui2d.hv.menu") + " [Esc]", false, SDL_SCANCODE_UNKNOWN, "menu"},
+    };
+    float w = 0;
+    for (const auto& t : tools) w += c.textW(t.label, 13 * U) + 16 * U + gap;
+    float x = clockBox.right() - w + gap;
+    const float y = clockBox.bottom() + 6 * U;
+    for (const auto& t : tools) {
+        const ui::Rect r{x, y, c.textW(t.label, 13 * U) + 16 * U, bh};
+        const bool live = t.key != SDL_SCANCODE_UNKNOWN || !t.screen.empty();
+        c.fill(r.x, r.y, r.w, r.h, pal::fd);
+        c.fill(r.x + b, r.y + b, r.w - 2 * b, r.h - 2 * b, t.on ? pal::acc : (live && over(c, r) ? pal::panel2 : pal::panel));
+        c.text(r.x + 8 * U, r.y + (bh - c.textH(13 * U)) / 2, t.label, t.on ? pal::onAcc : live ? pal::text : pal::dim, 13 * U);
+        c.gui().claim(r);
+        if (over(c, r)) f.tip = t.tip;
+        if (clicked(c, r)) {
+            if (!t.screen.empty() && f.openScreen) f.openScreen(t.screen);
+            else if (t.key != SDL_SCANCODE_UNKNOWN && f.press) f.press(t.key);
+        }
+        x += r.w + gap;
+    }
+    float yy = y + bh + 6 * U;
+    // where the led one is (v1's place plate)
+    if (!f.place.empty()) {
+        const float pw = c.textW(f.place, 13 * U) + 34 * U;
+        const ui::Rect pr{clockBox.right() - pw, yy, pw, 24 * U};
+        c.fill(pr.x, pr.y, pr.w, pr.h, pal::fd);
+        c.fill(pr.x + b, pr.y + b, pr.w - 2 * b, pr.h - 2 * b, pal::panel);
+        c.glyph("map", pr.x + 6 * U, pr.y + 4 * U, 16 * U, pal::acc, pal::fl);
+        c.text(pr.x + 26 * U, pr.y + (pr.h - c.textH(13 * U)) / 2, f.place, pal::text, 13 * U);
+        yy += pr.h + 6 * U;
+    }
+    // the selected other one (v1's target frame): name, health, what they do
+    if (f.target.is_object()) {
+        const float tw = 260 * U, th = 52 * U;
+        const ui::Rect tr{clockBox.right() - tw, yy, tw, th};
+        c.fill(tr.x, tr.y, tr.w, tr.h, pal::fd);
+        c.fill(tr.x + b, tr.y + b, tr.w - 2 * b, tr.h - 2 * b, over(c, tr) ? pal::panel2 : pal::panel);
+        c.face(f.targetId, jstr(f.target, "name"), tr.x + 6 * U, tr.y + 6 * U, 40 * U);
+        const float tx = tr.x + 52 * U, w2 = tr.right() - 8 * U - tx;
+        c.text(tx, tr.y + 6 * U, c.fit(jstr(f.target, "name"), w2, 14 * U), pal::text, 14 * U);
+        const float hp = float(std::clamp(jnum(f.target, "hp", 1), 0.0, 1.0));
+        c.fill(tx, tr.y + 25 * U, w2, 6 * U, pal::fd);
+        c.fill(tx, tr.y + 25 * U, w2 * hp, 6 * U, hp < 0.4f ? pal::bad : pal::good);
+        std::string act = jstr(f.target, "act");
+        c.text(tx, tr.y + 34 * U, c.fit(act.empty() ? c.L("ui2d.idle") : act, w2, 12 * U), pal::dim, 12 * U);
+        c.gui().claim(tr);
+        if (clicked(c, tr) && f.personMenu) f.personMenu(f.targetId, tr.x - 340 * U, tr.y);
+    }
 }
 
 // --- the rail of screens and drawers -------------------------------------------------------------
@@ -307,23 +399,51 @@ void railGo(Ctx& c, Screens& s, const Json& r) {
 }
 
 void rail(Ctx& c, Screens& s, HudFeed&) {
-    const float U = c.u(), sz = std::round(56 * U), bd = std::round(3 * U), ring = std::round(2 * U);
+    const Json railList = c.hudV2().value("rail", Json::array());
+    // LR-192: the rail shrinks to the screen when it holds many (v1's screens are back on it)
+    const float U = c.u(), top0 = std::round(260 * U), avail = c.screenH() - top0 - 110 * U;
+    const float n = std::max(1.0f, float(railList.size()));
+    const float sz = std::round(std::min(56 * U, avail / n - 6 * U)), bd = std::round(3 * U), ring = std::round(2 * U);
     const float x = std::round(c.screenW() - 24 * U - sz);
-    float y = std::round(260 * U);
-    for (const auto& r : c.hudV2().value("rail", Json::array())) {
+    // the state the icons show (which is on, which is under the pointer): drawn again only when it changes
+    std::string key;
+    std::vector<ui::Rect> boxes;
+    std::vector<bool> ons, hots;
+    float y = top0;
+    for (const auto& r : railList) {
         const ui::Rect box{x, y, sz, sz};
-        const bool on = railOn(s, r), hot = over(c, box);
-        const ui::Colour bg = on ? pal::acc : pal::panel;
-        c.fill(box.x, box.y, box.w, box.h, pal::fd);
-        c.fill(box.x + bd, box.y + bd, box.w - 2 * bd, box.h - 2 * bd, on ? pal::acc : pal::fl);
-        c.fill(box.x + bd + ring, box.y + bd + ring, box.w - 2 * (bd + ring), box.h - 2 * (bd + ring), hot && !on ? bg.withAlpha(0.8f) : bg);
-        c.glyph(jstr(r, "icon"), box.x + (sz - 32 * U) / 2, box.y + (sz - 32 * U) / 2, 32 * U, on ? pal::onAcc : pal::text, on ? pal::fd : pal::fl);
-        const std::string key = jstr(r, "key");
-        c.text(box.right() - 4 * U - c.textW(key, 10 * U), box.bottom() - c.textH(10 * U) - 2 * U, key, on ? pal::onAcc : pal::dim, 10 * U);
+        boxes.push_back(box);
+        ons.push_back(railOn(s, r));
+        hots.push_back(over(c, box));
+        key += ons.back() ? '1' : '0';
+        key += hots.back() ? 'h' : '.';
+        y += sz + 6 * U;
+    }
+    c.layer("rail", key, [&] {
+        std::size_t i = 0;
+        for (const auto& r : railList) {
+            const ui::Rect& box = boxes[i];
+            const bool on = ons[i], hot = hots[i];
+            ++i;
+            const ui::Colour bg = on ? pal::acc : pal::panel;
+            c.fill(box.x, box.y, box.w, box.h, pal::fd);
+            c.fill(box.x + bd, box.y + bd, box.w - 2 * bd, box.h - 2 * bd, on ? pal::acc : pal::fl);
+            c.fill(box.x + bd + ring, box.y + bd + ring, box.w - 2 * (bd + ring), box.h - 2 * (bd + ring), hot && !on ? bg.withAlpha(0.8f) : bg);
+            const float gs = std::min(32 * U, sz - 16 * U);
+            c.glyph(jstr(r, "icon"), box.x + (sz - gs) / 2, box.y + (sz - gs) / 2, gs, on ? pal::onAcc : pal::text, on ? pal::fd : pal::fl);
+            const std::string k = jstr(r, "key");
+            c.text(box.right() - 4 * U - c.textW(k, 10 * U), box.bottom() - c.textH(10 * U) - 2 * U, k, on ? pal::onAcc : pal::dim, 10 * U);
+        }
+    });
+    std::size_t i = 0;
+    for (const auto& r : railList) {
+        const ui::Rect& box = boxes[i];
+        const bool hot = hots[i];
+        ++i;
         c.gui().claim(box);
         if (hot) {
             // the name and key beside the rail
-            const std::string t = c.L(jstr(r, "name")) + "  [" + key + "]";
+            const std::string t = c.L(jstr(r, "name")) + "  [" + jstr(r, "key") + "]";
             const float tw = c.textW(t, 15 * U) + 20 * U, th = 30 * U;
             const ui::Rect tr{box.x - tw - 8 * U, box.y + (sz - th) / 2, tw, th};
             c.fill(tr.x, tr.y, tr.w, tr.h, pal::fd);
@@ -331,7 +451,6 @@ void rail(Ctx& c, Screens& s, HudFeed&) {
             c.text(tr.x + 10 * U, tr.y + (th - c.textH(15 * U)) / 2, t, pal::text, 15 * U);
         }
         if (clicked(c, box)) railGo(c, s, r);
-        y += sz + 6 * U;
     }
 }
 
@@ -394,6 +513,20 @@ void journal(Ctx& c, HudFeed& f) {
     bool close = false;
     const ui::Rect body = drawerBox(c, 780 * U, c.L("ui2d.hv.rail.journal"), close);
     if (close) H.drawer.clear();
+    // LR-192: the whole chronicle (v1's J screen), from the drawer
+    if (f.openScreen) {
+        const std::string all = c.L("ui2d.hv.chronicle_all");
+        const ui::Rect ar{body.right() - c.textW(all, 13 * U) - 16 * U, body.y - 30 * U, c.textW(all, 13 * U) + 16 * U, 22 * U};
+        c.fill(ar.x, ar.y, ar.w, ar.h, pal::fd);
+        c.fill(ar.x + U, ar.y + U, ar.w - 2 * U, ar.h - 2 * U, over(c, ar) ? pal::panel2 : pal::panel);
+        c.text(ar.x + 8 * U, ar.y + 4 * U, all, pal::text, 13 * U);
+        c.gui().claim(ar);
+        if (clicked(c, ar)) {
+            H.drawer.clear();
+            f.openScreen("chronicle");
+            return;
+        }
+    }
     const Json& tabs = c.hudV2().value("journal", Json::object()).value("tabs", Json::array());
     const float tw = (body.w - 4 * U * float(std::max<std::size_t>(tabs.size(), 1) - 1)) / float(std::max<std::size_t>(tabs.size(), 1));
     for (std::size_t i = 0; i < tabs.size(); ++i) {
@@ -490,11 +623,34 @@ void hudV2Drawer(const std::string& id) { H.drawer = id; }
 
 void drawHudV2(Ctx& c, Screens& s, HudFeed& f) {
     f.top = 24 * c.u();
+    // LR-192: LR_2D_PERF=1: where the HUD's time goes, every 60 frames
+    static const bool perf = SDL_getenv("LR_2D_PERF") != nullptr;
+    static double acc[5] = {0, 0, 0, 0, 0};
+    static int frames = 0;
+    Uint64 t0 = SDL_GetPerformanceCounter();
+    auto lap = [&](int i) {
+        const Uint64 t1 = SDL_GetPerformanceCounter();
+        acc[i] += double(t1 - t0) * 1000.0 / double(SDL_GetPerformanceFrequency());
+        t0 = t1;
+    };
     plate(c, s, f);
+    lap(0);
     kinColumn(c, f);
+    lap(1);
     clock(c, s, f);
+    lap(2);
     rail(c, s, f);
+    lap(3);
     news(c, f);
+    lap(4);
+    if (perf && ++frames >= 60) {
+        char buf[160];
+        std::snprintf(buf, sizeof buf, "perf hud: plate %.2f kin %.2f clock %.2f rail %.2f news %.2f", acc[0] / frames, acc[1] / frames, acc[2] / frames,
+                      acc[3] / frames, acc[4] / frames);
+        std::cout << buf << std::endl;
+        for (double& a : acc) a = 0;
+        frames = 0;
+    }
     if (s.any()) return;
     if (H.drawer == "journal") journal(c, f);
     else if (H.drawer == "gods") gods(c, f);
@@ -506,6 +662,7 @@ bool hudV2Key(Ctx& c, Screens& s, SDL_Scancode sc) {
         return true;
     }
     if (s.any()) return false;
+    if (buildActive(s) && sc != SDL_SCANCODE_B) return false;   // LR-192: the build's own keys (R turns) come first
     for (const auto& r : c.hudV2().value("rail", Json::array())) {
         const std::string k = jstr(r, "key");
         if (k.size() == 1 && k[0] >= 'A' && k[0] <= 'Z' && sc == SDL_Scancode(SDL_SCANCODE_A + (k[0] - 'A'))) {
