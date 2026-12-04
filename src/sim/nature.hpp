@@ -12,6 +12,7 @@
 // the places gone, by centimetres, so the same tree is the same for every
 // player and after a load.
 
+#include <functional>
 #include <set>
 #include <string>
 #include <vector>
@@ -34,6 +35,11 @@ struct NatureConfig {
     std::vector<NatureRule> rules;
     std::string grassObject = "grass_patch";
     double grassCellM = 2.0;
+    // LR-201 ("npc"): each settlement keeps so many things of each nature type claimed within
+    // radius_m of its centre (the nearest first), looked over every every_days; 0: off
+    double npcRadiusM = 90.0;
+    int npcPerType = 4;
+    int npcEveryDays = 1;
     std::vector<std::string> warnings;
     // The rule of a picture (the grass layer: "grass"); null: no rule or none.
     const NatureRule* ruleOf(const std::string& art) const;
@@ -59,7 +65,21 @@ std::vector<NatureGone> natureGoneIn(const World& w, double x0, double y0, doubl
 // The objects claimed from pictures (the client draws the picture, not the thing).
 std::set<EntityId> natureClaimedIds(const World& w);
 // Every few ticks: claimed things whose spent stock ran out leave the world.
+// LR-201: and once a day each settlement's people come to know the land's nature round it
+// (the nearest places of the source below claimed for them).
 void natureTick(World& w);
+
+// LR-201: where the land's pictures stand: the layer that places them for the client
+// (client2d/nature_src: the same placement the window draws) answers for a circle.
+struct NatureSpot {
+    double x = 0, y = 0;
+    std::string art;   // the picture's name, "grass" for a cell of the thick grass
+};
+using NatureSource = std::function<std::vector<NatureSpot>(const World& w, double x, double y, double r)>;
+// One for the process (a game has one land's look); empty: the settlements claim nothing.
+void setNatureSource(NatureSource src);
+// The settlements' daily claim now (natureTick calls it on its day): the things claimed.
+int natureClaimForSettlements(World& w);
 void installNature(World& w);   // command nature_claim
 
 } // namespace lr::sim

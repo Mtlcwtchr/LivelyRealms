@@ -73,6 +73,7 @@ using socket_t = int;
 #include "client2d/view2d.hpp"
 #include "client2d/worldmap2d.hpp"
 #include "client2d/lobby2d.hpp"
+#include "client2d/nature_src.hpp"
 #include "net2d.hpp"
 #include "sim/ai.hpp"
 #include "sim/data_fs.hpp"
@@ -1128,6 +1129,8 @@ int main(int argc, char** argv) {
         app.baseCfg = loadJsonFile(worldFile);
         app.saveDir = c2::saveDir2d();
         loadClientData(app);
+        // LR-201: the settlements' people find the trees, stones and grass the window draws (the same placement)
+        lr::sim::setNatureSource(c2::makeNatureSource(app.spritesDir));
         app.game.seed = seed;
         if (app.baseCfg.contains("size_m"))   // the world file's own size stays unless a size is picked
             app.game.size = app.baseCfg.value("size_m", 12000.0) <= 9000 ? "small" : app.baseCfg.value("size_m", 12000.0) >= 15000 ? "large" : "medium";
