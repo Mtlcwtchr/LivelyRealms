@@ -40,6 +40,13 @@ struct View3d {
         sp = std::sin(p), cp = std::cos(p);
         pR = sp, pH = vk * cp, dR = cp, dH = vk * sp;
         if (oblGround > 0 && oblHeight > 0) sp = pR = oblGround, pH = oblHeight, dR = oblHeight, dH = oblGround, cp = oblHeight / std::max(1e-6, vk);
+        // LR-185: the camera moves by whole screen pixels, so the ground, the grass and the sprites
+        // shift together and the pixel art does not crawl (a still yaw only; a turn is smooth anyway)
+        if (std::abs(yaw - yawTo) < 1e-6) {
+            const double kx = camX * tp * c - camY * tp * s, ky = (camX * s + camY * c) * pR * tp - camH * pH * tp;
+            cx = float(std::round(cx) + (kx - std::round(kx)));
+            cy = float(std::round(cy) + (ky - std::round(ky)));
+        }
     }
     void turn(int dir) { yawTo += double(dir) * stepDeg * 3.14159265358979 / 180.0; }
     // the yaw eases to yawTo; true while it still moves

@@ -1,0 +1,157 @@
+{
+ "_doc": "LR-193: UI art of the culture theme (tools/content_gen/ui_art, codex). parts: [x, y, w, h] in image; frame_*: the 9-slice of a window frame (corner: the corners' side, top/bottom/left/right: the bands; edges tile along); inks: the writing on a plate; ends: how wide each end of a stretchy plate stays; mids: a middle kept whole (the rest between stretched); scale: screen px an art px at the 1920x1080 design (times the UI scale).",
+ "image": "hellenic.png",
+ "set": "hellenic",
+ "scale": 1,
+ "frame": {
+  "corner": 48,
+  "top": 35,
+  "bottom": 37,
+  "left": 36,
+  "right": 36,
+  "panel": "#251510"
+ },
+ "parts": {
+  "frame_fill": [
+   0,
+   0,
+   188,
+   188
+  ],
+  "portrait": [
+   189,
+   0,
+   66,
+   74
+  ],
+  "crest": [
+   256,
+   0,
+   73,
+   71
+  ],
+  "flourish": [
+   330,
+   0,
+   62,
+   62
+  ],
+  "slot": [
+   393,
+   0,
+   62,
+   61
+  ],
+  "frame_tl": [
+   456,
+   0,
+   48,
+   48
+  ],
+  "frame_tr": [
+   0,
+   189,
+   48,
+   48
+  ],
+  "frame_bl": [
+   49,
+   189,
+   48,
+   48
+  ],
+  "frame_br": [
+   98,
+   189,
+   48,
+   48
+  ],
+  "close": [
+   147,
+   189,
+   42,
+   44
+  ],
+  "banner": [
+   190,
+   189,
+   81,
+   39
+  ],
+  "frame_b": [
+   272,
+   189,
+   25,
+   37
+  ],
+  "frame_t": [
+   298,
+   189,
+   25,
+   35
+  ],
+  "arrows": [
+   324,
+   189,
+   70,
+   33
+  ],
+  "bar": [
+   395,
+   189,
+   85,
+   30
+  ],
+  "frame_l": [
+   0,
+   238,
+   36,
+   27
+  ],
+  "frame_r": [
+   37,
+   238,
+   36,
+   27
+  ],
+  "button": [
+   74,
+   238,
+   81,
+   27
+  ],
+  "button_lit": [
+   156,
+   238,
+   81,
+   27
+  ],
+  "divider": [
+   238,
+   238,
+   81,
+   24
+  ],
+  "band": [
+   320,
+   238,
+   83,
+   23
+  ]
+ },
+ "ends": {
+  "button": 24,
+  "button_lit": 24,
+  "banner": 24,
+  "bar": 14,
+  "divider": 6
+ },
+ "mids": {
+  "divider": 29
+ },
+ "inks": {
+  "button": "#1c120a",
+  "button_lit": "#1c120a",
+  "banner": "#f2e8d0"
+ }
+}

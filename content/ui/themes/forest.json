@@ -14,5 +14,6 @@
   "ruler": "ui2d.word.forest.ruler",
   "council": "ui2d.word.forest.council",
   "glory": "ui2d.word.forest.glory"
- }
+ },
+ "art": "forest"
 }

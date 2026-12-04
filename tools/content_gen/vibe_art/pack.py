@@ -139,6 +139,71 @@ def curb_strip(hexc, seed):
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGB").convert("RGBA")
 
 
+# LR-185: codex's narrow strips (raw6/trim_<name>.png: one seamless band on magenta)
+TRIM_CURB = {"hellenic": "kerb_stone", "nilotic": "kerb_brick", "mesopotamian": "kerb_brick", "forest": "kerb_stone", "norse": "kerb_stone", "steppe": "kerb_stone"}
+TRIM_CURB_TINT = {"forest", "norse", "steppe"}   # the hellenic limestone darkened to the belt's own stone
+
+
+
+def trim_band(name):
+    """the band of a codex strip, magenta made clear: an RGBA crop of the rows the band fills"""
+    p = os.path.join(HERE, "raw6", f"trim_{name}.png")
+    if not os.path.exists(p):
+        return None
+    a = np.array(Image.open(p).convert("RGB")).astype(int)
+    mag = (a[..., 0] > 170) & (a[..., 2] > 170) & (a[..., 1] < 110) & (np.abs(a[..., 0] - a[..., 2]) < 70)
+    rows = np.where((~mag).mean(1) > 0.35)[0]
+    if not len(rows):
+        return None
+    y0, y1 = rows.min(), rows.max() + 1
+    rgba = np.dstack([a[y0:y1], np.where(mag[y0:y1], 0, 255)]).astype(np.uint8)
+    return Image.fromarray(rgba, "RGBA")
+
+
+def trim_strip(band, w, h):
+    """the band at h rows, repeated a whole number of times over w (so it still runs on seamlessly)"""
+    k = max(1, round(w / max(1.0, h * band.width / band.height)))
+    one = band.resize((w // k, h), Image.Resampling.BOX)
+    al = np.array(one)[..., 3]
+    one = Image.fromarray(np.dstack([np.array(one)[..., :3], np.where(al > 110, 255, 0)]).astype(np.uint8), "RGBA")
+    out = Image.new("RGBA", (w, h))
+    for i in range(k):
+        out.paste(one, (i * (w // k), 0))
+    if k * (w // k) < w:   # a remainder: the first column again
+        out.paste(one.crop((0, 0, w - k * (w // k), h)), (k * (w // k), 0))
+    return out
+
+
+# LR-185: a frieze along the wall under the roof (codex's strip): the set -> its walls, the strip, its rows, its top row in the panel
+FRIEZES = {"hellenic": (("a", "b", "c"), "meander", 9, 40), "norse": (("a", "b", "c"), "carved_wood", 8, 40)}
+
+
+def with_frieze(p, s, k):
+    """the wall panel with the belt's frieze laid across it, a little below the roof's eave"""
+    f = FRIEZES.get(s)
+    band = trim_band(f[1]) if f and k in f[0] else None
+    if band is None:
+        return p
+    strip = trim_strip(band, p.width, f[2])
+    out = p.copy()
+    out.alpha_composite(Image.new("RGBA", (p.width, 1), (0, 0, 0, 90)), (0, f[3] + f[2]))   # its shadow on the wall under it
+    out.alpha_composite(strip, (0, f[3]))
+    return out
+
+
+def trim_curb(s):
+    """the border round the floors from codex's kerb: the upper 10 rows its top, the lower 6 its face (darker, the lip's shadow)"""
+    band = trim_band(TRIM_CURB[s])
+    if band is None:
+        return curb_strip(CURBS[s], SETS.index(s) + 185)
+    top = np.array(trim_strip(band, 64, 10).convert("RGB")).astype(float)
+    if s in TRIM_CURB_TINT:
+        top *= _rgb(CURBS[s]) / np.maximum(1, top.reshape(-1, 3).mean(0))
+    face = top[4:10] * np.array([0.56, 0.7, 0.7, 0.7, 0.66, 0.5])[:, None, None]
+    top[9] *= 1.1   # the lip catches the light
+    return Image.fromarray(np.clip(np.vstack([top, face]), 0, 255).astype(np.uint8), "RGB").convert("RGBA")
+
+
 def _rgb(h):
     return np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], float)
 
@@ -309,7 +374,7 @@ def main():
                      " LR-185: aged и aged_shade у материала — панели состаренной стены (солнечная и теневая сторона, втрое длиннее обычной), aged у покрытия —"
                      " состаренная кровля; их делает weather.py по маскам (рельеф картинки, швы, высота над землёй, потёки от свеса, шум): грязь и мох в швах и у земли,"
                      " потёки, сколы и трещины с освещением по нормалям. Стареют дома из decals.json share. covers.<покрытие>.finial — навершие на концах конька"
-                     " двускатной крыши (knob, cross, none); details: cap_outline_px обводка конька и рёбер, edge_px линии по краям ската, fascia_m высота карнизной"
+                     " двускатной крыши (knob, cross, none); бортик вокруг полов (curb_pic) из полос codex (raw6/trim_kerb_*), фриз под крышей на части стен (FRIEZES в pack.py: меандр у эллинов, резьба на Севере); details: cap_outline_px обводка конька и рёбер, edge_px линии по краям ската, fascia_m высота карнизной"
                      " доски, verge_board во сколько ветровая доска светлее, slope_grade тон ската от свеса к коньку, finial_m высота навершия, back_shade тон ската, уходящего от зрителя."
                      " columns: колонны веранды по набору: sides граней ствола, r0/r1 радиус ствола у подножия и вверху (в полуширинах столба),"
                      " base и cap — кольца базы и капители снизу вверх (r0, r1, h в метрах, sides, mat: shaft, trim, stone — бортик, col — цвет column; k — тон),"
@@ -325,7 +390,7 @@ def main():
             data["covers"][f"{s}_{r}"] = {"ridge": mean_hex(t, 1.22), "valley": mean_hex(t, 0.5), "fascia": mean_hex(t, 0.62), "finial": FINIALS[s]}
         for o in ("door", "window", "floor"):
             items.append((f"{s}_{o}", load("out2", s, o + ".png")))
-        items.append((f"{s}_curb", curb_strip(CURBS[s], SETS.index(s) + 185)))
+        items.append((f"{s}_curb", trim_curb(s)))   # LR-185: codex's kerb
         ent = {"floor": f"{s}_floor", "column": COLUMNS[s], "curb": CURBS[s], "curb_pic": f"{s}_curb"}
         csh, ctr = column_pics(s, SETS.index(s) + 1850)
         items += [(f"{s}_column", csh), (f"{s}_column_trim", ctr)]
@@ -335,7 +400,7 @@ def main():
         for k in ("a", "b", "c"):
             mode, roof = WALLS[s][k]
             t = load("out2", s, f"wall_{k}.png")
-            items.append((f"{s}_wall_{k}", panel(t, mode)))
+            items.append((f"{s}_wall_{k}", with_frieze(panel(t, mode), s, k)))   # LR-185: a frieze (codex) on some
             data["materials"][f"{s}_{k}"] = {"faces": [f"{s}_wall_{k}"], "top": mean_hex(t, 0.7), "roof": f"{s}_{roof}",
                                               "door": f"{s}_door", "window": f"{s}_window",
                                               "chimney": "" if s in ("hellenic", "nilotic", "mesopotamian", "steppe") else "chimney_stone"}

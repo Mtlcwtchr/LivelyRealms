@@ -45,6 +45,9 @@ using socket_t = int;
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <mutex>
+#include <thread>
+#include <atomic>
 #include <vector>
 #include <deque>
 #include <iostream>
@@ -120,6 +123,16 @@ struct App {
     std::vector<std::unique_ptr<Loc>> reloadedLoc;
     bool hotReload = true;
     std::chrono::steady_clock::time_point lastDataCheck{};
+    // LR-185: the content files are looked at on a thread of their own (a stat of every file once a
+    // second held the frame on Windows); the window only picks up what it found
+    std::mutex dataMu;
+    std::vector<std::string> dataFound;
+    std::atomic<bool> dataStop{false};
+    std::thread dataWatch;
+    ~App() {
+        dataStop = true;
+        if (dataWatch.joinable()) dataWatch.join();
+    }
     Json baseCfg;               // the world file
     Json wheel;                 // content/ui/wheel.json
     Json sky;                   // AL-110: content/sprites_2d/sky2d.json
@@ -357,6 +370,10 @@ std::string handleCmd(App& a, const Json& body) {
         Command cmd;
         cmd.source = "player:" + std::to_string(pl);
         cmd.type = body.value("type", std::string());
+        // LR-192: the player always leads a person of the house; one changes whom by "play as",
+        // the dynasty window or the death screen, never by letting go (the lobby still releases
+        // the person of a player who left, the sim itself)
+        if (cmd.type == "release_control") return "rejected:always_lead";
         cmd.args = body.value("args", Json::object());
         cmd.args["player"] = pl;   // a client acts only as itself
         const Command r = w.applyNow(cmd);
@@ -387,7 +404,10 @@ bool autosave(App& a) {
     std::string why;
     a.lastAutosave = std::chrono::steady_clock::now();
     // a game not begun (nobody has led anyone yet) is not saved
-    if (!a.world->moduleState("player_house")) {
+    // LR-185: the const lookup. The non-const one gives a Json& (and adds a null entry), whose
+    // "!" converted the house's object to bool: type_error.302 on every autosave once a house was led.
+    const Json* house = static_cast<const World&>(*a.world).moduleState("player_house");
+    if (!house || house->is_null()) {
         bool any = false;
         for (const auto& [id, c] : a.world->characters()) any = any || c.controller.isPlayer();
         if (!any) return false;
@@ -941,10 +961,22 @@ void reloadData(App& app, const std::vector<std::string>& why) {
 // Once a second: did a watched content file change?
 void checkData(App& app) {
     if (!app.hotReload) return;
-    const auto now = std::chrono::steady_clock::now();
-    if (now - app.lastDataCheck < std::chrono::seconds(1)) return;
-    app.lastDataCheck = now;
-    const std::vector<std::string> ch = data::changed();
+    if (!app.dataWatch.joinable())
+        app.dataWatch = std::thread([&app] {
+            while (!app.dataStop) {
+                std::vector<std::string> ch = data::changed();
+                if (!ch.empty()) {
+                    std::lock_guard<std::mutex> lk(app.dataMu);
+                    app.dataFound.insert(app.dataFound.end(), ch.begin(), ch.end());
+                }
+                for (int i = 0; i < 10 && !app.dataStop; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            }
+        });
+    std::vector<std::string> ch;
+    {
+        std::lock_guard<std::mutex> lk(app.dataMu);
+        ch.swap(app.dataFound);
+    }
     if (!ch.empty()) reloadData(app, ch);
 }
 
@@ -1052,8 +1084,11 @@ int main(int argc, char** argv) {
         bool quit = false;
         game2d::Host host;
         host.remote = to.host + ":" + std::to_string(to.port);
+        std::mutex remoteMu;   // LR-196: the window asks from two threads, the connection takes one call at a time
         host.call = [&](const std::string& method, const std::string& path, const std::string& body, int* code) {
+            std::unique_lock<std::mutex> lk(remoteMu);
             const std::string out = remote.call(method, path, body, code);
+            lk.unlock();
             if (path.rfind("/api/quit", 0) == 0) quit = true;   // the server only lets us go; the window closes
             return out;
         };
@@ -1062,6 +1097,7 @@ int main(int argc, char** argv) {
         host.connect = [&](const std::string& addr) {
             if (!relaunch(argc, argv, addr, playerName)) return false;
             int code = 0;
+            std::lock_guard<std::mutex> lk(remoteMu);
             remote.call("POST", "/api/quit", "{}", &code);
             quit = true;
             return true;
@@ -1187,7 +1223,49 @@ int main(int argc, char** argv) {
         // One round: the requests waiting (up to `waitUs` for the first; LR-160: then all that are
         // ready, at most 48, so 8 clients polling do not queue behind the window's frames), then the
         // sim's steps owed, within `budgetMs` of real time.
+        // LR-185: LR_2D_PROFILE=1 also prints where the pump's time goes, every 2 s
+        static const bool pumpProf = [] { const char* e = std::getenv("LR_2D_PROFILE"); return e && *e == '1'; }();
+        double ppNet = 0, ppSweep = 0, ppStep = 0, ppStepMax = 0, ppSave = 0;
+        int ppSteps = 0, ppCalls = 0;
+        auto ppSince = Clock::now();
+        auto ms = [](Clock::time_point a, Clock::time_point b) { return std::chrono::duration<double, std::milli>(b - a).count(); };
+        // LR-185: with a window the sim's steps run on a thread of their own, so a step (tens of ms)
+        // does not hold the frame. The world is the step's while it runs: every call into the world
+        // (the window's, a client's request, the sweeps, the saves) takes worldMu first.
+        std::mutex worldMu;
+        std::thread stepper;
+        std::atomic<bool> stepDone{false};
+        int stepRan = 0;
+        double stepMs = 0, stepMaxMs = 0;
+        std::string stepError;
+        auto joinStep = [&] {
+            if (!stepper.joinable()) return;
+            stepper.join();
+            stepDone = false;
+            owed = std::max(0.0, owed - stepRan);
+            if (stepRan > 0) app.lastStepMs = stepMaxMs;
+            ppStep += stepMs, ppStepMax = std::max(ppStepMax, stepMaxMs), ppSteps += stepRan;
+            if (!stepError.empty()) {
+                const std::string e = std::move(stepError);
+                stepError.clear();
+                throw std::runtime_error(e);
+            }
+            if (stepRan > 0 && holdForTalk(app)) owed = 0.0;   // LR-157: an NPC asks the player's person: the world waits
+        };
         auto pump = [&](long waitUs, int budgetMs) {
+            const bool async = app.hasWindow;
+            // LR-196: the window asks the world from a thread of its own too: what touches the world here takes
+            // worldMu, and when that thread has it now, waits for the next round instead of holding the frame
+            std::unique_lock<std::mutex> wl(worldMu, std::defer_lock);
+            if (stepper.joinable() && stepDone && wl.try_lock()) joinStep();
+            const bool busy = stepper.joinable() || !(wl.owns_lock() || wl.try_lock());   // a step runs: what touches the world waits for the next round
+            const auto pp0 = Clock::now();
+            ++ppCalls;
+            if (pumpProf && ms(ppSince, pp0) > 2000) {
+                std::cout << "PUMP calls " << ppCalls << " | net " << ppNet << " sweep " << ppSweep << " save " << ppSave << " step " << ppStep
+                          << " (" << ppSteps << " steps, max " << ppStepMax << " ms)" << std::endl;
+                ppNet = ppSweep = ppStep = ppStepMax = ppSave = 0, ppSteps = ppCalls = 0, ppSince = pp0;
+            }
             if (ls != INVALID_SOCKET) {
                 for (int n = 0; n < 48; ++n) {
                     fd_set rd;
@@ -1203,34 +1281,70 @@ int main(int argc, char** argv) {
 #endif
                     socket_t cs = accept(ls, reinterpret_cast<sockaddr*>(&peer), &plen);
                     if (cs == INVALID_SOCKET) break;
+                    std::unique_lock<std::mutex> lk(worldMu, std::defer_lock);
+                    if (!wl.owns_lock()) lk.lock();
                     serveOne(cs, peer);
                 }
             }
-            checkData(app); // LR-142: hot reload of the content
+            const auto pp1 = Clock::now();
+            ppNet += ms(pp0, pp1);
+            if (!busy) checkData(app); // LR-142: hot reload of the content
             const auto now = Clock::now();
             // LR-160: players away too long hand their persons to free will, the ones back take them again
-            if (now - app.lastSweep > std::chrono::seconds(1)) {
+            if (!busy && now - app.lastSweep > std::chrono::seconds(1)) {
                 app.lastSweep = now;
                 if (app.hasWindow) app.lobby.addLocal("", nowSec(app));
                 for (const auto& line : app.lobby.sweep(*app.world, nowSec(app))) std::cout << line << std::endl;
             }
             const double dt = std::chrono::duration<double>(now - lastTick).count();
             lastTick = now;
-            if (app.autosaveMin > 0 && now - app.lastAutosave > std::chrono::minutes(app.autosaveMin)) autosave(app);
-            holdForTalk(app);   // LR-157
-            // LR-152: the client's clock for the led body's stamina, the fights it watches
-            app.world->client.recordFights = true;
-            app.world->client.realSecPerTick = app.tps > 0 ? 1.0 / app.tps : 0.0;
+            const auto pp2 = Clock::now();
+            ppSweep += ms(now, pp2);
+            if (!busy && app.autosaveMin > 0 && now - app.lastAutosave > std::chrono::minutes(app.autosaveMin)) autosave(app);
+            ppSave += ms(pp2, Clock::now());
+            if (!busy) holdForTalk(app);   // LR-157
             if (app.paused || now < app.holdUntil) {
                 owed = 0.0;
                 return;
             }
             owed = std::min(owed + dt * app.tps, 2000.0);
+            if (busy || owed < 1.0) return;
+            // LR-152: the client's clock for the led body's stamina, the fights it watches
+            app.world->client.recordFights = true;
+            app.world->client.realSecPerTick = app.tps > 0 ? 1.0 / app.tps : 0.0;
+            if (async) {
+                int solo = 1;   // LR-157: a new ask of the player's person ends the round (holdForTalk after it)
+                const double nowS = nowSec(app);
+                for (const auto& pl : app.lobby.all())
+                    if (app.lobby.online(pl, nowS)) solo = pl.id;
+                const long long held = app.talkHeld;
+                const int want = int(std::floor(owed));
+                stepRan = 0, stepMs = stepMaxMs = 0;
+                if (wl.owns_lock()) wl.unlock();   // the step takes it itself
+                stepper = std::thread([&, want, solo, held, budgetMs] {
+                    try {
+                        std::lock_guard<std::mutex> lk(worldMu);
+                        const auto end = Clock::now() + std::chrono::milliseconds(std::max(budgetMs, 30));
+                        while (stepRan < want && Clock::now() < end) {
+                            const auto t0 = Clock::now();
+                            app.world->step();
+                            const double m = ms(t0, Clock::now());
+                            stepMs += m, stepMaxMs = std::max(stepMaxMs, m), ++stepRan;
+                            if (const long long k = talkKey(*app.world, solo); k != 0 && k != held) break;
+                        }
+                    } catch (const std::exception& e) {
+                        stepError = e.what();
+                    }
+                    stepDone = true;
+                });
+                return;
+            }
             const auto budgetEnd = Clock::now() + std::chrono::milliseconds(budgetMs);
             while (owed >= 1.0 && Clock::now() < budgetEnd) {
                 const auto t0 = Clock::now();
                 app.world->step();
                 app.lastStepMs = std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
+                ppStep += app.lastStepMs, ppStepMax = std::max(ppStepMax, app.lastStepMs), ++ppSteps;
                 owed -= 1.0;
                 if (holdForTalk(app)) {   // LR-157: an NPC asks the player's person: the world waits
                     owed = 0.0;
@@ -1244,6 +1358,31 @@ int main(int argc, char** argv) {
             game2d::Host host;
             host.call = [&](const std::string& method, const std::string& path, const std::string& body, int* code) {
                 Reply r;
+                const auto w0 = Clock::now();
+                std::lock_guard<std::mutex> lk(worldMu);   // LR-185: not while a step runs
+                // LR-196: LR_2D_PROFILE=1: how long the window's calls wait for the world and run, every 2 s
+                struct CallProf {
+                    Clock::time_point a, b;
+                    const std::string& p;
+                    ~CallProf() {
+                        if (!pumpProf) return;
+                        static std::mutex mu;
+                        static double wait = 0, run = 0, wmax = 0, rmax = 0;
+                        static std::string rworst;
+                        static int n = 0;
+                        static auto since = Clock::now();
+                        std::lock_guard<std::mutex> lk(mu);
+                        const auto e = Clock::now();
+                        const double w = std::chrono::duration<double, std::milli>(b - a).count(), r = std::chrono::duration<double, std::milli>(e - b).count();
+                        wait += w, run += r, wmax = std::max(wmax, w), ++n;
+                        if (r > rmax) rmax = r, rworst = p.substr(0, p.find('?'));
+                        if (std::chrono::duration<double, std::milli>(e - since).count() > 2000) {
+                            std::cout << "CALLS " << n << " | wait " << wait << " ms (max " << wmax << ") run " << run << " ms (max " << rmax << " " << rworst << ")"
+                                      << std::endl;
+                            wait = run = wmax = rmax = 0, n = 0, since = e;
+                        }
+                    }
+                } callProf{w0, Clock::now(), path};
                 app.text.player = 1;   // LR-160: the host's own window
                 app.loopback = true;
                 dispatch(app, r, method, path, body);
@@ -1255,11 +1394,18 @@ int main(int argc, char** argv) {
             host.connect = [&](const std::string& to) {
                 // LR-160: the window goes over to another computer's game: this one saved, the exe again with --connect
                 if (!relaunch(argc, argv, to, playerName)) return false;
+                std::lock_guard<std::mutex> lk(worldMu);
                 autosave(app);
                 app.quit = true;
                 return true;
             };
-            window->run(host);
+            try {
+                window->run(host);
+            } catch (...) {
+                if (stepper.joinable()) stepper.join();
+                throw;
+            }
+            if (stepper.joinable()) stepper.join();
             if (!app.quit) autosave(app);   // the window closed some other way than the menu's Quit
             app.quit = true;
         }

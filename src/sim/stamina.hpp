@@ -30,6 +30,7 @@ struct StaminaRules {
     std::string maxFormula = "stamina_max", regenFormula = "stamina_regen";
     double fallbackMax = 100.0, fallbackRegen = 1.0; // without the formulas
     double tickSeconds = 600.0;
+    double playerTickS = 0.5;   // LR-195: a tick of the led body in seconds of its stamina (the normal speed's real second share)
     double spentBelow = 0.08;   // share of the cap: below it the body is spent
     double stallShare = 0.5;    // share of ticks a spent body's act does not advance
     double defaultCost = 0.0;   // per second, an act none of the maps names

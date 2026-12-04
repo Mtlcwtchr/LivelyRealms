@@ -47,6 +47,7 @@ const StaminaRules* staminaRules(const Content& c) {
         r->fallbackMax = j.value("fallback_max", r->fallbackMax);
         r->fallbackRegen = j.value("fallback_regen_per_s", r->fallbackRegen);
         r->tickSeconds = j.value("tick_seconds", r->tickSeconds);
+        r->playerTickS = j.value("player_tick_s", r->playerTickS);   // LR-195
         r->spentBelow = j.value("spent_below", r->spentBelow);
         r->stallShare = std::clamp(j.value("stall_share", r->stallShare), 0.0, 1.0);
         const Json costs = j.value("cost_per_s", Json::object());
@@ -112,8 +113,9 @@ void staminaTick(World& w) {
             settle(*r, c);
             continue;
         }
-        // the player's own body lives in the client's real seconds (when the client says them)
-        const double dt = c.controller.isPlayer() && w.client.realSecPerTick > 0 ? w.client.realSecPerTick : r->tickSeconds;
+        // the player's own body (in the 2D client) counts player_tick_s a tick: as it is at the
+        // normal speed, and so faster with the world when time is sped up (LR-195: one tempo)
+        const double dt = c.controller.isPlayer() && w.client.realSecPerTick > 0 ? r->playerTickS : r->tickSeconds;
         const FsmState& f = c.ai.fsm;
         const InteractionDef* d = f.interaction.empty() || f.interaction == "goto" ? nullptr : cont.interaction(f.interaction);
         double cost = staminaCost(*r, d, f.state);

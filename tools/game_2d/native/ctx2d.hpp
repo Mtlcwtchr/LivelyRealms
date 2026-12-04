@@ -86,11 +86,24 @@ public:
     // LR-189: the theme a culture wears (null: none), and wearing it now ("": back to the led one's)
     virtual const lr::client2d::Theme2d* themeOf(const std::string& culture) const = 0;
     virtual void previewTheme(const std::string& culture) = 0;
+    // LR-192: a cached layer: `draw` paints into a screen-sized texture only when `key` changes
+    // (the state it shows), else the texture is put down as it was (the HUD's static parts)
+    virtual void layer(const std::string& name, const std::string& key, const std::function<void()>& draw) = 0;
     virtual std::string word(const std::string& w) const = 0;
     virtual void panel(const ui::Rect& r) = 0;
     virtual float ornament(float x, float y, float w) = 0;
     virtual void glyph(const std::string& icon, float x, float y, float size, const ui::Colour& c1, const ui::Colour& c2, float alpha = 1.0f) = 0;
     virtual void head(float x, float y, const std::string& s, const ui::Colour& c, float px) = 0;
+    // LR-193, the theme's drawn art (content/ui/art): how far in from a panel's edge its frame
+    // reaches (where content may start); a stretchy plate of the art ("banner", "button", "bar",
+    // "divider"...) across r, its ends kept (false: the theme has none); the writing's colour on it;
+    // a piece drawn whole at the art's scale centred at cx, cy; a piece's size on the screen (0: none)
+    virtual float frameIn(const ui::Rect& r) const = 0;
+    virtual bool artPlate(const std::string& part, const ui::Rect& r) = 0;
+    virtual ui::Colour artInk(const std::string& part, const ui::Colour& fallback) const = 0;
+    virtual bool artPiece(const std::string& part, float cx, float cy) = 0;
+    virtual float artW(const std::string& part) const = 0;
+    virtual float artH(const std::string& part) const = 0;
     virtual float headW(const std::string& s, float px) const = 0;
     virtual const Json& hudV2() const = 0;
     // a picture of the sprite set (content/sprites_2d/sprites.json), `size` pixels square; false: no such sprite
@@ -226,6 +239,15 @@ struct HudFeed {
     std::function<void(long long, float, float)> personMenu;     // the context menu of a person at (x, y)
     std::string tip;                                             // out: the hint under the pointer
     float top = 0;                                               // out: the plate's bottom
+    // LR-192: what v1's bar and frames had: the camera follows, 3D, the roofs' mode, a key's
+    // act (the same as pressing it), a screen; where the led one is, the selected other one,
+    // the map's hint under the pointer
+    bool follow = false, threeD = false;
+    std::string roofs, place, hint;
+    Json target;
+    long long targetId = -1;
+    std::function<void(SDL_Scancode)> press;
+    std::function<void(const std::string&)> openScreen;
 };
 void drawHudV2(Ctx& c, Screens& s, HudFeed& f);
 bool hudV2Key(Ctx& c, Screens& s, SDL_Scancode sc);   // the rail's keys, Esc for a drawer; true when taken

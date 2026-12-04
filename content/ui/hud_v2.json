@@ -7,7 +7,11 @@
   {"id": "kin", "icon": "tree", "key": "R", "screen": "dynasty", "name": "ui2d.hv.rail.kin"},
   {"id": "gods", "icon": "altar", "key": "G", "drawer": "gods", "name": "ui2d.hv.rail.gods"},
   {"id": "build", "icon": "hammer", "key": "B", "screen": "build", "name": "ui2d.hv.rail.build"},
-  {"id": "settle", "icon": "people", "key": "V", "screen": "settle", "name": "ui2d.hv.rail.settle"}
+  {"id": "settle", "icon": "people", "key": "V", "screen": "settle", "name": "ui2d.hv.rail.settle"},
+  {"id": "workshop", "icon": "anvil", "key": "U", "screen": "workshop", "name": "ui2d.hv.rail.workshop"},
+  {"id": "colony", "icon": "table", "key": "O", "screen": "colony", "name": "ui2d.hv.rail.colony"},
+  {"id": "culture", "icon": "idol", "key": "N", "screen": "culture", "name": "ui2d.hv.rail.culture"},
+  {"id": "map", "icon": "map", "key": "M", "screen": "map", "name": "ui2d.hv.rail.map"}
  ],
  "hotbar": [
   {"icon": "flame", "acts": ["pray_alone"], "name": "ui2d.hv.hot.pray"},
@@ -18,6 +22,8 @@
   {"icon": "amulet", "acts": ["use_artifact"], "name": "ui2d.hv.hot.amulet"}
  ],
  "speeds": [0, 1, 4],
+ "normal_tps": 2,
+ "_doc_normal_tps": "LR-195: обычная скорость времени (тиков в секунду): на ней герой под управлением ходит 4,2 м/с; при ускорении ходит и устаёт быстрее во столько же раз, как весь мир (src/client2d/control2d). Держать равным 1 / stamina.json player_tick_s.",
  "journal": {
   "tabs": [
    {"id": "all", "name": "ui2d.hv.journal.all"},

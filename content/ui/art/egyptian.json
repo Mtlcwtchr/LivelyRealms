@@ -1,0 +1,157 @@
+{
+ "_doc": "LR-193: UI art of the culture theme (tools/content_gen/ui_art, codex). parts: [x, y, w, h] in image; frame_*: the 9-slice of a window frame (corner: the corners' side, top/bottom/left/right: the bands; edges tile along); inks: the writing on a plate; ends: how wide each end of a stretchy plate stays; mids: a middle kept whole (the rest between stretched); scale: screen px an art px at the 1920x1080 design (times the UI scale).",
+ "image": "egyptian.png",
+ "set": "egyptian",
+ "scale": 1,
+ "frame": {
+  "corner": 74,
+  "top": 29,
+  "bottom": 28,
+  "left": 40,
+  "right": 40,
+  "panel": "#eeddb4"
+ },
+ "parts": {
+  "frame_fill": [
+   0,
+   0,
+   159,
+   148
+  ],
+  "portrait": [
+   160,
+   0,
+   65,
+   76
+  ],
+  "frame_tl": [
+   226,
+   0,
+   74,
+   74
+  ],
+  "frame_tr": [
+   301,
+   0,
+   74,
+   74
+  ],
+  "frame_bl": [
+   376,
+   0,
+   74,
+   74
+  ],
+  "frame_br": [
+   0,
+   149,
+   74,
+   74
+  ],
+  "crest": [
+   75,
+   149,
+   70,
+   71
+  ],
+  "flourish": [
+   146,
+   149,
+   72,
+   70
+  ],
+  "frame_l": [
+   219,
+   149,
+   40,
+   59
+  ],
+  "frame_r": [
+   260,
+   149,
+   40,
+   59
+  ],
+  "slot": [
+   301,
+   149,
+   58,
+   56
+  ],
+  "close": [
+   360,
+   149,
+   38,
+   41
+  ],
+  "arrows": [
+   399,
+   149,
+   63,
+   32
+  ],
+  "banner": [
+   0,
+   224,
+   85,
+   30
+  ],
+  "frame_t": [
+   86,
+   224,
+   59,
+   29
+  ],
+  "button": [
+   146,
+   224,
+   83,
+   29
+  ],
+  "button_lit": [
+   230,
+   224,
+   83,
+   29
+  ],
+  "frame_b": [
+   314,
+   224,
+   59,
+   28
+  ],
+  "bar": [
+   374,
+   224,
+   93,
+   25
+  ],
+  "band": [
+   0,
+   255,
+   87,
+   25
+  ],
+  "divider": [
+   88,
+   255,
+   85,
+   18
+  ]
+ },
+ "ends": {
+  "button": 25,
+  "button_lit": 25,
+  "banner": 26,
+  "bar": 15,
+  "divider": 7
+ },
+ "mids": {
+  "divider": 31
+ },
+ "inks": {
+  "button": "#1c120a",
+  "button_lit": "#1c120a",
+  "banner": "#1c120a"
+ }
+}

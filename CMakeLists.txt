@@ -426,6 +426,7 @@ target_sources(lr_client2d PRIVATE src/client2d/sheet2d.cpp)   # AL-100: the cha
 target_sources(lr_client2d PRIVATE src/client2d/culture2d.cpp) # LR-155: culture and faith, inspect
 target_sources(lr_client2d PRIVATE src/client2d/sky2d.cpp)     # AL-110: light, shadows, weather
 target_sources(lr_client2d PRIVATE src/client2d/settle2d.cpp)  # LR-186: the settlement window
+target_sources(lr_client2d PRIVATE src/client2d/control2d.cpp) # LR-195: the camera's mode, the hero's pace
 target_sources(lr_client2d PRIVATE src/client2d/farm2d.cpp)   # AL-112: fields and gardens
 target_sources(lr_client2d PRIVATE src/client2d/worldmap2d.cpp)   # LR-153: the world map
 target_sources(lr_client2d PRIVATE src/client2d/relief2d.cpp) # LR-156: heights and cliffs
@@ -557,6 +558,25 @@ if(ASR_BUILD_CLIENT OR ASR_BUILD_ENGINE_EDITOR)
             EXCLUDE_FROM_ALL)
     FetchContent_MakeAvailable(SDL3_image)
 
+    # LR-194: the client draws through its own layer on SDL_GPU (tools/game_2d/native/gpu2d.*): every source
+    # of lr_game_2d gets gpu2d_redirect.hpp first, so its SDL_Render* calls land there; gpu2d.cpp itself not.
+    function(lr_game_2d_gpu)
+        set(redir ${CMAKE_SOURCE_DIR}/tools/game_2d/native/gpu2d_redirect.hpp)
+        add_library(lr_gpu2d STATIC ${CMAKE_SOURCE_DIR}/tools/game_2d/native/gpu2d.cpp)
+        target_compile_definitions(lr_gpu2d PRIVATE G2_IMPL)
+        target_link_libraries(lr_gpu2d PUBLIC SDL3::SDL3-static)
+        # lr_gpu2d_check: the layer against SDL's own renderer, headless (needs a Vulkan device)
+        add_executable(lr_gpu2d_check ${CMAKE_SOURCE_DIR}/tools/game_2d/native/gpu2d_check.cpp)
+        target_link_libraries(lr_gpu2d_check PRIVATE lr_gpu2d)
+        target_link_libraries(lr_game_2d PRIVATE lr_gpu2d)
+        foreach(t lr_game_2d lr_gpu2d_check)
+            if(MSVC OR CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+                target_compile_options(${t} PRIVATE "/FI${redir}")
+            else()
+                target_compile_options(${t} PRIVATE "SHELL:-include ${redir}")
+            endif()
+        endforeach()
+    endfunction()
     add_library(asr_engine_gui STATIC src/engine/ui/ui.cpp src/engine/ui/font.cpp src/engine/editor/module_panel.cpp
             src/engine/ui/profiler_window.cpp)
     target_include_directories(asr_engine_gui PUBLIC src)
@@ -573,6 +593,7 @@ if(ASR_BUILD_CLIENT OR ASR_BUILD_ENGINE_EDITOR)
             tools/game_2d/native/craft2d_view.cpp tools/game_2d/native/build2d_view.cpp tools/game_2d/native/atmos2d.cpp
             tools/game_2d/native/create2d_view.cpp tools/game_2d/native/fight2d.cpp
             src/engine/ui/ui.cpp src/engine/ui/font.cpp)
+    lr_game_2d_gpu()
     target_include_directories(lr_game_2d PRIVATE tools/game_2d src ${CMAKE_SOURCE_DIR}/third_party)
     target_link_libraries(lr_game_2d PRIVATE SDL3::SDL3-static SDL3_image::SDL3_image-static)
     target_compile_definitions(lr_game_2d PRIVATE LR_GAME2D_NATIVE=1)
@@ -828,6 +849,7 @@ if(ASR_BUILD_TESTS)
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_theme.cpp)   # LR-177
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_governance.cpp)   # LR-186
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_succession.cpp)   # LR-188
+    target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_control.cpp)   # LR-195
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_worldmap.cpp)   # LR-153
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_bestiary.cpp)   # LR-170
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_sky.cpp)     # AL-110

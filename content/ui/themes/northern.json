@@ -92,5 +92,6 @@
   "ruler": "ui2d.word.northern.ruler",
   "council": "ui2d.word.northern.council",
   "glory": "ui2d.word.northern.glory"
- }
+ },
+ "art": "northern"
 }
