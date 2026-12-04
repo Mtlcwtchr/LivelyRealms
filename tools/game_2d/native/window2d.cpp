@@ -21,7 +21,10 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <condition_variable>
 #include <deque>
+#include <functional>
+#include <mutex>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -959,7 +962,7 @@ struct Window::Impl : Ctx {
     int zoom = 2;
     bool follow = false, glyphs = false, altDown = false, fullscreen = false;
     std::string roofMode = "auto";
-    double lastFrame = 0, lastPoll = -1e9, lastBar = -1e9;
+    double lastFrame = 0, lastPoll = -1e9, lastBar = -1e9, lastPollAsk = -1e9;
     long long lastInvite = 0;   // LR-157: the NPC's ask the talk window was opened for
     long long worldGen = -1;     // LR-160: the server's world (a new game or a load changes it)
     long long eventSeq = -1;     // LR-160: the shared acts seen
@@ -1059,6 +1062,82 @@ struct Window::Impl : Ctx {
         return code == 200 ? parseOr(b, Json()) : Json();
     }
     Json cmd(const Json& body) override { return post("/api/cmd", body); }
+    // LR-196: the map's chunks, the state's poll and the bar's check go to the world from a thread of their own:
+    // a call waits for the sim's step (the world is the step's while it runs) and a chunk's answer is a big
+    // JSON to make and to read, so on the frame's thread they were the stalls of a walk. The answers come
+    // back to the frame's thread (takeCalls) and are used there; a new world drops the ones still on the way.
+    struct Call {
+        std::string method, path, body;
+        std::function<void(int, std::string&, Json&)> done;
+        bool parse = true;
+        int epoch = 0;
+        int code = 0;
+        std::string out;
+        Json j;
+    };
+    std::mutex callMu;
+    std::condition_variable callCv;
+    std::deque<Call> callTodo, callDone;
+    std::thread caller;
+    bool callStop = false;
+    int callEpoch = 0;
+    void callAsync(const std::string& method, const std::string& path, const std::string& body, std::function<void(int, std::string&, Json&)> done,
+                   bool parse = true) {
+        if (!caller.joinable()) {   // no thread (stopped): as before, at once
+            Call c{method, path, body, std::move(done), parse};
+            c.out = host->call(method, path, body, &c.code);
+            if (parse && c.code == 200) c.j = parseOr(c.out, Json());
+            c.done(c.code, c.out, c.j);
+            return;
+        }
+        std::lock_guard<std::mutex> lk(callMu);
+        callTodo.push_back(Call{method, path, body, std::move(done), parse, callEpoch});
+        callCv.notify_one();
+    }
+    void startCaller() {
+        if (caller.joinable() || SDL_getenv("LR_2D_SYNC_CALLS")) return;
+        callStop = false;
+        caller = std::thread([this] {
+            for (;;) {
+                Call c;
+                {
+                    std::unique_lock<std::mutex> lk(callMu);
+                    callCv.wait(lk, [&] { return callStop || !callTodo.empty(); });
+                    if (callStop) return;
+                    c = std::move(callTodo.front());
+                    callTodo.pop_front();
+                }
+                try {
+                    c.out = host->call(c.method, c.path, c.body, &c.code);
+                    if (c.parse && c.code == 200) c.j = parseOr(c.out, Json());
+                } catch (const std::exception& e) {
+                    c.code = 0, c.out = e.what();
+                }
+                std::lock_guard<std::mutex> lk(callMu);
+                callDone.push_back(std::move(c));
+            }
+        });
+    }
+    void stopCaller() {
+        if (!caller.joinable()) return;
+        {
+            std::lock_guard<std::mutex> lk(callMu);
+            callStop = true;
+            callTodo.clear();
+        }
+        callCv.notify_all();
+        caller.join();
+        callDone.clear();
+    }
+    void takeCalls() {
+        std::deque<Call> got;
+        {
+            std::lock_guard<std::mutex> lk(callMu);
+            got.swap(callDone);
+        }
+        for (Call& c : got)
+            if (c.epoch == callEpoch) c.done(c.code, c.out, c.j);
+    }
     void toast(const std::string& t) override {
         if (t.empty()) return;
         toastText = t;
@@ -1143,6 +1222,8 @@ struct Window::Impl : Ctx {
     void menuPause(bool on) override { cmd({{"op", "pause"}, {"on", on}, {"menu", true}}); }
     // a new world in play: the map, the people, the camera start over
     void worldChanged(const Json& view) override {
+        ++callEpoch;   // LR-196: the answers on the way are the old world's
+        chunkAsked.clear(), pollAsked = barAsked = false;
         for (auto& [k, c] : chunks)
             if (c.tex) SDL_DestroyTexture(c.tex);
         chunks.clear();
@@ -4216,12 +4297,27 @@ struct Window::Impl : Ctx {
         c.as3d = use3d();
     }
     // LR-185: LR_2D_PROFILE=1: where a frame's time goes, printed every 2 s (ms a frame); LR_2D_PAN="dx,dy" m/s moves the camera
+    // LR-196: the chunks of this frame with the ring round the view; a ring chunk's piece of work (a paint, a
+    // mesh, the scatter, the grass, the trees, the shadows) only one a frame
+    std::vector<std::pair<int, int>> warmVc;
+    std::set<long long> warmKeys;
+    bool warmUsed = false;
+    bool mayBuild(int cx, int cy) {
+        if (warmKeys.count((long long)cx * 65536 + cy)) return true;
+        if (warmUsed) return false;
+        warmUsed = true;
+        return true;
+    }
     struct Prof {
         bool on = false;
         double since = 0;
         int frames = 0;
         std::map<std::string, double> ms;   // a part -> its ms over the window
         std::map<std::string, int> n;       // a count -> over the window
+        // LR-194: the worst frame of the window (a hitch) and where its time went
+        double last = 0, worst = 0;
+        std::map<std::string, double> before, worstParts;
+        int hitches = 0;   // frames over 33 ms
     } prof;
     double panX = 0, panY = 0;
     template <class F>
@@ -4236,6 +4332,21 @@ struct Window::Impl : Ctx {
         ++prof.frames;
         const double t = preciseMs();
         if (prof.since == 0) prof.since = t;
+        if (prof.last > 0) {
+            const double dt = t - prof.last;
+            if (dt > 33) ++prof.hitches;
+            if (dt > prof.worst) {
+                prof.worst = dt;
+                prof.worstParts.clear();
+                for (const auto& [k, v] : prof.ms) {
+                    const auto b = prof.before.find(k);
+                    const double d = v - (b == prof.before.end() ? 0.0 : b->second);
+                    if (d > 0.5) prof.worstParts[k] = d;
+                }
+            }
+        }
+        prof.last = t;
+        prof.before = prof.ms;
         if (t - prof.since < 2000) return;
         const double f = std::max(1, prof.frames);
         std::cerr << "PROF fps " << int(f * 1000 / (t - prof.since)) << " zoom " << zoom << (farZoom ? " far" : "") << " chunks " << chunks.size() << " |";
@@ -4247,20 +4358,37 @@ struct Window::Impl : Ctx {
             std::cerr << " | gpu draws " << g.draws << " passes " << g.passes << " uploads " << g.uploads << " cmds " << g.commands << " verts " << g.vertices;
         }
         std::cerr << std::endl;
+        {   // LR-194: the hitches
+            std::vector<std::pair<double, std::string>> top;
+            for (const auto& [k, v] : prof.worstParts) top.push_back({v, k});
+            std::sort(top.rbegin(), top.rend());
+            std::cerr << "HITCH worst " << std::fixed << std::setprecision(1) << prof.worst << " ms, frames over 33 ms " << prof.hitches << " |";
+            for (std::size_t i = 0; i < top.size() && i < 10; ++i) std::cerr << " " << top[i].second << " " << top[i].first;
+            std::cerr << std::endl;
+        }
         prof.ms.clear(), prof.n.clear(), prof.frames = 0, prof.since = t;
+        prof.before.clear(), prof.worstParts.clear(), prof.worst = 0, prof.hitches = 0;
     }
-    void requestChunk(int cx, int cy) {
+    std::set<long long> chunkAsked;   // LR-196: chunks asked for, their answers on the way
+    // a chunk asked for (from the calls' thread); false when it is on the way already or too many are
+    bool requestChunk(int cx, int cy) {
+        const long long key = (long long)cx * 65536 + cy;
+        if (chunkAsked.count(key) || (caller.joinable() && chunkAsked.size() >= 4)) return false;
+        chunkAsked.insert(key);
+        callAsync("GET",
+                  "/api/grid?x=" + std::to_string(cx * CH) + "&y=" + std::to_string(cy * CH) + "&w=" + std::to_string(CH) + "&h=" + std::to_string(CH), "",
+                  [this, cx, cy, key](int code, std::string& b, Json& nj) {
+                      chunkAsked.erase(key);
+                      if (code == 200) timed("chunkIn", [&] { chunkCame(cx, cy, b, nj); });
+                  });
+        return true;
+    }
+    void chunkCame(int cx, int cy, std::string& b, Json& nj) {
         const std::string k = std::to_string(cx) + "," + std::to_string(cy);
-        int code = 0;
-        std::string b;
-        timed("req", [&] { b = host->call("GET", "/api/grid?x=" + std::to_string(cx * CH) + "&y=" + std::to_string(cy * CH) +
-                                                     "&w=" + std::to_string(CH) + "&h=" + std::to_string(CH),
-                                          "", &code); });
-        if (code != 200) return;
         Chunk& c = chunks[k];
         c.at = nowMs();
         if (c.painted && c.body == b) return;
-        Json nj = parseOr(b, Json::object());
+        if (!nj.is_object()) nj = Json::object();
         // LR-185: only the things changed (a felled tree, a dropped pot, a crop's growth shows in "things" too): the
         // painted ground and its neighbours stay as they are; a repaint of nine chunks every few seconds was a stall
         auto groundSig = [](const Json& j) {
@@ -4352,14 +4480,34 @@ struct Window::Impl : Ctx {
     // --- polling -----------------------------------------------------------------------------
     std::set<std::string> shownOutcomes;   // LR-125
     bool outcomesPrimed = false;
-    void poll() {
-        lastPoll = nowMs();
+    bool pollAsked = false, barAsked = false;   // LR-196
+    std::string pollQuery() const {
         const int r = int(std::ceil(std::hypot(mapW(), mapH()) / tilePx())) + 30;
         std::string q = "/api/state?vx=" + std::to_string(int(std::lround(camX))) + "&vy=" + std::to_string(int(std::lround(camY))) +
                         "&vr=" + std::to_string(r);
         if (selId >= 0) q += "&sel=" + std::to_string(selId);
         q += "&fs=" + std::to_string(fightSeen);   // LR-152: the fights after the last one seen
-        const Json s = get(q);
+        return q;
+    }
+    int pollSeq = 0;
+    void poll() {
+        lastPoll = nowMs();
+        ++pollSeq;   // an answer still on the way is older than this one
+        polled(get(pollQuery()));
+    }
+    // LR-196: the poll of every quarter second from the calls' thread
+    void pollAsync() {
+        if (pollAsked) return;
+        pollAsked = true;
+        lastPollAsk = nowMs();
+        callAsync("GET", pollQuery(), "", [this, seq = pollSeq](int code, std::string&, Json& s) {
+            pollAsked = false;
+            if (code != 200 || seq != pollSeq) return;
+            lastPoll = nowMs();
+            timed("polled", [&] { polled(s); });
+        });
+    }
+    void polled(const Json& s) {
         if (!s.is_object()) return;
         // LR-160: another player made a new world or loaded one: this window starts over on it
         if (const long long gen = s.contains("world_gen") && s["world_gen"].is_number() ? s["world_gen"].get<long long>() : -1;
@@ -4452,13 +4600,25 @@ struct Window::Impl : Ctx {
         selCard = Json();
         poll();
     }
+    Json barBody() const {
+        Json list = Json::array();
+        for (const Slot& s : slots) list.push_back({{"kind", s.kind}, {"id", s.id}, {"target", s.target}});
+        return {{"slots", list}, {"target", selId >= 0 && selId != me ? selId : 0}};
+    }
     void checkBar() {
         lastBar = nowMs();
         if (me < 0) return;
-        Json list = Json::array();
-        for (const Slot& s : slots) list.push_back({{"kind", s.kind}, {"id", s.id}, {"target", s.target}});
-        const Json c = post("/api/bar", {{"slots", list}, {"target", selId >= 0 && selId != me ? selId : 0}});
+        const Json c = post("/api/bar", barBody());
         if (c.is_array()) checked = c;
+    }
+    void checkBarAsync() {   // LR-196
+        lastBar = nowMs();
+        if (me < 0 || barAsked) return;
+        barAsked = true;
+        callAsync("POST", "/api/bar", barBody().dump(), [this](int code, std::string&, Json& c) {
+            barAsked = false;
+            if (code == 200 && c.is_array()) checked = c;
+        });
     }
 
     // --- smoothing: pawns slide over the cells toward where the sim puts them --------------
@@ -4736,21 +4896,38 @@ struct Window::Impl : Ctx {
         const auto vc = visibleChunks();
         int asked = 0, repaints = 0;
         const double t = nowMs();
-        for (const auto& [cx, cy] : vc) {
+        // LR-196: the ring of chunks round the view comes and is made ready ahead (asked, painted, its meshes and
+        // scatter built), one piece of work a frame (mayBuild), so a walk finds them ready at the edge
+        warmUsed = false;
+        warmVc = vc;
+        warmKeys.clear();
+        for (const auto& [cx, cy] : vc) warmKeys.insert((long long)cx * 65536 + cy);
+        if (vc.size() <= 48 && !SDL_getenv("LR_2D_NO_WARM")) {
+            int x0 = 1 << 30, y0 = 1 << 30, x1 = -1, y1 = -1;
+            for (const auto& [cx, cy] : vc) x0 = std::min(x0, cx), y0 = std::min(y0, cy), x1 = std::max(x1, cx), y1 = std::max(y1, cy);
+            const double size = num(ST, "size", 12000);
+            std::vector<std::pair<double, std::pair<int, int>>> ring;
+            for (int cy = y0 - 1; cy <= y1 + 1; ++cy)
+                for (int cx = x0 - 1; cx <= x1 + 1; ++cx)
+                    if (cx >= 0 && cy >= 0 && cx * CH < size && cy * CH < size && !warmKeys.count((long long)cx * 65536 + cy))
+                        ring.push_back({std::hypot((cx + 0.5) * CH - camX, (cy + 0.5) * CH - camY), {cx, cy}});
+            std::sort(ring.begin(), ring.end());
+            for (const auto& r : ring) warmVc.push_back(r.second);
+        }
+        for (const auto& [cx, cy] : warmVc) {
+            const bool seen = warmKeys.count((long long)cx * 65536 + cy) > 0;
             const std::string k = std::to_string(cx) + "," + std::to_string(cy);
             auto it = chunks.find(k);
             if (it == chunks.end()) {
-                if (asked++ < 3) requestChunk(cx, cy);
+                if (asked < 3 && requestChunk(cx, cy)) ++asked;
                 continue;
             }
             Chunk& c = it->second;
-            if (t - c.at > 8000 && asked < 3) {
-                ++asked;
-                requestChunk(cx, cy);   // things change: felled trees, new pieces
-            }
+            if (seen && t - c.at > 8000 && asked < 3 && requestChunk(cx, cy)) ++asked;   // things change: felled trees, new pieces
             // LR-185: a chunk with a picture already waits its turn: one repaint a frame, the old picture meanwhile
-            if ((!c.painted || c.glyph != glyphs || c.as3d != use3d()) && (!c.tex || repaints++ < 1)) timed("paint", [&] { paintChunk(c); });
-            if (!c.tex) continue;
+            if ((!c.painted || c.glyph != glyphs || c.as3d != use3d()) && (seen ? !c.tex || repaints++ < 1 : mayBuild(cx, cy)))
+                timed(seen ? "paint" : "warmPaint", [&] { paintChunk(c); });
+            if (!seen || !c.tex) continue;
             if (use3d()) continue;   // LR-178: laid over the relief below (drawGround3d)
             float sx, sy;
             toScreen(num(c.j, "x0"), num(c.j, "y0"), sx, sy);
@@ -4760,7 +4937,7 @@ struct Window::Impl : Ctx {
         }
         forgetFarChunks();
         const bool in3d = use3d();
-        if (in3d) guard("ground3d", [&] { drawGround3d(vc); });
+        if (in3d) guard("ground3d", [&] { drawGround3d(gpuDepth() ? warmVc : vc); });
         // drawables sorted by their foot: things, pawns (LR-178: in 3D by depth)
         double wx0, wy0, wx1, wy1;
         viewBox(2, wx0, wy0, wx1, wy1);
@@ -5007,7 +5184,7 @@ struct Window::Impl : Ctx {
         for (const Item& it : items)
             if (it.kind == 1 && it.decor->shadow) shadowDecor.push_back(it.decor);
         lap("m.lists");
-        frameVc = &vc;
+        frameVc = &warmVc;
         guard("atmos", [&] { atmosBegin(things, folk, sc); });
         frameVc = nullptr;
         lap("m.atmosIn");
@@ -5068,14 +5245,14 @@ struct Window::Impl : Ctx {
         const bool zItems = in3d && gpuDepth();   // LR-194: the drawables test their foot's depth against the ground
         if (gpuGrass(in3d) && artTex && v3.tp >= grassCfg.minPx) {
             profKind(-1);
-            guard("grassGpu", [&] { drawGrassGpu(vc); });
+            guard("grassGpu", [&] { drawGrassGpu(warmVc); });
             profKind(4);
         }
         recBeginFrame();
         const bool treesGpu = gpuTrees(in3d);
         if (treesGpu) {
             profKind(-1);
-            guard("treesGpu", [&] { drawTreesGpu(vc); });
+            guard("treesGpu", [&] { drawTreesGpu(warmVc); });
             profKind(1);
         }
         for (const Item& it : items) {
@@ -5402,11 +5579,13 @@ struct Window::Impl : Ctx {
             const auto gi = groundMeshes.find(key);
             if (ci == chunks.end() || hi == heights.end() || gi == groundMeshes.end()) continue;
             GroundMesh& gm = gi->second;
-            if (gm.bx1 + ox < W0 || gm.bx0 + ox > W1 || gm.by1 + oy < H0 || gm.by0 + oy > H1) continue;
             const Chunk& ch = ci->second;
             if (gm.grassSrc != ch.grass.data() || gm.grassSrcN != ch.grass.size() || gm.grassVer != hi->second.ver || gm.gtp != v3.tp ||
-                gm.gc != v3.c || gm.gs != v3.s || gm.gpR != v3.pR || gm.gpH != v3.pH || gm.gdR != v3.dR || gm.gdH != v3.dH)
+                gm.gc != v3.c || gm.gs != v3.s || gm.gpR != v3.pR || gm.gpH != v3.pH || gm.gdR != v3.dR || gm.gdH != v3.dH) {
+                if (!mayBuild(cx, cy)) continue;   // LR-196
                 timed("grassBuild", [&] { buildGrassGpu(gm, ch, hi->second); });
+            }
+            if (gm.bx1 + ox < W0 || gm.bx0 + ox > W1 || gm.by1 + oy < H0 || gm.by0 + oy > H1) continue;
             if (gm.grassN > 0) {
                 g2_DrawProgram(ren, grassProg, gm.grass.m, 6, gm.grassN, grassTex, &u, int(sizeof u));
                 g2_DrawProgram(ren, grassDepthProg, gm.grass.m, 6, gm.grassN, grassTex, &u, int(sizeof u));
@@ -5585,7 +5764,10 @@ struct Window::Impl : Ctx {
             const Chunk& ch = ci->second;
             GroundMesh& gm = gi->second;
             const std::uint64_t k = (KeyMix() << vk.k << std::uint64_t(reinterpret_cast<std::uintptr_t>(ch.decor.data())) << ch.decor.size() << hi->second.ver).k;
-            if (gm.shadowKey != k) timed("shadowBuild", [&] { buildShadowsGpu(gm, ch, hi->second, k); });
+            if (gm.shadowKey != k) {
+                if (!mayBuild(cx, cy)) continue;   // LR-196
+                timed("shadowBuild", [&] { buildShadowsGpu(gm, ch, hi->second, k); });
+            }
             if (gm.shadows.empty()) continue;
             const float reach = gm.shMax * float(v3.tp), ex = float(std::abs(shX)) * reach, ey = float(std::abs(shY)) * reach;
             if (gm.sbx1 + ox + ex < 0 || gm.sbx0 + ox - ex > tw || gm.sby1 + oy + ey < 0 || gm.sby0 + oy - reach - ey > th) continue;
@@ -5631,9 +5813,15 @@ struct Window::Impl : Ctx {
             const auto gi = groundMeshes.find(key);
             if (ci == chunks.end() || hi == heights.end() || gi == groundMeshes.end()) continue;
             Chunk& ch = ci->second;
-            if (!ch.scattered) timed("scatter", [&] { scatterChunk(ch); });
+            if (!ch.scattered) {
+                if (!mayBuild(cx, cy)) continue;   // LR-196
+                timed("scatter", [&] { scatterChunk(ch); });
+            }
             GroundMesh& gm = gi->second;
-            if (gm.treeKey != treeBuildKey(ch, hi->second)) timed("treeBuild", [&] { buildTreesGpu(gm, ch, hi->second); });
+            if (gm.treeKey != treeBuildKey(ch, hi->second)) {
+                if (!mayBuild(cx, cy)) continue;
+                timed("treeBuild", [&] { buildTreesGpu(gm, ch, hi->second); });
+            }
             if (gm.trees.empty() || gm.tbx1 + ox < W0 || gm.tbx0 + ox > W1 || gm.tby1 + oy < H0 || gm.tby0 + oy > H1) continue;
             for (const GroundMesh::TreeBatch& b : gm.trees) {   // each texture's depth before the next one's colour
                 g2_DrawProgram(ren, treeProg, b.buf.m, 60, b.n, b.tex, &u, int(sizeof u));
@@ -5659,8 +5847,10 @@ struct Window::Impl : Ctx {
                 const auto hi = heights.find((long long)cx * 65536 + cy);
                 if (ci == chunks.end() || !ci->second.tex || hi == heights.end()) continue;
                 GroundMesh& gm = groundMeshes[(long long)cx * 65536 + cy];
-                if (!gm.fits(v3, ci->second.tex, hi->second.ver, st, painted3d()) || !gm.gpu.m)
+                if (!gm.fits(v3, ci->second.tex, hi->second.ver, st, painted3d()) || !gm.gpu.m) {
+                    if (!mayBuild(cx, cy)) continue;   // LR-196
                     timed("meshBuild", [&] { buildGroundMesh(gm, hi->second, ci->second.tex, st); });
+                }
                 if (!gm.gpu.m || gm.bx1 + ox < W0 || gm.bx0 + ox > W1 || gm.by1 + oy < H0 || gm.by0 + oy > H1) continue;
                 draw.push_back({gm.dMid, &gm});
             }
@@ -9174,6 +9364,10 @@ struct Window::Impl : Ctx {
 
     void run(Host& h) {
         host = &h;
+        struct StopCaller {
+            Impl* w;
+            ~StopCaller() { w->stopCaller(); }
+        } stopCallerAtEnd{this};
         if (const char* s = SDL_getenv("LR_2D_HUD")) useV2 = std::string(s) != "v1", hudOff = std::string(s) == "off";   // LR-177, LR-192
         if (const char* s = SDL_getenv("LR_2D_THEME")) themeForce = s;
         loadingFrame("");
@@ -9197,6 +9391,8 @@ struct Window::Impl : Ctx {
         SDL_StartTextInput(win);
         screens = std::make_unique<Screens>(*this);
         poll();
+        startCaller();   // LR-196
+        if (const char* s = SDL_getenv("LR_2D_TPS")) tps = std::atof(s), cmd({{"op", "speed"}, {"tps", tps}}), cmd({{"op", "pause"}, {"on", false}});   // checks of a running world
         if (!SDL_getenv("LR_2D_SHOT")) screens->start();
         if (const char* o = SDL_getenv("LR_2D_OPEN")) {   // a shot of a screen: LR_2D_OPEN=menu|new|pick|saves|chronicle|...
             const char* arg = SDL_getenv("LR_2D_OPEN_ARG");
@@ -9260,8 +9456,9 @@ struct Window::Impl : Ctx {
                     } else ++it;
             }
             timed("pump", [&] { host->pump(8); });
-            if (t - lastPoll > 250) guard("poll", [&] { poll(); });
-            if (t - lastBar > 1200) guard("bar", [&] { checkBar(); });
+            guard("calls", [&] { takeCalls(); });   // LR-196: the world's answers from the calls' thread
+            if (t - lastPoll > 250 && t - lastPollAsk > 250) guard("poll", [&] { pollAsync(); });
+            if (t - lastBar > 1200) guard("bar", [&] { checkBarAsync(); });
             if (lr::sim::data::generation() != dataGen) {   // LR-142: hot reload
                 dataGen = lr::sim::data::generation();
                 guard("reload", [&] { reloadStatic(); });
