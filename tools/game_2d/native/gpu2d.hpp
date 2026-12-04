@@ -69,7 +69,26 @@ bool g2_RenderDebugText(G2Renderer* r, float x, float y, const char* s);
 SDL_Surface* g2_RenderReadPixels(G2Renderer* r, const SDL_Rect* rect);
 bool g2_RenderPresent(G2Renderer* r);
 
-// Not in SDL_Renderer: what the GPU layer did in the last frame (LR_2D_PROFILE).
+// --- Not in SDL_Renderer (the GPU back end only; on the SDL one they do nothing / return false) ---
+
+// LR-194 step 2: the frame has a depth buffer. Sprites drawn to the frame test against it at the depth set
+// here (0 = in front of everything, the default; 1 = the farthest) and do not write it; meshes write it.
+struct G2Mesh;
+bool g2_HasDepth(G2Renderer* r);
+void g2_SetDrawDepth(G2Renderer* r, float z);
+// A static triangle list kept on the GPU (the ground of a chunk): x, y in pixels with the camera at the
+// origin, d the depth (nearer = larger), the colour multiplies the texture.
+struct G2MeshVertex {
+    float x, y, d;
+    SDL_FColor color;
+    float u, v;
+};
+G2Mesh* g2_CreateMesh(G2Renderer* r, const G2MeshVertex* v, int n);
+void g2_DestroyMesh(G2Mesh* m);
+// Draws the mesh on the frame shifted by (ox, oy), its depth z = 0.5 - (d + od) * kz, testing and writing it.
+bool g2_DrawMesh(G2Renderer* r, G2Mesh* m, G2Texture* t, float ox, float oy, float od, float kz);
+
+// What the GPU layer did in the last frame (LR_2D_PROFILE).
 struct G2Stats {
     int draws = 0, passes = 0, uploads = 0, vertices = 0, commands = 0;
 };
