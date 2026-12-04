@@ -65,6 +65,7 @@ int slot(Ctx& c, const ui::Rect& r, const Json& g, int n, bool dim, std::uint64_
     const float U = c.u();
     ui::Input& in = c.input();
     const double taste = jnum(g, "taste");
+    c.layoutHit(r);
     const bool over = r.contains(in.mouseX, in.mouseY);
     c.fill(r.x, r.y, r.w, r.h, over ? pal::leather : pal::leatherD);
     c.frame(r.x, r.y, r.w, r.h, taste > 0 ? pal::good : taste < 0 ? pal::bad : pal::bronze.withAlpha(0.7f), taste != 0 ? 2 * U : U);

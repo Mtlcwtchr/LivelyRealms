@@ -38,10 +38,13 @@ Hud H;
 ui::Colour tk(Ctx& c, const char* name) { return C(c.theme().colour(name)); }
 
 bool clicked(Ctx& c, const ui::Rect& r) {
+    c.layoutHit(r);
     const ui::Input& in = c.input();
     return in.pressed && r.contains(in.mouseX, in.mouseY);
 }
-bool over(Ctx& c, const ui::Rect& r) { return r.contains(c.input().mouseX, c.input().mouseY); }
+bool over(Ctx& c, const ui::Rect& r) { c.layoutHit(r); return r.contains(c.input().mouseX, c.input().mouseY); }
+// a hover only for a tip (a bar, a line): not a hit, any size
+bool tipOver(Ctx& c, const ui::Rect& r) { return r.contains(c.input().mouseX, c.input().mouseY); }
 
 // a bar of the plate: a dark well with an outline of the theme's dark, filled to `v`
 void bar(Ctx& c, const ui::Rect& r, double v, const ui::Colour& fillC) {
@@ -107,7 +110,7 @@ void plate(Ctx& c, Screens& s, HudFeed& f) {
         const double hp = jnum(d, "hp", 1);
         c.glyph("heart", tx, ty, 20 * U, pal::bad, pal::bad);
         bar(c, {tx + 28 * U, ty + 4 * U, colW - 28 * U, 12 * U}, hp, pal::bad);
-        if (over(c, {tx, ty, colW, 20 * U})) f.tip = c.L("ui2d.hud.health") + ": " + std::to_string(int(std::lround(hp * 100)));
+        if (tipOver(c, {tx, ty, colW, 20 * U})) f.tip = c.L("ui2d.hud.health") + ": " + std::to_string(int(std::lround(hp * 100)));
         ty += 20 * U + 6 * U;
     }
     // stamina against its limit (fatigue lowers the limit; past it the bar is hatched)
@@ -130,7 +133,7 @@ void plate(Ctx& c, Screens& s, HudFeed& f) {
         const float hx = br.x + b + std::round(iw * float(lim)), step = std::max(2.0f, std::round(3 * U));
         for (float sx = hx; sx < br.x + b + iw; sx += 2 * step) c.fill(sx, br.y + b, std::min(step, br.x + b + iw - sx), ih, pal::bad.withAlpha(0.8f));
         const std::string n = c.L("ui2d.hv.stamina", {{"cur", std::to_string(int(std::lround(cur * 100)))}, {"max", std::to_string(int(std::lround(lim * 100)))}});
-        if (over(c, {tx, ty, colW, 20 * U})) f.tip = n;
+        if (tipOver(c, {tx, ty, colW, 20 * U})) f.tip = n;
         ty += 20 * U + 8 * U;
     }
     // the state: wounds, bleeding, worn out, winded, the strongest thoughts
@@ -256,7 +259,9 @@ void clock(Ctx& c, Screens&, HudFeed& f) {
     const float ic = 30 * U, padX = 14 * U, padY = 8 * U, gap = 12 * U;
     const float tw = std::max(c.textW(line1, 17 * U), c.textW(line2, 14 * U));
     float spW = 0;
-    for (const char* s : SP) spW += c.textW(s, 11 * U) + 10 * U + 2 * U;
+    const float sh = std::max(20 * U, c.minHit());   // LR-199: a speed button's height, never below a hit
+    auto spBw = [&](const char* s) { return std::max(c.textW(s, 11 * U) + 10 * U, c.minHit()); };
+    for (const char* s : SP) spW += spBw(s) + 2 * U;
     const float w = std::round(padX * 2 + ic + gap + tw + gap + 4 * U + spW + gap + ic), h = std::round(padY * 2 + 34 * U);
     const ui::Rect box{std::round(c.screenW() - 24 * U - w), std::round(24 * U), w, h};
     c.panel(box);
@@ -278,10 +283,10 @@ void clock(Ctx& c, Screens&, HudFeed& f) {
                 best = std::abs(speeds[std::size_t(i)].get<double>() - f.tps), on = i;
     }
     for (int i = 0; i < 3; ++i) {
-        const float bw = c.textW(SP[i], 11 * U) + 10 * U;
-        const ui::Rect r{x, cy - 10 * U, bw, 20 * U};
+        const float bw = spBw(SP[i]);
+        const ui::Rect r{x, cy - sh / 2, bw, sh};
         c.fill(r.x, r.y, r.w, r.h, i == on ? pal::acc : pal::panel2);
-        c.text(r.x + 5 * U, r.y + (r.h - c.textH(11 * U)) / 2, SP[i], i == on ? pal::onAcc : pal::text, 11 * U);
+        c.text(r.x + (bw - c.textW(SP[i], 11 * U)) / 2, r.y + (r.h - c.textH(11 * U)) / 2, SP[i], i == on ? pal::onAcc : pal::text, 11 * U);
         if (over(c, r)) f.tip = c.L(i == 0 ? "ui2d.paused" : "ui2d.hv.speed", {{"n", speeds.size() > std::size_t(i) ? speeds[std::size_t(i)].dump() : "1"}});
         if (clicked(c, r) && f.setTps && std::size_t(i) < speeds.size() && speeds[std::size_t(i)].is_number()) f.setTps(speeds[std::size_t(i)].get<double>());
         x += bw + 2 * U;
@@ -328,15 +333,16 @@ void clockTools(Ctx& c, HudFeed& f, const ui::Rect& clockBox) {
         {c.L("ui2d.hv.menu"), c.L("ui2d.hv.menu") + " [Esc]", false, SDL_SCANCODE_UNKNOWN, "menu"},
     };
     float w = 0;
-    for (const auto& t : tools) w += c.textW(t.label, 13 * U) + 16 * U + gap;
+    auto toolW = [&](const std::string& l) { return std::max(c.textW(l, 13 * U) + 16 * U, c.minHit()); };   // LR-199
+    for (const auto& t : tools) w += toolW(t.label) + gap;
     float x = clockBox.right() - w + gap;
     const float y = clockBox.bottom() + 6 * U;
     for (const auto& t : tools) {
-        const ui::Rect r{x, y, c.textW(t.label, 13 * U) + 16 * U, bh};
+        const ui::Rect r{x, y, toolW(t.label), bh};
         const bool live = t.key != SDL_SCANCODE_UNKNOWN || !t.screen.empty();
         c.fill(r.x, r.y, r.w, r.h, pal::fd);
         c.fill(r.x + b, r.y + b, r.w - 2 * b, r.h - 2 * b, t.on ? pal::acc : (live && over(c, r) ? pal::panel2 : pal::panel));
-        c.text(r.x + 8 * U, r.y + (bh - c.textH(13 * U)) / 2, t.label, t.on ? pal::onAcc : live ? pal::text : pal::dim, 13 * U);
+        c.text(r.x + (r.w - c.textW(t.label, 13 * U)) / 2, r.y + (bh - c.textH(13 * U)) / 2, t.label, t.on ? pal::onAcc : live ? pal::text : pal::dim, 13 * U);
         c.gui().claim(r);
         if (over(c, r)) f.tip = t.tip;
         if (clicked(c, r)) {
@@ -527,10 +533,11 @@ void journal(Ctx& c, HudFeed& f) {
     if (f.openScreen) {
         const std::string all = c.L("ui2d.hv.chronicle_all");
         // LR-197: left of the drawer's X (that sits at the body's right, 40 above it)
-        const ui::Rect ar{body.right() - 40 * U - c.textW(all, 13 * U) - 16 * U, body.y - 38 * U, c.textW(all, 13 * U) + 16 * U, 22 * U};
+        const float ah = std::max(22 * U, c.minHit());   // LR-199: never below a hit
+        const ui::Rect ar{body.right() - 40 * U - c.textW(all, 13 * U) - 16 * U, body.y - 38 * U, c.textW(all, 13 * U) + 16 * U, ah};
         c.fill(ar.x, ar.y, ar.w, ar.h, pal::fd);
         c.fill(ar.x + U, ar.y + U, ar.w - 2 * U, ar.h - 2 * U, over(c, ar) ? pal::panel2 : pal::panel);
-        c.text(ar.x + 8 * U, ar.y + 4 * U, all, pal::text, 13 * U);
+        c.text(ar.x + 8 * U, ar.y + (ah - c.textH(13 * U)) / 2, all, pal::text, 13 * U);
         c.gui().claim(ar);
         if (clicked(c, ar)) {
             H.drawer.clear();

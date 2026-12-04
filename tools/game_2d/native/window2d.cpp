@@ -287,6 +287,12 @@ struct Window::Impl : Ctx {
     Atmos atmos;             // AL-110: light, shadows, weather
     Host* host = nullptr;
     float U = 1.0f;          // the interface's scale (the display's)
+    // LR-199: the dense UI (content/ui/hud_v2.json "ui"): the body face and its pixel grid (0: an
+    // outline face), the body's size and the smallest text in px at U = 1 / on the screen, the
+    // density (the interface's sizes against the display's scale), the smallest hit in px
+    std::string bodyFontFile = "NotoSans-Regular.ttf";
+    int bodyGrid = 0;
+    float bodyPx = 13.0f, minTextPx = 11.0f, density = 0.85f, minHitPx = 16.0f, minTextH = 9.0f;
     int W = 1280, H = 720;   // the output in pixels
     float mouseK = 1.0f;     // window coordinates -> output pixels
 
@@ -1447,7 +1453,18 @@ struct Window::Impl : Ctx {
         fill(r.x, r.y, r.w, r.h, rimC);
         fill(r.x + p, r.y + p, r.w - 2 * p, r.h - 2 * p, kParch);
     }
-    float fs(float px) const { return px / (15.0f * U); }   // a text scale for a size in pixels
+    // a text scale for a size in pixels; LR-199: never below the smallest text (hud_v2.json ui.min_text_px)
+    float fs(float px) const { return std::max(px, minTextPx) / (bodyPx * U); }
+    void loadBodyFont() {
+        auto f = ui::FontFace::load(root / "assets/fonts" / bodyFontFile);
+        pixelFont = f && bodyGrid > 0;
+        if (!f) f = ui::FontFace::load(root / "assets/fonts/Tiny5-Regular.ttf"), pixelFont = f != nullptr, bodyGrid = 8;
+        if (!f) f = ui::FontFace::load(root / "assets/fonts/Kurale-Regular.ttf"), pixelFont = false;
+        if (!f) return;
+        if (fontBold == fontFace || !fontBold) fontBold = f;
+        fontFace = f;
+        themeId.clear();   // the culture's heading face again on the next frame
+    }
     void text(float x, float y, const std::string& s, const ui::Colour& c, float px, bool shadow = false) override {
         if (lay.on && !s.empty()) layCheck({x, y, textW(s, px), textH(px)}, s, true);
         if (shadow) ui.text(x + std::max(1.0f, U), y + std::max(1.0f, U), s, ui::Colour(0, 0, 0, c.a), fs(px));
@@ -1941,12 +1958,9 @@ struct Window::Impl : Ctx {
         bigAtlas.attach(ren);
         atmos.attach(ren);
         ui.init(ren);
-        // LR-137: a pixel font (Tiny5, OFL, full Cyrillic) to go with the pixel frames; Kurale when it is missing.
-        // One weight: the pixel face reads bold already, titles differ by colour and size.
-        fontFace = ui::FontFace::load(root / "assets/fonts/Tiny5-Regular.ttf");
-        pixelFont = fontFace != nullptr;
-        if (!fontFace) fontFace = ui::FontFace::load(root / "assets/fonts/Kurale-Regular.ttf");
-        fontBold = fontFace;
+        // LR-199: the body face (hud_v2.json ui.body_font, Noto Sans: OFL, full Cyrillic, dense and
+        // readable small); Tiny5 then Kurale when it is missing. Headings: the culture's face.
+        loadBodyFont();
         bool sized = false;
         if (const char* sz = SDL_getenv("LR_2D_SIZE")) {   // shots: the window's size, "1920x1080"
             int ww = 0, wh = 0;
@@ -1966,16 +1980,17 @@ struct Window::Impl : Ctx {
         // LR-197: the display's scale, shrunk on a window too small for the design's windows
         // (1500x840 of the 1920x1080 layout, with the culture frames' bands) - 1280x720, a
         // 125% display at 1080p - so they fit whole; never below 0.75
+        // LR-199: times the density (the dense UI), never below 0.6
         const float dpi = std::clamp(SDL_GetWindowDisplayScale(win), 1.0f, 3.0f);
-        U = std::clamp(std::min({dpi, float(W) / 1540.0f, float(H) / 880.0f}), 0.75f, 3.0f);
-        if (fontFace) ui.setFont(fontFace, fontBold ? fontBold : fontFace, 15.0f * U, 1.0f);
+        U = std::clamp(std::min({dpi, float(W) / 1540.0f, float(H) / 880.0f}) * density, 0.6f, 3.0f);
+        if (fontFace) ui.setFont(fontFace, fontBold ? fontBold : fontFace, bodyPx * U, 1.0f);
         skin();
     }
     // LR-137: the engine's buttons, toggles and scroll bars in the pixel frame's colours
     void skin() {
         ui::Theme& t = ui.theme();
         t.pixel = px();
-        t.fontGrid = pixelFont ? 8 : 0;   // Tiny5: an 8-pixel em
+        t.fontGrid = pixelFont ? std::max(1, bodyGrid) : 0;   // a pixel face (Tiny5: an 8-pixel em) on whole multiples
         t.bevelLight = kBronzeL.withAlpha(0.55f);
         t.bevelDark = kOut;
         t.slot = kLeather;
@@ -2026,6 +2041,16 @@ struct Window::Impl : Ctx {
         themes = lr::client2d::ThemeBook::make(files, regions);
         loadArts();
         HV2 = parseOr(readText(root / "content/ui/hud_v2.json"), Json::object());
+        if (const Json u = HV2.value("ui", Json::object()); u.is_object()) {   // LR-199
+            bodyFontFile = u.value("body_font", bodyFontFile);
+            bodyGrid = u.value("body_grid", bodyGrid);
+            bodyPx = std::max(6.0f, u.value("body_px", bodyPx));
+            minTextPx = u.value("min_text_px", minTextPx);
+            minTextH = u.value("min_text_h", minTextH);
+            density = std::clamp(u.value("density", density), 0.4f, 2.0f);
+            minHitPx = u.value("min_hit_px", minHitPx);
+        }
+        if (ren) loadBodyFont(), measure();
         HV2I = parseOr(readText(root / "content/sprites_2d/hud_v2_icons.json"), Json::object());
         th = nullptr;
         themeId.clear();   // applied again on the next frame
@@ -2068,14 +2093,14 @@ struct Window::Impl : Ctx {
         pal::good = k("good");
         pal::mid = pal::warn;
         pal::out = pal::fd;
-        // the heading face of the culture (assets/fonts); the pixel face when it is missing
+        // the heading face of the culture (assets/fonts); the body face when it is missing
         fontBold = fontFace;
         if (!t.headFont.empty()) {
             auto it = headFaces.find(t.headFont);
             if (it == headFaces.end()) it = headFaces.emplace(t.headFont, ui::FontFace::load(root / "assets/fonts" / t.headFont)).first;
             if (it->second) fontBold = it->second;
         }
-        if (fontFace) ui.setFont(fontFace, fontBold, 15.0f * U, 1.0f);
+        if (fontFace) ui.setFont(fontFace, fontBold, bodyPx * U, 1.0f);
         skin();
         std::cout << "window: theme " << t.id << std::endl;
     }
@@ -2469,6 +2494,12 @@ struct Window::Impl : Ctx {
         ui::Rect bounds{};
         std::vector<std::pair<ui::Rect, std::string>> texts;
         std::map<std::string, int> issues;   // a finding -> how often
+        // LR-199, the density: per screen size, a view's area (its frame's inside, a share of the
+        // screen), its texts and their height summed over the recorded views
+        struct Dens { double area = 0, texts = 0, textH = 0; int views = 0; };
+        std::map<std::string, Dens> dens;
+        std::map<std::string, double> densPx;   // the screen's pixels per size
+        std::string densKey;
     } lay;
     // the walk: each step a theme, a size, a window (and tab) or a HUD drawer; laid out 4 frames, the 4th recorded
     struct LayStep {
@@ -2509,6 +2540,14 @@ struct Window::Impl : Ctx {
         if (!lay.on || people.empty() || me < 0) return;
         lay.record = false;
         if (layAt >= layPlan.size()) {
+            for (const auto& [k, d] : lay.dens)
+                if (d.views > 0) {
+                    char b[200];
+                    std::snprintf(b, sizeof b, "layout: density %s: %d views, window %.1f%% of the screen, %.1f texts a view, %.1f texts a 100k px, text %.1f px high",
+                                  k.c_str(), d.views, 100.0 * d.area / d.views, d.texts / d.views, d.area > 0 ? d.texts / d.area / (double(lay.densPx[k]) / 1e5) : 0.0,
+                                  d.texts > 0 ? d.textH / d.texts : 0.0);
+                    std::cout << b << std::endl;
+                }
             int n = 0;
             for (const auto& [k, c] : lay.issues) {
                 std::cout << "layout: " << k << " (x" << c << ")" << std::endl;
@@ -2521,6 +2560,7 @@ struct Window::Impl : Ctx {
         }
         const LayStep& st = layPlan[layAt];
         if (layFrame == 0) {
+            std::cout << "layout step " << layAt << ": " << st.w << "x" << st.h << " " << st.theme << " " << (st.screen.empty() ? "drawer " + st.drawer : st.screen + "/" + st.tab) << std::endl;
             if (themeForce != st.theme) themeForce = st.theme, themeId.clear();
             if (W != st.w || H != st.h) {
                 SDL_RestoreWindow(win);
@@ -2557,6 +2597,25 @@ struct Window::Impl : Ctx {
         lay.scope = scope;
         lay.bounds = bounds;
         lay.texts.clear();
+        lay.densKey.clear();
+        // the windows' density (the HUD's scope is the whole screen: not a window)
+        if (lay.record && !scope.empty() && scope != "hud" && bounds.w > 0 && bounds.h > 0) {
+            lay.densKey = std::to_string(W) + "x" + std::to_string(H);
+            auto& d = lay.dens[lay.densKey];
+            lay.densPx[lay.densKey] = double(W) * H;
+            d.area += double(bounds.w) * bounds.h / (double(W) * H);
+            ++d.views;
+        }
+    }
+    float minHit() const override { return minHitPx; }
+    // LR-199: something the player clicks or points at: never smaller than ui.min_hit_px
+    void layoutHit(const ui::Rect& r) override {
+        if (!lay.record || lay.scope.empty() || r.w <= 0 || r.h <= 0) return;
+        if (r.h < minHitPx - 0.5f || r.w < minHitPx - 0.5f) {
+            char d[120];
+            std::snprintf(d, sizeof d, "hit too small %.0fx%.0f (min %.0f) at %.0f,%.0f", r.w, r.h, minHitPx, r.x, r.y);
+            ++lay.issues[lay.scope + " " + std::to_string(W) + "x" + std::to_string(H) + " " + theme().id + ": " + d];
+        }
     }
     void layCheck(const ui::Rect& r0, const std::string& what, bool isText) {
         if (!lay.record || lay.scope.empty() || r0.w <= 0 || r0.h <= 0) return;
@@ -2583,6 +2642,16 @@ struct Window::Impl : Ctx {
             ++lay.issues[tag + d + (isText ? " text \"" + what.substr(0, 40) + "\"" : std::string(at))];
         }
         if (!isText) return;
+        if (r0.h < minTextH - 0.25f) {   // LR-199: too small to read
+            char d[80];
+            std::snprintf(d, sizeof d, "text too small (%.1f px high, min %.0f)", r0.h, minTextH);
+            ++lay.issues[tag + d + " \"" + what.substr(0, 30) + "\""];
+        }
+        if (!lay.densKey.empty()) {
+            auto& dn = lay.dens[lay.densKey];
+            dn.texts += 1;
+            dn.textH += r0.h;
+        }
         for (const auto& [t, s] : lay.texts) {
             const float ix = std::min(t.right(), r.right()) - std::max(t.x, r.x), iy = std::min(t.bottom(), r.bottom()) - std::max(t.y, r.y);
             if (ix <= 2 || iy <= 2) continue;

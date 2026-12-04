@@ -24,7 +24,7 @@ std::string S(Ctx& c, const std::string& k, const std::map<std::string, std::str
 
 const char* kTabs[5][2] = {{"overview", "people"}, {"rights", "crown"}, {"zones", "map"}, {"orders", "talk"}, {"build", "hammer"}};
 
-bool over(Ctx& c, const ui::Rect& r) { return r.contains(c.input().mouseX, c.input().mouseY); }
+bool over(Ctx& c, const ui::Rect& r) { c.layoutHit(r); return r.contains(c.input().mouseX, c.input().mouseY); }
 bool clicked(Ctx& c, const ui::Rect& r) { return c.input().pressed && over(c, r); }
 
 ui::Colour hexC(const std::string& h, float a = 1.0f) { return pal::hex(h.c_str(), a); }
@@ -248,8 +248,8 @@ void overview(Ctx& c, Win& w, const Json& d, const ui::Rect& r) {
         float yy = y + 34 * U;
         for (std::size_t k = 0; k < rows.size() && k < 3; ++k, yy += 19 * U) c.text(x + 52 * U, yy, rows[k], pal::dim, 15 * U);
         const std::string a = jstr(e, "a") + " →";
-        const ui::Rect link{x + 52 * U, yy + 2 * U, c.textW(a, 14 * U), 18 * U};
-        c.text(link.x, link.y, a, over(c, link) ? pal::ink : pal::acc, 14 * U);
+        const ui::Rect link{x + 52 * U, yy + 2 * U, std::max(c.textW(a, 14 * U), c.minHit()), std::max(18 * U, c.minHit())};   // LR-199: a hit
+        c.text(link.x, link.y + (link.h - c.textH(14 * U)) / 2, a, over(c, link) ? pal::ink : pal::acc, 14 * U);
         if (clicked(c, link)) {
             if (!jstr(e, "tab").empty()) w.tab = jstr(e, "tab");
             if (jid(e, "prop") > 0) w.data["psel"] = jid(e, "prop");
@@ -340,7 +340,9 @@ struct MapFit {
 void zones(Ctx& c, Win& w, const Json& d, const ui::Rect& r) {
     const float U = c.u();
     ui::Input& in = c.input();
-    const ui::Rect mr{r.x, r.y, 960 * U, 540 * U};
+    // LR-199: the map leaves room for the zone types under it (44 + 12) in a short body
+    const float mh = std::max(120 * U, std::min(540 * U, r.h - 60 * U));
+    const ui::Rect mr{r.x, r.y, 960 * U * mh / (540 * U), mh};
     box(c, {mr.x - 3 * U, mr.y - 3 * U, mr.w + 6 * U, mr.h + 6 * U}, hexC("#3b4128"), pal::fd, std::round(3 * U));
     // the ground: a soft checker of the land
     for (float yy = mr.y; yy < mr.bottom(); yy += 24 * U)
@@ -401,7 +403,7 @@ void zones(Ctx& c, Win& w, const Json& d, const ui::Rect& r) {
             c.text(zr.x + 9 * U, zr.y + 4 * U, lb, hexC("#f3ead6"), 12 * U);
         }
         const double a = zr.w * zr.h;
-        if (over(c, zr) && mr.contains(in.mouseX, in.mouseY) && a < hitA) hit = int(i), hitA = a;
+        if (zr.contains(in.mouseX, in.mouseY) && mr.contains(in.mouseX, in.mouseY) && a < hitA) hit = int(i), hitA = a;   // a zone on the map: any size
     }
     // painting a draft: drag on the map
     const std::string paint = w.data.value("paint", std::string());

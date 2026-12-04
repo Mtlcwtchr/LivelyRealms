@@ -146,7 +146,7 @@ std::string memLine(Ctx& c, const Json& m) {
 // caps labels, dark wells and bars. The places and sets come from content/ui/hero.json through
 // the "hero" block of /api/sheet.
 
-bool over(Ctx& c, const ui::Rect& r) { return r.contains(c.input().mouseX, c.input().mouseY); }
+bool over(Ctx& c, const ui::Rect& r) { c.layoutHit(r); return r.contains(c.input().mouseX, c.input().mouseY); }
 bool clicked(Ctx& c, const ui::Rect& r) { return c.input().pressed && over(c, r); }
 float B(Ctx& c, float n) { return std::max(1.0f, std::round(n * c.u())); }
 

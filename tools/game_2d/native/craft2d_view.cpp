@@ -46,6 +46,7 @@ struct Craft {
         ui::Ui& g = c.gui();
         ui::Input& in = c.input();
         const bool click = g.selectable(id, b, on) && enabled;
+        c.layoutHit(b);
         const bool over = b.contains(in.mouseX, in.mouseY);
         c.fill(b.x, b.y, b.w, b.h, on ? pal::leather : over && enabled ? pal::walnut : pal::walnutD);
         c.frame(b.x, b.y, b.w, b.h, on ? pal::gold : enabled ? (over ? pal::gold : pal::bronze) : pal::bronze.withAlpha(0.3f), on ? 2 * U : U);
@@ -234,7 +235,7 @@ struct Craft {
     // --- the bench (LR-190, design Workshop.dc.html): no recipes, only material, fire and hands ---
     // the stations near as tabs ("" = by hand), then: what is at hand | the piece and the acts | what comes out
     float B(float n) const { return std::max(1.0f, std::round(n * c.u())); }
-    bool overR(const ui::Rect& r) const { return r.contains(c.input().mouseX, c.input().mouseY); }
+    bool overR(const ui::Rect& r) const { c.layoutHit(r); return r.contains(c.input().mouseX, c.input().mouseY); }
     bool clickR(const ui::Rect& r) const { return c.input().pressed && overR(r); }
     void boxed(const ui::Rect& r, const ui::Colour& fillC, const ui::Colour& line, float t) {
         if (fillC.a <= 0) {

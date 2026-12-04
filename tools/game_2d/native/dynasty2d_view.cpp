@@ -25,7 +25,7 @@ namespace {
 
 double now() { return double(SDL_GetTicks()); }
 std::string D(Ctx& c, const std::string& k, const std::map<std::string, std::string>& a = {}) { return c.L("ui2d.dyn." + k, a); }
-bool over(Ctx& c, const ui::Rect& r) { return r.contains(c.input().mouseX, c.input().mouseY); }
+bool over(Ctx& c, const ui::Rect& r) { c.layoutHit(r); return r.contains(c.input().mouseX, c.input().mouseY); }
 bool clicked(Ctx& c, const ui::Rect& r) { return c.input().pressed && over(c, r); }
 float B(Ctx& c, float n) { return std::max(1.0f, std::round(n * c.u())); }
 
