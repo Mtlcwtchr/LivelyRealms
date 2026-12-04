@@ -14,7 +14,7 @@
 
 namespace {
 
-enum class Kind : std::uint8_t { Draw, Clear, Upload };
+enum class Kind : std::uint8_t { Draw, Clear, Upload, Mesh };
 
 constexpr int kSlots = 8;   // textures one draw call binds (sprite.frag)
 
@@ -24,6 +24,7 @@ struct V {
     SDL_FColor color;
     SDL_FPoint uv;
     float slot;
+    float z;   // depth: 0 in front of everything
 };
 
 struct Cmd {
@@ -39,6 +40,8 @@ struct Cmd {
     SDL_FColor color{};                   // Clear
     std::size_t off = 0;                  // Upload: bytes into the staging blob
     SDL_Rect rect{};                      // Upload: where in the texture
+    G2Mesh* mesh = nullptr;               // Mesh: what, with tex[0]/smp[0], shifted by (ox, oy, od) and kz
+    float shift[4] = {};
 };
 
 constexpr int kBlends = 7;   // NONE, BLEND, ADD, MOD, MUL, BLEND_PREMULTIPLIED, ADD_PREMULTIPLIED
@@ -95,6 +98,12 @@ struct G2Texture {
     SDL_Rect clip{};
 };
 
+struct G2Mesh {
+    G2Renderer* r = nullptr;
+    SDL_GPUBuffer* buf = nullptr;
+    std::uint32_t n = 0;
+};
+
 struct G2Renderer {
     bool gpu = false;
     std::string name;
@@ -114,10 +123,22 @@ struct G2Renderer {
     std::vector<Cmd> cmds;
     std::vector<std::uint8_t> staging;   // texture uploads of this frame
     std::vector<G2Texture*> dead;        // destroyed, released after the next submit
+    std::vector<G2Mesh*> deadMeshes;
+    struct MeshUp {
+        G2Mesh* m;
+        std::size_t off, bytes;
+    };
+    std::vector<MeshUp> meshUps;         // meshes made this frame: uploaded before the frame's draws
+    float dz = 0;                        // the depth of what is drawn now (g2_SetDrawDepth)
+    SDL_GPUTexture* depth = nullptr;     // the frame's depth buffer
+    bool depthClear = true;              // the next pass on the frame clears it
+    SDL_GPUTextureFormat depthFmt = SDL_GPU_TEXTUREFORMAT_INVALID;
     SDL_GPUShader* vs = nullptr;
     SDL_GPUShader* fs = nullptr;
+    SDL_GPUShader* mvs = nullptr;        // mesh.vert
     struct Pipe {
         SDL_GPUTextureFormat fmt;
+        bool depth, mesh;
         SDL_GPUGraphicsPipeline* p[kBlends];
     };
     std::vector<Pipe> pipes;
@@ -136,27 +157,38 @@ namespace {
 
 G2Texture* cur(G2Renderer* r) { return r->target ? r->target : &r->back; }
 
-SDL_GPUGraphicsPipeline* pipeline(G2Renderer* r, SDL_GPUTextureFormat fmt, int blend) {
+// A pipeline for a target format, with or without the frame's depth buffer; sprites test the depth,
+// meshes (the ground) test and write it.
+SDL_GPUGraphicsPipeline* pipeline(G2Renderer* r, SDL_GPUTextureFormat fmt, bool depth, bool mesh, int blend) {
     for (auto& p : r->pipes)
-        if (p.fmt == fmt) return p.p[blend];
-    G2Renderer::Pipe np{fmt, {}};
+        if (p.fmt == fmt && p.depth == depth && p.mesh == mesh) return p.p[blend];
+    G2Renderer::Pipe np{fmt, depth, mesh, {}};
     for (int b = 0; b < kBlends; ++b) {
         SDL_GPUGraphicsPipelineCreateInfo pi{};
-        pi.vertex_shader = r->vs;
+        pi.vertex_shader = mesh ? r->mvs : r->vs;
         pi.fragment_shader = r->fs;
         SDL_GPUVertexBufferDescription vb{};
         vb.slot = 0;
-        vb.pitch = sizeof(V);
         vb.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
-        SDL_GPUVertexAttribute at[4]{};
-        at[0] = {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, offsetof(V, pos)};
-        at[1] = {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, offsetof(V, color)};
-        at[2] = {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, offsetof(V, uv)};
-        at[3] = {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, offsetof(V, slot)};
+        SDL_GPUVertexAttribute at[5]{};
+        if (mesh) {
+            vb.pitch = sizeof(G2MeshVertex);
+            at[0] = {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, offsetof(G2MeshVertex, x)};
+            at[1] = {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, offsetof(G2MeshVertex, color)};
+            at[2] = {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, offsetof(G2MeshVertex, u)};
+            pi.vertex_input_state.num_vertex_attributes = 3;
+        } else {
+            vb.pitch = sizeof(V);
+            at[0] = {0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, offsetof(V, pos)};
+            at[1] = {1, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, offsetof(V, color)};
+            at[2] = {2, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, offsetof(V, uv)};
+            at[3] = {3, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, offsetof(V, slot)};
+            at[4] = {4, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT, offsetof(V, z)};
+            pi.vertex_input_state.num_vertex_attributes = 5;
+        }
         pi.vertex_input_state.vertex_buffer_descriptions = &vb;
         pi.vertex_input_state.num_vertex_buffers = 1;
         pi.vertex_input_state.vertex_attributes = at;
-        pi.vertex_input_state.num_vertex_attributes = 4;
         pi.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
         pi.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
         pi.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
@@ -166,6 +198,13 @@ SDL_GPUGraphicsPipeline* pipeline(G2Renderer* r, SDL_GPUTextureFormat fmt, int b
         ct.blend_state = blendState(b);
         pi.target_info.color_target_descriptions = &ct;
         pi.target_info.num_color_targets = 1;
+        if (depth) {
+            pi.target_info.has_depth_stencil_target = true;
+            pi.target_info.depth_stencil_format = r->depthFmt;
+            pi.depth_stencil_state.enable_depth_test = true;
+            pi.depth_stencil_state.enable_depth_write = mesh;
+            pi.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
+        }
         np.p[b] = SDL_CreateGPUGraphicsPipeline(r->dev, &pi);
         if (!np.p[b]) std::cerr << "gpu2d: pipeline: " << SDL_GetError() << "\n";
     }
@@ -198,6 +237,18 @@ void ensureBack(G2Renderer* r) {
     if (r->back.gpu) SDL_ReleaseGPUTexture(r->dev, r->back.gpu);
     r->back.gpu = makeGpuTexture(r, SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM, w, h);
     r->back.w = w, r->back.h = h;
+    if (r->depth) SDL_ReleaseGPUTexture(r->dev, r->depth), r->depth = nullptr;
+    if (r->depthFmt != SDL_GPU_TEXTUREFORMAT_INVALID) {
+        SDL_GPUTextureCreateInfo ti{};
+        ti.type = SDL_GPU_TEXTURETYPE_2D;
+        ti.format = r->depthFmt;
+        ti.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
+        ti.width = std::uint32_t(w), ti.height = std::uint32_t(h);
+        ti.layer_count_or_depth = 1, ti.num_levels = 1;
+        ti.sample_count = SDL_GPU_SAMPLECOUNT_1;
+        r->depth = SDL_CreateGPUTexture(r->dev, &ti);
+        r->depthClear = true;
+    }
 }
 
 std::uint32_t align16(std::size_t n) { return std::uint32_t((n + 15) & ~std::size_t(15)); }
@@ -238,19 +289,30 @@ void flush(G2Renderer* r, bool present, ReadBack* read) {
             if (!r->staging.empty()) std::memcpy(p + align16(vbytes), r->staging.data(), r->staging.size());
             SDL_UnmapGPUTransferBuffer(r->dev, r->tbuf);
         }
-        if (vbytes) {
+        if (vbytes || !r->meshUps.empty()) {
             SDL_GPUCopyPass* cp = SDL_BeginGPUCopyPass(cb);
-            SDL_GPUTransferBufferLocation src{r->tbuf, 0};
-            SDL_GPUBufferRegion dst{r->vbuf, 0, std::uint32_t(vbytes)};
-            SDL_UploadToGPUBuffer(cp, &src, &dst, true);
+            if (vbytes) {
+                SDL_GPUTransferBufferLocation src{r->tbuf, 0};
+                SDL_GPUBufferRegion dst{r->vbuf, 0, std::uint32_t(vbytes)};
+                SDL_UploadToGPUBuffer(cp, &src, &dst, true);
+            }
+            for (const auto& u : r->meshUps) {
+                SDL_GPUTransferBufferLocation src{r->tbuf, align16(vbytes) + std::uint32_t(u.off)};
+                SDL_GPUBufferRegion dst{u.m->buf, 0, std::uint32_t(u.bytes)};
+                SDL_UploadToGPUBuffer(cp, &src, &dst, false);
+                ++r->stats.uploads;
+            }
             SDL_EndGPUCopyPass(cp);
         }
     }
+    r->meshUps.clear();
     const std::uint32_t upBase = align16(vbytes);
 
     SDL_GPURenderPass* pass = nullptr;
     G2Texture* passTarget = nullptr;
     SDL_GPUGraphicsPipeline* boundPipe = nullptr;
+    SDL_GPUBuffer* boundVb = nullptr;
+    bool passDepth = false;
     SDL_GPUTextureSamplerBinding bound[kSlots]{};
     bool scissorFull = true;
     SDL_Rect boundClip{-1, -1, -1, -1};
@@ -265,24 +327,34 @@ void flush(G2Renderer* r, bool present, ReadBack* read) {
         ci.load_op = clear ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
         if (clear) ci.clear_color = *clear;
         ci.store_op = SDL_GPU_STOREOP_STORE;
-        pass = SDL_BeginGPURenderPass(cb, &ci, 1, nullptr);
+        // the frame has the depth buffer: cleared with the frame (RenderClear) or once after it is made
+        SDL_GPUDepthStencilTargetInfo di{};
+        passDepth = t == &r->back && r->depth;
+        if (passDepth) {
+            di.texture = r->depth;
+            di.load_op = clear || r->depthClear ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
+            di.clear_depth = 1.0f;
+            di.store_op = SDL_GPU_STOREOP_STORE;
+            di.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
+            di.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
+            r->depthClear = false;
+        }
+        pass = SDL_BeginGPURenderPass(cb, &ci, 1, passDepth ? &di : nullptr);
         passTarget = t;
-        boundPipe = nullptr, boundClip = {-1, -1, -1, -1}, scissorFull = false;
+        boundPipe = nullptr, boundVb = nullptr, boundClip = {-1, -1, -1, -1}, scissorFull = false;
         for (auto& b : bound) b = {};
         ++r->stats.passes;
         if (!pass) return;
         SDL_GPUViewport vp{0, 0, float(t->w), float(t->h), 0, 1};
         SDL_SetGPUViewport(pass, &vp);
-        SDL_GPUBufferBinding vb{r->vbuf, 0};
-        if (r->vbuf) SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
-        const float u[4] = {2.0f / float(t->w), 2.0f / float(t->h), 0, 0};
+        const float u[8] = {2.0f / float(t->w), 2.0f / float(t->h), 0, 0, 0, 0, 0, 0};
         SDL_PushGPUVertexUniformData(cb, 0, u, sizeof u);
     };
 
     static int dump = SDL_getenv("LR_2D_GPU_DUMP") ? std::atoi(SDL_getenv("LR_2D_GPU_DUMP")) : -1;
     if (dump >= 0 && present && dump-- == 0)
         for (const Cmd& c : r->cmds)
-            std::cerr << "G2 " << (c.kind == Kind::Draw ? "draw" : c.kind == Kind::Clear ? "clear" : "upload") << " target " << (void*)c.target
+            std::cerr << "G2 " << (c.kind == Kind::Draw ? "draw" : c.kind == Kind::Clear ? "clear" : c.kind == Kind::Mesh ? "mesh" : "upload") << " target " << (void*)c.target
                       << " " << (c.target ? c.target->w : 0) << "x" << (c.target ? c.target->h : 0) << " blend " << int(c.blend) << " slots " << int(c.slots)
                       << " n " << c.count << " tex0 " << (void*)c.tex[0] << "\n";
     for (const Cmd& c : r->cmds) {
@@ -306,9 +378,21 @@ void flush(G2Renderer* r, bool present, ReadBack* read) {
         }
         if (!pass || passTarget != c.target) beginPass(c.target, nullptr);
         if (!pass) continue;
-        SDL_GPUGraphicsPipeline* gp = pipeline(r, c.target->gfmt, c.blend);
+        const bool mesh = c.kind == Kind::Mesh;
+        SDL_GPUGraphicsPipeline* gp = pipeline(r, c.target->gfmt, passDepth, mesh, c.blend);
         if (!gp) continue;
         if (gp != boundPipe) SDL_BindGPUGraphicsPipeline(pass, gp), boundPipe = gp;
+        SDL_GPUBuffer* vbuf = mesh ? c.mesh->buf : r->vbuf;
+        if (!vbuf) continue;
+        if (vbuf != boundVb) {
+            SDL_GPUBufferBinding vb{vbuf, 0};
+            SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
+            boundVb = vbuf;
+        }
+        if (mesh) {
+            const float u[8] = {2.0f / float(c.target->w), 2.0f / float(c.target->h), c.shift[3], 0, c.shift[0], c.shift[1], c.shift[2], 0};
+            SDL_PushGPUVertexUniformData(cb, 0, u, sizeof u);
+        }
         SDL_GPUTextureSamplerBinding tb[kSlots];
         bool same = true;
         for (int i = 0; i < kSlots; ++i) {
@@ -335,8 +419,12 @@ void flush(G2Renderer* r, bool present, ReadBack* read) {
             SDL_SetGPUScissor(pass, &all);
             scissorFull = true;
         }
-        SDL_DrawGPUPrimitives(pass, c.count, 1, c.first, 0);
+        SDL_DrawGPUPrimitives(pass, mesh ? c.mesh->n : c.count, 1, mesh ? 0 : c.first, 0);
         ++r->stats.draws;
+        if (mesh) {   // the sprites' uniform back (u_off unused there, but keep the push in step)
+            const float u[8] = {2.0f / float(c.target->w), 2.0f / float(c.target->h), 0, 0, 0, 0, 0, 0};
+            SDL_PushGPUVertexUniformData(cb, 0, u, sizeof u);
+        }
     }
     endPass();
     r->stats.vertices = int(r->verts.size());
@@ -400,6 +488,11 @@ void flush(G2Renderer* r, bool present, ReadBack* read) {
         delete t;
     }
     r->dead.clear();
+    for (G2Mesh* m : r->deadMeshes) {
+        if (m->buf) SDL_ReleaseGPUBuffer(r->dev, m->buf);
+        delete m;
+    }
+    r->deadMeshes.clear();
     r->verts.clear();
     r->cmds.clear();
     r->staging.clear();
@@ -437,7 +530,19 @@ bool gpuOpen(G2Renderer* r, SDL_Window* win) {
     si.stage = SDL_GPU_SHADERSTAGE_FRAGMENT;
     si.num_samplers = kSlots;
     r->fs = SDL_CreateGPUShader(r->dev, &si);
-    if (!r->vs || !r->fs) {
+    si = {};
+    si.code = g2_mesh_vert_spv, si.code_size = sizeof g2_mesh_vert_spv;
+    si.entrypoint = "main";
+    si.format = SDL_GPU_SHADERFORMAT_SPIRV;
+    si.stage = SDL_GPU_SHADERSTAGE_VERTEX;
+    si.num_uniform_buffers = 1;
+    r->mvs = SDL_CreateGPUShader(r->dev, &si);
+    for (SDL_GPUTextureFormat f : {SDL_GPU_TEXTUREFORMAT_D32_FLOAT, SDL_GPU_TEXTUREFORMAT_D24_UNORM, SDL_GPU_TEXTUREFORMAT_D16_UNORM})
+        if (SDL_GPUTextureSupportsFormat(r->dev, f, SDL_GPU_TEXTURETYPE_2D, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET)) {
+            r->depthFmt = f;
+            break;
+        }
+    if (!r->vs || !r->fs || !r->mvs) {
         std::cerr << "gpu2d: shaders: " << SDL_GetError() << "\n";
         return false;
     }
@@ -469,6 +574,13 @@ void gpuClose(G2Renderer* r) {
         delete t;
     }
     r->dead.clear();
+    for (G2Mesh* m : r->deadMeshes) {
+        if (m->buf) SDL_ReleaseGPUBuffer(r->dev, m->buf);
+        delete m;
+    }
+    r->deadMeshes.clear();
+    if (r->depth) SDL_ReleaseGPUTexture(r->dev, r->depth);
+    if (r->mvs) SDL_ReleaseGPUShader(r->dev, r->mvs);
     if (r->white) SDL_ReleaseGPUTexture(r->dev, r->white->gpu), delete r->white;
     if (r->debugFont) SDL_ReleaseGPUTexture(r->dev, r->debugFont->gpu), delete r->debugFont;
     if (r->back.gpu) SDL_ReleaseGPUTexture(r->dev, r->back.gpu);
@@ -531,7 +643,7 @@ int samplerOf(const G2Texture* t, bool wrap) { return (t && t->scale != SDL_SCAL
 
 void pushQuad(G2Renderer* r, const SDL_FPoint p[4], const SDL_FPoint uv[4], SDL_FColor col) {
     static const int order[6] = {0, 1, 2, 0, 2, 3};
-    for (int i : order) r->verts.push_back(V{{p[i].x * r->sx, p[i].y * r->sy}, col, uv[i], 0});
+    for (int i : order) r->verts.push_back(V{{p[i].x * r->sx, p[i].y * r->sy}, col, uv[i], 0, r->target ? 0.0f : r->dz});
 }
 
 void fillQuad(G2Renderer* r, float x, float y, float w, float h) {
@@ -870,10 +982,11 @@ bool g2_RenderGeometry(G2Renderer* r, G2Texture* t, const SDL_Vertex* v, int nv,
     if (!v || nv <= 0) return true;
     ensureBack(r);
     const std::uint32_t first = std::uint32_t(r->verts.size());
+    const float z = r->target ? 0.0f : r->dz;
     bool wrap = false;
     auto put = [&](const SDL_Vertex& s) {
         if (t && (s.tex_coord.x < 0 || s.tex_coord.x > 1 || s.tex_coord.y < 0 || s.tex_coord.y > 1)) wrap = true;
-        r->verts.push_back(V{{s.position.x * r->sx, s.position.y * r->sy}, s.color, s.tex_coord, 0});
+        r->verts.push_back(V{{s.position.x * r->sx, s.position.y * r->sy}, s.color, s.tex_coord, 0, z});
     };
     if (idx) {
         const int n = ni - ni % 3;
@@ -1085,5 +1198,59 @@ bool g2_RenderPresent(G2Renderer* r) {
     flush(r, true, nullptr);
     r->last = r->stats;
     r->stats = {};
+    return true;
+}
+
+// ==========================================================================================
+// LR-194 step 2: depth and static meshes (GPU back end only)
+
+bool g2_HasDepth(G2Renderer* r) { return r && r->gpu && r->depth; }
+
+void g2_SetDrawDepth(G2Renderer* r, float z) {
+    if (r) r->dz = std::clamp(z, 0.0f, 1.0f);
+}
+
+G2Mesh* g2_CreateMesh(G2Renderer* r, const G2MeshVertex* v, int n) {
+    if (!r || !r->gpu || !v || n <= 0) return nullptr;
+    auto* m = new G2Mesh();
+    m->r = r;
+    m->n = std::uint32_t(n - n % 3);
+    const std::size_t bytes = std::size_t(m->n) * sizeof(G2MeshVertex);
+    SDL_GPUBufferCreateInfo bi{SDL_GPU_BUFFERUSAGE_VERTEX, std::uint32_t(bytes), 0};
+    m->buf = SDL_CreateGPUBuffer(r->dev, &bi);
+    if (!m->buf) {
+        delete m;
+        return nullptr;
+    }
+    const std::size_t off = r->staging.size();
+    r->staging.resize(off + align16(bytes));
+    std::memcpy(r->staging.data() + off, v, bytes);
+    r->meshUps.push_back({m, off, bytes});
+    return m;
+}
+
+void g2_DestroyMesh(G2Mesh* m) {
+    if (!m) return;
+    G2Renderer* r = m->r;
+    for (auto it = r->meshUps.begin(); it != r->meshUps.end();)
+        it = it->m == m ? r->meshUps.erase(it) : std::next(it);
+    r->deadMeshes.push_back(m);   // a draw of this frame may still use it
+}
+
+bool g2_DrawMesh(G2Renderer* r, G2Mesh* m, G2Texture* t, float ox, float oy, float od, float kz) {
+    if (!r || !r->gpu || !m || !m->buf || m->n == 0 || r->target) return false;
+    ensureBack(r);
+    Cmd c;
+    c.kind = Kind::Mesh;
+    c.target = &r->back;
+    c.mesh = m;
+    c.tex[0] = t;
+    c.smp[0] = std::uint8_t(samplerOf(t, false));
+    c.slots = 1;
+    c.blend = std::uint8_t(blendIndex(t ? t->blend : SDL_BLENDMODE_NONE));
+    c.clipOn = r->back.clipOn;
+    c.clip = r->back.clip;
+    c.shift[0] = ox, c.shift[1] = oy, c.shift[2] = od, c.shift[3] = kz;
+    r->cmds.push_back(c);
     return true;
 }

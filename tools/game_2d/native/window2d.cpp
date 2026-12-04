@@ -4792,7 +4792,7 @@ struct Window::Impl : Ctx {
         // LR-178: in 3D the ground in front of a drawable that rises over it is drawn again in turn
         std::vector<double> itemDepth;
         std::vector<SDL_FRect> itemBox;
-        if (in3d) {
+        if (in3d && !gpuDepth()) {
             const float s = float(sc);
             for (const Item& it : items) {
                 double x, y;
@@ -4830,7 +4830,7 @@ struct Window::Impl : Ctx {
             }
         }
         lap("m.boxes");
-        std::vector<std::size_t> occl = in3d ? occluders(itemDepth, itemBox) : std::vector<std::size_t>{};
+        std::vector<std::size_t> occl = in3d && !gpuDepth() ? occluders(itemDepth, itemBox) : std::vector<std::size_t>{};
         lap("m.occl");
         std::size_t oi = 0;
         static const char* kindName[6] = {"d.thing", "d.tree", "d.wall", "d.roof", "d.grass", "d.critter"};
@@ -4843,10 +4843,12 @@ struct Window::Impl : Ctx {
             pt = t, pk = k;
             if (k >= 0) ++prof.n[kindName[k]];
         };
+        const bool zItems = in3d && gpuDepth();   // LR-194: the drawables test their foot's depth against the ground
         for (const Item& it : items) {
             profKind(-1);
             drawTris3d(occl, oi, it.y);
             profKind(std::clamp(it.kind, 0, 5));
+            if (zItems) g2_SetDrawDepth(ren, it.kind == 2 || it.kind == 3 ? 0.0f : depthZ(it.y));   // walls and roofs as before
             if (it.kind == 1) {
                 float fx, fy;
                 toScreen(it.wx, it.wy, fx, fy);
@@ -4876,6 +4878,7 @@ struct Window::Impl : Ctx {
             else if (it.thing) guard("thing", [&] { drawThing(*it.thing, sc); });
             else guard("pawn", [&] { drawPawn(*it.person, vis[ident(*it.person, "id")], sc); });
         }
+        if (zItems) g2_SetDrawDepth(ren, 0.0f);
         profKind(-1);
         drawTris3d(occl, oi, 1e300);
         profKind(-1);
@@ -4935,6 +4938,7 @@ struct Window::Impl : Ctx {
         double depth = 0, dmin = 0;   // the centroid's depth, the farthest corner's
         SDL_Texture* tex = nullptr;
         SDL_Vertex v[3];
+        float vd[3] = {};             // LR-194: each corner's depth (the GPU mesh)
         float x0 = 0, y0 = 0, x1 = 0, y1 = 0;   // screen box
     };
     std::vector<Tri3d> tris3d;   // this frame's ground, far first
@@ -4943,8 +4947,28 @@ struct Window::Impl : Ctx {
     // texture, lit by its slope; drawn far to near
     // LR-185: a chunk's ground mesh, made once in screen pixels with the camera at the world's origin;
     // a frame only shifts it by the camera (the view does not turn then) and culls it to the screen
+    // LR-194: a mesh kept on the GPU (gpu2d), gone with its owner
+    struct GpuMesh {
+        G2Mesh* m = nullptr;
+        GpuMesh() = default;
+        GpuMesh(const GpuMesh&) = delete;
+        GpuMesh& operator=(const GpuMesh&) = delete;
+        GpuMesh(GpuMesh&& o) noexcept : m(o.m) { o.m = nullptr; }
+        GpuMesh& operator=(GpuMesh&& o) noexcept {
+            if (this != &o) reset(), m = o.m, o.m = nullptr;
+            return *this;
+        }
+        ~GpuMesh() { reset(); }
+        void reset() {
+            if (m) g2_DestroyMesh(m);
+            m = nullptr;
+        }
+    };
     struct GroundMesh {
         std::vector<Tri3d> tris;   // far first
+        GpuMesh gpu;               // LR-194: the same triangles on the GPU (when the frame has a depth buffer)
+        float bx0 = 0, by0 = 0, bx1 = 0, by1 = 0;   // the screen box with the camera at the origin
+        double dMid = 0;                            // the depth of its middle, to draw the chunks far first
         SDL_Texture* tex = nullptr;
         unsigned ver = 0;
         int st = 1;
@@ -4958,6 +4982,7 @@ struct Window::Impl : Ctx {
     std::unordered_map<long long, GroundMesh> groundMeshes;
     void buildGroundMesh(GroundMesh& gm, const HeightPatch& hp, SDL_Texture* texture, int st) {
         gm.tris.clear();
+        gm.gpu.reset();
         gm.tex = texture, gm.ver = hp.ver, gm.st = st, gm.painted = painted3d();
         gm.tp = v3.tp, gm.c = v3.c, gm.s = v3.s, gm.pR = v3.pR, gm.pH = v3.pH, gm.dR = v3.dR, gm.dH = v3.dH, gm.vk = v3.vk;
         const double tp = v3.tp, c = v3.c, sn = v3.s, pR = v3.pR, pH = v3.pH, dR = v3.dR, dH = v3.dH;
@@ -5003,7 +5028,8 @@ struct Window::Impl : Ctx {
                         t.v[m].tex_coord = {uu[q], tt[q]};
                         t.v[m].color = {lc[q], lc[q], lc[q], 1.0f};
                         cxw += X + (q & 1) * xs, cyw += Y + (q >> 1) * ys, chw += hh[q];
-                        t.dmin = std::min(t.dmin, depth(X + (q & 1) * xs, Y + (q >> 1) * ys, hh[q]));
+                        t.vd[m] = float(depth(X + (q & 1) * xs, Y + (q >> 1) * ys, hh[q]));
+                        t.dmin = std::min(t.dmin, double(t.vd[m]));
                     }
                     t.depth = depth(cxw / 3, cyw / 3, chw / 3);
                     t.x0 = std::min({t.v[0].position.x, t.v[1].position.x, t.v[2].position.x});
@@ -5014,7 +5040,28 @@ struct Window::Impl : Ctx {
                 }
             }
         std::sort(gm.tris.begin(), gm.tris.end(), [](const Tri3d& a, const Tri3d& b) { return a.depth < b.depth; });
+        gm.bx0 = gm.by0 = 1e30f, gm.bx1 = gm.by1 = -1e30f;
+        double dsum = 0;
+        for (const Tri3d& t : gm.tris) {
+            gm.bx0 = std::min(gm.bx0, t.x0), gm.by0 = std::min(gm.by0, t.y0), gm.bx1 = std::max(gm.bx1, t.x1), gm.by1 = std::max(gm.by1, t.y1);
+            dsum += t.depth;
+        }
+        gm.dMid = gm.tris.empty() ? 0 : dsum / double(gm.tris.size());
+        if (gpuDepth()) {   // LR-194: the triangles go to the GPU once; a frame only shifts them
+            std::vector<G2MeshVertex> mv;
+            mv.reserve(gm.tris.size() * 3);
+            for (const Tri3d& t : gm.tris)
+                for (int m = 0; m < 3; ++m)
+                    mv.push_back({t.v[m].position.x, t.v[m].position.y, t.vd[m], t.v[m].color, t.v[m].tex_coord.x, t.v[m].tex_coord.y});
+            gm.gpu.m = g2_CreateMesh(ren, mv.data(), int(mv.size()));
+        }
     }
+    // LR-194: the ground lives on the GPU and the frame has a depth buffer: the ground writes it, the drawables
+    // test their foot's depth against it (instead of the ground in front drawn again over them)
+    bool gpuDepth() const { return g2_HasDepth(ren) && !SDL_getenv("LR_2D_NO_GPU_GROUND"); }
+    static constexpr double kDepthZ = 1.0 / 4096.0;   // depth units (metres) -> the depth buffer's z
+    static constexpr double kFootBias = 0.6;           // a drawable's foot counts this much nearer: its feet stay on a slope
+    float depthZ(double d) const { return float(std::clamp(0.5 - (d + kFootBias) * kDepthZ, 0.0001, 0.9999)); }
     // every visible cell as two triangles over its corners' heights, its tile from the chunk's
     // texture, lit by its slope; drawn far to near
     void drawGround3d(const std::vector<std::pair<int, int>>& vc) {
@@ -5026,6 +5073,28 @@ struct Window::Impl : Ctx {
         const float ox = float(v3.cx - (v3.camX * v3.c - v3.camY * v3.s) * v3.tp);
         const float oy = float(v3.cy - ((v3.camX * v3.s + v3.camY * v3.c) * v3.pR - v3.camH * v3.pH) * v3.tp);
         const double od = -(v3.camX * v3.s + v3.camY * v3.c) * v3.dR - v3.camH * v3.dH;
+        if (gpuDepth()) {   // LR-194: each chunk's mesh as it is on the GPU, far chunks first
+            std::vector<std::pair<double, GroundMesh*>> draw;
+            for (const auto& [cx, cy] : vc) {
+                const auto ci = chunks.find(std::to_string(cx) + "," + std::to_string(cy));
+                const auto hi = heights.find((long long)cx * 65536 + cy);
+                if (ci == chunks.end() || !ci->second.tex || hi == heights.end()) continue;
+                GroundMesh& gm = groundMeshes[(long long)cx * 65536 + cy];
+                if (!gm.fits(v3, ci->second.tex, hi->second.ver, st, painted3d()) || !gm.gpu.m)
+                    timed("meshBuild", [&] { buildGroundMesh(gm, hi->second, ci->second.tex, st); });
+                if (!gm.gpu.m || gm.bx1 + ox < W0 || gm.bx0 + ox > W1 || gm.by1 + oy < H0 || gm.by0 + oy > H1) continue;
+                draw.push_back({gm.dMid, &gm});
+            }
+            std::sort(draw.begin(), draw.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+            for (const auto& [d, gm] : draw) g2_DrawMesh(ren, gm->gpu.m, gm->tex, ox, oy, float(od), float(kDepthZ));
+            if (groundMeshes.size() > chunks.size() + 16)
+                for (auto it = groundMeshes.begin(); it != groundMeshes.end();) {
+                    const long long k = it->first;
+                    const int kx = int(k / 65536), ky = int(k % 65536);
+                    it = chunks.count(std::to_string(kx) + "," + std::to_string(ky)) ? std::next(it) : groundMeshes.erase(it);
+                }
+            return;
+        }
         std::size_t runs = 0;
         std::vector<std::size_t> cuts{0};
         for (const auto& [cx, cy] : vc) {
@@ -8557,6 +8626,7 @@ struct Window::Impl : Ctx {
             if (l.tex) SDL_DestroyTexture(l.tex);
         for (auto& [k, c] : chunks)
             if (c.tex) SDL_DestroyTexture(c.tex);
+        groundMeshes.clear();   // LR-194: their GPU meshes go before the renderer
         atlas.clear();
         bigAtlas.clear();
         atmos.release();
