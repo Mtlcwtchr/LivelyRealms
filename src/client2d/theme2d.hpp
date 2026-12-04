@@ -14,6 +14,7 @@
 // "cultures", else its belt (content/ai/regional/regions.json cultures.<id>.belt) named in
 // a theme's "belts", else the fallback. Headless: only nlohmann/json, tested in lr_sim_tests.
 
+#include <algorithm>
 #include <cstdint>
 #include <map>
 #include <string>
@@ -52,12 +53,40 @@ struct Theme2d {
     int texW = 0, texH = 0, texScale = 2;
     std::vector<TexRect> texture;
     std::map<std::string, std::string> words;   // word -> loc key
+    // LR-193: the theme's drawn art (content/ui/art/<art>.json + .png; "": none, the frame is drawn
+    // from the colours and thicknesses above)
+    std::string art;
 
     // a token, or `fallback` when the theme has none
     Rgba32 colour(const std::string& token, Rgba32 fallback = 0x000000ff) const;
     int ornamentW() const { return ornament.empty() ? 0 : int(ornament.front().size()); }
     int ornamentH() const { return int(ornament.size()); }
 };
+
+// LR-193: the drawn UI art of a theme (content/ui/art/<id>.json, made by tools/content_gen/ui_art):
+// where each part lies in the atlas image, the 9-slice of the window frame (corner side, band of each
+// side), how wide each end of a stretchy plate (button, banner, bar, divider) stays, the panel colour
+// under the fill and the art's scale (screen px an art px at the 1920x1080 design).
+struct ThemeArt {
+    struct Box {
+        int x = 0, y = 0, w = 0, h = 0;
+    };
+    std::string image;
+    int scale = 1;
+    int corner = 0, top = 0, bottom = 0, left = 0, right = 0;
+    Rgba32 panel = 0x000000ff;
+    std::map<std::string, Box> parts;
+    std::map<std::string, int> ends;
+    std::map<std::string, int> mids;      // a middle kept whole (a divider's medallion)
+    std::map<std::string, Rgba32> inks;   // the writing's colour on a plate
+
+    bool has(const std::string& part) const { return parts.count(part) != 0; }
+    // a full frame: the nine parts and a corner
+    bool hasFrame() const;
+    int band() const { return std::max(std::max(top, bottom), std::max(left, right)); }
+    int end(const std::string& part) const;   // the kept end of a plate (30% of it when not given)
+};
+ThemeArt themeArtFromJson(const nlohmann::json& j);
 
 // One theme file over `base` (null: the built-in defaults, the "Резной рубеж" wood).
 Theme2d themeFromJson(const nlohmann::json& j, const Theme2d* base = nullptr);

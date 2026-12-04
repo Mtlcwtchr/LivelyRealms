@@ -156,6 +156,7 @@ Theme2d themeFromJson(const Json& j, const Theme2d* base) {
             if (t.texW <= 0 || t.texH <= 0) t.texture.clear();
         }
     }
+    if (j.contains("art") && j["art"].is_string()) t.art = j["art"].get<std::string>();
     if (j.contains("words") && j["words"].is_object())
         for (const auto& [k, v] : j["words"].items())
             if (v.is_string()) t.words[k] = v.get<std::string>();
@@ -225,6 +226,57 @@ std::vector<std::string> ThemeBook::ids() const {
     std::vector<std::string> out;
     for (const auto& t : themes_) out.push_back(t.id);
     return out;
+}
+
+// --- LR-193: the drawn art -----------------------------------------------------------------------
+
+bool ThemeArt::hasFrame() const {
+    for (const char* n : {"frame_tl", "frame_t", "frame_tr", "frame_l", "frame_fill", "frame_r", "frame_bl", "frame_b", "frame_br"})
+        if (!has(n)) return false;
+    return corner > 0;
+}
+
+int ThemeArt::end(const std::string& part) const {
+    const auto e = ends.find(part);
+    if (e != ends.end()) return e->second;
+    const auto p = parts.find(part);
+    return p == parts.end() ? 0 : p->second.w * 3 / 10;
+}
+
+ThemeArt themeArtFromJson(const Json& j) {
+    ThemeArt a;
+    if (!j.is_object()) return a;
+    a.image = j.value("image", std::string());
+    a.scale = std::max(1, j.value("scale", 1));
+    if (const Json& f = j.value("frame", Json::object()); f.is_object()) {
+        a.corner = std::max(0, f.value("corner", 0));
+        a.top = std::max(0, f.value("top", 0));
+        a.bottom = std::max(0, f.value("bottom", 0));
+        a.left = std::max(0, f.value("left", 0));
+        a.right = std::max(0, f.value("right", 0));
+        if (f.contains("panel")) parseColour(f["panel"], a.panel);
+    }
+    if (const Json& ps = j.value("parts", Json::object()); ps.is_object())
+        for (const auto& [k, v] : ps.items()) {
+            if (!v.is_array() || v.size() != 4) continue;
+            bool ok = true;
+            for (const auto& n : v) ok = ok && n.is_number_integer();
+            if (!ok) continue;
+            ThemeArt::Box b{v[0].get<int>(), v[1].get<int>(), v[2].get<int>(), v[3].get<int>()};
+            if (b.x >= 0 && b.y >= 0 && b.w > 0 && b.h > 0) a.parts[k] = b;
+        }
+    if (const Json& es = j.value("ends", Json::object()); es.is_object())
+        for (const auto& [k, v] : es.items())
+            if (v.is_number_integer() && v.get<int>() > 0) a.ends[k] = v.get<int>();
+    if (const Json& ms = j.value("mids", Json::object()); ms.is_object())
+        for (const auto& [k, v] : ms.items())
+            if (v.is_number_integer() && v.get<int>() > 0) a.mids[k] = v.get<int>();
+    if (const Json& is = j.value("inks", Json::object()); is.is_object())
+        for (const auto& [k, v] : is.items()) {
+            Rgba32 c = 0;
+            if (parseColour(v, c)) a.inks[k] = c;
+        }
+    return a;
 }
 
 } // namespace lr::client2d

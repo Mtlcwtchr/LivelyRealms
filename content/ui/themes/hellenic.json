@@ -60,5 +60,6 @@
   "ruler": "ui2d.word.hellenic.ruler",
   "council": "ui2d.word.hellenic.council",
   "glory": "ui2d.word.hellenic.glory"
- }
+ },
+ "art": "hellenic"
 }

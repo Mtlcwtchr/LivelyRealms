@@ -1892,6 +1892,7 @@ struct Window::Impl : Ctx {
         t.paper = kParch;
         t.paperEdge = kOut;
         t.ink = kInk;
+        t.buttonSkin = [this](const ui::Rect& r, int state, ui::Colour* ink) { return buttonPlate(r, state, ink); };   // LR-193
     }
     void loadingFrame(const std::string& why) {
         for (int i = 0; i < 2; ++i) {
@@ -1927,6 +1928,7 @@ struct Window::Impl : Ctx {
         for (const auto& p : lr::sim::data::listPaths(root / "content/ui/themes")) files.push_back(parseOr(readText(p), Json()));
         const Json regions = parseOr(readText(root / "content/ai/regional/regions.json"), Json::object());
         themes = lr::client2d::ThemeBook::make(files, regions);
+        loadArts();
         HV2 = parseOr(readText(root / "content/ui/hud_v2.json"), Json::object());
         HV2I = parseOr(readText(root / "content/sprites_2d/hud_v2_icons.json"), Json::object());
         th = nullptr;
@@ -2013,10 +2015,221 @@ struct Window::Impl : Ctx {
                 blit(part, x, y, cw, ch);
             }
     }
+    // --- LR-193: the themes' drawn art (content/ui/art/<id>.json + .png) ----------------------
+    struct ArtSet {
+        lr::client2d::ThemeArt a;
+        SDL_Texture* tex = nullptr;
+    };
+    std::map<std::string, ArtSet> arts;   // by the theme's "art"
+    void loadArts() {
+        for (auto& [k, a] : arts)
+            if (a.tex) SDL_DestroyTexture(a.tex);
+        arts.clear();
+        for (const auto& kv : panelTex)
+            if (kv.second) SDL_DestroyTexture(kv.second);
+        panelTex.clear();
+        const auto dir = root / "content/ui/art";
+        for (const std::string& id : themes.ids()) {
+            const lr::client2d::Theme2d* t = themes.find(id);
+            if (!t || t->art.empty() || arts.count(t->art)) continue;
+            ArtSet set;
+            set.a = lr::client2d::themeArtFromJson(parseOr(readText(dir / (t->art + ".json")), Json::object()));
+            if (set.a.image.empty()) continue;
+            if (SDL_Surface* sf = IMG_Load((dir / set.a.image).string().c_str())) {
+                set.tex = SDL_CreateTextureFromSurface(ren, sf);
+                SDL_DestroySurface(sf);
+            }
+            if (!set.tex) {
+                SDL_Log("ui art %s: %s", t->art.c_str(), SDL_GetError());
+                continue;
+            }
+            SDL_SetTextureScaleMode(set.tex, SDL_SCALEMODE_NEAREST);
+            SDL_SetTextureBlendMode(set.tex, SDL_BLENDMODE_BLEND);
+            arts.emplace(t->art, std::move(set));
+        }
+    }
+    const ArtSet* artNow() const {
+        const std::string& a = theme().art;
+        if (a.empty()) return nullptr;
+        const auto it = arts.find(a);
+        return it == arts.end() ? nullptr : &it->second;
+    }
+    float artK() const {
+        const ArtSet* s = artNow();
+        return std::max(1.0f, std::round(float(s ? s->a.scale : 1) * U));
+    }
+    // the frame is drawn from the art on a panel big enough for its corners
+    bool ornate(const ui::Rect& r) const {
+        const ArtSet* s = artNow();
+        if (!s || !s->a.hasFrame()) return false;
+        const float c = float(s->a.corner) * artK();
+        return r.w >= 4 * c && r.h >= 3 * c;
+    }
+    // a part's art pixels [sx, sx+sw) x [sy, sy+sh) onto the screen rect
+    void artBlit(const ArtSet& s, const lr::client2d::ThemeArt::Box& b, float sx, float sy, float sw, float sh, const ui::Rect& d, float alpha = 1.0f) {
+        if (sw <= 0 || sh <= 0 || d.w <= 0 || d.h <= 0) return;
+        const SDL_FRect src{float(b.x) + sx, float(b.y) + sy, sw, sh};
+        const SDL_FRect dst{d.x, d.y, d.w, d.h};
+        if (alpha != 1.0f) SDL_SetTextureAlphaModFloat(s.tex, alpha);
+        SDL_RenderTexture(ren, s.tex, &src, &dst);
+        if (alpha != 1.0f) SDL_SetTextureAlphaModFloat(s.tex, 1.0f);
+        ui.ink(d);
+    }
+    // a part tiled over r at k screen px an art px (the last tile cut)
+    void artTile(const ArtSet& s, const std::string& part, const ui::Rect& r, float k) {
+        const auto it = s.a.parts.find(part);
+        if (it == s.a.parts.end()) return;
+        const auto& b = it->second;
+        const float tw = float(b.w) * k, thh = float(b.h) * k;
+        for (float y = r.y; y < r.bottom() - 0.5f; y += thh)
+            for (float x = r.x; x < r.right() - 0.5f; x += tw) {
+                const float cw = std::min(tw, r.right() - x), ch = std::min(thh, r.bottom() - y);
+                artBlit(s, b, 0, 0, cw / k, ch / k, {x, y, cw, ch});
+            }
+    }
+    void artPart(const ArtSet& s, const std::string& part, float x, float y, float k) {
+        const auto it = s.a.parts.find(part);
+        if (it == s.a.parts.end()) return;
+        const auto& b = it->second;
+        artBlit(s, b, 0, 0, float(b.w), float(b.h), {x, y, float(b.w) * k, float(b.h) * k});
+    }
+    // the nine parts of the frame over r: the fill, the bands tiled between the corners, the corners
+    void artFrame(const ArtSet& s, const ui::Rect& r, float k) {
+        const auto& a = s.a;
+        const float c = float(a.corner) * k, t = float(a.top) * k, bo = float(a.bottom) * k, l = float(a.left) * k, ri = float(a.right) * k;
+        fill(r.x + l / 2, r.y + t / 2, r.w - (l + ri) / 2, r.h - (t + bo) / 2, tc(a.panel));
+        artTile(s, "frame_fill", {r.x + l, r.y + t, r.w - l - ri, r.h - t - bo}, k);
+        artTile(s, "frame_t", {r.x + c, r.y, r.w - 2 * c, t}, k);
+        artTile(s, "frame_b", {r.x + c, r.bottom() - bo, r.w - 2 * c, bo}, k);
+        artTile(s, "frame_l", {r.x, r.y + c, l, r.h - 2 * c}, k);
+        artTile(s, "frame_r", {r.right() - ri, r.y + c, ri, r.h - 2 * c}, k);
+        artPart(s, "frame_tl", r.x, r.y, k);
+        artPart(s, "frame_tr", r.right() - c, r.y, k);
+        artPart(s, "frame_bl", r.x, r.bottom() - c, k);
+        artPart(s, "frame_br", r.right() - c, r.bottom() - c, k);
+    }
+    float frameIn(const ui::Rect& r) const override {
+        if (ornate(r)) return float(artNow()->a.band()) * artK();
+        return float(theme().border) * U;
+    }
+    // a plate across r: its ends kept in proportion to its height, its plain middle stretched; a
+    // plate too short for its ends is drawn whole into r
+    bool artPlate(const std::string& part, const ui::Rect& r) override {
+        const ArtSet* s = artNow();
+        if (!s || r.w <= 0 || r.h <= 0) return false;
+        const auto it = s->a.parts.find(part);
+        if (it == s->a.parts.end()) return false;
+        const auto& b = it->second;
+        const float ky = r.h / float(b.h), e = float(s->a.end(part)), ew = std::round(e * ky);
+        if (r.w < 2 * ew + 2 || e * 2 >= float(b.w) - 1) {
+            artBlit(*s, b, 0, 0, float(b.w), float(b.h), r);
+            return true;
+        }
+        artBlit(*s, b, 0, 0, e, float(b.h), {r.x, r.y, ew, r.h});
+        artBlit(*s, b, float(b.w) - e, 0, e, float(b.h), {r.right() - ew, r.y, ew, r.h});
+        if (const auto m = s->a.mids.find(part); m != s->a.mids.end() && float(m->second) < float(b.w) - 2 * e - 4) {
+            // a kept middle: the line between the ends and it stretched from just inside each end
+            const float mw = float(m->second), mx0 = std::floor((float(b.w) - mw) / 2), mww = std::round(mw * ky);
+            const float cx = std::round(r.x + (r.w - mww) / 2);
+            if (cx - (r.x + ew) > 0) {
+                artBlit(*s, b, e + 1, 0, 2, float(b.h), {r.x + ew, r.y, cx - (r.x + ew), r.h});
+                artBlit(*s, b, float(b.w) - e - 3, 0, 2, float(b.h), {cx + mww, r.y, r.right() - ew - (cx + mww), r.h});
+                artBlit(*s, b, mx0, 0, mw, float(b.h), {cx, r.y, mww, r.h});
+                return true;
+            }
+        }
+        const float mid = std::floor(float(b.w) / 2) - 1;
+        artBlit(*s, b, mid, 0, 2, float(b.h), {r.x + ew, r.y, r.w - 2 * ew, r.h});
+        return true;
+    }
+    ui::Colour artInk(const std::string& part, const ui::Colour& fallback) const override {
+        const ArtSet* s = artNow();
+        if (!s) return fallback;
+        const auto it = s->a.inks.find(part);
+        return it == s->a.inks.end() ? fallback : tc(it->second);
+    }
+    bool artPiece(const std::string& part, float cx, float cy) override {
+        const ArtSet* s = artNow();
+        if (!s || !s->a.has(part)) return false;
+        const auto& b = s->a.parts.at(part);
+        const float k = artK();
+        artPart(*s, part, std::round(cx - float(b.w) * k / 2), std::round(cy - float(b.h) * k / 2), k);
+        return true;
+    }
+    float artW(const std::string& part) const override {
+        const ArtSet* s = artNow();
+        return s && s->a.has(part) ? float(s->a.parts.at(part).w) * artK() : 0;
+    }
+    float artH(const std::string& part) const override {
+        const ArtSet* s = artNow();
+        return s && s->a.has(part) ? float(s->a.parts.at(part).h) * artK() : 0;
+    }
+    // the engine's buttons and toggles on the theme's plate (ui::Theme::buttonSkin): wide enough
+    // ones only, and not the tall cards; under the mouse lit, disabled faded
+    bool buttonPlate(const ui::Rect& r, int state, ui::Colour* ink) {
+        const ArtSet* s = artNow();
+        if (!s) return false;
+        const std::string part = state == 2 && s->a.has("button_lit") ? "button_lit" : "button";
+        if (!s->a.has(part)) return false;
+        const auto& b = s->a.parts.at(part);
+        if (r.w > 0 && (r.w < r.h * 1.6f || r.h > float(b.h) * artK() * 2.2f)) return false;
+        if (ink && state != 3) *ink = artInk(part, *ink);
+        if (r.w <= 0 || r.h <= 0) return true;   // asked only
+        if (state == 3) {
+            SDL_SetTextureAlphaModFloat(s->tex, 0.5f);
+            artPlate(part, r);
+            SDL_SetTextureAlphaModFloat(s->tex, 1.0f);
+            return true;
+        }
+        artPlate(part, r);
+        if (state == 1) {   // lit: the plate once more, added
+            SDL_SetTextureBlendMode(s->tex, SDL_BLENDMODE_ADD);
+            SDL_SetTextureAlphaModFloat(s->tex, 0.18f);
+            artPlate(part, r);
+            SDL_SetTextureAlphaModFloat(s->tex, 1.0f);
+            SDL_SetTextureBlendMode(s->tex, SDL_BLENDMODE_BLEND);
+        }
+        return true;
+    }
+
     // the themed frame (design: a dark border, a lit line of the frame colour, a dark seam, the
-    // panel with its texture, a drop shadow under it)
+    // panel with its texture, a drop shadow under it); LR-193: the theme's drawn frame on a big panel
     void panel(const ui::Rect& r0) override {
         const lr::client2d::Theme2d& t = theme();
+        if (ornate(r0)) {
+            const ArtSet& a = *artNow();
+            const ui::Rect r{std::round(r0.x), std::round(r0.y), std::round(r0.w), std::round(r0.h)};
+            if (t.shadow > 0) fill(r.x + 4 * U, r.bottom(), r.w - 8 * U, std::round(float(t.shadow) * U), ui::Colour(0, 0, 0, t.shadowAlpha));
+            // drawn once into a texture of the panel's size (as LR-192's textured panels)
+            const int iw = int(r.w), ih = int(r.h);
+            const std::string key = "art:" + t.art + ":" + std::to_string(iw) + "x" + std::to_string(ih) + ":" + std::to_string(int(artK()));
+            if (!panelTex.count(key) && panelTex.size() > 160) {   // bounded, as below
+                for (auto& [k2, tex] : panelTex)
+                    if (tex) SDL_DestroyTexture(tex);
+                panelTex.clear();
+            }
+            SDL_Texture*& pt = panelTex[key];
+            if (!pt && iw > 0 && ih > 0) {
+                pt = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, iw, ih);
+                if (pt) {
+                    SDL_SetTextureScaleMode(pt, SDL_SCALEMODE_NEAREST);
+                    SDL_SetTextureBlendMode(pt, SDL_BLENDMODE_BLEND);
+                    SDL_Texture* was = SDL_GetRenderTarget(ren);
+                    SDL_SetRenderTarget(ren, pt);
+                    SDL_SetRenderDrawColor(ren, 0, 0, 0, 0);
+                    SDL_RenderClear(ren);
+                    artFrame(a, {0, 0, r.w, r.h}, artK());
+                    SDL_SetRenderTarget(ren, was);
+                }
+            }
+            if (pt) {
+                const SDL_FRect dst{r.x, r.y, r.w, r.h};
+                SDL_RenderTexture(ren, pt, nullptr, &dst);
+                ui.ink(r);
+            } else artFrame(a, r, artK());
+            ui.claim(r);
+            return;
+        }
         const ui::Rect r{std::round(r0.x), std::round(r0.y), std::round(r0.w), std::round(r0.h)};
         const float b = std::round(float(t.border) * U), i = std::round(float(t.inner) * U), s = std::round(float(t.seam) * U);
         if (t.shadow > 0) fill(r.x, r.bottom(), r.w, std::round(float(t.shadow) * U), ui::Colour(0, 0, 0, t.shadowAlpha));
@@ -2106,6 +2319,11 @@ struct Window::Impl : Ctx {
         SDL_RenderTexture(ren, l.tex, nullptr, nullptr);
     }
     float ornament(float x, float y, float w) override {
+        if (const ArtSet* a = artNow(); a && a->a.has("band")) {   // LR-193: the drawn frieze
+            const float k = artK(), h = float(a->a.parts.at("band").h) * k;
+            artTile(*a, "band", {std::round(x), std::round(y), std::round(w), h}, k);
+            return h;
+        }
         const lr::client2d::Theme2d& t = theme();
         if (t.ornament.empty()) return 0;
         const float k = std::max(1.0f, std::round(float(t.ornamentScale) * U));
@@ -8549,6 +8767,8 @@ struct Window::Impl : Ctx {
     ~Impl() {
         for (auto& [k, t] : panelTex)
             if (t) SDL_DestroyTexture(t);
+        for (auto& [k, a] : arts)
+            if (a.tex) SDL_DestroyTexture(a.tex);
         for (auto& [k, l] : layers)
             if (l.tex) SDL_DestroyTexture(l.tex);
         for (auto& [k, c] : chunks)
