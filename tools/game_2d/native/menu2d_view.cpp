@@ -49,6 +49,7 @@ bool busy(Ctx& c, Win& w, const ui::Rect& body) {
 
 // a big menu button
 bool big(Ctx& c, const char* id, int i, const ui::Rect& r, const std::string& label, bool on = true) {
+    c.layoutHit(r);
     return c.gui().button(ui::widgetId(id, i), r, label, on);
 }
 
@@ -63,7 +64,7 @@ void openNet(Ctx& c, Screens& s);
 // LR-189 (LR-177): the main menu and the new lineage screen of the design Menu.dc.html: whole
 // screens over the world, laid out on 1920x1080 and scaled to the screen (K).
 float Kof(Ctx& c) { return std::min(c.screenW() / 1920.0f, c.screenH() / 1080.0f); }
-bool overR(Ctx& c, const ui::Rect& r) { return r.contains(c.input().mouseX, c.input().mouseY); }
+bool overR(Ctx& c, const ui::Rect& r) { c.layoutHit(r); return r.contains(c.input().mouseX, c.input().mouseY); }
 bool clickR(Ctx& c, const ui::Rect& r) { return c.input().pressed && overR(c, r); }
 ui::Colour tcol(const lr::client2d::Theme2d* t, const char* k, const ui::Colour& d) {
     if (!t) return d;

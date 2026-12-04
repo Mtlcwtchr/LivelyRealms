@@ -566,6 +566,7 @@ std::string objName(const std::string& id) {
 bool listRow(Ctx& c, const ui::Rect& r, const std::string& name, const std::string& note, bool on) {
     const float U = c.u();
     const ui::Input& in = c.input();
+    c.layoutHit(r);
     const bool hot = r.contains(in.mouseX, in.mouseY);
     if (on || hot) c.fill(r.x, r.y, r.w, r.h, on ? pal::panel2 : ui::Colour(1, 1, 1, 0.06f));
     if (on) c.fill(r.x, r.y, 4 * U, r.h, pal::acc);

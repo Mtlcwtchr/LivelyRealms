@@ -92,6 +92,9 @@ public:
     // LR-197: the layout check (LR_2D_LAYOUT_CHECK=1): what is drawn from now on belongs to `scope`
     // and must lie inside `bounds` (a window's inside of its frame, the screen); "" ends the scope
     virtual void layoutScope(const std::string& scope, const ui::Rect& bounds) = 0;
+    // LR-199: `r` is clicked or pointed at (the check: never smaller than hud_v2.json ui.min_hit_px)
+    virtual void layoutHit(const ui::Rect& r) = 0;
+    virtual float minHit() const = 0;   // the smallest hit in px (a button's side)
     virtual std::string word(const std::string& w) const = 0;
     virtual void panel(const ui::Rect& r) = 0;
     virtual float ornament(float x, float y, float w) = 0;
