@@ -72,6 +72,13 @@ T = {
   band="carved zigzag and triangle chip-carving in bone white on brown wood", btn="carved wooden plank with chip-carved ends",
   banner="a carved wooden board with gable horse-head ends like a log house roof", divider="a six-petal solar rosette",
   portrait="a carved window casing (nalichnik)", flourish="pine branch and carved wood", crest="a ring of oak leaves"),
+ "norse": dict(
+  mat="carved dark oak and weathered grey runestone with iron, Viking Age Urnes and Ringerike style", panel="#1a1a1c (dark slate grey-black)",
+  tex="faint weathered wood grain", pal="near black #0a0a0c, slate grey #4a4e52, pale stone #b8b4a8, oak brown #6a4a2a, rune red #a8382a, iron #7a7e84",
+  corner="carved dragon heads biting their own bodies, Urnes style",
+  band="an interlaced ribbon of a long thin serpent, Viking knotwork", btn="carved ends with small dragon-head terminals",
+  banner="a carved board with dragon-head prow ends like a longship", divider="a round Viking shield boss", portrait="a runestone-shaped arch with a carved serpent border",
+  flourish="a carved dragon head and knotwork", crest="a ring of interlaced serpent"),
  "forest": dict(
   mat="dark oak wood and green bronze, Celtic La Tene style", panel="#18201a (dark green-black)",
   tex="faint mossy wood grain", pal="near black #0a0d0a, oak brown #6a4a2a, bronze green #4f8a5a, verdigris #7fb89a, bone #e0d8c0, gold #c8a040",
