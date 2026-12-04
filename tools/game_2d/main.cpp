@@ -387,7 +387,10 @@ bool autosave(App& a) {
     std::string why;
     a.lastAutosave = std::chrono::steady_clock::now();
     // a game not begun (nobody has led anyone yet) is not saved
-    if (!a.world->moduleState("player_house")) {
+    // LR-185: the const lookup. The non-const one gives a Json& (and adds a null entry), whose
+    // "!" converted the house's object to bool: type_error.302 on every autosave once a house was led.
+    const Json* house = static_cast<const World&>(*a.world).moduleState("player_house");
+    if (!house || house->is_null()) {
         bool any = false;
         for (const auto& [id, c] : a.world->characters()) any = any || c.controller.isPlayer();
         if (!any) return false;
