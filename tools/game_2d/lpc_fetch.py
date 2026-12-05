@@ -28,7 +28,7 @@ def needed(lpc):
     files = set()
     for layer in lpc['layers'].values():
         for anims in layer['paths'].values():
-            files.update(f for f in anims.values() if not f.startswith('own/'))   # own/: drawn by lpc_own.py
+            files.update(f for f in anims.values() if not f.startswith(('own/', 'gen/')))   # own/: drawn by lpc_own.py, gen/ (LR-203): by char_art/build.py
     files.update(lpc.get('own_sources', []))
     return sorted(files)
 

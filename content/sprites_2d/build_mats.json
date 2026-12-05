@@ -1033,737 +1033,737 @@
   "hellenic_floor": {
    "x": 170,
    "y": 130,
-   "w": 64,
-   "h": 64
+   "w": 128,
+   "h": 128
   },
   "hellenic_curb": {
-   "x": 235,
+   "x": 299,
    "y": 130,
    "w": 64,
    "h": 16
   },
   "hellenic_column": {
-   "x": 300,
+   "x": 364,
    "y": 130,
    "w": 48,
    "h": 128
   },
   "hellenic_column_trim": {
-   "x": 349,
+   "x": 413,
    "y": 130,
    "w": 48,
    "h": 16
   },
   "hellenic_wall_a": {
-   "x": 398,
+   "x": 462,
    "y": 130,
    "w": 64,
    "h": 96
   },
   "hellenic_wall_b": {
-   "x": 463,
+   "x": 527,
    "y": 130,
    "w": 64,
    "h": 96
   },
   "hellenic_wall_c": {
-   "x": 528,
+   "x": 592,
    "y": 130,
    "w": 64,
    "h": 96
   },
   "nilotic_roof_a": {
-   "x": 593,
+   "x": 657,
    "y": 130,
    "w": 64,
    "h": 128
   },
   "nilotic_roof_b": {
-   "x": 658,
+   "x": 722,
    "y": 130,
    "w": 64,
    "h": 128
   },
   "nilotic_door": {
-   "x": 723,
+   "x": 787,
    "y": 130,
    "w": 48,
    "h": 67
   },
   "nilotic_window": {
-   "x": 772,
+   "x": 836,
    "y": 130,
    "w": 17,
    "h": 32
   },
   "nilotic_floor": {
-   "x": 790,
+   "x": 854,
    "y": 130,
-   "w": 64,
-   "h": 64
+   "w": 128,
+   "h": 128
   },
   "nilotic_curb": {
-   "x": 855,
-   "y": 130,
+   "x": 1,
+   "y": 259,
    "w": 64,
    "h": 16
   },
   "nilotic_column": {
-   "x": 920,
-   "y": 130,
+   "x": 66,
+   "y": 259,
    "w": 48,
    "h": 128
   },
   "nilotic_column_trim": {
-   "x": 969,
-   "y": 130,
+   "x": 115,
+   "y": 259,
    "w": 48,
    "h": 16
   },
   "nilotic_wall_a": {
-   "x": 1,
+   "x": 164,
    "y": 259,
    "w": 64,
    "h": 96
   },
   "nilotic_wall_b": {
-   "x": 66,
+   "x": 229,
    "y": 259,
    "w": 64,
    "h": 96
   },
   "nilotic_wall_c": {
-   "x": 131,
+   "x": 294,
    "y": 259,
    "w": 64,
    "h": 96
   },
   "mesopotamian_roof_a": {
-   "x": 196,
+   "x": 359,
    "y": 259,
    "w": 64,
    "h": 128
   },
   "mesopotamian_roof_b": {
-   "x": 261,
+   "x": 424,
    "y": 259,
    "w": 64,
    "h": 128
   },
   "mesopotamian_door": {
-   "x": 326,
+   "x": 489,
    "y": 259,
    "w": 49,
    "h": 67
   },
   "mesopotamian_window": {
-   "x": 376,
+   "x": 539,
    "y": 259,
    "w": 33,
    "h": 32
   },
   "mesopotamian_floor": {
-   "x": 410,
+   "x": 573,
    "y": 259,
-   "w": 64,
-   "h": 64
+   "w": 128,
+   "h": 128
   },
   "mesopotamian_curb": {
-   "x": 475,
+   "x": 702,
    "y": 259,
    "w": 64,
    "h": 16
   },
   "mesopotamian_column": {
-   "x": 540,
+   "x": 767,
    "y": 259,
    "w": 48,
    "h": 128
   },
   "mesopotamian_column_trim": {
-   "x": 589,
+   "x": 816,
    "y": 259,
    "w": 48,
    "h": 16
   },
   "mesopotamian_wall_a": {
-   "x": 638,
+   "x": 865,
    "y": 259,
    "w": 64,
    "h": 96
   },
   "mesopotamian_wall_b": {
-   "x": 703,
+   "x": 930,
    "y": 259,
    "w": 64,
    "h": 96
   },
   "mesopotamian_wall_c": {
-   "x": 768,
-   "y": 259,
+   "x": 1,
+   "y": 388,
    "w": 64,
    "h": 96
   },
   "forest_roof_a": {
-   "x": 833,
-   "y": 259,
+   "x": 66,
+   "y": 388,
    "w": 64,
    "h": 128
   },
   "forest_roof_b": {
-   "x": 898,
-   "y": 259,
+   "x": 131,
+   "y": 388,
    "w": 64,
    "h": 128
   },
   "forest_door": {
-   "x": 963,
-   "y": 259,
+   "x": 196,
+   "y": 388,
    "w": 50,
    "h": 67
   },
   "forest_window": {
-   "x": 1,
+   "x": 247,
    "y": 388,
    "w": 60,
    "h": 32
   },
   "forest_floor": {
-   "x": 62,
+   "x": 308,
    "y": 388,
-   "w": 64,
-   "h": 64
+   "w": 128,
+   "h": 128
   },
   "forest_curb": {
-   "x": 127,
+   "x": 437,
    "y": 388,
    "w": 64,
    "h": 16
   },
   "forest_column": {
-   "x": 192,
+   "x": 502,
    "y": 388,
    "w": 48,
    "h": 128
   },
   "forest_column_trim": {
-   "x": 241,
+   "x": 551,
    "y": 388,
    "w": 48,
    "h": 16
   },
   "forest_wall_a": {
-   "x": 290,
+   "x": 600,
    "y": 388,
    "w": 64,
    "h": 96
   },
   "forest_wall_b": {
-   "x": 355,
+   "x": 665,
    "y": 388,
    "w": 64,
    "h": 96
   },
   "forest_wall_c": {
-   "x": 420,
+   "x": 730,
    "y": 388,
    "w": 64,
    "h": 96
   },
   "norse_roof_a": {
-   "x": 485,
+   "x": 795,
    "y": 388,
    "w": 64,
    "h": 128
   },
   "norse_roof_b": {
-   "x": 550,
+   "x": 860,
    "y": 388,
    "w": 64,
    "h": 128
   },
   "norse_door": {
-   "x": 615,
+   "x": 925,
    "y": 388,
    "w": 42,
    "h": 67
   },
   "norse_window": {
-   "x": 658,
+   "x": 968,
    "y": 388,
    "w": 40,
    "h": 32
   },
   "norse_floor": {
-   "x": 699,
-   "y": 388,
-   "w": 64,
-   "h": 64
+   "x": 1,
+   "y": 517,
+   "w": 128,
+   "h": 128
   },
   "norse_curb": {
-   "x": 764,
-   "y": 388,
+   "x": 130,
+   "y": 517,
    "w": 64,
    "h": 16
   },
   "norse_column": {
-   "x": 829,
-   "y": 388,
+   "x": 195,
+   "y": 517,
    "w": 48,
    "h": 128
   },
   "norse_column_trim": {
-   "x": 878,
-   "y": 388,
+   "x": 244,
+   "y": 517,
    "w": 48,
    "h": 16
   },
   "norse_wall_a": {
-   "x": 927,
-   "y": 388,
+   "x": 293,
+   "y": 517,
    "w": 64,
    "h": 96
   },
   "norse_wall_b": {
-   "x": 1,
+   "x": 358,
    "y": 517,
    "w": 64,
    "h": 96
   },
   "norse_wall_c": {
-   "x": 66,
+   "x": 423,
    "y": 517,
    "w": 64,
    "h": 96
   },
   "steppe_roof_a": {
-   "x": 131,
+   "x": 488,
    "y": 517,
    "w": 64,
    "h": 128
   },
   "steppe_roof_b": {
-   "x": 196,
+   "x": 553,
    "y": 517,
    "w": 64,
    "h": 128
   },
   "steppe_door": {
-   "x": 261,
+   "x": 618,
    "y": 517,
    "w": 52,
    "h": 67
   },
   "steppe_window": {
-   "x": 314,
+   "x": 671,
    "y": 517,
    "w": 31,
    "h": 32
   },
   "steppe_floor": {
-   "x": 346,
+   "x": 703,
    "y": 517,
-   "w": 64,
-   "h": 64
+   "w": 128,
+   "h": 128
   },
   "steppe_curb": {
-   "x": 411,
+   "x": 832,
    "y": 517,
    "w": 64,
    "h": 16
   },
   "steppe_column": {
-   "x": 476,
+   "x": 897,
    "y": 517,
    "w": 48,
    "h": 128
   },
   "steppe_column_trim": {
-   "x": 525,
+   "x": 946,
    "y": 517,
    "w": 48,
    "h": 16
   },
   "steppe_wall_a": {
-   "x": 574,
-   "y": 517,
+   "x": 1,
+   "y": 646,
    "w": 64,
    "h": 96
   },
   "steppe_wall_b": {
-   "x": 639,
-   "y": 517,
+   "x": 66,
+   "y": 646,
    "w": 64,
    "h": 96
   },
   "steppe_wall_c": {
-   "x": 704,
-   "y": 517,
+   "x": 131,
+   "y": 646,
    "w": 64,
    "h": 96
   },
   "log_aged": {
-   "x": 769,
-   "y": 517,
+   "x": 196,
+   "y": 646,
    "w": 192,
    "h": 96
   },
   "log_aged_shade": {
-   "x": 1,
+   "x": 389,
    "y": 646,
    "w": 192,
    "h": 96
   },
   "plank_aged": {
-   "x": 194,
+   "x": 582,
    "y": 646,
    "w": 192,
    "h": 96
   },
   "plank_aged_shade": {
-   "x": 387,
+   "x": 775,
    "y": 646,
    "w": 192,
    "h": 96
   },
   "daub_aged": {
-   "x": 580,
-   "y": 646,
+   "x": 1,
+   "y": 743,
    "w": 192,
    "h": 96
   },
   "daub_aged_shade": {
-   "x": 773,
-   "y": 646,
+   "x": 194,
+   "y": 743,
    "w": 192,
    "h": 96
   },
   "stone_aged": {
-   "x": 1,
+   "x": 387,
    "y": 743,
    "w": 192,
    "h": 96
   },
   "stone_aged_shade": {
-   "x": 194,
+   "x": 580,
    "y": 743,
    "w": 192,
    "h": 96
   },
   "brick_aged": {
-   "x": 387,
+   "x": 773,
    "y": 743,
    "w": 192,
    "h": 96
   },
   "brick_aged_shade": {
-   "x": 580,
-   "y": 743,
+   "x": 1,
+   "y": 840,
    "w": 192,
    "h": 96
   },
   "hellenic_a_aged": {
-   "x": 773,
-   "y": 743,
+   "x": 194,
+   "y": 840,
    "w": 192,
    "h": 96
   },
   "hellenic_a_aged_shade": {
-   "x": 1,
+   "x": 387,
    "y": 840,
    "w": 192,
    "h": 96
   },
   "hellenic_b_aged": {
-   "x": 194,
+   "x": 580,
    "y": 840,
    "w": 192,
    "h": 96
   },
   "hellenic_b_aged_shade": {
-   "x": 387,
+   "x": 773,
    "y": 840,
    "w": 192,
    "h": 96
   },
   "hellenic_c_aged": {
-   "x": 580,
-   "y": 840,
+   "x": 1,
+   "y": 937,
    "w": 192,
    "h": 96
   },
   "hellenic_c_aged_shade": {
-   "x": 773,
-   "y": 840,
+   "x": 194,
+   "y": 937,
    "w": 192,
    "h": 96
   },
   "nilotic_a_aged": {
-   "x": 1,
+   "x": 387,
    "y": 937,
    "w": 192,
    "h": 96
   },
   "nilotic_a_aged_shade": {
-   "x": 194,
+   "x": 580,
    "y": 937,
    "w": 192,
    "h": 96
   },
   "nilotic_b_aged": {
-   "x": 387,
+   "x": 773,
    "y": 937,
    "w": 192,
    "h": 96
   },
   "nilotic_b_aged_shade": {
-   "x": 580,
-   "y": 937,
+   "x": 1,
+   "y": 1034,
    "w": 192,
    "h": 96
   },
   "nilotic_c_aged": {
-   "x": 773,
-   "y": 937,
+   "x": 194,
+   "y": 1034,
    "w": 192,
    "h": 96
   },
   "nilotic_c_aged_shade": {
-   "x": 1,
+   "x": 387,
    "y": 1034,
    "w": 192,
    "h": 96
   },
   "mesopotamian_a_aged": {
-   "x": 194,
+   "x": 580,
    "y": 1034,
    "w": 192,
    "h": 96
   },
   "mesopotamian_a_aged_shade": {
-   "x": 387,
+   "x": 773,
    "y": 1034,
    "w": 192,
    "h": 96
   },
   "mesopotamian_b_aged": {
-   "x": 580,
-   "y": 1034,
+   "x": 1,
+   "y": 1131,
    "w": 192,
    "h": 96
   },
   "mesopotamian_b_aged_shade": {
-   "x": 773,
-   "y": 1034,
+   "x": 194,
+   "y": 1131,
    "w": 192,
    "h": 96
   },
   "mesopotamian_c_aged": {
-   "x": 1,
+   "x": 387,
    "y": 1131,
    "w": 192,
    "h": 96
   },
   "mesopotamian_c_aged_shade": {
-   "x": 194,
+   "x": 580,
    "y": 1131,
    "w": 192,
    "h": 96
   },
   "forest_a_aged": {
-   "x": 387,
+   "x": 773,
    "y": 1131,
    "w": 192,
    "h": 96
   },
   "forest_a_aged_shade": {
-   "x": 580,
-   "y": 1131,
+   "x": 1,
+   "y": 1228,
    "w": 192,
    "h": 96
   },
   "forest_b_aged": {
-   "x": 773,
-   "y": 1131,
+   "x": 194,
+   "y": 1228,
    "w": 192,
    "h": 96
   },
   "forest_b_aged_shade": {
-   "x": 1,
+   "x": 387,
    "y": 1228,
    "w": 192,
    "h": 96
   },
   "forest_c_aged": {
-   "x": 194,
+   "x": 580,
    "y": 1228,
    "w": 192,
    "h": 96
   },
   "forest_c_aged_shade": {
-   "x": 387,
+   "x": 773,
    "y": 1228,
    "w": 192,
    "h": 96
   },
   "norse_a_aged": {
-   "x": 580,
-   "y": 1228,
+   "x": 1,
+   "y": 1325,
    "w": 192,
    "h": 96
   },
   "norse_a_aged_shade": {
-   "x": 773,
-   "y": 1228,
+   "x": 194,
+   "y": 1325,
    "w": 192,
    "h": 96
   },
   "norse_b_aged": {
-   "x": 1,
+   "x": 387,
    "y": 1325,
    "w": 192,
    "h": 96
   },
   "norse_b_aged_shade": {
-   "x": 194,
+   "x": 580,
    "y": 1325,
    "w": 192,
    "h": 96
   },
   "norse_c_aged": {
-   "x": 387,
+   "x": 773,
    "y": 1325,
    "w": 192,
    "h": 96
   },
   "norse_c_aged_shade": {
-   "x": 580,
-   "y": 1325,
-   "w": 192,
-   "h": 96
-  },
-  "steppe_a_aged": {
-   "x": 773,
-   "y": 1325,
-   "w": 192,
-   "h": 96
-  },
-  "steppe_a_aged_shade": {
    "x": 1,
    "y": 1422,
    "w": 192,
    "h": 96
   },
-  "steppe_b_aged": {
+  "steppe_a_aged": {
    "x": 194,
    "y": 1422,
    "w": 192,
    "h": 96
   },
-  "steppe_b_aged_shade": {
+  "steppe_a_aged_shade": {
    "x": 387,
    "y": 1422,
    "w": 192,
    "h": 96
   },
-  "steppe_c_aged": {
+  "steppe_b_aged": {
    "x": 580,
    "y": 1422,
    "w": 192,
    "h": 96
   },
-  "steppe_c_aged_shade": {
+  "steppe_b_aged_shade": {
    "x": 773,
    "y": 1422,
    "w": 192,
    "h": 96
   },
-  "roof_tile_aged": {
+  "steppe_c_aged": {
    "x": 1,
+   "y": 1519,
+   "w": 192,
+   "h": 96
+  },
+  "steppe_c_aged_shade": {
+   "x": 194,
+   "y": 1519,
+   "w": 192,
+   "h": 96
+  },
+  "roof_tile_aged": {
+   "x": 387,
    "y": 1519,
    "w": 128,
    "h": 256
   },
   "roof_shingle_aged": {
-   "x": 130,
+   "x": 516,
    "y": 1519,
    "w": 128,
    "h": 256
   },
   "roof_thatch_aged": {
-   "x": 259,
+   "x": 645,
    "y": 1519,
    "w": 128,
    "h": 256
   },
   "hellenic_roof_a_aged": {
-   "x": 388,
+   "x": 774,
    "y": 1519,
    "w": 128,
    "h": 256
   },
   "hellenic_roof_b_aged": {
-   "x": 517,
-   "y": 1519,
-   "w": 128,
-   "h": 256
-  },
-  "nilotic_roof_a_aged": {
-   "x": 646,
-   "y": 1519,
-   "w": 128,
-   "h": 256
-  },
-  "nilotic_roof_b_aged": {
-   "x": 775,
-   "y": 1519,
-   "w": 128,
-   "h": 256
-  },
-  "mesopotamian_roof_a_aged": {
    "x": 1,
    "y": 1776,
    "w": 128,
    "h": 256
   },
-  "mesopotamian_roof_b_aged": {
+  "nilotic_roof_a_aged": {
    "x": 130,
    "y": 1776,
    "w": 128,
    "h": 256
   },
-  "forest_roof_a_aged": {
+  "nilotic_roof_b_aged": {
    "x": 259,
    "y": 1776,
    "w": 128,
    "h": 256
   },
-  "forest_roof_b_aged": {
+  "mesopotamian_roof_a_aged": {
    "x": 388,
    "y": 1776,
    "w": 128,
    "h": 256
   },
-  "norse_roof_a_aged": {
+  "mesopotamian_roof_b_aged": {
    "x": 517,
    "y": 1776,
    "w": 128,
    "h": 256
   },
-  "norse_roof_b_aged": {
+  "forest_roof_a_aged": {
    "x": 646,
    "y": 1776,
    "w": 128,
    "h": 256
   },
-  "steppe_roof_a_aged": {
+  "forest_roof_b_aged": {
    "x": 775,
    "y": 1776,
    "w": 128,
    "h": 256
   },
-  "steppe_roof_b_aged": {
+  "norse_roof_a_aged": {
    "x": 1,
+   "y": 2033,
+   "w": 128,
+   "h": 256
+  },
+  "norse_roof_b_aged": {
+   "x": 130,
+   "y": 2033,
+   "w": 128,
+   "h": 256
+  },
+  "steppe_roof_a_aged": {
+   "x": 259,
+   "y": 2033,
+   "w": 128,
+   "h": 256
+  },
+  "steppe_roof_b_aged": {
+   "x": 388,
    "y": 2033,
    "w": 128,
    "h": 256
