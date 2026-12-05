@@ -3,6 +3,7 @@
 // failures climb back up (FSM -> GOAP replan -> HTN method switch -> Utility
 // cooldown), each with a reason in the trace.
 
+#include <unordered_set>
 #include <algorithm>
 #include <cmath>
 
@@ -778,7 +779,18 @@ void installAi(World& w) {
         { StepProf::Scope ps(world.prof, "faceAll"); faceAll(world); } // AL-108
     });
     w.setFineHook([](World& world) {
-        for (auto& [id, c] : world.characters()) fineCharacter(world, c);
+        // One handed food, spoken to, treated waits for the act to end: who
+        // is the target of a person's act at this moment does not walk off.
+        std::unordered_set<EntityId> held;
+        for (const auto& [id, c] : world.characters()) {
+            const FsmState& f = c.ai.fsm;
+            if (c.isAnimal() || !c.body.alive || f.target == kNone || f.target == id) continue;
+            if (f.state == "Idle" || f.state == "Move" || f.state == "Wait" || f.interaction == "goto") continue;
+            if (const InteractionDef* d = world.content().interaction(f.interaction); d && d->targetsCharacter())
+                held.insert(f.target);
+        }
+        for (auto& [id, c] : world.characters())
+            if (!held.count(id)) fineCharacter(world, c);
         transportTick(world); // the mount goes on under its rider
         undeadTick(world, true);
         captivesFollow(world);

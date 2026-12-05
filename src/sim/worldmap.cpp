@@ -308,7 +308,7 @@ bool lairRaids(World& w, WorldMapState& s, int day) {
         const double perYear = raid.value("per_year", 0.0);
         if (perYear <= 0.0 || (day + static_cast<int>(p.id)) % 30 != 0) continue;
         Rng rng = agentRng(w.seed(), p.id, day, "worldmap:lair_raid");
-        if (!rng.chance(perYear * 30.0 / kDaysPerYear)) continue;
+        if (!rng.chance(perYear * 30.0 / kLegacyDaysPerYear)) continue;
         const double reach = raid.value("km", 15.0);
         Settlement* best = nullptr;
         double bd = reach;

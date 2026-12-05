@@ -291,10 +291,11 @@ Content Content::fromJson(const Json& items, const Json& objects, const Json& ne
             cd.seedPerStrip = std::max(1, opt(k, "seed_per_strip", cd.seedPerStrip));
             cd.grainPerSheaf = std::max(1, opt(k, "grain_per_sheaf", cd.grainPerSheaf));
             if (k.contains("sow")) {
-                cd.sowFrom = k.at("sow").at(0).get<int>();
-                cd.sowTo = k.at("sow").at(1).get<int>();
+                // LR-210: days of the 360-day year in the data -> the calendar
+                cd.sowFrom = calendarDay(k.at("sow").at(0).get<int>());
+                cd.sowTo = calendarDay(k.at("sow").at(1).get<int>());
             }
-            cd.growDays = opt(k, "grow_days", cd.growDays);
+            cd.growDays = calendarDays(opt(k, "grow_days", cd.growDays));
             if (k.contains("yield")) {
                 cd.yieldLo = k.at("yield").at(0).get<double>();
                 cd.yieldHi = k.at("yield").at(1).get<double>();
@@ -305,7 +306,7 @@ Content Content::fromJson(const Json& items, const Json& objects, const Json& ne
             cd.frostC = opt(k, "frost_c", cd.frostC);
             cd.frostLoss = opt(k, "frost_loss", cd.frostLoss);
             cd.wetHarvestMm = opt(k, "wet_harvest_mm", cd.wetHarvestMm);
-            cd.weedsEvery = std::max(1, opt(k, "weeds_every", cd.weedsEvery));
+            cd.weedsEvery = std::max(1, calendarDays(opt(k, "weeds_every", cd.weedsEvery)));
             cd.weedLoss = opt(k, "weed_loss", cd.weedLoss);
             cd.spoilAfter = opt(k, "spoil_after", cd.spoilAfter);
             cd.spoilPerDay = opt(k, "spoil_per_day", cd.spoilPerDay);
@@ -685,7 +686,7 @@ Content Content::fromJson(const Json& items, const Json& objects, const Json& ne
             }
         }
         s.hungerPerDay = opt(j, "hunger_per_day", 0.0);
-        s.breedEveryDays = opt(j, "breed_every_days", 0);
+        s.breedEveryDays = calendarDays(opt(j, "breed_every_days", 0));
         s.territoryM = opt(j, "territory_m", 0.0);
         s.starveDays = opt(j, "starve_days", 0);
         s.growthPerYear = opt(j, "growth_per_year", 0.0);
@@ -711,12 +712,15 @@ Content Content::fromJson(const Json& items, const Json& objects, const Json& ne
                 pr.from = pj["days"].at(0).get<int>();
                 pr.to = pj["days"].at(1).get<int>();
             }
+            // LR-210: days of the 360-day year in the data -> the calendar
+            pr.from = calendarDay(pr.from);
+            pr.to = calendarDay(pr.to);
             pr.capPerHead = opt(pj, "cap_per_head", pr.capPerHead);
             s.products.push_back(pr);
         }
         if (j.contains("breed_season")) {
-            s.breedFrom = j["breed_season"].at(0).get<int>();
-            s.breedTo = j["breed_season"].at(1).get<int>();
+            s.breedFrom = calendarDay(j["breed_season"].at(0).get<int>());
+            s.breedTo = calendarDay(j["breed_season"].at(1).get<int>());
         }
         if (j.contains("brood")) {
             s.broodLo = j["brood"].at(0).get<int>();
@@ -725,8 +729,8 @@ Content Content::fromJson(const Json& items, const Json& objects, const Json& ne
         if (j.contains("cull")) {
             const Json& cj = j["cull"];
             if (cj.contains("days")) {
-                s.cullFrom = cj["days"].at(0).get<int>();
-                s.cullTo = cj["days"].at(1).get<int>();
+                s.cullFrom = calendarDay(cj["days"].at(0).get<int>());
+                s.cullTo = calendarDay(cj["days"].at(1).get<int>());
             }
             s.keep = opt(cj, "keep", 0);
         }

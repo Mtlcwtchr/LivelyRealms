@@ -76,7 +76,7 @@ int inv(const Character& c, const std::string& item) {
 
 Character* aCook(World& w) {
     for (auto& [id, c] : w.characters())
-        if (!c.isAnimal() && c.body.alive && c.body.ageDays >= 16 * 360 && c.status.family != kNone) return &c;
+        if (!c.isAnimal() && c.body.alive && c.body.ageDays >= 16 * kDaysPerYear && c.status.family != kNone) return &c;
     return nullptr;
 }
 

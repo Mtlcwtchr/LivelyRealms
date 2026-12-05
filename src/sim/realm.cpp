@@ -1529,13 +1529,14 @@ void economyDaily(Ctx& x) {
     const bool harvestDay = x.w.season() == "autumn" && (x.day == 0 || [&] {
         // the first day of autumn
         const int doy = (x.w.startDay() + x.day) % kDaysPerYear;
-        return doy % 90 == 0;
+        return doy % kDaysPerSeason == 0;
     }());
     if (harvestDay && x.day > 0) {
         if (x.s.harvest < 0.75) log(x, "harvest_bad", {{"n", static_cast<int>(std::round(x.s.harvest * 100))}});
         else if (x.s.harvest > 1.25) log(x, "harvest_good", {{"n", static_cast<int>(std::round(x.s.harvest * 100))}});
     }
-    const double yieldDays = num(x.r.eco, "year_yield_days", 400);
+    // LR-210: a harvest feeds a year; the data counts it on the 360-day year
+    const double yieldDays = num(x.r.eco, "year_yield_days", 400) * kCalendarScale;
     const double cap = num(x.r.eco, "food_cap_days", 420);
     const double keep = std::pow(0.5, 1.0 / num(x.r.cls, "income_halflife_days", 180));
     for (Settlement& p : polities(x)) {
@@ -1554,7 +1555,7 @@ void economyDaily(Ctx& x) {
         }
         p.food = std::min(p.food, p.pop * cap);
         p.food -= p.pop;
-        const double made = p.pop * incomePerHead(x.r, p) / kDaysPerYear;
+        const double made = p.pop * incomePerHead(x.r, p) / kLegacyDaysPerYear; // trade keeps its pace per day
         p.wealth += made;
         p.income["crafts"] += made;
         const double target = std::round(p.pop * militiaShare(x.r, p));
@@ -1850,7 +1851,7 @@ int aliveFigures(Ctx& x) {
 void notables(Ctx& x) {
     if (aliveFigures(x) >= inum(x.r.fig, "max_alive", 120)) return;
     Rng rng = agentRng(x.w.seed(), 0, x.w.now(), "realm:notables");
-    const double perDay = num(x.r.fig, "notables_yearly", 2.0) / kDaysPerYear;
+    const double perDay = num(x.r.fig, "notables_yearly", 2.0) / kLegacyDaysPerYear;
     if (!rng.chance(perDay)) return;
     std::vector<EntityId> homes;
     std::vector<double> wts;
@@ -2624,7 +2625,7 @@ void peoplesDaily(Ctx& x) {
         if (!r.settlementTag.empty()) kindTags.insert(r.settlementTag);
     for (Settlement& p : polities(x)) {
         if (p.ruined) continue;
-        const int phase = (x.day + static_cast<int>(p.id)) % kDaysPerYear;
+        const int phase = (x.day + static_cast<int>(p.id)) % kLegacyDaysPerYear;
         const bool unread = std::none_of(kindTags.begin(), kindTags.end(), [&](const std::string& t) { return p.tagged(t); });
         if (phase % 90 == 0 || (unread && !p.peoples.empty())) {
             std::map<std::string, int> count;
@@ -2687,7 +2688,7 @@ void tributeDaily(Ctx& x) {
         to->wealth += paid;
         if (paid + 0.5 < p.tribute) {
             grieve(x, to->id, p.id, "tribute", 0.25);
-            if (firstTime(x, "unpaid_" + std::to_string(p.id) + "_" + std::to_string(x.day / kDaysPerYear)))
+            if (firstTime(x, "unpaid_" + std::to_string(p.id) + "_" + std::to_string(x.day / kLegacyDaysPerYear)))
                 log(x, "tribute_unpaid", {{"pol", p.id}, {"pol2", to->id}});
         }
         // tribute ends after its years, vassalage does not
@@ -2697,7 +2698,7 @@ void tributeDaily(Ctx& x) {
                 since = std::max(since, wr.last);
         for (const auto& o : x.s.offers)
             if (o.kind == "tribute" && o.status == "accepted" && o.from == to->id && o.to == p.id) since = std::max(since, o.day);
-        if (p.liege != to->id && since >= 0 && x.day - since > inum(x.r.pol, "tribute_years", 3) * kDaysPerYear) {
+        if (p.liege != to->id && since >= 0 && x.day - since > inum(x.r.pol, "tribute_years", 3) * kLegacyDaysPerYear) {
             p.tributeTo = kNone;
             p.tribute = 0;
             log(x, "tribute_ends", {{"pol", p.id}, {"pol2", to->id}});

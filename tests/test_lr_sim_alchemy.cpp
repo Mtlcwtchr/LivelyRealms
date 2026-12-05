@@ -229,7 +229,7 @@ TEST(lr_alchemy_drinking_in_the_sim) {
     installAi(w);
     Character* c = nullptr;
     for (auto& [id, x] : w.characters())
-        if (!x.isAnimal() && x.body.alive && x.body.ageDays >= 16 * 360) {
+        if (!x.isAnimal() && x.body.alive && x.body.ageDays >= 16 * kDaysPerYear) {
             c = &x;
             break;
         }
@@ -275,7 +275,7 @@ TEST(lr_alchemy_runes_fire_through_magic) {
     installAi(w);
     std::vector<Character*> people;
     for (auto& [id, x] : w.characters())
-        if (!x.isAnimal() && x.body.alive && x.body.ageDays >= 16 * 360) people.push_back(&x);
+        if (!x.isAnimal() && x.body.alive && x.body.ageDays >= 16 * kDaysPerYear) people.push_back(&x);
     CHECK(people.size() >= 2);
     if (people.size() < 2) return;
     Character& holder = *people[0];

@@ -3,6 +3,7 @@
 // engine or renderer dependency; determinism comes from Rng seeded by hashes of
 // (world seed, entity, tick, salt), never from iteration order or wall clock.
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <string>
@@ -19,8 +20,35 @@ constexpr EntityId kNone = 0;
 
 // One tick is ten game minutes.
 constexpr Tick kTicksPerDay = 144;
-constexpr int kDaysPerYear = 360;
+// LR-210: the year is 4 weeks of 7 days, a week is a season (as in RimWorld).
+// Age, seasons, crops, breeding, pregnancy, holy days go by this year.
+constexpr int kDaysPerYear = 28;
+constexpr int kDaysPerSeason = kDaysPerYear / 4;
 constexpr Tick kTicksPerYear = kTicksPerDay * kDaysPerYear;
+
+// The year the data is written in: days of the year (sow windows, breeding
+// seasons, holy days, start_day) and cycle lengths (grow_days, pregnancy) in
+// content are on a 360-day year and are mapped onto the calendar at load.
+// Economy and politics rates ("per year" of trade, tribute, notables) still
+// count by it, so their pace per day stays the same until balancing.
+constexpr int kLegacyDaysPerYear = 360;
+
+// A day of the 360-day year in the data -> a day of the calendar year.
+inline int calendarDay(int legacyDay) {
+    const int d = ((legacyDay % kLegacyDaysPerYear) + kLegacyDaysPerYear) % kLegacyDaysPerYear;
+    return d * kDaysPerYear / kLegacyDaysPerYear;
+}
+
+// A length in days of the 360-day year's cycle (crop growth, pregnancy,
+// breeding interval) -> days of the calendar; 0 stays 0, anything else >= 1.
+inline int calendarDays(double legacyDays) {
+    if (legacyDays <= 0.0) return 0;
+    return std::max(1, static_cast<int>(std::lround(legacyDays * kDaysPerYear / kLegacyDaysPerYear)));
+}
+
+// How many calendar days per day of the 360-day year (for rates per day of a
+// yearly cycle, e.g. the old-age hazard).
+constexpr double kCalendarScale = static_cast<double>(kDaysPerYear) / kLegacyDaysPerYear;
 
 inline std::uint64_t mix64(std::uint64_t x) {
     x += 0x9e3779b97f4a7c15ull;
