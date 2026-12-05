@@ -753,3 +753,42 @@ TEST(lr_craft_commands_and_names) {
     CHECK(craftItemName(loc, "en", data(), bar) == "iron bar");
     CHECK(craftItemName(loc, "ru", data(), bar).find("\xd0\xb1\xd1\x80\xd1\x83\xd1\x81\xd0\xbe\xd0\xba") != std::string::npos);
 }
+
+TEST(lr_craft_stone_on_a_stick_is_an_axe) {
+    // LR-219: a stone joined to a branch is a stone axe, not «самоделка»
+    const CraftData& d = data();
+    Workplace bare; // by hand, no station, no tools
+    Actor a = actorWith(0.3);
+    for (const char* stone : {"granite", "flint"}) {
+        for (bool flip : {false, true}) {
+            StepInput in{"join", {{"a", {rawItem(d, flip ? "willow_withy" : stone)}},
+                                  {"b", {rawItem(d, flip ? stone : "willow_withy")}}}, {}};
+            int axes = 0;
+            for (std::uint64_t s = 1; s <= 6; ++s) {
+                StepResult r = runStep(d, in, a, bare, 9, s, 0);
+                if (!r.hasOut) continue;
+                if (r.out.form == "stone_axe") ++axes;
+                else std::cerr << "    " << stone << (flip ? " (flip)" : "") << ": " << r.out.form << "\n";
+                CHECK(r.out.form != "improvised_thing");
+                if (r.out.form == "stone_axe") {
+                    CHECK(r.out.kind == "weapon");
+                    CHECK(r.out.derivedStr["weapon_id"] == "axe");
+                    CHECK(r.out.derived["damage_mult"] > 0.3);
+                }
+            }
+            CHECK(axes >= 4);
+        }
+    }
+    // the stone on a log (already a shaft) is an axe too
+    {
+        StepInput in{"join", {{"a", {rawItem(d, "granite")}}, {"b", {rawItem(d, "oak_wood")}}}, {}};
+        StepResult r = runStep(d, in, a, bare, 9, 3, 0);
+        CHECK(r.hasOut && r.out.form == "stone_axe");
+    }
+    // two branches stay what they were (no head): not an axe
+    {
+        StepInput in{"join", {{"a", {rawItem(d, "willow_withy")}}, {"b", {rawItem(d, "willow_withy")}}}, {}};
+        StepResult r = runStep(d, in, a, bare, 9, 3, 0);
+        CHECK(!r.hasOut || r.out.form != "stone_axe");
+    }
+}

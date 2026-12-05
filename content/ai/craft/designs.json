@@ -2878,6 +2878,23 @@
    ]
   },
   {
+   "id": "stone_axe",
+   "form": "stone_axe",
+   "steps": [
+    {
+     "process": "join",
+     "slots": {
+      "a": [
+       "mat:granite"
+      ],
+      "b": [
+       "mat:willow_withy"
+      ]
+     }
+    }
+   ]
+  },
+  {
    "id": "broom",
    "form": "broom",
    "steps": [
