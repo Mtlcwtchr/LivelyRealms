@@ -1,4 +1,5 @@
 #include "sim/trade.hpp"
+#include "sim/amends.hpp"
 #include "sim/data_fs.hpp"
 
 #include <algorithm>
@@ -688,6 +689,10 @@ void carryOut(World& w, Character& A, Character& Rp, const Offer& o, const DealE
         trace(w, Rp, 'E', "trade." + o.mode + "_" + word, p);
         const std::string intent = "trade." + o.mode + "." + word;
         line(w, Rp, A, word == "dislike" ? "accept" : "thank", intent, give, get, 0);
+        // LR-204: a gift to one wronged by the giver goes toward the loss
+        int value = 0;
+        for (const auto& [it, n] : o.give) value += static_cast<int>(std::lround(baseValue(C, it) * n));
+        amendsAfterGift(w, A, Rp, value);
         return;
     }
     // a trade: fair dealing builds a little trust both ways

@@ -110,7 +110,7 @@ TEST(lr_dialogue_corpus_is_deterministic) {
 TEST(lr_dialogue_corpus_real_content_quality) {
     for (const char* lang : {"ru", "en"}) {
         CorpusOptions o;
-        o.count = 600;
+        o.count = 1400; // LR-204: every other line aims at a rule; enough lines for all ~650 to get their turn
         o.seed = 1;
         o.lang = lang;
         const auto lines = generateDialogueCorpus(realContent(), realLoc(), o);

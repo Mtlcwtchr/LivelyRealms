@@ -1,0 +1,175 @@
+{
+ "_doc": "LR-204. Ответ обиженного на извинение и возмещение (src/sim/amends.cpp verdict): act=amends, intent = apology_nothing (обиды нет) | apology_refuse (не простил, ущерба нет) | apology_refuse_pay (не простил, есть долг) | apology_taken (простил) | apology_taken_pay (простил, но долг остаётся) | paid_part (часть долга) | paid_full (в расчёте). Аргументы строк: {debt} - сколько монет ещё должен, {paid} - сколько сейчас дал, {loss} - что было взято. .warm - к тому, кого любит (rel.affinity>=0.4), .cold - к недругу (rel.enmity>=0.3).",
+ "rules": [
+  {
+   "id": "amends.fallback",
+   "when": [
+    "act=amends"
+   ],
+   "say": "say.amends.fallback"
+  },
+  {
+   "id": "amends.apology_nothing",
+   "when": [
+    "act=amends",
+    "intent=apology_nothing",
+    "time"
+   ],
+   "say": "say.amends.apology_nothing"
+  },
+  {
+   "id": "amends.apology_refuse",
+   "when": [
+    "act=amends",
+    "intent=apology_refuse",
+    "time"
+   ],
+   "say": "say.amends.apology_refuse"
+  },
+  {
+   "id": "amends.apology_refuse.warm",
+   "when": [
+    "act=amends",
+    "intent=apology_refuse",
+    "time",
+    "rel.affinity>=0.4"
+   ],
+   "say": "say.amends.apology_refuse.warm"
+  },
+  {
+   "id": "amends.apology_refuse.cold",
+   "when": [
+    "act=amends",
+    "intent=apology_refuse",
+    "time",
+    "rel.enmity>=0.3"
+   ],
+   "say": "say.amends.apology_refuse.cold"
+  },
+  {
+   "id": "amends.apology_refuse_pay",
+   "when": [
+    "act=amends",
+    "intent=apology_refuse_pay",
+    "time"
+   ],
+   "say": "say.amends.apology_refuse_pay"
+  },
+  {
+   "id": "amends.apology_refuse_pay.warm",
+   "when": [
+    "act=amends",
+    "intent=apology_refuse_pay",
+    "time",
+    "rel.affinity>=0.4"
+   ],
+   "say": "say.amends.apology_refuse_pay.warm"
+  },
+  {
+   "id": "amends.apology_refuse_pay.cold",
+   "when": [
+    "act=amends",
+    "intent=apology_refuse_pay",
+    "time",
+    "rel.enmity>=0.3"
+   ],
+   "say": "say.amends.apology_refuse_pay.cold"
+  },
+  {
+   "id": "amends.apology_taken",
+   "when": [
+    "act=amends",
+    "intent=apology_taken",
+    "time"
+   ],
+   "say": "say.amends.apology_taken"
+  },
+  {
+   "id": "amends.apology_taken.warm",
+   "when": [
+    "act=amends",
+    "intent=apology_taken",
+    "time",
+    "rel.affinity>=0.4"
+   ],
+   "say": "say.amends.apology_taken.warm"
+  },
+  {
+   "id": "amends.apology_taken.cold",
+   "when": [
+    "act=amends",
+    "intent=apology_taken",
+    "time",
+    "rel.enmity>=0.3"
+   ],
+   "say": "say.amends.apology_taken.cold"
+  },
+  {
+   "id": "amends.apology_taken_pay",
+   "when": [
+    "act=amends",
+    "intent=apology_taken_pay",
+    "time"
+   ],
+   "say": "say.amends.apology_taken_pay"
+  },
+  {
+   "id": "amends.apology_taken_pay.warm",
+   "when": [
+    "act=amends",
+    "intent=apology_taken_pay",
+    "time",
+    "rel.affinity>=0.4"
+   ],
+   "say": "say.amends.apology_taken_pay.warm"
+  },
+  {
+   "id": "amends.apology_taken_pay.cold",
+   "when": [
+    "act=amends",
+    "intent=apology_taken_pay",
+    "time",
+    "rel.enmity>=0.3"
+   ],
+   "say": "say.amends.apology_taken_pay.cold"
+  },
+  {
+   "id": "amends.paid_part",
+   "when": [
+    "act=amends",
+    "intent=paid_part",
+    "time"
+   ],
+   "say": "say.amends.paid_part"
+  },
+  {
+   "id": "amends.paid_full",
+   "when": [
+    "act=amends",
+    "intent=paid_full",
+    "time"
+   ],
+   "say": "say.amends.paid_full"
+  },
+  {
+   "id": "amends.paid_full.warm",
+   "when": [
+    "act=amends",
+    "intent=paid_full",
+    "time",
+    "rel.affinity>=0.4"
+   ],
+   "say": "say.amends.paid_full.warm"
+  },
+  {
+   "id": "amends.paid_full.cold",
+   "when": [
+    "act=amends",
+    "intent=paid_full",
+    "time",
+    "rel.enmity>=0.3"
+   ],
+   "say": "say.amends.paid_full.cold"
+  }
+ ]
+}

@@ -1,5 +1,5 @@
 {
- "_doc": "AL-73 (\"time\" in every rule: always true, it makes the rule more specific than the act-only port.* lines): lines of a talk between two people (social_chain.cpp talkLine/talkBeat): intent = <beat>.<group> (social_chains.json talk.groups), then <beat> alone. Beats: talk_open (the one who starts), talk_yes / talk_busy (the other agrees; over work), talk_body / talk_reply / talk_reply_busy (one tells, the other answers), talk_bye / talk_bye_busy. refuse intent=busy: one at work or engaged says no.",
+ "_doc": "AL-73 (\"time\" in every rule: always true, it makes the rule more specific than the act-only port.* lines): lines of a talk between two people (social_chain.cpp talkLine/talkBeat): intent = <beat>.<group> (social_chains.json talk.groups), then <beat> alone. Beats: talk_open (the one who starts), talk_yes / talk_busy (the other agrees; over work), talk_body / talk_reply / talk_reply_busy (one tells, the other answers), talk_bye / talk_bye_busy. refuse intent=busy: one at work or engaged says no. LR-204: talk_reply_accused / talk_reply_deed / talk_reply_thanked - ответ на то, о чём сказали (обвинение слушателя, чужой проступок, благодарность); .warm/.cold/сезон/ночь/настроение - вариации болтовни с cooldown pair:1d, чтобы не повторялись; talk_reply.sorry.grudge - на извинение при живой обиде (вердикт следует отдельно, amends).",
  "rules": [
   {
    "id": "talk.talk_open",
@@ -801,6 +801,227 @@
     "time"
    ],
    "say": "say.talk.refuse_busy"
+  },
+  {
+   "id": "talk.talk_reply_accused",
+   "when": [
+    "act=inform",
+    "intent=talk_reply_accused",
+    "time"
+   ],
+   "say": "say.talk.talk_reply_accused"
+  },
+  {
+   "id": "talk.talk_reply_accused.honest",
+   "when": [
+    "act=inform",
+    "intent=talk_reply_accused",
+    "time",
+    "speaker.trait=honest"
+   ],
+   "say": "say.talk.talk_reply_accused.honest"
+  },
+  {
+   "id": "talk.talk_reply_accused.proud",
+   "when": [
+    "act=inform",
+    "intent=talk_reply_accused",
+    "time",
+    "speaker.trait=proud|stubborn"
+   ],
+   "say": "say.talk.talk_reply_accused.proud"
+  },
+  {
+   "id": "talk.talk_reply_deed",
+   "when": [
+    "act=inform",
+    "intent=talk_reply_deed",
+    "time"
+   ],
+   "say": "say.talk.talk_reply_deed"
+  },
+  {
+   "id": "talk.talk_reply_thanked",
+   "when": [
+    "act=inform",
+    "intent=talk_reply_thanked",
+    "time"
+   ],
+   "say": "say.talk.talk_reply_thanked"
+  },
+  {
+   "id": "talk.talk_body.chat.warm",
+   "when": [
+    "act=inform",
+    "intent=talk_body.chat",
+    "time",
+    "rel.affinity>=0.4"
+   ],
+   "say": "say.talk.talk_body.chat.warm",
+   "cooldown": "pair:1d"
+  },
+  {
+   "id": "talk.talk_body.chat.cold",
+   "when": [
+    "act=inform",
+    "intent=talk_body.chat",
+    "time",
+    "rel.enmity>=0.3"
+   ],
+   "say": "say.talk.talk_body.chat.cold",
+   "cooldown": "pair:1d"
+  },
+  {
+   "id": "talk.talk_reply.chat.warm",
+   "when": [
+    "act=inform",
+    "intent=talk_reply.chat",
+    "time",
+    "rel.affinity>=0.4"
+   ],
+   "say": "say.talk.talk_reply.chat.warm",
+   "cooldown": "pair:1d"
+  },
+  {
+   "id": "talk.talk_reply.chat.cold",
+   "when": [
+    "act=inform",
+    "intent=talk_reply.chat",
+    "time",
+    "rel.enmity>=0.3"
+   ],
+   "say": "say.talk.talk_reply.chat.cold",
+   "cooldown": "pair:1d"
+  },
+  {
+   "id": "talk.talk_open.chat.warm",
+   "when": [
+    "act=greet",
+    "intent=talk_open.chat",
+    "time",
+    "rel.affinity>=0.4"
+   ],
+   "say": "say.talk.talk_open.chat.warm",
+   "cooldown": "pair:1d"
+  },
+  {
+   "id": "talk.talk_open.chat.cold",
+   "when": [
+    "act=greet",
+    "intent=talk_open.chat",
+    "time",
+    "rel.enmity>=0.3"
+   ],
+   "say": "say.talk.talk_open.chat.cold",
+   "cooldown": "pair:1d"
+  },
+  {
+   "id": "talk.talk_bye.warm",
+   "when": [
+    "act=farewell",
+    "intent=talk_bye",
+    "time",
+    "rel.affinity>=0.4"
+   ],
+   "say": "say.talk.talk_bye.warm",
+   "cooldown": "pair:1d"
+  },
+  {
+   "id": "talk.talk_bye.cold",
+   "when": [
+    "act=farewell",
+    "intent=talk_bye",
+    "time",
+    "rel.enmity>=0.3"
+   ],
+   "say": "say.talk.talk_bye.cold",
+   "cooldown": "pair:1d"
+  },
+  {
+   "id": "talk.talk_body.chat.spring",
+   "when": [
+    "act=inform",
+    "intent=talk_body.chat",
+    "time",
+    "season=spring"
+   ],
+   "say": "say.talk.talk_body.chat.spring",
+   "cooldown": "pair:1d"
+  },
+  {
+   "id": "talk.talk_body.chat.summer",
+   "when": [
+    "act=inform",
+    "intent=talk_body.chat",
+    "time",
+    "season=summer"
+   ],
+   "say": "say.talk.talk_body.chat.summer",
+   "cooldown": "pair:1d"
+  },
+  {
+   "id": "talk.talk_body.chat.autumn",
+   "when": [
+    "act=inform",
+    "intent=talk_body.chat",
+    "time",
+    "season=autumn"
+   ],
+   "say": "say.talk.talk_body.chat.autumn",
+   "cooldown": "pair:1d"
+  },
+  {
+   "id": "talk.talk_body.chat.winter",
+   "when": [
+    "act=inform",
+    "intent=talk_body.chat",
+    "time",
+    "season=winter"
+   ],
+   "say": "say.talk.talk_body.chat.winter",
+   "cooldown": "pair:1d"
+  },
+  {
+   "id": "talk.talk_body.chat.night",
+   "when": [
+    "act=inform",
+    "intent=talk_body.chat",
+    "time=night"
+   ],
+   "say": "say.talk.talk_body.chat.night",
+   "cooldown": "pair:1d"
+  },
+  {
+   "id": "talk.talk_body.chat.gloomy",
+   "when": [
+    "act=inform",
+    "intent=talk_body.chat",
+    "time",
+    "speaker.mood<0.35"
+   ],
+   "say": "say.talk.talk_body.chat.gloomy",
+   "cooldown": "pair:1d"
+  },
+  {
+   "id": "talk.talk_body.chat.cheerful",
+   "when": [
+    "act=inform",
+    "intent=talk_body.chat",
+    "time",
+    "speaker.mood>=0.7"
+   ],
+   "say": "say.talk.talk_body.chat.cheerful",
+   "cooldown": "pair:1d"
+  },
+  {
+   "id": "talk.talk_reply.sorry.grudge",
+   "when": [
+    "act=inform",
+    "intent=talk_reply.sorry",
+    "time",
+    "memory.deed"
+   ],
+   "say": "say.talk.talk_reply.sorry.grudge"
   }
  ]
 }

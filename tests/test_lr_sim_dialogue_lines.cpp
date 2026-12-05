@@ -94,7 +94,8 @@ TEST(lr_dialogue_lines_render_all) {
             if (key.find("noble") != std::string::npos) listener["reg"] = "vy";
             const Json args = {{"speaker", c.oleg}, {"listener", listener}, {"src", c.miller}, {"prop", prop},
                                {"reason", c.theft}, {"item", c.item}, {"price", 12},
-                               {"give", c.item}, {"get", c.item}}; // AL-75: the two sides of a deal
+                               {"give", c.item}, {"get", c.item}, // AL-75: the two sides of a deal
+                               {"debt", 3}, {"paid", 2}, {"loss", c.item}}; // LR-204: amends
             Json argsN = args;
             argsN["self"] = c.oleg;
             argsN["person"] = c.yarik;

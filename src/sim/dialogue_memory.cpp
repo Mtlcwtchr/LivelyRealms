@@ -10,6 +10,7 @@
 #include <memory>
 #include <mutex>
 
+#include "sim/amends.hpp"
 #include "sim/character.hpp"
 #include "sim/loc.hpp"
 #include "sim/world.hpp"
@@ -174,6 +175,9 @@ std::vector<Recollection> recall(const World& w, const Character& self, EntityId
                                  const RecallRules& r) {
     std::vector<Recollection> out;
     std::map<std::string, size_t> byTopic;
+    // LR-204: most people have settled nothing with anybody
+    const bool anyAmends = std::any_of(self.memory.begin(), self.memory.end(),
+                                       [](const MemoryEntry& m) { return m.type == "amends"; });
     for (size_t i = 0; i < self.memory.size(); ++i) {
         const MemoryEntry& m = self.memory[i];
         auto prop = propFromMemory(w, self, m, d);
@@ -209,6 +213,12 @@ std::vector<Recollection> recall(const World& w, const Character& self, EntityId
         const double fresh = r.halfLifeDays > 0.0 ? std::exp2(-days / r.halfLifeDays) : 1.0;
         rc.weight = sev * rc.epi.confidence * fresh * (rc.mine ? r.mineMult : 1.0) *
                     (prop->modality == "guess" ? r.guessMult : 1.0);
+        // LR-204: an apology taken, a loss made good - the deed weighs less, settled it is not brought up
+        if (deed && anyAmends) {
+            const int owed = rc.mine ? amendsOwed(w, m, d.predicate(prop->pred)->tags) : 0;
+            if (const double settled = amendsSettled(w, self, m, owed); settled >= 1.0) continue; // made good: let go
+            else if (settled > 0.0) rc.weight *= 1.0 - settled * amendsRules(w.content()).dampen;
+        }
         if (rc.weight < r.minWeight) continue;
         rc.topic = topicOf(*prop);
         rc.prop = std::move(*prop);
