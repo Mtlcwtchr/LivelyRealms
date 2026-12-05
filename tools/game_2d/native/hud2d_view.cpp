@@ -370,14 +370,22 @@ void clockTools(Ctx& c, HudFeed& f, const ui::Rect& clockBox) {
         c.fill(tr.x + b, tr.y + b, tr.w - 2 * b, tr.h - 2 * b, over(c, tr) ? pal::panel2 : pal::panel);
         c.face(f.targetId, jstr(f.target, "name"), tr.x + 6 * U, tr.y + 6 * U, 40 * U);
         const float tx = tr.x + 52 * U, w2 = tr.right() - 8 * U - tx;
-        c.text(tx, tr.y + 6 * U, c.fit(jstr(f.target, "name"), w2, 14 * U), pal::text, 14 * U);
+        c.text(tx, tr.y + 6 * U, c.fit(jstr(f.target, "name"), w2 - 22 * U, 14 * U), pal::text, 14 * U);
         const float hp = float(std::clamp(jnum(f.target, "hp", 1), 0.0, 1.0));
         c.fill(tx, tr.y + 25 * U, w2, 6 * U, pal::fd);
         c.fill(tx, tr.y + 25 * U, w2 * hp, 6 * U, hp < 0.4f ? pal::bad : pal::good);
         std::string act = jstr(f.target, "act");
         c.text(tx, tr.y + 34 * U, c.fit(act.empty() ? c.L("ui2d.idle") : act, w2, 12 * U), pal::dim, 12 * U);
+        // LR-205: let go of them (also Esc, a click on them again, a right click on bare ground)
+        const float xs = std::round(18 * U);
+        const ui::Rect xr{tr.right() - xs - 3 * U, tr.y + 3 * U, xs, xs};
+        const bool xh = over(c, xr);
+        c.fill(xr.x, xr.y, xr.w, xr.h, xh ? pal::bad : pal::panel2);
+        c.glyph("cross", xr.x + 2 * U, xr.y + 2 * U, xr.w - 4 * U, pal::text, pal::text);
+        if (xh) f.tip = c.L("ui2d.hv.unselect") + " [Esc]";
         c.gui().claim(tr);
-        if (clicked(c, tr) && f.personMenu) f.personMenu(f.targetId, tr.x - 340 * U, tr.y);
+        if (xh && c.input().pressed) c.select(-1);
+        else if (clicked(c, tr) && f.personMenu) f.personMenu(f.targetId, tr.x - 340 * U, tr.y);
     }
 }
 

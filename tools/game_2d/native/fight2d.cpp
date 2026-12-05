@@ -499,6 +499,27 @@ void Fight2d::drawWorld(Ctx& c, double nowMs, float sc) {
     }
 }
 
+bool Fight2d::status(Ctx& c, double nowMs, long long me, Status& out) const {
+    for (const Show& s : shows_) {
+        if (!s.mine) continue;
+        const double t = nowMs - s.start;
+        if (t < 0 || t > s.length) continue;
+        const Json& B = D_.value("banner", Json::object());
+        out.title = c.L(str(B, "text").empty() ? "ui2d.fight.banner" : str(B, "text"), {{"a", s.nameA}, {"b", s.nameB}});
+        int n = 0, i = 0;
+        for (const Exchange& e : s.ex) {
+            ++i;
+            if (t >= e.t0) n = i;
+        }
+        const int round = std::max(1, std::min(s.rounds, int(std::ceil(double(n) / std::max<std::size_t>(1, s.ex.size()) * s.rounds))));
+        out.round = c.L(str(B, "round").empty() ? "ui2d.fight.round" : str(B, "round"), {{"n", std::to_string(round)}, {"of", std::to_string(std::max(1, s.rounds))}});
+        out.progress = s.length > 0 ? std::clamp(t / s.length, 0.0, 1.0) : 0;
+        if (const auto f = s.f.find(me); f != s.f.end()) out.stamina = f->second.stamina, out.wounds = f->second.wounds;
+        return true;
+    }
+    return false;
+}
+
 void Fight2d::drawBanner(Ctx& c, double nowMs) {
     for (const Show& s : shows_) {
         if (!s.mine) continue;

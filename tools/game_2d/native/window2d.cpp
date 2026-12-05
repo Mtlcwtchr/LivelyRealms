@@ -1000,6 +1000,7 @@ struct Window::Impl : Ctx {
     float menuX = 0, menuY = 0;
     std::string menuTitle;
     long long menuTarget = -1;
+    long long menuOwner = 0;   // LR-205: the family a thing of the menu belongs to (0: nobody's)
     Json menuActs = Json::array();
     ui::Input in;
     std::unique_ptr<Screens> screens;
@@ -1130,7 +1131,15 @@ struct Window::Impl : Ctx {
     float u() const override { return U; }
     float screenW() const override { return float(W); }
     float screenH() const override { return float(H); }
-    std::string fit(const std::string& s, float width, float px) const override { return ui.fit(s, width, fs(px)); }
+    std::string fit(const std::string& s, float width, float px) const override {
+        std::string r = ui.fit(s, width, fs(px));
+        // LR-205: the layout check counts the texts cut short with "…" per view (the cut ones listed)
+        if (lay.record && !lay.scope.empty() && r != s) {
+            auto& c = lay.cuts[lay.scope + " " + std::to_string(W) + "x" + std::to_string(H)];
+            if (c.insert(s.substr(0, 40)).second && SDL_getenv("LR_2D_LAYOUT_CUTS")) std::cout << "layout cut: " << lay.scope << ": \"" << s.substr(0, 60) << "\"" << std::endl;
+        }
+        return r;
+    }
     std::string fitHead(const std::string& s, float width, float px) const override { return ui.fit(s, width, fs(px), true); }
     bool spriteAt(const std::string& name, const Json& recolour, float x, float y, float size, float alpha) override {
         const Sprite sp = sprite(name, recolour);
@@ -1181,7 +1190,7 @@ struct Window::Impl : Ctx {
         camY = y;
         follow = lr::client2d::cameraFollowAfter(follow, lr::client2d::CamEvent::LookAt, true);
     }
-    void setFollow(bool on) override { follow = on; }
+    void setFollow(bool on) override { follow = on && followStart; }   // LR-205: the player may keep the camera free
     // LR-195: the normal speed of time (content/ui/hud_v2.json normal_tps): the hero's pace is 1 there
     double normalTps() const { return HV2.value("normal_tps", 2.0); }
     void refresh() override { poll(); }
@@ -1855,6 +1864,55 @@ struct Window::Impl : Ctx {
         return true;
     }
     bool hideNudity = false;   // LR-165: the player's "hide nudity" (LR_2D_HIDE_NUDITY=1, or figures2d.json hide_nudity)
+    // LR-205: the player's settings, kept in the user's folder (SDL's pref path) as lr_settings.json;
+    // not read for shots and the layout check (LR_2D_SHOT / LR_2D_LAYOUT_CHECK), so they stay the same
+    float uiScale = 1.0f;     // times the density
+    bool tipsOn = true;       // the hint by the pointer
+    bool followStart = true;  // the camera follows the led one at the start
+    std::string userTheme;    // a culture's frame for all ("": the led one's culture)
+    bool settingsOn = false;
+    std::filesystem::path settingsPath() const {
+        std::filesystem::path p;
+        if (char* d = SDL_GetPrefPath("LivelyRealms", "LivelyRealms")) {
+            p = std::filesystem::path(d) / "lr_settings.json";
+            SDL_free(d);
+        } else p = root / "lr_settings.json";
+        return p;
+    }
+    Json settings() const override {
+        return {{"fullscreen", fullscreen}, {"ui_scale", std::round(uiScale * 100) / 100}, {"tips", tipsOn}, {"theme", userTheme},
+                {"view3d", v3.enabled}, {"roofs", roofMode}, {"follow", followStart}, {"hide_nudity", hideNudity}};
+    }
+    void applySetting(const std::string& k, const Json& v) {
+        if (k == "fullscreen" && v.is_boolean() && v.get<bool>() != fullscreen) toggleFullscreen();
+        else if (k == "ui_scale" && v.is_number()) {
+            uiScale = std::clamp(v.get<float>(), 0.7f, 1.5f);
+            if (ren) measure();
+        } else if (k == "tips" && v.is_boolean()) tipsOn = v.get<bool>();
+        else if (k == "theme" && v.is_string()) {
+            userTheme = v.get<std::string>();
+            themeForce = userTheme;
+            themeId.clear();
+            th = nullptr;
+        } else if (k == "view3d" && v.is_boolean()) v3.enabled = v.get<bool>();
+        else if (k == "roofs" && v.is_string() && (v == "auto" || v == "all" || v == "none")) roofMode = v.get<std::string>();
+        else if (k == "follow" && v.is_boolean()) followStart = v.get<bool>(), follow = followStart && (me >= 0 || selId >= 0);
+        else if (k == "hide_nudity" && v.is_boolean()) hideNudity = v.get<bool>(), figuresTime = {};
+    }
+    void setSetting(const std::string& k, const Json& v) override {
+        applySetting(k, v);
+        if (!settingsOn) return;
+        std::error_code ec;
+        std::ofstream(settingsPath()) << settings().dump(1);
+        (void)ec;
+    }
+    void loadSettings() {
+        if (SDL_getenv("LR_2D_SHOT") || SDL_getenv("LR_2D_LAYOUT_CHECK")) return;
+        settingsOn = true;
+        const Json s = parseOr(readText(settingsPath()), Json::object());
+        if (!s.is_object()) return;
+        for (const auto& [k, v] : s.items()) applySetting(k, v);
+    }
     Sprite figureSprite(const FigureSpec& f, char side, const PawnPose& pose) {
         if (lpcCovers(f)) {   // LR-175: the LPC person restyled (lpc2d.json), else the 48x64 figure
             const std::string k = "l:" + f.key() + side + pose.key();
@@ -1949,7 +2007,7 @@ struct Window::Impl : Ctx {
         // 125% display at 1080p - so they fit whole; never below 0.75
         // LR-199: times the density (the dense UI), never below 0.6
         const float dpi = std::clamp(SDL_GetWindowDisplayScale(win), 1.0f, 3.0f);
-        U = std::clamp(std::min({dpi, float(W) / 1540.0f, float(H) / 880.0f}) * density, 0.6f, 3.0f);
+        U = std::clamp(std::min({dpi, float(W) / 1540.0f, float(H) / 880.0f}) * density * uiScale, 0.6f, 3.0f);   // LR-205: the player's scale
         if (fontFace) ui.setFont(fontFace, fontBold ? fontBold : fontFace, bodyPx * U, 1.0f);
         skin();
     }
@@ -2461,6 +2519,7 @@ struct Window::Impl : Ctx {
         ui::Rect bounds{};
         std::vector<std::pair<ui::Rect, std::string>> texts;
         std::map<std::string, int> issues;   // a finding -> how often
+        mutable std::map<std::string, std::set<std::string>> cuts;   // LR-205: a view -> the texts cut short in it
         // LR-199, the density: per screen size, a view's area (its frame's inside, a share of the
         // screen), its texts and their height summed over the recorded views
         struct Dens { double area = 0, texts = 0, textH = 0; int views = 0; };
@@ -2487,7 +2546,8 @@ struct Window::Impl : Ctx {
                 {"", ""}, {"", "journal"}, {"", "gods"}, {"sheet", "overview"}, {"sheet", "things"}, {"sheet", "skills"}, {"sheet", "relations"},
                 {"sheet", "chronicle"}, {"settle", "overview"}, {"settle", "rights"}, {"settle", "zones"}, {"settle", "orders"}, {"settle", "build"},
                 {"colony", ""}, {"workshop", "bench"}, {"workshop", "things"}, {"dynasty", ""}, {"death", ""}, {"menu", ""}, {"lineage", ""},
-                {"new", ""}, {"map", ""}, {"culture", ""}, {"chronicle", ""}, {"talk", ""}, {"trade", ""}, {"build", ""}};
+                {"new", ""}, {"map", ""}, {"culture", ""}, {"chronicle", ""}, {"talk", ""}, {"trade", ""}, {"build", ""},
+                {"settings", "game"}, {"settings", "keys"}, {"pick", "newcomer"}};   // LR-205
             std::vector<std::string> themesL = {"hellenic", "assyrian", "egyptian", "steppe", "northern", "forest"};
             if (const char* t = SDL_getenv("LR_2D_LAYOUT_THEMES")) {
                 themesL.clear();
@@ -2515,6 +2575,7 @@ struct Window::Impl : Ctx {
                                   d.texts > 0 ? d.textH / d.texts : 0.0);
                     std::cout << b << std::endl;
                 }
+            for (const auto& [k, c] : lay.cuts) std::cout << "layout: cut texts " << k << ": " << c.size() << std::endl;   // LR-205
             int n = 0;
             for (const auto& [k, c] : lay.issues) {
                 std::cout << "layout: " << k << " (x" << c << ")" << std::endl;
@@ -4962,6 +5023,22 @@ struct Window::Impl : Ctx {
                 if (d < bd) bd = d, best = &t;
             }
         return best;
+    }
+    // LR-205: whose a thing is: its family (things [5]); 0 nobody's
+    long long thingOwner(long long id) const {
+        for (const auto& [k, c] : chunks)
+            for (const auto& t : arr(c.j, "things"))
+                if (t.is_array() && t.size() >= 6 && t[0].is_number() && t[0].get<long long>() == id) return t[5].is_number() ? t[5].get<long long>() : 0;
+        return 0;
+    }
+    // "yours" / "<family>'s" for a thing's owner ("" nobody's): shown, not forbidden
+    std::string ownerNote(long long fam) const {
+        if (fam <= 0) return "";
+        const Json* mp = person(me);
+        if (mp && ident(*mp, "famId") == fam) return L("ui2d.own.mine");
+        const Json fams = ST.value("families", Json::object());
+        const std::string k = std::to_string(fam);
+        return L("ui2d.own.theirs", {{"fam", fams.contains(k) && fams[k].is_string() ? fams[k].get<std::string>() : L("ui2d.own.someone")}});
     }
     std::vector<long long> openBuildings() const {
         std::vector<long long> open;
@@ -8534,6 +8611,8 @@ struct Window::Impl : Ctx {
             if (thing) {
                 const std::string ty = (*thing)[1].get<std::string>();
                 s = L("ui2d.hint.thing", {{"name", objs.contains(ty) ? objs[ty].get<std::string>() : ty}});
+                if (thing->size() >= 6 && (*thing)[5].is_number())
+                    if (const std::string own = ownerNote((*thing)[5].get<long long>()); !own.empty()) s += " · " + own;   // LR-205
             }
             if (room) {
                 const std::string ty = str(*room, "type");
@@ -8565,7 +8644,7 @@ struct Window::Impl : Ctx {
     void drawOverlay() {
         tipText.clear();
         const double t = nowMs();
-        guard("fightBanner", [&] { fights.drawBanner(*this, t); });   // LR-152
+        if (!useV2) guard("fightBanner", [&] { fights.drawBanner(*this, t); });   // LR-152 (v2: over the quick bar, LR-205)
         if (useV2) {   // LR-177: the design "Game v2" (hud2d_view.cpp)
             HudFeed f;
             f.card = me >= 0 ? (selId == me ? selCard : meCard) : selCard;
@@ -8699,21 +8778,52 @@ struct Window::Impl : Ctx {
     // LR-177: the bar of special acts (design "Game v2" hotbar): the hud_v2.json slots with their
     // icons, the number key top left; a slot the sim says one cannot use now is dimmed, its why
     // in the hint. Acts pinned from the menu follow the special ones. Hidden while one talks.
+    // LR-205: the led one's fight over the quick bar: who against whom, the round, how far it is,
+    // one's stamina; it stands where the act's line would be (the act waits under it)
+    float drawFightStrip(float bottom) {
+        Fight2d::Status st;
+        const Json* mp = person(me);
+        if (!fights.status(*this, nowMs(), me, st)) return 0;
+        const float px1 = 14 * U, px2 = 12 * U, b = std::max(1.0f, std::round(2 * U));
+        const float w = std::round(std::max({textW(st.title, px1), textW(st.round, px2) + 140 * U, 300 * U}) + 32 * U);
+        const float h = std::round(textH(px1) + textH(px2) + 22 * U);
+        const ui::Rect r{std::round(float(W) / 2 - w / 2), std::round(bottom - h), w, h};
+        fill(r.x, r.y, r.w, r.h, pal::fd);
+        fill(r.x + b, r.y + b, r.w - 2 * b, r.h - 2 * b, pal::panel);
+        fill(r.x + b, r.y + b, r.w - 2 * b, std::round(3 * U), pal::bad);   // the fight's red edge
+        glyph("drop", r.x + 8 * U, r.y + 8 * U, 18 * U, pal::bad, pal::panel2);
+        text(r.x + 32 * U, r.y + 7 * U, ui.fit(st.title, r.w - 40 * U, fs(px1)), pal::text, px1, true);
+        const float ly = r.y + 9 * U + textH(px1);
+        text(r.x + 32 * U, ly, st.round, pal::dim, px2);
+        // how far the fight is, and one's stamina (from the fight's own rounds, else the state's)
+        const float gx = r.x + 32 * U + textW(st.round, px2) + 10 * U, gw = r.right() - 10 * U - gx;
+        double sta = st.stamina >= 0 ? st.stamina / 100.0 : mp ? num(*mp, "sta", 1) : 1;
+        gauge({gx, ly + 2 * U, gw, std::round(4 * U)}, st.progress, pal::acc);
+        gauge({gx, ly + 8 * U, gw, std::round(4 * U)}, std::clamp(sta, 0.0, 1.0), pal::good);
+        ui.claim(r);
+        if (r.contains(in.mouseX, in.mouseY)) tipText = L("ui2d.fight.strip_tip");
+        return h + 6 * U;
+    }
     void drawHotbarV2() {
         if (me < 0 || screens->isOpen("talk") || screens->isOpen("trade")) return;
         const Json& defs = HV2.value("hotbar", Json::array());
         int n = int(std::min<std::size_t>(defs.size(), slots.size()));
         for (int i = n; i < int(slots.size()); ++i)
             if (!slots[std::size_t(i)].id.empty()) n = i + 1;
-        if (n <= 0) return;
+        if (n <= 0) {
+            drawFightStrip(float(H) - 24 * U);
+            return;
+        }
         const float sw = std::round(54 * U), gap = std::round(4 * U), pad = std::round(6 * U) + float(theme().border + theme().inner + theme().seam) * U;
         const float total = float(n) * sw + float(n - 1) * gap;
         const ui::Rect box{std::round(float(W) / 2 - total / 2 - pad), std::round(float(H) - 24 * U - sw - 2 * pad), std::round(total + 2 * pad), std::round(sw + 2 * pad)};
         panel(box);
         const float b = std::max(1.0f, std::round(2 * U));
+        // LR-205: the fight first, right over the bar; the act's line over it
+        const float fightH = drawFightStrip(box.y - 4 * U);
         // the act going on, over the bar
         if (const Json* mp = person(me); mp && mp->contains("prog") && (*mp)["prog"].is_number() && !str(*mp, "act").empty()) {
-            const float gw = 200 * U, cy = box.y - 18 * U;
+            const float gw = 200 * U, cy = box.y - 18 * U - fightH;
             const std::string act = str(*mp, "act");
             text(float(W) / 2 - gw / 2 - textW(act, 14 * U) - 8 * U, cy - 6 * U, act, pal::text, 14 * U, true);
             gauge({float(W) / 2 - gw / 2, cy, gw, 4 * px()}, num(*mp, "prog"), pal::acc);
@@ -8762,27 +8872,35 @@ struct Window::Impl : Ctx {
     }
     // LR-177: the hint by the pointer (v2 has no bottom bar to show it)
     void drawTip() {
-        if (tipText.empty()) return;
-        const float px0 = 15 * U, w = std::min(float(W) * 0.4f, textW(tipText, px0) + 20 * U), h = textH(px0) + 12 * U;
+        if (tipText.empty() || !tipsOn) return;
+        // LR-205: a long hint wraps over lines (it was cut to one)
+        const float px0 = 15 * U, maxW = std::min(float(W) * 0.4f, 520 * U);
+        const auto rows = wrap(tipText, maxW - 20 * U, px0);
+        float tw = 0;
+        for (const auto& r : rows) tw = std::max(tw, textW(r, px0));
+        const float lh = textH(px0) + 3 * U, w = std::min(maxW, tw + 20 * U), h = float(rows.size()) * lh + 9 * U;
         float x = in.mouseX + 18 * U, y = in.mouseY + 20 * U;
         if (x + w > float(W) - 4 * U) x = in.mouseX - w - 10 * U;
         if (y + h > float(H) - 4 * U) y = in.mouseY - h - 10 * U;
+        x = std::max(4 * U, x), y = std::max(4 * U, y);
         fill(x, y, w, h, pal::fd);
         fill(x + U, y + U, w - 2 * U, h - 2 * U, pal::panel);
-        text(x + 10 * U, y + 6 * U, ui.fit(tipText, w - 20 * U, fs(px0)), pal::text, px0);
+        for (std::size_t k = 0; k < rows.size(); ++k) text(x + 10 * U, y + 6 * U + float(k) * lh, rows[k], pal::text, px0);
     }
     float sh_dock() const { return 44 * U; }
     // LR-177: the context menu of the design "Game v2": a themed card with the name and a line of
     // who it is; on a person Talk (T), Trade, Ask... (opens the acts on them), Play as (only one's
     // own kin, LR-138), Inspect; on oneself or a thing the acts at once
     void drawMenuV2() {
-        const float w = std::round(340 * U), rowH = std::round(34 * U), fr = float(theme().border + theme().inner + theme().seam) * U;
+        float w = std::round(340 * U);
+        const float rowH = std::round(34 * U), fr = float(theme().border + theme().inner + theme().seam) * U;
         float pad = std::round(6 * U) + fr;
         const Json* tp = menuTarget >= 0 ? person(menuTarget) : nullptr;
         const bool withPerson = tp && str(*tp, "sp").empty();
         const Json* mp = person(me);
         const bool kin = withPerson && mp && !str(*mp, "fam").empty() && str(*tp, "fam") == str(*mp, "fam") && flag(*tp, "alive");
         std::string sub;
+        if (!withPerson) sub = ownerNote(menuOwner);   // LR-205: whose the thing is
         if (withPerson) {
             sub = std::to_string(int(num(*tp, "age")));
             if (!str(*tp, "fam").empty()) sub += " · " + str(*tp, "fam");
@@ -8816,6 +8934,12 @@ struct Window::Impl : Ctx {
             rows.push_back({"eye", L("ui2d.insp.open"), "", pal::text, 4});
             rows.push_back({"scroll", L("ui2d.hv.sheet_of"), "C", pal::text, 5});   // LR-192: v1's sheet and "look at"
             rows.push_back({"map", L("ui2d.hv.follow_them"), "F", pal::text, 6});
+        }
+        // LR-205: as wide as its longest row (the names were cut at a fixed 340), up to 40% of the screen
+        {
+            float need = headW(menuTitle, 21 * U) + 16 * U;
+            for (const Row& r : rows) need = std::max(need, r.indent + 40 * U + textW(r.name, 17 * U) + (r.hint.empty() ? 0 : textW(r.hint, 11 * U) + 8 * U) + 26 * U);
+            w = std::round(std::clamp(need + 2 * pad, 340 * U, std::max(340 * U, float(W) * 0.4f)));
         }
         const float headH = 30 * U + (sub.empty() ? 0 : 20 * U) + 10 * U;
         float listMax = float(H) - 40 * U - headH - 2 * pad;
@@ -9055,6 +9179,7 @@ struct Window::Impl : Ctx {
         menuActs = acts;
         menuTarget = target;
         menuTitle = title;
+        menuOwner = target >= 0 && !person(target) ? thingOwner(target) : 0;   // LR-205
         menuX = sx, menuY = sy;
         menuOpen = true;
         menuAsk = false;
@@ -9370,7 +9495,8 @@ struct Window::Impl : Ctx {
                 } else toast(L("ui2d.no_way"));
                 done = true;
             }
-            if (!done) select(p ? ident(*p, "id") : -1);
+            // LR-205: a click on the one already selected lets go of them
+            if (!done) select(p && ident(*p, "id") != selId ? ident(*p, "id") : -1);
         }
         if (rclickedWorld && !overUi) {
             double wx, wy;
@@ -9391,7 +9517,10 @@ struct Window::Impl : Ctx {
                 const Json objs = ST.value("objects", Json::object());
                 if (const long long id = claimNature(wx, wy, "grass"); id >= 0)
                     openMenu(id, objs.contains(natGrassObject) ? objs[natGrassObject].get<std::string>() : natGrassObject, clickX, clickY);
-            } else menuOpen = false;
+            } else {
+                menuOpen = false;
+                if (selId >= 0 && selId != me) select(-1);   // LR-205: a right click on bare ground lets go of the selected
+            }
         }
         clickedWorld = rclickedWorld = false;
     }
@@ -9494,6 +9623,7 @@ struct Window::Impl : Ctx {
             double dx = 0, dy = 0;
             if (std::sscanf(s, "%lf,%lf", &dx, &dy) == 2) camX += dx, camY += dy, follow = false, selectIndex = -1, camPinned = true;
         }
+        loadSettings();   // LR-205
         SDL_StartTextInput(win);
         screens = std::make_unique<Screens>(*this);
         poll();
