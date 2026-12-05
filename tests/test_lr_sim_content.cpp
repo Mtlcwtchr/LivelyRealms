@@ -323,7 +323,9 @@ TEST(lr_sim_animals_spawn_and_flee) {
     installAi(p.w);
     const double before = dist(p.w.character(herd)->pos, p.w.character(p.a)->pos);
     p.w.run(3);
-    CHECK(dist(p.w.character(herd)->pos, p.w.character(p.a)->pos) > before + 50.0);
+    // LR-209: a herd's run is its speed (config move_scale times the species' speed_m_per_tick)
+    const SpeciesDef* deerDef = real().speciesOf("deer");
+    CHECK(deerDef && dist(p.w.character(herd)->pos, p.w.character(p.a)->pos) > before + deerDef->speedMPerTick);
     CHECK(people > 0);
 }
 

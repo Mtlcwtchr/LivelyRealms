@@ -242,11 +242,15 @@ TEST(lr_sim_social_intimacy_goes_to_bed) {
     CHECK(beginSocial(w, *a, *b, *w.content().interaction("intimacy"), why));
     EntityId bed = kNone;
     bool inBed = false;
+    double dx = -1, dy = -1;   // LR-209: where they were in bed (once done, each goes about the day within the tick)
     runUntil(w, 40, [&] {
         const Character& x = *w.character(A);
         const Character& y = *w.character(B);
         if (x.ai.social.place != kNone) bed = x.ai.social.place;
-        if (x.ai.social.phase == "stage" && x.ai.fsm.anim == "intimacy" && y.ai.fsm.anim == "intimacy") inBed = true;
+        if (x.ai.social.phase == "stage" && x.ai.fsm.anim == "intimacy" && y.ai.fsm.anim == "intimacy") {
+            inBed = true;
+            if (const WorldObject* o = w.object(bed)) dx = dist(x.pos, o->pos), dy = dist(y.pos, o->pos);
+        }
         return !x.ai.social.active();
     });
     const Character& x = *w.character(A);
@@ -258,8 +262,8 @@ TEST(lr_sim_social_intimacy_goes_to_bed) {
         const WorldObject& o = *w.object(bed);
         CHECK_EQ(o.type, std::string("bed"));
         CHECK(o.ownerFamily == x.status.family || o.ownerFamily == y.status.family);
-        CHECK(dist(x.pos, o.pos) <= 3.0);
-        CHECK(dist(y.pos, o.pos) <= 3.0);
+        CHECK(dx >= 0 && dx <= 3.0);
+        CHECK(dy >= 0 && dy <= 3.0);
         CHECK(o.reservedBy != A);
     }
     CHECK(std::any_of(x.memory.begin(), x.memory.end(), [](const MemoryEntry& m) { return m.type == "intimacy"; }));

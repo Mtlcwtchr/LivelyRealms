@@ -142,7 +142,7 @@ double payForMagic(World& w, Character& payer, Character& to, double fee);
 // Debug/scenario command: work_spell {id, spell, at} queues a work spell.
 // Mindless undead whose mind stays off this tick (they follow or wander); thinkCharacter skips them.
 bool undeadHeld(const World& w, const Character& c);
-void undeadTick(World& w);
+void undeadTick(World& w, bool fine = false);   // LR-209: fine = a substep's walk, no bite
 
 // --- daily, install --------------------------------------------------------------------
 void societyDaily(World& w);

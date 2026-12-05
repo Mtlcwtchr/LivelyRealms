@@ -776,6 +776,9 @@ Content Content::fromJson(const Json& items, const Json& objects, const Json& ne
     a.goapMaxNodes = opt(config, "goap_max_nodes", a.goapMaxNodes);
     a.reserveTicks = opt(config, "reserve_ticks", a.reserveTicks);
     a.walkMPerTick = opt(config, "walk_m_per_tick", a.walkMPerTick);
+    a.substeps = std::clamp(opt(config, "substeps", a.substeps), 1, 600);
+    a.moveScale = std::clamp(opt(config, "move_scale", a.moveScale), 0.001, 10.0);
+    a.playerWalkMPerTick = std::max(0.0, opt(config, "player_walk_m_per_tick", a.playerWalkMPerTick));
     a.interactionRangeM = opt(config, "interaction_range_m", a.interactionRangeM);
     a.talkRangeM = opt(config, "talk_range_m", a.talkRangeM);
     a.contactM = opt(config, "contact_m", a.contactM);
@@ -1058,6 +1061,10 @@ Content Content::load(const std::string& dir) {
     {   // LR-142: the named formulas, checked against the ids loaded above
         c.formulas = FormulaBook::load(dir + "/formulas", &ferr);
         c.formulas.finalize(&ferr, [&c](const std::string& n, std::string* why) { return charExprNameKnown(c, n, why); });
+    }
+    if (c.config.moveScale != 1.0) {   // LR-209: one knob for the pace of every walk
+        c.config.walkMPerTick *= c.config.moveScale;
+        for (auto& [id, s] : c.species) s.speedMPerTick *= c.config.moveScale;
     }
     ValidationReport v = validate(c);
     for (auto& e : ferr) v.errors.push_back(e.rfind("templates: ", 0) == 0 ? e : "formulas: " + e);

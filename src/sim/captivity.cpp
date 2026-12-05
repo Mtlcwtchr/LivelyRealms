@@ -455,6 +455,22 @@ EntityId heirOf(const World& w, const Character& dead) {
     return kNone;
 }
 
+// LR-209: between the tick's turns the captive keeps a step behind a captor who walks on
+void captivesFollow(World& w) {
+    const CaptivityRules* R = rules(w);
+    if (!R) return;
+    for (auto& [id, c] : w.characters()) {
+        if (!c.captivity.held() || !c.body.alive) continue;
+        const Character* captor = w.character(c.captivity.captor);
+        if (!captor || !captor->body.alive || captor->body.downUntil > w.now()) continue;
+        const double dd = dist(c.pos, captor->pos);
+        if (dd > R->followM && dd <= R->escAwayM) {
+            const double k = (dd - R->followM) / dd;
+            c.pos = {c.pos.x + (captor->pos.x - c.pos.x) * k, c.pos.y + (captor->pos.y - c.pos.y) * k};
+        }
+    }
+}
+
 void captivityTick(World& w) {
     const CaptivityRules* R = rules(w);
     // A dead player character (wounds, old age, execution) hands the player on.

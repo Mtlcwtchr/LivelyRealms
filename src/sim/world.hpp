@@ -367,10 +367,20 @@ public:
     void addEventHandler(EventHandler h) { eventHandlers_.push_back(std::move(h)); }
     using TickHook = std::function<void(World&)>;
     void setThinkHook(TickHook h) { think_ = std::move(h); }
+    // LR-209: the fine pass, run at every substep but the tick's first (movement, the next act
+    // after an arrival, the player's orders); the think hook runs at the first
+    void setFineHook(TickHook h) { fine_ = std::move(h); }
 
     // --- time -----------------------------------------------------------
-    void step();
+    // LR-209: a tick (10 game minutes) is substeps() substeps. The tick's work (needs, minds,
+    // the day's passes, the fields) runs at substep 0; commands and the fine hook at each.
+    void step();          // the rest of this tick: substeps up to the next tick
+    void stepSub();       // one substep
     void run(Tick ticks);
+    int substeps() const;
+    int sub() const { return sub_; }
+    // game time in ticks with the substep's fraction (for the client's clock and interpolation)
+    double nowFine() const { return static_cast<double>(tick_) + static_cast<double>(sub_) / substeps(); }
 
     // --- persistence ----------------------------------------------------
     Json toJson() const;
@@ -378,13 +388,15 @@ public:
     std::uint64_t stateHash() const;
 
     // Personal randomness, independent of iteration order.
-    Rng rng(EntityId who, std::string_view salt) const { return agentRng(seed_, who, tick_, salt); }
+    // LR-209: a substep past the tick's first draws from a stream of its own
+    Rng rng(EntityId who, std::string_view salt) const { return agentRng(seed_, who, sub_ ? tick_ + (static_cast<Tick>(sub_) << 40) : tick_, salt); }
 
     // Memory helper (caps the list, keeps the most salient).
     void remember(Character& c, MemoryEntry m);
 
 private:
     void stepInner();
+    void stepCommands();
     void applyCommand(Command& cmd);
     void processEvents();
     void handleEvent(const Event& e);
@@ -394,6 +406,7 @@ private:
     const Content* content_;
     std::uint64_t seed_;
     Tick tick_ = 0;
+    int sub_ = 0;   // LR-209: the substep within tick_
     int startDay_ = 0;
     std::uint64_t nextSeq_ = 1;    // events
     std::uint64_t nextCmdSeq_ = 1; // commands (own counter: replay must not depend on event traffic)
@@ -424,6 +437,7 @@ private:
     std::vector<CommandHandler> handlers_;
     std::vector<EventHandler> eventHandlers_;
     TickHook think_;
+    TickHook fine_;
 };
 
 // Serialization of the plain structures.

@@ -79,6 +79,7 @@ void carryOutVerdict(World& w, Character& judge, Character& captive, const std::
 // Every tick: captives follow, try to escape, captors decide; a dead player
 // character hands the player to the dynasty's heir.
 void captivityTick(World& w);
+void captivesFollow(World& w);   // LR-209: the substeps' share: the captive keeps behind the captor
 
 // The heir a dead (or executed) character's player gets: the named heir,
 // the eldest grown child, the spouse, the eldest grown kin, any kin.
