@@ -562,6 +562,13 @@ struct AiConfig {
     int goapMaxNodes = 2000;
     Tick reserveTicks = 36;
     double walkMPerTick = 800.0;
+    // LR-209: every walk (people, beasts) times this (config move_scale): the clock runs like RimWorld's,
+    // fast against the step, so a walk of a tick is metres, not the 800 m of real ten minutes
+    double moveScale = 1.0;
+    // LR-209: the walk of a player's person to an order (config player_walk_m_per_tick, 0 = as anyone):
+    // the hero's pace at the keys (4.2 m/s at x1), whatever move_scale gives the village
+    double playerWalkMPerTick = 0.0;
+    int substeps = 1;   // LR-209: substeps of a tick (config substeps): the fine pass moves people and starts the next act
     double interactionRangeM = 15.0;
     double talkRangeM = 25.0;   // LR-128: a topic is said only within earshot (config talk_range_m)
     // AL-108: acts are done up close. One walks to contactM of a person or a

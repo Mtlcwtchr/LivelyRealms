@@ -197,6 +197,12 @@ void failStep(World& w, Character& c, const std::string& why) {
     trace(w, c, 'H', "htn.replan", {{"task", ai.goal.task}, {"methods", next.methods}, {"log", log}});
 }
 
+// LR-209: metres a tick of this person's walk (a player's person walks at the hero's pace)
+double walkOf(const World& w, const Character& c) {
+    const AiConfig& cfg = w.content().config;
+    return c.controller.isPlayer() && cfg.playerWalkMPerTick > 0 ? cfg.playerWalkMPerTick : cfg.walkMPerTick;
+}
+
 // One FSM tick. Returns true when the running action finished this tick.
 bool tickFsm(World& w, Character& c) {
     AiState& ai = c.ai;
@@ -233,14 +239,17 @@ bool tickFsm(World& w, Character& c) {
                 return false;
             }
             f.dest = {tc->pos.x + (c.pos.x - tc->pos.x) * reach / dd, tc->pos.y + (c.pos.y - tc->pos.y) * reach / dd};
-            f.timer = std::max<Tick>(f.timer, 2);
+            f.timer = std::max<Tick>(f.timer, 2 * w.substeps());
         }
         const double d = dist(c.pos, f.dest);
         // AL-115: mud, ice and steep ground slow the step; the walk takes the ticks it needs
         // LR-159: a long walk on one's own beast; riding or driving, the step is the mount's / the team's
         if (w.now() - f.started <= 1) autoRideStart(w, c, f.dest);
-        const double step = cfg.walkMPerTick * stepMoveFactor(w, c.pos, f.dest, cfg.walkMPerTick) * transportSpeedMult(w, c);
-        if (d <= step || (f.timer <= 1 && step >= cfg.walkMPerTick)) {
+        // LR-209: the walk goes on at every substep, a substep's share of the tick's metres
+        const double walkT = walkOf(w, c);
+        const double perSub = walkT / w.substeps();
+        const double step = perSub * stepMoveFactor(w, c.pos, f.dest, walkT) * transportSpeedMult(w, c);
+        if (d <= step || (f.timer <= 1 && step >= perSub)) {
             c.pos = f.dest;
         } else {
             c.pos.x += (f.dest.x - c.pos.x) * step / d;
@@ -399,7 +408,8 @@ Start startAction(World& w, Character& c, std::string& why) {
             }
         }
         const double walk = dist(c.pos, tp);
-        ai.fsm = FsmState{"Move", "goto", t, tp, static_cast<Tick>(std::ceil(walk / cfg.walkMPerTick)), w.now()};
+        // LR-209: a Move's timer counts substeps
+        ai.fsm = FsmState{"Move", "goto", t, tp, static_cast<Tick>(std::ceil(walk * w.substeps() / walkOf(w, c))), w.now()};
         trace(w, c, 'F', "fsm.enter", {{"state", "Move"}, {"to", a.targetType}, {"target", t},
                                        {"ticks", ai.fsm.timer}});
         return Start::Started;
@@ -677,8 +687,9 @@ void faceAll(World& w) {
             if (d && t && t->body.alive && !isRanged(w, *d) && !c.captivity.held()) {
                 const double dd = dist(c.pos, t->pos), keep = approachOf(w, *d);
                 if (dd > workReachOf(w, *d) && dd > keep) {
+                    // LR-209: faceAll runs at every substep, so a substep's share of the walk
                     const double walk = w.content().config.walkMPerTick;
-                    const double go = std::min(dd - keep, walk * stepMoveFactor(w, c.pos, t->pos, walk));
+                    const double go = std::min(dd - keep, walk / w.substeps() * stepMoveFactor(w, c.pos, t->pos, walk));
                     c.pos.x += (t->pos.x - c.pos.x) * go / dd;
                     c.pos.y += (t->pos.y - c.pos.y) * go / dd;
                     c.seenPos = c.pos;
@@ -698,6 +709,19 @@ void faceAll(World& w) {
         const double d = dist(to, c.pos);
         if (d > 1e-3) c.facing = {(to.x - c.pos.x) / d, (to.y - c.pos.y) / d};
     }
+}
+
+// LR-209: a person between the tick's own turns: walks on, and once there starts the next act at
+// once; a player's person takes a new order at once. Acts, needs, choices stay with the tick.
+void fineCharacter(World& w, Character& c) {
+    if (c.isAnimal() || !c.body.alive) return;
+    if (c.body.downUntil > w.now() || c.captivity.held() || c.ai.social.active()) return;
+    if (undeadHeld(w, c) || w.fields().firefighters.count(c.id)) return;   // led by their own passes
+    AiState& ai = c.ai;
+    if (c.controller.isPlayer() && !ai.goal.valid() &&
+        std::any_of(ai.queue.begin(), ai.queue.end(), [](const QueuedTask& q) { return q.source == "player"; }))
+        playerThink(w, c);
+    if (ai.fsm.state == "Move" || (ai.fsm.state == "Idle" && ai.goal.valid())) executePlan(w, c);
 }
 
 void installAi(World& w) {
@@ -752,6 +776,13 @@ void installAi(World& w) {
         }
         { StepProf::Scope ps(world.prof, "transportTick"); transportTick(world); } // LR-159: mounts, teams and vehicles go with their rider / driver
         { StepProf::Scope ps(world.prof, "faceAll"); faceAll(world); } // AL-108
+    });
+    w.setFineHook([](World& world) {
+        for (auto& [id, c] : world.characters()) fineCharacter(world, c);
+        transportTick(world); // the mount goes on under its rider
+        undeadTick(world, true);
+        captivesFollow(world);
+        faceAll(world);       // one faces the act begun or the way one goes now
     });
     installTransport(w); // LR-159: before control, it takes the transport.* performs
     installControl(w);

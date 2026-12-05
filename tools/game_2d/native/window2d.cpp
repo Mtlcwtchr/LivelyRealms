@@ -919,7 +919,7 @@ struct Window::Impl : Ctx {
     std::unordered_map<long long, Vis> vis;
     Json clock = Json::object();
     bool paused = false;
-    double tps = 2;
+    double tps = 0.05;   // LR-209: sim ticks a second; the server says its own at the first poll
     long long selId = -1, hoverId = -1, me = -1;
     Json selCard;
     Json meCard;                       // LR-137: the led person while another is selected
@@ -1192,7 +1192,7 @@ struct Window::Impl : Ctx {
     }
     void setFollow(bool on) override { follow = on && followStart; }   // LR-205: the player may keep the camera free
     // LR-195: the normal speed of time (content/ui/hud_v2.json normal_tps): the hero's pace is 1 there
-    double normalTps() const { return HV2.value("normal_tps", 2.0); }
+    double normalTps() const { return HV2.value("normal_tps", 0.05); }
     void refresh() override { poll(); }
     bool isPaused() const override { return paused; }
     void setPaused(bool on) override {
@@ -4614,7 +4614,7 @@ struct Window::Impl : Ctx {
             const bool first = eventSeq < 0;
             if (!first && e.value("by", 0LL) != you) {
                 const std::string what = e.value("what", std::string());
-                std::string speed = std::to_string(e.value("tps", 2.0));
+                std::string speed = std::to_string(e.value("tps", normalTps()) / std::max(1e-6, normalTps()));   // LR-209: as a multiple
                 speed = speed.substr(0, speed.find('.') + 2);
                 toast(L("ui2d.net.ev." + what, {{"who", e.value("name", std::string())}, {"n", speed}}));
             }
@@ -4669,7 +4669,7 @@ struct Window::Impl : Ctx {
         netEvents(s);
         clock = s;
         paused = flag(s, "paused");
-        tps = num(s, "tps", 2);
+        tps = num(s, "tps", normalTps());
         const long long m = s.contains("me") && s["me"].is_number() && s["me"].get<long long>() > 0 ? s["me"].get<long long>() : -1;
         // LR-195: a new led person leaves the camera as the player set it
         if (m >= 0 && m != me)
@@ -8583,7 +8583,8 @@ struct Window::Impl : Ctx {
     }
     std::string tpsText() const {
         char b[32];
-        std::snprintf(b, sizeof b, tps == std::floor(tps) ? "%.0f" : "%.1f", tps);
+        const double k = tps / std::max(1e-6, normalTps());   // LR-209: the multiple of the normal speed
+        std::snprintf(b, sizeof b, std::abs(k - std::round(k)) < 1e-3 ? "%.0f" : "%.1f", k);
         return b;
     }
     std::string hintText() const {
@@ -9219,13 +9220,15 @@ struct Window::Impl : Ctx {
     }
 
     // --- controls ------------------------------------------------------------------------
-    static constexpr double SPEEDS[] = {0.5, 1, 2, 4, 8, 16, 48};
+    // LR-209: the speeds as multiples of the normal one (hud_v2.json normal_tps)
+    static constexpr double SPEEDS[] = {0.5, 1, 2, 3, 6, 12, 24};
     void setSpeed(int dir) {
+        const double k = tps / std::max(1e-6, normalTps());
         int i = 0;
-        while (i < 7 && SPEEDS[i] < tps) ++i;
+        while (i < 7 && SPEEDS[i] < k - 1e-6) ++i;
         if (i >= 7) i = 6;
         i = std::clamp(i + dir, 0, 6);
-        tps = SPEEDS[i];
+        tps = SPEEDS[i] * normalTps();
         cmd({{"op", "speed"}, {"tps", tps}});
     }
     void togglePause() {

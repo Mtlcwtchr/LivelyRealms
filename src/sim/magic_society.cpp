@@ -826,10 +826,11 @@ bool undeadHeld(const World& w, const Character& c) {
     return c.hasTrait(magicRules(w.content()).mindlessTrait) && societyRules(w.content()).loaded;
 }
 
-void undeadTick(World& w) {
+void undeadTick(World& w, bool fine) {
     const SocietyRules& r = societyRules(w.content());
     if (!r.loaded) return;
-    const double walk = w.content().config.walkMPerTick;
+    // LR-209: the tick's pass and each substep's both walk, a substep's share each; the bite is the tick's
+    const double walk = w.content().config.walkMPerTick / w.substeps();
     for (auto& [id, u] : w.characters()) {
         if (!undeadHeld(w, u) || u.captivity.held()) continue;
         const EntityId mid = undeadMaster(w, u);
@@ -863,7 +864,9 @@ void undeadTick(World& w) {
         } else {
             u.ai.fsm.state = "Idle";
         }
-        if (prey && dist(u.pos, prey->pos) <= r.biteM && w.now() % kHour == 0) {
+        // LR-209: once in the hour's tick, at whichever of its substeps the body is up to the prey
+        if (prey && dist(u.pos, prey->pos) <= r.biteM && w.now() % kHour == 0 && u.ai.fsm.started != w.now() + 1) {
+            u.ai.fsm.started = w.now() + 1;   // bitten this tick (the body's fsm is this pass's own)
             prey->body.health = std::max(0.0, prey->body.health - r.biteHealth);
             prey->relations[u.id].fear = std::clamp(prey->relations[u.id].fear + r.biteFear, 0.0, 1.0);
             bool fresh = false;

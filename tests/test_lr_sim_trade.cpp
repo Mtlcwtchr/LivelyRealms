@@ -300,7 +300,9 @@ TEST(lr_sim_trade_npc_goes_to_tavern_when_hungry) {
     setOccupation(w, keeper, "tavernkeeper");
     keeper.status.settlement = guest.status.settlement;
     guest.inventory["coin"] = 12;
-    guest.needs["hunger"] = 0.15;
+    // LR-209: hungry, not starving: a starving one eats what the plan finds first, and with walks
+    // of RimWorld's pace a far berry bush is a day off, so the tavern next door is the test
+    guest.needs["hunger"] = 0.2;
     guest.pos = {keeper.pos.x + 25.0, keeper.pos.y};
     bool ate = false;
     for (int i = 0; i < 200 && !ate; ++i) {

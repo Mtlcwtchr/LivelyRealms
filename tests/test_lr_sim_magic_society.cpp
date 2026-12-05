@@ -275,6 +275,12 @@ TEST(lr_sim_magic_society_mindless_undead_follow_and_unbound_bite) {
     w.run(kTicksPerDay * 3);
     CHECK(undeadMaster(w, dead) == kNone || !dead.body.alive);
     if (dead.body.alive) {
+        // LR-209: someone living within its reach (where the village went in three days is the walks' own)
+        for (auto& [id, o] : w.characters())
+            if (!o.isAnimal() && o.body.alive && o.id != dead.id && !isUndead(o)) {
+                if (dist(o.pos, dead.pos) > 20.0) o.pos = {dead.pos.x + 20.0, dead.pos.y};
+                break;
+            }
         bool bitten = false;
         for (int i = 0; i < kTicksPerDay && !bitten && dead.body.alive; ++i) {
             w.run(1);

@@ -321,20 +321,42 @@ void World::updateBodies() {
     }
 }
 
+int World::substeps() const { return std::max(1, content_->config.substeps); }
+
 void World::step() {
-    const auto profT0 = prof.on ? StepProf::Clock::now() : StepProf::Clock::time_point{};
-    stepInner();
-    if (prof.on) prof.steps.push_back(std::chrono::duration<double, std::milli>(StepProf::Clock::now() - profT0).count());
+    do stepSub();
+    while (sub_ != 0);
 }
 
-void World::stepInner() {
-    // 1. Commands due this tick: a replayed log first (in log order), then
-    //    newly submitted ones in submission order.
+void World::stepSub() {
+    const auto profT0 = prof.on ? StepProf::Clock::now() : StepProf::Clock::time_point{};
+    if (sub_ == 0) stepInner();
+    else {
+        stepCommands();
+        if (fine_) {
+            StepProf::Scope ps(prof, "fine");
+            fine_(*this);
+        }
+    }
+    if (++sub_ >= substeps()) {
+        sub_ = 0;
+        ++tick_;
+    }
+    if (prof.on) {
+        const double ms = std::chrono::duration<double, std::milli>(StepProf::Clock::now() - profT0).count();
+        if (sub_ == 1 || substeps() == 1) prof.steps.push_back(ms);   // the tick's own work
+        else prof.add("substep", ms);
+    }
+}
+
+void World::stepCommands() {
+    // Commands due: a replayed log first (in log order), then newly submitted ones in submission order.
     while (replayNext_ < replay_.size() && replay_[replayNext_].tick <= tick_) {
         Command c = replay_[replayNext_++];
         nextCmdSeq_ = std::max(nextCmdSeq_, c.seq + 1);
         applyCommand(c);
     }
+    if (pending_.empty()) return;
     std::vector<Command> due;
     auto keep = pending_.begin();
     for (auto it = pending_.begin(); it != pending_.end(); ++it) {
@@ -344,6 +366,11 @@ void World::stepInner() {
     pending_.erase(keep, pending_.end());
     std::sort(due.begin(), due.end(), [](const Command& a, const Command& b) { return a.seq < b.seq; });
     for (auto& c : due) applyCommand(c);
+}
+
+void World::stepInner() {
+    // 1. Commands due this tick.
+    stepCommands();
     // 2. Scheduled events.
     { StepProf::Scope ps(prof, "events"); processEvents(); }
     // 3. Bodies and needs.
@@ -353,7 +380,6 @@ void World::stepInner() {
     if (tick_ % content_->tierGate.stepTicks == 0) { StepProf::Scope ps(prof, "derived_needs"); derivedNeedsTick(*this); }
     // 4. Minds (Utility -> HTN -> GOAP -> FSM), installed by the AI layer.
     if (think_) think_(*this);
-    ++tick_;
 }
 
 void World::run(Tick ticks) {
@@ -576,6 +602,7 @@ Json World::toJson() const {
     }
     if (!fields_.empty() || !fields_.objectIntegrity.empty() || !fields_.pieceIntegrity.empty() || !fields_.weather.empty())
         out["fields"] = fields_.toJson(); // AL-115
+    if (sub_ != 0) out["sub"] = sub_;   // LR-209: saved between a tick's substeps
     return out;
 }
 
@@ -583,6 +610,7 @@ void World::loadJson(const Json& j) {
     if (j.value("format", "") != "altera.sim.world/1") throw std::runtime_error("not an altera.sim.world/1 snapshot");
     seed_ = j.at("seed").get<std::uint64_t>();
     tick_ = j.at("tick").get<Tick>();
+    sub_ = j.value("sub", 0);
     startDay_ = j.value("start_day", 0);
     nextSeq_ = j.at("next_seq").get<std::uint64_t>();
     nextCmdSeq_ = j.value("next_cmd_seq", std::uint64_t{1});

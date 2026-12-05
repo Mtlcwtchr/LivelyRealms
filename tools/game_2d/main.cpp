@@ -99,7 +99,7 @@ struct App {
     c2::CropRules crops;   // AL-112: fields and gardens (content/sprites_2d/crops2d.json)
     c2::ReliefRules relief;   // LR-156: cliffs (content/sprites_2d/cliffs2d.json)
     bool paused = false;
-    double tps = 2.0;   // sim ticks per real second (1 tick = 10 game minutes)
+    double tps = 0.05;   // sim ticks per real second (1 tick = 10 game minutes); LR-209: x1 = half a game minute a second (hud_v2.json normal_tps)
     double lastStepMs = 0.0;
     std::map<int, std::string> lastResult;   // LR-160: per player
     long long cmdObject = -1;                // LR-200: the thing the last command gave (nature_claim), -1 none
@@ -357,7 +357,7 @@ std::string handleCmd(App& a, const Json& body) {
         }
         if (!body.value("menu", false)) shared(a, on ? "pause" : "resume");
     } else if (op == "speed") {
-        a.tps = std::clamp(body.value("tps", 2.0), 0.25, 600.0);
+        a.tps = std::clamp(body.value("tps", 0.05), 0.01, 600.0);
         shared(a, "speed");
     } else if (op == "hold") {
         // LR-152: the window plays the led person's fight; the world waits that long (alone in it only:
@@ -515,7 +515,7 @@ bool handleSession(App& a, Reply& s,const std::string& method, const std::string
             adopt(a, c2::loadWorld2d(*a.content, save));
             const Json g = save.value("game", Json::object());
             a.game = c2::NewGame::fromJson(g, a.game.seed);
-            a.tps = std::clamp(g.value("tps", a.tps), 0.25, 600.0);
+            a.tps = std::clamp(g.value("tps", a.tps), 0.01, 600.0);
             // LR-129: loading keeps the pause as it was (a paused game stays paused)
             a.lobby.load(g.value("players", Json::array()), nowSec(a));   // LR-160: their persons wait for them
             shared(a, "load", {{"slot", slot}});
@@ -1329,7 +1329,9 @@ int main(int argc, char** argv) {
                 owed = 0.0;
                 return;
             }
-            owed = std::min(owed + dt * app.tps, 2000.0);
+            // LR-209: owed in substeps (a tick is world->substeps() of them): the walk and the next act go on between ticks
+            const int subs = app.world->substeps();
+            owed = std::min(owed + dt * app.tps * subs, 2000.0 * subs);
             if (busy || owed < 1.0) return;
             // LR-152: the client's clock for the led body's stamina, the fights it watches
             app.world->client.recordFights = true;
@@ -1345,11 +1347,13 @@ int main(int argc, char** argv) {
                 if (wl.owns_lock()) wl.unlock();   // the step takes it itself
                 stepper = std::thread([&, want, solo, held, budgetMs] {
                     try {
-                        std::lock_guard<std::mutex> lk(worldMu);
                         const auto end = Clock::now() + std::chrono::milliseconds(std::max(budgetMs, 30));
                         while (stepRan < want && Clock::now() < end) {
+                            // LR-209/211: the world is the step's one substep at a time, the window's calls
+                            // get in between (a round of many substeps held it for the whole budget)
+                            std::lock_guard<std::mutex> lk(worldMu);
                             const auto t0 = Clock::now();
-                            app.world->step();
+                            app.world->stepSub();
                             const double m = ms(t0, Clock::now());
                             stepMs += m, stepMaxMs = std::max(stepMaxMs, m), ++stepRan;
                             if (const long long k = talkKey(*app.world, solo); k != 0 && k != held) break;
@@ -1364,7 +1368,7 @@ int main(int argc, char** argv) {
             const auto budgetEnd = Clock::now() + std::chrono::milliseconds(budgetMs);
             while (owed >= 1.0 && Clock::now() < budgetEnd) {
                 const auto t0 = Clock::now();
-                app.world->step();
+                app.world->stepSub();
                 app.lastStepMs = std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
                 ppStep += app.lastStepMs, ppStepMax = std::max(ppStepMax, app.lastStepMs), ++ppSteps;
                 owed -= 1.0;
@@ -1373,7 +1377,7 @@ int main(int argc, char** argv) {
                     break;
                 }
             }
-            if (owed > 1.0 && Clock::now() >= budgetEnd) owed = std::min(owed, 1.0 + app.tps * 0.1);
+            if (owed > 1.0 && Clock::now() >= budgetEnd) owed = std::min(owed, 1.0 + app.tps * subs * 0.1);
         };
 #ifdef LR_GAME2D_NATIVE
         if (window) {

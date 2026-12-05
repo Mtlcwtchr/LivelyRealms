@@ -6,6 +6,7 @@
 #include "framework.hpp"
 #include "sim/stamina.hpp"
 #include "sim/content.hpp"
+#include "sim/worldgen.hpp"
 
 namespace c2 = lr::client2d;
 using c2::CamEvent;
@@ -57,5 +58,7 @@ TEST(lr_client2d_hero_stamina_tick_from_data) {
     CHECK(r != nullptr);
     if (!r) return;
     CHECK(r->playerTickS > 0);
-    CHECK(std::abs(r->playerTickS * 2.0 - 1.0) < 1e-9);   // = 1 / hud_v2.json normal_tps (2)
+    // = 1 / hud_v2.json normal_tps (LR-209: 0.15, x1 as RimWorld)
+    const lr::sim::Json hud = lr::sim::loadJsonFile(std::string(LR_SIM_SOURCE_DIR) + "/content/ui/hud_v2.json");
+    CHECK(std::abs(r->playerTickS * hud.value("normal_tps", 0.0) - 1.0) < 1e-3);
 }

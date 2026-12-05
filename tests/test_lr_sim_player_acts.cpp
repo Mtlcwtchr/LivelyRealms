@@ -130,6 +130,16 @@ TEST(lr_sim_talk_busy_person_works_on) {
     auto [me, other] = twoPeople(w);
     CHECK(me && other);
     if (!me || !other) return;
+    // LR-209: someone at work now (who it is depends on the walks of the morning)
+    for (int i = 0; i < 48 && other->ai.fsm.state != "Work"; ++i) {
+        for (auto& [id, c] : w.characters())
+            if (&c != me && !c.isAnimal() && c.body.alive && c.body.stage() == "adult" && c.ai.fsm.state == "Work" && dist(c.pos, me->pos) > 8.0) {
+                other = &c;
+                break;
+            }
+        if (other->ai.fsm.state != "Work") w.step();
+    }
+    me->pos = {other->pos.x + 4.0, other->pos.y};   // the talk over work is the test, not the walk there
     other->relations[me->id].affinity = 0.8; // a friend: says yes
     CHECK(other->ai.fsm.state == "Work");
     const std::string work = other->ai.fsm.interaction;
@@ -137,7 +147,7 @@ TEST(lr_sim_talk_busy_person_works_on) {
     CHECK_EQ(w.applyNow(cmdOf("take_control", {{"id", me->id}})).result, kOk);
     const Tick t0 = w.now();
     CHECK_EQ(w.applyNow(cmdOf("perform", {{"id", me->id}, {"interaction", "chat"}, {"target", other->id}})).result, kOk);
-    for (int i = 0; i < 6; ++i) {
+    for (int i = 0; i < 30 && !hasTrace(*me, t0, "social.done"); ++i) {
         w.step();
         aside = aside || other->ai.social.aside;
         if (other->ai.social.active() && other->ai.fsm.state == "Talk") worked = false;
@@ -173,7 +183,9 @@ TEST(lr_sim_talk_free_person_talks_back) {
         const Tick t0 = w.now();
         CHECK_EQ(w.applyNow(cmdOf("perform", {{"id", me->id}, {"interaction", act}, {"target", other->id}})).result, kOk);
         bool listened = false, near = false;
-        for (int i = 0; i < 8; ++i) {
+        // LR-209: the walk there takes the ticks of its metres (config move_scale)
+        for (int i = 0; i < 120 && !hasTrace(*me, t0, "social.done"); ++i) {
+            if (!other->ai.social.active()) holdResting(w, *other);   // free while one walks up
             w.step();
             if (other->ai.social.active() && other->ai.fsm.state == "Talk") listened = true;
             if (me->ai.fsm.state == "Talk" && dist(me->pos, other->pos) < 2.5) near = true;
@@ -316,7 +328,7 @@ TEST(lr_sim_work_beside_the_thing) {
     CHECK_EQ(w.applyNow(cmdOf("perform", {{"id", me->id}, {"interaction", "drink_from_well"}, {"target", well->id}})).result,
              kOk);
     bool at = false;
-    for (int i = 0; i < 8; ++i) {
+    for (int i = 0; i < 60 && !at; ++i) {   // LR-209: the walk there takes the ticks of its metres
         w.step();
         if (me->ai.fsm.interaction == "drink_from_well") {
             at = true;
