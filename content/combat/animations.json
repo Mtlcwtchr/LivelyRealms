@@ -172,7 +172,11 @@
     "venom_fangs": "beast",
     "grave_grip": "beast",
     "coils": "beast",
-    "branch_lash": "beast"
+    "branch_lash": "beast",
+    "cudgel": "blunt",
+    "stake": "polearm",
+    "hand_stone": "blunt",
+    "stone_club": "blunt"
   },
   "defense": {
     "parry": {

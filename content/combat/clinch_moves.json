@@ -15,7 +15,11 @@
     "venom_fangs": 0.0,
     "grave_grip": 0.0,
     "coils": 0.0,
-    "branch_lash": 0.0
+    "branch_lash": 0.0,
+    "cudgel": 0.3,
+    "stake": 0.1,
+    "hand_stone": 0.6,
+    "stone_club": 0.25
   },
   "down_rounds": 2,
   "armor_weight_factor": 1.5,
@@ -27,7 +31,11 @@
         "mace": 1.0,
         "dagger": 1.0,
         "fists": 2.0,
-        "spear": 1.0
+        "spear": 1.0,
+        "cudgel": 1.0,
+        "stake": 1.0,
+        "hand_stone": 1.5,
+        "stone_club": 1.0
       },
       "base": 0.35,
       "k_skill_diff": 0.004,

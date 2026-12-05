@@ -17,6 +17,7 @@
 // then the rest, biggest first, first fit, turned when it fits so.
 
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -56,6 +57,9 @@ struct GearRules {
     // LR-139: the plain clothes everyone starts in, by "m" | "f" | "child" (gear.json base_clothes)
     std::map<std::string, std::map<std::string, int>> baseClothes;
     GearItem fallback;
+    // LR-213: what can be taken in hand to fight with (content/combat/sim_bridge.json
+    // weapon_of_item: a branch, a stone, a spear); held as worn["hand:weapon"]
+    std::set<std::string> wieldable;
     const GearItem& item(const std::string& id) const {
         auto it = items.find(id);
         return it == items.end() ? fallback : it->second;
@@ -98,6 +102,11 @@ GearLayout arrange(const GearRules& R, const Character& c, const std::map<std::s
 
 // "" when it can be put on, else why: not_wearable, not_carried, layer_taken:<item>, too_bulky.
 std::string canWear(const GearRules& R, const Character& c, const std::string& item);
+// LR-213: the thing held in hand to fight with ("" none) and whether `item` can be taken in hand
+// ("" yes, else not_a_weapon / not_carried).
+inline constexpr const char* kWieldKey = "hand:weapon";
+std::string wielded(const Character& c);
+std::string canWield(const GearRules& R, const Character& c, const std::string& item);
 // "" when the gains of an act fit (weight, room), else too_heavy / no_room.
 std::string canTake(const GearRules& R, const Character& c, const std::map<std::string, int>& gains);
 // Keeps `worn` and `pins` in step with the inventory (a worn thing used up comes off).
@@ -115,7 +124,7 @@ void dressTick(World& w);
 // for that slot, and puts them on. Without a shirt a pawn is drawn naked.
 void giveBaseClothes(World& w, Character& c);
 
-// Commands: wear {id, item}, take_off {id, item}, gear_pin {id, item, grid, x, y, turned?} | {id, item, clear: true}.
+// Commands: wear {id, item}, take_off {id, item}, wield {id, item} (LR-213: take in hand), unwield {id}, gear_pin {id, item, grid, x, y, turned?} | {id, item, clear: true}.
 void installGear(World& w);
 
 } // namespace lr::sim

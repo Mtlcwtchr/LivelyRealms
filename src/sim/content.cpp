@@ -483,7 +483,7 @@ Content Content::fromJson(const Json& items, const Json& objects, const Json& ne
 
     for (const auto& j : interactions.value("interactions", Json::array())) {
         warnUnknown(j, {"id", "category", "target", "pre", "eff", "from_target", "duration", "cost", "fsm", "reserve",
-                        "goap", "legal", "visibility", "social", "speech", "continuous", "until", "params", "chance",
+                        "goap", "primitive", "legal", "visibility", "social", "speech", "continuous", "until", "params", "chance",
                         "on_fail", "risk", "combat", "terms", "legal_if", "legal_unless", "consent", "mvp", "intents", "range_m", "craft", "check"},
                     "interactions", W);
         InteractionDef d;
@@ -582,6 +582,7 @@ Content Content::fromJson(const Json& items, const Json& objects, const Json& ne
         d.craft = opt<std::string>(j, "craft", "");
         d.reserve = opt(j, "reserve", false);
         d.goap = opt(j, "goap", d.target != "character" && d.params.empty());
+        d.primitive = opt(j, "primitive", false);   // LR-214
         d.legal = strings(j, "legal");
         auto legalRules = [&](const char* key, std::vector<LegalRule>& out) {
             for (const auto& lj : j.value(key, Json::array())) {
@@ -979,6 +980,9 @@ Content Content::load(const std::string& dir) {
     // LR-200: living nature (what the client draws becomes an object when touched: sim/nature.hpp)
     ExpansionData nature =
         mergeExpansion(dir + "/nature", items, objects, needs, traits, htn, interactions, config, knowledge);
+    // LR-212..215: survival from nothing (handcraft from a branch and a stone, a camp: lean-to, straw bed)
+    ExpansionData survival =
+        mergeExpansion(dir + "/survival", items, objects, needs, traits, htn, interactions, config, knowledge);
     ExpansionData expansion =
         mergeExpansion(dir + "/expansion", items, objects, needs, traits, htn, interactions, config, knowledge);
     for (const auto& e : cuisine.errors) expansion.errors.push_back("cuisine: " + e);
@@ -991,6 +995,8 @@ Content Content::load(const std::string& dir) {
     for (const auto& e : nature.errors) expansion.errors.push_back("nature: " + e);
     for (const auto& k : nature.kept) expansion.kept.push_back("nature:" + k);
     for (const auto& k : regional.kept) expansion.kept.push_back("regional:" + k);
+    for (const auto& e : survival.errors) expansion.errors.push_back("survival: " + e);
+    for (const auto& k : survival.kept) expansion.kept.push_back("survival:" + k);
     // A pack may annotate items it does not add (base and expansion ones): its category tags
     // join theirs, other fields (worth, quality, material) fill in where the item has none.
     for (const char* pack : {"cuisine", "resources", "regional"}) {

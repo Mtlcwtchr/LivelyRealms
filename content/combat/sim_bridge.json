@@ -3,7 +3,7 @@
   "skill_scale": 100,
   "default_skill": 0.2,
   "weapon_items": ["dory", "xiphos", "kopis", "khopesh", "seax", "bearded_axe", "akinakes", "sagaris", "spear", "axe", "stone_blade"],
-  "weapon_of_item": { "spear": "spear", "axe": "axe", "stone_blade": "dagger", "dory": "spear", "xiphos": "sword", "kopis": "sword", "khopesh": "sword", "seax": "dagger", "bearded_axe": "axe", "akinakes": "dagger", "sagaris": "axe" },
+  "weapon_of_item": { "branch": "cudgel", "stick": "cudgel", "sharp_stick": "stake", "stone": "hand_stone", "stone_club": "stone_club", "spear": "spear", "axe": "axe", "stone_blade": "dagger", "dory": "spear", "xiphos": "sword", "kopis": "sword", "khopesh": "sword", "seax": "dagger", "bearded_axe": "axe", "akinakes": "dagger", "sagaris": "axe" },
   "armor_of_item": { "gambeson": "gambeson", "leather_armour": "hide", "mail_shirt": "mail", "helmet": "helmet", "linothorax": "linen", "bronze_cuirass": "bronze_plate", "bronze_greaves": "greaves", "crested_helm": "helmet", "scale_armour": "scale", "nasal_helm": "helmet", "pointed_helm": "helmet" },
   "shield_of_item": { "hoplon": "hoplon", "round_shield": "round", "oval_shield": "kite", "wicker_shield": "wicker" },
   "animal": { "weapon": "fangs", "skill_key": "fighting", "default_skill": 0.4 },

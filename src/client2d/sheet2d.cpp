@@ -1,4 +1,6 @@
 #include "client2d/sheet2d.hpp"
+#include "client2d/acts2d.hpp"
+#include "client2d/craft2d.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -254,8 +256,10 @@ Json heroJson(const World& w, const ViewText& t, const Character& c) {
     // --- the ten gear places ------------------------------------------------------------------
     const GearRules* G = gearRules(ct);
     std::vector<std::string> weapons, shields;
+    if (const std::string h = wielded(c); !h.empty()) weapons.push_back(h);   // LR-213: in hand first
     for (const auto& x : member(BJ, "weapon_items"))
-        if (x.is_string() && c.inventory.count(x.get<std::string>())) weapons.push_back(x.get<std::string>());
+        if (x.is_string() && c.inventory.count(x.get<std::string>()) && x.get<std::string>() != wielded(c))
+            weapons.push_back(x.get<std::string>());
     if (const Json& so = member(BJ, "shield_of_item"); so.is_object())
         for (const auto& [it, v] : so.items())
             if (c.inventory.count(it)) shields.push_back(it);
@@ -283,6 +287,8 @@ Json heroJson(const World& w, const ViewText& t, const Character& c) {
                   {"layer", layer}, {"layerName", textOr(t, "ui2d.hero.layer." + layer, layer)}, {"item", item},
                   {"name", item.empty() ? "" : t.name("item", item)}};
         if (!item.empty()) {
+            e["uses"] = itemUsesJson(w, t, c.id, item);   // LR-216: what to do with it, on the thing itself
+            if (item == wielded(c)) e["inHand"] = true;
             if (G) {
                 e["kg"] = r2(G->item(item).kg);
                 e["warmth"] = r2(G->item(item).warmth);
@@ -514,8 +520,21 @@ Json sheetJson(const World& w, const ViewText& t, EntityId id) {
                            {"name", t.name("item", item)},
                            {"n", left},
                            {"kg", G ? r2(G->item(item).kg) : 0.0},
-                           {"worth", r2(baseValue(ct, item) * itemWorthMult(ct, c, item))}});
+                           {"worth", r2(baseValue(ct, item) * itemWorthMult(ct, c, item))},
+                           {"uses", itemUsesJson(w, t, c.id, item)}});   // LR-216
     }
+    // LR-216: made things one can drink (a potion, a draught) are carried too, with their «drink»
+    for (const auto& m : madeThingsJson(w, t, c))
+        if (m.value("drinkable", false))
+            carried.push_back({{"id", m.value("ref", std::string())},
+                               {"icon", m.value("item", std::string())},
+                               {"name", m.value("name", std::string())},
+                               {"n", 1},
+                               {"kg", 0.3},
+                               {"uses", Json::array({{{"id", "drink:" + m.value("ref", std::string())},
+                                                      {"name", textOr(t, "ui2d.sheet.h.drink", "drink")},
+                                                      {"can", true}, {"why", ""}, {"cmd", "alchemy_drink"},
+                                                      {"args", {{"item", m.value("i", 0)}}}}})}});
     th["carried"] = carried;
     // LR-145: what is carried where: the hands' grid, each worn container's (belt, satchel,
     // pack) and what is hauled on the shoulder, as sim/gear arrange() lays them out

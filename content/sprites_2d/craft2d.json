@@ -1275,6 +1275,34 @@
    "colour": "n",
    "sprite": "it_stick"
   },
+  "stick": {
+   "glyph": "|",
+   "colour": "n",
+   "sprite": "it_stick"
+  },
+  "sharp_stick": {
+   "glyph": "/",
+   "colour": "t",
+   "sprite": "it_stick",
+   "recolour": {
+    "n": "t"
+   }
+  },
+  "stone_hammer": {
+   "glyph": "T",
+   "colour": "W",
+   "sprite": "it_hammer"
+  },
+  "stone_club": {
+   "glyph": "!",
+   "colour": "W",
+   "sprite": "it_hammer"
+  },
+  "pebble": {
+   "glyph": ".",
+   "colour": "W",
+   "sprite": "it_ore"
+  },
   "honey": {
    "glyph": "♦",
    "colour": "y",

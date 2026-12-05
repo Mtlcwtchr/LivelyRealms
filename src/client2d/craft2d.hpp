@@ -30,6 +30,8 @@ sim::Json workshopJson(const sim::World& w, const ViewText& t, const sim::Json& 
                        const WorkshopQuery& q);
 // The workshop's strings (hud.craft.*, craft.tier.*, craft.outcome.*), once per page.
 sim::Json workshopTexts(const ViewText& t);
+// LR-216: the made things of `c`, as the workshop lists them ({ref, i, name, item, drinkable, ...}).
+sim::Json madeThingsJson(const sim::World& w, const ViewText& t, const sim::Character& c);
 // A trial kit (the 3D game's craft_kit, for shots and trying the workshop out):
 // gathered materials, a few made tools and the starter recipes of some crafts.
 void craftKit(sim::World& w, sim::Character& c);

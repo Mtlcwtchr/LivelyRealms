@@ -477,7 +477,8 @@ void pageGear(Ctx& c, Win& w, const Json& d, const ui::Rect& r) {
         const std::string key = "i:" + jstr(it, "id");
         const bool on = sel == key;
         boxed(c, q, on ? pal::panel2 : ui::Colour(0, 0, 0, 0.25f), on ? pal::acc : pal::fd, B(c, 3));
-        thingIcon(c, jstr(it, "id"), jstr(it, "name"), q.x + (cell - 42 * U) / 2, q.y + (cell - 42 * U) / 2, 42 * U);
+        const std::string ico = jstr(it, "icon").empty() ? jstr(it, "id") : jstr(it, "icon");   // LR-216: made things
+        thingIcon(c, ico, jstr(it, "name"), q.x + (cell - 42 * U) / 2, q.y + (cell - 42 * U) / 2, 42 * U);
         if (jnum(it, "n") > 1) {
             const std::string n = std::to_string(int(jnum(it, "n")));
             c.text(q.right() - 5 * U - c.textW(n, 12 * U), q.bottom() - 18 * U, n, pal::text, 12 * U, true);
@@ -510,7 +511,8 @@ void pageGear(Ctx& c, Win& w, const Json& d, const ui::Rect& r) {
     const ui::Rect ic{pr.x + 16 * U, pr.y + 16 * U, 96 * U, 96 * U};
     boxed(c, ic, ui::Colour(0, 0, 0, 0.2f), pal::fd, B(c, 2));
     const std::string item = worn ? jstr(*e, "item") : jstr(*e, "id");
-    if (!item.empty()) thingIcon(c, item, jstr(*e, "name"), ic.x + 12 * U, ic.y + 12 * U, 72 * U);
+    const std::string icon = !worn && !jstr(*e, "icon").empty() ? jstr(*e, "icon") : item;   // LR-216: made things
+    if (!item.empty()) thingIcon(c, icon, jstr(*e, "name"), ic.x + 12 * U, ic.y + 12 * U, 72 * U);
     else c.glyph(jstr(*e, "glyph"), ic.x + 12 * U, ic.y + 12 * U, 72 * U, pal::text, pal::panel2, 0.4f);
     const float tx = ic.right() + 18 * U, tw = pr.right() - 16 * U - tx;
     const std::string nm = item.empty() ? S(c, "h.empty") : jstr(*e, "name");
@@ -535,16 +537,32 @@ void pageGear(Ctx& c, Win& w, const Json& d, const ui::Rect& r) {
     if (!worn && e->contains("worth") && (*e)["worth"].is_number()) desc = S(c, "worth", {{"n", jstr(*e, "worth")}});
     if (worn && item.empty()) desc = S(c, "h.nothing_on");
     wrapText(c, tx, pr.y + 52 * U, tw, desc, pal::text, 16 * U, 21 * U);
-    // the acts: take off a worn thing, put on a carried one (gear.cpp wear / take_off)
+    // LR-216: the acts of the thing itself (acts2d itemUsesJson): use it up (eat, drink), put on /
+    // take off, take in hand / put away - a row of buttons, each as wide as its word
     const long long id = jid(d, "id");
     if (!item.empty() && id == c.meId()) {
-        const ui::Rect b1{tx, pr.bottom() - 46 * U, 130 * U, 32 * U};
-        if (worn && flatButton(c, b1, S(c, "h.take_off"), true)) {
-            c.cmdToast({{"op", "cmd"}, {"type", "take_off"}, {"args", {{"id", id}, {"item", item}}}});
-            load(c, w);
-        } else if (!worn && flatButton(c, b1, S(c, "h.put_on"), false)) {
-            c.cmdToast({{"op", "cmd"}, {"type", "wear"}, {"args", {{"id", id}, {"item", item}}}});
-            load(c, w);
+        float bx2 = tx;
+        for (const auto& u : jarr(*e, "uses")) {
+            const std::string label = jstr(u, "name");
+            const float bw2 = std::max(110 * U, c.textW(label, 15 * U) + 28 * U);
+            if (bx2 + bw2 > pr.right() - 12 * U) break;   // no room: the rest wait for a wider sheet
+            const ui::Rect b1{bx2, pr.bottom() - 46 * U, bw2, 32 * U};
+            const bool can = jflag(u, "can");
+            if (flatButton(c, b1, label, can && bx2 == tx)) {
+                if (!can) c.toast(jstr(u, "why"));
+                else {
+                    Json args = u.value("args", Json::object());
+                    args["id"] = id;
+                    c.cmdToast({{"op", "cmd"}, {"type", jstr(u, "cmd")}, {"args", args}});
+                    load(c, w);
+                }
+            }
+            if (!can && over(c, b1) && !jstr(u, "why").empty()) {
+                const std::string why = jstr(u, "why");
+                c.fill(b1.x, b1.y - 30 * U, c.textW(why, 14 * U) + 16 * U, 26 * U, pal::fd);
+                c.text(b1.x + 8 * U, b1.y - 26 * U, why, pal::bad, 14 * U);
+            }
+            bx2 += bw2 + 10 * U;
         }
     }
 }

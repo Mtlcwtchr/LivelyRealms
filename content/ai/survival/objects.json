@@ -1,0 +1,8 @@
+{
+ "_doc": "LR-215: стоянка под открытым небом — шалаш, лежанка из сена, бревно-сиденье. Ставятся действием на себя (на месте) или в режиме стройки (build.json thing_*: прямо на землю, пола не нужно).",
+ "objects": [
+  {"id": "lean_to", "stand_m": 1.2, "warmth": true, "owned": true, "furniture": true, "_doc": "шалаш из веток, крытый сеном: ночлег и укрытие"},
+  {"id": "straw_bed", "stand_m": 0.7, "owned": true, "furniture": true, "_doc": "лежанка из сена на земле"},
+  {"id": "log_seat", "stand_m": 0.6, "owned": false, "furniture": true, "_doc": "бревно-сиденье у костра"}
+ ]
+}

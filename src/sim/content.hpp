@@ -484,6 +484,7 @@ struct InteractionDef {
     std::string fsm = "Interact";
     bool reserve = false;
     bool goap = true;
+    bool primitive = false;  // LR-214: simple handcraft by hand (the self menu lists it always, with what is missing)
     std::vector<std::string> legal;
     std::vector<LegalRule> legalIf;
     std::vector<LegalRule> legalUnless;

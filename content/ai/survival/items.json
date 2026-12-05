@@ -1,0 +1,10 @@
+{
+ "_doc": "LR-212..215: выживание с нуля — вещи, которые делаются руками из того, что лежит под ногами (ветка, камень, трава). Пак survival (sim/content.cpp), как nature и regional: новый id добавляется, общий остаётся прежним.",
+ "items": [
+  {"id": "stick", "material": "willow_withy", "tags": ["wood", "weapon"], "stack": 5, "_doc": "палка: обломанная ветка без сучьев"},
+  {"id": "sharp_stick", "tags": ["tool", "weapon"], "stack": 1, "tool_wear": 0.05, "_doc": "заострённая о камень палка: первое копьё, копалка"},
+  {"id": "stone_hammer", "tags": ["tool"], "stack": 1, "tool_wear": 0.04, "_doc": "камень, примотанный к палке верёвкой из травы: колоть валуны"},
+  {"id": "pebble", "tags": ["stone"], "stack": 20, "_doc": "мелкий камень у валуна: счётчик запаса валуна для gather_pebbles (подобранный идёт в руки как stone)"},
+  {"id": "stone_club", "tags": ["weapon"], "stack": 1, "_doc": "камень на палке: дубина"}
+ ]
+}

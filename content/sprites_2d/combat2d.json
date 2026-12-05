@@ -40,7 +40,11 @@
   "venom_fangs": {"len": 0.3, "w": 2.0, "blade": "#c8e0a0", "hilt": "#c8e0a0", "arc": 60, "fist": true},
   "grave_grip": {"len": 0.3, "w": 2.0, "blade": "#a89a80", "hilt": "#a89a80", "arc": 60, "fist": true},
   "coils": {"len": 0.6, "w": 2.0, "blade": "#6a8a4a", "hilt": "#6a8a4a", "arc": 60, "fist": true},
-  "branch_lash": {"len": 0.6, "w": 2.0, "blade": "#6a4a2a", "hilt": "#6a4a2a", "arc": 60, "fist": true}
+  "branch_lash": {"len": 0.6, "w": 2.0, "blade": "#6a4a2a", "hilt": "#6a4a2a", "arc": 60, "fist": true},
+  "cudgel": {"len": 0.7, "w": 1.4, "blade": "#6a4a2a", "hilt": "#5a4024", "arc": 120},
+  "stake": {"len": 1.4, "w": 1.0, "blade": "#a08050", "hilt": "#6a4a2a", "arc": 70, "thrust_only_mult": 1.3},
+  "hand_stone": {"len": 0.2, "w": 2.0, "blade": "#8a8a86", "hilt": "#8a8a86", "arc": 90, "fist": true},
+  "stone_club": {"len": 0.7, "w": 1.6, "blade": "#8a8a86", "hilt": "#6a4a2a", "arc": 125, "head": "#7a7a76"}
  },
  "directions": {
   "_doc": "откуда и куда идёт клинок: углы в градусах (0 — вперёд на цель, + по часовой на экране); thrust — укол прямо",
