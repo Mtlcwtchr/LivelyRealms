@@ -40,6 +40,14 @@ public:
     void drawWorld(Ctx& c, double nowMs, float sc);
     // The banner of the led person's fight (top centre of the map).
     void drawBanner(Ctx& c, double nowMs);
+    // LR-205: the led person's fight now, for the strip over the quick bar: who against whom,
+    // the round "n / of", how far the fight is (0..1), the led one's stamina (0..100, -1 unknown)
+    struct Status {
+        std::string title, round;
+        double progress = 0, stamina = -1;
+        int wounds = 0;
+    };
+    bool status(Ctx& c, double nowMs, long long me, Status& out) const;
     void clear();
 
 private:

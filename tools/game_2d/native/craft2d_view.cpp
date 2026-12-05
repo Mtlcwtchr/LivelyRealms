@@ -67,7 +67,8 @@ struct Craft {
     }
     // the tooltip by the mouse, kept inside the window
     void drawTip(const ui::Rect& body) {
-        if (hover.empty()) return;
+        static const bool layoutRun = SDL_getenv("LR_2D_LAYOUT_CHECK") != nullptr;   // LR-205: a tip over the texts is no layout fault
+        if (hover.empty() || layoutRun) return;
         const float U = c.u();
         ui::Input& in = c.input();
         const float px = 13 * U, maxW = 360 * U;

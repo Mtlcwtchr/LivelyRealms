@@ -113,6 +113,7 @@ void Screens::open(const std::string& id, const Json& args) {
     if (id == "menu" || id == "new" || id == "lineage" || id == "pick" || id == "saves" || id == "net") openMenu(c_, *this, id, args);
     else if (id == "create") openCreate(c_, *this, args.is_string() ? args.get<std::string>() : std::string());
     else if (id == "chronicle") openChronicle(c_, *this);
+    else if (id == "settings") openSettings(c_, *this);   // LR-205
     else if (id == "workshop") openWorkshop(c_, *this);
     else if (id == "build") openBuild(c_, *this);
     else if (id == "colony") openColony(c_, *this);

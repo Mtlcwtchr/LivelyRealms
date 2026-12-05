@@ -610,7 +610,7 @@ if(ASR_BUILD_CLIENT OR ASR_BUILD_ENGINE_EDITOR)
             tools/game_2d/native/screens2d.cpp tools/game_2d/native/menu2d_view.cpp tools/game_2d/native/talk2d_view.cpp tools/game_2d/native/sheet2d_view.cpp tools/game_2d/native/dynasty2d_view.cpp tools/game_2d/native/culture2d_view.cpp tools/game_2d/native/hud2d_view.cpp tools/game_2d/native/settle2d_view.cpp
             tools/game_2d/native/worldmap2d_view.cpp
             tools/game_2d/native/craft2d_view.cpp tools/game_2d/native/build2d_view.cpp tools/game_2d/native/atmos2d.cpp
-            tools/game_2d/native/create2d_view.cpp tools/game_2d/native/fight2d.cpp
+            tools/game_2d/native/create2d_view.cpp tools/game_2d/native/fight2d.cpp tools/game_2d/native/settings2d_view.cpp
             src/engine/ui/ui.cpp src/engine/ui/font.cpp)
     lr_game_2d_gpu()
     target_include_directories(lr_game_2d PRIVATE tools/game_2d src ${CMAKE_SOURCE_DIR}/third_party)

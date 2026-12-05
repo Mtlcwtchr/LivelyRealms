@@ -154,6 +154,11 @@ public:
     virtual void toScreen(double wx, double wy, float& sx, float& sy) const = 0;
     virtual void toWorld(double sx, double sy, double& wx, double& wy) const = 0;
     virtual double tilePx() const = 0;
+    // LR-205: the player's settings (lr_settings.json in the user's folder): all of them as an
+    // object, and one changed (applied at once and saved). Keys: fullscreen, ui_scale, tips,
+    // theme ("" by the culture), view3d, roofs, follow, hide_nudity.
+    virtual Json settings() const = 0;
+    virtual void setSetting(const std::string& key, const Json& value) = 0;
 };
 
 // The windows over the map (tools/game_2d/web/window.js): a carved frame over
@@ -264,6 +269,7 @@ void hudV2Drawer(const std::string& id);               // open a drawer (journal
 
 // The screen files register here (each defined in its own .cpp).
 void openMenu(Ctx& c, Screens& s, const std::string& which, const Json& args);   // menu2d_view.cpp: menu, new, pick, saves
+void openSettings(Ctx& c, Screens& s);                                             // settings2d_view.cpp (LR-205)
 void openChronicle(Ctx& c, Screens& s);                                            // menu2d_view.cpp
 void openCreate(Ctx& c, Screens& s, const std::string& backstory);                 // create2d_view.cpp (AL-136)
 void openTalk(Ctx& c, Screens& s, long long target, bool trade);                   // talk2d_view.cpp

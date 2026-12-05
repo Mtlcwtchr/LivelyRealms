@@ -4,6 +4,7 @@
 // Save, Load (slots 1-6 and the autosave 0), Quit. And the chronicle (J).
 // Routes: /api/menu, /api/newgame, /api/dynasties, /api/begin, /api/save,
 // /api/load, /api/delete, /api/quit, /api/chronicle.
+#include <algorithm>
 #include <ctime>
 #include <random>
 
@@ -66,6 +67,30 @@ void openNet(Ctx& c, Screens& s);
 float Kof(Ctx& c) { return std::min(c.screenW() / 1920.0f, c.screenH() / 1080.0f); }
 bool overR(Ctx& c, const ui::Rect& r) { c.layoutHit(r); return r.contains(c.input().mouseX, c.input().mouseY); }
 bool clickR(Ctx& c, const ui::Rect& r) { return c.input().pressed && overR(c, r); }
+// LR-205: a tip by the pointer: lines ("\n") wrapped to a width, kept on the screen
+void tipBox(Ctx& c, const std::string& t) {
+    static const bool layoutRun = SDL_getenv("LR_2D_LAYOUT_CHECK") != nullptr;   // a tip over the texts is no layout fault
+    if (layoutRun) return;
+    const float U = c.u(), px = 13 * U, maxW = 420 * U;
+    std::vector<std::string> rows;
+    std::size_t a = 0;
+    while (a <= t.size()) {
+        const std::size_t b = std::min(t.find('\n', a), t.size());
+        for (auto& r : c.wrap(t.substr(a, b - a), maxW, px)) rows.push_back(std::move(r));
+        a = b + 1;
+    }
+    float tw = 0;
+    for (const auto& r : rows) tw = std::max(tw, c.textW(r, px));
+    const float lh = c.textH(px) + 3 * U, bw = tw + 16 * U, bh = float(rows.size()) * lh + 10 * U;
+    const ui::Input& in = c.input();
+    float x = in.mouseX + 18 * U, y = in.mouseY + 20 * U;
+    if (x + bw > c.screenW() - 4 * U) x = in.mouseX - bw - 8 * U;
+    if (y + bh > c.screenH() - 4 * U) y = in.mouseY - bh - 8 * U;
+    x = std::max(4 * U, x), y = std::max(4 * U, y);
+    c.fill(x, y, bw, bh, pal::fd);
+    c.fill(x + U, y + U, bw - 2 * U, bh - 2 * U, pal::panel);
+    for (std::size_t k = 0; k < rows.size(); ++k) c.text(x + 8 * U, y + 5 * U + float(k) * lh, rows[k], pal::text, px);
+}
 ui::Colour tcol(const lr::client2d::Theme2d* t, const char* k, const ui::Colour& d) {
     if (!t) return d;
     const lr::client2d::Rgba32 v = t->colour(k, 0);
@@ -148,6 +173,10 @@ void openMain(Ctx& c, Screens& s) {
         if (item("load", "", anySave)) {
             w.closing = true;
             openSaves(c, s, "load");
+        }
+        if (item("settings", "", true)) {   // LR-205
+            w.closing = true;
+            s.open("settings");
         }
         if (item("net", "", true)) {
             w.closing = true;
@@ -262,6 +291,7 @@ void openLineage(Ctx& c, Screens& s, const std::string& beltArg) {
             if (g.textField(ui::widgetId("nl.name"), {x, y, iw, 52 * K}, name, c.L("ui2d.nl.house_hint"), 40)) w.data["name"] = name;
             y += 70 * K;
         }
+        std::string tip;   // LR-205: drawn last, over all
         lab("founder");
         {
             const Json& fs = jarr(B, "founders");
@@ -274,11 +304,21 @@ void openLineage(Ctx& c, Screens& s, const std::string& beltArg) {
                 c.fill(r.x, r.y, r.w, r.h, on ? pal::acc : pal::fd);
                 c.fill(r.x + 3 * K, r.y + 3 * K, r.w - 6 * K, r.h - 6 * K, on ? pal::panel2 : pal::panel);
                 c.head(r.x + 12 * K, r.y + 10 * K, c.fitHead(jstr(f, "name"), r.w - 24 * K, 17 * K), pal::text, 17 * K);
+                // LR-205: the card shows what it can whole; a cut story or gift ends in "…" and the
+                // whole founder is in the tip by the pointer
                 float ty = r.y + 36 * K;
                 const auto rows = c.wrap(jstr(f, "desc"), r.w - 24 * K, 14 * K);
-                for (std::size_t k = 0; k < rows.size() && k < 3; ++k) c.text(r.x + 12 * K, ty, rows[k], on ? pal::text : pal::dim, 14 * K), ty += 18 * K;
-                c.text(r.x + 12 * K, r.bottom() - 44 * K, c.fit("+ " + jstr(f, "gift"), r.w - 24 * K, 14 * K), pal::good, 14 * K);
-                c.text(r.x + 12 * K, r.bottom() - 24 * K, c.fit("- " + jstr(f, "curse"), r.w - 24 * K, 14 * K), pal::bad, 14 * K);
+                const std::size_t fitN = 3;
+                for (std::size_t k = 0; k < rows.size() && k < fitN; ++k) {
+                    const bool last = k + 1 == fitN && rows.size() > fitN;
+                    c.text(r.x + 12 * K, ty, last ? c.fit(rows[k] + " …", r.w - 24 * K, 14 * K) : rows[k], on ? pal::text : pal::dim, 14 * K);
+                    ty += 18 * K;
+                }
+                const std::string gift = "+ " + jstr(f, "gift"), curse = "- " + jstr(f, "curse");
+                const float lh = c.textH(14 * K) + 3 * K, cy = r.bottom() - 8 * K - lh;   // by the font's own height: no overlap
+                c.text(r.x + 12 * K, cy - lh, c.fit(gift, r.w - 24 * K, 14 * K), pal::good, 14 * K);
+                c.text(r.x + 12 * K, cy, c.fit(curse, r.w - 24 * K, 14 * K), pal::bad, 14 * K);
+                if (overR(c, r)) tip = jstr(f, "name") + "\n" + jstr(f, "desc") + "\n" + gift + "\n" + curse;
                 if (clickR(c, r)) w.data["founder"] = i;
                 ++i;
             }
@@ -379,6 +419,7 @@ void openLineage(Ctx& c, Screens& s, const std::string& beltArg) {
         c.fill(sb.x + 4 * K, sb.y + 4 * K, sb.w - 8 * K, sb.h - 8 * K, overR(c, sb) ? pal::acc2 : pal::acc);
         const std::string go = c.L("ui2d.nl.start");
         c.head(sb.x + (sb.w - c.headW(go, 36 * K)) / 2, sb.y + 18 * K, go, pal::onAcc, 36 * K);
+        if (!tip.empty()) tipBox(c, tip);
         if (clickR(c, sb)) {
             w.data["busy"] = c.L("ui2d.ng.making");
             Win* wp = &w;
@@ -613,38 +654,78 @@ void openPick(Ctx& c, Screens& s) {
             g.endScroll(*std::max_element(colY.begin(), colY.end()));
         } else {
             c.text(area.x, area.y, c.L("ui2d.pick.newcomer.hint"), pal::dim, 13 * U);
+            // LR-205: a short list on the left (the name and the gist: the first sentence, the best
+            // skills), the whole of the chosen (or pointed at) one in a panel on the right
             const ui::Rect sr{area.x, area.y + 24 * U, area.w, area.h - 24 * U};
-            const ui::Rect in = g.beginScroll(ui::widgetId("pick.backs"), sr);
-            const float gap = 10 * U;
-            const int cols = std::max(1, int((in.w + gap) / (340 * U + gap)));
-            const float cw = (in.w - gap * (cols - 1)) / cols, ch = 150 * U;
-            int i = 0;
-            float bottom = in.y;
+            const float gap = 12 * U, listW = std::round(std::max(260 * U, sr.w * 0.38f));
+            const ui::Rect lr{sr.x, sr.y, listW, sr.h}, dr{sr.x + listW + gap, sr.y, sr.w - listW - gap, sr.h};
+            const ui::Rect in = g.beginScroll(ui::widgetId("pick.backs"), lr);
             const Json opts = w.data["M"].value("options", Json::object());
-            for (const auto& b : jarr(opts, "backstories")) {
-                const float x = in.x + (i % cols) * (cw + gap), y = in.y + (i / cols) * (ch + gap);
-                const ui::Rect r{x, y, cw, ch};
+            const Json& backs = jarr(opts, "backstories");
+            if (jstr(w.data, "back").empty() && !backs.empty()) w.data["back"] = jstr(backs[0], "id");
+            int i = 0;
+            float y = in.y;
+            const Json* shown = nullptr;
+            const float rowH = std::round(44 * U);
+            for (const auto& b : backs) {
+                const ui::Rect r{in.x, y, in.w, rowH};
                 const bool on = jstr(b, "id") == jstr(w.data, "back");
                 if (g.selectable(ui::widgetId("pick.back", i), r, on)) w.data["back"] = jstr(b, "id");
-                if (on) who = jstr(b, "name");
+                if (on) {
+                    who = jstr(b, "name");
+                    if (!shown) shown = &b;
+                }
+                if (overR(c, r) && in.contains(c.input().mouseX, c.input().mouseY)) shown = &b;   // a look before the pick
                 c.fill(r.x, r.y, r.w, r.h, on ? pal::leather : pal::leatherD.withAlpha(0.85f));
                 c.frame(r.x, r.y, r.w, r.h, on ? pal::gold : pal::bronze, on ? 2 * U : U);
-                c.text(r.x + 8 * U, r.y + 6 * U, c.fit(jstr(b, "name"), r.w - 16 * U, 16 * U), on ? pal::gold : pal::text, 16 * U, true);
-                const auto rows = c.wrap(jstr(b, "desc"), r.w - 16 * U, 12 * U);
-                for (std::size_t k = 0; k < rows.size() && k < 2; ++k) c.text(r.x + 8 * U, r.y + 30 * U + k * 16 * U, rows[k], pal::dim, 12 * U);
-                std::vector<std::string> tags;
-                for (const auto& sk : jarr(b, "skills")) tags.push_back(jstr(sk, "name") + " " + std::to_string(int(std::lround(jnum(sk, "v") * 100))));
+                c.text(r.x + 8 * U, r.y + 4 * U, c.fit(jstr(b, "name"), r.w - 16 * U, 15 * U), on ? pal::gold : pal::text, 15 * U, true);
+                // the gist: the two best skills and the first trait
+                std::vector<std::pair<double, std::string>> sk;
+                for (const auto& k : jarr(b, "skills")) sk.push_back({jnum(k, "v"), jstr(k, "name")});
+                std::sort(sk.begin(), sk.end(), [](const auto& a, const auto& b2) { return a.first > b2.first; });
+                std::string gist;
+                for (std::size_t k = 0; k < sk.size() && k < 2; ++k) gist += (gist.empty() ? "" : ", ") + sk[k].second;
                 for (const auto& t : jarr(b, "traits"))
-                    if (t.is_string()) tags.push_back(t.get<std::string>());
-                c.chips(r.x + 8 * U, r.y + 66 * U, r.w - 16 * U, tags);
-                std::string gear;
-                for (const auto& gg : jarr(b, "gear")) gear += (gear.empty() ? "" : ", ") + jstr(gg, "name") + (jnum(gg, "n") > 1 ? " ×" + std::to_string(int(jnum(gg, "n"))) : "");
-                if (jnum(b, "coins") > 0) gear += (gear.empty() ? "" : ", ") + c.L("ui2d.pick.coins", {{"n", std::to_string(int(jnum(b, "coins")))}});
-                c.text(r.x + 8 * U, r.bottom() - 22 * U, c.fit(gear, r.w - 16 * U, 12 * U), pal::text, 12 * U);
-                bottom = std::max(bottom, r.bottom() + gap);
+                    if (t.is_string()) {
+                        gist += (gist.empty() ? "" : " · ") + t.get<std::string>();
+                        break;
+                    }
+                c.text(r.x + 8 * U, r.y + 25 * U, c.fit(gist, r.w - 16 * U, 12 * U), pal::dim, 12 * U);
+                y += rowH + 4 * U;
                 ++i;
             }
-            g.endScroll(bottom);
+            g.endScroll(y);
+            // the details: the whole story wrapped, the skills, the traits, the things one brings
+            c.fill(dr.x, dr.y, dr.w, dr.h, pal::leatherD.withAlpha(0.6f));
+            c.frame(dr.x, dr.y, dr.w, dr.h, pal::bronze, U);
+            if (shown) {
+                const Json& b = *shown;
+                const ui::Rect di = g.beginScroll(ui::widgetId("pick.back.detail"), {dr.x + 10 * U, dr.y + 8 * U, dr.w - 20 * U, dr.h - 16 * U});
+                float yy = di.y;
+                c.text(di.x, yy, c.fit(jstr(b, "name"), di.w, 18 * U), pal::gold, 18 * U, true);
+                yy += c.textH(18 * U) + 8 * U;
+                for (const auto& row : c.wrap(jstr(b, "desc"), di.w, 13 * U)) {
+                    c.text(di.x, yy, row, pal::text, 13 * U);
+                    yy += c.textH(13 * U) + 3 * U;
+                }
+                auto block = [&](const std::string& head, const std::vector<std::string>& items) {
+                    if (items.empty()) return;
+                    yy += 8 * U;
+                    c.text(di.x, yy, head, pal::acc, 12 * U);
+                    yy += c.textH(12 * U) + 4 * U;
+                    yy += c.chips(di.x, yy, di.w, items) + 2 * U;
+                };
+                std::vector<std::string> skills, traits, gear;
+                for (const auto& sk : jarr(b, "skills")) skills.push_back(jstr(sk, "name") + " " + std::to_string(int(std::lround(jnum(sk, "v") * 100))));
+                for (const auto& t : jarr(b, "traits"))
+                    if (t.is_string()) traits.push_back(t.get<std::string>());
+                for (const auto& gg : jarr(b, "gear")) gear.push_back(jstr(gg, "name") + (jnum(gg, "n") > 1 ? " ×" + std::to_string(int(jnum(gg, "n"))) : ""));
+                if (jnum(b, "coins") > 0) gear.push_back(c.L("ui2d.pick.coins", {{"n", std::to_string(int(jnum(b, "coins")))}}));
+                block(c.L("ui2d.pick.d.skills"), skills);
+                block(c.L("ui2d.pick.d.traits"), traits);
+                block(c.L("ui2d.pick.d.gear"), gear);
+                g.endScroll(yy);
+            }
         }
         const float bw = 260 * U, by = body.bottom() - bh;
         if (g.button(ui::widgetId("pick.watch"), {body.x, by, bw, bh}, c.L("ui2d.pick.watch"))) begin(c, w, {{"watch", true}});

@@ -340,16 +340,22 @@ void pageState(Ctx& c, const Json& d, const ui::Rect& r) {
         y += 24 * U;
         const Json sk = d.value("skills", Json::object());
         const Json& attrs = jarr(sk, "attrs");
-        const float aw = (c2 - 16 * U) / 3, ah = 58 * U;
+        const float aw = (c2 - 16 * U) / 3, ah = 60 * U;
         int i = 0;
         for (const auto& a : attrs) {
             const ui::Rect ar{x + float(i % 3) * (aw + 8 * U), y + float(i / 3) * (ah + 8 * U), aw, ah};
             if (ar.bottom() > r.bottom()) break;
             c.fill(ar.x, ar.y, ar.w, ar.h, pal::panel2);
             const std::string v = std::to_string(int(std::lround(jnum(a, "v") * 20)));
-            c.text(ar.x + 12 * U, ar.y + 10 * U, c.fit(jstr(a, "name"), aw - 60 * U, 17 * U), pal::text, 17 * U);
-            c.text(ar.right() - 12 * U - c.textW(v, 22 * U), ar.y + 6 * U, v, pal::acc2, 22 * U);
-            c.text(ar.x + 12 * U, ar.y + 34 * U, c.fit(jstr(a, "desc"), aw - 24 * U, 13 * U), pal::dim, 13 * U);
+            // LR-205: the name beside the number, the description over two lines (both were cut to one)
+            const float vw = c.textW(v, 20 * U);
+            c.text(ar.right() - 10 * U - vw, ar.y + 5 * U, v, pal::acc2, 20 * U);
+            c.text(ar.x + 10 * U, ar.y + 7 * U, c.fit(jstr(a, "name"), aw - 28 * U - vw, 15 * U), pal::text, 15 * U);
+            const auto dl = c.wrap(jstr(a, "desc"), aw - 20 * U, 12 * U);
+            const float lh = c.textH(12 * U) + 2 * U;
+            for (std::size_t k = 0; k < dl.size() && k < 2; ++k)
+                c.text(ar.x + 10 * U, ar.y + 27 * U + float(k) * lh,
+                       k == 1 && dl.size() > 2 ? c.fit(dl[k] + " …", aw - 20 * U, 12 * U) : dl[k], pal::dim, 12 * U);
             ++i;
         }
     }
