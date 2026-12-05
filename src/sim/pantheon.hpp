@@ -224,6 +224,7 @@ Json breachLog(const World& w);
 
 // --- the daily pass, commands, checks ----------------------------------------------------
 void pantheonDaily(World& w);
+void pantheonTick(World& w);   // LR-208: the day's answers to prayers, each at its hour
 // Commands: pray {id, aim, lik?, faith?, offering?, rite?, weight?},
 // law_breach {law, id? | god?, weight?, victim?}, set_favor {id, lik, favor}.
 void installPantheon(World& w);

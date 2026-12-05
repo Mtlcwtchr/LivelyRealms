@@ -13,6 +13,7 @@
 #include "sim/character.hpp"
 #include "sim/content.hpp"
 #include "sim/dialogue_rules.hpp"
+#include "sim/step_prof.hpp"
 #include "sim/world_fields.hpp"
 
 namespace lr::sim {
@@ -312,6 +313,8 @@ public:
         std::deque<Json> fights;     // the last fights recorded (combat_show.cpp caps it)
         std::uint64_t nextFight = 1;
     } client;
+    // LR-208: where the steps' time goes (sim/step_prof.hpp); not saved, not hashed
+    StepProf prof;
     bool roomsDirty = true;          // set when pieces or the things in rooms change
     std::uint64_t roomsSig = 0;      // what the rooms were read from last
     bool removeObject(EntityId id);
@@ -381,6 +384,7 @@ public:
     void remember(Character& c, MemoryEntry m);
 
 private:
+    void stepInner();
     void applyCommand(Command& cmd);
     void processEvents();
     void handleEvent(const Event& e);

@@ -707,28 +707,29 @@ void installAi(World& w) {
         // Animals may be born while the loop runs (animalsDaily adds groups),
         // so the daily pass runs before the per-tick loop.
         if (world.now() % kTicksPerDay == 0 && world.now() > 0) {
-            animalsDaily(world);
-            spoilFood(world);
-            cropsDaily(world);
-            villageDaily(world); // AL-39: courtship, births, illness, quarrels, strangers
-            realmDaily(world);   // AL-85: the region beyond the map: politics, wars, wanderers, quests
-            magicDaily(world);   // AL-116: the gift, healers, the undead, paths out of grief
-            societyDaily(world); // AL-118: laws and witch trials, guilds, magic at work
-            cultureDaily(world); // LR-155: bonds to culture, piety and conversion, the settlements' traditions
-            ritesDaily(world);   // LR-171: the rites of the day per settlement, deferred prayers come due
-            pantheonDaily(world); // LR-169: the gods' standing and favour, prayers due, the world laws, identification
-            budgetDaily(world);  // AL-83: each person keeps what his share of the memory budget allows
+            { StepProf::Scope ps(world.prof, "animalsDaily"); animalsDaily(world); }
+            { StepProf::Scope ps(world.prof, "spoilFood"); spoilFood(world); }
+            { StepProf::Scope ps(world.prof, "cropsDaily"); cropsDaily(world); }
+            { StepProf::Scope ps(world.prof, "villageDaily"); villageDaily(world); } // AL-39: courtship, births, illness, quarrels, strangers
+            { StepProf::Scope ps(world.prof, "realmDaily"); realmDaily(world); }   // AL-85: the region beyond the map: politics, wars, wanderers, quests
+            { StepProf::Scope ps(world.prof, "magicDaily"); magicDaily(world); }   // AL-116: the gift, healers, the undead, paths out of grief
+            { StepProf::Scope ps(world.prof, "societyDaily"); societyDaily(world); } // AL-118: laws and witch trials, guilds, magic at work
+            { StepProf::Scope ps(world.prof, "cultureDaily"); cultureDaily(world); } // LR-155: bonds to culture, piety and conversion, the settlements' traditions
+            { StepProf::Scope ps(world.prof, "ritesDaily"); ritesDaily(world); }   // LR-171: the rites of the day per settlement, deferred prayers come due
+            { StepProf::Scope ps(world.prof, "pantheonDaily"); pantheonDaily(world); } // LR-169: the gods' standing and favour, prayers due, the world laws, identification
+            { StepProf::Scope ps(world.prof, "budgetDaily"); budgetDaily(world); }  // AL-83: each person keeps what his share of the memory budget allows
         }
-        natureTick(world);  // LR-200: claimed trees felled to the last log, boulders broken, leave the world
-        fieldsTick(world);  // AL-115: the cells' fields, fire, the integrity of things
-        healWounds(world); // wounds in the profile heal in the ordinary ticks
-        buildingTick(world);  // finished sites leave, a dead chief's mandate passes on
-        captivityTick(world); // captives follow, escape, meet their fate; a dead player's heir takes over
-        ritesTick(world);     // LR-171: the rites going on lead their steps
-        undeadTick(world);    // AL-118: mindless undead follow their master, the unbound go for the living
-        tradeTick(world);     // AL-75: roles, the tavern's hungry customers, treats among friends
-        dressTick(world);     // AL-109: people put on what they carry and can wear
-        staminaTick(world);   // LR-152: every act spends stamina, it comes back fast; the cap falls with fatigue
+        { StepProf::Scope ps(world.prof, "natureTick"); natureTick(world); }  // LR-200: claimed trees felled to the last log, boulders broken, leave the world
+        { StepProf::Scope ps(world.prof, "fieldsTick"); fieldsTick(world); }  // AL-115: the cells' fields, fire, the integrity of things
+        { StepProf::Scope ps(world.prof, "healWounds"); healWounds(world); } // wounds in the profile heal in the ordinary ticks
+        { StepProf::Scope ps(world.prof, "buildingTick"); buildingTick(world); }  // finished sites leave, a dead chief's mandate passes on
+        { StepProf::Scope ps(world.prof, "captivityTick"); captivityTick(world); } // captives follow, escape, meet their fate; a dead player's heir takes over
+        { StepProf::Scope ps(world.prof, "ritesTick"); ritesTick(world); }
+        { StepProf::Scope ps(world.prof, "pantheonTick"); pantheonTick(world); } // LR-208: answers to prayers over the day     // LR-171: the rites going on lead their steps
+        { StepProf::Scope ps(world.prof, "undeadTick"); undeadTick(world); }    // AL-118: mindless undead follow their master, the unbound go for the living
+        { StepProf::Scope ps(world.prof, "tradeTick"); tradeTick(world); }     // AL-75: roles, the tavern's hungry customers, treats among friends
+        { StepProf::Scope ps(world.prof, "dressTick"); dressTick(world); }     // AL-109: people put on what they carry and can wear
+        { StepProf::Scope ps(world.prof, "staminaTick"); staminaTick(world); }   // LR-152: every act spends stamina, it comes back fast; the cap falls with fatigue
         AnimalTick tick;
         for (const auto& [id, c] : world.characters()) {
             if (!c.body.alive) continue;
@@ -736,12 +737,21 @@ void installAi(World& w) {
             else if (const SpeciesDef* sp = world.content().speciesOf(c.species); sp && sp->diet == "prey")
                 tick.predators.push_back(&c);
         }
-        for (auto& [id, c] : world.characters()) {
-            if (c.isAnimal()) animalThink(world, c, tick);
-            else thinkCharacter(world, c);
+        {
+            StepProf::Scope ps(world.prof, "minds");
+            const bool pf = world.prof.on;
+            double msPeople = 0.0, msAnimals = 0.0;
+            for (auto& [id, c] : world.characters()) {
+                const auto t0 = pf ? StepProf::Clock::now() : StepProf::Clock::time_point{};
+                const bool animal = c.isAnimal();
+                if (animal) animalThink(world, c, tick);
+                else thinkCharacter(world, c);
+                if (pf) (animal ? msAnimals : msPeople) += std::chrono::duration<double, std::milli>(StepProf::Clock::now() - t0).count();
+            }
+            if (pf) world.prof.add("minds.people", msPeople), world.prof.add("minds.animals", msAnimals);
         }
-        transportTick(world); // LR-159: mounts, teams and vehicles go with their rider / driver
-        faceAll(world); // AL-108
+        { StepProf::Scope ps(world.prof, "transportTick"); transportTick(world); } // LR-159: mounts, teams and vehicles go with their rider / driver
+        { StepProf::Scope ps(world.prof, "faceAll"); faceAll(world); } // AL-108
     });
     installTransport(w); // LR-159: before control, it takes the transport.* performs
     installControl(w);

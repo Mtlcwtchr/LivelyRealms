@@ -121,6 +121,10 @@ struct FieldsConfig {
     BiomeFields biomeDefault;
     int waterMoisture = 255;
     double rainMoisturePerMm = 6.0;     // moisture a mm of the day's rain adds to the baseline
+    // LR-208: a fast field (heat, moisture, light) is painted cell by cell this far at most; wider
+    // (a prayer for rain over the whole village) it goes to the settlement's weather instead
+    double cellReachM = 64.0;
+    double cellReachSlowM = 160.0;      // the slow fields (fertility, aether, taint) are painted this far at most
     FireRule fire;
     std::map<std::string, FieldMaterial> materials;
     std::map<std::string, std::string> pieceMaterials;   // build.json material -> materials id
@@ -149,6 +153,10 @@ struct FieldChunk {
     std::vector<std::uint8_t> ground;
     bool active = true;     // stepped every tick; false: scarred only, stepped daily
     int quiet = 0;          // ticks with nothing to do
+    // LR-208: the fields a step ago (not saved). A cell whose value is where it was two steps
+    // back only flickers round a balance (a shore: the water's wet against the land's relax), so
+    // it does not keep the chunk awake nor wake its neighbours.
+    std::array<std::vector<std::uint8_t>, kFieldCount> prev;
 };
 // The objects / pieces burning now (a thing's flame lives with the fields, not the thing).
 struct ThingFire {

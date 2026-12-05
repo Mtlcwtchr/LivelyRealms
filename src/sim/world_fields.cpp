@@ -115,6 +115,8 @@ FieldsConfig FieldsConfig::fromJson(const Json& j, std::vector<std::string>* war
         }
     c.waterMoisture = j.value("water_moisture", c.waterMoisture);
     c.rainMoisturePerMm = j.value("rain_moisture_per_mm", c.rainMoisturePerMm);
+    c.cellReachM = std::max(4.0, j.value("cell_reach_m", c.cellReachM));
+    c.cellReachSlowM = std::max(4.0, j.value("cell_reach_slow_m", c.cellReachSlowM));
     if (j.contains("fire")) {
         const Json& f = j["fire"];
         FireRule& r = c.fire;
@@ -428,7 +430,8 @@ Base baseOf(const World& w, const FieldsConfig& cfg, const Ambient& amb, const F
     return b;
 }
 
-FieldChunk* chunkOf(World& w, int x, int y, bool make) {
+// LR-208: wake = false: a slow field written (fertility over a village) keeps the chunk asleep
+FieldChunk* chunkOf(World& w, int x, int y, bool make, bool wake = true) {
     const FieldsConfig& cfg = fieldsConfig(w);
     const int n = cfg.chunk;
     const int cx = floorDiv(x, n), cy = floorDiv(y, n);
@@ -436,7 +439,7 @@ FieldChunk* chunkOf(World& w, int x, int y, bool make) {
     auto it = f.chunks.find(chunkKey(cx, cy));
     if (it != f.chunks.end()) {
         FieldChunk& c = it->second;
-        if (make && !c.active) {
+        if (make && wake && !c.active) {
             // waking up: the fast fields were the baseline while it slept
             const Ambient amb = ambient(w);
             for (int j = 0; j < n; ++j)
@@ -466,6 +469,7 @@ FieldChunk* chunkOf(World& w, int x, int y, bool make) {
             for (int fi = 0; fi < kFieldCount; ++fi) c.v[fi][j * n + i] = static_cast<std::uint8_t>(b.v[fi]);
             c.fuel[j * n + i] = static_cast<std::uint8_t>(b.fuel);
         }
+    c.active = wake;
     return &(f.chunks[chunkKey(cx, cy)] = std::move(c));
 }
 
@@ -723,7 +727,16 @@ void thingsInDisc(World& w, Vec2 at, double r, Fn fn) {
 void fieldAdd(World& w, Field f, Vec2 at, double radiusM, double amount) {
     if (amount == 0.0) return;
     const int fi = static_cast<int>(f);
-    forDisc(at, radiusM, [&](int x, int y, double k) { addCell(w, fi, x, y, amount * k); });
+    // LR-208: one chunk lookup per run of cells in it, not per cell (a wide disc is ~10^5 cells)
+    const FieldsConfig& cfg = fieldsConfig(w);
+    const int n = cfg.chunk;
+    FieldChunk* last = nullptr;
+    if (!kFast[fi]) radiusM = std::min(radiusM, cfg.cellReachSlowM);
+    forDisc(at, radiusM, [&](int x, int y, double k) {
+        if (!last || x < last->cx * n || x >= (last->cx + 1) * n || y < last->cy * n || y >= (last->cy + 1) * n) last = chunkOf(w, x, y, true, kFast[fi]);
+        auto& v = last->v[fi][cellIndexIn(cfg, *last, x, y)];
+        v = static_cast<std::uint8_t>(clampByte(v + amount * k));
+    });
     if (f == Field::integrity) {
         // damage or mending lands on what stands there now; the field keeps the mark a while
         const int dmg = static_cast<int>(std::lround(-amount));
@@ -943,7 +956,15 @@ std::vector<std::string> applyChannels(World& w, Vec2 at, double radiusM, const 
         Field f;
         if (fieldFromName(key, f)) {
             const double units = channelValue(expr, power);
-            fieldAdd(w, f, at, radiusM, units * cfg.rules[static_cast<int>(f)].unit);
+            // LR-208: heat or moisture wider than the cells' reach is the settlement's weather
+            if (radiusM > cfg.cellReachM && (f == Field::moisture || f == Field::heat)) {
+                const double bytes = units * cfg.rules[static_cast<int>(f)].unit;
+                if (f == Field::moisture) pushWeather(w, at, bytes / std::max(1.0, cfg.rainMoisturePerMm), 0.0, 0.0);
+                else pushWeather(w, at, 0.0, bytes, 0.0);
+                continue;
+            }
+            const double reach = kFast[static_cast<int>(f)] ? std::min(radiusM, cfg.cellReachM) : radiusM;
+            fieldAdd(w, f, at, reach, units * cfg.rules[static_cast<int>(f)].unit);
             if (f == Field::heat && units > 0) {
                 // a hot enough blast lights what it touches
                 forDisc(at, radiusM, [&](int x, int y, double) {
@@ -1086,6 +1107,8 @@ void stepChunks(World& w, bool daily) {
         bool busy = false, scarred = false;
         bool edge[4] = {false, false, false, false};  // -x, +x, -y, +y
         for (int fi = 0; fi < kFieldCount; ++fi) out[fi] = c.v[fi];
+        const bool havePrev = c.active && c.prev[0].size() == c.v[0].size();
+        const bool hasMap = w.map().w > 0;
         for (int j = 0; j < n; ++j)
             for (int i = 0; i < n; ++i) {
                 const int idx = j * n + i;
@@ -1101,10 +1124,18 @@ void stepChunks(World& w, bool daily) {
                     }
                     double nv = v;
                     if (r.diffuse > 0 && (kFast[fi] || daily)) {
-                        const double mean = (cellValue(c, fi, i - 1, j, rim ? nullptr : &b) + cellValue(c, fi, i + 1, j, rim ? nullptr : &b) +
-                                             cellValue(c, fi, i, j - 1, rim ? nullptr : &b) + cellValue(c, fi, i, j + 1, rim ? nullptr : &b)) /
-                                            4.0;
-                        nv += r.diffuse * (mean - v) * (kFast[fi] ? 1.0 : 24.0);
+                        // LR-208: water is the moisture's baseline, not a source: the shore takes none from it
+                        // (else the land by every river never settles and the chunks along it never sleep)
+                        const bool moist = fi == kMoist && hasMap;
+                        if (moist && w.map().waterAt({x + 0.5, y + 0.5})) {
+                        } else {
+                            auto nb = [&](int di, int dj) -> double {
+                                if (moist && w.map().waterAt({x + di + 0.5, y + dj + 0.5})) return v;
+                                return cellValue(c, fi, i + di, j + dj, rim ? nullptr : &b);
+                            };
+                            const double mean = (nb(-1, 0) + nb(1, 0) + nb(0, -1) + nb(0, 1)) / 4.0;
+                            nv += r.diffuse * (mean - v) * (kFast[fi] ? 1.0 : 24.0);
+                        }
                     }
                     if (kFast[fi] && r.relax > 0) {
                         const double d = r.relax * (b.v[fi] - nv);
@@ -1118,10 +1149,12 @@ void stepChunks(World& w, bool daily) {
                     }
                     const int o = clampByte(nv);
                     out[fi][idx] = static_cast<std::uint8_t>(o);
+                    // LR-208: a fast cell keeps the chunk busy while it moves (not one that only flickers)
+                    const bool moving = !havePrev || std::abs(o - c.prev[fi][idx]) >= 2;
                     if (o != b.v[fi]) {
-                        if (kFast[fi]) busy = true;
+                        if (kFast[fi]) busy = busy || moving;
                         else scarred = true;
-                        if (rim && std::abs(o - b.v[fi]) > 6 && kFast[fi]) {
+                        if (rim && std::abs(o - b.v[fi]) > 6 && kFast[fi] && moving) {
                             if (i == 0) edge[0] = true;
                             if (i == n - 1) edge[1] = true;
                             if (j == 0) edge[2] = true;
@@ -1175,6 +1208,8 @@ void stepChunks(World& w, bool daily) {
             c.quiet = busy ? 0 : c.quiet + 1;
             if (!busy && c.quiet >= 3) c.active = false;
         }
+        if (!c.active)
+            for (auto& pv : c.prev) pv.clear();
         if (edge[0]) wake.push_back(chunkKey(c.cx - 1, c.cy));
         if (edge[1]) wake.push_back(chunkKey(c.cx + 1, c.cy));
         if (edge[2]) wake.push_back(chunkKey(c.cx, c.cy - 1));
@@ -1184,7 +1219,10 @@ void stepChunks(World& w, bool daily) {
     }
     for (auto& [key, arr] : next) {
         FieldChunk& c = wf.chunks.at(key);
-        for (int fi = 0; fi < kFieldCount; ++fi) c.v[fi] = std::move(arr[fi]);
+        for (int fi = 0; fi < kFieldCount; ++fi) {
+            if (c.active) c.prev[fi] = std::move(c.v[fi]);
+            c.v[fi] = std::move(arr[fi]);
+        }
     }
     for (auto it = wf.chunks.begin(); it != wf.chunks.end();)
         it = it->second.quiet < 0 ? wf.chunks.erase(it) : std::next(it);
@@ -1325,7 +1363,7 @@ void fieldsTick(World& w) {
         }
         wf.ambientDay = -1;
     }
-    elementalsTick(w, daily);   // AL-115 §5.7: they live on the cells' fields
+    { StepProf::Scope ps(w.prof, "f.elementals"); elementalsTick(w, daily); }   // AL-115 §5.7: they live on the cells' fields
     if (wf.empty()) return;
     if (daily && !wf.regrow.empty()) {
         // young growth: the source comes back once its ground is not scorched any more
@@ -1343,12 +1381,12 @@ void fieldsTick(World& w) {
         }
         wf.regrow = std::move(keep);
     }
-    stepChunks(w, daily);
+    { StepProf::Scope ps(w.prof, "f.chunks"); stepChunks(w, daily); }
     const bool live = anyActiveChunk(w);
-    if (live || daily) reactionsTick(w, daily);   // M4: steam, ice, mud, melt, tainted water; crops in flames
-    if (!wf.burningObjects.empty() || !wf.burningPieces.empty() || live) stepThings(w);
-    firefightTick(w);   // AL-115: the village runs to put it out
-    if (live) stepBodies(w);
+    if (live || daily) { StepProf::Scope ps(w.prof, "f.reactions"); reactionsTick(w, daily); }   // M4: steam, ice, mud, melt, tainted water; crops in flames
+    if (!wf.burningObjects.empty() || !wf.burningPieces.empty() || live) { StepProf::Scope ps(w.prof, "f.things"); stepThings(w); }
+    { StepProf::Scope ps(w.prof, "f.firefight"); firefightTick(w); }   // AL-115: the village runs to put it out
+    if (live) { StepProf::Scope ps(w.prof, "f.bodies"); stepBodies(w); }
 }
 
 namespace {

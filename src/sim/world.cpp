@@ -322,6 +322,12 @@ void World::updateBodies() {
 }
 
 void World::step() {
+    const auto profT0 = prof.on ? StepProf::Clock::now() : StepProf::Clock::time_point{};
+    stepInner();
+    if (prof.on) prof.steps.push_back(std::chrono::duration<double, std::milli>(StepProf::Clock::now() - profT0).count());
+}
+
+void World::stepInner() {
     // 1. Commands due this tick: a replayed log first (in log order), then
     //    newly submitted ones in submission order.
     while (replayNext_ < replay_.size() && replay_[replayNext_].tick <= tick_) {
@@ -339,12 +345,12 @@ void World::step() {
     std::sort(due.begin(), due.end(), [](const Command& a, const Command& b) { return a.seq < b.seq; });
     for (auto& c : due) applyCommand(c);
     // 2. Scheduled events.
-    processEvents();
+    { StepProf::Scope ps(prof, "events"); processEvents(); }
     // 3. Bodies and needs.
-    updateBodies();
-    statsTick(*this); // LR-141: fill, current values, forgetting
+    { StepProf::Scope ps(prof, "bodies"); updateBodies(); }
+    { StepProf::Scope ps(prof, "stats"); statsTick(*this); } // LR-141: fill, current values, forgetting
     // LR-140: derived needs (safety, provision, kinship, ...) toward what the world says.
-    if (tick_ % content_->tierGate.stepTicks == 0) derivedNeedsTick(*this);
+    if (tick_ % content_->tierGate.stepTicks == 0) { StepProf::Scope ps(prof, "derived_needs"); derivedNeedsTick(*this); }
     // 4. Minds (Utility -> HTN -> GOAP -> FSM), installed by the AI layer.
     if (think_) think_(*this);
     ++tick_;

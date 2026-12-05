@@ -11,7 +11,10 @@
 // Trace and report carry codes + params; with a loc table their "text" fields
 // are assembled in --lang (doc/design/LOC_FORMAT.md).
 
+#include <algorithm>
+#include <chrono>
 #include <filesystem>
+#include <vector>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -114,6 +117,32 @@ void writeLedger(std::ostream& out, const World& w, bool header) {
     out << "\n";
     out.flush();
 }
+
+// LR-208: the steps' times (all, the day's first tick, the others) and the sections by total
+void printProfile(const World& w, double wallS) {
+    const auto& st = w.prof.steps;
+    if (st.empty()) return;
+    auto stats = [](std::vector<double> v, const char* name) {
+        if (v.empty()) return;
+        std::sort(v.begin(), v.end());
+        double sum = 0;
+        for (double x : v) sum += x;
+        auto q = [&](double f) { return v[std::min(v.size() - 1, std::size_t(f * double(v.size())))]; };
+        std::printf("%-10s n %7zu  avg %7.3f  p50 %7.3f  p95 %7.3f  p99 %7.3f  max %8.3f ms\n", name, v.size(), sum / double(v.size()),
+                    q(0.5), q(0.95), q(0.99), v.back());
+    };
+    std::vector<double> dayStart, other;
+    for (std::size_t i = 0; i < st.size(); ++i) (i > 0 && i % kTicksPerDay == 0 ? dayStart : other).push_back(st[i]);
+    std::printf("profile: %.1f s wall, %zu steps\n", wallS, st.size());
+    stats(st, "steps");
+    stats(dayStart, "day_start");
+    stats(other, "other");
+    std::vector<std::pair<std::string, StepProf::Section>> secs(w.prof.sections.begin(), w.prof.sections.end());
+    std::sort(secs.begin(), secs.end(), [](const auto& a, const auto& b) { return a.second.total > b.second.total; });
+    for (const auto& [name, s] : secs)
+        std::printf("  %-16s total %9.1f ms  avg %7.3f  max %8.3f  calls %lld\n", name.c_str(), s.total, s.total / double(std::max(1LL, s.calls)),
+                    s.max, s.calls);
+}
 } // namespace
 
 int main(int argc, char** argv) {
@@ -132,6 +161,7 @@ int main(int argc, char** argv) {
     std::uint64_t seed = 0;
     int days = 3;
     bool validateOnly = false;
+    bool profile = false;
     int corpusCount = 0;
     std::string corpusOut, corpusReport;
     bool corpusGame = false;
@@ -154,6 +184,7 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(argv[i], "--chronicle")) chronicleFile = next();       // AL-85: the chronicle as text
         else if (!std::strcmp(argv[i], "--chronicle-only")) chronicleFilter = next(); // a code prefix, e.g. chronicle.realm.
         else if (!std::strcmp(argv[i], "--validate")) validateOnly = true;
+        else if (!std::strcmp(argv[i], "--profile")) profile = true;                 // LR-208: where the steps' time goes
         else if (!std::strcmp(argv[i], "--ledger")) ledgerFile = next();            // AL-93: the village's food, day by day (csv)
         else if (!std::strcmp(argv[i], "--ledger-every")) ledgerEvery = std::stoi(next());
         else if (!std::strcmp(argv[i], "--loc")) locDir = next();
@@ -247,7 +278,10 @@ int main(int argc, char** argv) {
             }
         } else {
             installAi(world);
+            world.prof.on = profile;
+            const auto t0 = std::chrono::steady_clock::now();
             world.run(static_cast<Tick>(days) * kTicksPerDay);
+            if (profile) printProfile(world, std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
         }
         Json report = aiReport(world);
         localizeReport(report, loc, lang, world);
