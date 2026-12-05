@@ -290,6 +290,9 @@ void cropsDaily(World& w) {
         // Tilled ground nobody sowed goes back to weeds once the window closes.
         if (!window && s["tilled"] > 0) s["tilled"] = 0;
         const bool growing = s["sown"] > 0;
+        // LR-210: what is left standing of the last crop (less than a reaping)
+        // is ploughed under when the sowing opens, the field is not held by it
+        if (window && !growing && s["ripe"] > 0) s["ripe"] = 0, s["ripe_age"] = 0;
         if (!growing && s["ripe"] <= 0 && s["tilled"] <= 0 && o.ownerFamily != kNone) fitToHousehold(w, o, crop);
         growDay(o, crop, sky);
         if (growing) {

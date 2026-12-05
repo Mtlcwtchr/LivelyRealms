@@ -294,6 +294,11 @@ Content Content::fromJson(const Json& items, const Json& objects, const Json& ne
                 // LR-210: days of the 360-day year in the data -> the calendar
                 cd.sowFrom = calendarDay(k.at("sow").at(0).get<int>());
                 cd.sowTo = calendarDay(k.at("sow").at(1).get<int>());
+                // a window of a few days leaves no time to till and sow (a strip
+                // is half a day's work, broken off for prayer and sleep): at
+                // least two seasons
+                if ((cd.sowTo - cd.sowFrom + kDaysPerYear) % kDaysPerYear + 1 < 2 * kDaysPerSeason)
+                    cd.sowTo = (cd.sowFrom + 2 * kDaysPerSeason - 1) % kDaysPerYear;
             }
             cd.growDays = calendarDays(opt(k, "grow_days", cd.growDays));
             if (k.contains("yield")) {
