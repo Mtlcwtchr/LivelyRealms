@@ -878,6 +878,34 @@ void scanMemories(World& w, const PantheonRules& r, const std::vector<Character*
 } // namespace
 
 // --- the daily pass -------------------------------------------------------------------------------------
+// LR-208: the prayers answered this tick (pantheonDaily spreads them over the day)
+void pantheonTick(World& w) {
+    const PantheonRules& r = pantheonRules(w.content());
+    if (!r.loaded) return;
+    Json& s = stateOf(w);
+    if (!s.contains("answering") || !s["answering"].is_array() || s["answering"].empty()) return;
+    Json keep = Json::array(), due = Json::array();
+    for (Json& e : s["answering"]) (e.value("at", Tick{0}) <= w.now() ? due : keep).push_back(std::move(e));
+    if (due.empty()) {
+        s["answering"] = std::move(keep);
+        return;
+    }
+    s["answering"] = std::move(keep);
+    for (const Json& e : due) {
+        const PrayerAsk p = askFrom(e);
+        Json& g = godJson(w, r, p.lik);
+        const Character* c = w.character(p.who);
+        if (!c || !c->body.alive) {
+            g["debt"] = g.value("debt", 0.0) + r.prayer.debtOverdue * std::max(0.3, p.weight);
+            w.chronicle("pantheon", {}, "chronicle.pantheon.overdue", {{"god", p.lik}, {"who", p.who}});
+            continue;
+        }
+        if (fulfillHook()) fulfillHook()(w, p, e.value("strength", 0.5));
+        g["debt"] = std::max(0.0, g.value("debt", 0.0) - r.prayer.debtRepay);
+        w.chronicle("pantheon", {p.who}, "chronicle.pantheon.fulfilled", {{"god", p.lik}, {"who", p.who}, {"aim", p.aim}});
+    }
+}
+
 void pantheonDaily(World& w) {
     const PantheonRules& r = pantheonRules(w.content());
     if (!r.loaded) return;
@@ -962,9 +990,11 @@ void pantheonDaily(World& w) {
             w.chronicle("pantheon", {}, "chronicle.pantheon.overdue", {{"god", p.lik}, {"who", p.who}});
             continue;
         }
-        if (fulfillHook()) fulfillHook()(w, p, e.value("strength", 0.5));
-        g["debt"] = std::max(0.0, g.value("debt", 0.0) - r.prayer.debtRepay);
-        w.chronicle("pantheon", {p.who}, "chronicle.pantheon.fulfilled", {{"god", p.lik}, {"who", p.who}, {"aim", p.aim}});
+        // LR-208: the answers come over the next day, each at its own hour (an answer paints the fields of
+        // a whole village: thirty of them in one tick were seconds of a frozen world)
+        Json q = e;
+        q["at"] = w.now() + 1 + static_cast<Tick>(hashCombine(p.who, hashStr(p.aim + p.lik)) % static_cast<std::uint64_t>(kTicksPerDay - 1));
+        s["answering"].push_back(std::move(q));
     }
     s["pending"] = keep;
 

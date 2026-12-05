@@ -1273,6 +1273,20 @@ int main(int argc, char** argv) {
                 std::cout << "PUMP calls " << ppCalls << " | net " << ppNet << " sweep " << ppSweep << " save " << ppSave << " step " << ppStep
                           << " (" << ppSteps << " steps, max " << ppStepMax << " ms)" << std::endl;
                 ppNet = ppSweep = ppStep = ppStepMax = ppSave = 0, ppSteps = ppCalls = 0, ppSince = pp0;
+                // LR-208: and where the world's steps went (the sim's sections, the five largest)
+                if (!busy && app.world) {
+                    auto& pf = app.world->prof;
+                    if (pf.on) {
+                        std::vector<std::pair<double, std::string>> top;
+                        for (const auto& [n, sec] : pf.sections) top.emplace_back(sec.total, n + " " + std::to_string(int(sec.total)) + "/" + std::to_string(int(sec.max)));
+                        std::sort(top.rbegin(), top.rend());
+                        std::cout << "SIM";
+                        for (std::size_t i = 0; i < top.size() && i < 5; ++i) std::cout << " | " << top[i].second;
+                        std::cout << " (ms total/max)" << std::endl;
+                    }
+                    pf.clear();
+                    pf.on = true;
+                }
             }
             if (ls != INVALID_SOCKET) {
                 for (int n = 0; n < 48; ++n) {
