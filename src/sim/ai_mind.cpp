@@ -725,25 +725,36 @@ void fineCharacter(World& w, Character& c) {
     if (ai.fsm.state == "Move" || (ai.fsm.state == "Idle" && ai.goal.valid())) executePlan(w, c);
 }
 
+// The day's passes, in their order. LR-211: each on a substep of its own.
+static constexpr int kDailyPasses = 11;
+static void dailyPass(World& world, int k) {
+    switch (k) {
+    case 0: { StepProf::Scope ps(world.prof, "animalsDaily"); animalsDaily(world); } break;
+    case 1: { StepProf::Scope ps(world.prof, "spoilFood"); spoilFood(world); } break;
+    case 2: { StepProf::Scope ps(world.prof, "cropsDaily"); cropsDaily(world); } break;
+    case 3: { StepProf::Scope ps(world.prof, "villageDaily"); villageDaily(world); } break; // AL-39: courtship, births, illness, quarrels, strangers
+    case 4: { StepProf::Scope ps(world.prof, "realmDaily"); realmDaily(world); } break;     // AL-85: the region beyond the map: politics, wars, wanderers, quests
+    case 5: { StepProf::Scope ps(world.prof, "magicDaily"); magicDaily(world); } break;     // AL-116: the gift, healers, the undead, paths out of grief
+    case 6: { StepProf::Scope ps(world.prof, "societyDaily"); societyDaily(world); } break; // AL-118: laws and witch trials, guilds, magic at work
+    case 7: { StepProf::Scope ps(world.prof, "cultureDaily"); cultureDaily(world); } break; // LR-155: bonds to culture, piety and conversion, the settlements' traditions
+    case 8: { StepProf::Scope ps(world.prof, "ritesDaily"); ritesDaily(world); } break;     // LR-171: the rites of the day per settlement, deferred prayers come due
+    case 9: { StepProf::Scope ps(world.prof, "pantheonDaily"); pantheonDaily(world); } break; // LR-169: the gods' standing and favour, prayers due, the world laws, identification
+    case 10: { StepProf::Scope ps(world.prof, "budgetDaily"); budgetDaily(world); } break;  // AL-83: each person keeps what his share of the memory budget allows
+    default: break;
+    }
+}
+
 void installAi(World& w) {
     installConsequences(w);
     installVillageLife(w);
     w.setThinkHook([](World& world) {
         // Animals may be born while the loop runs (animalsDaily adds groups),
         // so the daily pass runs before the per-tick loop.
-        if (world.now() % kTicksPerDay == 0 && world.now() > 0) {
-            { StepProf::Scope ps(world.prof, "animalsDaily"); animalsDaily(world); }
-            { StepProf::Scope ps(world.prof, "spoilFood"); spoilFood(world); }
-            { StepProf::Scope ps(world.prof, "cropsDaily"); cropsDaily(world); }
-            { StepProf::Scope ps(world.prof, "villageDaily"); villageDaily(world); } // AL-39: courtship, births, illness, quarrels, strangers
-            { StepProf::Scope ps(world.prof, "realmDaily"); realmDaily(world); }   // AL-85: the region beyond the map: politics, wars, wanderers, quests
-            { StepProf::Scope ps(world.prof, "magicDaily"); magicDaily(world); }   // AL-116: the gift, healers, the undead, paths out of grief
-            { StepProf::Scope ps(world.prof, "societyDaily"); societyDaily(world); } // AL-118: laws and witch trials, guilds, magic at work
-            { StepProf::Scope ps(world.prof, "cultureDaily"); cultureDaily(world); } // LR-155: bonds to culture, piety and conversion, the settlements' traditions
-            { StepProf::Scope ps(world.prof, "ritesDaily"); ritesDaily(world); }   // LR-171: the rites of the day per settlement, deferred prayers come due
-            { StepProf::Scope ps(world.prof, "pantheonDaily"); pantheonDaily(world); } // LR-169: the gods' standing and favour, prayers due, the world laws, identification
-            { StepProf::Scope ps(world.prof, "budgetDaily"); budgetDaily(world); }  // AL-83: each person keeps what his share of the memory budget allows
-        }
+        // LR-211: the day's passes go one a substep of the day's first tick
+        // (dailyPass below), so the world is never held for all of them at
+        // once; with too few substeps they all run here as before.
+        if (world.now() % kTicksPerDay == 0 && world.now() > 0 && world.substeps() <= kDailyPasses)
+            for (int k = 0; k < kDailyPasses; ++k) dailyPass(world, k);
         { StepProf::Scope ps(world.prof, "natureTick"); natureTick(world); }  // LR-200: claimed trees felled to the last log, boulders broken, leave the world
         { StepProf::Scope ps(world.prof, "fieldsTick"); fieldsTick(world); }  // AL-115: the cells' fields, fire, the integrity of things
         { StepProf::Scope ps(world.prof, "healWounds"); healWounds(world); } // wounds in the profile heal in the ordinary ticks
@@ -779,6 +790,9 @@ void installAi(World& w) {
         { StepProf::Scope ps(world.prof, "faceAll"); faceAll(world); } // AL-108
     });
     w.setFineHook([](World& world) {
+        // LR-211: the day's passes, one a substep of the day's first tick
+        if (world.now() % kTicksPerDay == 0 && world.now() > 0 && world.substeps() > kDailyPasses && world.sub() <= kDailyPasses)
+            dailyPass(world, world.sub() - 1);
         // One handed food, spoken to, treated waits for the act to end: who
         // is the target of a person's act at this moment does not walk off.
         std::unordered_set<EntityId> held;

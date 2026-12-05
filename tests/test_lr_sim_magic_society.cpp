@@ -190,10 +190,13 @@ TEST(lr_sim_magic_society_healer_is_paid) {
     store->stock["coin"] = 20;
     patient->inventory["coin"] = 0;
     const int before = healer->inventory["coin"];
-    for (int d = 0; d < 6 && !chronicled(w, "chronicle.magic.society.paid"); ++d) {
+    for (int d = 0; d < 8 && !(chronicled(w, "chronicle.magic.society.paid") && chronicled(w, "chronicle.magic.heal")); ++d) {
         know(w, *healer, "life", 0.9);
-        patient->body.health = std::min(patient->body.health, 0.4);
-        w.run(kTicksPerDay);
+        // ill all day long: the healers' round comes once a day, at its own substep (LR-211)
+        for (Tick t = 0; t < kTicksPerDay; ++t) {
+            patient->body.health = std::min(patient->body.health, 0.4);
+            w.step();
+        }
     }
     CHECK(chronicled(w, "chronicle.magic.heal") >= 1);
     CHECK(chronicled(w, "chronicle.magic.society.paid") >= 1);
