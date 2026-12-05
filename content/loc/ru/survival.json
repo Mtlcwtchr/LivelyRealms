@@ -99,8 +99,5 @@
  "ui2d.sheet.h.use": "Употребить",
  "ui2d.sheet.h.drink": "Выпить",
  "ui2d.sheet.h.in_hand": "в руке",
- "ui2d.act.group.primitive": "Простое ремесло",
- "ui2d.act.owner.other": "чужое: {who}",
- "ui2d.act.owner.common": "общее",
- "ui2d.act.owner.mine": "твоё"
+ "ui2d.act.group.primitive": "Простое ремесло"
 }

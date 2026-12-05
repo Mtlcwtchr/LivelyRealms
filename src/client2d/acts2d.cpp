@@ -281,14 +281,6 @@ Json actsJson(const World& w, const ViewText& t, ActCatalog& cat, EntityId meId,
         for (const auto& [id, d] : w.content().interactions)
             if (d.target == "self" && d.baseId.empty() && itemUsedBy(d).empty()) ids.push_back(id);
     }
-    // LR-217: another household's thing: the acts stay open, the menu says whose it is
-    std::string owner;
-    if (obj && obj->ownerFamily != kNone && obj->ownerFamily != me->status.family) {
-        const auto f = w.families().find(obj->ownerFamily);
-        const bool common = w.settlements().count(obj->ownerFamily) > 0;
-        owner = common ? W.text("ui2d.act.owner.common")
-                       : W.text("ui2d.act.owner.other", {{"who", f == w.families().end() ? std::string() : f->second.name}});
-    }
     for (const auto& id : ids) {
         const InteractionDef* d = w.content().interaction(id);
         if (!d) continue;
@@ -297,7 +289,6 @@ Json actsJson(const World& w, const ViewText& t, ActCatalog& cat, EntityId meId,
         // (LR-214) always shows, with what it lacks: that is how one learns it exists
         if (target == kNone && !o["can"].get<bool>() && !d->primitive) continue;
         if (d->primitive) o["group"] = "primitive";
-        if (!owner.empty()) o["legal"].push_back(owner);
         out.push_back(std::move(o));
     }
     // LR-159: mount, hitch, drive, load... (sim/transport): the same perform, interaction "transport.<act>"

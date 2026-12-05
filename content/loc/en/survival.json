@@ -35,8 +35,5 @@
  "ui2d.sheet.h.use": "Use",
  "ui2d.sheet.h.drink": "Drink",
  "ui2d.sheet.h.in_hand": "in hand",
- "ui2d.act.group.primitive": "Simple handcraft",
- "ui2d.act.owner.other": "not yours: {who}",
- "ui2d.act.owner.common": "shared",
- "ui2d.act.owner.mine": "yours"
+ "ui2d.act.group.primitive": "Simple handcraft"
 }
