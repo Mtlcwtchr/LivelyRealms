@@ -32,6 +32,7 @@ WALLS = {
 # LR-184: the posts of a porch by the belt (marble, painted sandstone, palm trunk, timber)
 COLUMNS = {"hellenic": "#e6dccb", "nilotic": "#d8b684", "mesopotamian": "#b07e4a", "forest": "#7a5230", "norse": "#6b4a2c", "steppe": "#8a6238"}
 FINIALS = {"hellenic": "knob", "nilotic": "none", "mesopotamian": "none", "forest": "cross", "norse": "cross", "steppe": "knob"}   # LR-185: what crowns the ridge's ends
+OUT3 = ["campfire", "drying_rack"]   # LR-203: out3/<name>.png (floors.py)
 CURBS = {"hellenic": "#cfc6b4", "nilotic": "#c4a274", "mesopotamian": "#9c6e44", "forest": "#8a8478", "norse": "#7c7a76", "steppe": "#948a78"}   # LR-185: the stone border round the floors
 # an object type -> the generic thing and the set's own (the index in <set>_furniture)
 G = "generic"
@@ -54,6 +55,7 @@ FURN = {
     "oven": {G: "oven", "mesopotamian": 5, "forest": 4},
     "forge": {G: "forge"}, "furnace": {G: "forge"}, "anvil": {G: "anvil"}, "well": {G: "well"}, "hay": {G: "haystack"},
     "workbench": {G: "workbench"},
+    "campfire": {G: "campfire"}, "drying_rack": {G: "drying_rack"},   # LR-203: out3 (floors.py), they were the old 16 px icons
     "quern": {"nilotic": 6, "forest": 10},
     "mortar": {"forest": 9},
     "shrine": {"hellenic": 9, "nilotic": 10, "mesopotamian": 9, "forest": 11, "steppe": 10},
@@ -433,6 +435,8 @@ def main():
     gen = json.load(open(os.path.join(HERE, "out", "index.json"), encoding="utf-8"))["furniture"]
     for name in gen:
         items.append((f"generic_{name}", load("out", name + ".png")))
+    for name in OUT3:   # LR-203: village things cut from codex's raw3/village_decor.png by floors.py
+        items.append((f"generic_{name}", load("out3", name + ".png")))
     for s in SETS:
         for k in range(12):
             p = os.path.join(HERE, "out2", s, f"f{k:02d}.png")

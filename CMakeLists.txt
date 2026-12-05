@@ -441,6 +441,23 @@ if(WIN32)
 endif()
 target_compile_definitions(lr_game_2d PRIVATE LR_SIM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 target_include_directories(lr_game_2d PRIVATE tools/game_2d)
+# LR-203: the LPC sheets, our own layers (lpc_own.py) and codex's (char_art/build.py) are not in git; a copy that
+# never ran lpc_fetch.py drew nymphs, satyrs, centaurs, orcs with the old figures. On Windows the build fetches them.
+# LR-203 (user): the sheets are now in git (assets_local/lpc, plain files), so the fetch is off by default.
+option(LR_LPC_FETCH "run tools/game_2d/lpc_fetch.py when assets_local/lpc lacks sheets" OFF)
+if(LR_LPC_FETCH)
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND)
+        set(LR_LPC_STAMP "${CMAKE_BINARY_DIR}/lpc_assets.stamp")
+        add_custom_command(OUTPUT "${LR_LPC_STAMP}"
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/game_2d/lpc_assets_step.py" "${LR_LPC_STAMP}"
+            DEPENDS "${CMAKE_SOURCE_DIR}/content/sprites_2d/lpc2d.json" "${CMAKE_SOURCE_DIR}/tools/game_2d/lpc_own.py"
+                    "${CMAKE_SOURCE_DIR}/tools/game_2d/lpc_fetch.py" "${CMAKE_SOURCE_DIR}/tools/content_gen/char_art/build.py"
+            WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" COMMENT "LPC sheets and own layers (lpc_fetch.py)" VERBATIM)
+        add_custom_target(lr_lpc_assets DEPENDS "${LR_LPC_STAMP}")
+        add_dependencies(lr_game_2d lr_lpc_assets)
+    endif()
+endif()
 
 if(NOT LR_SIM_ONLY)
 # ---------------------------------------------------------------------------
@@ -874,6 +891,16 @@ if(ASR_BUILD_TESTS)
     # C++ core vs the Python prototype's tables (n=3000, seed 1), +-5 pp per cell
     add_test(NAME lr_combat_golden COMMAND lr_combat_tables --n 3000 --seed 1
             --golden ${CMAKE_SOURCE_DIR}/tests/data/combat/golden_combat_sim_n3000_seed1.md --tol 5)
+    # LR-203: the rooms' floors plain and seamless, the campfire and the drying rack with their own pictures
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND)
+        execute_process(COMMAND "${Python3_EXECUTABLE}" -c "import numpy; import PIL"
+                RESULT_VARIABLE LR_FLOORS_TEST_DEPS OUTPUT_QUIET ERROR_QUIET)
+        if(LR_FLOORS_TEST_DEPS EQUAL 0)
+            add_test(NAME lr_floors COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/content_gen/vibe_art/floors_check.py")
+            set_tests_properties(lr_floors PROPERTIES TIMEOUT 30)
+        endif()
+    endif()
     if(LR_SIM_ONLY)
         lr_label_tests()
         return()

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""LR-175: download the LPC sheets lpc2d.json needs into its root (not in git: LFS is spent).
+"""LR-175: download the LPC sheets lpc2d.json needs into its root (LR-203: the root is now in git as plain files;
+run this only after changing lpc2d.json, then commit assets_local/lpc).
 
   python tools/game_2d/lpc_fetch.py            fetch what is missing (the pinned commit of source.commit)
   python tools/game_2d/lpc_fetch.py --list     only print what is missing
@@ -28,7 +29,7 @@ def needed(lpc):
     files = set()
     for layer in lpc['layers'].values():
         for anims in layer['paths'].values():
-            files.update(f for f in anims.values() if not f.startswith('own/'))   # own/: drawn by lpc_own.py
+            files.update(f for f in anims.values() if not f.startswith(('own/', 'gen/')))   # own/: drawn by lpc_own.py, gen/ (LR-203): by char_art/build.py
     files.update(lpc.get('own_sources', []))
     return sorted(files)
 
