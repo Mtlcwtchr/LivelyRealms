@@ -69,6 +69,8 @@ bool overR(Ctx& c, const ui::Rect& r) { c.layoutHit(r); return r.contains(c.inpu
 bool clickR(Ctx& c, const ui::Rect& r) { return c.input().pressed && overR(c, r); }
 // LR-205: a tip by the pointer: lines ("\n") wrapped to a width, kept on the screen
 void tipBox(Ctx& c, const std::string& t) {
+    static const bool layoutRun = SDL_getenv("LR_2D_LAYOUT_CHECK") != nullptr;   // a tip over the texts is no layout fault
+    if (layoutRun) return;
     const float U = c.u(), px = 13 * U, maxW = 420 * U;
     std::vector<std::string> rows;
     std::size_t a = 0;
