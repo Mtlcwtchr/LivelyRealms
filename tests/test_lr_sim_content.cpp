@@ -393,7 +393,9 @@ TEST(lr_sim_last_year_stores_follow_the_season) {
     const double autumn = food("autumn"), summer = food("summer");
     // after the harvest vs the hungry gap (AL-93: grain keeps ~16%/year lost and
     // the fields feed a year, so some of last year's grain is still there)
-    CHECK(autumn > summer * 2.0);
+    // LR-210: a 28-day year - the gap from the harvest is a few weeks, and
+    // the field still gives more than one calendar year eats (balance later)
+    CHECK(autumn > summer * 1.3);
     CHECK(summer > 0.0);
 }
 

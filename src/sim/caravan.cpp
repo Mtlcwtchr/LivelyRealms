@@ -219,7 +219,7 @@ double nutritionOf(const Content& c, const std::string& item) {
 
 // --- markets ----------------------------------------------------------------------------
 
-double perDay(const Expr& e, const PolCtx& pc) { return std::max(0.0, e.eval(pc, 0.0)) * std::max(0.0, pc.p.pop) / kDaysPerYear; }
+double perDay(const Expr& e, const PolCtx& pc) { return std::max(0.0, e.eval(pc, 0.0)) * std::max(0.0, pc.p.pop) / kLegacyDaysPerYear; }
 
 // The households' stores and pockets of the map's village.
 double fullStock(const World& w, const Settlement& p, const std::string& item) {
@@ -291,7 +291,7 @@ void rollDeposits(Ctx& x, const Settlement& p) {
         for (const auto& [id, g] : x.r.goods) {
             if (g.food) continue;
             pc.deposit = hasDeposit(x.s, p, id) ? 1.0 : 0.0;
-            m[id] = perDay(g.make, pc) * kDaysPerYear * x.r.c("start_stock_years", 0.4);
+            m[id] = perDay(g.make, pc) * kLegacyDaysPerYear * x.r.c("start_stock_years", 0.4);
         }
     }
 }
@@ -309,7 +309,7 @@ void marketsDaily(Ctx& x) {
             const double make = perDay(g.make, pc), use = perDay(g.use, pc);
             double& st = m[gid];
             st = std::max(0.0, st + make - use);
-            st = std::min(st, std::max(1.0, (make + use) * kDaysPerYear * x.r.c("stock_cap_years", 1.5)));
+            st = std::min(st, std::max(1.0, (make + use) * kLegacyDaysPerYear * x.r.c("stock_cap_years", 1.5)));
         }
     }
 }

@@ -71,7 +71,7 @@ TEST(lr_sim_livestock_at_start) {
 
 TEST(lr_sim_livestock_products_and_trough) {
     World w = makeTestWorld(real(), worldCfg("summer"));
-    w.setStartDay(120); // laying and milking season
+    w.setStartDay(calendarDay(120)); // laying and milking season
     for (int d = 0; d < 4; ++d) animalsDaily(w);
     int eggs = 0, milk = 0;
     for (Character* h : herds(w, "hens")) eggs += inv(*h, "eggs");
@@ -87,7 +87,7 @@ TEST(lr_sim_livestock_products_and_trough) {
         CHECK(herdValue(w, *owner, nullptr, "work") >= 0.6);
     }
     // Winter: no grass, the trough feeds them; empty, it is the first chore.
-    w.setStartDay(300);
+    w.setStartDay(calendarDay(300));
     for (Character* g : herds(w, "goats")) {
         g->inventory["hay"] = 10;
         const double before = g->need("hunger");
@@ -108,7 +108,7 @@ TEST(lr_sim_livestock_products_and_trough) {
         break;
     }
     // Slaughter season: pigs over the one kept for the winter are culled.
-    w.setStartDay(250);
+    w.setStartDay(calendarDay(250));
     for (Character* p : herds(w, "pig")) {
         p->group = 4;
         const Character* o = personOf(w, p->status.family);

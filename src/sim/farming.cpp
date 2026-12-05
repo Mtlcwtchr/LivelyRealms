@@ -261,7 +261,7 @@ void fitToHousehold(World& w, WorldObject& o, const CropDef& cd) {
     const double lo = cd.stripsLo >= 0.0 ? cd.stripsLo : 6.0;
     const double hi = cd.stripsHi >= 0.0 ? cd.stripsHi : 8.0;
     Rng fr(hashCombine(w.seed(), hashCombine(static_cast<std::uint64_t>(o.id), hashStr("field_fit"))));
-    const int want = std::max(1, static_cast<int>(std::round(people * fr.range(lo, hi) / std::max(1, plots))));
+    const int want = std::max(1, static_cast<int>(std::round(people * fr.range(lo, hi) * kCalendarScale / std::max(1, plots))));
     o.stock["strips"] = want;
 }
 
@@ -290,6 +290,9 @@ void cropsDaily(World& w) {
         // Tilled ground nobody sowed goes back to weeds once the window closes.
         if (!window && s["tilled"] > 0) s["tilled"] = 0;
         const bool growing = s["sown"] > 0;
+        // LR-210: what is left standing of the last crop (less than a reaping)
+        // is ploughed under when the sowing opens, the field is not held by it
+        if (window && !growing && s["ripe"] > 0) s["ripe"] = 0, s["ripe_age"] = 0;
         if (!growing && s["ripe"] <= 0 && s["tilled"] <= 0 && o.ownerFamily != kNone) fitToHousehold(w, o, crop);
         growDay(o, crop, sky);
         if (growing) {
@@ -362,8 +365,10 @@ void seedFields(World& w, std::uint64_t seed, const Json& cfg) {
         const double perHi = cd->stripsHi >= 0.0 ? cd->stripsHi : per.at(1).get<double>();
         Rng fr(hashCombine(seed, hashCombine(o.id, hashStr("field_strips"))));
         const double people = std::max<size_t>(1, fam.members.size());
+        // LR-210: the strips per person in the data feed a 360-day year; the
+        // field is harvested once a calendar year, so it is as much smaller
         const int strips = std::max(1, static_cast<int>(std::round(
-                                           people * fr.range(perLo, perHi) /
+                                           people * fr.range(perLo, perHi) * kCalendarScale /
                                            std::max(1, fields))));
         auto& s = o.stock;
         s["strips"] = strips;
@@ -391,11 +396,11 @@ void seedFields(World& w, std::uint64_t seed, const Json& cfg) {
             s["grown"] = sinceSow - sowMid;
             s["weeds"] = std::min(4, s["grown"] / cd->weedsEvery / 2);
             seedLeft = 0;
-        } else if (sinceSow - sowMid - cd->growDays < 30) {
+        } else if (sinceSow - sowMid - cd->growDays < calendarDays(30)) {
             // Harvest time: ripe, partly reaped.
             const int age = sinceSow - sowMid - cd->growDays;
             const double ratio = pastSeasonYield(w, o, 0); // this year's season so far, replayed
-            const double left = std::clamp(1.0 - age / 25.0, 0.1, 1.0);
+            const double left = std::clamp(1.0 - age / (calendarDays(25) + 0.5), 0.1, 1.0);
             s["ripe"] = static_cast<int>(std::round(strips * cd->seedPerStrip * ratio / cd->grainPerSheaf * left));
             s["ripe_age"] = age;
             seedLeft = 0; // the seed comes out of this harvest
@@ -433,7 +438,7 @@ void openFields(World& w, EntityId family, Vec2 at, std::uint64_t seed) {
         const double perLo = cd.stripsLo >= 0.0 ? cd.stripsLo : 6.0;
         const double perHi = cd.stripsHi >= 0.0 ? cd.stripsHi : 8.0;
         auto& s = o.stock;
-        s["strips"] = std::max(1, static_cast<int>(std::round(people * fr.range(perLo, perHi))));
+        s["strips"] = std::max(1, static_cast<int>(std::round(people * fr.range(perLo, perHi) * kCalendarScale)));
         const SoilDef& soil = w.content().climate.soil(w.map().biomeAt(o.pos));
         auto pm = [&](double v) { return static_cast<int>(std::round(1000.0 * std::clamp(v, 0.05, 1.0))); };
         s["soil_fertility"] = pm(soil.fertility + fr.range(-0.1, 0.1));

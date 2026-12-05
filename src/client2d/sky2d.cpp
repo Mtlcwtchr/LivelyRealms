@@ -123,7 +123,7 @@ Sky2d skyAt(const sim::World& w, const Json& cfg, sim::Tick tick) {
 
     // --- the sun -----------------------------------------------------------------
     const Json& sun = sub(cfg, "sun");
-    const double yearPhase = std::sin(2 * kPi * (doy - 45.0) / sim::kDaysPerYear);   // 1 at midsummer
+    const double yearPhase = std::sin(2 * kPi * (doy - sim::kDaysPerYear / 8.0) / sim::kDaysPerYear);   // 1 at midsummer
     const double dayLen = val(sun, "day_len", 12) + val(sun, "day_len_swing", 4.5) * yearPhase;
     const double noon = val(sun, "noon", 12.5);
     const double rise = noon - dayLen / 2, set = noon + dayLen / 2;

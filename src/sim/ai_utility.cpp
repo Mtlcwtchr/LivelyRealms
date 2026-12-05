@@ -38,7 +38,7 @@ double inputValue(const World& w, const Character& c, const Consideration& k) {
         // before anything grows to be gathered).
         const int doy = (w.startDay() + w.day()) % kDaysPerYear;
         int lean = 0;
-        for (int d = 0; d < 150; ++d) {
+        for (int d = 0; d < calendarDays(150); ++d) {
             const int x = (doy + d) % kDaysPerYear;
             if (x >= 3 * (kDaysPerYear / 4) || x < kDaysPerYear / 6) ++lean;
         }

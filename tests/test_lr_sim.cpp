@@ -282,3 +282,25 @@ TEST(lr_sim_law_changes_price_not_options) {
     for (const auto& m : thief.memory) remembers |= m.type == "stole_food";
     CHECK(remembers);
 }
+
+// LR-210: a save from the 360-day calendar keeps the day of the year (as a
+// share of it) and everyone's age in years.
+TEST(lr_sim_old_calendar_save_migrates) {
+    World a = freshWorld();
+    Json snap = a.toJson();
+    CHECK_EQ(snap.value("days_per_year", 0), kDaysPerYear);
+    snap.erase("days_per_year");
+    snap["start_day"] = 200; // early autumn of the old year
+    std::map<EntityId, int> years;
+    for (auto& cj : snap["characters"]) {
+        const int y = cj["body"]["ageDays"].get<int>() / kDaysPerYear;
+        cj["body"]["ageDays"] = y * kLegacyDaysPerYear + 10;
+        years[cj["id"].get<EntityId>()] = y;
+    }
+    World b(content());
+    b.loadJson(snap);
+    CHECK_EQ(b.startDay(), calendarDay(200));
+    CHECK_EQ(b.season(), std::string("autumn"));
+    for (const auto& [id, y] : years)
+        if (const Character* c = b.character(id)) CHECK_EQ(c->body.ageDays / kDaysPerYear, y);
+}

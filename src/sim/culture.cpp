@@ -115,7 +115,7 @@ std::unique_ptr<CultureRules> loadRules(const fs::path& dir) {
             d.goals = dmap(fj, "goals");
             d.drawnBy = dmap(fj, "drawn_by");
             for (const Json& h : fj.value("holy_days", Json::array()))
-                if (h.is_object()) d.holyDays.push_back({h.value("id", std::string()), h.value("day", 0)});
+                if (h.is_object()) d.holyDays.push_back({h.value("id", std::string()), calendarDay(h.value("day", 0))});
             d.burial = fj.value("burial", std::string());
             d.clergy = fj.value("clergy", std::string());
             d.sacred = strs(fj, "sacred");

@@ -60,8 +60,8 @@ TEST(lr_client2d_sky_sun_and_light) {
     }
     CHECK(brighter == days);   // even a stormy noon is brighter than midnight
     // midsummer days are longer than midwinter ones: the sun is up at 5:00 in summer only
-    CHECK(c2::skyAt(w, skyCfg(), at(135 - w.startDay() + kDaysPerYear, 5.0)).sunAlt > 0);
-    CHECK(c2::skyAt(w, skyCfg(), at(315 - w.startDay() + kDaysPerYear, 5.0)).sunAlt < 0);
+    CHECK(c2::skyAt(w, skyCfg(), at(calendarDay(135) - w.startDay() + kDaysPerYear, 5.0)).sunAlt > 0);
+    CHECK(c2::skyAt(w, skyCfg(), at(calendarDay(315) - w.startDay() + kDaysPerYear, 5.0)).sunAlt < 0);
     // the same tick, the same sky
     const Json a = c2::skyJson(c2::skyAt(w, skyCfg(), at(40, 7.3)));
     const Json b = c2::skyJson(c2::skyAt(w, skyCfg(), at(40, 7.3)));
@@ -74,7 +74,7 @@ TEST(lr_client2d_sky_rain_follows_the_sim) {
     const EntityId st = w.settlements().begin()->first;
     double simMm = 0, skyMm = 0;
     int wetDays = 0, rainyHoursOnWet = 0, rainOnDry = 0, foggy = 0, snowHours = 0, summerSnow = 0, snowLying = 0, thunder = 0;
-    for (int d = 1; d < kDaysPerYear * 2; ++d) {
+    for (int d = 1; d < kLegacyDaysPerYear * 2; ++d) { // LR-210: as many days as two old years
         const DayWeather dw = weatherAt(w, st, w.startDay() + d);
         simMm += dw.rainMm;
         bool any = false, fogDay = false;
@@ -87,7 +87,7 @@ TEST(lr_client2d_sky_rain_follows_the_sim) {
                 if (s.precip == "snow") {
                     ++snowHours;
                     const int doy = (w.startDay() + d) % kDaysPerYear;
-                    if (doy >= 100 && doy < 170) ++summerSnow;
+                    if (doy >= calendarDay(100) && doy < calendarDay(170)) ++summerSnow;
                 }
                 if (s.snowCover > 0.5) ++snowLying;
                 if (s.thunder > 0) ++thunder;

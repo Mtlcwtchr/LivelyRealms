@@ -577,6 +577,7 @@ Json World::toJson() const {
                 {"seed", seed_},
                 {"tick", tick_},
                 {"start_day", startDay_},
+                {"days_per_year", kDaysPerYear},
                 {"next_seq", nextSeq_},
                 {"next_cmd_seq", nextCmdSeq_},
                 {"next_id", nextId_},
@@ -674,6 +675,17 @@ void World::loadJson(const Json& j) {
     fields_ = WorldFields{}; // AL-115
     if (j.contains("fields")) fields_.fromJson(j["fields"]);
     migratePeoples(*this); // LR-166: an old save's kinds and cultures to today's ids
+    // LR-210: a save from another calendar (before it, 360 days a year): the
+    // day of the year and everyone's age in years are kept.
+    const int dpy = j.value("days_per_year", kLegacyDaysPerYear);
+    if (dpy != kDaysPerYear && dpy > 0) {
+        startDay_ = (startDay_ % dpy) * kDaysPerYear / dpy;
+        auto rescale = [&](Character& c) {
+            c.body.ageDays = static_cast<int>(static_cast<long long>(c.body.ageDays) * kDaysPerYear / dpy);
+        };
+        for (auto& [id, c] : chars_) rescale(c);
+        for (auto& [id, c] : offstage_) rescale(c);
+    }
 }
 
 Fact& World::addFact(Fact f) {

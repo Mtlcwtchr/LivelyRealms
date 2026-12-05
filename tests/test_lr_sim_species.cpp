@@ -73,7 +73,7 @@ TEST(lr_sim_species_loc_keys) {
 TEST(lr_sim_species_human_years_are_years) {
     Body b;
     for (int y : {0, 5, 14, 30, 60, 80}) {
-        b.ageDays = y * kDaysPerYear + 100;
+        b.ageDays = y * kDaysPerYear + kDaysPerYear / 2;
         CHECK_EQ(b.lifeYears(), y);
     }
     const Content& c = realContent();

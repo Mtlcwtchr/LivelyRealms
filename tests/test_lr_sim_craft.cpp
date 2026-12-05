@@ -530,7 +530,7 @@ const Content& realContent() {
 
 Character* anAdult(World& w) {
     for (auto& [id, c] : w.characters())
-        if (!c.isAnimal() && c.body.alive && c.body.ageDays >= 16 * 360) return &c;
+        if (!c.isAnimal() && c.body.alive && c.body.ageDays >= 16 * kDaysPerYear) return &c;
     return nullptr;
 }
 

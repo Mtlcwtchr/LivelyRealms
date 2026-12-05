@@ -69,8 +69,9 @@ void loadRules(VillageLifeRules& r, const Json& j) {
     r.fertileF = ipair(cn, "fertile_f_years", r.fertileF);
     r.fertileM = ipair(cn, "fertile_m_years", r.fertileM);
     r.fadeFromYears = inum(cn, "age_fade_from_years", r.fadeFromYears);
-    r.pregnancyDays = std::max(1, inum(cn, "pregnancy_days", r.pregnancyDays));
-    r.birthSpacingDays = inum(cn, "birth_spacing_days", r.birthSpacingDays);
+    // LR-210: the year's cycle in the data is on 360 days -> the calendar
+    r.pregnancyDays = std::max(1, calendarDays(inum(cn, "pregnancy_days", r.pregnancyDays)));
+    r.birthSpacingDays = calendarDays(inum(cn, "birth_spacing_days", r.birthSpacingDays));
     r.startPregnantShare = num(cn, "start_pregnant_share", r.startPregnantShare);
     r.twins = num(cn, "twins", r.twins);
     r.stillbirth = num(cn, "stillbirth", r.stillbirth);
@@ -108,7 +109,8 @@ void loadRules(VillageLifeRules& r, const Json& j) {
     }
     const Json oa = j.value("old_age", Json::object());
     r.oldFromYears = inum(oa, "from_years", r.oldFromYears);
-    r.oldDailyAtFrom = num(oa, "daily_at_from", r.oldDailyAtFrom);
+    // a hazard per day of the 360-day year: the same share of a year's lives
+    r.oldDailyAtFrom = std::min(1.0, num(oa, "daily_at_from", r.oldDailyAtFrom) / kCalendarScale);
     r.oldDoubleYears = std::max(0.5, num(oa, "double_every_years", r.oldDoubleYears));
     const Json st = j.value("strangers", Json::object());
     r.strangerDaily = num(st, "daily_chance", r.strangerDaily);

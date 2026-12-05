@@ -26,7 +26,7 @@ double read(const Character& c, const Character* other, const std::string& n, bo
         auto it = c.relations.find(other->id);
         return it == c.relations.end() ? 0.0 : it->second.get(n.substr(4));
     }
-    if (n == "age") return c.body.ageDays / 365.0;
+    if (n == "age") return c.body.ageDays / static_cast<double>(kDaysPerYear);
     // LR-141: the base of a stat, a moodlet held (1/0), the body
     if (n.rfind("attr_base.", 0) == 0) {
         auto it = c.attrs.find(n.substr(10));

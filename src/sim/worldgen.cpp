@@ -135,10 +135,11 @@ World makeTestWorld(const Content& content, const Json& cfg, std::uint64_t seedO
     {
         // start_day (day of year) or season: spring | summer | autumn | winter.
         static const char* kSeasons[] = {"spring", "summer", "autumn", "winter"};
-        int startDay = cfg.value("start_day", 100); // early summer by default
+        // LR-210: start_day is a day of the 360-day year, mapped onto the calendar
+        int startDay = calendarDay(cfg.value("start_day", 100)); // early summer by default
         const std::string season = cfg.value("season", std::string());
         for (int i = 0; i < 4; ++i)
-            if (season == kSeasons[i]) startDay = i * (kDaysPerYear / 4) + 10;
+            if (season == kSeasons[i]) startDay = i * kDaysPerSeason + 1;
         w.setStartDay(startDay);
     }
     Rng rng(hashCombine(seed, hashStr("worldgen")));
@@ -769,13 +770,13 @@ World makeTestWorld(const Content& content, const Json& cfg, std::uint64_t seedO
         // neighbours. carryover_days {season: [lo, hi]} overrides it (tests).
         const Json carry = cfg.value("carryover_days", Json::object());
         // The next harvest: when the fields ripen (mid sowing + growth + reaping).
-        int cropHarvest = 180;
+        int cropHarvest = kDaysPerYear / 2;
         for (const auto& [oid, od] : content.objects)
             if (od.hasCrop && od.crop.staple) {
                 const int len = (od.crop.sowTo - od.crop.sowFrom + kDaysPerYear) % kDaysPerYear + 1;
-                cropHarvest = (od.crop.sowFrom + len / 2 + od.crop.growDays + 10) % kDaysPerYear;
+                cropHarvest = (od.crop.sowFrom + len / 2 + od.crop.growDays + calendarDays(10)) % kDaysPerYear;
             }
-        const int harvestDay = cfg.value("harvest_day", cropHarvest);
+        const int harvestDay = cfg.contains("harvest_day") ? calendarDay(cfg["harvest_day"].get<int>()) : cropHarvest;
         const int doy = w.startDay() % kDaysPerYear;
         const int daysToHarvest = ((harvestDay - doy) % kDaysPerYear + kDaysPerYear) % kDaysPerYear;
         const Json share = cfg.value("carryover_share", Json::array({0.55, 0.8}));
@@ -838,7 +839,7 @@ World makeTestWorld(const Content& content, const Json& cfg, std::uint64_t seedO
                         const WorldObject* g = w.object(gid);
                         if (!g || g->ownerFamily != fam.id) continue;
                         const CropDef& cd = od.crop;
-                        const int ripeDay = (cd.sowFrom + cd.growDays + 10) % kDaysPerYear;
+                        const int ripeDay = (cd.sowFrom + cd.growDays + calendarDays(10)) % kDaysPerYear;
                         const int since = ((doy - ripeDay) % kDaysPerYear + kDaysPerYear) % kDaysPerYear;
                         const int strips = g->stock.count("strips") ? g->stock.at("strips") : 0;
                         const double crop = strips * cd.seedPerStrip *
@@ -847,7 +848,7 @@ World makeTestWorld(const Content& content, const Json& cfg, std::uint64_t seedO
                         const double half = pd == content.items.end() ? 0.0 : pd->second.spoilDays;
                         const double keep = half > 0.0 ? std::exp(-0.6931471805599453 * since / half) : 1.0;
                         // Eaten since the harvest as well: a third of it by the turn of the year.
-                        const double eaten = std::clamp(1.0 - since / 270.0, 0.2, 1.0);
+                        const double eaten = std::clamp(1.0 - since / (0.75 * kDaysPerYear), 0.2, 1.0);
                         const int left = static_cast<int>(std::round(crop * keep * eaten * work));
                         if (left > 0) store->stock[cd.produce] += left;
                     }
@@ -874,7 +875,7 @@ World makeTestWorld(const Content& content, const Json& cfg, std::uint64_t seedO
                 // one: until history generation plays it out (deaths, flight,
                 // help from kin), nobody starts with less than ~80% of the
                 // staple to the next harvest.
-                const double floorGrain = 0.8 * std::max(10, daysToHarvest) * people * perDay * grain / nut;
+                const double floorGrain = 0.8 * std::max(calendarDays(10), daysToHarvest) * people * perDay * grain / nut;
                 const double left = std::max(fieldGrain - eaten, floorGrain) * work * fr.range(0.9, 1.1);
                 store->stock["grain"] += static_cast<int>(std::round(left));
             } else {

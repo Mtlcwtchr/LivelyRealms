@@ -117,14 +117,14 @@ TEST(lr_sim_weather_follows_the_climate) {
     int n[4] = {0, 0, 0, 0}, longestDry = 0, dry = 0;
     std::vector<double> years;
     double yearRain = 0.0;
-    const int nYears = 40;
+    const int nYears = 40 * kLegacyDaysPerYear / kDaysPerYear; // LR-210: as many days as 40 old years
     for (int d = 0; d < nYears * kDaysPerYear; ++d) {
         const DayWeather x = weatherAt(w, st, d);
         CHECK_EQ(weatherAt(w, st, d).rainMm, x.rainMm); // a pure function of the day
         const int season = (d % kDaysPerYear) / (kDaysPerYear / 4);
         // The climate gives each season's middle; compare the middle month.
         const int fromMid = d % kDaysPerYear - (season * (kDaysPerYear / 4) + kDaysPerYear / 8);
-        if (std::abs(fromMid) <= 15) {
+        if (std::abs(fromMid) <= kDaysPerSeason / 7) { // the middle day(s) of the season
             temp[season] += x.tempC;
             rain[season] += x.rainMm;
             ++n[season];
@@ -224,14 +224,14 @@ TEST(lr_sim_farm_field_follows_household) {
     f->stock["tilled"] = 0;
     cropsDaily(w);
     const int strips = stockOf(*f, "strips");
-    CHECK(strips >= static_cast<int>(std::floor(people * cd.stripsLo)));
-    CHECK(strips <= static_cast<int>(std::ceil(people * cd.stripsHi)));
+    CHECK(strips >= static_cast<int>(std::floor(people * cd.stripsLo * kCalendarScale)));
+    CHECK(strips <= static_cast<int>(std::ceil(people * cd.stripsHi * kCalendarScale)));
     // Fewer mouths: less land worked.
     for (size_t i = 1; i < fam.members.size(); ++i)
         if (Character* c = w.character(fam.members[i])) c->body.alive = false;
     cropsDaily(w);
     CHECK(stockOf(*f, "strips") < strips);
-    CHECK(stockOf(*f, "strips") <= static_cast<int>(std::ceil(cd.stripsHi)));
+    CHECK(stockOf(*f, "strips") <= static_cast<int>(std::ceil(cd.stripsHi * kCalendarScale)));
     // A sown field keeps its strips.
     f->stock["sown"] = 3;
     f->stock["strips"] = 3;
@@ -243,6 +243,6 @@ TEST(lr_sim_farm_field_follows_household) {
         int n = 0;
         for (EntityId m : s.families().at(g->ownerFamily).members)
             if (s.character(m)) ++n;
-        CHECK(stockOf(*g, "strips") >= static_cast<int>(std::floor(n * cd.stripsLo)) - 1);
+        CHECK(stockOf(*g, "strips") >= static_cast<int>(std::floor(n * cd.stripsLo * kCalendarScale)) - 1);
     }
 }
