@@ -443,11 +443,8 @@ target_compile_definitions(lr_game_2d PRIVATE LR_SIM_SOURCE_DIR="${CMAKE_SOURCE_
 target_include_directories(lr_game_2d PRIVATE tools/game_2d)
 # LR-203: the LPC sheets, our own layers (lpc_own.py) and codex's (char_art/build.py) are not in git; a copy that
 # never ran lpc_fetch.py drew nymphs, satyrs, centaurs, orcs with the old figures. On Windows the build fetches them.
-if(WIN32)
-    option(LR_LPC_FETCH "run tools/game_2d/lpc_fetch.py when assets_local/lpc lacks sheets" ON)
-else()
-    option(LR_LPC_FETCH "run tools/game_2d/lpc_fetch.py when assets_local/lpc lacks sheets" OFF)
-endif()
+# LR-203 (user): the sheets are now in git (assets_local/lpc, plain files), so the fetch is off by default.
+option(LR_LPC_FETCH "run tools/game_2d/lpc_fetch.py when assets_local/lpc lacks sheets" OFF)
 if(LR_LPC_FETCH)
     find_package(Python3 QUIET COMPONENTS Interpreter)
     if(Python3_Interpreter_FOUND)

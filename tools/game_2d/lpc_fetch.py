@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""LR-175: download the LPC sheets lpc2d.json needs into its root (not in git: LFS is spent).
+"""LR-175: download the LPC sheets lpc2d.json needs into its root (LR-203: the root is now in git as plain files;
+run this only after changing lpc2d.json, then commit assets_local/lpc).
 
   python tools/game_2d/lpc_fetch.py            fetch what is missing (the pinned commit of source.commit)
   python tools/game_2d/lpc_fetch.py --list     only print what is missing
