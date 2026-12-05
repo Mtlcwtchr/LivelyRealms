@@ -97,6 +97,13 @@ const GearRules* gearRules(const Content& c) {
             }
             r->items[k] = g;
         }
+        // LR-213: the things one may take in hand to fight with: those the fight knows a weapon of
+        if (const fs::path bp = fs::path(c.dir) / ".." / "combat" / "sim_bridge.json"; data::exists(bp)) {
+            data::InFile fb(bp, std::ios::binary);
+            const Json bj = Json::parse(fb);
+            const Json wo = bj.value("weapon_of_item", Json::object());   // a local: items() of a temporary dangles
+            for (const auto& [item, wpn] : wo.items()) r->wieldable.insert(item);
+        }
     }
     return (cache[data::cacheKey(c.dir)] = std::move(r)).get();
 }
@@ -241,6 +248,19 @@ std::string canWear(const GearRules& R, const Character& c, const std::string& i
     return "";
 }
 
+std::string wielded(const Character& c) {
+    const auto it = c.worn.find(kWieldKey);
+    return it == c.worn.end() ? std::string() : it->second;
+}
+
+std::string canWield(const GearRules& R, const Character& c, const std::string& item) {
+    if (!R.wieldable.count(item)) return "not_a_weapon";
+    const auto inv = c.inventory.find(item);
+    const int other = wornCount(c, item) - (wielded(c) == item ? 1 : 0);
+    if (inv == c.inventory.end() || inv->second - other <= 0) return "not_carried";
+    return "";
+}
+
 std::string canTake(const GearRules& R, const Character& c, const std::map<std::string, int>& gains) {
     double kg = loadKg(R, c), add = 0;
     for (const auto& [k, n] : gains) add += R.item(k).kg * n;
@@ -323,7 +343,7 @@ namespace {
 
 bool handle(World& w, Command& cmd) {
     const std::string& t = cmd.type;
-    if (t != "wear" && t != "take_off" && t != "gear_pin" && t != "wear_all") return false;
+    if (t != "wear" && t != "take_off" && t != "gear_pin" && t != "wear_all" && t != "wield" && t != "unwield") return false;
     Character* c = w.character(cmd.args.at("id").get<EntityId>());
     if (!c) throw std::runtime_error("no such character");
     const GearRules* R = gearRules(w.content());
@@ -332,7 +352,18 @@ bool handle(World& w, Command& cmd) {
         wearAll(*R, *c);
         return true;
     }
+    if (t == "unwield") {   // LR-213: the hand is empty again (fists)
+        if (!c->worn.erase(kWieldKey)) return cmd.result = "rejected:not_worn", true;
+        return true;
+    }
     const std::string item = cmd.args.at("item").get<std::string>();
+    if (t == "wield") {   // LR-213: take a carried thing in hand to fight with (a branch, a stone)
+        const std::string why = canWield(*R, *c, item);
+        if (!why.empty()) return cmd.result = "rejected:" + why, true;
+        c->worn[kWieldKey] = item;
+        c->gearPins.erase(item);
+        return true;
+    }
     if (t == "wear") {
         const std::string why = canWear(*R, *c, item);
         if (!why.empty()) return cmd.result = "rejected:" + why, true;

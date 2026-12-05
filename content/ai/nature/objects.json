@@ -3,7 +3,7 @@
  "objects": [
   {"id": "shrub", "stand_m": 0.6, "stock": {"branch": 4}, "regrow": {"branch": 1}, "regrow_every": 288, "max_stock": {"branch": 4}, "owned": false, "_doc": "куст: ветки руками"},
   {"id": "grass_patch", "stand_m": 0.5, "stock": {"hay": 4, "fiber_raw": 2}, "regrow": {"hay": 1, "fiber_raw": 1}, "regrow_every": 144, "max_stock": {"hay": 4, "fiber_raw": 2}, "owned": false, "_doc": "трава (клетка густой травы или пучок россыпи): нарвать руками на волокно для верёвок, скосить серпом на сено"},
-  {"id": "boulder", "stand_m": 0.9, "stock": {"stone": 8}, "owned": false, "_doc": "валун, глыба осыпи: долбить молотом на камень; разбит до конца — уходит"},
+  {"id": "boulder", "stand_m": 0.9, "stock": {"stone": 8, "pebble": 3}, "regrow": {"pebble": 1}, "regrow_every": 288, "max_stock": {"stone": 8, "pebble": 3}, "owned": false, "_doc": "валун, глыба осыпи: долбить молотом на камень; разбит до конца — уходит"},
   {"id": "loose_stones", "stand_m": 0.5, "stock": {"stone": 3}, "owned": false, "_doc": "камни и галька на земле: собрать руками"},
   {"id": "tree_stump", "stand_m": 0.6, "stock": {"firewood": 3}, "owned": false, "_doc": "пень срубленного дерева: выкорчевать топором на дрова"},
   {"id": "wild_fruit_tree", "stand_m": 0.8, "stock": {"log": 3, "apples": 6}, "regrow": {"apples": 2}, "regrow_every": 288, "max_stock": {"log": 3, "apples": 6}, "owned": false, "_doc": "дикая яблоня, рябина, смоковница из россыпи: плоды и брёвна"},

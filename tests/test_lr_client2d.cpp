@@ -209,8 +209,8 @@ TEST(lr_client2d_acts) {
         if (!a["can"].get<bool>()) CHECK(!a["why"].get<std::string>().empty());
     }
     CHECK(drink);
-    // on oneself: only what can be done now
-    for (const auto& a : c2::actsJson(w, t, cat, me, kNone)) CHECK(a["can"].get<bool>());
+    // on oneself: only what can be done now, and the simple handcraft (LR-214) always
+    for (const auto& a : c2::actsJson(w, t, cat, me, kNone)) CHECK(a["can"].get<bool>() || a.value("group", std::string()) == "primitive");
     // a person: the wheel's acts
     EntityId other = kNone;
     for (const auto& [id, c] : w.characters())

@@ -277,15 +277,27 @@ Json actsJson(const World& w, const ViewText& t, ActCatalog& cat, EntityId meId,
     } else if (tc) {
         ids = cat.personActs;
     } else {
+        // LR-216: eating, drinking, clothes live on the thing itself (the sheet), not on oneself
         for (const auto& [id, d] : w.content().interactions)
-            if (d.target == "self" && d.baseId.empty()) ids.push_back(id);
+            if (d.target == "self" && d.baseId.empty() && itemUsedBy(d).empty()) ids.push_back(id);
+    }
+    // LR-217: another household's thing: the acts stay open, the menu says whose it is
+    std::string owner;
+    if (obj && obj->ownerFamily != kNone && obj->ownerFamily != me->status.family) {
+        const auto f = w.families().find(obj->ownerFamily);
+        const bool common = w.settlements().count(obj->ownerFamily) > 0;
+        owner = common ? W.text("ui2d.act.owner.common")
+                       : W.text("ui2d.act.owner.other", {{"who", f == w.families().end() ? std::string() : f->second.name}});
     }
     for (const auto& id : ids) {
         const InteractionDef* d = w.content().interaction(id);
         if (!d) continue;
         Json o = actJson(w, W, *me, *d, obj, tc);
-        // on oneself: only what can be done now or lacks one thing (the rest is noise)
-        if (target == kNone && !o["can"].get<bool>()) continue;
+        // on oneself: only what can be done now (the rest is noise), but simple handcraft
+        // (LR-214) always shows, with what it lacks: that is how one learns it exists
+        if (target == kNone && !o["can"].get<bool>() && !d->primitive) continue;
+        if (d->primitive) o["group"] = "primitive";
+        if (!owner.empty()) o["legal"].push_back(owner);
         out.push_back(std::move(o));
     }
     // LR-159: mount, hitch, drive, load... (sim/transport): the same perform, interaction "transport.<act>"
@@ -297,25 +309,62 @@ Json actsJson(const World& w, const ViewText& t, ActCatalog& cat, EntityId meId,
                        {"needs", Json::array()}, {"gains", Json::array()}, {"to_target", Json::array()}, {"minutes", 1},
                        {"legal", Json::array()}});
     }
-    // LR-122: on oneself, putting on what one carries and taking off what one wears
-    // (the sim's wear / take_off commands: "cmd" + "item" instead of an act)
-    if (target == kNone)
-        if (const GearRules* G = gearRules(w.content())) {
-            std::set<std::string> worn;
-            for (const auto& [slot, item] : me->worn) worn.insert(item);
-            for (const auto& [item, n] : me->inventory) {
-                if (n <= 0 || worn.count(item) || G->item(item).slot.empty()) continue;
-                const std::string why = canWear(*G, *me, item);
-                if (!why.empty()) continue;
-                out.push_back({{"id", "wear:" + item}, {"cmd", "wear"}, {"item", item}, {"can", true}, {"why", ""},
-                               {"name", W.text("hud.act.wear", {{"what", W.name("item", item)}})}, {"needs", Json::array()},
-                               {"gains", Json::array()}, {"to_target", Json::array()}, {"legal", Json::array()}, {"minutes", 0}});
-            }
-            for (const auto& item : worn)
-                out.push_back({{"id", "take_off:" + item}, {"cmd", "take_off"}, {"item", item}, {"can", true}, {"why", ""},
-                               {"name", W.text("hud.act.take_off", {{"what", W.name("item", item)}})}, {"needs", Json::array()},
-                               {"gains", Json::array()}, {"to_target", Json::array()}, {"legal", Json::array()}, {"minutes", 0}});
+    // LR-122 put on / take off moved to the thing itself (LR-216: itemUsesJson, the sheet)
+    return out;
+}
+
+std::string itemUsedBy(const InteractionDef& d) {
+    if (d.target != "self") return "";
+    std::string used;
+    for (const auto& e : d.eff) {
+        if (e.subject != "has" || e.onTarget) continue;
+        if (e.op == '+') return "";
+        if (e.op != '-') continue;
+        if (!used.empty() && used != e.key) return "";
+        used = e.key;
+    }
+    if (used.empty()) return "";
+    for (const auto& k : d.pre)   // it must be the act's own thing, not a cost of something else
+        if (k.subject == "has" && !k.onTarget && !k.negate && k.key == used) return used;
+    return "";
+}
+
+Json itemUsesJson(const World& w, const ViewText& t, EntityId meId, const std::string& item) {
+    Json out = Json::array();
+    const Character* me = w.character(meId);
+    if (!me || item.empty()) return out;
+    const Words W{t, me};
+    const auto inv = me->inventory.find(item);
+    const bool carried = inv != me->inventory.end() && inv->second > 0;
+    if (!carried) return out;
+    auto row = [&](const std::string& id, const std::string& name, bool can, const std::string& why, const std::string& cmd,
+                   const Json& args) {
+        out.push_back({{"id", id}, {"name", name}, {"can", can}, {"why", why}, {"cmd", cmd}, {"args", args}});
+    };
+    // use it up: every self act about this thing (eat_bread, drink_milk, treat_self...)
+    for (const auto& [id, d] : w.content().interactions) {
+        if (!d.baseId.empty() || itemUsedBy(d) != item) continue;
+        const Json a = actJson(w, W, *me, d, nullptr, nullptr);
+        row(id, a.value("name", id), a["can"].get<bool>(), a.value("why", std::string()), "perform", {{"interaction", id}});
+    }
+    if (const GearRules* G = gearRules(w.content())) {
+        std::string wornSlot;
+        for (const auto& [slot, it] : me->worn)
+            if (it == item && slot != kWieldKey) wornSlot = slot;
+        if (!wornSlot.empty())
+            row("take_off:" + item, W.text("ui2d.sheet.h.take_off"), true, "", "take_off", {{"item", item}});
+        else if (!G->item(item).slot.empty()) {
+            const std::string why = canWear(*G, *me, item);
+            row("wear:" + item, W.text("ui2d.sheet.h.put_on"), why.empty(), why.empty() ? "" : resultText(t, "rejected:" + why),
+                "wear", {{"item", item}});
         }
+        if (wielded(*me) == item) row("unwield:" + item, W.text("ui2d.sheet.h.unwield"), true, "", "unwield", Json::object());
+        else if (G->wieldable.count(item)) {
+            const std::string why = canWield(*G, *me, item);
+            row("wield:" + item, W.text("ui2d.sheet.h.wield"), why.empty(), why.empty() ? "" : resultText(t, "rejected:" + why),
+                "wield", {{"item", item}});
+        }
+    }
     return out;
 }
 

@@ -585,6 +585,10 @@
    },
    "work": 2,
    "carry": 1.0
-  }
+  },
+  {"id": "thing_campfire", "slot": "thing", "category": "furniture", "makes": "campfire", "cost": {"branch": 4, "stone": 3}, "work": 1, "carry": 1.0, "_doc": "LR-215: костёр на земле, пола не нужно"},
+  {"id": "thing_lean_to", "slot": "thing", "category": "furniture", "makes": "lean_to", "cost": {"branch": 10, "hay": 4}, "work": 3, "carry": 1.0, "_doc": "LR-215: шалаш"},
+  {"id": "thing_straw_bed", "slot": "thing", "category": "furniture", "makes": "straw_bed", "cost": {"hay": 4}, "work": 1, "carry": 1.0, "_doc": "LR-215: лежанка из сена"},
+  {"id": "thing_log_seat", "slot": "thing", "category": "furniture", "makes": "log_seat", "cost": {"log": 1}, "work": 1, "carry": 1.0, "_doc": "LR-215: бревно-сиденье"}
  ]
 }

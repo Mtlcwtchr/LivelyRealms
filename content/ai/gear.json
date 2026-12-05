@@ -218,6 +218,22 @@
     2
    ]
   },
+  "stick": {
+   "kg": 0.3,
+   "size": [1, 2]
+  },
+  "sharp_stick": {
+   "kg": 0.4,
+   "size": [1, 3]
+  },
+  "stone_hammer": {
+   "kg": 1.2,
+   "size": [1, 2]
+  },
+  "stone_club": {
+   "kg": 1.4,
+   "size": [1, 3]
+  },
   "branch": {
    "kg": 0.4,
    "size": [

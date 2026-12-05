@@ -11,6 +11,7 @@
 #include "sim/ai.hpp"
 #include "sim/need_tiers.hpp"
 #include "sim/combat_bridge.hpp"
+#include "sim/gear.hpp"
 #include "sim/transport.hpp"
 #include "sim/rites.hpp"
 #include "sim/magic_society.hpp"
@@ -86,6 +87,7 @@ std::string heldOf(const World& w, const Character& c) {
     const Content& ct = w.content();
     const CombatBridge* cb = combatBridge(ct);
     auto weapon = [&]() -> std::string {
+        if (const std::string h = wielded(c); !h.empty()) return h;   // LR-213: taken in hand
         if (cb)
             for (const auto& item : cb->weaponItems)
                 if (carries(c, item)) return item;

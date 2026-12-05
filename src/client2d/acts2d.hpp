@@ -25,6 +25,13 @@ struct ActCatalog {
 // the acts of the self target). Each: id, name, can, why, needs [[text, ok]],
 // gains, to_target, minutes, legal.
 sim::Json actsJson(const sim::World& w, const ViewText& t, ActCatalog& cat, sim::EntityId me, sim::EntityId target);
+// LR-216: the carried thing a self act is about (eat, drink, apply a bandage): the act uses up
+// exactly one kind of thing and gains none. "" for any other act.
+std::string itemUsedBy(const sim::InteractionDef& d);
+// LR-216: what can be done with the carried thing `item` of `me` (the sheet's chosen thing),
+// instead of the menu on oneself: use it up (eat, drink...), put on / take off, take in hand /
+// put away. Each: {id, name, can, why, cmd, args} - the page sends {type: cmd, args: args + id}.
+sim::Json itemUsesJson(const sim::World& w, const ViewText& t, sim::EntityId me, const std::string& item);
 // Quick bar slots checked for `me`: [{kind: act|goal, id}] -> [{kind, id, name, can, why}].
 // An act on a person is checked against `target` (kNone: none chosen).
 sim::Json barJson(const sim::World& w, const ViewText& t, sim::EntityId me, sim::EntityId target, const sim::Json& slots);

@@ -167,6 +167,13 @@ combat::FighterSpec fighterOf(const CombatBridge& b, const Character& c, const s
         }
     }
     applyMadeGear(b, c, s);
+    // LR-213: what the person took in hand fights, whatever else is carried (a branch, a stone)
+    if (const std::string h = wielded(c); !h.empty())
+        if (const auto wo = b.weaponOfItem.find(h); wo != b.weaponOfItem.end() && b.data->hasWeapon(wo->second)) {
+            s.weapon = wo->second;
+            s.damageMult = 1.0;
+            s.durabilityMult = 1.0;
+        }
     // LR-152: the fight starts from the stamina the body has now, under its own cap
     if (c.body.staminaMax > 0) {
         s.staminaCap = c.body.staminaMax;

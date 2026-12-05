@@ -452,6 +452,9 @@ Json candidatesJson(const World& w, const ViewText& t, const Json& ui, const Cha
 
 } // namespace
 
+// LR-216: the made things of `c` (the sheet lists the drinkable ones with a «drink»)
+Json madeThingsJson(const World& w, const ViewText& t, const Character& c) { return madeJson(w, t, c); }
+
 Json workshopJson(const World& w, const ViewText& t, const Json& ui, EntityId who, const WorkshopQuery& q) {
     const Character* c = w.character(who);
     if (!c || !c->body.alive || c->isAnimal() || !w.content().craft.loaded) return nullptr;
