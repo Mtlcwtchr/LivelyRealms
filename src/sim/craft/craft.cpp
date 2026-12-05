@@ -700,6 +700,35 @@ Applied applyStep(const CraftData& d, const ProcessDef& p, const StepInput& in, 
             mergeQ(out, it);
         };
         for (const Item* it : pieces) addPart(*it, "");
+        // LR-219: hafting by hand. A raw stone lump (no role of its own) on a stick
+        // is a head on a shaft: the stick (withy, or anything already a shaft or
+        // handle) takes the shaft, the stone the head. Without this the pair has
+        // no roles at all and falls back to the improvised thing.
+        {
+            auto hasRole = [&](std::initializer_list<const char*> rs) {
+                for (const auto& pt : out.parts)
+                    for (const char* r : rs)
+                        if (pt.role == r) return true;
+                return false;
+            };
+            Item::Part* stone = nullptr;
+            Item::Part* stick = nullptr;
+            for (auto& pt : out.parts) {
+                if (!pt.role.empty() || pt.item.empty()) continue;
+                const Item& pi = pt.item.front();
+                const MaterialDef* m = d.material(pi.material);
+                if (!stone && pi.shape == "lump" && m && contains(m->tags, std::string("stone"))) stone = &pt;
+                else if (!stick && pi.shape == "withy") stick = &pt;
+            }
+            if (stone && !hasRole({"head", "blade"})) {
+                if (stick && !hasRole({"shaft", "handle"})) {
+                    stick->role = "shaft";
+                    stone->role = "head";
+                } else if (hasRole({"shaft", "handle"})) {
+                    stone->role = "head";
+                }
+            }
+        }
         std::string bindRole;
         if (binder) {
             bindRole = roleOf(d, *binder);

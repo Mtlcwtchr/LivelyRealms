@@ -605,6 +605,10 @@
   "nom": "меч",
   "g": "m"
  },
+ "form.stone_axe.name": {
+  "nom": "каменный топор",
+  "g": "m"
+ },
  "form.axe.name": {
   "nom": "топор",
   "g": "m"

@@ -17,6 +17,8 @@
    "derive": {"kind": "weapon", "weapon_id": "axe", "tags": ["cutting", "chopping"], "damage_mult": "0.6+0.8*head.hardness*q", "durability": "100*head.toughness*(0.5+q)", "weight": "mass()"}},
   {"id": "mace", "item": "mace", "category": "weapon", "needs": {"shape": ["blank_head"], "has(shaft)": "1", "head.edge": "<0.5", "blunt": ">=0.4", "reach": "2", "grip": ">=0.3"},
    "derive": {"kind": "weapon", "weapon_id": "mace", "damage_mult": "0.6+0.8*head.density*q", "durability": "140*head.toughness*(0.5+q)", "weight": "mass()"}},
+  {"id": "stone_axe", "category": "weapon", "item": "axe", "named": false, "needs": {"shape": ["lump"], "mat": ["stone"], "has(head)": "1", "has(shaft)": "1"},
+   "derive": {"kind": "weapon", "weapon_id": "axe", "tags": ["cutting", "chopping"], "damage_mult": "0.4+0.5*head.hardness*q", "durability": "60*(0.3+head.toughness)*(0.5+q)", "weight": "mass()"}},
   {"id": "spear", "category": "weapon", "item": "spear", "needs": {"shape": ["shaft"], "has(blade)": "1", "edge": ">=0.3", "reach": "3", "grip": ">=0.2"},
    "derive": {"kind": "weapon", "weapon_id": "spear", "damage_mult": "0.6+0.6*blade.hardness*q", "pen": "edge*q", "durability": "90*shaft.toughness*(0.5+q)", "weight": "mass()"}},
   {"id": "club", "item": "club", "category": "weapon", "needs": {"shape": ["shaft", "log", "handle"], "solo": "1", "blunt": ">=0.2", "reach": "1..2", "grip": ">=0.2"},
