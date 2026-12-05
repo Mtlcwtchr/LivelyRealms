@@ -769,8 +769,19 @@ std::vector<CorpusLine> generateDialogueCorpus(const Content& c, const Loc& loc,
         auto noun = [&](const Ref& ref) { return refNoun(loc, lang, cw, ref, li); };
         if (u.content) args["prop"] = propLocArg(*u.content, noun);
         if (!u.epi.chain.empty()) args["src"] = personArg(loc, lang, cw.w, u.epi.chain.front(), false);
+        else // a "told" moment without its teller still has somebody to name ({src} of the news lines)
+            for (EntityId id : cw.people)
+                if (id != sp && id != li) {
+                    args["src"] = personArg(loc, lang, cw.w, id, false);
+                    break;
+                }
         if (!pools.items.empty()) args["item"] = loc.noun(lang, "item." + pick(r, pools.items) + ".name", "");
         args["price"] = r.irange(2, 40);
+        // LR-204: the amends lines (coins still owed / just paid, the thing taken); no draw of r,
+        // so the rest of the corpus stays as it was
+        args["debt"] = 1 + i % 9;
+        args["paid"] = 1 + i % 4;
+        args["loss"] = args.contains("item") ? args["item"] : loc.noun(lang, "amends.loss", "");
         // the v0.1 arguments of the ported dialogue.<template> lines (topic, action, give, get, reason)
         if (!pools.items.empty()) {
             args["give"] = loc.noun(lang, "item." + pick(r, pools.items) + ".name", "");

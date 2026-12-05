@@ -14,6 +14,7 @@
 #include "sim/social_chain.hpp"
 #include "framework.hpp"
 #include "sim/ai.hpp"
+#include "sim/dialogue_corpus.hpp"
 #include "sim/dialogue_memory.hpp"
 #include "sim/dialogue_say.hpp"
 #include "sim/trade.hpp"
@@ -399,4 +400,22 @@ TEST(lr_sim_talk_reply_to_an_accusation) {
     const auto theirs = keysSaid(t.T(), t.me, at);
     if (anyStarts(theirs, "say.accuse")) CHECK(anyStarts(mine, "say.talk.talk_reply_accused"));
     CHECK(std::none_of(mine.begin(), mine.end(), [](const std::string& k) { return k == "dialogue.inform.neutral_3"; }));
+}
+
+TEST(lr_sim_amends_corpus_dump) {
+    if (!std::getenv("LR_DUMP_CORPUS")) return;
+    for (const char* lang : {"ru", "en"}) {
+        CorpusOptions o;
+        o.count = std::getenv("LR_CORPUS_N") ? std::atoi(std::getenv("LR_CORPUS_N")) : 600;
+        o.seed = 1;
+        o.lang = lang;
+        const auto lines = generateDialogueCorpus(fx().content, fx().loc, o);
+        const CorpusReport r = checkDialogueCorpus(lines, fx().content, fx().loc, lang, o.run);
+        std::printf("%s fired %d / %d\n", lang, r.rulesFired, r.rulesTotal);
+        for (const auto& i : r.issues)
+            if (i.severity == "error") std::printf("  ERR #%d %s\n", i.line, i.message.c_str());
+        int n = 0;
+        for (const auto& id : r.rulesNever) if (n++ < 400) std::printf("  never %s\n", id.c_str());
+        for (const auto& id : r.rulesShadowed) std::printf("  shadow %s\n", id.c_str());
+    }
 }
