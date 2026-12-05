@@ -7,7 +7,10 @@
  "say.talk.talk_open.chat": [
   "Well met, {listener}. How goes it?",
   "Ah, {listener}. How's life?",
-  "{listener}, stay a moment, let's talk."
+  "{listener}, stay a moment, let's talk.",
+  "Hey, {listener}! Long time.",
+  "{listener}, how are you keeping?",
+  "Good day, {listener}. Got a moment?"
  ],
  "say.talk.talk_open.gossip": [
   "{listener}, have you heard what's going on?",
@@ -27,7 +30,9 @@
  ],
  "say.talk.talk_open.sorry": [
   "{listener}... I have to say something.",
-  "Wait, {listener}. This is awkward."
+  "Wait, {listener}. This is awkward.",
+  "{listener}, I owe you an apology.",
+  "Wait, {listener}. This won't be pleasant."
  ],
  "say.talk.talk_open.tender": [
   "{listener}... a minute?",
@@ -40,7 +45,10 @@
  "say.talk.talk_yes": [
   "Well, speak.",
   "I'm listening.",
-  "Go on, what is it?"
+  "Go on, what is it?",
+  "Well?",
+  "What is it?",
+  "Go on, you started it."
  ],
  "say.talk.talk_busy": [
   "Talk, but I'm not stopping work.",
@@ -49,19 +57,28 @@
  ],
  "say.talk.talk_body": [
   "That's how it is, {listener}.",
-  "I've been thinking..."
+  "I've been thinking...",
+  "Hear me out, {listener}.",
+  "That's how things are.",
+  "Don't interrupt now.",
+  "Here's what's on my mind."
  ],
  "say.talk.talk_body.chat": [
   "Some weather, eh?",
   "Let's hope the harvest holds this year.",
   "Something howls in the woods at night. Heard it?",
   "Same as ever: work and sleep.",
-  "They say better not go to the river alone."
+  "They say better not go to the river alone.",
+  "Should cut more firewood while it's dry.",
+  "Did you see the neighbours' goat jump the fence?",
+  "My back aches. Weather's turning, mark my words."
  ],
  "say.talk.talk_body.gossip": [
   "You should've seen who went to the neighbours yesterday...",
   "They say the miller is short again.",
-  "Just between us, right? Something happened there..."
+  "Just between us, right? Something happened there...",
+  "Heard who was whispering by the well?",
+  "They say the headman has odd guests again."
  ],
  "say.talk.talk_body.joke": [
   "So the fool went for salt and came back with a goat!",
@@ -79,7 +96,10 @@
  ],
  "say.talk.talk_body.sorry": [
   "Forgive me, {listener}. I was wrong.",
-  "No hard feelings, {listener}, all right?"
+  "No hard feelings, {listener}, all right?",
+  "I did you wrong, {listener}.",
+  "I was a fool. Will you forgive me?",
+  "That went badly. I'm sorry."
  ],
  "say.talk.talk_body.tender": [
   "I've been thinking of you, {listener}.",
@@ -97,18 +117,30 @@
  "say.talk.talk_reply": [
   "Well, well.",
   "I see.",
-  "So that's how it is."
+  "So that's how it is.",
+  "Aye.",
+  "Is that so?",
+  "Well, if you say so...",
+  "Hm, I'll think on it.",
+  "I'll remember that."
  ],
  "say.talk.talk_reply.chat": [
   "Tell me about it.",
   "Aye, we get by.",
   "Hm, you're right.",
-  "As long as it's no worse."
+  "As long as it's no worse.",
+  "True enough.",
+  "We'll see what comes.",
+  "Ha, I was thinking the same.",
+  "Well, the gods are kind."
  ],
  "say.talk.talk_reply.gossip": [
   "No! Can't be.",
   "I knew it.",
-  "Hush, they'll hear."
+  "Hush, they'll hear.",
+  "Now there's news!",
+  "Well, well. Who'd have thought.",
+  "Tongues will wag."
  ],
  "say.talk.talk_reply.joke": [
   "Ha! You're something.",
@@ -126,7 +158,9 @@
  ],
  "say.talk.talk_reply.sorry": [
   "All right, it's forgotten.",
-  "Good that you said it."
+  "Good that you said it.",
+  "Enough. It's behind us.",
+  "Don't trouble yourself."
  ],
  "say.talk.talk_reply.tender": [
   "Oh, {listener}... the things you say.",
@@ -153,7 +187,12 @@
  "say.talk.talk_bye": [
   "Well, take care.",
   "Right, I'm off.",
-  "See you around."
+  "See you around.",
+  "Farewell, {listener}.",
+  "Well, I must go.",
+  "Look after yourself.",
+  "Go in peace.",
+  "Until next time."
  ],
  "say.talk.talk_bye_busy": [
   "Well, back to work.",

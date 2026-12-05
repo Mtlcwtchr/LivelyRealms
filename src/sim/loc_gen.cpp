@@ -475,6 +475,9 @@ Val resolve(Ctx& c, const std::string& lang, const std::string& name, const Json
         // not the line's argument of the same name (AL-61: "ты сказал Илья")
         const Json& gov = f.frame->value("roles", Json::object());
         if (gov.contains(name)) return r;
+        // LR-204: so are the adjuncts every frame may carry ({time?}, {place?}): the line's
+        // own {place} (news, "что-то" when there is none) is not where the deed was done
+        if (name == "time" || name == "place") return r;
     }
     if (args.is_object() && args.contains(name)) {
         r.v = args[name], r.found = true;
@@ -890,6 +893,10 @@ std::string tidyLine(const std::string& s, bool capitalize) {
     return r;
 }
 
+std::uint64_t lineVariantHash(std::uint64_t seed, const std::string& key) {
+    return mix(seed ^ hashStr(key) ^ mix(2));
+}
+
 std::string sayLoc(const Loc& loc, const std::string& lang, const std::string& key, const Json& args,
                    std::uint64_t seed, std::vector<std::string>* errors) {
     Ctx c;
@@ -905,9 +912,14 @@ std::string sayLoc(const Loc& loc, const std::string& lang, const std::string& k
         return "[" + key + "]";
     }
     if (e->is_string()) renderPattern(c, from, e->get<std::string>(), args);
-    else if (e->is_array() && !e->empty() && (*e)[c.pick(key, e->size())].is_string())
-        renderPattern(c, from, (*e)[c.pick(key, e->size())].get<std::string>(), args);
-    else c.out = nounForm(*e, "nom", false, from);
+    else if (e->is_array() && !e->empty()) {
+        // the variant: lineVariantHash (the second pick of the key, as it always was), so the
+        // sim can steer away from a variant just said without knowing the texts (LR-204)
+        c.picks = 2;
+        const Json& v = (*e)[static_cast<size_t>(lineVariantHash(seed, key) % e->size())];
+        if (v.is_string()) renderPattern(c, from, v.get<std::string>(), args);
+        else c.out = nounForm(*e, "nom", false, from);
+    } else c.out = nounForm(*e, "nom", false, from);
     return tidyLine(c.out, true);
 }
 

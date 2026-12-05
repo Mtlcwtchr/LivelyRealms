@@ -3,6 +3,7 @@
 #include "sim/dialogue_say.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 #include "sim/ai.hpp"
 #include "sim/dialogue_corpus.hpp"
@@ -53,6 +54,38 @@ namespace {
 [[maybe_unused]] const bool kFactsInstalled = (installDialogueFacts(), true);
 } // namespace
 
+namespace {
+
+// LR-204: the line's variant steps on from the last time this key was said in the
+// speaker's hearing (by them or to them, the last few days): a pool of n variants
+// goes round all n before one comes back, and an answer never echoes the same
+// words ("Свидимся." - "Свидимся."). The variant is lineVariantHash % n, n <= 8 or
+// a divisor of 840, so one step of the residue mod 840 is one step for every such n.
+std::uint64_t varySeed(const World& w, const Character& speaker, const std::string& key, std::uint64_t seed) {
+    constexpr std::uint64_t kRing = 840;
+    const Tick since = w.now() - 3 * kTicksPerDay;
+    const Json* last = nullptr;
+    int looked = 0;
+    for (auto it = speaker.ai.trace.rbegin(); it != speaker.ai.trace.rend() && looked < 400; ++it, ++looked) {
+        if (it->tick < since) break;
+        if (it->code != "say.line" || it->params.value("key", std::string()) != key) continue;
+        if (it->params.contains("utt") && it->params["utt"].contains("seed")) {
+            last = &it->params["utt"]["seed"];
+            break;
+        }
+    }
+    if (!last || !last->is_number_unsigned()) return seed;
+    const std::uint64_t want = (lineVariantHash(last->get<std::uint64_t>(), key) % kRing + 1) % kRing;
+    std::uint64_t s = seed;
+    for (int i = 0; i < 20000; ++i) {
+        if (lineVariantHash(s, key) % kRing == want) return s;
+        s = s * 6364136223846793005ULL + 1442695040888963407ULL;
+    }
+    return seed;
+}
+
+} // namespace
+
 SaidLine say(World& w, Character& speaker, Character& listener, const std::string& act, std::optional<Prop> content,
              Epistemic epi, const std::string& tone, const std::string& intent, std::map<std::string, Ref> args) {
     SaidLine out;
@@ -72,6 +105,7 @@ SaidLine say(World& w, Character& speaker, Character& listener, const std::strin
     if (!choice.rule) return out;
     out.key = choice.say();
     out.rule = choice.rule->id;
+    u.seed = varySeed(w, speaker, out.key, u.seed); // LR-204: not the same words twice running
     // the parts around the line (DIALOGUE_GEN §5.4, slots.json): one of each group, the
     // first that has a rule; which of tone / voice goes first alternates by the seed
     const bool swap = (u.seed & 1) != 0;
@@ -239,6 +273,12 @@ Json utteranceArgs(const Loc& loc, const std::string& lang, const World& w, cons
         }
         if (r.kind == "item") return loc.noun(lang, "item." + r.key + ".name", r.key);
         if (r.kind == "family") {
+            // LR-204: one's own household is "us" / "me" (the speaker), the listener's is "you"
+            const Character* sp = w.character(u.speaker);
+            const Character* li = w.character(u.listener);
+            if (sp && sp->status.family == r.id) return personArg(loc, lang, w, u.speaker, false);
+            if (li && li->status.family == r.id && u.listener != u.speaker)
+                return personArg(loc, lang, w, u.listener, vy);
             auto it = w.families().find(r.id);
             if (it != w.families().end())
                 for (EntityId id : it->second.members)
@@ -247,7 +287,10 @@ Json utteranceArgs(const Loc& loc, const std::string& lang, const World& w, cons
             return Json("?");
         }
         if (r.kind == "text") return loc.noun(lang, r.key, r.key);
-        if (r.kind == "num") return Json(r.num);
+        if (r.kind == "num") {
+            if (r.num == std::floor(r.num) && std::abs(r.num) < 1e15) return Json(static_cast<long long>(r.num)); // "3", not "3.0"
+            return Json(r.num);
+        }
         return Json(r.key);
     };
     // LOC v0.2: the content as a proposition argument ({>prop:clause} etc.)

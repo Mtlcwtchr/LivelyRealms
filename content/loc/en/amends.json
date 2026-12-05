@@ -1,0 +1,183 @@
+{
+ "_doc": "LR-204: answers to apologies and amends, talk replies by topic, flavoured small talk.",
+ "amends.loss": "the loss",
+ "say.amends.apology_nothing": [
+  "For what? You've done me no harm.",
+  "Come now, {listener}, there's nothing to forgive.",
+  "What for? We're fine."
+ ],
+ "say.amends.apology_refuse": [
+  "I won't forgive it. Not now.",
+  "Words are wind, {listener}.",
+  "You think it's that easy? No.",
+  "Your sorries don't make me feel better."
+ ],
+ "say.amends.apology_refuse.warm": [
+  "Oh, {listener}... Give me time. It stung.",
+  "I know you're sorry. But wait, not all at once."
+ ],
+ "say.amends.apology_refuse.cold": [
+  "Out of my sight, {listener}.",
+  "I want no apologies from you."
+ ],
+ "say.amends.apology_refuse_pay": [
+  "Words won't bring back {loss}. You owe me {debt} {debt:plural|coin|coins}.",
+  "Want peace? Pay up: {debt} {debt:plural|coin|coins}.",
+  "Sorry doesn't fill the pot. Make good {debt} {debt:plural|coin|coins}, then we'll talk."
+ ],
+ "say.amends.apology_refuse_pay.warm": [
+  "I trusted you, {listener}. Give back {debt} {debt:plural|coin|coins} and we'll forget it.",
+  "I bear no grudge, but the loss does. {debt} {debt:plural|coin|coins} and we're even."
+ ],
+ "say.amends.apology_refuse_pay.cold": [
+  "Thieves are quick to repent. Pay {debt} {debt:plural|coin|coins}, then we'll see.",
+  "Until you pay {debt} {debt:plural|coin|coins}, stay out of my way."
+ ],
+ "say.amends.apology_taken": [
+  "All right. I forgive you.",
+  "Good that you owned up. Let it go.",
+  "What's done is done.",
+  "Enough. Peace."
+ ],
+ "say.amends.apology_taken.warm": [
+  "I was hardly angry. Come here.",
+  "Oh, {listener}... Of course I forgive you."
+ ],
+ "say.amends.apology_taken.cold": [
+  "Fine. But I'll remember.",
+  "I'll forgive it since you ask. There won't be a second time."
+ ],
+ "say.amends.apology_taken_pay": [
+  "I forgive you. But you owe {debt} {debt:plural|coin|coins} for {loss}.",
+  "I'll bear no grudge, but give back {debt} {debt:plural|coin|coins}.",
+  "Peace, then. Only {debt} {debt:plural|coin|coins} are still on you."
+ ],
+ "say.amends.apology_taken_pay.warm": [
+  "I forgive you, {listener}. Pay the {debt} when you can, no rush.",
+  "No hard feelings. But do return the {debt} {debt:plural|coin|coins}, fair is fair."
+ ],
+ "say.amends.apology_taken_pay.cold": [
+  "I'll take the words. Now the {debt} {debt:plural|coin|coins}, and quickly.",
+  "Fine. But until I see {debt} {debt:plural|coin|coins}, I'm watching you."
+ ],
+ "say.amends.paid_part": [
+  "That goes toward it. {debt} more.",
+  "It's a start. {debt} left.",
+  "Taken. But you still owe {debt}."
+ ],
+ "say.amends.paid_full": [
+  "There. Now we're square.",
+  "Even. I hold no grudge.",
+  "Fair and honest. Let's forget it."
+ ],
+ "say.amends.paid_full.warm": [
+  "That's the way, {listener}. Forgotten.",
+  "Thank you for not forgetting. Peace."
+ ],
+ "say.amends.paid_full.cold": [
+  "Fine, we're square. But I'm watching you.",
+  "The debt's paid. The rest, time will tell."
+ ],
+ "say.talk.talk_reply_accused": [
+  "Aye, that happened... Sorry.",
+  "The devil got into me.",
+  "It wasn't like that!",
+  "That's slander, {listener}.",
+  "So I took it. What now, hang myself?"
+ ],
+ "say.talk.talk_reply_accused.honest": [
+  "It's true. I'm ashamed, {listener}. I'll make it good.",
+  "You're right. My fault, I'll pay it back."
+ ],
+ "say.talk.talk_reply_accused.proud": [
+  "Don't you lecture me, {listener}.",
+  "Not yours to judge me."
+ ],
+ "say.talk.talk_reply_deed": [
+  "No? Well I never...",
+  "Is that so. I'll keep it in mind.",
+  "Can't be! You'd never tell by looking.",
+  "Bad business. Thanks for telling me."
+ ],
+ "say.talk.talk_reply_thanked": [
+  "Think nothing of it, {listener}. We're neighbours.",
+  "No need. You'd have done the same.",
+  "Glad to help."
+ ],
+ "say.talk.talk_reply.sorry.grudge": [
+  "We'll see.",
+  "Words are one thing, deeds another.",
+  "Hm. Go on."
+ ],
+ "say.talk.talk_body.chat.warm": [
+  "Good to see you, {listener}. Truly.",
+  "Come by some evening, we'll sit a while.",
+  "Work goes easier with you around, {listener}."
+ ],
+ "say.talk.talk_body.chat.cold": [
+  "What do you want, {listener}?",
+  "Well, speak, since you came.",
+  "I've no time to chatter with you."
+ ],
+ "say.talk.talk_reply.chat.warm": [
+  "Good to see you too, {listener}.",
+  "True. Do come by, don't be a stranger.",
+  "It's good talking with you."
+ ],
+ "say.talk.talk_reply.chat.cold": [
+  "Mm.",
+  "What's it to you?",
+  "Well, well."
+ ],
+ "say.talk.talk_open.chat.warm": [
+  "{listener}! Just the one I wanted to see.",
+  "There's {listener}! Come, let's talk."
+ ],
+ "say.talk.talk_open.chat.cold": [
+  "Ah, it's you, {listener}.",
+  "You again."
+ ],
+ "say.talk.talk_bye.warm": [
+  "Take care, {listener}. Come by.",
+  "Well, see you soon. Glad we talked."
+ ],
+ "say.talk.talk_bye.cold": [
+  "Off you go.",
+  "Go on."
+ ],
+ "say.talk.talk_body.chat.spring": [
+  "The ground's thawed, time to sow.",
+  "Hear the birds? It's spring.",
+  "The streams are up, can't get near the ford."
+ ],
+ "say.talk.talk_body.chat.summer": [
+  "What heat. I could jump in the river.",
+  "The midges are terrible this year.",
+  "We must get the hay in before the rain."
+ ],
+ "say.talk.talk_body.chat.autumn": [
+  "The leaves are turning, cold's coming.",
+  "Got your stores in the cellar yet?",
+  "Plenty of apples this year."
+ ],
+ "say.talk.talk_body.chat.winter": [
+  "Frost bites your nose.",
+  "Hope the firewood lasts till spring.",
+  "Snow's up to the waist."
+ ],
+ "say.talk.talk_body.chat.night": [
+  "Can't sleep, {listener}?",
+  "Look at all the stars.",
+  "Quiet night. Too quiet."
+ ],
+ "say.talk.talk_body.chat.gloomy": [
+  "I feel sick at heart, {listener}.",
+  "Everything falls from my hands today.",
+  "Don't ask how I am. Badly."
+ ],
+ "say.talk.talk_body.chat.cheerful": [
+  "Ah, what a fine day, {listener}!",
+  "A day to marvel at.",
+  "I've been singing since morning, don't know why."
+ ]
+}

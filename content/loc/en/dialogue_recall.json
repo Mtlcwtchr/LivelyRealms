@@ -1,16 +1,53 @@
 {
  "_doc": "AL-38: lines where an NPC brings up the listener's misdeed or kindness (content/ai/dialogue_rules/recall.json).",
- "recall.greet.theft_mine": "Oh, it's you. You stole from us - thought we'd forget?",
- "recall.greet.seen": "{listener}. I saw you take what wasn't yours. I haven't forgotten.",
- "recall.greet.rumor": "Ah, {listener}... I've heard things about you.",
+ "recall.greet.theft_mine": [
+  "Oh, it's you. You stole from us - thought we'd forget?",
+  "Come to apologise again? Or to give back what you took?",
+  "You again. Remember your debt?"
+ ],
+ "recall.greet.seen": [
+  "{listener}. I saw you take what wasn't yours. I haven't forgotten.",
+  "I saw it all, {listener}. Don't pretend nothing happened."
+ ],
+ "recall.greet.rumor": [
+  "Ah, {listener}... I've heard things about you.",
+  "They say bad things about you, {listener}.",
+  "I hear all sorts about you, {listener}. True or not?"
+ ],
  "recall.greet.violence": "Keep away from me, {listener}.",
  "recall.greet.bad_name": "People speak ill of you, {listener}.",
  "recall.greet.kindness": "{listener}! I remember your kindness.",
- "recall.refuse.deed": "No. I know what sort you are.",
- "recall.refuse.rumor": "No. The things they say about you - better not.",
- "recall.refuse.theft_mine": "No. Not after you robbed us.",
- "recall.bargain.deed": "For you it costs more. You know why.",
- "recall.bargain.mine": "After what you took from us? Pay double.",
- "recall.accept.deed": "Fine. But I'm watching you.",
- "recall.accept.kindness": "For you, of course. You helped me back then."
+ "recall.refuse.deed": [
+  "No. I know what sort you are.",
+  "No. Not with the likes of you.",
+  "We've nothing to agree on."
+ ],
+ "recall.refuse.rumor": [
+  "No. The things they say about you - better not.",
+  "No. Your name is in the mud."
+ ],
+ "recall.refuse.theft_mine": [
+  "No. Not after you robbed us.",
+  "You dare ask? After what you took?",
+  "Give back what's mine first, then ask.",
+  "No. Square things with me first."
+ ],
+ "recall.bargain.deed": [
+  "For you it costs more. You know why.",
+  "For you, a special price.",
+  "No discount for you."
+ ],
+ "recall.bargain.mine": [
+  "After what you took from us? Pay double.",
+  "You still owe me for last time. The price is higher."
+ ],
+ "recall.accept.deed": [
+  "Fine. But I'm watching you.",
+  "Fine. But I'm keeping an eye on you.",
+  "All right. Last time."
+ ],
+ "recall.accept.kindness": [
+  "For you, of course. You helped me back then.",
+  "For you, always. You did so much for me."
+ ]
 }

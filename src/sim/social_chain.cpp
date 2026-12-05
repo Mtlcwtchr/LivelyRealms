@@ -150,7 +150,7 @@ Tick stageTicks(const SocialStage& s, const InteractionDef& d) {
 // journal). The beat's intent for the talk's group first ("talk_body.joke"),
 // then the beat alone; `content` (a thing to tell) before both.
 void talkLine(World& w, Character& speaker, Character& listener, const SocialChainDef& sc, const std::string& act,
-              const std::string& beat, const MenuTopic* topic = nullptr) {
+              const std::string& beat, const MenuTopic* topic = nullptr, bool byGroup = true) {
     if (sc.talk.empty()) return;
     std::map<std::string, Ref> args;
     args["action"] = Ref{"text", kNone, "interaction." + sc.id + ".name", 0.0, {}};
@@ -161,7 +161,7 @@ void talkLine(World& w, Character& speaker, Character& listener, const SocialCha
         if (!topic->prop.pred.empty()) content = topic->prop;
         if (say(w, speaker, listener, topic->act, content, topic->epi, "", "", targs).ok()) return;
     }
-    if (say(w, speaker, listener, act, std::nullopt, Epistemic{}, "", beat + "." + sc.talk, args).ok()) return;
+    if (byGroup && say(w, speaker, listener, act, std::nullopt, Epistemic{}, "", beat + "." + sc.talk, args).ok()) return;
     say(w, speaker, listener, act, std::nullopt, Epistemic{}, "", beat, args);
 }
 
@@ -194,7 +194,15 @@ void talkBeat(World& w, Character& a, Character& t, const SocialChainDef& sc, in
         const auto known = newsKnown(w, hearer, newsIndex(w, topic->args.at("news")).value_or(0));
         if (say(w, hearer, teller, "react_news", std::nullopt, known.value_or(topic->epi), "", sc.talk, topic->args).ok()) return;
     }
-    talkLine(w, hearer, teller, sc, "inform", hearerBusy ? "talk_reply_busy" : "talk_reply");
+    // LR-204: the answer fits what was said: one accused of a deed answers to it, word of
+    // another's deed or a thanks is taken as such, not with the small talk's "true enough"
+    std::string reply = hearerBusy ? "talk_reply_busy" : "talk_reply";
+    if (topic && !hearerBusy) {
+        if (topic->act == "accuse") reply = "talk_reply_accused";
+        else if (topic->act == "inform") reply = "talk_reply_deed";
+        else if (topic->act == "thank") reply = "talk_reply_thanked";
+    }
+    talkLine(w, hearer, teller, sc, "inform", reply, nullptr, reply == "talk_reply" || reply == "talk_reply_busy");
 }
 
 void startStage(World& w, Character& a, Character& t, const SocialRules& R, const SocialChainDef& sc,
@@ -743,12 +751,7 @@ SocialStep tickSocial(World& w, Character& c, std::string& why) {
             startStage(w, c, *t, *R, *sc, *d, l.stage + 1);
             return SocialStep::Running;
         }
-        // AL-73: a talk of some length ends with a goodbye from both
-        if (sc->talkOnly && stageTicks(sc->stages.front(), *d) >= 2) {
-            talkLine(w, c, *t, *sc, "farewell", "talk_bye");
-            talkLine(w, *t, c, *sc, "farewell", t->ai.social.aside ? "talk_bye_busy" : "talk_bye");
-        }
-        // The act itself: its catalog effects, chance, risks, witnesses.
+        // The act itself: its catalog effects, chance, risks, witnesses (LR-204: an apology's verdict).
         applyEffects(w, c, *d, nullptr, t);
         // AL-73: a talk that fell flat (the act's chance) gets the other's reaction aloud
         if (sc->talkOnly)
@@ -757,6 +760,11 @@ SocialStep tickSocial(World& w, Character& c, std::string& why) {
                     if (!it->params.value("success", true)) sayFailReaction(w, *t, c, *d);
                     break;
                 }
+        // AL-73: a talk of some length ends with a goodbye from both (LR-204: after what came of it)
+        if (sc->talkOnly && stageTicks(sc->stages.front(), *d) >= 2) {
+            talkLine(w, c, *t, *sc, "farewell", "talk_bye");
+            talkLine(w, *t, c, *sc, "farewell", t->ai.social.aside ? "talk_bye_busy" : "talk_bye");
+        }
         if (d->id == "start_dialog") { // what was asked in it (ask_favor: a meal), as the plain act did
             const Plan& p = c.ai.plan;
             runConversation(w, c, *t, p.stepIndex < p.steps.size() ? p.steps[p.stepIndex].params : Json::object());

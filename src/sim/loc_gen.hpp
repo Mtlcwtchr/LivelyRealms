@@ -42,6 +42,8 @@ std::string renderLocPattern(const Loc* loc, const std::string& lang, const std:
 bool locPatternNames(const std::string& pattern, const std::string& lang, std::string& error,
                      std::set<std::string>* names);
 
+// Which variant of an array key a seed picks: variant = lineVariantHash(seed, key) % size (LR-204).
+std::uint64_t lineVariantHash(std::uint64_t seed, const std::string& key);
 // A line of dialogue: key rendered with the seed, spaces tidied, the first letter capitalized.
 std::string sayLoc(const Loc& loc, const std::string& lang, const std::string& key, const Json& args,
                    std::uint64_t seed = 0, std::vector<std::string>* errors = nullptr);

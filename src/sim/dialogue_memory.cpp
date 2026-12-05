@@ -10,6 +10,7 @@
 #include <memory>
 #include <mutex>
 
+#include "sim/amends.hpp"
 #include "sim/character.hpp"
 #include "sim/loc.hpp"
 #include "sim/world.hpp"
@@ -209,6 +210,12 @@ std::vector<Recollection> recall(const World& w, const Character& self, EntityId
         const double fresh = r.halfLifeDays > 0.0 ? std::exp2(-days / r.halfLifeDays) : 1.0;
         rc.weight = sev * rc.epi.confidence * fresh * (rc.mine ? r.mineMult : 1.0) *
                     (prop->modality == "guess" ? r.guessMult : 1.0);
+        // LR-204: an apology taken, a loss made good - the deed weighs less, settled it is not brought up
+        if (deed) {
+            const int owed = rc.mine ? amendsOwed(w, m, d.predicate(prop->pred)->tags) : 0;
+            if (const double settled = amendsSettled(w, self, m, owed); settled >= 1.0) continue; // made good: let go
+            else if (settled > 0.0) rc.weight *= 1.0 - settled * amendsRules(w.content()).dampen;
+        }
         if (rc.weight < r.minWeight) continue;
         rc.topic = topicOf(*prop);
         rc.prop = std::move(*prop);
