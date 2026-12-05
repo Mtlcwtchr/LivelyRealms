@@ -196,7 +196,7 @@ TEST(lr_survival_wield_a_branch) {
 }
 
 // LR-216: food, drink and clothes act from the thing itself; the menu on oneself is free of them
-// and lists the simple handcraft (with what is missing). LR-217: another's thing says whose it is.
+// and lists the simple handcraft (with what is missing). Whose a thing is: the window (LR-205).
 TEST(lr_survival_uses_on_the_thing) {
     World w = survivalWorld();
     Character* me = leadOne(w);
@@ -232,16 +232,6 @@ TEST(lr_survival_uses_on_the_thing) {
     bool off = false;
     for (const auto& u : c2::itemUsesJson(w, t, me->id, wornItem)) off |= u["cmd"] == "take_off";
     CHECK(off);
-    // whose: an object of another household gets the note on every act
-    for (auto& [id, o] : w.objects()) {
-        if (o.ownerFamily == kNone || o.ownerFamily == me->status.family || w.settlements().count(o.ownerFamily)) continue;
-        const Json acts = c2::actsJson(w, t, cat, me->id, id);
-        if (acts.empty()) continue;
-        const Json& legal = acts[0]["legal"];
-        CHECK(!legal.empty());
-        std::printf("  %s: %s\n", o.type.c_str(), legal.back().get<std::string>().c_str());
-        break;
-    }
 }
 
 // LR-217: «почесать свинью» (pet_pig) is done to a pig of the village, by the player's order.
