@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <map>
 #include <memory>
 #include <set>
@@ -350,7 +351,15 @@ bool lpcCovers(const FigureSpec& spec) {
     bool ok = pl.ok && !pl.parts.empty();
     const std::string anim = sub(sub(sub(D(), "poses"), "stand"), "anim").is_string() ? D()["poses"]["stand"]["anim"].get<std::string>() : "walk";
     for (const Part& p : pl.parts)
-        if (ok && !styled(p, pl.body, anim, pl.iris)) ok = false;
+        if (ok && !styled(p, pl.body, anim, pl.iris)) {
+            ok = false;
+            // LR-203: a missing sheet (own/ of lpc_own.py, gen/ of char_art/build.py) silently gave the old figure:
+            // say it once per layer, so a copy whose assets_local/lpc was never rebuilt is seen at once
+            static std::set<std::string> told;
+            if (told.insert(p.layer + "/" + pl.body).second)
+                std::fprintf(stderr, "lpc2d: '%s' (%s) not loaded, %s keeps the old figure: run python tools/game_2d/lpc_fetch.py\n",
+                             p.layer.c_str(), pl.body.c_str(), spec.people.c_str());
+        }
     return cv.emplace(key, ok).first->second;
 }
 

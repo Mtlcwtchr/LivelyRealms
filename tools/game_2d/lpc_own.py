@@ -801,7 +801,7 @@ def main():
     a = ap.parse_args()
     lpc = json.load(open(DATA, encoding='utf-8'))
     SS = (a.root or os.path.join(ROOT, lpc.get('root', 'assets_local/lpc'))).rstrip('/\\') + '/'
-    need = sorted({f for l in lpc['layers'].values() for b in l['paths'].values() for f in b.values() if not f.startswith('own/')} | set(lpc.get('own_sources', [])))
+    need = sorted({f for l in lpc['layers'].values() for b in l['paths'].values() for f in b.values() if not f.startswith(('own/', 'gen/'))} | set(lpc.get('own_sources', [])))
     miss = [f for f in need if not os.path.isfile(SS + f)]
     if miss:
         print(f'{len(miss)} LPC sheets are not in {SS} (python tools/game_2d/lpc_fetch.py), e.g. {miss[0]}')
