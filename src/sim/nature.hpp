@@ -14,6 +14,7 @@
 
 #include <functional>
 #include <set>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -29,6 +30,7 @@ struct NatureRule {
     bool none = false;                // not to be touched (idols, barrows, cliffs)
     std::vector<std::string> spent;   // the stock that, run out, takes it out of the world
     std::string leaves;               // the picture left where it stood ("stump")
+    std::map<std::string, int> stock; // LR-221: the stock it is claimed with (over the object's own)
 };
 
 struct NatureConfig {

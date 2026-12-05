@@ -90,6 +90,9 @@ NatureConfig parseNatureConfig(const Json& j) {
         n.object = r.value("object", std::string());
         n.spent = strings(r.value("spent", Json::array()));
         n.leaves = r.value("leaves", std::string());
+        if (const Json sk = r.value("stock", Json::object()); sk.is_object())
+            for (const auto& [k, v] : sk.items())
+                if (v.is_number_integer()) n.stock[k] = std::max(0, v.get<int>());
         if (n.match.empty()) c.warnings.push_back("rule without match");
         else if (!n.none && n.object.empty()) c.warnings.push_back("rule " + n.match[0] + ": no object");
         c.rules.push_back(std::move(n));
@@ -151,6 +154,8 @@ EntityId natureClaim(World& w, double x, double y, const std::string& art, std::
     o.type = type;
     o.pos = {x, y};
     o.stock = def.stock;
+    if (rule)   // LR-221: one felling fells the tree, one handful empties the scree
+        for (const auto& [k, n] : rule->stock) o.stock[k] = n;
     const WorldObject& made = w.addObject(o);
     if (def.regrowEvery > 0) w.schedule({w.now() + def.regrowEvery, 0, "regrow", kNone, kNone, made.id, {}});
     st["claimed"][key] = {{"id", made.id}, {"art", art}};
