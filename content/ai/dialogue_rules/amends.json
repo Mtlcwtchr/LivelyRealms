@@ -2,6 +2,13 @@
  "_doc": "LR-204. Ответ обиженного на извинение и возмещение (src/sim/amends.cpp verdict): act=amends, intent = apology_nothing (обиды нет) | apology_refuse (не простил, ущерба нет) | apology_refuse_pay (не простил, есть долг) | apology_taken (простил) | apology_taken_pay (простил, но долг остаётся) | paid_part (часть долга) | paid_full (в расчёте). Аргументы строк: {debt} - сколько монет ещё должен, {paid} - сколько сейчас дал, {loss} - что было взято. .warm - к тому, кого любит (rel.affinity>=0.4), .cold - к недругу (rel.enmity>=0.3).",
  "rules": [
   {
+   "id": "amends.fallback",
+   "when": [
+    "act=amends"
+   ],
+   "say": "say.amends.fallback"
+  },
+  {
    "id": "amends.apology_nothing",
    "when": [
     "act=amends",

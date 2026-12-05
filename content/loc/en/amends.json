@@ -179,5 +179,10 @@
   "Ah, what a fine day, {listener}!",
   "A day to marvel at.",
   "I've been singing since morning, don't know why."
+ ],
+ "say.amends.fallback": [
+  "Well, we'll see.",
+  "All right.",
+  "Hm."
  ]
 }

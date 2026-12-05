@@ -346,6 +346,10 @@ Json utteranceArgs(const Loc& loc, const std::string& lang, const World& w, cons
     }
     if (!args.contains("deadline")) args["deadline"] = loc.noun(lang, "hud.daypart.evening", "");
     if (!args.contains("price")) args["price"] = 0; // AL-75: coins of a deal (trade lines)
+    // LR-204: the amends lines (amends.cpp verdict gives them; a line rendered on its own gets these)
+    if (!args.contains("debt")) args["debt"] = 0;
+    if (!args.contains("paid")) args["paid"] = 0;
+    if (!args.contains("loss")) args["loss"] = loc.noun(lang, "amends.loss", "");
     for (const auto& [k, phrase] : phrases)
         if (const std::string t = loc.text(lang, phrase, args); t.find('{') == std::string::npos) args[k] = t;
     return args;
