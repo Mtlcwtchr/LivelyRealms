@@ -100,7 +100,7 @@ TEST(lr_sim_nature_tree_felled_leaves_a_stump) {
     CHECK(o && o->type == "oak_tree");
     if (!o) return;
     CHECK(std::abs(o->pos.x - (p.x + 0.12)) < 0.006);
-    CHECK_EQ(o->stock.at("log"), 5);
+    CHECK_EQ(o->stock.at("log"), 2);   // LR-221: as much as one felling takes
     CHECK_EQ(natureClaim(w, p.x + 0.123, p.y, "kit:oak"), tree);   // the same tree
     CHECK(natureClaimedIds(w).count(tree) == 1);
     // the grid: the thing is marked claimed (the client draws it as its picture)

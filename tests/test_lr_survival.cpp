@@ -278,3 +278,40 @@ TEST(lr_survival_pet_a_pig) {
     CHECK(done);
     (void)fun0;
 }
+
+// LR-221: what is taken from the land goes at once: a tree felled once falls (a stump is
+// left), a bush broken for branches once is gone, a handful of scree picked up is gone.
+TEST(lr_survival_taken_from_the_land_goes) {
+    World w = survivalWorld();
+    Character* me = leadOne(w);
+    CHECK(me);
+    if (!me) return;
+    me->inventory["axe"] = 1;
+    me->knowledge.insert("woodcutting");
+    struct Case { const char* art; const char* act; const char* item; const char* left; };
+    const Case cases[] = {
+        {"kit:oak", "fell_oak_tree", "log", "stump"},
+        {"kit:birch", "fell_birch_tree", "log", "stump"},
+        {"kit:bush_clump1", "break_branches", "branch", ""},
+        {"na_mountain_scree", "pick_up_stone", "stone", ""},
+        {"na_north_moss_stones", "pick_up_stone", "stone", ""},
+    };
+    double dx = 2.0;
+    for (const auto& k : cases) {
+        const double x = me->pos.x + dx, y = me->pos.y + 0.4;
+        dx += 3.0;
+        const EntityId id = natureClaim(w, x, y, k.art);
+        CHECK(id != kNone);
+        if (id == kNone) continue;
+        const int n0 = has(*me, k.item);
+        const bool got = performUntil(w, *me, k.act, id, [&] { return has(*me, k.item) > n0; });
+        if (!got) std::printf("  %s: %s gave no %s\n", k.art, k.act, k.item);
+        CHECK(got);
+        for (int i = 0; i < 12; ++i) w.step();
+        if (w.object(id)) std::printf("  %s still stands after %s\n", k.art, k.act);
+        CHECK(w.object(id) == nullptr);
+        const auto gone = natureGoneIn(w, x - 0.5, y - 0.5, x + 0.5, y + 0.5);
+        CHECK(gone.size() == 1 && gone[0].left == k.left);
+        me->inventory.erase(k.item);   // put down: logs are heavy
+    }
+}
