@@ -1309,6 +1309,7 @@
    }
   }
  },
+ "under_snow": {"_doc": "LR-220: the season's snow lying (sky2d snowCover over on, until it drops under off): the grass goes, the pictures whose name holds one of hide go under the snow, the trees, shrubs and stones wear their snowy picture", "on": 0.45, "off": 0.25, "hide": ["fern", "thyme", "heather", "lingon", "tulips", "feather", "wormwood", "thistle", "henna", "edelweiss", "lotus", "up_tuft"]},
  "tree_wind": {
   "bend": 0.02,
   "sway": 0.006,

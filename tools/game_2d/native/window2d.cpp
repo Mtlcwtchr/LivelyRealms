@@ -595,6 +595,19 @@ struct Window::Impl : Ctx {
         double bend = 0.02, sway = 0.006, swayHz = 0.28, flutter = 0.014, flutterHz = 1.1;
         std::vector<std::string> still;   // pictures that do not move (rocks, stumps): substrings of the name
     } treeWind;
+    // LR-220: the season's snow lying (sky2d snowCover, nature_art.json "under_snow"): the grass and the low
+    // herbs go under it, the trees, shrubs and stones wear their snowy picture; on/off keep it from flickering
+    struct UnderSnow {
+        double on = 0.45, off = 0.25;
+        std::vector<std::string> hide;   // substrings of the pictures that go under the snow
+    } underSnow;
+    bool seasonSnow = false;
+    bool underSnowHidden(const std::string& name) const {
+        if (!seasonSnow) return false;
+        for (const std::string& h : underSnow.hide)
+            if (name.find(h) != std::string::npos) return true;
+        return false;
+    }
     struct GrassBand {
         struct At {
             const Chunk::Tuft* t;
@@ -2854,6 +2867,12 @@ struct Window::Impl : Ctx {
                 const bool ok = k.form == 5 ? !k.clumps.empty() : k.form == 6 ? !k.trunks.empty() : !k.trunks.empty() && !k.clumps.empty();
                 if (ok) treeKits[name] = std::move(k);
             }
+        }
+        underSnow = UnderSnow{};
+        if (const Json us = NART.value("under_snow", Json::object()); us.is_object()) {
+            underSnow.on = us.value("on", underSnow.on), underSnow.off = std::min(underSnow.on, us.value("off", underSnow.off));
+            for (const auto& n : us.value("hide", Json::array()))
+                if (n.is_string()) underSnow.hide.push_back(n.get<std::string>());
         }
         grassCfg = GrassCfg{};
         const Json g = NART.value("grass", Json::object());
@@ -5142,6 +5161,7 @@ struct Window::Impl : Ctx {
                 if (!ch.scattered) timed("scatter", [&] { scatterChunk(ch); });
                 for (const Chunk::Decor& d : ch.decor) {
                     if (d.x < wx0 || d.x > wx1 || d.y < wy0 || d.y > wy1) continue;
+                    if (underSnowHidden(*d.sprite)) continue;   // LR-220
                     Item q{v3.depth(d.x, d.y, groundH(d.x, d.y)), nullptr, nullptr};
                     q.kind = 1, q.decor = &d, q.wx = d.x, q.wy = d.y;
                     items.push_back(q);
@@ -5158,7 +5178,7 @@ struct Window::Impl : Ctx {
         }
         lap("m.things");
         grassBands.clear();
-        if (in3d && grassCfg.on && artTex && v3.tp >= grassCfg.minPx) {   // LR-184: the grass in bands by depth, so a walker stands in it
+        if (in3d && grassCfg.on && artTex && v3.tp >= grassCfg.minPx && !seasonSnow) {   // LR-184 (LR-220: not under snow): the grass in bands by depth, so a walker stands in it
             std::unordered_map<long long, std::size_t> bandOf;
             for (const auto& [cx, cy] : gpuGrass(in3d) ? std::vector<std::pair<int, int>>{} : vc) {   // LR-194: on the GPU no bands
                 const auto it = chunks.find(std::to_string(cx) + "," + std::to_string(cy));
@@ -5410,7 +5430,7 @@ struct Window::Impl : Ctx {
             if (k >= 0) ++prof.n[kindName[k]];
         };
         const bool zItems = in3d && gpuDepth();   // LR-194: the drawables test their foot's depth against the ground
-        if (gpuGrass(in3d) && artTex && v3.tp >= grassCfg.minPx) {
+        if (gpuGrass(in3d) && artTex && v3.tp >= grassCfg.minPx && !seasonSnow) {   // LR-220: not under snow
             profKind(-1);
             guard("grassGpu", [&] { drawGrassGpu(warmVc); });
             profKind(4);
@@ -5432,10 +5452,10 @@ struct Window::Impl : Ctx {
                 float fx, fy;
                 toScreen(it.wx, it.wy, fx, fy);
                 if (const TreeKit* k = kitOf(*it.decor->sprite)) {
-                    drawTree(*it.decor->sprite, *k, seedAt(it.wx, it.wy), fx, fy, float(sc), it.wx, it.wy, it.decor->snow, it.decor->scale);
+                    drawTree(*it.decor->sprite, *k, seedAt(it.wx, it.wy), fx, fy, float(sc), it.wx, it.wy, it.decor->snow || seasonSnow, it.decor->scale);
                 } else {
                     Sprite sp = sprite(*it.decor->sprite);
-                    if (it.decor->snow && sp.tex == artTex && artSnowTex) sp.tex = artSnowTex;
+                    if ((it.decor->snow || seasonSnow) && sp.tex == artTex && artSnowTex) sp.tex = artSnowTex;
                     const SDL_FRect d = uprightRect(sp, fx, fy, float(sc) * it.decor->scale);
                     const SDL_FRect dd{d.x, d.y + float(sc) - float(sc) * it.decor->scale, d.w, d.h};   // the foot stays where it was
                     if (sp.tex == artTex || sp.tex == artSnowTex) drawUprightWind(sp, dd, it.decor->flip, it.wx, it.wy, seedAt(it.wx, it.wy), *it.decor->sprite);
@@ -5781,7 +5801,7 @@ struct Window::Impl : Ctx {
         mix(std::uint64_t(reinterpret_cast<std::uintptr_t>(ch.decor.data()))), mix(ch.decor.size()), mix(ch.decorGen), mix(hp.ver), mix(dataGen);
         mix(std::uint64_t(reinterpret_cast<std::uintptr_t>(treeTex))), mix(std::uint64_t(reinterpret_cast<std::uintptr_t>(treeSnowTex)));
         mix(std::uint64_t(reinterpret_cast<std::uintptr_t>(artTex))), mix(std::uint64_t(reinterpret_cast<std::uintptr_t>(artSnowTex)));
-        mixd(v3.tp), mixd(v3.c), mixd(v3.s), mixd(v3.pR), mixd(v3.pH), mixd(v3.dR), mixd(v3.dH), mix(treeWind.on);
+        mixd(v3.tp), mixd(v3.c), mixd(v3.s), mixd(v3.pR), mixd(v3.pH), mixd(v3.dR), mixd(v3.dH), mix(treeWind.on), mix(seasonSnow);
         return k;
     }
     void buildTreesGpu(GroundMesh& gm, const Chunk& ch, const HeightPatch& hp) {
@@ -5797,7 +5817,8 @@ struct Window::Impl : Ctx {
         };
         std::vector<std::pair<double, const Chunk::Decor*>> ord;
         ord.reserve(ch.decor.size());
-        for (const Chunk::Decor& d : ch.decor) ord.push_back({v3.depth(d.x, d.y, groundH(d.x, d.y)), &d});
+        for (const Chunk::Decor& d : ch.decor)
+            if (!underSnowHidden(*d.sprite)) ord.push_back({v3.depth(d.x, d.y, groundH(d.x, d.y)), &d});   // LR-220
         std::stable_sort(ord.begin(), ord.end(), [](const auto& a, const auto& b) { return a.first < b.first; });   // far first
         const float tp = float(v3.tp), footM = 1.0f / float(T);
         for (const auto& [dep, dp] : ord) {
@@ -5821,7 +5842,7 @@ struct Window::Impl : Ctx {
                 gm.tby0 = std::min(gm.tby0, y0 - 8), gm.tby1 = std::max(gm.tby1, y0 + h * tp + 8);
             };
             if (const TreeKit* k = kitOf(*d.sprite)) {
-                SDL_Texture* tt = d.snow && treeSnowTex ? treeSnowTex : treeTex;
+                SDL_Texture* tt = (d.snow || seasonSnow) && treeSnowTex ? treeSnowTex : treeTex;
                 if (!tt) continue;
                 const std::vector<TreePart>& parts = treeParts(*d.sprite, *k, seed);
                 const float um = d.scale / float(artPpm);   // metres an art pixel
@@ -5839,7 +5860,7 @@ struct Window::Impl : Ctx {
                 Sprite sp = sprite(*d.sprite);
                 if (!sp.tex) continue;
                 const bool art = sp.tex == artTex || sp.tex == artSnowTex;
-                if (d.snow && sp.tex == artTex && artSnowTex) sp.tex = artSnowTex;
+                if ((d.snow || seasonSnow) && sp.tex == artTex && artSnowTex) sp.tex = artSnowTex;
                 const float km = d.scale * spK(sp) / float(T);   // metres a sprite pixel
                 const float w = sp.src.w * km, h = sp.src.h * km;
                 const bool wind = art && treeWind.on && !stillPicture(*d.sprite);
@@ -7212,7 +7233,7 @@ struct Window::Impl : Ctx {
         }
         if (use3d())   // LR-179: a tree, a bush stand upright
             if (const std::string* tn = tallSprite(type, th[0].get<long long>(), th[2].get<double>(), th[3].get<double>())) {
-                const bool snow = snowyAt(th[2].get<double>(), th[3].get<double>());
+                const bool snow = seasonSnow || snowyAt(th[2].get<double>(), th[3].get<double>());   // LR-220: the season's snow too
                 if (const TreeKit* k = kitOf(*tn)) {
                     drawTree(*tn, *k, std::uint32_t(th[0].get<long long>()) * 2246822519u + 7u, sx, sy, float(sc), th[2].get<double>(), th[3].get<double>(), snow);
                     return;
@@ -7778,6 +7799,10 @@ struct Window::Impl : Ctx {
         const double frac = paused ? 0.0 : std::clamp((t - lastPoll) / 1000.0 * tps, 0.0, 1.0);
         atmos.update(clock.value("sky", Json()), clock.value("sky_next", Json()), frac, dt, t / 1000);
         atmos.frame(mapW(), mapH(), camX, camY, tilePx(), float(sc));
+        {   // LR-220: the season's snow lying, with a margin so it does not flicker at the edge
+            const double sn = atmos.enabled ? atmos.sky().snow : 0.0;
+            seasonSnow = seasonSnow ? sn > underSnow.off : sn > underSnow.on;
+        }
         if (use3d()) atmos.project = [this](double x, double y, float& ox, float& oy) { toScreen(x, y, ox, oy); };   // LR-178
         else atmos.project = nullptr;
         if (prof.on) { prof.ms["a.update"] += preciseMs() - tMark; tMark = preciseMs(); }

@@ -108,3 +108,23 @@ TEST(lr_client2d_sky_rain_follows_the_sim) {
     std::printf("  sky: %d wet days, %.0f / %.0f mm, %d foggy, %d snow h, %d lying, %d thunder h\n", wetDays, skyMm, simMm, foggy,
                 snowHours, snowLying, thunder);
 }
+
+// LR-220: in a 28-day year (a season is a week) the winter's snow is gone by summer and does not
+// lie on a warm day; winter still has snow lying. Many years of the same world (spells differ).
+TEST(lr_client2d_sky_snow_follows_the_short_year) {
+    const World& w = skyWorld();
+    int lying[4] = {0, 0, 0, 0}, days[4] = {0, 0, 0, 0}, warmSnow = 0;
+    for (int d = 0; d < kDaysPerYear * 40; ++d) {
+        const int q = ((w.startDay() + d) % kDaysPerYear) / kDaysPerSeason;
+        const c2::Sky2d s = c2::skyAt(w, skyCfg(), at(d, 13.0));
+        ++days[q];
+        if (s.snowCover > 0.3) ++lying[q];
+        if (s.snowCover > 0.3 && s.tempC > 12.0) ++warmSnow;
+    }
+    std::printf("  snow lying %%: spring %d summer %d autumn %d winter %d, warm %d\n", 100 * lying[0] / days[0],
+                100 * lying[1] / days[1], 100 * lying[2] / days[2], 100 * lying[3] / days[3], warmSnow);
+    CHECK(lying[1] == 0);                    // no snow in summer
+    CHECK(lying[3] * 5 > days[3]);           // winter: snow lies on more than a fifth of its days
+    CHECK(lying[0] * 3 < days[0]);           // spring clears it soon
+    CHECK(warmSnow == 0);
+}
