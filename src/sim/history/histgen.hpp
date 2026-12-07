@@ -27,6 +27,11 @@ struct HistInput {
     OJ cultures;
     OJ traits;
     OJ knowledge;
+    // LR-245: the game's cultures and faiths ({"cultures": {id: def}, "religions": {id: def},
+    // "values": [ids]}); null for the reference world. A culture of the history without its own
+    // entry in `cultures` is built from it (with the kit of its belt); the drift of cultures and
+    // faiths runs when rules has a "drift" block and this is loaded.
+    OJ game;
 };
 
 struct HistResult {
@@ -45,6 +50,10 @@ struct HistResult {
 // knowledge.json. traitsPath/knowledgePath override where the last two come from.
 HistInput loadHistInput(const std::string& dir, const std::string& traitsPath = {},
                         const std::string& knowledgePath = {});
+
+// LR-245: reads the game's cultures (content/species/cultures/*.json), faiths
+// (content/culture/religions/*.json) and values (content/culture/values.json) into in.game.
+void loadGameCultures(HistInput& in, const std::string& contentDir);
 
 // presets.json {"presets": {name: {"history.x" | "rules.a.b": value}}} laid over the input.
 // Returns false when there is no such preset.

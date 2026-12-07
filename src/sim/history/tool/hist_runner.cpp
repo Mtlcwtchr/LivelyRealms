@@ -1,5 +1,5 @@
 // lr_hist_runner - the world's back-story without the game (LR-238, HISTORY_GEN_v0.1).
-//   lr_hist_runner [--data DIR] [--ai DIR] [--seed N] [--years N] [--preset NAME] [--out DIR]
+//   lr_hist_runner [--data DIR] [--ai DIR] [--content DIR|none] [--seed N] [--years N] [--preset NAME] [--out DIR]
 //   lr_hist_runner --selftest
 // --data: the history data (content/history: world.json, history_rules.json, presets.json,
 // cultures.json); --ai: where traits.json and knowledge.json come from (content/ai).
@@ -11,6 +11,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -33,7 +34,7 @@ void line(const HistResult& r, const char* preset) {
 
 int main(int argc, char** argv) {
     std::string root = LR_SIM_SOURCE_DIR;
-    std::string data = root + "/content/history", ai = root + "/content/ai", preset, out;
+    std::string data = root + "/content/history", ai = root + "/content/ai", content = root + "/content", preset, out;
     long long seed = -1;
     int years = -1;
     bool selftest = false;
@@ -41,17 +42,20 @@ int main(int argc, char** argv) {
         auto arg = [&](const char* name) { return std::strcmp(argv[i], name) == 0 && i + 1 < argc; };
         if (arg("--data")) data = argv[++i];
         else if (arg("--ai")) ai = argv[++i];
+        else if (arg("--content")) content = argv[++i];
         else if (arg("--seed")) seed = std::stoll(argv[++i]);
         else if (arg("--years")) years = std::stoi(argv[++i]);
         else if (arg("--preset")) preset = argv[++i];
         else if (arg("--out")) out = argv[++i];
         else if (std::strcmp(argv[i], "--selftest") == 0) selftest = true;
         else {
-            std::fprintf(stderr, "usage: lr_hist_runner [--data DIR] [--ai DIR] [--seed N] [--years N] [--preset NAME] [--out DIR] [--selftest]\n");
+            std::fprintf(stderr, "usage: lr_hist_runner [--data DIR] [--ai DIR] [--content DIR|none] [--seed N] [--years N] [--preset NAME] [--out DIR] [--selftest]\n");
             return 2;
         }
     }
-    const HistInput base = loadHistInput(data, ai + "/traits.json", ai + "/knowledge.json");
+    HistInput base = loadHistInput(data, ai + "/traits.json", ai + "/knowledge.json");
+    // LR-245: the game's cultures, faiths and values drive the drift ("none": the bare history)
+    if (content != "none") loadGameCultures(base, content);
     OJ presets = OJ::object();
     if (std::ifstream f(data + "/presets.json"); f) presets = OJ::parse(f);
     auto withPreset = [&](const std::string& name) {
@@ -84,6 +88,15 @@ int main(int argc, char** argv) {
                                          years >= 0 ? std::optional<int>(years) : std::nullopt);
     line(r, preset.empty() ? "-" : preset.c_str());
     for (const auto& w : r.warnings) std::printf("  W %s\n", w.c_str());
+    {
+        std::map<std::string, int> n;
+        for (const auto& e : r.events) n[e.at("type").get<std::string>()]++;
+        std::printf("  drift:");
+        for (const char* t : {"tradition_formed", "tradition_adopted", "tradition_lost", "culture_born", "culture_assimilated",
+                              "heresy", "heresy_preached", "faith_converted", "syncretism", "exile", "raid"})
+            std::printf(" %s=%d", t, n[t]);
+        std::printf("\n");
+    }
     if (!out.empty()) {
         std::filesystem::create_directories(out);
         std::ofstream(out + "/snapshot.json") << r.snapshot.dump(1) << "\n";

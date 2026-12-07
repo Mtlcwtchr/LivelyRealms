@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <functional>
 #include <map>
@@ -141,6 +142,14 @@ struct Culture {
     double feudTolerance = 0.5;
     std::size_t nOnset = 1, nMid = 1, nEndM = 1, nEndF = 1, nHouse = 1, nPlace = 1;
     double midChance = 0.0;
+    // LR-245: a game culture (values, customs, faith) and, for a culture the history made,
+    // where it came from
+    std::string belt, faith, base, root, from, nameSrc;
+    std::map<std::string, double> values;
+    std::vector<std::string> traditions;
+    bool derived = false;
+    int born = 0;
+    Name cname;
 };
 
 struct TraitDef { double inherit = 0.2, weight = 1.0; };
@@ -215,6 +224,12 @@ struct Settlement {
     std::vector<int> famines;
     std::optional<int> ended;
     std::optional<double> lastProd;
+    // LR-245: the state of its culture and faith (only with the drift)
+    std::map<std::string, double> trad, vals;
+    std::set<std::string> est;   // its customs: the traditions it keeps
+    std::string faith;
+    double piety = 0.5;
+    int culSince = 0, faithSince = 0;
 };
 struct MandHist { std::string holder; int from = 0, to = 0; std::string how; };
 struct Deposed { std::string dyn; int year = 0; std::string holder; };
@@ -236,6 +251,18 @@ struct Building {
     std::string owner, state;
 };
 struct Feud { int since = 0; std::string ev, cause; };
+
+// LR-245: a faith of the game (content/culture/religions) or one the history made (a heresy,
+// a syncretic faith)
+struct FaithDef {
+    std::string id, base, root, kind = "game", power, founder, from;
+    int year = 0;
+    double zeal = 0.2, tolerance = 0.5;
+    std::map<std::string, double> rites, sins, values;
+    OJ liks = OJ::object();
+    std::vector<std::string> parents;
+    OJ changes = OJ::array();
+};
 struct Event {
     std::string id;
     int y = 0;
@@ -420,37 +447,22 @@ public:
     int y = 0;
     std::vector<std::pair<std::string, int>> yearStat;
     std::map<std::string, double> famine;
+    // LR-245: the drift of cultures and faiths
+    bool drift = false;
+    const OJ* Dr = nullptr;
+    std::map<std::string, FaithDef> F;
+    std::vector<std::string> valueIds, derivedCultures, derivedFaiths;
+    std::map<std::string, std::map<std::string, double>> tradValues;
+    std::map<Key2, int> contactYears;
+    std::map<std::string, std::string> prophets;   // person -> the sect they preach
+    std::size_t yearFirstEvent = 0;
+    std::map<std::string, std::map<std::string, double>> valTraitK, valKnowK;
 
     History(const HistInput& in, std::uint64_t seed_, int years_)
         : tw(in.world), Hc(in.world.at("history")), R(in.rules), seed(seed_), years(years_),
           vol(in.world.at("history").at("volatility").get<double>()), map(in.world, seed_) {
         for (const auto& c : in.cultures.at("cultures")) {
-            Culture cu;
-            cu.id = c.at("id").get<std::string>();
-            cu.scheme = str(c, "settlement_scheme");
-            if (c.contains("biome_pref"))
-                for (const auto& [k, v] : c.at("biome_pref").items()) cu.biomePref[k] = v.get<double>();
-            if (c.contains("trait_weights"))
-                for (const auto& [k, v] : c.at("trait_weights").items()) cu.traitWeights[k] = v.get<double>();
-            if (c.contains("knowledge_bias"))
-                for (const auto& [k, v] : c.at("knowledge_bias").items()) cu.knowledgeBias[k] = v.get<double>();
-            const OJ& no = c.at("norms");
-            cu.lineage = str(no, "lineage");
-            cu.residence = str(no, "residence");
-            cu.succession = str(no, "succession");
-            cu.punishTheft = str(no, "punish_theft");
-            cu.punishMurder = str(no, "punish_murder");
-            cu.marriageMinAge = no.value("marriage_min_age", 16);
-            cu.kinBanDegree = no.value("kin_ban_degree", 2);
-            cu.feudTolerance = num(no, "feud_tolerance", 0.5);
-            const OJ& nm = c.at("names");
-            cu.nOnset = nm.at("onset").size();
-            cu.nMid = nm.at("mid").size();
-            cu.nEndM = nm.at("end_m").size();
-            cu.nEndF = nm.at("end_f").size();
-            cu.nHouse = nm.at("house").size();
-            cu.nPlace = nm.at("place").size();
-            cu.midChance = num(nm, "mid_chance", 0.0);
+            Culture cu = parseCulture(c);
             C[cu.id] = std::move(cu);
         }
         for (const auto& t : in.traits.at("traits"))
@@ -473,6 +485,128 @@ public:
         }
         for (const auto& k : in.knowledge.at("household_must")) Khouse.push_back(k.get<std::string>());
         for (const auto& k : in.knowledge.at("settlement_must")) Ksettle.push_back(k.get<std::string>());
+        // LR-245: the game's cultures the history names without an entry of their own, its
+        // faiths and values; the drift runs when the rules carry it
+        if (!in.game.is_null()) {
+            std::set<std::string> want;
+            for (const auto& c : Hc.at("cultures")) want.insert(c.get<std::string>());
+            for (const auto& g : Hc.at("start_settlements")) want.insert(g.at("culture").get<std::string>());
+            for (const auto& id : want)
+                if (!C.count(id)) buildGameCulture(in, id);
+            if (in.game.contains("religions"))
+                for (const auto& [id, j] : in.game.at("religions").items()) F[id] = faithFrom(id, j);
+            if (in.game.contains("values"))
+                for (const auto& v : in.game.at("values")) valueIds.push_back(v.get<std::string>());
+            if (in.game.contains("traditions"))
+                for (const auto& [id, j] : in.game.at("traditions").items())
+                    for (const auto& [v, w] : j.items()) tradValues[id][v] = w.get<double>();
+        }
+        drift = R.contains("drift") && !in.game.is_null();
+        if (drift) Dr = &R.at("drift");
+    }
+
+    static Culture parseCulture(const OJ& c) {
+        Culture cu;
+        cu.id = c.at("id").get<std::string>();
+        cu.scheme = str(c, "settlement_scheme");
+        if (c.contains("biome_pref"))
+            for (const auto& [k, v] : c.at("biome_pref").items()) cu.biomePref[k] = v.get<double>();
+        if (c.contains("trait_weights"))
+            for (const auto& [k, v] : c.at("trait_weights").items()) cu.traitWeights[k] = v.get<double>();
+        if (c.contains("knowledge_bias"))
+            for (const auto& [k, v] : c.at("knowledge_bias").items()) cu.knowledgeBias[k] = v.get<double>();
+        const OJ& no = c.at("norms");
+        cu.lineage = str(no, "lineage");
+        cu.residence = str(no, "residence");
+        cu.succession = str(no, "succession");
+        cu.punishTheft = str(no, "punish_theft");
+        cu.punishMurder = str(no, "punish_murder");
+        cu.marriageMinAge = no.value("marriage_min_age", 16);
+        cu.kinBanDegree = no.value("kin_ban_degree", 2);
+        cu.feudTolerance = num(no, "feud_tolerance", 0.5);
+        const OJ& nm = c.at("names");
+        cu.nOnset = nm.at("onset").size();
+        cu.nMid = nm.at("mid").size();
+        cu.nEndM = nm.at("end_m").size();
+        cu.nEndF = nm.at("end_f").size();
+        cu.nHouse = nm.at("house").size();
+        cu.nPlace = nm.at("place").size();
+        cu.midChance = num(nm, "mid_chance", 0.0);
+        return cu;
+    }
+
+    // LR-245: a game culture in the history: the kit of its belt (names, norms, biomes),
+    // the overrides of cultures.json, its values turned into trait weights and knowledge bias
+    void buildGameCulture(const HistInput& in, const std::string& id) {
+        const OJ& games = in.game.at("cultures");
+        if (!games.contains(id)) throw std::runtime_error("history: no culture " + id);
+        const OJ& g = games.at(id);
+        const std::string belt = str(g, "belt");
+        const OJ& kits = in.cultures.at("kits");
+        const OJ& kit = kits.contains(belt) ? kits.at(belt) : kits.begin().value();
+        OJ def = OJ::object();
+        def["id"] = id;
+        def["settlement_scheme"] = kit.value("settlement_scheme", std::string("hamlet"));
+        def["biome_pref"] = kit.at("biome_pref");
+        def["norms"] = kit.at("norms");
+        def["names"] = kit.at("names");
+        if (in.cultures.contains("overrides") && in.cultures.at("overrides").contains(id))
+            for (const auto& [k, v] : in.cultures.at("overrides").at(id).items()) {
+                if (v.is_object() && def.contains(k) && def[k].is_object())
+                    for (const auto& [k2, v2] : v.items()) def[k][k2] = v2;
+                else def[k] = v;
+            }
+        for (const char* key : {"value_traits", "value_knowledge"}) {
+            if (!in.cultures.contains(key)) continue;
+            auto& out = std::string(key) == "value_traits" ? valTraitK : valKnowK;
+            for (const auto& [v, m] : in.cultures.at(key).items())
+                for (const auto& [t, k] : m.items()) out[v][t] = k.get<double>();
+        }
+        Culture cu = parseCulture(def);
+        cu.belt = belt;
+        cu.faith = str(g, "faith");
+        cu.root = id;
+        if (g.contains("values") && g.at("values").is_object())
+            for (const auto& [v, w] : g.at("values").items()) cu.values[v] = w.get<double>();
+        if (g.contains("traditions"))
+            for (const auto& t : g.at("traditions")) cu.traditions.push_back(t.get<std::string>());
+        valueWeights(cu);
+        C[id] = std::move(cu);
+    }
+
+    // values -> trait weights and knowledge bias: 1 + sum of value x k, never below 0.2
+    void valueWeights(Culture& cu) const {
+        cu.traitWeights.clear();
+        cu.knowledgeBias.clear();
+        for (int pass = 0; pass < 2; ++pass) {
+            const auto& K_ = pass == 0 ? valTraitK : valKnowK;
+            auto& out = pass == 0 ? cu.traitWeights : cu.knowledgeBias;
+            for (const auto& [v, w] : cu.values) {
+                auto it = K_.find(v);
+                if (it == K_.end()) continue;
+                for (const auto& [t, k] : it->second) {
+                    auto o = out.find(t);
+                    out[t] = (o == out.end() ? 1.0 : o->second) + w * k;
+                }
+            }
+            for (auto& [t, w] : out) w = std::max(0.2, w);
+        }
+    }
+
+    static FaithDef faithFrom(const std::string& id, const OJ& j) {
+        FaithDef f;
+        f.id = id;
+        f.root = id;
+        f.power = str(j, "power");
+        f.zeal = num(j, "zeal", 0.2);
+        f.tolerance = num(j, "tolerance", 0.5);
+        for (const char* k : {"rites", "sins", "values"}) {
+            if (!j.contains(k) || !j.at(k).is_object()) continue;
+            auto& m = std::string(k) == "rites" ? f.rites : std::string(k) == "sins" ? f.sins : f.values;
+            for (const auto& [x, w] : j.at(k).items()) m[x] = w.get<double>();
+        }
+        if (j.contains("liks")) f.liks = j.at("liks");
+        return f;
     }
 
     // --- service
@@ -532,6 +666,11 @@ public:
         for (const auto& [id, s] : st)
             if (s.status == "alive") out.push_back(id);
         return out;
+    }
+    // a culture the history split off still counts as kin of its root (LR-245)
+    const std::string& cultureRoot(const std::string& cul) const {
+        const Culture& c = C.at(cul);
+        return c.root.empty() ? c.id : c.root;
     }
     double distM(const std::string& a, const std::string& b) const {
         const Settlement &A = st.at(a), &B = st.at(b);
@@ -595,7 +734,7 @@ public:
     // --- names
     Name nameParts(const std::string& cul, char sex, const std::string& tag) const {
         const Culture& N = C.at(cul);
-        Name nm{cul, {}};
+        Name nm{N.nameSrc.empty() ? cul : N.nameSrc, {}};
         nm.s.push_back("o" + std::to_string(shash(seed, tag, "o") % N.nOnset));
         if (unit(seed, tag, "mc") < N.midChance) nm.s.push_back("i" + std::to_string(shash(seed, tag, "i") % N.nMid));
         nm.s.push_back(sex == 'm' ? "m" + std::to_string(shash(seed, tag, "e") % N.nEndM)
@@ -868,7 +1007,7 @@ public:
         for (const auto& [id, s] : st) used.push_back(s.name);
         Name nm;
         for (int att = 0; att < 20; ++att) {
-            nm = Name{cul, {"o" + std::to_string(shash(seed, sid, att, "o") % N.nOnset),
+            nm = Name{N.nameSrc.empty() ? cul : N.nameSrc, {"o" + std::to_string(shash(seed, sid, att, "o") % N.nOnset),
                             "p" + std::to_string(shash(seed, sid, att, "p") % N.nPlace)}};
             if (std::find(used.begin(), used.end(), nm) == used.end()) break;
         }
@@ -887,6 +1026,7 @@ public:
         const OJ& E = R.at("economy");
         s.cap = cap * E.at("cell_cap").get<double>() * E.at("fert_mult").get<double>();
         st[sid] = std::move(s);
+        if (drift) initCultureState(st.at(sid), cul);
         return sid;
     }
 
@@ -1918,6 +2058,16 @@ public:
         const std::string cul = s->cul;
         const std::string nsid = newSettlement(cul, *cell);
         s = &st.at(sid);
+        if (drift) {   // LR-245: the people who leave take their ways with them
+            Settlement& N = st.at(nsid);
+            N.trad = s->trad;
+            N.vals = s->vals;
+            N.est = s->est;
+            N.faith = s->faith;
+            N.piety = s->piety;
+            N.culSince = s->culSince;
+            N.faithSince = s->faithSince;
+        }
         const std::string oldD = pp(leader).dyn;
         if (dyn.at(oldD).head != leader) {
             const std::string nd = newDynasty(cul, pp(leader).name, oldD);
@@ -1962,7 +2112,7 @@ public:
                 auto si = srel.find(key);
                 const double sr = si == srel.end() ? 0.0 : si->second;
                 double motive = (famine.count(a) ? 0.6 : 0.0) + sr + Pp.at("raid_rival").get<double>() +
-                                (st.at(a).cul != st.at(b).cul ? Pp.at("raid_other_culture").get<double>() : 0.0);
+                                (cultureRoot(st.at(a).cul) != cultureRoot(st.at(b).cul) ? Pp.at("raid_other_culture").get<double>() : 0.0);
                 motive += feudOf(pp(st.at(a).chief).dyn, pp(st.at(b).chief).dyn) ? 0.5 : 0.0;
                 motive += pp(st.at(a).chief).has("proud") ? 0.2 : 0.0;
                 if (motive <= 0 || r("raid", a, b) >= Pp.at("raid_base").get<double>() * vol * 2 * motive) continue;
@@ -2166,7 +2316,480 @@ public:
         out["dynasties_alive"] = dynAlive;
         out["feuds"] = int(feuds.size());
         for (const auto& [k, v] : yearStat) out[k] = v;
+        if (drift) {
+            std::set<std::string> cs, fs;
+            for (const auto& s : al) {
+                cs.insert(st.at(s).cul);
+                if (!st.at(s).faith.empty()) fs.insert(st.at(s).faith);
+            }
+            out["cultures"] = int(cs.size());
+            out["faiths"] = int(fs.size());
+        }
         return out;
+    }
+
+    // ---------------------------------------------------------------- LR-245: culture and faith drift
+    // CK3-like: a culture is a set of customs (traditions) and values, a faith is rites, sins,
+    // values, zeal and tolerance; Azgaar-like contact by distance. Every number is in rules.drift.
+    const OJ& dr(const char* k) const { return Dr->at(k); }
+    static double dn(const OJ& j, const char* k) { return j.at(k).get<double>(); }
+    static double getv(const std::map<std::string, double>& m, const std::string& k) {
+        auto it = m.find(k);
+        return it == m.end() ? 0.0 : it->second;
+    }
+    static double clampd(double v, double lo, double hi) { return std::max(lo, std::min(hi, v)); }
+
+    OJ cultureState(const Settlement& s) const {
+        OJ tr = OJ::object(), vals = OJ::object();
+        for (const auto& [t, v] : s.trad) tr[t] = pyRound(v, 3);
+        for (const auto& [v, w] : s.vals) vals[v] = pyRound(w, 3);
+        return OJ{{"customs", std::vector<std::string>(s.est.begin(), s.est.end())}, {"traditions", tr}, {"values", vals},
+                  {"faith", nullable(s.faith)}, {"piety", pyRound(s.piety, 3)}, {"culture_since", s.culSince},
+                  {"faith_since", s.faithSince}};
+    }
+
+    void initCultureState(Settlement& s, const std::string& cul) {
+        const Culture& cu = C.at(cul);
+        const double start = dn(dr("tradition"), "start");
+        s.trad.clear();
+        s.est.clear();
+        for (const auto& t : cu.traditions) {
+            s.trad[t] = start;
+            s.est.insert(t);
+        }
+        s.vals = cu.values;
+        s.faith = F.count(cu.faith) ? cu.faith : std::string();
+        const double zeal = s.faith.empty() ? 0.0 : F.at(s.faith).zeal;
+        const OJ& Fa = dr("faith");
+        s.piety = clampd(dn(Fa, "piety_start") + zeal * dn(Fa, "piety_zeal"), 0.0, 1.0);
+        s.culSince = s.faithSince = y;
+    }
+
+    void applyEffect(Settlement& s, const OJ& eff) {
+        const double mx = dn(dr("tradition"), "max");
+        if (eff.contains("values"))
+            for (const auto& [v, d] : eff.at("values").items()) s.vals[v] = clampd(getv(s.vals, v) + d.get<double>(), -1.0, 1.0);
+        if (eff.contains("traditions"))
+            for (const auto& [t, d] : eff.at("traditions").items()) s.trad[t] = clampd(getv(s.trad, t) + d.get<double>(), 0.0, mx);
+        if (eff.contains("piety")) s.piety = clampd(s.piety + dn(eff, "piety"), 0.0, 1.0);
+    }
+
+    // how far the state of a settlement is from a culture
+    double cultureDist(const Settlement& s, const Culture& c) const {
+        const OJ& Cu = dr("culture");
+        const double fixed = dn(dr("tradition"), "fixed");
+        double dv = 0.0;
+        for (const auto& v : valueIds) dv += std::fabs(getv(s.vals, v) - getv(c.values, v));
+        dv /= std::max<std::size_t>(1, valueIds.size());
+        std::set<std::string> mine, theirs(c.traditions.begin(), c.traditions.end()), all;
+        for (const auto& t : s.est)
+            if (getv(s.trad, t) >= fixed) mine.insert(t);
+        all = mine;
+        all.insert(theirs.begin(), theirs.end());
+        std::size_t diff = 0;
+        for (const auto& t : all) diff += mine.count(t) != theirs.count(t);
+        return dn(Cu, "values_w") * dv + dn(Cu, "traditions_w") * double(diff) / double(std::max<std::size_t>(1, all.size()));
+    }
+
+    double zealOf(const std::string& f) const { return F.count(f) ? F.at(f).zeal : 0.0; }
+    double tolOf(const std::string& f) const { return F.count(f) ? F.at(f).tolerance : 1.0; }
+    std::string rootOf(const std::string& f) const { return F.count(f) ? F.at(f).root : f; }
+
+    void setCulture(const std::string& sid, const std::string& cul) {
+        Settlement& s = st.at(sid);
+        s.cul = cul;
+        s.culSince = y;
+        for (const auto& q : residents(sid)) pp(q).cul = cul;
+    }
+
+    // a new culture out of the state of a settlement
+    std::string deriveCulture(const std::string& sid) {
+        Settlement& s = st.at(sid);
+        const Culture& parent = C.at(s.cul);
+        const double fixed = dn(dr("tradition"), "fixed");
+        Culture nc = parent;
+        const std::string root = parent.root.empty() ? parent.id : parent.root;
+        nc.id = root + "~" + sid + "." + std::to_string(y);
+        nc.derived = true;
+        nc.born = y;
+        nc.from = sid;
+        nc.base = parent.id;
+        nc.root = root;
+        nc.nameSrc = parent.nameSrc.empty() ? parent.id : parent.nameSrc;
+        nc.faith = s.faith;
+        nc.values.clear();
+        for (const auto& [v, w] : s.vals) nc.values[v] = pyRound(w, 2);
+        nc.traditions.clear();
+        for (const auto& t : s.est)
+            if (getv(s.trad, t) >= fixed) nc.traditions.push_back(t);
+        valueWeights(nc);
+        nc.cname = Name{nc.nameSrc, {"o" + std::to_string(shash(seed, nc.id, "o") % nc.nOnset),
+                                     "p" + std::to_string(shash(seed, nc.id, "p") % nc.nPlace)}};
+        const std::string id = nc.id;
+        C[id] = std::move(nc);
+        derivedCultures.push_back(id);
+        return id;
+    }
+
+    // a sect of a faith: the faith with `count` mutations
+    std::string deriveFaith(const std::string& base, const std::string& founder, const std::string& sid) {
+        const OJ& Fa = dr("faith");
+        FaithDef f = F.at(base);
+        f.id = f.root + "~" + founder;
+        f.base = base;
+        f.kind = "sect";
+        f.founder = founder;
+        f.from = sid;
+        f.year = y;
+        f.parents = {base};
+        f.changes = OJ::array();
+        const OJ& M = Fa.at("mutations");
+        const int count = Fa.at("count").get<int>();
+        std::set<std::size_t> used;
+        for (int i = 0, tries = 0; i < count && tries < 12; ++tries) {
+            const std::size_t k = shash(seed, f.id, "mut", tries) % M.size();
+            if (used.count(k)) continue;
+            const OJ& m = M.at(k);
+            const std::string kind = m.at("kind").get<std::string>();
+            OJ ch = OJ{{"kind", kind}};
+            auto pickNew = [&](const std::map<std::string, double>& have) -> std::string {
+                std::vector<std::string> pool;
+                for (const auto& x : m.at("pool"))
+                    if (!have.count(x.get<std::string>())) pool.push_back(x.get<std::string>());
+                return pool.empty() ? std::string() : pool[shash(seed, f.id, "pick", tries) % pool.size()];
+            };
+            auto pickOld = [&](const std::map<std::string, double>& have) -> std::string {
+                if (have.empty()) return {};
+                auto it = have.begin();
+                std::advance(it, shash(seed, f.id, "drop", tries) % have.size());
+                return it->first;
+            };
+            bool ok = true;
+            if (kind == "add_rite" || kind == "add_sin") {
+                auto& mm = kind == "add_rite" ? f.rites : f.sins;
+                const std::string x = pickNew(mm);
+                ok = !x.empty();
+                if (ok) { mm[x] = dn(m, "w"); ch["id"] = x; }
+            } else if (kind == "drop_rite" || kind == "drop_sin") {
+                auto& mm = kind == "drop_rite" ? f.rites : f.sins;
+                ok = mm.size() > 1;
+                if (ok) { const std::string x = pickOld(mm); mm.erase(x); ch["id"] = x; }
+            } else if (kind == "value") {
+                ok = !valueIds.empty();
+                if (ok) {
+                    const std::string v = valueIds[shash(seed, f.id, "val", tries) % valueIds.size()];
+                    const double d = (shash(seed, f.id, "sgn", tries) & 1u ? 1.0 : -1.0) * dn(m, "amount");
+                    f.values[v] = pyRound(clampd(getv(f.values, v) + d, -1.0, 1.0), 3);
+                    ch["id"] = v;
+                    ch["amount"] = d;
+                }
+            } else if (kind == "zeal" || kind == "tolerance") {
+                double& x = kind == "zeal" ? f.zeal : f.tolerance;
+                x = pyRound(clampd(x + dn(m, "amount"), 0.0, 1.0), 3);
+                ch["amount"] = dn(m, "amount");
+            } else {
+                ok = false;
+            }
+            used.insert(k);
+            if (!ok) continue;
+            f.changes.push_back(ch);
+            ++i;
+        }
+        const std::string id = f.id;
+        F[id] = std::move(f);
+        derivedFaiths.push_back(id);
+        return id;
+    }
+
+    // a faith blended from two
+    std::string synthFaith(const std::string& a, const std::string& b) {
+        const std::string id = "syn:" + std::min(a, b) + "+" + std::max(a, b);
+        if (F.count(id)) return id;
+        const FaithDef &A = F.at(std::min(a, b)), &B = F.at(std::max(a, b));
+        FaithDef f = A;
+        f.id = id;
+        f.root = id;
+        f.base = A.id;
+        f.kind = "syncretic";
+        f.founder.clear();
+        f.year = y;
+        f.parents = {A.id, B.id};
+        f.changes = OJ::array();
+        for (const auto& [x, w] : B.rites) f.rites[x] = std::max(getv(f.rites, x), w);
+        std::map<std::string, double> sins;
+        for (const auto& [x, w] : A.sins)
+            if (B.sins.count(x)) sins[x] = std::max(w, B.sins.at(x));
+        f.sins = sins;
+        std::set<std::string> vs;
+        for (const auto& [v, w] : A.values) vs.insert(v);
+        for (const auto& [v, w] : B.values) vs.insert(v);
+        f.values.clear();
+        for (const auto& v : vs) f.values[v] = pyRound((getv(A.values, v) + getv(B.values, v)) / 2, 3);
+        f.zeal = std::min(A.zeal, B.zeal);
+        f.tolerance = std::max(A.tolerance, B.tolerance);
+        F[id] = std::move(f);
+        derivedFaiths.push_back(id);
+        return id;
+    }
+
+    void setFaith(const std::string& sid, const std::string& f) {
+        Settlement& s = st.at(sid);
+        s.faith = f;
+        s.faithSince = y;
+    }
+
+    // a village keeps at most max_customs customs: a new one pushes out the weakest, if it is stronger
+    bool makeRoom(const std::string& sid, double strength) {
+        Settlement& s = st.at(sid);
+        const int mxc = dr("tradition").value("max_customs", 0);
+        if (mxc <= 0 || int(s.est.size()) < mxc) return true;
+        std::string weak;
+        double wv = 1e9;
+        for (const auto& t : s.est)
+            if (getv(s.trad, t) < wv) {
+                wv = getv(s.trad, t);
+                weak = t;
+            }
+        if (weak.empty() || strength <= wv) return false;
+        s.est.erase(weak);
+        emit("tradition_lost", OJ{{"place", S(sid)}, {"trad", T("trad", weak)}}, sid);
+        return true;
+    }
+
+    void cultureYear() {
+        const OJ &Td = dr("tradition"), &V = dr("values"), &E = dr("events"), &Ct = dr("contact"), &Cu = dr("culture"),
+                 &Fa = dr("faith");
+        const double fixed = dn(Td, "fixed"), forming = dn(Td, "forming"), lost = dn(Td, "lost"), start = dn(Td, "start"),
+                     mx = dn(Td, "max");
+        // (a) what happened this year
+        std::set<std::string> crisisTypes;
+        for (const auto& c : Fa.at("crisis")) crisisTypes.insert(c.get<std::string>());
+        std::map<std::string, int> crisis;
+        auto liveSid = [&](const std::string& sid) { return st.count(sid) && st.at(sid).status == "alive"; };
+        for (std::size_t i = yearFirstEvent, n = events.size(); i < n; ++i) {
+            const Event& ev = events[i];
+            const std::string place = ev.place ? *ev.place : std::string();
+            if (E.contains(ev.type)) {
+                const OJ& ef = E.at(ev.type);
+                if (ef.contains("at") && liveSid(place)) applyEffect(st.at(place), ef.at("at"));
+                if (ef.contains("args"))
+                    for (const auto& [slot, eff] : ef.at("args").items()) {
+                        if (!ev.args.contains(slot) || !ev.args.at(slot).is_object()) continue;
+                        const OJ& ref = ev.args.at(slot);
+                        if (!ref.contains("s") || !ref.at("s").is_string()) continue;
+                        const std::string sid = ref.at("s").get<std::string>();
+                        if (liveSid(sid)) applyEffect(st.at(sid), eff);
+                    }
+            }
+            if (crisisTypes.count(ev.type) && liveSid(place)) ++crisis[place];
+        }
+        const auto al = aliveSt();
+        // (b) contact: customs and values pass between neighbours
+        const double range = dn(Ct, "range_m");
+        std::map<std::string, std::map<std::string, double>> vals0, trad0;
+        std::map<std::string, std::set<std::string>> est0;
+        std::map<std::string, std::string> faith0;
+        for (const auto& s : al) {
+            vals0[s] = st.at(s).vals;
+            trad0[s] = st.at(s).trad;
+            est0[s] = st.at(s).est;
+            faith0[s] = st.at(s).faith;
+        }
+        std::vector<std::tuple<std::string, std::string, double>> near;   // a < b, weight
+        for (std::size_t i = 0; i < al.size(); ++i)
+            for (std::size_t j = i + 1; j < al.size(); ++j) {
+                const double d = distM(al[i], al[j]);
+                if (d >= range) continue;
+                near.emplace_back(al[i], al[j], 1.0 - d / range);
+                ++contactYears[key2(al[i], al[j])];
+            }
+        for (const auto& [a, b, w] : near)
+            for (int side = 0; side < 2; ++side) {
+                const std::string& x = side ? b : a;
+                const std::string& o = side ? a : b;
+                Settlement& X = st.at(x);
+                const double cons = std::max(0.0, getv(vals0[x], "tradition")) * dn(Ct, "conservatism");
+                for (const auto& t : est0[o]) {
+                    if (getv(trad0[o], t) < fixed || X.est.count(t) || getv(X.trad, t) >= forming) continue;
+                    if (r("adopt", x, o, t) >= dn(Ct, "diffuse") * w * (1.0 - cons)) continue;
+                    if (!makeRoom(x, getv(trad0[o], t) * w)) continue;
+                    X.trad[t] = std::max(getv(X.trad, t), dn(Ct, "adopt_start"));
+                    X.est.insert(t);
+                    emit("tradition_adopted", OJ{{"place", S(x)}, {"place2", S(o)}, {"trad", T("trad", t)}}, x);
+                }
+                for (const auto& v : valueIds)
+                    X.vals[v] = clampd(getv(X.vals, v) + dn(Ct, "blend") * w * (getv(vals0[o], v) - getv(vals0[x], v)), -1.0, 1.0);
+            }
+        // (c) customs settle: those kept tend to their strength, the rest fade; values tend to the culture
+        const double fit = Td.value("fit", 0.0);
+        for (const auto& sid : al) {
+            Settlement& s = st.at(sid);
+            const Culture& cu = C.at(s.cul);
+            std::vector<std::string> keys;
+            for (const auto& [t, v] : s.trad) keys.push_back(t);
+            for (const auto& t : keys) {
+                double& v = s.trad[t];
+                const bool kept = s.est.count(t) > 0;
+                double target = 0.0;
+                if (kept) {
+                    double f = 0.0;
+                    auto tv = tradValues.find(t);
+                    if (tv != tradValues.end())
+                        for (const auto& [val, k] : tv->second) f += k * getv(s.vals, val);
+                    target = clampd(start * (1.0 + fit * f), 0.0, mx);
+                }
+                v += dn(Td, "relax") * (target - v);
+                if (!kept && v >= fixed) {
+                    if (!makeRoom(sid, v)) continue;
+                    s.est.insert(t);
+                    emit("tradition_formed", OJ{{"place", S(sid)}, {"trad", T("trad", t)}}, sid);
+                } else if (kept && v < forming) {
+                    s.est.erase(t);
+                    emit("tradition_lost", OJ{{"place", S(sid)}, {"trad", T("trad", t)}}, sid);
+                }
+            }
+            for (auto it = s.trad.begin(); it != s.trad.end();)
+                if (!s.est.count(it->first) && it->second < lost) it = s.trad.erase(it);
+                else ++it;
+            for (const auto& v : valueIds) s.vals[v] = getv(s.vals, v) + dn(V, "relax") * (getv(cu.values, v) - getv(s.vals, v));
+        }
+        // (d) a culture splits off, or a small village takes the culture of a big neighbour
+        for (const auto& sid : al) {
+            if (st.at(sid).status != "alive" || y - st.at(sid).culSince < Cu.at("min_years").get<int>()) continue;
+            const std::string old = st.at(sid).cul;
+            const double own = cultureDist(st.at(sid), C.at(old));
+            bool sibling = false;
+            for (const auto& o : aliveSt())
+                if (o != sid && st.at(o).cul == old) sibling = true;
+            if (own >= dn(Cu, "split") && sibling && r("csplit", sid) < dn(Cu, "split_chance")) {
+                const std::string nc = deriveCulture(sid);
+                setCulture(sid, nc);
+                emit("culture_born", OJ{{"place", S(sid)}, {"culture", T("culture", nc)}, {"culture2", T("culture", old)}}, sid);
+                continue;
+            }
+            const std::size_t mine = residents(sid).size();
+            std::string best;
+            double bestD = 1e9;
+            for (const auto& [a, b, w] : near) {
+                if (a != sid && b != sid) continue;
+                const std::string& o = a == sid ? b : a;
+                if (st.at(o).cul == old || residents(o).size() < mine * std::size_t(Cu.value("size_ratio", 2))) continue;
+                const double d = cultureDist(st.at(sid), C.at(st.at(o).cul));
+                if (d <= own - dn(Cu, "assimilate") && d < bestD) {
+                    bestD = d;
+                    best = o;
+                }
+            }
+            if (!best.empty() && r("cassim", sid) < dn(Cu, "assimilate_chance")) {
+                const std::string nc = st.at(best).cul;
+                setCulture(sid, nc);
+                emit("culture_assimilated", OJ{{"place", S(sid)}, {"place2", S(best)}, {"culture", T("culture", nc)},
+                                               {"culture2", T("culture", old)}}, sid);
+            }
+        }
+        faithYear(crisis, near, faith0);
+    }
+
+    void faithYear(const std::map<std::string, int>& crisis,
+                   const std::vector<std::tuple<std::string, std::string, double>>& near,
+                   const std::map<std::string, std::string>& faith0) {
+        const OJ& Fa = dr("faith");
+        // piety tends to what the faith asks
+        for (const auto& sid : aliveSt()) {
+            Settlement& s = st.at(sid);
+            const double target = dn(Fa, "piety_start") + zealOf(s.faith) * dn(Fa, "piety_zeal");
+            s.piety = clampd(s.piety + dn(Fa, "relax") * (target - s.piety), 0.0, 1.0);
+        }
+        // heresy: a prophet rises in a year of crisis
+        std::set<std::string> ptraits;
+        for (const auto& t : Fa.at("prophet_traits")) ptraits.insert(t.get<std::string>());
+        for (const auto& [sid, n] : crisis) {
+            if (st.at(sid).status != "alive" || st.at(sid).faith.empty()) continue;
+            Settlement& s = st.at(sid);
+            if (r("heresy", sid) >= dn(Fa, "heresy_base") * n * (dn(Fa, "heresy_k") - s.piety)) continue;
+            std::vector<std::string> cands;
+            for (const auto& q : adults(sid)) {
+                if (q == s.chief || !alive(q) || pp(q).status == "exile" || prophets.count(q)) continue;
+                for (const auto& t : pp(q).traits)
+                    if (ptraits.count(t)) {
+                        cands.push_back(q);
+                        break;
+                    }
+            }
+            if (cands.empty()) continue;
+            const std::string pid = cands[shash(seed, y, sid, "prophet") % cands.size()];
+            const std::string old = s.faith;
+            const std::string sect = deriveFaith(old, pid, sid);
+            const bool take = respect(pid, sid) >= dn(Fa, "take_respect") || r("take", sid) < dn(Fa, "take_chance");
+            const OJ args{{"a", P(pid)}, {"place", S(sid)}, {"faith", T("faith", sect)}, {"faith2", T("faith", old)}};
+            if (take) {
+                emit("heresy", args, sid, {{pid, "prophet"}}, "hist.ev.heresy_taken");
+                setFaith(sid, sect);
+                s.piety = clampd(s.piety + dn(Fa, "take_piety"), 0.0, 1.0);
+                continue;
+            }
+            emit("heresy", args, sid, {{pid, "prophet"}});
+            prophets[pid] = sect;
+            if (tolOf(old) < dn(Fa, "exile_below") && !s.chief.empty() && s.chief != pid) exile(sid, s.chief, pid);
+        }
+        // prophets preach where they live
+        for (auto it = prophets.begin(); it != prophets.end();) {
+            const std::string pid = it->first, sect = it->second;
+            if (!alive(pid) || !st.count(pp(pid).settle)) {
+                it = prophets.erase(it);
+                continue;
+            }
+            const std::string sid = pp(pid).settle;
+            Settlement& s = st.at(sid);
+            if (s.status == "alive" && s.faith != sect && r("preach", pid) < dn(Fa, "preach_chance") * (1.0 - s.piety)) {
+                const std::string old = s.faith;
+                setFaith(sid, sect);
+                emit("heresy_preached", OJ{{"a", P(pid)}, {"place", S(sid)}, {"faith", T("faith", sect)}, {"faith2", T("faith", old)}},
+                     sid, {{pid, "prophet"}});
+                it = prophets.erase(it);
+                continue;
+            }
+            ++it;
+        }
+        // neighbours: conversion, syncretism, enmity of faiths
+        std::set<std::string> changed;
+        for (const auto& [a, b, w] : near) {
+            if (st.at(a).status != "alive" || st.at(b).status != "alive") continue;
+            const std::string fa = faith0.at(a), fb = faith0.at(b);
+            if (fa.empty() || fb.empty() || fa == fb) continue;
+            for (int side = 0; side < 2 && !changed.count(a) && !changed.count(b); ++side) {
+                const std::string& x = side ? b : a;
+                const std::string& o = side ? a : b;
+                const Settlement &X = st.at(x), &O = st.at(o);
+                if (X.faith != faith0.at(x) || O.faith != faith0.at(o)) continue;
+                const double p = dn(Fa, "convert_base") * w * zealOf(O.faith) * O.piety * (1.0 - X.piety) * (1.0 - zealOf(X.faith));
+                if (r("convert", x, o) >= p) continue;
+                const std::string old = X.faith;
+                setFaith(x, O.faith);
+                changed.insert(x);
+                emit("faith_converted", OJ{{"place", S(x)}, {"place2", S(o)}, {"faith", T("faith", O.faith)}, {"faith2", T("faith", old)}}, x);
+            }
+            if (changed.count(a) || changed.count(b)) continue;
+            const double tolMin = dn(Fa, "syncretism_tolerance");
+            if (tolOf(fa) >= tolMin && tolOf(fb) >= tolMin && contactYears[key2(a, b)] >= Fa.at("syncretism_years").get<int>() &&
+                r("syncr", a, b) < dn(Fa, "syncretism_chance")) {
+                const std::string sf = synthFaith(fa, fb);
+                const std::string& small = residents(a).size() <= residents(b).size() ? a : b;
+                const std::string& big = small == a ? b : a;
+                const std::string old = st.at(small).faith;
+                setFaith(small, sf);
+                changed.insert(small);
+                emit("syncretism", OJ{{"place", S(small)}, {"place2", S(big)}, {"faith", T("faith", sf)}, {"faith2", T("faith", old)}}, small);
+            }
+        }
+        for (const auto& [a, b, w] : near) {
+            const std::string fa = st.at(a).faith, fb = st.at(b).faith;
+            if (fa.empty() || fb.empty() || fa == fb) continue;
+            double e = dn(Fa, "enmity") * std::max(zealOf(fa), zealOf(fb));
+            if (rootOf(fa) == rootOf(fb)) e *= dn(Fa, "schism_mult");
+            auto it = srel.find(key2(a, b));
+            if (it == srel.end() || it->second < e) srel[key2(a, b)] = std::min(1.0, e);
+        }
     }
 
     void run() {
@@ -2174,6 +2797,7 @@ public:
         for (int yy = 1; yy <= years; ++yy) {
             y = yy;
             yearStat.clear();
+            yearFirstEvent = events.size();
             economy();
             mortality();
             births();
@@ -2184,6 +2808,7 @@ public:
             feudDecay();
             politics();
             migration();
+            if (drift) cultureYear();
             decay();
             stats.push_back(collect());
         }
@@ -2244,6 +2869,7 @@ public:
             o["age_years"] = age(p);
             o["age"] = stage(p);
             o["culture"] = p.cul;
+            if (drift) o["faith"] = nullable(st.count(p.settle) ? st.at(p.settle).faith : std::string());
             o["dynasty"] = p.dyn;
             o["settlement"] = p.settle;
             o["household"] = p.hh;
@@ -2359,6 +2985,7 @@ public:
             }
             o["legends"] = std::vector<std::string>(s.legends.size() > 8 ? s.legends.end() - 8 : s.legends.begin(), s.legends.end());
             o["famines"] = std::vector<int>(s.famines.size() > 10 ? s.famines.end() - 10 : s.famines.begin(), s.famines.end());
+            if (drift) o["culture_state"] = cultureState(s);
             setts[sid] = o;
         }
         OJ mands = OJ::object();
@@ -2419,6 +3046,38 @@ public:
         OJ sr = OJ::array();
         for (const auto& [k, v] : srel) sr.push_back(OJ{{"a", k.first}, {"b", k.second}, {"enmity", pyRound(v, 3)}});
         snap["settlement_relations"] = sr;
+        if (drift) {
+            OJ dc = OJ::object();
+            for (const auto& id : derivedCultures) {
+                const Culture& c = C.at(id);
+                OJ vals = OJ::object();
+                for (const auto& [v, w] : c.values) vals[v] = pyRound(w, 3);
+                dc[id] = OJ{{"id", id}, {"name", c.cname.json()}, {"names_from", c.nameSrc}, {"base", c.base}, {"root", c.root},
+                            {"from", c.from}, {"born", c.born}, {"faith", nullable(c.faith)}, {"values", vals},
+                            {"traditions", c.traditions}};
+            }
+            snap["derived_cultures"] = dc;
+            std::set<std::string> held(derivedFaiths.begin(), derivedFaiths.end());
+            for (const auto& [sid, s] : st)
+                if (s.status == "alive" && !s.faith.empty()) held.insert(s.faith);
+            OJ fj = OJ::object();
+            for (const auto& id : held) {
+                if (!F.count(id)) continue;
+                const FaithDef& f = F.at(id);
+                auto m = [](const std::map<std::string, double>& x) {
+                    OJ o = OJ::object();
+                    for (const auto& [k, v] : x) o[k] = pyRound(v, 3);
+                    return o;
+                };
+                OJ o{{"id", id}, {"kind", f.kind}, {"base", nullable(f.base)}, {"root", f.root}, {"power", nullable(f.power)},
+                     {"founder", nullable(f.founder)}, {"from", nullable(f.from)}, {"year", f.year}, {"zeal", pyRound(f.zeal, 3)},
+                     {"tolerance", pyRound(f.tolerance, 3)}, {"rites", m(f.rites)}, {"sins", m(f.sins)}, {"values", m(f.values)},
+                     {"parents", f.parents}, {"changes", f.changes}};
+                if (f.kind != "game") o["liks"] = f.liks;
+                fj[id] = o;
+            }
+            snap["faiths"] = fj;
+        }
         snap["conflicts"] = conf;
         snap["starts"] = starts_;
         snap["repairs"] = repairs;
@@ -2795,6 +3454,37 @@ bool applyPreset(HistInput& in, const OJ& presets, const std::string& name) {
     in.rules = root["rules"];
     in.world["history"]["preset"] = name;
     return true;
+}
+
+void loadGameCultures(HistInput& in, const std::string& contentDir) {
+    namespace fs = std::filesystem;
+    OJ g = OJ::object();
+    g["cultures"] = OJ::object();
+    g["religions"] = OJ::object();
+    g["values"] = OJ::array();
+    g["traditions"] = OJ::object();
+    auto readDir = [&](const std::string& dir, const char* key) {
+        if (!fs::is_directory(dir)) return;
+        std::vector<fs::path> files;
+        for (const auto& e : fs::directory_iterator(dir))
+            if (e.path().extension() == ".json") files.push_back(e.path());
+        std::sort(files.begin(), files.end());
+        for (const auto& f : files) {
+            OJ j = readJson(f.string());
+            const std::string id = j.contains("id") && j.at("id").is_string() ? j.at("id").get<std::string>() : f.stem().string();
+            g[key][id] = std::move(j);
+        }
+    };
+    readDir(contentDir + "/species/cultures", "cultures");
+    readDir(contentDir + "/culture/religions", "religions");
+    if (fs::exists(contentDir + "/culture/values.json"))
+        g["values"] = readJson(contentDir + "/culture/values.json").at("values");
+    if (fs::exists(contentDir + "/culture/traditions.json")) {
+        const OJ tj = readJson(contentDir + "/culture/traditions.json");   // kept alive for the loop
+        for (const auto& t : tj.at("traditions"))
+            g["traditions"][t.at("id").get<std::string>()] = t.value("values", OJ::object());
+    }
+    in.game = std::move(g);
 }
 
 HistResult generateHistory(const HistInput& in, std::optional<std::uint64_t> seed, std::optional<int> years) {
