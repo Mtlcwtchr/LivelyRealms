@@ -18,10 +18,10 @@ import scene3 as S3  # noqa: E402
 MODELS, OUT = sys.argv[-2], sys.argv[-1]
 
 SPECIES = {
-    "cow": {"file": "Cow.gltf", "length": 2.3, "cut": 0.47, "frame_m": 3.0, "target_z": 0.75,
+    "cow": {"file": "Cow.gltf", "length": 2.3, "cut": 0.47, "frame_m": 3.0, "target_z": 0.55,
             "colors": {"Main": (150, 72, 40), "Main_Light": (232, 214, 190), "Muzzle": (214, 160, 140), "Horns": (226, 212, 176),
                        "Hooves": (60, 44, 36), "Eye_Black": (24, 18, 20), "Eye_White": (246, 242, 232)}},
-    "deer": {"file": "Deer.gltf", "length": 1.8, "cut": 0.52, "frame_m": 2.5, "target_z": 0.75,
+    "deer": {"file": "Deer.gltf", "length": 1.8, "cut": 0.52, "frame_m": 2.5, "target_z": 0.55,
              "colors": {"Main": (150, 96, 56), "Main_Dark": (96, 60, 36), "Main_Light": (232, 214, 186), "Hooves": (50, 38, 32),
                         "Eye_Black": (24, 18, 20), "Eye_Lighter": (90, 70, 60), "Eye_White": (246, 242, 232)}},
     "horse": {"file": "Horse.gltf", "length": 2.2, "cut": 0.5, "frame_m": 3.0, "target_z": 1.1, "colors": {}},
@@ -104,7 +104,7 @@ def _resample(poly, n):
     return out
 
 
-def skirt(root, meshes, cut_z, ground=0.02, n=64, drop=0.62):
+def skirt(root, meshes, cut_z, ground=0.04, n=64, loft=False):
     """Bake the posed meshes, cut everything below cut_z (legs), and loft one widened 'lower body' from the
     convex hull of the cut sections (leg stumps + belly) down to the ground: RimWorld-like, no legs, no floating."""
     import bmesh
@@ -140,7 +140,7 @@ def skirt(root, meshes, cut_z, ground=0.02, n=64, drop=0.62):
                 if area >= 0.12 * big:
                     pts += p
         bmesh.ops.holes_fill(bm, edges=bnd, sides=0)
-        bmesh.ops.translate(bm, verts=bm.verts[:], vec=(0, 0, -cut_z * drop))
+        bmesh.ops.translate(bm, verts=bm.verts[:], vec=(0, 0, ground - cut_z))  # body sits right on the ground
         for f in bm.faces:
             f.smooth = True
         bm.to_mesh(me); bm.free()
@@ -149,7 +149,7 @@ def skirt(root, meshes, cut_z, ground=0.02, n=64, drop=0.62):
         ob = bpy.data.objects.new(o.name + "_cut", me)
         bpy.context.scene.collection.objects.link(ob)
         out.append(ob)
-    if len(pts) >= 3:
+    if loft and len(pts) >= 3:
         ring = _resample(_hull(pts), n)
         cx = sum(p[0] for p in ring) / n; cy = sum(p[1] for p in ring) / n
         # soften the hull toward a superellipse of the same extent: a rounded lower body, not a box
@@ -161,7 +161,6 @@ def skirt(root, meshes, cut_z, ground=0.02, n=64, drop=0.62):
             ex = cx + ax * math.copysign(abs(c) ** 0.7, c); ey = cy + ay * math.copysign(abs(s_) ** 0.7, s_)
             soft.append((x * 0.4 + ex * 0.6, y * 0.4 + ey * 0.6))
         ring = soft
-        cut_z = cut_z * (1 - drop)
         h = cut_z - ground
         rings = [(cut_z + 0.1, 0.82), (cut_z, 0.96), (cut_z - h * 0.35, 0.93), (cut_z - h * 0.75, 0.82), (ground, 0.72)]
         bm = bmesh.new()
