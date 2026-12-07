@@ -46,6 +46,7 @@
 #include <SDL3_image/SDL_image.h>
 #include <nlohmann/json.hpp>
 
+#include "client2d/build3d.hpp"
 #include "client2d/control2d.hpp"
 #include "client2d/nature_place.hpp"
 #include "engine/ui/font.hpp"
@@ -274,6 +275,78 @@ std::string utf8Cut(const std::string& s, std::size_t maxCodepoints) {
     }
     return at >= s.size() ? s : s.substr(0, at) + "…";
 }
+
+// LR-242: the procedural 3D houses are made on a thread of their own (a house paints its pictures on the CPU,
+// tens of milliseconds): the frame posts a plan and takes the finished house when it is there.
+// LR_2D_SYNC_HOUSES=1: made in the frame itself.
+class HouseWorker {
+public:
+    struct Done {
+        long long building = -1;
+        std::uint64_t key = 0;
+        lr::build3d::House house;
+    };
+    ~HouseWorker() {
+        {
+            std::lock_guard<std::mutex> l(mu_);
+            stop_ = true;
+        }
+        cv_.notify_all();
+        if (th_.joinable()) th_.join();
+    }
+    void post(long long building, std::uint64_t key, lr::build3d::Plan plan, std::shared_ptr<const lr::build3d::Config> cfg) {
+        if (SDL_getenv("LR_2D_SYNC_HOUSES")) {
+            Done d{building, key, lr::build3d::generate(plan, *cfg)};
+            std::lock_guard<std::mutex> l(mu_);
+            done_.push_back(std::move(d));
+            return;
+        }
+        std::lock_guard<std::mutex> l(mu_);
+        for (Job& j : jobs_)   // a newer plan of the same house replaces the waiting one
+            if (j.building == building) {
+                j = Job{building, key, std::move(plan), std::move(cfg)};
+                return;
+            }
+        jobs_.push_back(Job{building, key, std::move(plan), std::move(cfg)});
+        if (!th_.joinable()) th_ = std::thread([this] { run(); });
+        cv_.notify_one();
+    }
+    std::vector<Done> take() {
+        std::lock_guard<std::mutex> l(mu_);
+        std::vector<Done> out = std::move(done_);
+        done_.clear();
+        return out;
+    }
+
+private:
+    struct Job {
+        long long building;
+        std::uint64_t key;
+        lr::build3d::Plan plan;
+        std::shared_ptr<const lr::build3d::Config> cfg;
+    };
+    void run() {
+        for (;;) {
+            Job j;
+            {
+                std::unique_lock<std::mutex> l(mu_);
+                cv_.wait(l, [this] { return stop_ || !jobs_.empty(); });
+                if (stop_) return;
+                j = std::move(jobs_.front());
+                jobs_.pop_front();
+            }
+            Done d{j.building, j.key, lr::build3d::generate(j.plan, *j.cfg)};
+            std::lock_guard<std::mutex> l(mu_);
+            done_.push_back(std::move(d));
+        }
+    }
+    std::mutex mu_;
+    std::condition_variable cv_;
+    std::deque<Job> jobs_;
+    std::vector<Done> done_;
+    std::thread th_;
+    bool stop_ = false;
+};
 
 } // namespace
 
@@ -2766,6 +2839,7 @@ struct Window::Impl : Ctx {
         loadView3d(V3J);   // LR-178: the 3D view
         loadWalls3d(dir);   // LR-179: wall modules as billboards
         loadBuildMats(dir);   // LR-180: materials of the procedural buildings
+        loadHouses3d(dir);    // LR-242: the procedural 3D houses
         loadDecals(dir);
         PAINT = parseOr(readText(dir / "terrain_paint.json"), Json::object());   // LR-179: the painted terrain
         paintDir = dir;
@@ -5169,7 +5243,7 @@ struct Window::Impl : Ctx {
             double y;
             const Json* thing;
             const Json* person;
-            int kind = 0;                        // LR-179: 1 a scattered thing, 2 a wall piece, 3 a roof, 4 grass, 5 a wood's animal
+            int kind = 0;                        // LR-179: 1 a scattered thing, 2 a wall piece, 3 a roof, 4 grass, 5 a wood's animal, 6 a 3D house (LR-242)
             const Chunk::Decor* decor = nullptr;
             std::size_t idx = 0;
             double wx = 0, wy = 0;
@@ -5278,8 +5352,10 @@ struct Window::Impl : Ctx {
         lap("m.grassList");
         if (in3d) {   // LR-179: walls and roofs stand up
             buildSolids();
+            pumpHouses3d();
             for (std::size_t i = 0; i < wallBoxes.size(); ++i) {
                 const WallBox& b = wallBoxes[i];
+                if (b.house3d && house3dShown(b.building)) continue;   // LR-242
                 const double mx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2;
                 if (mx < wx0 || mx > wx1 || my < wy0 || my > wy1) continue;
                 Item q{v3.depth(mx, my, b.base), nullptr, nullptr};
@@ -5288,10 +5364,24 @@ struct Window::Impl : Ctx {
             }
             for (std::size_t i = 0; i < roofSolids.size(); ++i) {
                 const RoofSolid& r = roofSolids[i];
+                if (r.house3d && house3dShown(r.building)) continue;   // LR-242
                 double dmax = -1e300;
                 for (const auto& [cxw, cyw] : {std::pair<double, double>{r.x0, r.y0}, {r.x1, r.y0}, {r.x0, r.y1}, {r.x1, r.y1}}) dmax = std::max(dmax, v3.depth(cxw, cyw, r.base));
                 Item q{dmax + 1e-3, nullptr, nullptr};
                 q.kind = 3, q.idx = i, q.wx = (r.x0 + r.x1) / 2, q.wy = (r.y0 + r.y1) / 2;
+                items.push_back(q);
+            }
+            // LR-242: the 3D houses: made on their thread when seen; with the depth buffer drawn before the
+            // drawables (they test against it), without it each house is one drawable, its triangles far first
+            for (std::size_t i = 0; i < housePlans.size(); ++i) {
+                const HousePlan& hp = housePlans[i];
+                if (hp.x1 < wx0 - 3 || hp.x0 > wx1 + 3 || hp.y1 < wy0 - 3 || hp.y0 > wy1 + 3) continue;
+                requestHouse3d(hp);
+                if (gpuDepth() || !house3dShown(hp.building)) continue;
+                double dmax = -1e300;
+                for (const auto& [cxw, cyw] : {std::pair<double, double>{hp.x0, hp.y0}, {hp.x1, hp.y0}, {hp.x0, hp.y1}, {hp.x1, hp.y1}}) dmax = std::max(dmax, v3.depth(cxw, cyw, hp.plan.base));
+                Item q{dmax + 1e-3, nullptr, nullptr};
+                q.kind = 6, q.idx = i, q.wx = (hp.x0 + hp.x1) / 2, q.wy = (hp.y0 + hp.y1) / 2;
                 items.push_back(q);
             }
         }
@@ -5458,7 +5548,7 @@ struct Window::Impl : Ctx {
         std::vector<std::size_t> occl = in3d && !gpuDepth() ? occluders(itemDepth, itemBox) : std::vector<std::size_t>{};
         lap("m.occl");
         std::size_t oi = 0;
-        static const char* kindName[6] = {"d.thing", "d.tree", "d.wall", "d.roof", "d.grass", "d.critter"};
+        static const char* kindName[7] = {"d.thing", "d.tree", "d.wall", "d.roof", "d.grass", "d.critter", "d.house"};
         double pt = prof.on ? preciseMs() : 0;
         int pk = -1;
         auto profKind = [&](int k) {   // LR-185: the profile: each kind of drawable, and the ground drawn again in front
@@ -5475,6 +5565,11 @@ struct Window::Impl : Ctx {
             profKind(4);
         }
         recBeginFrame();
+        if (in3d && gpuDepth()) {   // LR-242: the 3D houses write the depth the drawables test against
+            profKind(-1);
+            guard("houses3d", [&] { drawHouses3dGpu(); });
+            profKind(6);
+        }
         const bool treesGpu = gpuTrees(in3d);
         if (treesGpu) {
             profKind(-1);
@@ -5485,7 +5580,7 @@ struct Window::Impl : Ctx {
             if (treesGpu && it.kind == 1) continue;   // LR-194: drawn above, on the GPU
             profKind(-1);
             drawTris3d(occl, oi, it.y);
-            profKind(std::clamp(it.kind, 0, 5));
+            profKind(std::clamp(it.kind, 0, 6));
             if (zItems) g2_SetDrawDepth(ren, depthZ(it.y));
             if (it.kind == 1) {
                 float fx, fy;
@@ -5502,6 +5597,7 @@ struct Window::Impl : Ctx {
                 }
             } else if (it.kind == 2) guard("wall", [&] { drawWallCached(wallBoxes[it.idx]); });
             else if (it.kind == 3) guard("roof", [&] { drawRoofCached(roofSolids[it.idx]); });
+            else if (it.kind == 6) guard("house3d", [&] { drawHouse3dSdl(housePlans[it.idx]); });
             else if (it.kind == 4) drawGrassBand(grassBands[it.idx]);
             else if (it.kind == 5) {   // LR-185: a wood's animal
                 const CritterNow& n = critterNow[it.idx];
@@ -6150,6 +6246,8 @@ struct Window::Impl : Ctx {
         bool column = false;     // LR-184: a porch's post: a shaft with a base and a capital
         ui::Colour colC{};
         std::string colSet;      // LR-185: the set whose column it is (build_mats.json columns)
+        long long building = -1; // LR-242: whose wall it is
+        bool house3d = false;    // LR-242: its building is drawn as a procedural 3D house (once that is made)
     };
     struct RoofSolid {
         double x0 = 0, y0 = 0, x1 = 0, y1 = 0, base = 0;   // the building's box, its walls' top
@@ -6158,6 +6256,7 @@ struct Window::Impl : Ctx {
         std::string cover;                                 // LR-180: the covering (a sprite of build_mats.json)
         int gable = 0;                                     // 0 hip, 1 the ridge runs east-west, 2 north-south
         int wallMat = -1;                                  // the walls' material (the gable ends)
+        bool house3d = false;                              // LR-242: drawn as a procedural 3D house
     };
     std::vector<WallBox> wallBoxes;
     std::vector<RoofSolid> roofSolids;
@@ -6193,6 +6292,8 @@ struct Window::Impl : Ctx {
                 if (num(r, "z") == 0) allRooms.push_back({num(r, "x0"), num(r, "y0"), num(r, "x1"), num(r, "y1"), double(ident(r, "building"))});
         std::unordered_map<long long, std::map<int, int>> matVotes;   // building -> material -> wall metres
         std::unordered_set<long long> seenEdge;
+        std::unordered_map<long long, std::vector<lr::build3d::EdgeIn>> houseEdges;   // LR-242
+        std::unordered_set<long long> houseUnbuilt;
         std::set<std::pair<int, int>> wallV;   // LR-184: the plan's corners a wall touches
         for (const auto& [k, c] : chunks)
             for (const auto& e : arr(c.j, "edges")) {
@@ -6225,6 +6326,12 @@ struct Window::Impl : Ctx {
                 }
                 proto.mat = buildTex ? buildMatIn(setAt(mx, my), buildMatOf(piece)) : -1;
                 proto.built = built;
+                proto.building = bld;
+                if (bld >= 0) {   // LR-242: the house's walls for its 3D plan
+                    if (!built) houseUnbuilt.insert(bld);
+                    const int bm = buildMatOf(piece);
+                    houseEdges[bld].push_back({ex, ey, len, hz, proto.kind, bm >= 0 && bm < int(buildMats.size()) ? buildMats[std::size_t(bm)].name : std::string()});
+                }
                 proto.seed = hash2(int(bld & 0xffff), int((bld >> 16) & 0xffff), 180u);
                 proto.aged = bld >= 0 && aged(bld);
                 proto.edgeMid = (hz ? ex : ey) + len / 2, proto.edgeLen = len;
@@ -6242,6 +6349,7 @@ struct Window::Impl : Ctx {
                     wallBoxes.push_back(b);
                 }
             }
+        planHouses(houseEdges, houseUnbuilt, isOpen);
         if (none) return;
         std::unordered_map<long long, std::size_t> byBuilding;
         std::unordered_set<long long> seenCell;
@@ -6268,6 +6376,7 @@ struct Window::Impl : Ctx {
         for (const auto& [b, at] : byBuilding) {
             RoofSolid& rs = roofSolids[at];
             rs.building = b;
+            rs.house3d = house3dIds.count(b) > 0;
             int best = buildDefaultMat, most = 0;
             if (const auto mv = matVotes.find(b); mv != matVotes.end())
                 for (const auto& [m, n] : mv->second)
@@ -6305,6 +6414,7 @@ struct Window::Impl : Ctx {
                     c.x0 = px - cw / 2, c.x1 = px + cw / 2, c.y0 = py - cw / 2, c.y1 = py + cw / 2;
                     c.base = groundH(px, py), c.top = rs.base;
                     c.column = true, c.full = true;
+                    c.building = b, c.house3d = house3dIds.count(b) > 0;
                     const auto bs = buildSets.find(setAt(px, py));
                     c.colC = bs != buildSets.end() ? bs->second.column : hexc("#74502e");
                     if (bs != buildSets.end()) c.colSet = bs->first;
@@ -6312,6 +6422,232 @@ struct Window::Impl : Ctx {
                 }
             }
         }
+    }
+    // --- LR-242: procedural 3D houses (lr::build3d, content/sprites_2d/build3d.json) --------------------------
+    // A closed, built house of the sim (its walls, its rooms, the cells under its roof) becomes a plan; the
+    // generator makes its triangles and its own texture on the HouseWorker thread; the frame projects them
+    // with the camera into a gpu2d mesh that writes the depth (the walkers test against it). The old walls and
+    // roofs of that house stay in wallBoxes / roofSolids (the furniture leans on them) but are not drawn once
+    // its 3D house is there. Off: view3d.json solids.houses3d false or LR_2D_NO_HOUSE3D=1.
+    struct HousePlan {
+        long long building = -1;
+        lr::build3d::Plan plan;
+        std::uint64_t key = 0;
+        double x0 = 0, y0 = 0, x1 = 0, y1 = 0;   // the cells' box
+    };
+    std::vector<HousePlan> housePlans;
+    std::unordered_set<long long> house3dIds;
+    std::shared_ptr<const lr::build3d::Config> house3dCfg;
+    std::uint64_t house3dGen = 0;
+    struct House3d {
+        std::uint64_t key = 0, pending = 0;
+        lr::build3d::House h;
+        SDL_Texture* tex = nullptr;
+        GpuMesh mesh;
+        double tp = 0, c = 1, s = 0, pR = 0, pH = 0, dR = 0, dH = 0;
+        float bx0 = 0, by0 = 0, bx1 = 0, by1 = 0;   // the screen box with the camera at the origin
+        int seen = 0;
+        House3d() = default;
+        House3d(const House3d&) = delete;
+        House3d& operator=(const House3d&) = delete;
+        ~House3d() { drop(); }
+        void drop() {
+            mesh.reset();
+            if (tex) SDL_DestroyTexture(tex);
+            tex = nullptr;
+        }
+    };
+    std::unordered_map<long long, House3d> houses3d;
+    HouseWorker houseWorker;
+    int house3dFrame = 0;
+    void loadHouses3d(const std::filesystem::path& dir) {
+        const Json j = parseOr(readText(dir / "build3d.json"), Json::object());
+        house3dCfg = j.is_object() && j.contains("styles") ? std::make_shared<const lr::build3d::Config>(lr::build3d::loadConfig(j)) : nullptr;
+        ++house3dGen;
+        solidsKey = 0;   // the plans again
+    }
+    bool houses3dOn() const {
+        return house3dCfg && V3J.value("solids", Json::object()).value("houses3d", true) && !SDL_getenv("LR_2D_NO_HOUSE3D");
+    }
+    template <class IsOpen>
+    void planHouses(const std::unordered_map<long long, std::vector<lr::build3d::EdgeIn>>& edges, const std::unordered_set<long long>& unbuilt, const IsOpen& isOpen) {
+        housePlans.clear();
+        house3dIds.clear();
+        if (!houses3dOn()) return;
+        std::unordered_map<long long, std::vector<std::pair<int, int>>> roofCells, roomCells;
+        std::unordered_map<long long, int> topZ;
+        std::set<std::tuple<long long, int, int>> seenRoof, seenRoom;
+        std::unordered_set<long long> seenId;
+        for (const auto& [k, c] : chunks) {
+            for (const auto& r : arr(c.j, "roofs")) {
+                const long long b = ident(r, "building");
+                if (b < 0) continue;
+                const int rx = int(std::floor(num(r, "x"))), ry = int(std::floor(num(r, "y"))), len = std::max(1, int(std::lround(num(r, "len"))));
+                for (int dy = 0; dy < len; ++dy)
+                    for (int dx = 0; dx < len; ++dx)
+                        if (seenRoof.insert({b, rx + dx, ry + dy}).second) roofCells[b].push_back({rx + dx, ry + dy});
+            }
+            for (const auto& r : arr(c.j, "rooms")) {
+                const long long b = ident(r, "building");
+                if (b < 0 || !seenId.insert(ident(r, "id")).second) continue;
+                const int z = int(num(r, "z"));
+                topZ[b] = std::max(topZ[b], z);
+                if (z != 0) continue;
+                for (int y = int(num(r, "y0")); y < int(num(r, "y1")); ++y)
+                    for (int x = int(num(r, "x0")); x < int(num(r, "x1")); ++x)
+                        if (seenRoom.insert({b, x, y}).second) roomCells[b].push_back({x, y});
+            }
+        }
+        for (auto& [b, cells] : roofCells) {
+            const auto ei = edges.find(b);
+            const auto ri = roomCells.find(b);
+            if (unbuilt.count(b) || ei == edges.end() || ri == roomCells.end() || cells.empty()) continue;
+            std::sort(cells.begin(), cells.end());   // the same plan whatever order the chunks came in
+            HousePlan hp;
+            hp.building = b;
+            lr::build3d::Plan& p = hp.plan;
+            p.walls = lr::build3d::wallsFromEdges(ei->second, ri->second);
+            p.blocks = lr::build3d::blocksFromCells(cells);
+            if (p.walls.empty() || p.blocks.empty()) continue;
+            hp.x0 = hp.y0 = 1e18, hp.x1 = hp.y1 = -1e18;
+            for (const auto& [x, y] : cells) hp.x0 = std::min(hp.x0, double(x)), hp.y0 = std::min(hp.y0, double(y)), hp.x1 = std::max(hp.x1, double(x + 1)), hp.y1 = std::max(hp.y1, double(y + 1));
+            const std::string& set = setAt((hp.x0 + hp.x1) / 2, (hp.y0 + hp.y1) / 2);
+            p.style = set.empty() ? std::string("default") : set;
+            p.seed = hash2(int(b & 0xffff), int((b >> 16) & 0xffff), 242u);
+            p.base = 1e18;   // the lowest ground under the house: the walls go into the slope, nothing hangs
+            for (const auto& bk : p.blocks)
+                for (const auto& [cx, cy] : {std::pair<double, double>{bk.x0, bk.y0}, {bk.x1, bk.y0}, {bk.x0, bk.y1}, {bk.x1, bk.y1}, {(bk.x0 + bk.x1) / 2, (bk.y0 + bk.y1) / 2}})
+                    p.base = std::min(p.base, groundH(cx, cy));
+            p.floors = std::clamp(topZ[b] + 1, 1, 3);
+            p.open = isOpen(b);
+            KeyMix m;
+            m << house3dGen << std::uint64_t(p.seed) << std::uint64_t(p.floors) << std::uint64_t(p.open);
+            m.d(p.base).str(p.style);
+            for (const auto& w : p.walls) {
+                m.d(w.ax).d(w.ay).d(w.bx).d(w.by) << std::uint64_t(std::int64_t(w.outer));
+                m.str(w.material);
+                for (const auto& o : w.openings) m.d(o.u).d(o.v) << std::uint64_t(o.kind);
+            }
+            for (const auto& bk : p.blocks) m.d(bk.x0).d(bk.y0).d(bk.x1).d(bk.y1);
+            hp.key = m.k;
+            house3dIds.insert(b);
+            housePlans.push_back(std::move(hp));
+        }
+        for (WallBox& w : wallBoxes) w.house3d = w.building >= 0 && house3dIds.count(w.building) > 0;
+    }
+    // the finished houses from the thread: their pictures to textures
+    void pumpHouses3d() {
+        ++house3dFrame;
+        for (auto& d : houseWorker.take()) {
+            House3d& H = houses3d[d.building];
+            if (d.key != H.pending) continue;   // a newer plan is on its way
+            H.drop();
+            H.h = std::move(d.house);
+            H.key = d.key;
+            H.tp = 0;   // the mesh anew
+            const auto& A = H.h.atlas;
+            if (A.w <= 0 || A.h <= 0) continue;
+            H.tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, A.w, A.h);
+            if (!H.tex) continue;
+            SDL_SetTextureScaleMode(H.tex, SDL_SCALEMODE_NEAREST);
+            SDL_UpdateTexture(H.tex, nullptr, A.rgba.data(), A.w * 4);
+        }
+        if (house3dFrame % 120 == 0)   // the houses long out of sight
+            for (auto it = houses3d.begin(); it != houses3d.end();) it = house3dFrame - it->second.seen > 900 ? houses3d.erase(it) : std::next(it);
+    }
+    bool house3dShown(long long b) const {
+        const auto it = houses3d.find(b);
+        return it != houses3d.end() && it->second.tex;
+    }
+    void requestHouse3d(const HousePlan& hp) {
+        House3d& H = houses3d[hp.building];
+        H.seen = house3dFrame;
+        if (H.key == hp.key || H.pending == hp.key || !house3dCfg) return;
+        H.pending = hp.key;
+        houseWorker.post(hp.building, hp.key, hp.plan, house3dCfg);
+    }
+    // a face's light: the sides' light round the turn, the slopes towards the sky's
+    float house3dLight(const lr::build3d::Face& f) const {
+        const double up = std::max(0.0, double(f.nz));
+        const double side = sideLightAt(std::atan2(double(f.ny), double(f.nx)));
+        return float(side * (1 - up) + 1.08 * up);
+    }
+    void house3dSmoke(const House3d& H) {
+        if (!H.h.smoke) return;
+        const Json CHs = buildDetails.value("chimney", Json::object());
+        if (!CHs.value("smoke", true)) return;
+        RoofSmoke sm;
+        sm.on = true, sm.px = H.h.smokeX, sm.py = H.h.smokeY, sm.zt = H.h.smokeZ, sm.bh = std::uint32_t(H.key);
+        sm.n = std::clamp(CHs.value("smoke_puffs", 5), 1, 12);
+        sm.up = CHs.value("smoke_rise_m", 2.6);
+        sm.c = hexc(CHs.value("smoke_colour", std::string("#e8e4dc")).c_str());
+        drawRoofSmoke(sm);
+    }
+    // with the depth buffer: every house in sight as its mesh, before the drawables
+    void drawHouses3dGpu() {
+        const float ox = float(v3.cx - (v3.camX * v3.c - v3.camY * v3.s) * v3.tp);
+        const float oy = float(v3.cy - ((v3.camX * v3.s + v3.camY * v3.c) * v3.pR - v3.camH * v3.pH) * v3.tp);
+        const double od = -(v3.camX * v3.s + v3.camY * v3.c) * v3.dR - v3.camH * v3.dH;
+        const float W0 = -float(tilePx()) * 4, H0 = -float(tilePx()) * 8, W1 = mapW() + float(tilePx()) * 4, H1 = mapH() + float(tilePx()) * 8;
+        std::vector<House3d*> smoke;
+        for (const HousePlan& hp : housePlans) {
+            const auto it = houses3d.find(hp.building);
+            if (it == houses3d.end() || !it->second.tex) continue;
+            House3d& H = it->second;
+            if (H.tp != v3.tp || H.c != v3.c || H.s != v3.s || H.pR != v3.pR || H.pH != v3.pH || H.dR != v3.dR || H.dH != v3.dH || !H.mesh.m) {
+                H.mesh.reset();
+                H.tp = v3.tp, H.c = v3.c, H.s = v3.s, H.pR = v3.pR, H.pH = v3.pH, H.dR = v3.dR, H.dH = v3.dH;
+                std::vector<G2MeshVertex> mv;
+                mv.reserve(H.h.triangles() * 3);
+                H.bx0 = H.by0 = 1e30f, H.bx1 = H.by1 = -1e30f;
+                for (const auto& f : H.h.faces) {
+                    const float l = house3dLight(f);
+                    for (const auto& v : f.tris) {
+                        const float sx = float((v.x * v3.c - v.y * v3.s) * v3.tp), sy = float(((v.x * v3.s + v.y * v3.c) * v3.pR - v.z * v3.pH) * v3.tp);
+                        const float d = float((v.x * v3.s + v.y * v3.c) * v3.dR + v.z * v3.dH);
+                        mv.push_back({sx, sy, d, SDL_FColor{l, l, l, 1.0f}, v.u, v.v});
+                        H.bx0 = std::min(H.bx0, sx), H.by0 = std::min(H.by0, sy), H.bx1 = std::max(H.bx1, sx), H.by1 = std::max(H.by1, sy);
+                    }
+                }
+                if (!mv.empty()) H.mesh.m = g2_CreateMesh(ren, mv.data(), int(mv.size()));
+            }
+            if (!H.mesh.m || H.bx1 + ox < W0 || H.bx0 + ox > W1 || H.by1 + oy < H0 || H.by0 + oy > H1) continue;
+            g2_DrawMesh(ren, H.mesh.m, H.tex, ox, oy, float(od), float(kDepthZ));
+            smoke.push_back(&H);
+        }
+        for (House3d* H : smoke) house3dSmoke(*H);
+        if (prof.on) prof.n["h3.plans"] += int(housePlans.size()), prof.n["h3.drawn"] += int(smoke.size());
+    }
+    // without the depth buffer (LR_2D_RENDER=sdl): the house's triangles far first, as one drawable
+    void drawHouse3dSdl(const HousePlan& hp) {
+        const auto it = houses3d.find(hp.building);
+        if (it == houses3d.end() || !it->second.tex) return;
+        const House3d& H = it->second;
+        struct T {
+            double d;
+            SDL_Vertex v[3];
+        };
+        static std::vector<T> tris;
+        static std::vector<SDL_Vertex> vb;
+        tris.clear(), vb.clear();
+        for (const auto& f : H.h.faces) {
+            const float l = house3dLight(f);
+            for (std::size_t k = 0; k + 2 < f.tris.size(); k += 3) {
+                T t;
+                t.d = 0;
+                for (int m = 0; m < 3; ++m) {
+                    const auto& v = f.tris[k + std::size_t(m)];
+                    v3.project(v.x, v.y, v.z, t.v[m].position.x, t.v[m].position.y);
+                    t.v[m].color = {l, l, l, 1.0f}, t.v[m].tex_coord = {v.u, v.v};
+                    t.d += v3.depth(v.x, v.y, v.z) / 3;
+                }
+                tris.push_back(t);
+            }
+        }
+        std::sort(tris.begin(), tris.end(), [](const T& a, const T& b) { return a.d < b.d; });
+        for (const T& t : tris) vb.insert(vb.end(), t.v, t.v + 3);
+        if (!vb.empty()) SDL_RenderGeometry(ren, H.tex, vb.data(), int(vb.size()), nullptr, 0);
+        house3dSmoke(H);
     }
     // LR-184: a band of the grass: every tuft a quad whose top leans with the wind (a slow sway of its
     // own and the gusts that run over the field) and away from the feet of those who walk through
@@ -9840,6 +10176,7 @@ struct Window::Impl : Ctx {
         for (auto& [k, c] : chunks)
             if (c.tex) SDL_DestroyTexture(c.tex);
         groundMeshes.clear();   // LR-194: their GPU meshes go before the renderer
+        houses3d.clear();       // LR-242
         recSlots.clear();
         atlas.clear();
         bigAtlas.clear();
