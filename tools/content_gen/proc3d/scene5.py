@@ -29,6 +29,11 @@ TORSO = [("ELLIPSOID", (0, 0, 0.8), 0.2, (1.15, 0.72, 0.95)),
          ("ELLIPSOID", (0, 0, 0.6), 0.16, (1.0, 0.75, 1.0)),
          ("ELLIPSOID", (0, 0.01, 0.44), 0.19, (1.05, 0.8, 0.85))]
 
+# face anchor points on the head surface (body rest pose, world coords)
+FACE = {"eye_l": (0.075, -0.235, 1.155), "eye_r": (-0.075, -0.235, 1.155),
+        "brow_l": (0.08, -0.24, 1.21), "brow_r": (-0.08, -0.24, 1.21),
+        "mouth": (0, -0.24, 1.065), "head": (0, 0.0, 1.15)}
+
 SHOULDER_Z = 0.975   # top edge of the garment
 WAIST_Z = 0.6
 HEM_Z = 0.27
@@ -48,18 +53,16 @@ def body_and_head(root):
                ("ELLIPSOID", (0.26, 0.01, 1.12), 0.05, (0.5, 0.9, 1.2)), ("ELLIPSOID", (-0.26, 0.01, 1.12), 0.05, (0.5, 0.9, 1.2))]
     blob("head", head_el, sk, head, voxel=0.007, smooth=5)
     ell("nose", (0, -0.255, 1.1), (0.028, 0.03, 0.04), sk, head)
-    for x in (0.09, -0.09):
-        S3.eye("eye", x, -0.228, 1.15, 1.0, head)
-        ell("brow", (x, -0.235, 1.215), (0.045, 0.012, 0.012), hair, head, rot=(0, -8 if x > 0 else 8, 0))
-    ell("mouth", (0, -0.235, 1.035), (0.035, 0.01, 0.01), S3.flat("lips", LIPS), head)
+    # face anchors: no sculpted eyes/mouth (unreadable at 64 px/m); faces.py stamps pixel features here
+    P["face"] = {}
+    for key, co in FACE.items():
+        P["face"][key] = pivot("face_" + key, co, head)
     cap = [("ELLIPSOID", (0, 0.03, 1.19), 0.26, (1.0, 0.96, 1.0))]
-    h1 = shell("hair_cap", cap, hair, head, 0.022, 1.0, 1.6, voxel=0.007, ymin=-0.13)
+    h1 = shell("hair_cap", cap, hair, head, 0.022, 1.0, 1.6, voxel=0.007, ymin=0.0)
     S3.displace(h1, "WOOD", 0.02, 0.012, wood_type="BANDNOISE", noise_basis_2="SIN", turbulence=4)
-    shell("hair_front", cap, hair, head, 0.022, 1.2, 1.6, voxel=0.007)
-    for i in range(6):
-        a = math.radians(-55 + i * 22)
-        x0, y0 = math.sin(a) * 0.12, -math.cos(a) * 0.12
-        tube(f"lock{i}", [(x0, y0, 1.44), (x0 * 1.9, y0 * 1.9 - 0.02, 1.37), (x0 * 2.2, y0 * 2.1 - 0.03, 1.25)], 0.032, hair, head, taper=[1.0, 1.1, 0.4])
+    # hairline high on the forehead: the face stays open (RimWorld reads faces, not hair)
+    h2 = shell("hair_front", cap, hair, head, 0.022, 1.3, 1.6, voxel=0.007)
+    S3.displace(h2, "WOOD", 0.02, 0.01, wood_type="BANDNOISE", noise_basis_2="SIN", turbulence=4)
     ell("bun", (0, 0.24, 1.3), (0.1, 0.09, 0.1), hair, head)
     for side, x in (("l", 0.3), ("r", -0.3)):
         h = pivot("hand_" + side, (x, -0.02, 0.55), body)
@@ -179,9 +182,78 @@ def pawn7(root):
     return P
 
 
+def face_data(P, cam):
+    """per frame: anchor pixel, camera depth (same mapping as the depth pass), facing of the surface"""
+    from bpy_extras.object_utils import world_to_camera_view
+    sc = bpy.context.scene
+    bpy.context.view_layer.update()
+    W = sc.render.resolution_x; H = sc.render.resolution_y
+    fwd = cam.matrix_world.to_3x3() @ Vector((0, 0, -1))  # camera looks along -Z
+    hc = P["face"]["head"].matrix_world.translation
+    dg = bpy.context.evaluated_depsgraph_get()
+    out = {}
+    for k, e in P["face"].items():
+        p = e.matrix_world.translation
+        v = world_to_camera_view(sc, cam, p)
+        nrm = (p - hc).normalized()
+        hit, loc, *_ = sc.ray_cast(dg, p - fwd * 3.0, fwd, distance=3.2)
+        seen = (not hit) or (loc - p).length < 0.04  # nothing (hair, hand, spear) in front of it
+        out[k] = {"x": v.x * W, "y": (1 - v.y) * H, "seen": bool(seen), "facing": -nrm.dot(fwd)}
+    # which way the head points on screen: +1 right, -1 left (for profile features)
+    hfwd = P["head"].matrix_world.to_3x3() @ Vector((0, -1, 0))
+    right = cam.matrix_world.to_3x3() @ Vector((1, 0, 0))
+    out["turn"] = hfwd.dot(right)
+    out["toward"] = -hfwd.dot(fwd)
+    return out
+
+
+def snap_face(P):
+    """move each face anchor onto the real head surface (metaball heads are larger than their radii):
+    ray from the front along +Y, keep the first hit on a head mesh"""
+    sc = bpy.context.scene
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    for k, e in P["face"].items():
+        if k == "head":
+            continue
+        p = e.matrix_world.translation.copy()
+        hit, loc, *_ = sc.ray_cast(dg, Vector((p.x, -2.0, p.z)), Vector((0, 1, 0)), distance=3.0)
+        if hit:
+            e.location = e.parent.matrix_world.inverted() @ (loc + Vector((0, -0.004, 0)))
+    bpy.context.view_layer.update()
+
+
+def shoot(name, build, anim, frames, size_m, target_z, out):
+    import json
+    S.reset(); S.MATS.clear()
+    root = pivot("root", (0, 0, 0))
+    P = build(root)
+    S3.bake_modifiers()
+    snap_face(P)
+    cam = S.camera(int(size_m * S3.PPM), size_m, target_z)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, name + ".blend"))
+    for d, yaw in S.DIRS.items():
+        root.rotation_euler = Euler((0, 0, math.radians(yaw)))
+        for f in range(frames):
+            anim(P, f / frames)
+            base = os.path.join(out, f"{name}_{d}_{f}")
+            S3.render_passes(base)
+            with open(base + "_face.json", "w") as fh:
+                json.dump(face_data(P, cam), fh)
+
+
+def walk7(P, t):
+    """the walk of v3, with the head tipped back toward the camera: the face reads from the top-down view"""
+    S3.walk_pawn3(P, t)
+    P["head"].rotation_euler.x -= math.radians(HEAD_TILT)
+
+
+HEAD_TILT = 22
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
-    S3.shoot("pawn7", pawn7, S3.walk_pawn3, 4, 2.0, 0.9, OUT)
+    shoot("pawn7", pawn7, walk7, 4, 2.0, 0.9, OUT)
 
 
 if __name__ == "__main__":
