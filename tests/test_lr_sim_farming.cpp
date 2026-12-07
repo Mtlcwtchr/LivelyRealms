@@ -187,7 +187,7 @@ TEST(lr_sim_farm_year_closes) {
     // sown again - and nobody starves to death.
     World w = makeTestWorld(real(), worldCfg("spring"));
     installAi(w);
-    w.run(400 * kTicksPerDay);
+    w.run(calendarDays(400) * kTicksPerDay); // LR-248: a year and a month of the data's 360-day year
     int alive = 0, people = 0;
     for (const auto& [id, c] : w.characters()) {
         if (c.isAnimal()) continue;
