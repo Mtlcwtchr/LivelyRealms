@@ -72,6 +72,13 @@ TEST(lr_client2d_talk_window) {
     int chances = 0;
     for (const auto& sp : j["spheres"]) {
         CHECK(!sp["name"].get<std::string>().empty());
+        // LR-247: the sections hold every act of the sphere, once
+        std::size_t inSubs = 0;
+        for (const auto& sb : sp["subs"]) {
+            CHECK(!sb["name"].get<std::string>().empty());
+            inSubs += sb["acts"].size();
+        }
+        CHECK_EQ(inSubs, sp["acts"].size());
         for (const auto& a : sp["acts"]) {
             CHECK(!a["name"].get<std::string>().empty());
             if (!a["can"].get<bool>()) CHECK(!a["why"].get<std::string>().empty());
@@ -89,6 +96,20 @@ TEST(lr_client2d_talk_window) {
         for (std::size_t k = 0; k < j["spheres"][s]["acts"].size() && k < h["spheres"][s]["acts"].size(); ++k)
             if (j["spheres"][s]["acts"][k].value("chance", -1.0) != h["spheres"][s]["acts"][k].value("chance", -1.0)) moved = true;
     CHECK(moved);
+    // LR-247: one act's chance in every tone, for the wheel's tone step
+    std::string act;
+    for (const auto& sp : j["spheres"])
+        for (const auto& a : sp["acts"])
+            if (act.empty() && a.contains("chance")) act = a["id"].get<std::string>();
+    CHECK(!j.contains("act_tones"));
+    const Json at = c2::talkJson(w, t, acts, cat, me, other, "warm", act);
+    CHECK(at.contains("act_tones"));
+    CHECK_EQ(at["act_tones"]["act"].get<std::string>(), act);
+    CHECK_EQ(at["act_tones"]["tones"].size(), j["tones"].size());
+    for (const auto& tn : at["act_tones"]["tones"]) {
+        CHECK(!tn["name"].get<std::string>().empty());
+        CHECK(tn["chance"].get<double>() >= 0.0 && tn["chance"].get<double>() <= 1.0);
+    }
     // nobody to talk to: not ok
     CHECK(!c2::talkJson(w, t, acts, cat, me, me, "")["ok"].get<bool>());
     CHECK(!c2::talkJson(w, t, acts, cat, me, kNone, "")["ok"].get<bool>());

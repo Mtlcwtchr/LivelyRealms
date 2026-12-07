@@ -58,5 +58,12 @@
  "ui2d.trade.no_trade": "Торговли в этом мире нет.",
  "ui2d.trade.likes_mark": "любит",
  "ui2d.trade.dislikes_mark": "не любит",
- "ui2d.talk.open": "Поговорить"
+ "ui2d.talk.open": "Поговорить",
+ "ui2d.talk.hint": "ЦИФРЫ — ОТВЕТ · ПРОБЕЛ — СВОЁ СЛОВО · ESC — УЙТИ",
+ "ui2d.talk.wheel.q0": "Что сделать?",
+ "ui2d.talk.wheel.q1": "Какое дело?",
+ "ui2d.talk.wheel.q2": "Что именно?",
+ "ui2d.talk.wheel.q3": "Как сказать?",
+ "ui2d.talk.wheel.back": "ESC — НАЗАД",
+ "ui2d.talk.wheel.close": "ESC — ЗАКРЫТЬ"
 }
