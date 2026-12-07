@@ -349,6 +349,7 @@ add_library(lr_sim STATIC
         src/sim/ai_eval.cpp
         src/sim/animals.cpp
         src/sim/farming.cpp
+        src/sim/balance.cpp
         src/sim/weather.cpp
         src/sim/care.cpp
         src/sim/ai_utility.cpp
@@ -875,6 +876,7 @@ if(ASR_BUILD_TESTS)
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_sky.cpp)     # AL-110
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_nature.cpp)       # LR-200
     target_sources(lr_sim_tests PRIVATE tests/test_lr_survival.cpp)         # LR-212..217
+    target_sources(lr_sim_tests PRIVATE tests/test_lr_balance.cpp)          # LR-237/LR-218
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_crops.cpp)   # AL-112
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_relief.cpp)  # LR-156
     target_sources(lr_sim_tests PRIVATE tests/test_lr_need_tiers.cpp)       # LR-140

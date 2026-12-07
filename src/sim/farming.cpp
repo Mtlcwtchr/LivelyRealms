@@ -289,6 +289,9 @@ void cropsDaily(World& w) {
         const bool window = inWindow(doy, cd->sowFrom, cd->sowTo);
         // Tilled ground nobody sowed goes back to weeds once the window closes.
         if (!window && s["tilled"] > 0) s["tilled"] = 0;
+        // LR-218: half-tilled ground left from the window (keep_progress) goes the same way
+        if (!window)
+            for (auto it = s.begin(); it != s.end();) it = it->first.rfind("work:", 0) == 0 ? s.erase(it) : std::next(it);
         const bool growing = s["sown"] > 0;
         // LR-210: what is left standing of the last crop (less than a reaping)
         // is ploughed under when the sowing opens, the field is not held by it

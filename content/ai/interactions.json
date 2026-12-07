@@ -4737,6 +4737,7 @@
    "cost": 6,
    "fsm": "Work",
    "reserve": true,
+   "keep_progress": true,
    "_doc": "вскопать/вспахать одну полосу; только в окно сева и только под имеющиеся семена",
    "_part": "H"
   },
@@ -5477,6 +5478,7 @@
    "cost": 5,
    "fsm": "Work",
    "reserve": true,
+   "keep_progress": true,
    "_part": "H2"
   },
   {

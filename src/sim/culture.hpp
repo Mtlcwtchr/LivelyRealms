@@ -81,6 +81,7 @@ struct CultureRules {
     struct Tradition {
         double start = 0.85, gain = 0.06, normShare = 0.25, fade = 0.004, fixed = 0.7, forming = 0.25, lost = 0.03, seed = 0.08;
         int weightTtlDays = 1;
+        double weightMult = 0.0; // LR-218: > 0 - a goal weight bends the goal's own score (× 1 + w × this), not adds to it
     } tradition;
     struct Faith {
         double basePiety = 0.45, relax = 0.01, convertBelow = 0.35, convertBase = 0.04, keep = 0.5;

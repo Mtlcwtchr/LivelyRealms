@@ -483,6 +483,7 @@ struct InteractionDef {
     double cost = 1.0;
     std::string fsm = "Interact";
     bool reserve = false;
+    bool keepProgress = false; // LR-218: work broken off stays done on the target (stock "work:<id>") for the next one
     bool goap = true;
     bool primitive = false;  // LR-214: simple handcraft by hand (the self menu lists it always, with what is missing)
     std::vector<std::string> legal;
