@@ -222,20 +222,34 @@ class Lpc:
         pl = self.plan(spec)
         F = LPC.get('frame', 64)
         poses = LPC.get('poses', {})
-        def choose(name, i):
-            ps = poses.get(name, {})
-            fr = ps.get('frames') or [0]
-            return ps.get('anim', 'walk'), fr[max(0, i) % len(fr)]
-        if pose.get('step', -1) >= 0: anim, fr = choose('walk', pose['step'])
-        elif pose.get('work'): anim, fr = choose('work', pose.get('swing', 0))
-        else: anim, fr = choose('stand', 0)
-        sheets = [self.sheet(p, pl['body'], anim, pl['iris']) for p in pl['parts']]
-        if any(s is None for s in sheets):
-            anim, fr = choose('stand', 0)
-            sheets = [self.sheet(p, pl['body'], anim, pl['iris']) for p in pl['parts']]
-            if any(s is None for s in sheets): return None
         rows = LPC.get('rows', {})
-        row = rows.get(side, {'N': 0, 'W': 1, 'E': 3}.get(side, 2))
+        side_row = rows.get(side, {'N': 0, 'W': 1, 'E': 3}.get(side, 2))
+        # LR-233: a named move (act + frame), else walk / work / stand; a layer without the move's sheet draws the
+        # pose's standin (a still frame), else the whole figure takes its fallback move (at last: stand)
+        if pose.get('act') and pose['act'] in poses: name, idx = pose['act'], pose.get('frame', 0)
+        elif pose.get('step', -1) >= 0: name, idx = 'walk', pose['step']
+        elif pose.get('work'): name, idx = 'work', pose.get('swing', 0)
+        else: name, idx = 'stand', 0
+        sheets = None
+        for _ in range(6):
+            ps = poses.get(name, {})
+            anim = ps.get('anim', 'walk')
+            frs = ps.get('frames') or [0]
+            fr = frs[max(0, idx) % len(frs)]
+            row = ps['row'] if isinstance(ps.get('row'), int) else side_row
+            si = ps.get('standin', {})
+            use = []
+            for p in pl['parts']:
+                s = self.sheet(p, pl['body'], anim, pl['iris'])
+                f_, r_ = fr, row
+                if s is None and si.get('anim'): s, f_, r_ = self.sheet(p, pl['body'], si['anim'], pl['iris']), si.get('frame', 0), side_row
+                if s is None: use = None; break
+                use.append((s, f_, r_))
+            if use is not None: sheets = use; break
+            if name == 'stand': return None
+            fb = ps.get('fallback', 'stand')
+            name = fb if fb in poses else 'stand'
+        if not sheets: return None
         pp = {} if pl['child'] else pl['people']
         HF = F                                   # the human frame; FF: the picture (a centaur's is bigger)
         FF = pp.get('frame', F)
@@ -250,9 +264,9 @@ class Lpc:
         F = FF
         out = [(0, 0, 0, 0)] * (F * F)
         line = [0] * (F * F)
-        for part, (w, h, spx, sline) in zip(pl['parts'], sheets):
+        for part, ((w, h, spx, sline), pf, pr) in zip(pl['parts'], sheets):
             lf = LPC['layers'][part[2]].get('frame', HF)
-            x0, y0 = fr * lf, row * lf
+            x0, y0 = pf * lf, pr * lf
             if x0 + lf > w or y0 + lf > h: continue
             ox, oy = (0, 0) if lf == F else (at[0], at[1] + bob)
             cut = clip if lf == HF and part[2] not in pl['free'] else None
@@ -394,7 +408,7 @@ def check():
 
 
 def missing_files(images):
-    return sorted({f for l in LPC['layers'].values() for b in l['paths'].values() for a, f in b.items() if images.get(f) is None and a == 'walk'})
+    return sorted({f for l in LPC['layers'].values() for b in l['paths'].values() for a, f in b.items() if a == 'walk' and images.get(f) is None})
 
 
 def main():
@@ -421,11 +435,13 @@ def main():
     S = specs()
     if a.dump:
         out = []
-        poses = [{'step': -1}, {'step': 1}, {'step': -1, 'work': 1, 'swing': 1}]
+        poses = [{'step': -1}, {'step': 1}, {'step': -1, 'work': 1, 'swing': 1},   # LR-233: + the moves of fights
+                 {'act': 'thrust', 'frame': 5}, {'act': 'shoot', 'frame': 9}, {'act': 'cast', 'frame': 3}, {'act': 'hurt', 'frame': 1},
+                 {'act': 'fall', 'frame': 5}, {'act': 'slash', 'frame': 3}]
         for i, s in enumerate(S):
             if i % 3: continue
             for side in 'NWSE':
-                pose = poses[(i // 3 + 'NWSE'.index(side)) % 3]
+                pose = poses[(i // 3 * 3 + 'NWSE'.index(side)) % len(poses)]
                 px = lpc.frame(s, side, pose)
                 if px is None: continue
                 raw = bytes(v for p in px for v in p)

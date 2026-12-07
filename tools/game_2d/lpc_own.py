@@ -27,8 +27,9 @@ L2 = json.load(open(DATA, encoding='utf-8'))['layers']
 
 SS = ''   # lpc2d.json root + '/', set in main
 F = 64
-ANIMS = {'walk': 9, 'slash': 6}
+ANIMS = {'walk': 9, 'slash': 6, 'thrust': 8, 'spellcast': 7, 'shoot': 13, 'hurt': 6}   # LR-233: + thrust, spellcast, shoot, hurt
 DIRS = ['N', 'W', 'S', 'E']
+ROWS = {'hurt': ['S']}   # LR-233: LPC's hurt sheet has one row (seen from the south)
 G = {1: (20, 16, 18), 2: (88, 88, 88), 3: (128, 128, 128), 4: (172, 172, 172), 5: (220, 220, 220)}
 def lum(c): return .299*c[0] + .587*c[1] + .114*c[2]
 def load(p):
@@ -60,7 +61,7 @@ def save(ix, name, anim):
     os.makedirs(os.path.dirname(p), exist_ok=True)
     Image.fromarray(torgba(ix) if ix.ndim == 2 else ix).save(p)
 def frames(anim):
-    for r, d in enumerate(DIRS):
+    for r, d in enumerate(ROWS.get(anim, DIRS)):
         for f in range(ANIMS[anim]):
             yield d, r, f, (slice(r*F, r*F+F), slice(f*F, f*F+F))
 def bbox(m):
@@ -418,6 +419,7 @@ def gen_horse():
             c = np.zeros(pants.shape + (4,), np.uint8)
             for d, r, f, sl in frames(anim):
                 p = pants[sl]; bb = bbox(p)
+                if bb is None: continue   # LR-233: a frame without legs (an empty cell of a sheet)
                 m = p.copy(); m[bb[1] + 5:, :] = True
                 # rows of the hips: only between the outer pants columns
                 c[sl][m] = (255, 0, 255, 255)
@@ -766,7 +768,11 @@ def gen_tools():
                     if h is None: continue
                     hx, hy, ax, ay = h
                     face = {'E': 1, 'W': -1, 'S': 1, 'N': 1}[d]
-                    if anim == 'walk' or t in ('bread', 'basket', 'bucket'):
+                    if anim == 'thrust' and t not in ('bread', 'basket', 'bucket'):   # LR-233: a thrust points along the forearm
+                        tx, ty = ax, ay
+                    elif anim in ('shoot', 'spellcast', 'hurt') and t in UPRIGHT:   # LR-233: the bow drawn, the staff raised, upright
+                        tx, ty = rot(0, -1, 0)
+                    elif anim == 'walk' or t in ('bread', 'basket', 'bucket'):
                         if t in UPRIGHT: tx, ty = rot(0, -1, UPRIGHT[t] * face)
                         else: tx, ty = rot(0, -1, 35 * face)
                     else:

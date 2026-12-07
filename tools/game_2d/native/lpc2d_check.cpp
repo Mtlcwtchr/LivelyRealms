@@ -60,6 +60,7 @@ int main(int argc, char** argv) {
         PawnPose p;
         const auto& ps = d["pose"];
         p.step = ps.value("step", -1), p.work = ps.value("work", 0), p.swing = ps.value("swing", 0);
+        p.act = ps.value("act", std::string()), p.frame = ps.value("frame", 0);   // LR-233
         const char side = d["side"].get<std::string>()[0];
         const Pixels g = lpcPixels(f, side, p);
         const std::string want = b64decode(d["rgba"].get<std::string>());

@@ -23,6 +23,10 @@ struct FightPose {
     double kneel = 0;      // yield
     double flash = 0;      // 0..1 of the hit flash
     ui::Colour flashColour{1, 0.2f, 0.1f, 1};
+    // LR-233: the LPC move being played (lpc2d.json poses: slash, thrust, shoot, hurt, fall; "" = the guard stance),
+    // how far it is (0..1) and where in it the blow lands (lpcMoveFrame)
+    std::string act;
+    double actU = 0, actHit = 0.5;
 };
 
 class Fight2d {
@@ -73,6 +77,10 @@ private:
     };
     struct Show {
         long long id = 0, a = -1, b = -1;
+        // LR-234: a fight opened with shots: the shooter stands, the other closes in from gap0 (m) to the
+        // spacing by rangedEnd (ms of the show)
+        long long shooter = -1;
+        double gap0 = 0, rangedEnd = 0;
         double start = 0, length = 0;
         double roundMs = 1500;
         int rounds = 0;
@@ -88,6 +96,10 @@ private:
         bool glow;
         double stainUntil;
     };
+    struct Stuck {   // LR-234: a missed arrow (javelin...) in the ground for a while
+        double x, y, born, dx, dy;
+        std::string weapon;
+    };
     struct Floater {
         double x, y, born;
         std::string text;
@@ -100,6 +112,13 @@ private:
     const Exchange* current(const Show& s, double t) const;
     void drawWeapon(Ctx& c, const Show& s, const Exchange* e, long long who, double t, float sc);
     void line(Ctx& c, double x0, double y0, double x1, double y1, float w, const ui::Colour& col);
+    // LR-234: ranged: where the other stands off at t, the flight of a shot, the missile, the bow in the hand
+    double gapExtra(const Show& s, double t) const;
+    bool flight(const Show& s, const Exchange& e, double t, double& x, double& y, double& z, double& vx, double& vy, double& vz) const;
+    void drawMissile(Ctx& c, const std::string& weapon, double x, double y, double z, double vx, double vy, double vz, double age, float sc);
+    void drawBow(Ctx& c, const Show& s, const Exchange* e, long long who, double t, float sc);
+    const Json& projectile(const std::string& weapon) const;
+    std::string moveOf(const Exchange& e) const;
     double rnd(std::uint32_t& s) const;
     double phase(const char* k, double d) const;
 
@@ -108,6 +127,7 @@ private:
     std::deque<Show> shows_;
     std::vector<Particle> parts_;
     std::vector<Floater> floats_;
+    std::vector<Stuck> stuck_;
     std::uint32_t rng_ = 12345;
 };
 

@@ -73,6 +73,10 @@ struct PawnPose {
     int dip = 0;          // 0 | 1: idle breath, the head a pixel down
     bool blink = false;   // eyes shut
     int work = 0;         // LR-175: 1 at work (with swing): LPC figures play their blow
+    // LR-233: a named move of lpc2d.json poses (slash, thrust, shoot, cast, hurt, fall...) and the index into its
+    // frames; empty: walk / work / stand as above. Only LPC figures play it (the others stand).
+    std::string act;
+    int frame = 0;
     std::string key() const;
 };
 
