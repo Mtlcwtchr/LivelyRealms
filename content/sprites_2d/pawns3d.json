@@ -1,0 +1,52 @@
+{
+ "_doc": "LR-250: люди из 3D-моделей (content/models3d/*.glb, экспорт tools/content_gen/proc3d/export_gltf.py из .blend), нарисованные пикселями (src/client2d/pawn3d). enabled: вкл/выкл (env LR_2D_PAWN3D=1/0 главнее). peoples: каким народам (пусто = всем, у кого есть модель); дети пока по-старому. models: id -> file, skin (материал кожи для лиц), hide_bare (что прятать у голого). pick: пол -> модель. height_world_px: рост модели в пикселях мира (как LPC: 49 арт-px * 0.4333 = 21). ppm: пиксели на метр рендера = экранные пиксели на метр, в пределах [ppm_min, ppm_max], шаг ppm_step (кэш). dirs: сколько поворотов кэшировать на круг; frames: кадров шага; walk_ms: цикл шага; queue_max: сколько картинок ждёт фонового потока (печь кадры пешек в фоне, LR_2D_SYNC_PAWN3D=1 — в кадре); пока картинка печётся, пешка показывает прошлую. camera: pitch_deg, если вид не 3D. style: свет/рампы/контур как pixelize3.py; faces: штампы лиц как faces.py (палитра '#rrggbb', '.' не трогает пиксель).",
+ "enabled": false,
+ "peoples": ["hellene", "northman", "woodfolk", "steppe_folk", "nilote", "human"],
+ "children": false,
+ "models": {
+  "pawn_f": {"file": "content/models3d/pawn_f.glb", "skin": "skin", "hide_bare": ["chiton", "belt", "knot", "knot_end", "fibula"]},
+  "pawn_m": {"file": "content/models3d/pawn_m.glb", "skin": "skin", "hide_bare": ["chiton", "belt", "knot", "knot_end", "fibula"]}
+ },
+ "pick": {"f": "pawn_f", "m": "pawn_m"},
+ "height_world_px": 21,
+ "ppm_min": 16,
+ "ppm_max": 96,
+ "ppm_step": 4,
+ "dirs": 16,
+ "frames": 8,
+ "walk_ms": 1100,
+ "queue_max": 64,
+ "camera": {"pitch_deg": 56},
+ "walk": {"bob": 0.012, "sway_deg": 1.2, "yaw_deg": 1.5, "head_tilt_deg": 10, "head_yaw_deg": 1.0, "hand_swing": 0.07, "hand_lift": 0.01},
+ "style": {
+  "light": [-0.55, 0.62, 0.56],
+  "rim": [0.8, 0.25, -0.1],
+  "cool": [72, 62, 118],
+  "warm": [255, 236, 170],
+  "cuts": [0.3, 0.52, 0.74],
+  "rim_cut": 0.72,
+  "rim_max_z": 0.45,
+  "line_gap_m": 0.06,
+  "ao_radius_m": 0.03,
+  "ao_gap_m": 0.03,
+  "ao_k": 0.55,
+  "pad": 2
+ },
+ "faces": {
+  "skin": "skin",
+  "min_ppm": 28,
+  "flat_rx_m": 0.164,
+  "flat_ry_m": 0.14,
+  "seen_tol_m": 0.04,
+  "min_facing": 0.1,
+  "stamps": {
+   "eye": ["wk", "kk", "kk"],
+   "eye_side": ["k", "k", "k"],
+   "brow": [".bb", "bb."],
+   "brow_side": ["bb"],
+   "mouth": ["mmm"],
+   "mouth_side": ["m"]
+  },
+  "palette": {"k": "#22161a", "w": "#eee6da", "b": "#3a221a", "m": "#783632"}
+ }
+}

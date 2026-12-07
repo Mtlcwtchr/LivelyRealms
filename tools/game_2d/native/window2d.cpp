@@ -21,6 +21,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <chrono>
 #include <condition_variable>
 #include <deque>
 #include <functional>
@@ -56,6 +57,7 @@
 #include "native/fight2d.hpp"
 #include "native/figure2d.hpp"
 #include "native/lpc2d.hpp"
+#include "client2d/pawn3d.hpp"
 #include "native/pixels2d.hpp"
 #include "native/view3d.hpp"
 #include "native/gpu2d_shaders.h"   // LR-194: the GPU programs of the map (the grass)
@@ -254,6 +256,7 @@ struct Vis {
     int bob = 0;
     bool moving = false, driven = false;
     double walked = 0;   // LR-139: metres walked, the step of the walk cycle
+    double hx = 0, hy = 1;   // LR-250: where one faces in the world (x east, y south), for the 3D pawns' turn
 };
 
 struct Bubble {
@@ -275,6 +278,91 @@ std::string utf8Cut(const std::string& s, std::size_t maxCodepoints) {
     }
     return at >= s.size() ? s : s.substr(0, at) + "…";
 }
+
+// LR-250: the 3D pawns are baked to pixels on a thread of their own (a few ms a picture): the frame posts what
+// it wants and takes the finished pictures. LR_2D_SYNC_PAWN3D=1: baked in the frame itself.
+class Pawn3dWorker {
+public:
+    struct Look {
+        lr::pawn3d::Style style;
+        lr::pawn3d::FaceKit faces;
+    };
+    struct Job {
+        std::string key;
+        int gen = 0;
+        std::shared_ptr<const lr::pawn3d::Model> model;
+        std::shared_ptr<const Look> look;
+        lr::pawn3d::Pose pose;
+        lr::pawn3d::Camera cam;
+        int maxSize = 128;
+    };
+    struct Done {
+        std::string key;
+        int gen = 0;
+        lr::pawn3d::Image image;
+        double ppm = 0, ms = 0;
+    };
+    ~Pawn3dWorker() {
+        {
+            std::lock_guard<std::mutex> l(mu_);
+            stop_ = true;
+        }
+        cv_.notify_all();
+        if (th_.joinable()) th_.join();
+    }
+    void post(Job j) {
+        if (SDL_getenv("LR_2D_SYNC_PAWN3D")) {
+            Done d = bake(j);
+            std::lock_guard<std::mutex> l(mu_);
+            done_.push_back(std::move(d));
+            return;
+        }
+        std::lock_guard<std::mutex> l(mu_);
+        jobs_.push_back(std::move(j));
+        if (!th_.joinable()) th_ = std::thread([this] { run(); });
+        cv_.notify_one();
+    }
+    std::size_t waiting() {
+        std::lock_guard<std::mutex> l(mu_);
+        return jobs_.size();
+    }
+    std::vector<Done> take() {
+        std::lock_guard<std::mutex> l(mu_);
+        std::vector<Done> out = std::move(done_);
+        done_.clear();
+        return out;
+    }
+
+private:
+    static Done bake(const Job& j) {
+        const auto t0 = std::chrono::steady_clock::now();
+        Done d{j.key, j.gen, {}, 0, 0};
+        d.image = lr::pawn3d::bakeFit(*j.model, j.pose, j.cam, j.look->style, &j.look->faces, j.maxSize, d.ppm);
+        d.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        return d;
+    }
+    void run() {
+        for (;;) {
+            Job j;
+            {
+                std::unique_lock<std::mutex> l(mu_);
+                cv_.wait(l, [this] { return stop_ || !jobs_.empty(); });
+                if (stop_) return;
+                j = std::move(jobs_.front());
+                jobs_.pop_front();
+            }
+            Done d = bake(j);
+            std::lock_guard<std::mutex> l(mu_);
+            done_.push_back(std::move(d));
+        }
+    }
+    std::mutex mu_;
+    std::condition_variable cv_;
+    std::deque<Job> jobs_;
+    std::vector<Done> done_;
+    std::thread th_;
+    bool stop_ = false;
+};
 
 // LR-242: the procedural 3D houses are made on a thread of their own (a house paints its pictures on the CPU,
 // tens of milliseconds): the frame posts a plan and takes the finished house when it is there.
@@ -360,6 +448,7 @@ struct Window::Impl : Ctx {
     bool pixelFont = false;
     Atlas atlas;
     Atlas bigAtlas{102};   // LR-165: the 96x96 figures
+    Atlas p3Atlas{130};    // LR-250: the 3D pawns baked to pixels (up to 128 px)
     Atmos atmos;             // AL-110: light, shadows, weather
     Host* host = nullptr;
     float U = 1.0f;          // the interface's scale (the display's)
@@ -2030,6 +2119,159 @@ struct Window::Impl : Ctx {
         if (!s.is_object()) return;
         for (const auto& [k, v] : s.items()) applySetting(k, v);
     }
+    // ---- LR-250: 3D pawns (content/sprites_2d/pawns3d.json, src/client2d/pawn3d) ------------------------
+    // A model is baked to a pixel picture for its turn against the camera (dirs a circle), the walk's frame,
+    // the camera's look (View3d's pR/pH: the same projection as the relief and the 3D houses) and the pixels
+    // per metre on the screen now (a zoom re-bakes, in ppm_step steps), on the Pawn3dWorker thread, and kept in
+    // its own atlas. Until a picture is there the pawn shows its last one (or the old figure, the first time).
+    Json P3 = Json::object();
+    struct P3Model {
+        std::shared_ptr<const lr::pawn3d::Model> m;
+        std::filesystem::file_time_type t{};
+    };
+    std::map<std::string, P3Model> p3Models;
+    struct P3Pic {
+        Sprite sprite;
+        int size = 0, footX = 0, footY = 0;
+        double ppm = 0;
+    };
+    std::unordered_map<std::string, P3Pic> p3Pics;
+    std::unordered_set<std::string> p3Pending;
+    std::unordered_map<long long, std::string> p3Last;   // a pawn's last picture
+    std::shared_ptr<const Pawn3dWorker::Look> p3Look = std::make_shared<Pawn3dWorker::Look>();
+    lr::pawn3d::WalkCfg p3Walk;
+    Pawn3dWorker p3Worker;
+    int p3Gen = 0;
+    void loadPawns3d() {
+        const auto path = root / "content/sprites_2d/pawns3d.json";
+        std::error_code ec;
+        p3Time = std::filesystem::last_write_time(path, ec);
+        P3 = parseOr(readText(path), Json::object());
+        if (!P3.is_object()) P3 = Json::object();
+        auto look = std::make_shared<Pawn3dWorker::Look>();
+        look->style = lr::pawn3d::loadStyle(P3.value("style", Json::object()));
+        look->faces = lr::pawn3d::loadFaces(P3.value("faces", Json::object()));
+        p3Look = look;
+        p3Walk = lr::pawn3d::loadWalk(P3.value("walk", Json::object()));
+        p3Models.clear();
+    }
+    // a model file changed on disk (a new export from Blender): read again
+    bool p3ModelsChanged() const {
+        for (const auto& [mid, pm] : p3Models) {
+            if (!P3.contains("models") || !P3["models"].contains(mid)) return true;
+            std::error_code ec;
+            const auto t = std::filesystem::last_write_time(root / P3["models"][mid].value("file", std::string()), ec);
+            if (!ec && t != pm.t) return true;
+        }
+        return false;
+    }
+    void p3Clear() {
+        p3Atlas.clear();
+        p3Pics.clear();
+        p3Pending.clear();
+        p3Last.clear();
+        ++p3Gen;   // pictures still being baked for the old data are dropped
+    }
+    bool pawns3dOn() const {
+        if (const char* e = SDL_getenv("LR_2D_PAWN3D")) return *e == '1';
+        return P3.value("enabled", false);
+    }
+    std::shared_ptr<const lr::pawn3d::Model> p3Model(const std::string& mid) {
+        if (auto it = p3Models.find(mid); it != p3Models.end()) return it->second.m;
+        P3Model& pm = p3Models[mid];
+        if (!P3.contains("models") || !P3["models"].contains(mid)) return nullptr;
+        const auto file = root / P3["models"][mid].value("file", std::string());
+        std::error_code ec;
+        pm.t = std::filesystem::last_write_time(file, ec);
+        auto m = std::make_shared<lr::pawn3d::Model>();
+        std::string e;
+        if (lr::pawn3d::loadGltfFile(file.string(), *m, e) && m->height > 0) pm.m = m;
+        else std::cerr << "pawns3d: " << mid << ": " << e << std::endl;
+        return pm.m;
+    }
+    // the model a figure takes ("" none): its people in "peoples" (empty: any), not a child unless "children"
+    std::string p3ModelOf(const FigureSpec& f) const {
+        if (f.child && !P3.value("children", false)) return "";
+        const Json ps = P3.value("peoples", Json::array());
+        if (ps.is_array() && !ps.empty() && std::find(ps.begin(), ps.end(), Json(f.people)) == ps.end()) return "";
+        const Json pick = P3.value("pick", Json::object());
+        const std::string mid = pick.value(f.fem ? "f" : "m", std::string());
+        return P3.contains("models") && P3["models"].contains(mid) ? mid : "";
+    }
+    // the finished pictures into the atlas (once a frame)
+    void p3Take() {
+        for (auto& d : p3Worker.take()) {
+            if (d.gen != p3Gen) continue;
+            p3Pending.erase(d.key);
+            P3Pic pic;
+            const lr::pawn3d::Image& im = d.image;
+            const int S = std::max(im.w, im.h);
+            if (S > 0) {
+                Pixels px;
+                px.size = S;
+                px.px.assign(std::size_t(S) * std::size_t(S), 0);
+                const int ox = (S - im.w) / 2, oy = S - im.h;   // the feet at the bottom, centred
+                for (int y = 0; y < im.h; ++y)
+                    std::memcpy(px.px.data() + std::size_t(y + oy) * std::size_t(S) + std::size_t(ox), im.px.data() + std::size_t(y) * std::size_t(im.w), std::size_t(im.w) * 4);
+                pic.sprite = p3Atlas.put(d.key, px);
+                pic.size = S, pic.footX = im.footX + ox, pic.footY = im.footY + oy, pic.ppm = d.ppm;
+            }
+            if (prof.on) prof.ms["p3.bake"] += d.ms, ++prof.n["p3.bake"];   // LR_2D_PROFILE: the bakes (on the thread) and their ms
+            p3Pics[d.key] = pic;
+        }
+        if (p3Pics.size() > 4000) p3Clear();   // a long session: start the cache again
+    }
+    // the picture of a person drawn as a 3D model now, and the screen pixels per picture pixel; nullptr: not one
+    const P3Pic* pawn3dPic(const FigureSpec& f, const Json& p, const Vis& v, long long id, float sc, float& unit) {
+        if (!pawns3dOn()) return nullptr;
+        const std::string mid = p3ModelOf(f);
+        if (mid.empty()) return nullptr;
+        const auto m = p3Model(mid);
+        if (!m) return nullptr;
+        // screen pixels per metre of this person; the render's ppm in steps (the cache), within the bounds
+        const double want = P3.value("height_world_px", 21.0) / double(m->height) * heightK(p) * double(sc);
+        const double step = std::max(1.0, P3.value("ppm_step", 4.0));
+        const double ppm = std::clamp(std::round(want / step) * step, P3.value("ppm_min", 16.0), P3.value("ppm_max", 96.0));
+        // the camera: the 3D view's own numbers (pawns, relief and houses in one projection), else a pitch
+        lr::pawn3d::Camera cam = lr::pawn3d::Camera::pitch(P3.value("camera", Json::object()).value("pitch_deg", 56.0), ppm);
+        if (use3d()) cam.pR = v3.pR, cam.pH = v3.pH, cam.dR = v3.dR, cam.dH = v3.dH;
+        const double c = use3d() ? v3.c : 1.0, s = use3d() ? v3.s : 0.0;
+        const double fx = v.hx * c - v.hy * s, fy = v.hx * s + v.hy * c;   // the heading on the screen (as sideOf)
+        const int dirs = std::max(4, P3.value("dirs", 16));
+        constexpr double kTau = 6.28318530717958647692;
+        const int di = ((int(std::lround(std::atan2(fx, fy) / kTau * dirs)) % dirs) + dirs) % dirs;   // 0: towards the viewer
+        cam.turn = di * kTau / dirs;
+        const int frames = std::max(1, P3.value("frames", 8));
+        const double cyc = std::max(100.0, P3.value("walk_ms", 1100.0));
+        const int fr = v.moving ? int(std::fmod(nowMs() + double((id * 137) % 1000), cyc) / cyc * frames) % frames : -1;
+        const bool bare = f.outfit.empty() && !hideNudity;
+        char key[200];
+        std::snprintf(key, sizeof key, "%s|%d|%d|%d|%d|%.0f|%.3f|%.3f", mid.c_str(), int(bare), di, fr, dirs, ppm, cam.pR, cam.pH);
+        auto shown = [&](const std::string& k) -> const P3Pic* {
+            const auto it = p3Pics.find(k);
+            if (it == p3Pics.end() || !it->second.sprite) return nullptr;
+            unit = float(want / it->second.ppm);
+            if (prof.on) ++prof.n["p3.drawn"];
+            return &it->second;
+        };
+        if (const P3Pic* pic = shown(key)) {
+            p3Last[id] = key;
+            return pic;
+        }
+        if (!p3Pending.count(key) && p3Worker.waiting() < std::size_t(std::max(1, P3.value("queue_max", 64)))) {
+            lr::pawn3d::Pose pose = lr::pawn3d::walkPose(p3Walk, fr < 0 ? 0.0 : double(fr) / frames, fr >= 0);
+            if (bare)
+                for (const auto& h : P3["models"][mid].value("hide_bare", Json::array())) pose.hide.insert(h.get<std::string>());
+            p3Pending.insert(key);
+            p3Worker.post({key, p3Gen, m, p3Look, std::move(pose), cam, 128});
+            if (SDL_getenv("LR_2D_SYNC_PAWN3D")) {
+                p3Take();
+                if (const P3Pic* pic = shown(key)) return p3Last[id] = key, pic;
+            }
+        }
+        const auto last = p3Last.find(id);   // still baking: the last picture of this pawn meanwhile
+        return last != p3Last.end() ? shown(last->second) : nullptr;
+    }
     Sprite figureSprite(const FigureSpec& f, char side, const PawnPose& pose) {
         if (lpcCovers(f)) {   // LR-175: the LPC person restyled (lpc2d.json), else the 48x64 figure
             const std::string k = "l:" + f.key() + side + pose.key();
@@ -2100,6 +2342,7 @@ struct Window::Impl : Ctx {
         std::cout << "renderer: " << SDL_GetRendererName(ren) << std::endl;
         atlas.attach(ren);
         bigAtlas.attach(ren);
+        p3Atlas.attach(ren);
         atmos.attach(ren);
         ui.init(ren);
         // LR-199: the body face (hud_v2.json ui.body_font, Noto Sans: OFL, full Cyrillic, dense and
@@ -4917,7 +5160,7 @@ struct Window::Impl : Ctx {
             const bool faced = p.contains("fx");
             const double fx = num(p, "fx"), fy = num(p, "fy");
             auto lookSim = [&] {
-                if (faced && (fx || fy)) v.face = std::abs(fx) > std::abs(fy) ? (fx > 0 ? 'E' : 'W') : (fy > 0 ? 'S' : 'N');
+                if (faced && (fx || fy)) v.face = std::abs(fx) > std::abs(fy) ? (fx > 0 ? 'E' : 'W') : (fy > 0 ? 'S' : 'N'), v.hx = fx, v.hy = fy;
             };
             if (v.driven) {
                 if (!v.moving) lookSim();
@@ -4941,6 +5184,7 @@ struct Window::Impl : Ctx {
             v.moving = true;
             if (int(std::floor(v.x)) + int(std::floor(v.y)) != before) v.bob ^= 1;
             v.face = sideOf(dx, dy);   // LR-178: the side shown is the screen's
+            v.hx = dx, v.hy = dy;
         }
         // LR-152: the fighters of a fight being played stand where the fight puts them
         const double now = nowMs();
@@ -5116,6 +5360,7 @@ struct Window::Impl : Ctx {
             v.walked += std::hypot(v.x - wx, v.y - wy);
             if (int(std::floor(v.x)) + int(std::floor(v.y)) != before) v.bob ^= 1;
             v.face = sideOf(dx, dy);   // LR-178: the side shown is the screen's
+            v.hx = dx, v.hy = dy;
             v.moving = true;
             v.driven = true;
             lastMove = t;
@@ -7751,6 +7996,21 @@ struct Window::Impl : Ctx {
         if (figureSpec(p, fig)) {   // LR-165: the 48x64 figure, its feet at (sx, sy)
             // LR-233: an LPC person plays the fight's moves (lpc2d.json poses); one with its own fall sheet falls
             // by it instead of the picture turned on its side
+            // LR-250: a person with a 3D model (pawns3d.json), standing or walking: baked to pixels for this camera
+            if (!fallen && !(inFight && !fp.act.empty()))
+                if (float u = 1; const P3Pic* pic = pawn3dPic(fig, p, v, id, sc, u)) {
+                    const float fy = sy - lift * sc + float(fp.kneel * 4) * sc;
+                    const SDL_FRect r{sx - (float(pic->footX) + 0.5f) * u, fy - (float(pic->footY) + 0.5f) * u, float(pic->size) * u, float(pic->size) * u};
+                    blit(pic->sprite, r.x, r.y, r.w, r.h);
+                    if (inFight && fp.flash > 0) {
+                        SDL_SetTextureColorModFloat(pic->sprite.tex, fp.flashColour.r, fp.flashColour.g, fp.flashColour.b);
+                        SDL_SetTextureBlendMode(pic->sprite.tex, SDL_BLENDMODE_ADD);
+                        blit(pic->sprite, r.x, r.y, r.w, r.h, float(fp.flash) * 0.8f);
+                        SDL_SetTextureBlendMode(pic->sprite.tex, SDL_BLENDMODE_BLEND);
+                        SDL_SetTextureColorModFloat(pic->sprite.tex, 1, 1, 1);
+                    }
+                    return;
+                }
             const bool lpcFall = fallen && lpcPlays(fig, "fall");
             const bool down = fallen && !lpcFall && (!inFight || fp.lie >= 1);
             PawnPose pose = down || inFight ? PawnPose{} : poseOf(p, v);
@@ -9707,7 +9967,7 @@ struct Window::Impl : Ctx {
 
     // LR-139: pawns2d.json is read at the start and again whenever it changes on disk, so
     // a new cut or a kind's ears show at once, without a rebuild or a restart.
-    std::filesystem::file_time_type partsTime{}, figuresTime{}, beastsTime{}, lpcTime{};
+    std::filesystem::file_time_type partsTime{}, figuresTime{}, beastsTime{}, lpcTime{}, p3Time{};
     double partsChecked = 0;
     void loadPawnParts() {
         const auto path = root / "content/sprites_2d/pawns2d.json";
@@ -9725,6 +9985,7 @@ struct Window::Impl : Ctx {
         anim2dTime = std::filesystem::last_write_time(ap, ec);
         ANIM2D = parseOr(readText(ap), Json::object());
         animImg.clear();
+        loadPawns3d();
         // LR-175: LPC people (lpc2d.json); the sheets are read from its root on first use
         const auto lp = root / "content/sprites_2d/lpc2d.json";
         lpcTime = std::filesystem::last_write_time(lp, ec);
@@ -9757,15 +10018,21 @@ struct Window::Impl : Ctx {
         const auto tl = std::filesystem::last_write_time(root / "content/sprites_2d/lpc2d.json", ec4);
         std::error_code ec5;
         const auto ta = std::filesystem::last_write_time(root / "content/sprites_2d/animals2d.json", ec5);
-        if ((ec || t == partsTime) && (ec2 || tf == figuresTime) && (ec3 || tb == beastsTime) && (ec4 || tl == lpcTime) && (ec5 || ta == anim2dTime)) return;
+        std::error_code ec6;
+        const auto t3 = std::filesystem::last_write_time(root / "content/sprites_2d/pawns3d.json", ec6);
+        if ((ec || t == partsTime) && (ec2 || tf == figuresTime) && (ec3 || tb == beastsTime) && (ec4 || tl == lpcTime) && (ec5 || ta == anim2dTime) &&
+            (ec6 || t3 == p3Time) && !p3ModelsChanged())
+            return;
         loadPawnParts();
         atlas.clear();
         bigAtlas.clear();   // every sprite is drawn again on demand
+        p3Clear();
     }
 
     // --- one frame -------------------------------------------------------------------------
     bool events() {
         watchPawnParts();
+        p3Take();   // LR-250: the 3D pawn pictures baked since the last frame
         in.pressed = in.released = in.rightPressed = in.doubleClick = false;
         in.wheel = 0;
         in.text.clear();
