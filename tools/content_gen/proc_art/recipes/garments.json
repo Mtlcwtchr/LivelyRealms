@@ -1,0 +1,31 @@
+{
+ "_doc": "LR-246: procedural garments (garment.py). masks: LPC cut layers whose union is the silhouette (last = skirt part). ramps from palettes.json.",
+ "garments": {
+  "south_chiton_m": {
+   "masks": [
+    "torso/clothes/sleeveless/sleeveless2/male",
+    "legs/skirts/legion/male"
+   ],
+   "ramp": "linen",
+   "trim_ramp": "madder",
+   "belt_ramp": "leather",
+   "hem": "stripe",
+   "hem_h": 2,
+   "hem_unit": 5,
+   "pleat": 2.5
+  },
+  "south_chiton_f": {
+   "masks": [
+    "torso/clothes/sleeveless/sleeveless2/female",
+    "dress/slit/female"
+   ],
+   "ramp": "linen",
+   "trim_ramp": "madder",
+   "belt_ramp": "leather",
+   "hem": "stripe",
+   "hem_h": 2,
+   "hem_unit": 5,
+   "pleat": 2.5
+  }
+ }
+}

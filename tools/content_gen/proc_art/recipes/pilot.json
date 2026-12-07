@@ -1,0 +1,298 @@
+{
+ "_doc": "LR-246 pilot: each entry = one asset. kind = materials.MATERIALS or props.PROPS; string 'ramp' values are names from palettes.json. 'codex' = the codex-made file it replaces (for the comparison sheet only).",
+ "px_per_m": 32,
+ "assets": [
+  {
+   "name": "hellenic_wall_a",
+   "codex": "vibe_art/out2/hellenic/wall_a.png",
+   "kind": "plaster",
+   "size": [
+    64,
+    64
+   ],
+   "ramp": "plaster",
+   "flake": 0.6,
+   "under": {
+    "kind": "blocks",
+    "rows": 6,
+    "len": [
+     8,
+     14
+    ],
+    "ramp": "sandstone",
+    "mortar_ramp": "mortar_lt"
+   },
+   "plinth": {
+    "kind": "stones",
+    "h": 0.25,
+    "nx": 8,
+    "ny": 2,
+    "ramp": "fieldstone",
+    "joint_ramp": "joint_dk",
+    "gap": 1.2,
+    "bevel": 2.5,
+    "relief": 2.5
+   }
+  },
+  {
+   "name": "hellenic_wall_b",
+   "codex": "vibe_art/out2/hellenic/wall_b.png",
+   "kind": "blocks",
+   "size": [
+    64,
+    64
+   ],
+   "rows": 4,
+   "len": [
+    14,
+    24
+   ],
+   "ramp": "sandstone",
+   "mortar_ramp": "joint_dk",
+   "bevel": 2.5,
+   "relief": 1.2
+  },
+  {
+   "name": "hellenic_wall_c",
+   "codex": "vibe_art/out2/hellenic/wall_c.png",
+   "kind": "plaster",
+   "size": [
+    64,
+    64
+   ],
+   "ramp": "marble",
+   "flake": 2.0,
+   "under": {
+    "kind": "blocks",
+    "rows": 5,
+    "len": [
+     14,
+     24
+    ],
+    "ramp": "marble"
+   },
+   "band": {
+    "y": 0.12,
+    "h": 11,
+    "pattern": "meander",
+    "unit": 10,
+    "ramp": "red_paint",
+    "ink": 3
+   }
+  },
+  {
+   "name": "hellenic_floor",
+   "codex": "vibe_art/out2/hellenic/floor.png",
+   "kind": "stones",
+   "size": [
+    128,
+    128
+   ],
+   "nx": 6,
+   "ny": 6,
+   "jitter": 0.9,
+   "ramp": "flagstone",
+   "joint_ramp": "joint_dk",
+   "gap": 1.8,
+   "bevel": 4
+  },
+  {
+   "name": "hellenic_roof_a",
+   "codex": "vibe_art/out2/hellenic/roof_a.png",
+   "kind": "roof_tiles",
+   "size": [
+    64,
+    64
+   ],
+   "cols": 6,
+   "rows": 4,
+   "ramp": "terracotta"
+  },
+  {
+   "name": "norse_wall_a",
+   "codex": "vibe_art/out2/norse/wall_a.png",
+   "kind": "logs",
+   "size": [
+    64,
+    64
+   ],
+   "vertical": true,
+   "count": 5,
+   "ramp": "wood",
+   "moss": 2.0
+  },
+  {
+   "name": "forest_wall_a",
+   "codex": "vibe_art/out2/forest/wall_a.png",
+   "kind": "logs",
+   "size": [
+    64,
+    64
+   ],
+   "count": 5,
+   "ramp": "wood",
+   "moss": 0.62,
+   "moss_ramp": "moss"
+  },
+  {
+   "name": "norse_floor",
+   "codex": "vibe_art/out2/norse/floor.png",
+   "kind": "planks",
+   "size": [
+    128,
+    128
+   ],
+   "count": 6,
+   "ramp": "wood",
+   "nails": true
+  },
+  {
+   "name": "norse_roof_b",
+   "codex": "vibe_art/out2/norse/roof_b.png",
+   "kind": "shingles",
+   "size": [
+    64,
+    64
+   ],
+   "rows": 7,
+   "len": [
+    6,
+    10
+   ],
+   "ramp": "wood"
+  },
+  {
+   "name": "forest_roof_a",
+   "codex": "vibe_art/out2/forest/roof_a.png",
+   "kind": "thatch",
+   "size": [
+    64,
+    64
+   ],
+   "rows": 3,
+   "ramp": "thatch"
+  },
+  {
+   "name": "ground_grass",
+   "codex": "vibe_art/raw5/ground_grass.png",
+   "kind": "ground",
+   "size": [
+    64,
+    64
+   ],
+   "ramp": "grass",
+   "blades_ramp": "grass_tip",
+   "patch_ramp": "dirt",
+   "patch": 0.8
+  },
+  {
+   "name": "hellenic_amphora",
+   "codex": "vibe_art/out2/hellenic/f05.png",
+   "kind": "lathe",
+   "h": 54,
+   "r": 20,
+   "handle_out": 4,
+   "ramp": "clay_pot",
+   "profile": [
+    [
+     0,
+     0.36
+    ],
+    [
+     0.06,
+     0.3
+    ],
+    [
+     0.18,
+     0.34
+    ],
+    [
+     0.3,
+     0.86
+    ],
+    [
+     0.48,
+     1.0
+    ],
+    [
+     0.72,
+     0.84
+    ],
+    [
+     0.9,
+     0.5
+    ],
+    [
+     1.0,
+     0.42
+    ]
+   ],
+   "handles": [
+    {
+     "from": 0.08,
+     "to": 0.34,
+     "out": 5,
+     "w": 2
+    }
+   ],
+   "bands": [
+    {
+     "y": 0.38,
+     "h": 6,
+     "pattern": "meander",
+     "unit": 10,
+     "ramp": "black_glaze",
+     "ink": 0.9
+    },
+    {
+     "y": 0.62,
+     "h": 5,
+     "pattern": "wave",
+     "unit": 9,
+     "ramp": "black_glaze",
+     "ink": 0.9
+    }
+   ]
+  },
+  {
+   "name": "norse_table",
+   "codex": "vibe_art/out2/norse/f02.png",
+   "kind": "box",
+   "w": 48,
+   "d": 20,
+   "h": 24,
+   "legs": 1,
+   "leg_w": 4,
+   "top_t": 4,
+   "top_planks": 3,
+   "stretcher": true,
+   "ramp": "wood_lt"
+  },
+  {
+   "name": "steppe_chest",
+   "codex": "vibe_art/out2/steppe/f02.png",
+   "kind": "box",
+   "w": 44,
+   "d": 18,
+   "h": 22,
+   "front_planks": 0,
+   "ramp": "felt_red",
+   "bands": {
+    "x": [
+     0.08,
+     0.88
+    ],
+    "w": 2,
+    "ramp": "wood",
+    "lock": true
+   },
+   "motif": {
+    "pattern": "zigzag",
+    "unit": 10,
+    "ramp": "sandstone",
+    "ink": 9
+   },
+   "lid": 0.3
+  }
+ ]
+}
