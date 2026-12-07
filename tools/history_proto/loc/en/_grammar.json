@@ -1,0 +1,9 @@
+{
+ "_doc": "Grammar for locale en. No noun cases: any {x.case} renders the base form, except poss (possessive).",
+ "locale": "en",
+ "script": "lat",
+ "plural": "en",
+ "fallback": "ru",
+ "name_cases": [],
+ "poss": "'s"
+}

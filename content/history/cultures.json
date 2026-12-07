@@ -1,0 +1,256 @@
+{
+ "_doc": "Культуры для истории (ARCH §11.2 шаг 2). Пока одна культура по умолчанию — стандартные фэнтези-европейцы (как fantasy_european в блупринтах, решение 18.11); народы Альтеры автор опишет позже, каждый — ещё один объект того же формата. Тексты культуры — ключи culture.<id>.*. Имена — слоги языка культуры: хранятся как id слогов, рисуются письмом локали (lat/cyr). Нормы — параметры, код поддерживает все варианты: lineage patrilineal|matrilineal; residence patrilocal|matrilocal; succession eldest_son|elective_kin; kin_ban_degree 1|2; punish_theft punish|blood_price; punish_murder exile|feud; feud_tolerance 0..1.",
+ "schema": "altera.hist.cultures/1",
+ "cultures": [
+  {
+   "id": "fantasy_european",
+   "style": "fantasy_european",
+   "language": "lang_common",
+   "settlement_scheme": "hamlet",
+   "biome_pref": {
+    "meadow": 1.0,
+    "forest": 0.5,
+    "marsh": -0.5
+   },
+   "norms": {
+    "lineage": "patrilineal",
+    "residence": "patrilocal",
+    "succession": "eldest_son",
+    "marriage_min_age": 16,
+    "kin_ban_degree": 2,
+    "feud_tolerance": 0.5,
+    "punish_theft": "punish",
+    "punish_murder": "exile"
+   },
+   "trait_weights": {},
+   "knowledge_bias": {},
+   "names": {
+    "onset": [
+     [
+      "al",
+      "ал"
+     ],
+     [
+      "ber",
+      "бер"
+     ],
+     [
+      "ed",
+      "эд"
+     ],
+     [
+      "gun",
+      "гун"
+     ],
+     [
+      "hal",
+      "хал"
+     ],
+     [
+      "ald",
+      "альд"
+     ],
+     [
+      "ros",
+      "рос"
+     ],
+     [
+      "wil",
+      "вил"
+     ],
+     [
+      "ger",
+      "гер"
+     ],
+     [
+      "ot",
+      "от"
+     ],
+     [
+      "ric",
+      "рик"
+     ],
+     [
+      "mar",
+      "мар"
+     ],
+     [
+      "el",
+      "эл"
+     ],
+     [
+      "bran",
+      "бран"
+     ],
+     [
+      "os",
+      "ос"
+     ],
+     [
+      "cor",
+      "кор"
+     ],
+     [
+      "leo",
+      "лео"
+     ],
+     [
+      "mat",
+      "мат"
+     ],
+     [
+      "tib",
+      "тиб"
+     ],
+     [
+      "rol",
+      "рол"
+     ]
+    ],
+    "mid": [
+     [
+      "el",
+      "ел"
+     ],
+     [
+      "an",
+      "ан"
+     ],
+     [
+      "is",
+      "ис"
+     ],
+     [
+      "or",
+      "ор"
+     ]
+    ],
+    "end_m": [
+     [
+      "ric",
+      "рик"
+     ],
+     [
+      "bert",
+      "берт"
+     ],
+     [
+      "win",
+      "вин"
+     ],
+     [
+      "mund",
+      "мунд"
+     ],
+     [
+      "ard",
+      "ард"
+     ],
+     [
+      "old",
+      "ольд"
+     ],
+     [
+      "en",
+      "ен"
+     ],
+     [
+      "fred",
+      "фред"
+     ],
+     [
+      "mon",
+      "мон"
+     ],
+     [
+      "las",
+      "лас"
+     ]
+    ],
+    "end_f": [
+     [
+      "a",
+      "а"
+     ],
+     [
+      "ina",
+      "ина"
+     ],
+     [
+      "ena",
+      "ена"
+     ],
+     [
+      "ilda",
+      "ильда"
+     ],
+     [
+      "wina",
+      "вина"
+     ],
+     [
+      "eta",
+      "ета"
+     ],
+     [
+      "ara",
+      "ара"
+     ],
+     [
+      "isa",
+      "иса"
+     ]
+    ],
+    "house": [
+     [
+      "ford",
+      "форд"
+     ],
+     [
+      "wick",
+      "вик"
+     ],
+     [
+      "ton",
+      "тон"
+     ],
+     [
+      "ham",
+      "хэм"
+     ],
+     [
+      "mont",
+      "монт"
+     ]
+    ],
+    "place": [
+     [
+      "bury",
+      "бери"
+     ],
+     [
+      "dale",
+      "дейл"
+     ],
+     [
+      "mere",
+      "мир"
+     ],
+     [
+      "stead",
+      "стед"
+     ],
+     [
+      "holt",
+      "хольт"
+     ],
+     [
+      "brook",
+      "брук"
+     ]
+    ],
+    "mid_chance": 0.25
+   }
+  }
+ ]
+}

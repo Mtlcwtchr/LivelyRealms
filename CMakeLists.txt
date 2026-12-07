@@ -293,6 +293,7 @@ add_library(lr_terrain_gen STATIC src/terrain_core/terrain_gen.cpp)
 target_include_directories(lr_terrain_gen PUBLIC src)
 
 add_library(lr_sim STATIC
+        src/sim/history/histgen.cpp
         src/sim/relief.cpp
         src/sim/world_fields.cpp
         src/sim/world_reactions.cpp
@@ -404,6 +405,22 @@ target_compile_definitions(lr_combat_tables PRIVATE LR_SIM_SOURCE_DIR="${CMAKE_S
 add_executable(lr_craft_report src/sim/craft/tool/craft_report.cpp)
 target_link_libraries(lr_craft_report PRIVATE lr_sim asr_warnings)
 target_compile_definitions(lr_craft_report PRIVATE LR_SIM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+
+# LR-238: the history generator follows the Python reference float op by float op:
+# no fused multiply-add (the same digest on every compiler and CPU).
+if(NOT MSVC OR CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    if(MSVC)
+        set_source_files_properties(src/sim/history/histgen.cpp PROPERTIES COMPILE_OPTIONS "/clang:-ffp-contract=off")
+    else()
+        set_source_files_properties(src/sim/history/histgen.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
+    endif()
+else()
+    set_source_files_properties(src/sim/history/histgen.cpp PROPERTIES COMPILE_OPTIONS "/fp:precise")
+endif()
+
+add_executable(lr_hist_runner src/sim/history/tool/hist_runner.cpp)   # LR-238
+target_link_libraries(lr_hist_runner PRIVATE lr_sim asr_warnings)
+target_compile_definitions(lr_hist_runner PRIVATE LR_SIM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 
 add_executable(lr_sim_runner src/sim/runner/main.cpp)
 target_link_libraries(lr_sim_runner PRIVATE lr_sim asr_warnings)
@@ -869,6 +886,7 @@ if(ASR_BUILD_TESTS)
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_theme.cpp)   # LR-177
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_governance.cpp)   # LR-186
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_succession.cpp)   # LR-188
+    target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_history.cpp)      # LR-238
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_control.cpp)   # LR-195
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_worldmap.cpp)   # LR-153
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_bestiary.cpp)   # LR-170
