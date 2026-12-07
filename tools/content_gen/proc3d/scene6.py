@@ -27,8 +27,9 @@ def load():
     S.reset(); S.MATS.clear()
     with bpy.data.libraries.load(SRC, link=False) as (src, dst):
         dst.objects = [n for n in src.objects]
+    hide = set(filter(None, os.environ.get("LR_HIDE", "").split(",")))  # e.g. chiton,belt,knot,fibula: the bare body
     for o in dst.objects:
-        if o is not None and o.type != "CAMERA":
+        if o is not None and o.type != "CAMERA" and o.name.split(".")[0] not in hide:
             bpy.context.scene.collection.objects.link(o)
     ob = bpy.data.objects
     P = {k: ob[k] for k in ("root", "body", "head", "hand_l", "hand_r")}
@@ -63,7 +64,7 @@ def main(frames=int(os.environ.get("LR_FRAMES", "8")), size_m=2.0, target_z=0.9)
     P = load()
     S3.bake_modifiers()
     cam = S.camera(int(size_m * S3.PPM), size_m, target_z)
-    name = os.path.splitext(os.path.basename(SRC))[0]
+    name = os.environ.get("LR_NAME") or os.path.splitext(os.path.basename(SRC))[0]
     root = P["root"]
     for d, yaw in S.DIRS.items():
         root.rotation_euler = Euler((0, 0, math.radians(yaw)))
