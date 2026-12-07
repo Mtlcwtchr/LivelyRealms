@@ -1,9 +1,12 @@
 # Lively Realms - working rules for Claude
 
-LivelyRealms: a life-sim (src/sim) on RealSimEngine, its own engine (src/engine) with a terrain
-renderer (src/terrain_core), the terrain lab (tools/terrain_lab) and the 2D game client
-(src/client2d, lr_game_2d). The 3D client (src/game_view, lr_game) is OBSOLETE and not built
-(src/game_view/OBSOLETE.md); the Campfire simulation (asr_simulation, sim_runner) is removed.
+LivelyRealms: an RPG life simulator about a dynasty, deep simulation and realism, mythic antiquity
+setting, hybrid 2D+3D (LPC sprites on 3D relief, procedural 3D buildings). Sim: src/sim on RealSimEngine
+(src/engine); main client: 2D (src/client2d, lr_game_2d). No storyteller: stories are not hardcoded,
+they are decomposed into possibilities that the sandbox uses itself (gdd/PLAYABLE_ROADMAP.md, README.md,
+doc/PROJECT_STATE.md). The old 3D client (src/game_view), Campfire RTS, terrain lab and the Altera
+megalith/cliff/biome work are OBSOLETE: not developed, docs archived (history + shared folder
+process/archive/altera_legacy/).
 Several threads work in one working copy and in worktrees (D:/AlteraGame/altera-wt/*).
 
 ## Check layers (cheapest first; stop at the first one that answers the question)
@@ -16,8 +19,8 @@ Several threads work in one working copy and in worktrees (D:/AlteraGame/altera-
    `--exclude=<substring>` skips tests. `tools\check_fast.bat rerun` reruns only the failed ones.
 4. **Full layer, only on request**: `tools\check_fast.bat full` (sim incl. multi-year worlds,
    label `full`), and `ctest --test-dir cmake-build-windows` for the whole engine.
-5. **Frames/screenshots, only on request**: terrain_lab in cmake-build-windows,
-   shots go to `terrain_lab_out\shots_for_user\`. Don't open/analyse them unless asked.
+5. **Frames/screenshots, only on request**: check by math and automated tests instead (margins,
+   fit, bounds, sizes, numbers), especially UI. Don't open/analyse screenshots unless asked.
 
 check_fast prints only the outcome and the first 20 errors; full logs are in
 `cmake-build-sim\check_build.log` and `check_test.log`. Read the log by grep, not whole.
@@ -31,8 +34,8 @@ check_fast prints only the outcome and the first 20 errors; full logs are in
 | Linux/cloud | the same sim-only build | `cmake --preset sim-linux && cmake --build --preset sim-linux && ctest --preset sim-linux-fast` |
 
 - Build only the targets you need (`--target`), never the whole full tree without a reason.
-- **Close terrain_lab.exe before building** cmake-build-windows, or the
-  link fails with permission denied on the exe and DLLs.
+- **Close running game exes before building** cmake-build-windows, or the link fails with
+  permission denied on the exe and DLLs.
 - Outside CLion the shell needs the MSVC env for clang-cl (check_fast.bat calls VsDevCmd
   itself); cmake/ninja/ctest come from `C:\Program Files\JetBrains\CLion*\bin\`.
 - A new sim .cpp goes into `lr_sim` in CMakeLists.txt; a new sim test file into
@@ -47,13 +50,11 @@ check_fast prints only the outcome and the first 20 errors; full logs are in
 |------|----------------|-------|
 | `src/sim`, `content/ai`, `content/*` sim data, `tests/test_lr_*` | sim / AI / crafting threads | headless, deterministic |
 | `src/sim/combat`, `content/combat` | combat | golden: tests/data/combat |
-| `src/terrain_core`, `assets/shaders/terrain_core`, `content/config/terrain_core` | terrain / biomes threads | checked in Terrain lab |
-| `tools/terrain_lab` | terrain lab | heavy build |
 | `src/client2d`, `tools/game_2d` | 2D game client | built in the sim tree too |
-| `src/game_view` | obsolete 3D client | not built; don't extend |
+| `src/game_view`, `src/terrain_core`, `tools/terrain_lab` | obsolete (old 3D client, terrain lab) | not built/extended; removal is a separate task |
 | `src/engine`, `src/game` | engine (RealSimEngine) | rarely touched |
 | `CMakeLists.txt`, `CMakePresets.json`, `cmake/`, `tools/check_fast.bat`, `CLAUDE.md` | build setup | keep edits small, own hunks only |
-| `doc/`, `assets/source` | user | don't edit without a request |
+| `doc/`, `assets/source` | project | doc/PROJECT_STATE.md is the map; keep docs about the current direction only |
 
 ## Rules
 
@@ -68,7 +69,8 @@ check_fast prints only the outcome and the first 20 errors; full logs are in
   that range. Bound shell output (`| head`, `| tail`); long logs go to a file.
 - Full test suite, full-tree builds and frames/screenshots only when the user asks.
 - Answer in Russian; times in UTC+2 or none.
-- Buildings (towers, castles) are postponed; natural structures only for now.
+- Main branch is `main`: branch from it, PRs into it. Jira key LR: task -> In Progress -> PR link -> Done + comment.
+- User's build is a single worktree D:\AlteraGame\altera-main; D:\AlteraGame\altera has others' uncommitted edits, don't touch.
 
 ## graphify
 
