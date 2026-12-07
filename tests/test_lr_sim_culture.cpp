@@ -172,11 +172,11 @@ TEST(lr_sim_culture_bends_goals_and_saves) {
     const EntityId sid = firstSettlement(w);
     w.run(kTicksPerDay + 1);
     Character* c = villagers(w, sid).front();
-    const bool bent = std::any_of(c->ai.mods.begin(), c->ai.mods.end(), [](const WeightMod& m) { return m.source == "culture" && m.target == "goal:pray"; });
+    const bool bent = std::any_of(c->ai.mods.begin(), c->ai.mods.end(), [](const WeightMod& m) { return m.source == "culture" && m.target == "goal_mult:pray"; });
     CHECK(bent);
     // one mod per goal: a second day does not stack them
     cultureDaily(w);
-    const auto n = std::count_if(c->ai.mods.begin(), c->ai.mods.end(), [](const WeightMod& m) { return m.source == "culture" && m.target == "goal:pray"; });
+    const auto n = std::count_if(c->ai.mods.begin(), c->ai.mods.end(), [](const WeightMod& m) { return m.source == "culture" && m.target == "goal_mult:pray"; });
     CHECK_EQ(n, 1);
     Json j;
     to_json(j, *c);
