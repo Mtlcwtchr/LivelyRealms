@@ -24,7 +24,14 @@ SPECIES = {
     "deer": {"file": "Deer.gltf", "length": 1.8, "cut": 0.52, "frame_m": 2.5, "target_z": 0.55,
              "colors": {"Main": (150, 96, 56), "Main_Dark": (96, 60, 36), "Main_Light": (232, 214, 186), "Hooves": (50, 38, 32),
                         "Eye_Black": (24, 18, 20), "Eye_Lighter": (90, 70, 60), "Eye_White": (246, 242, 232)}},
-    "horse": {"file": "Horse.gltf", "length": 2.2, "cut": 0.5, "frame_m": 3.0, "target_z": 1.1, "colors": {}},
+    "horse": {"file": "Horse.gltf", "length": 2.3, "cut": 0.5, "frame_m": 3.0, "target_z": 0.7, "colors": {}},
+    "bull": {"file": "Bull.gltf", "length": 2.4, "cut": 0.45, "frame_m": 3.0, "target_z": 0.6, "colors": {}},
+    "stag": {"file": "Stag.gltf", "length": 1.9, "cut": 0.42, "frame_m": 2.6, "target_z": 0.7, "colors": {}},
+    "donkey": {"file": "Donkey.gltf", "length": 1.8, "cut": 0.48, "frame_m": 2.5, "target_z": 0.6, "colors": {}},
+    "alpaca": {"file": "Alpaca.gltf", "length": 1.6, "cut": 0.4, "frame_m": 2.4, "target_z": 0.7, "colors": {}},
+    "wolf": {"file": "Wolf.gltf", "length": 1.4, "cut": 0.45, "frame_m": 2.0, "target_z": 0.4, "colors": {}},
+    "fox": {"file": "Fox.gltf", "length": 1.0, "cut": 0.45, "frame_m": 1.6, "target_z": 0.3, "colors": {}},
+    "dog": {"file": "Husky.gltf", "length": 1.2, "cut": 0.45, "frame_m": 1.8, "target_z": 0.35, "colors": {}},
 }
 
 
