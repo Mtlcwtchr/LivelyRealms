@@ -279,7 +279,7 @@ def ao_override():
     nt = m.node_tree
     for n in list(nt.nodes):
         nt.nodes.remove(n)
-    ao = nt.nodes.new("ShaderNodeAmbientOcclusion"); ao.samples = 16; ao.inputs["Distance"].default_value = 0.12
+    ao = nt.nodes.new("ShaderNodeAmbientOcclusion"); ao.samples = 16; ao.inputs["Distance"].default_value = 0.3
     e = nt.nodes.new("ShaderNodeEmission"); o = nt.nodes.new("ShaderNodeOutputMaterial")
     nt.links.new(ao.outputs["AO"], e.inputs["Color"]); nt.links.new(e.outputs[0], o.inputs[0])
     return m

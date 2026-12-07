@@ -297,7 +297,7 @@ def override(kind):
         vt.vector_type = "NORMAL"; vt.convert_from = "WORLD"; vt.convert_to = "CAMERA"
         mp = nt.nodes.new("ShaderNodeVectorMath"); mp.operation = "MULTIPLY_ADD"
         mp.inputs[1].default_value = (0.5, 0.5, 0.5); mp.inputs[2].default_value = (0.5, 0.5, 0.5)
-        nt.links.new(g.outputs["Normal"], vt.inputs[0]); nt.links.new(vt.outputs[0], mp.inputs[0]); nt.links.new(mp.outputs[0], e.inputs[0])
+        nt.links.new(g.outputs["Normal"], vt.inputs["Vector"]); nt.links.new(vt.outputs[0], mp.inputs[0]); nt.links.new(mp.outputs[0], e.inputs[0])
     else:
         cd = nt.nodes.new("ShaderNodeCameraData")
         mr = nt.nodes.new("ShaderNodeMapRange")
