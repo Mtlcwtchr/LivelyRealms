@@ -1,0 +1,293 @@
+{
+ "_doc": "LR-246: procedural animals (animals.py). Sizes in art px (32 px/m). frame/foot as in content/sprites_2d/animals2d.json. ramps: tone -> palettes.json name or ramp params.",
+ "animals": {
+  "goat": {
+   "frame": 64,
+   "foot": 58,
+   "len": 22,
+   "height": 11,
+   "leg": 10,
+   "leg_w": 2.6,
+   "neck": 6,
+   "neck_angle": 62,
+   "head_len": 9,
+   "head_h": 6,
+   "snout": 0.3,
+   "ear": 3,
+   "ear_up": 0.2,
+   "horns": 8,
+   "horn_dir": 95,
+   "horn_curl": 100,
+   "tail": 3,
+   "tail_angle": 120,
+   "spots": 0.6,
+   "belly": 1,
+   "ramps": {
+    "coat": {
+     "hue": 22,
+     "sat": 0.5,
+     "n": 8,
+     "lo": 0.1,
+     "hi": 0.5
+    },
+    "belly": {
+     "hue": 38,
+     "sat": 0.45,
+     "n": 6,
+     "lo": 0.45,
+     "hi": 0.88
+    },
+    "patch": {
+     "hue": 38,
+     "sat": 0.45,
+     "n": 6,
+     "lo": 0.45,
+     "hi": 0.88
+    },
+    "dark": {
+     "hue": 20,
+     "sat": 0.3,
+     "n": 4,
+     "lo": 0.08,
+     "hi": 0.25
+    },
+    "horn": {
+     "hue": 35,
+     "sat": 0.3,
+     "n": 5,
+     "lo": 0.3,
+     "hi": 0.75
+    }
+   }
+  },
+  "wolf": {
+   "frame": 60,
+   "foot": 56,
+   "len": 26,
+   "height": 12,
+   "leg": 12,
+   "leg_w": 2.8,
+   "neck": 6,
+   "neck_angle": 38,
+   "head_len": 11,
+   "head_h": 7,
+   "snout": 0.22,
+   "head_angle": -10,
+   "ear": 3,
+   "ear_up": 1.4,
+   "tail": 12,
+   "tail_angle": 205,
+   "tail_w": 3,
+   "tail_tip": 0.5,
+   "belly": 1,
+   "fur": 0.18,
+   "ramps": {
+    "coat": {
+     "hue": 30,
+     "sat": 0.08,
+     "n": 8,
+     "lo": 0.14,
+     "hi": 0.66,
+     "shift_dark": 200
+    },
+    "belly": {
+     "hue": 40,
+     "sat": 0.2,
+     "n": 6,
+     "lo": 0.5,
+     "hi": 0.88
+    },
+    "dark": {
+     "hue": 260,
+     "sat": 0.1,
+     "n": 4,
+     "lo": 0.06,
+     "hi": 0.2
+    }
+   }
+  },
+  "cattle": {
+   "frame": 96,
+   "foot": 89,
+   "len": 44,
+   "height": 22,
+   "leg": 15,
+   "leg_w": 4.5,
+   "neck": 8,
+   "neck_angle": 25,
+   "neck_w": 1.1,
+   "head_len": 14,
+   "head_h": 11,
+   "snout": 0.36,
+   "head_angle": -35,
+   "ear": 3,
+   "ear_up": 0.2,
+   "horns": 13,
+   "horn_dir": 170,
+   "horn_curl": -110,
+   "tail": 18,
+   "tail_angle": 250,
+   "tail_w": 1.2,
+   "tail_tip": 2.0,
+   "hump": 0.4,
+   "width": 0.85,
+   "ramps": {
+    "coat": {
+     "hue": 14,
+     "sat": 0.65,
+     "n": 9,
+     "lo": 0.1,
+     "hi": 0.52
+    },
+    "dark": {
+     "hue": 15,
+     "sat": 0.3,
+     "n": 4,
+     "lo": 0.06,
+     "hi": 0.22
+    },
+    "horn": {
+     "hue": 40,
+     "sat": 0.4,
+     "n": 5,
+     "lo": 0.45,
+     "hi": 0.88
+    }
+   }
+  },
+  "deer": {
+   "frame": 96,
+   "foot": 89,
+   "len": 36,
+   "height": 16,
+   "leg": 20,
+   "leg_w": 2.6,
+   "neck": 12,
+   "neck_angle": 66,
+   "head_len": 12,
+   "head_h": 7,
+   "snout": 0.26,
+   "head_angle": -30,
+   "ear": 4,
+   "ear_up": 1.0,
+   "antlers": 16,
+   "tail": 3,
+   "tail_angle": 140,
+   "belly": 1,
+   "width": 0.7,
+   "ramps": {
+    "coat": {
+     "hue": 20,
+     "sat": 0.55,
+     "n": 8,
+     "lo": 0.12,
+     "hi": 0.5
+    },
+    "belly": {
+     "hue": 36,
+     "sat": 0.4,
+     "n": 6,
+     "lo": 0.5,
+     "hi": 0.88
+    },
+    "dark": {
+     "hue": 20,
+     "sat": 0.3,
+     "n": 4,
+     "lo": 0.06,
+     "hi": 0.22
+    },
+    "horn": {
+     "hue": 32,
+     "sat": 0.35,
+     "n": 5,
+     "lo": 0.3,
+     "hi": 0.78
+    }
+   }
+  },
+  "horse": {
+   "frame": 96,
+   "foot": 89,
+   "len": 42,
+   "height": 19,
+   "leg": 22,
+   "leg_w": 4.2,
+   "neck": 15,
+   "neck_angle": 58,
+   "head_len": 17,
+   "head_h": 8,
+   "snout": 0.42,
+   "head_angle": -55,
+   "ear": 3,
+   "ear_up": 1.3,
+   "mane": 1,
+   "tail": 18,
+   "tail_angle": 230,
+   "tail_w": 3,
+   "tail_mane": 1,
+   "width": 0.7,
+   "ramps": {
+    "coat": {
+     "hue": 28,
+     "sat": 0.4,
+     "n": 9,
+     "lo": 0.1,
+     "hi": 0.5
+    },
+    "mane": {
+     "hue": 15,
+     "sat": 0.3,
+     "n": 6,
+     "lo": 0.06,
+     "hi": 0.3
+    },
+    "dark": {
+     "hue": 15,
+     "sat": 0.25,
+     "n": 4,
+     "lo": 0.05,
+     "hi": 0.2
+    }
+   }
+  },
+  "bear": {
+   "frame": 96,
+   "foot": 93,
+   "len": 40,
+   "height": 22,
+   "leg": 13,
+   "leg_w": 6,
+   "neck": 5,
+   "neck_angle": 15,
+   "neck_w": 1.3,
+   "head_len": 13,
+   "head_h": 11,
+   "snout": 0.3,
+   "head_angle": -12,
+   "ear": 3,
+   "ear_up": 0.9,
+   "tail": 2,
+   "hump": 0.6,
+   "width": 1.0,
+   "fur": 0.2,
+   "stride": 0.35,
+   "ramps": {
+    "coat": {
+     "hue": 22,
+     "sat": 0.45,
+     "n": 9,
+     "lo": 0.08,
+     "hi": 0.4
+    },
+    "dark": {
+     "hue": 15,
+     "sat": 0.2,
+     "n": 4,
+     "lo": 0.04,
+     "hi": 0.18
+    }
+   }
+  }
+ }
+}
