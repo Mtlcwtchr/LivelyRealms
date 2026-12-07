@@ -380,14 +380,18 @@ TEST(lr_sim_food_spoils_by_half_life) {
 }
 
 TEST(lr_sim_last_year_stores_follow_the_season) {
+    // LR-248: last year's weather is the world's own (a drought year gives a poor
+    // harvest), so the seasons are compared over a few worlds, not one
     auto food = [&](const char* season) {
-        Json cfg = realWorldCfg();
-        cfg["season"] = season;
-        const World w = makeTestWorld(real(), cfg);
         double units = 0.0;
-        for (const auto& [fid, f] : w.families())
-            for (const auto& [item, n] : w.object(f.storage)->stock)
-                units += real().items.at(item).nutrition * n;
+        for (std::uint64_t seed = 0; seed < 3; ++seed) {
+            Json cfg = realWorldCfg();
+            cfg["season"] = season;
+            const World w = makeTestWorld(real(), cfg, seed);
+            for (const auto& [fid, f] : w.families())
+                for (const auto& [item, n] : w.object(f.storage)->stock)
+                    units += real().items.at(item).nutrition * n;
+        }
         return units;
     };
     const double autumn = food("autumn"), summer = food("summer");

@@ -95,6 +95,11 @@ double cropYield(const World& w, const WorldObject& field);
 struct DayWeather {
     double tempC = 10.0;
     double rainMm = 0.0;
+    // LR-248: the rain this calendar day stands for - the mean of the days of the
+    // 360-day year it covers (1 / kCalendarScale of them), with that spell's and
+    // that year's wetness; the soil water of the fields runs on it, not on the
+    // one sampled shower.
+    double spanRainMm = 0.0;
     bool wet = false;
     // AL-115: the day's wind - where it blows from (degrees clockwise from north, -y) and how hard
     double windFromDeg = 250.0, windMs = 4.0;

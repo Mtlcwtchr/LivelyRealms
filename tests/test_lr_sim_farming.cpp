@@ -161,7 +161,7 @@ TEST(lr_sim_farm_harvests_differ_by_the_season) {
     for (int day = 0; day < 8 * kDaysPerYear; ++day) {
         w.run(kTicksPerDay);
         const int doy = (w.startDay() + w.day()) % kDaysPerYear;
-        if (doy == cd.sowFrom + 10) {
+        if (doy == cd.sowFrom + calendarDays(10)) { // LR-248: ten days of the 360-day year
             f->stock["ripe"] = 0;
             f->stock["sown"] = f->stock["strips"];
             f->stock["grown"] = 0;
@@ -187,7 +187,7 @@ TEST(lr_sim_farm_year_closes) {
     // sown again - and nobody starves to death.
     World w = makeTestWorld(real(), worldCfg("spring"));
     installAi(w);
-    w.run(400 * kTicksPerDay);
+    w.run(calendarDays(400) * kTicksPerDay); // LR-248: a year and a month of the data's 360-day year
     int alive = 0, people = 0;
     for (const auto& [id, c] : w.characters()) {
         if (c.isAnimal()) continue;

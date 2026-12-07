@@ -701,7 +701,10 @@ std::vector<InteractionDef> designInteractions(const Content& ct) {
         a.eff.push_back(parseEffect("has:" + f->item + "+1"));
         for (const auto& [item, n] : need) a.eff.push_back(parseEffect("has:" + item + "-" + std::to_string(n)));
         a.duration = std::max(1, time);
-        a.cost = 1.5 * static_cast<double>(ds.steps.size()); // the plain chores stay cheaper
+        // LR-248: the work itself (its ticks, as a chore costs about its duration) and a
+        // little per step on top, so the plain chores stay cheaper; a plan that makes the
+        // tool first (chop without an axe) pays for making it
+        a.cost = static_cast<double>(a.duration) + 1.5 * static_cast<double>(ds.steps.size());
         a.fsm = "Work";
         a.goap = true;
         a.craft = "design:" + ds.id;

@@ -77,11 +77,20 @@ TEST(lr_relief_village_is_level) {
     if (!r) return;
     const Settlement& s = firstSettlement(w);
     const int at = r->levelAt(s.center);
+    // the village's flat (content/world/relief.json: its roads, zones and houses up to
+    // flat_max_r_m, plus flat_pad_m); the roads that run on out of it may climb
+    double flatR = 0.0;
+    for (const auto& f : r->flats)
+        if (dist(f.c, s.center) < 1.0) flatR = f.r;
+    CHECK(flatR >= 150.0);
     for (const auto& line : s.roads)
         for (const Vec2& p : line)
-            if (dist(p, s.center) < 250) CHECK_EQ(r->levelAt(p), at);
+            if (dist(p, s.center) < flatR) CHECK_EQ(r->levelAt(p), at);
     for (const auto& [oid, o] : w.objects())
-        if (o.ownerFamily != kNone && dist(o.pos, s.center) < 250) CHECK_EQ(r->levelAt(o.pos), at);
+        if (o.ownerFamily != kNone && dist(o.pos, s.center) < flatR) CHECK_EQ(r->levelAt(o.pos), at);
+    // every house of the village stands on it
+    for (const auto& [oid, o] : w.objects())
+        if (o.type == "house" && dist(o.pos, s.center) < 600) CHECK(dist(o.pos, s.center) < flatR);
 }
 
 TEST(lr_relief_deterministic_and_saved) {

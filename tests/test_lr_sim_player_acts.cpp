@@ -265,8 +265,10 @@ TEST(lr_sim_player_chop_takes_what_fits) {
     CHECK(hasTrace(*me, t0, "fsm.done"));
 }
 
-// An order that cannot be done as asked is refused at once, with the reason.
-TEST(lr_sim_player_order_fails_fast) {
+// An order to chop without an axe (LR-248, the user's call): the person sets about
+// it at once - gathers what the axe takes, makes it, then chops - never minutes of
+// standing; the plan's cost counts the work of making the axe.
+TEST(lr_sim_player_order_without_tool_makes_it) {
     World w = realWorld();
     Character* me = nullptr;
     for (auto& [id, c] : w.characters())
@@ -286,13 +288,36 @@ TEST(lr_sim_player_order_fails_fast) {
     if (!tree) return;
     CHECK_EQ(w.applyNow(cmdOf("take_control", {{"id", me->id}})).result, kOk);
     me->inventory.erase("axe");
+    const Tick t0 = w.now();
     const Command r = w.applyNow(cmdOf("perform", {{"id", me->id}, {"interaction", "chop_tree"}, {"target", tree->id}}));
-    // refused at the order (no axe) or within a couple of ticks - never minutes of standing
-    if (r.result == kOk)
-        for (int i = 0; i < 4 && me->ai.goal.valid(); ++i) w.step();
     if (verbose()) std::printf("order -> %s, goal %s\n", r.result.c_str(), me->ai.goal.id.c_str());
-    dumpTrace(*me, 0);
-    CHECK(!me->ai.goal.valid() || me->ai.goal.id != "player_action");
+    dumpTrace(*me, t0);
+    CHECK_EQ(r.result, kOk);
+    CHECK(me->ai.goal.valid() && me->ai.goal.id == "player_action");
+    // the plan: something that gives an axe, then the chop; its cost is at least both acts' own
+    const Content& ct = w.content();
+    const InteractionDef* axeAct = nullptr;
+    double planCost = -1.0;
+    bool chopLast = false;
+    for (const auto& e : me->ai.trace) {
+        if (e.tick < t0 || e.code != "goap.plan") continue;
+        const auto& acts = e.params.at("actions");
+        chopLast = !acts.empty() && acts.back().get<std::string>() == "chop_tree";
+        planCost = e.params.value("cost", -1.0);
+        for (const auto& a : acts)
+            if (const InteractionDef* d = ct.interaction(a.get<std::string>()))
+                for (const Effect& f : d->eff)
+                    if (!f.onTarget && f.subject == "has" && f.key == "axe" && f.op == '+') axeAct = d;
+        break;
+    }
+    CHECK(chopLast);
+    CHECK(axeAct != nullptr);
+    if (!axeAct) return;
+    CHECK(axeAct->cost >= axeAct->duration);   // the work of making it is in its cost
+    CHECK(planCost >= axeAct->cost + ct.interaction("chop_tree")->cost);
+    // and it is under way within a couple of ticks: walking or working, not standing
+    for (int i = 0; i < 4; ++i) w.step();
+    CHECK(me->ai.fsm.state == "Move" || me->ai.fsm.state == "Work");
 }
 
 // AL-78: the game's forest replaces the generated trees in one pass; the
