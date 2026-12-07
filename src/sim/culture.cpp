@@ -65,6 +65,7 @@ std::unique_ptr<CultureRules> loadRules(const fs::path& dir) {
         T.lost = num(t, "lost", T.lost);
         T.seed = num(t, "seed", T.seed);
         T.weightTtlDays = static_cast<int>(num(t, "weight_ttl_days", T.weightTtlDays));
+        T.weightMult = num(t, "weight_mult", T.weightMult); // LR-218
         const Json f = j.value("faith", Json::object());
         auto& F = r->faith;
         F.basePiety = num(f, "base_piety", F.basePiety);
@@ -537,8 +538,10 @@ void cultureDaily(World& w) {
             for (const auto& [g, d] : wgt) {
                 if (std::abs(d) < 1e-4) continue;
                 WeightMod m;
-                m.target = "goal:" + g;
-                m.delta = d;
+                // LR-218: as a multiplier the custom makes one pray more when one has a
+                // reason to, an added weight made the sated pray all day long
+                m.target = (r.tradition.weightMult > 0.0 ? "goal_mult:" : "goal:") + g;
+                m.delta = r.tradition.weightMult > 0.0 ? d * r.tradition.weightMult : d;
                 m.created = w.now();
                 m.ttl = static_cast<Tick>(std::max(1, r.tradition.weightTtlDays)) * kTicksPerDay + 1;
                 m.decay = "none";

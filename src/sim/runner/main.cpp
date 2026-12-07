@@ -2,6 +2,11 @@
 //   lr_sim_runner [--content DIR] [--world FILE] [--seed N] [--days N]
 //                     [--save FILE] [--report FILE] [--trace FILE] [--validate]
 //                     [--loc DIR] [--lang ru|en]
+//                     [--balance N [--targets FILE] [--balance-out FILE.json] [--balance-md FILE.md]]
+//                     [--start-day DOY360]
+//   --balance: LR-237, N seeds from --seed on, --days each, metrics of a healthy colony
+//   (sim/balance.hpp) checked against content/ai/balance_targets.json; exit 2 if a bound fails.
+//   --start-day: the world's start, day of the 360-day year (content's own default otherwise).
 //                     [--dialogue-corpus N [--corpus-out FILE(.txt|.json)] [--corpus-report FILE.json]
 //                      [--corpus-game]]
 //   --dialogue-corpus: N lines through rules + LOC v0.2 by --seed, quality checks
@@ -32,6 +37,7 @@
 #include "sim/loc_gen.hpp"
 #include "sim/realm.hpp"
 #include "sim/caravan.hpp"
+#include "sim/balance.hpp"
 #include "sim/worldgen.hpp"
 
 using namespace lr::sim;
@@ -194,6 +200,9 @@ int main(int argc, char** argv) {
     int corpusCount = 0;
     std::string corpusOut, corpusReport;
     bool corpusGame = false;
+    int balanceRuns = 0;
+    int startDay = -1;
+    std::string targetsFile = root + "/content/ai/balance_targets.json", balanceOut, balanceMd;
     for (int i = 1; i < argc; ++i) {
         auto next = [&]() -> std::string {
             if (i + 1 >= argc) {
@@ -225,6 +234,11 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(argv[i], "--corpus-out")) corpusOut = next();
         else if (!std::strcmp(argv[i], "--corpus-report")) corpusReport = next();
         else if (!std::strcmp(argv[i], "--corpus-game")) corpusGame = true;
+        else if (!std::strcmp(argv[i], "--balance")) balanceRuns = std::stoi(next());   // LR-237
+        else if (!std::strcmp(argv[i], "--targets")) targetsFile = next();
+        else if (!std::strcmp(argv[i], "--balance-out")) balanceOut = next();
+        else if (!std::strcmp(argv[i], "--balance-md")) balanceMd = next();
+        else if (!std::strcmp(argv[i], "--start-day")) startDay = std::stoi(next());
         else {
             std::cerr << "unknown argument " << argv[i] << "\n";
             return 2;
@@ -291,7 +305,35 @@ int main(int argc, char** argv) {
                           << content.expansion.temperaments.size() << " temperaments\n";
             return 0;
         }
-        World world = makeTestWorld(content, loadJsonFile(worldFile), seed);
+        Json worldCfg = loadJsonFile(worldFile);
+        if (startDay >= 0) worldCfg["start_day"] = startDay;
+        if (balanceRuns > 0) {
+            // LR-237: the balance harness, one world per seed
+            std::vector<BalanceRun> runs;
+            for (int k = 0; k < balanceRuns; ++k) {
+                const std::uint64_t s = seed + static_cast<std::uint64_t>(k);
+                World bw = makeTestWorld(content, worldCfg, s);
+                installAi(bw);
+                BalanceProbe probe;
+                probe.begin(bw);
+                for (int d = 0; d < days; ++d) {
+                    const auto t0 = std::chrono::steady_clock::now();
+                    bw.run(kTicksPerDay);
+                    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+                    probe.day(bw, ms / double(kTicksPerDay));
+                }
+                runs.push_back(probe.finish(bw));
+                std::cerr << "seed " << s << " done (" << k + 1 << "/" << balanceRuns << ")\n";
+            }
+            const std::vector<BalanceCheck> checks = checkBalance(runs, loadJsonFile(targetsFile));
+            const std::string md = balanceMarkdown(runs, checks);
+            std::cout << md;
+            const Json j = balanceJson(runs, checks);
+            if (!balanceOut.empty()) std::ofstream(balanceOut) << j.dump(1);
+            if (!balanceMd.empty()) std::ofstream(balanceMd, std::ios::binary) << md;
+            return j.value("ok", false) ? 0 : 2;
+        }
+        World world = makeTestWorld(content, worldCfg, seed);
         if (realmOnly) {
             installRealm(world);
             installCaravans(world); // LR-154

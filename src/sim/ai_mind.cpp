@@ -95,8 +95,21 @@ void releaseReservations(World& w, const Character& c) {
 
 void abortAction(World& w, Character& c, const std::string& reason) {
     if (c.ai.fsm.state != "Idle" || c.ai.fsm.target != kNone) {
-        if (c.ai.fsm.state != "Idle")
+        if (c.ai.fsm.state != "Idle") {
             trace(w, c, 'F', "fsm.abort", {{"state", c.ai.fsm.state}, {"action", c.ai.fsm.interaction}, {"why", reason}});
+            // LR-237: long work dropped half done, for the balance harness
+            if (const InteractionDef* d = w.content().interaction(c.ai.fsm.interaction); d && c.ai.fsm.state == d->fsm) {
+                if (d->duration >= 12) ++interactionTally()["abort:" + c.ai.fsm.interaction];
+                if (d->duration >= 12 && !d->keepProgress && d->fsm == "Work")
+                    interactionTally()["lost_ticks:" + c.ai.fsm.interaction] += std::max<Tick>(0, d->duration - c.ai.fsm.timer);
+                // LR-218: the work done so far stays on the target for whoever takes it up
+                if (d->keepProgress)
+                    if (WorldObject* o = w.object(c.ai.fsm.target)) {
+                        const int done = static_cast<int>(std::clamp<Tick>(d->duration - c.ai.fsm.timer, 0, d->duration - 1));
+                        if (done > 0) o->stock["work:" + d->id] = std::max(o->stock["work:" + d->id], done);
+                    }
+            }
+        }
         release(w, c, c.ai.fsm.target);
     }
     c.ai.fsm = FsmState{};
@@ -463,9 +476,18 @@ Start startAction(World& w, Character& c, std::string& why) {
         target->reservedUntil = w.now() + d->duration + 2;
     }
     const EntityId tid = target ? target->id : (creature ? creature->id : kNone);
-    ai.fsm = FsmState{d->fsm, d->id, tid, target ? target->pos : (creature ? creature->pos : c.pos), d->duration, w.now()};
+    Tick ticks = d->duration;
+    if (d->keepProgress && target) {
+        // LR-218: what was done here before and broken off is not done again
+        auto it = target->stock.find("work:" + d->id);
+        if (it != target->stock.end()) {
+            ticks = std::max<Tick>(1, ticks - it->second);
+            target->stock.erase(it);
+        }
+    }
+    ai.fsm = FsmState{d->fsm, d->id, tid, target ? target->pos : (creature ? creature->pos : c.pos), ticks, w.now()};
     trace(w, c, 'F', "fsm.enter", {{"state", d->fsm}, {"root", w.content().fsmRoot(d->fsm)}, {"action", d->id},
-                                   {"target", ai.fsm.target}, {"ticks", d->duration}});
+                                   {"target", ai.fsm.target}, {"ticks", ticks}});
     return Start::Started;
 }
 

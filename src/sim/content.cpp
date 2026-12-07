@@ -489,7 +489,7 @@ Content Content::fromJson(const Json& items, const Json& objects, const Json& ne
     for (const auto& j : interactions.value("interactions", Json::array())) {
         warnUnknown(j, {"id", "category", "target", "pre", "eff", "from_target", "duration", "cost", "fsm", "reserve",
                         "goap", "primitive", "legal", "visibility", "social", "speech", "continuous", "until", "params", "chance",
-                        "on_fail", "risk", "combat", "terms", "legal_if", "legal_unless", "consent", "mvp", "intents", "range_m", "craft", "check"},
+                        "on_fail", "risk", "combat", "terms", "legal_if", "legal_unless", "consent", "mvp", "intents", "range_m", "craft", "check", "keep_progress"},
                     "interactions", W);
         InteractionDef d;
         d.id = j.at("id").get<std::string>();
@@ -586,6 +586,7 @@ Content Content::fromJson(const Json& items, const Json& objects, const Json& ne
         d.fsm = opt<std::string>(j, "fsm", "Interact");
         d.craft = opt<std::string>(j, "craft", "");
         d.reserve = opt(j, "reserve", false);
+        d.keepProgress = opt(j, "keep_progress", false); // LR-218
         d.goap = opt(j, "goap", d.target != "character" && d.params.empty());
         d.primitive = opt(j, "primitive", false);   // LR-214
         d.legal = strings(j, "legal");

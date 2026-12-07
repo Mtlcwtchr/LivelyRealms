@@ -125,6 +125,11 @@ std::vector<GoalScore> scoreGoals(const World& w, const Character& c) {
             }
         }
         score *= tm;
+        // LR-218: culture and faith bend a goal's score as a factor (goal_mult:<id>)
+        if (const double gm = modifierSum(c, "goal_mult:" + g.id, w.now()); gm != 0.0) {
+            score *= std::max(0.0, 1.0 + gm);
+            gs.why["culture"] = round3(1.0 + gm);
+        }
         // Weight modifiers (player hints, dialogue, hold after a switch).
         const double mod = modifierSum(c, "goal:" + g.id, w.now());
         if (mod != 0.0) gs.why["mod"] = round3(mod);
