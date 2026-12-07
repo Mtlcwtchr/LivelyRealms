@@ -32,6 +32,7 @@ struct Build {
     Json cat;   // /api/build/catalog
     Json plan = Json::array();
     double planAt = -1e9;
+    double planDoneAt = -1e9;   // LR-236: when the last plan asked from the calls' thread came back
     bool stroking = false;
     double ax = 0, ay = 0, bx = 0, by = 0;
     bool hover = false;
@@ -53,7 +54,18 @@ void loadPlan(Ctx& c, bool force) {
     const double tp = c.tilePx();
     const int wM = int(std::ceil(c.mapW() / tp)) + 8, hM = int(std::ceil(c.mapH() / tp)) + 8;
     const int x = int(std::floor(c.camAtX() - wM / 2.0)), y = int(std::floor(c.camAtY() - hM / 2.0));
-    const Json r = c.get("/api/build/plan?x=" + std::to_string(x) + "&y=" + std::to_string(y) + "&w=" + std::to_string(wM) + "&h=" + std::to_string(hM));
+    const std::string q = "/api/build/plan?x=" + std::to_string(x) + "&y=" + std::to_string(y) + "&w=" + std::to_string(wM) + "&h=" + std::to_string(hM);
+    if (!force) {   // LR-236: the plan's refresh of every few seconds from the calls' thread, not the frame's
+        static double askedAt = -1e18;
+        if (now() - askedAt < 10000 && askedAt > B.planDoneAt) return;   // one on the way (a new world drops it: asked again)
+        askedAt = now();
+        c.getAsync(q, [](const Json& r) {
+            B.planDoneAt = now();
+            if (r.is_object()) B.plan = r.value("pieces", Json::array());
+        });
+        return;
+    }
+    const Json r = c.get(q);
     if (r.is_object()) B.plan = r.value("pieces", Json::array());
 }
 
@@ -853,9 +865,18 @@ void openColony(Ctx& c, Screens& s) {
     w->data = {{"d", c.get("/api/colony")}, {"at", now()}};
     w->render = [&s](Ctx& c, Win& w, const ui::Rect& body) { renderColony(c, s, w, body); };
     w->onPoll = [](Ctx& c, Win& w) {
-        if (now() - jnum(w.data, "at") > 2500) {
-            w.data["d"] = c.get("/api/colony");
+        // LR-236: from the calls' thread; the answer comes on a later frame (a new world drops it: asked again)
+        static Json got;
+        static bool have = false;
+        static double askedAt = -1e18;
+        if (have) w.data["d"] = std::move(got), have = false;
+        if (now() - jnum(w.data, "at") > 2500 && now() - askedAt > 10000) {
             w.data["at"] = now();
+            askedAt = now();
+            c.getAsync("/api/colony", [](const Json& r) {
+                askedAt = -1e18;
+                if (r.is_object()) got = r, have = true;
+            });
         }
     };
     s.push(std::move(w));

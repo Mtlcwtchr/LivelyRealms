@@ -625,7 +625,11 @@ bool identify(App& a, const std::string& token, const std::string& name, const s
     return true;
 }
 
-void serveClient(App& a, socket_t s, bool loopback) {
+// LR-236: one request off the socket (no world touched: it runs without worldMu, a slow client waits alone)
+struct HttpReq {
+    std::string method, path, body, head, lower;
+};
+bool readRequest(socket_t s, HttpReq& out) {
     std::string req;
     char buf[8192];
     size_t headerEnd = std::string::npos, contentLen = 0;
@@ -644,29 +648,41 @@ void serveClient(App& a, socket_t s, bool loopback) {
             }
         }
         if (headerEnd != std::string::npos && req.size() >= headerEnd + 4 + contentLen) break;
-        if (req.size() > (17u << 20)) return;   // no request is this big
+        if (req.size() > (17u << 20)) return false;   // no request is this big
     }
-    if (headerEnd == std::string::npos) return;
+    if (headerEnd == std::string::npos) return false;
     std::istringstream line(req.substr(0, req.find("\r\n")));
-    std::string method, path;
-    line >> method >> path;
-    const std::string body = req.substr(headerEnd + 4);
-    const std::string head = req.substr(0, headerEnd);
-    std::string lower = head;
-    std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char ch) { return char(std::tolower(ch)); });
+    line >> out.method >> out.path;
+    out.body = req.substr(headerEnd + 4);
+    out.head = req.substr(0, headerEnd);
+    out.lower = out.head;
+    std::transform(out.lower.begin(), out.lower.end(), out.lower.begin(), [](unsigned char ch) { return char(std::tolower(ch)); });
+    return true;
+}
+
+// The answer to a request read (the world's part: under worldMu when a step may run).
+void answerRequest(App& a, const HttpReq& q, bool loopback, Reply& rep) {
+    const std::string &head = q.head, &lower = q.lower, &method = q.method, &body = q.body;
+    std::string path = q.path;
     std::string token = headerOf(head, lower, "x-lr-player"), name = urlDecode(headerOf(head, lower, "x-lr-name"));
     std::string kind = headerOf(head, lower, "x-lr-client");
     if (token.empty()) token = queryParam(path, "lrp");
     if (name.empty()) name = urlDecode(queryParam(path, "lrn"));
-    Reply rep;
     // files of the page are anyone's; the routes are a player's
     const bool api = path.rfind("/api/", 0) == 0;
     if (api && !identify(a, token, name, kind.empty() ? "web" : kind, loopback)) {
         respond(rep, 503, "application/json", Json{{"result", "rejected:full"}, {"max", a.lobby.maxPlayers}}.dump());
     } else dispatch(a, rep, method, path, body);
-    sendReply(s, rep);
     a.text.player = a.hasWindow ? 1 : a.text.player;
     a.loopback = true;
+}
+
+void serveClient(App& a, socket_t s, bool loopback) {
+    HttpReq q;
+    if (!readRequest(s, q)) return;
+    Reply rep;
+    answerRequest(a, q, loopback, rep);
+    sendReply(s, rep);
 }
 
 // One request of the page or of the native window (tools/game_2d/native): the
@@ -1210,8 +1226,19 @@ int main(int argc, char** argv) {
         using Clock = std::chrono::steady_clock;
         auto lastTick = Clock::now();
         double owed = 0.0;
+        std::mutex worldMu;   // the world's while a step runs (LR-185, below)
+        // LR-236: who waits for worldMu now (the window's calls, the net): the step lets them in between its
+        // substeps (a mutex is not fair: the stepper took it back at once and the calls waited out the round)
+        std::atomic<int> worldWaiters{0};
+        auto lockWorld = [&] {
+            ++worldWaiters;
+            std::unique_lock<std::mutex> lk(worldMu);
+            --worldWaiters;
+            return lk;
+        };
         // One request off the socket, answered (it closes after).
-        auto serveOne = [&](socket_t cs, const sockaddr_in& peer) {
+        // LR-236: `lockIt`: the request is read and the answer sent without worldMu, only the world's part takes it
+        auto serveOne = [&](socket_t cs, const sockaddr_in& peer, bool lockIt) {
 #ifdef _WIN32
             DWORD to = 2000;
             setsockopt(cs, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&to), sizeof to);
@@ -1220,7 +1247,15 @@ int main(int argc, char** argv) {
             setsockopt(cs, SOL_SOCKET, SO_RCVTIMEO, &to, sizeof to);
 #endif
             const bool loop = (ntohl(peer.sin_addr.s_addr) >> 24) == 127;
-            serveClient(app, cs, loop);
+            if (!lockIt) serveClient(app, cs, loop);
+            else if (HttpReq q; readRequest(cs, q)) {
+                Reply rep;
+                {
+                    auto lk = lockWorld();
+                    answerRequest(app, q, loop, rep);
+                }
+                sendReply(cs, rep);
+            }
 #ifdef _WIN32
             shutdown(cs, SD_SEND);
 #else
@@ -1235,13 +1270,52 @@ int main(int argc, char** argv) {
         static const bool pumpProf = [] { const char* e = std::getenv("LR_2D_PROFILE"); return e && *e == '1'; }();
         double ppNet = 0, ppSweep = 0, ppStep = 0, ppStepMax = 0, ppSave = 0;
         int ppSteps = 0, ppCalls = 0;
+        // LR-236: the window's own calls on the frame's thread and how long they waited for the world (the frame's
+        // budget is 16.7 ms; what the frame asks often goes from the calls' thread, so this stays near 0)
+        std::thread::id frameTid;
+        double fwWait = 0, fwMax = 0, fwAllMax = 0;
+        int fwCalls = 0, fwSlow = 0, fwAllCalls = 0, fwAllSlow = 0;
         auto ppSince = Clock::now();
         auto ms = [](Clock::time_point a, Clock::time_point b) { return std::chrono::duration<double, std::milli>(b - a).count(); };
         // LR-185: with a window the sim's steps run on a thread of their own, so a step (tens of ms)
         // does not hold the frame. The world is the step's while it runs: every call into the world
         // (the window's, a client's request, the sweeps, the saves) takes worldMu first.
-        std::mutex worldMu;
         std::thread stepper;
+        // LR-236: beside the window the other players' requests are served on a thread of their own: on the frame's
+        // thread a request waited for the sim's substep (and a slow client's socket up to 2 s) and held the frame
+        std::thread netThread;
+        std::atomic<bool> netStop{false};
+        auto startNet = [&] {
+            if (ls == INVALID_SOCKET || netThread.joinable()) return;
+            netStop = false;
+            netThread = std::thread([&] {
+                while (!netStop) {
+                    fd_set rd;
+                    FD_ZERO(&rd);
+                    FD_SET(ls, &rd);
+                    timeval tv{0, 50000};
+                    if (select(int(ls) + 1, &rd, nullptr, nullptr, &tv) <= 0) continue;
+                    sockaddr_in peer{};
+#ifdef _WIN32
+                    int plen = sizeof peer;
+#else
+                    socklen_t plen = sizeof peer;
+#endif
+                    socket_t cs = accept(ls, reinterpret_cast<sockaddr*>(&peer), &plen);
+                    if (cs == INVALID_SOCKET) continue;
+                    try {
+                        serveOne(cs, peer, true);
+                    } catch (const std::exception& e) {
+                        std::cerr << "net: " << e.what() << std::endl;
+                    }
+                }
+            });
+        };
+        auto stopNet = [&] {
+            if (!netThread.joinable()) return;
+            netStop = true;
+            netThread.join();
+        };
         std::atomic<bool> stepDone{false};
         int stepRan = 0;
         double stepMs = 0, stepMaxMs = 0;
@@ -1272,7 +1346,11 @@ int main(int argc, char** argv) {
             if (pumpProf && ms(ppSince, pp0) > 2000) {
                 std::cout << "PUMP calls " << ppCalls << " | net " << ppNet << " sweep " << ppSweep << " save " << ppSave << " step " << ppStep
                           << " (" << ppSteps << " steps, max " << ppStepMax << " ms)" << std::endl;
+                if (app.hasWindow)
+                    std::cout << "FRAMEWAIT calls " << fwCalls << " | waited " << fwWait << " ms (max " << fwMax << ", over 2 ms " << fwSlow << ")"
+                              << std::endl;
                 ppNet = ppSweep = ppStep = ppStepMax = ppSave = 0, ppSteps = ppCalls = 0, ppSince = pp0;
+                fwWait = fwMax = 0, fwCalls = fwSlow = 0;
                 // LR-208: and where the world's steps went (the sim's sections, the five largest)
                 if (!busy && app.world) {
                     auto& pf = app.world->prof;
@@ -1288,7 +1366,7 @@ int main(int argc, char** argv) {
                     pf.on = true;
                 }
             }
-            if (ls != INVALID_SOCKET) {
+            if (ls != INVALID_SOCKET && !netThread.joinable()) {
                 for (int n = 0; n < 48; ++n) {
                     fd_set rd;
                     FD_ZERO(&rd);
@@ -1305,7 +1383,7 @@ int main(int argc, char** argv) {
                     if (cs == INVALID_SOCKET) break;
                     std::unique_lock<std::mutex> lk(worldMu, std::defer_lock);
                     if (!wl.owns_lock()) lk.lock();
-                    serveOne(cs, peer);
+                    serveOne(cs, peer, false);
                 }
             }
             const auto pp1 = Clock::now();
@@ -1349,14 +1427,19 @@ int main(int argc, char** argv) {
                     try {
                         const auto end = Clock::now() + std::chrono::milliseconds(std::max(budgetMs, 30));
                         while (stepRan < want && Clock::now() < end) {
-                            // LR-209/211: the world is the step's one substep at a time, the window's calls
-                            // get in between (a round of many substeps held it for the whole budget)
-                            std::lock_guard<std::mutex> lk(worldMu);
-                            const auto t0 = Clock::now();
-                            app.world->stepSub();
-                            const double m = ms(t0, Clock::now());
-                            stepMs += m, stepMaxMs = std::max(stepMaxMs, m), ++stepRan;
-                            if (const long long k = talkKey(*app.world, solo); k != 0 && k != held) break;
+                            {
+                                // LR-209/211: the world is the step's one substep at a time, the window's calls
+                                // get in between (a round of many substeps held it for the whole budget)
+                                std::lock_guard<std::mutex> lk(worldMu);
+                                const auto t0 = Clock::now();
+                                app.world->stepSub();
+                                const double m = ms(t0, Clock::now());
+                                stepMs += m, stepMaxMs = std::max(stepMaxMs, m), ++stepRan;
+                                if (const long long k = talkKey(*app.world, solo); k != 0 && k != held) break;
+                            }
+                            // LR-236: the calls waiting go first (at most 4 ms, then the step goes on)
+                            for (const auto y = Clock::now() + std::chrono::milliseconds(4); worldWaiters.load() > 0 && Clock::now() < y;)
+                                std::this_thread::yield();
                         }
                     } catch (const std::exception& e) {
                         stepError = e.what();
@@ -1385,7 +1468,12 @@ int main(int argc, char** argv) {
             host.call = [&](const std::string& method, const std::string& path, const std::string& body, int* code) {
                 Reply r;
                 const auto w0 = Clock::now();
-                std::lock_guard<std::mutex> lk(worldMu);   // LR-185: not while a step runs
+                auto lk = lockWorld();   // LR-185: not while a step runs
+                if (std::this_thread::get_id() == frameTid) {   // LR-236
+                    const double w = ms(w0, Clock::now());
+                    fwWait += w, fwMax = std::max(fwMax, w), fwAllMax = std::max(fwAllMax, w), ++fwCalls, ++fwAllCalls;
+                    if (w > 2.0) ++fwSlow, ++fwAllSlow;
+                }
                 // LR-196: LR_2D_PROFILE=1: how long the window's calls wait for the world and run, every 2 s
                 struct CallProf {
                     Clock::time_point a, b;
@@ -1425,13 +1513,20 @@ int main(int argc, char** argv) {
                 app.quit = true;
                 return true;
             };
+            frameTid = std::this_thread::get_id();
+            startNet();
             try {
                 window->run(host);
             } catch (...) {
+                stopNet();
                 if (stepper.joinable()) stepper.join();
                 throw;
             }
+            stopNet();
             if (stepper.joinable()) stepper.join();
+            if (pumpProf)
+                std::cout << "FRAMEWAIT total: " << fwAllCalls << " calls on the frame's thread, max wait " << fwAllMax << " ms, over 2 ms "
+                          << fwAllSlow << std::endl;
             if (!app.quit) autosave(app);   // the window closed some other way than the menu's Quit
             app.quit = true;
         }

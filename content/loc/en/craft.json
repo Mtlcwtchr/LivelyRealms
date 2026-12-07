@@ -355,6 +355,7 @@
  "interaction.craft:dagger.name": "make: dagger",
  "interaction.craft:sword.name": "make: sword",
  "interaction.craft:axe.name": "make: axe",
+ "interaction.craft:stone_axe.name": "make: stone axe",
  "interaction.craft:mace.name": "make: mace",
  "interaction.craft:spear.name": "make: spear",
  "interaction.craft:club.name": "make: club",

@@ -47,6 +47,10 @@ public:
     virtual Json post(const std::string& path, const Json& body) = 0;
     virtual Json cmd(const Json& body) = 0;
     virtual void cmdToast(const Json& body) = 0;
+    // LR-236: the same from the calls' thread, so the frame never waits for the sim's step (the world is the
+    // step's while a substep runs); `done` runs later on the frame's thread, a new world drops it
+    virtual void getAsync(const std::string& path, std::function<void(const Json&)> done) = 0;
+    virtual void cmdAsync(const Json& body) = 0;   // a command whose answer is only a toast when it is not "ok"
     virtual void toast(const std::string& t) = 0;
     // --- the screen
     virtual ui::Ui& gui() = 0;
