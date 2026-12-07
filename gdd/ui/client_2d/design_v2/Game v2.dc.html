@@ -101,14 +101,13 @@
     </sc-for>
   </div>
 
-  <!-- toasts -->
-  <div style="position:absolute;left:24px;bottom:24px;width:520px;display:flex;flex-direction:column;gap:4px;pointer-events:none">
-    <sc-for list="{{ toasts }}" as="e" hint-placeholder-count="3">
-      <div style="display:flex;gap:8px;align-items:flex-start;padding:5px 10px;background-color:rgba(8,6,5,.66);color:#efe6d4;opacity:{{ e.op }};font-size:16px;line-height:1.3"><div style="width:18px;height:18px;margin-top:2px;flex:none;image-rendering:pixelated;background-image:url({{ e.ic }});background-size:100% 100%;background-repeat:no-repeat;flex-shrink:0"></div><span>{{ e.text }}</span></div>
-    </sc-for>
-  </div>
-
-  <!-- hotbar: special actions -->
+  <sc-if value="{{ showHotbar }}" hint-placeholder-val="{{ true }}">
+    <div style="position:absolute;left:24px;bottom:24px;width:520px;display:flex;flex-direction:column;gap:4px;pointer-events:none">
+      <sc-for list="{{ toasts }}" as="e" hint-placeholder-count="3">
+        <div style="display:flex;gap:8px;align-items:flex-start;padding:5px 10px;background-color:rgba(8,6,5,.66);color:#efe6d4;opacity:{{ e.op }};font-size:16px;line-height:1.3"><div style="width:18px;height:18px;margin-top:2px;flex:none;background-image:url({{ e.ic }});background-size:100% 100%"></div><span>{{ e.text }}</span></div>
+      </sc-for>
+    </div>
+  </sc-if>
   <sc-if value="{{ showHotbar }}" hint-placeholder-val="{{ true }}">
     <div style="position:absolute;left:50%;bottom:24px;transform:translateX(-50%);display:flex;gap:4px;padding:6px;background-color:{{ t.panel }};background-image:{{ t.tex }};background-size:{{ t.texSize }};border:{{ t.border }};box-shadow:{{ t.shadow }}">
       <sc-for list="{{ hotbar }}" as="h" hint-placeholder-count="6">
@@ -139,48 +138,81 @@
   </sc-if>
 
   <!-- dialogue -->
-  <sc-if value="{{ showDialog }}">
-    <div style="position:absolute;left:330px;top:640px;width:1260px;height:410px;box-sizing:border-box;background-color:{{ t.panel }};background-image:{{ t.tex }};background-size:{{ t.texSize }};border:{{ t.border }};box-shadow:{{ t.shadow }};display:flex;flex-direction:column">
-      <div style="height:{{ t.ornH }};margin:6px 6px 0;background-image:{{ t.orn }};background-size:{{ t.ornSize }};background-repeat:repeat-x;flex:none"></div>
-      <div style="display:flex;align-items:center;gap:2px;padding:8px 18px 0;border-bottom:3px solid {{ t.fd }}">
-        <sc-for list="{{ sphTabs }}" as="s" hint-placeholder-count="7">
-          <div onClick="{{ s.pick }}" style="padding:6px 12px;font-size:16px;cursor:pointer;background-color:{{ s.bg }};color:{{ s.fg }}">{{ s.n }}</div>
-        </sc-for>
-        <span onClick="{{ closeDialog }}" style="margin-left:auto;font-family:'Pixelify Sans',monospace;font-size:14px;cursor:pointer;color:{{ t.dim }}">✕ ESC</span>
+  <sc-if value="{{ showDialog }}" hint-placeholder-val="{{ true }}">
+    <div style="position:absolute;right:0;top:0;width:680px;height:1080px;box-sizing:border-box;background-color:{{ t.panel }};background-image:{{ t.tex }};background-size:{{ t.texSize }};border-left:4px solid {{ t.fd }};box-shadow:-3px 0 0 {{ t.fl }}, -18px 0 40px rgba(0,0,0,.5);display:flex;flex-direction:column">
+      <div style="display:flex;gap:14px;align-items:center;padding:18px 24px 12px">
+        <div style="width:76px;height:76px;flex:none;border:3px solid {{ t.fd }};box-shadow:0 0 0 2px {{ t.fl }}">
+          <div style="position:relative;width:100%;height:100%;background-color:{{ t.panel2 }};overflow:hidden">
+            <div style="position:absolute;left:14%;top:64%;width:72%;height:40%;background-color:{{ np.tunic }}"></div>
+            <div style="position:absolute;left:30%;top:24%;width:40%;height:34%;background-color:{{ np.skin }}"></div>
+            <div style="position:absolute;left:32%;top:46%;width:36%;height:14%;background-color:{{ np.beard }}"></div>
+            <div style="position:absolute;left:38%;top:36%;width:7%;height:6%;background-color:#1a120d"></div>
+            <div style="position:absolute;left:55%;top:36%;width:7%;height:6%;background-color:#1a120d"></div>
+            <div style="position:absolute;left:28%;top:18%;width:44%;height:11%;background-color:{{ np.hair }}"></div>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px;flex:1;min-width:0">
+          <div style="display:flex;align-items:baseline;gap:10px"><span style="font-family:{{ t.head }};letter-spacing:{{ t.headLs }};font-size:28px;line-height:1">{{ npcName }}</span><span style="font-size:15px;font-style:italic;color:{{ t.dim }}">{{ c.npcRole }}</span></div>
+          <div title="{{ d.memTip }}" style="display:flex;align-items:center;gap:10px">
+            <div style="position:relative;width:160px;height:8px;background-color:rgba(0,0,0,.4);border:2px solid {{ t.fd }}"><div style="position:absolute;left:50%;top:-4px;bottom:-4px;width:2px;background-color:{{ t.dim }}"></div><div style="position:absolute;top:0;bottom:0;left:{{ d.relL }};width:{{ d.relW }};background-color:{{ d.relCol }}"></div></div>
+            <span style="font-family:'Pixelify Sans',monospace;font-size:13px;color:{{ d.relCol }}">{{ d.relV }}</span>
+            <span style="font-size:14px;color:{{ t.warn }}">встревожен</span>
+          </div>
+        </div>
+        <span onClick="{{ closeDialog }}" style="font-family:'Pixelify Sans',monospace;font-size:13px;cursor:pointer;color:{{ t.dim }};align-self:flex-start">✕ ESC</span>
       </div>
-      <div style="display:grid;grid-template-columns:150px 1fr;gap:22px;padding:16px 22px;flex:1;min-height:0">
-        <div style="display:flex;flex-direction:column;gap:6px;align-items:center">
-          <div style="width:132px;height:132px;border:3px solid {{ t.fd }};box-shadow:0 0 0 2px {{ t.fl }}">
-            <div style="position:relative;width:100%;height:100%;background-color:{{ t.panel2 }};overflow:hidden">
-              <div style="position:absolute;left:14%;top:64%;width:72%;height:40%;background-color:{{ np.tunic }}"></div>
-              <div style="position:absolute;left:40%;top:54%;width:20%;height:12%;background-color:{{ np.skin }}"></div>
-              <div style="position:absolute;left:30%;top:24%;width:40%;height:34%;background-color:{{ np.skin }}"></div>
-              <div style="position:absolute;left:32%;top:46%;width:36%;height:14%;background-color:{{ np.beard }}"></div>
-              <div style="position:absolute;left:38%;top:36%;width:7%;height:6%;background-color:#1a120d"></div>
-              <div style="position:absolute;left:55%;top:36%;width:7%;height:6%;background-color:#1a120d"></div>
-              <div style="position:absolute;left:28%;top:18%;width:44%;height:11%;background-color:{{ np.hair }}"></div>
-              <div style="position:absolute;left:28%;top:18%;width:7%;height:{{ np.side }};background-color:{{ np.hair }}"></div>
-              <div style="position:absolute;left:65%;top:18%;width:7%;height:{{ np.side }};background-color:{{ np.hair }}"></div>
+      <div style="height:{{ t.ornH }};margin:0 6px;background-image:{{ t.orn }};background-size:{{ t.ornSize }};background-repeat:repeat-x;flex:none"></div>
+      <div ref="{{ scrollRef }}" style="flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:{{ t.fl }} transparent;padding:20px 30px 16px;display:flex;flex-direction:column;gap:14px">
+        <sc-for list="{{ d.lines }}" as="h" hint-placeholder-count="4">
+          <div style="display:flex;flex-direction:column;gap:2px;padding-left:{{ h.pad }};opacity:{{ h.op }};text-align:{{ h.align }}">
+            <span style="font-family:'Pixelify Sans',monospace;font-size:11px;letter-spacing:.1em;color:{{ h.wc }}">{{ h.who }}</span>
+            <div style="font-size:{{ h.fs }};line-height:1.42;font-style:{{ h.fst }};color:{{ h.col }};text-wrap:pretty"><sc-for list="{{ h.segs }}" as="g" hint-placeholder-count="1"><span onClick="{{ g.go }}" title="{{ g.tip }}" style="color:{{ g.col }};cursor:{{ g.cur }};border-bottom:{{ g.ul }}">{{ g.t }}</span></sc-for></div>
+          </div>
+        </sc-for>
+        <div style="display:flex;flex-direction:column;gap:2px;margin-top:6px;padding-top:12px;border-top:2px solid {{ t.fd }}">
+          <sc-for list="{{ d.opts }}" as="o" hint-placeholder-count="4">
+            <div onClick="{{ o.go }}" style="display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:baseline;padding:6px 8px;cursor:pointer;color:{{ o.fg }}" style-hover="background-color:rgba(255,255,255,.07);color:{{ t.acc }}">
+              <span style="font-family:'Pixelify Sans',monospace;font-size:15px;color:{{ t.acc }}">{{ o.n }}.</span>
+              <span style="font-size:19px;line-height:1.35">{{ o.t }} <span style="font-size:14px;color:{{ o.col }};font-style:italic">{{ o.tag }}</span></span>
             </div>
-          </div>
-          <span style="font-family:{{ t.head }};letter-spacing:{{ t.headLs }};font-size:22px;text-align:center;line-height:1.05">{{ npcName }}</span>
-          <span title="Отношение +18 · встревожен" style="font-size:14px;color:{{ t.good }}">+18 · знакомый</span>
+          </sc-for>
         </div>
-        <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
-          <div style="font-family:'Pixelify Sans',monospace;font-size:12px;color:{{ t.dim }};letter-spacing:.06em">{{ crumb }}</div>
-          <div style="font-size:22px;line-height:1.38;font-style:italic;text-wrap:pretty">«{{ line }}»</div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 16px">
-            <sc-for list="{{ opts }}" as="o" hint-placeholder-count="5">
-              <div onClick="{{ o.go }}" title="{{ o.tag }}" style="display:flex;align-items:baseline;gap:8px;padding:5px 8px;cursor:pointer;font-size:17px;line-height:1.3" style-hover="background-color:rgba(255,255,255,.07)">
-                <span style="font-family:'Pixelify Sans',monospace;font-size:14px;color:{{ t.acc }}">{{ o.n }}</span>
-                <span style="flex:1">{{ o.t }}</span>
-                <span style="width:8px;height:8px;flex:none;align-self:center;background-color:{{ o.col }}"></span>
-              </div>
-            </sc-for>
-          </div>
-        </div>
+      </div>
+      <div style="padding:10px 24px 14px;border-top:3px solid {{ t.fd }};font-family:'Pixelify Sans',monospace;font-size:12px;letter-spacing:.04em;color:{{ t.dim }}">ЦИФРЫ — ОТВЕТ · ПОДЧЁРКНУТОЕ — СПРОСИТЬ · ПРОБЕЛ — СВОЁ СЛОВО</div>
+      <div onClick="{{ openWheel }}" title="Своё слово [Пробел]" style="position:absolute;left:-63px;top:{{ tabT }};width:60px;height:64px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;cursor:pointer;background-color:{{ tabBg }};border:4px solid {{ t.fd }};border-right:none;box-shadow:-3px 0 0 {{ t.fl }}" style-hover="filter:brightness(1.2)">
+        <div style="width:32px;height:32px;background-image:url({{ tabIc }});background-size:100% 100%"></div>
       </div>
     </div>
+  </sc-if>
+  <sc-if value="{{ wheel }}">
+    <div onClick="{{ wheel.close }}" style="position:absolute;left:0;top:0;width:1240px;height:1080px;background-image:linear-gradient(90deg, rgba(0,0,0,0) 30%, rgba(0,0,0,.55) 100%)"></div>
+    <svg width="1920" height="1080" viewBox="0 0 1920 1080" style="position:absolute;left:0;top:0;pointer-events:none;overflow:visible">
+      <sc-for list="{{ wheel.items }}" as="w" hint-placeholder-count="6">
+        <path d="{{ w.d }}" fill="{{ w.fill }}" stroke="{{ t.fd }}" stroke-width="4" onClick="{{ w.go }}" onMouseEnter="{{ w.hover }}" style="pointer-events:auto;cursor:pointer"></path>
+        <path d="{{ w.rim }}" fill="none" stroke="{{ w.rimC }}" stroke-width="3" style="pointer-events:none"></path>
+      </sc-for>
+    </svg>
+    <sc-for list="{{ wheel.items }}" as="w" hint-placeholder-count="6">
+      <div style="position:absolute;left:{{ w.x }};top:{{ w.y }};width:{{ w.w }};transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;pointer-events:none;color:{{ w.fg }}">
+        <span style="font-family:'Pixelify Sans',monospace;font-size:10px;color:{{ w.kc }}">{{ w.k }}</span>
+        <div style="width:{{ w.is }};height:{{ w.is }};background-image:url({{ w.ic }});background-size:100% 100%"></div>
+        <span style="font-size:{{ w.fs }};line-height:1.1;text-wrap:balance">{{ w.n }}</span>
+        <span style="font-family:'Pixelify Sans',monospace;font-size:11px;color:{{ w.sc }}">{{ w.sub }}</span>
+      </div>
+    </sc-for>
+    <div onClick="{{ wheel.hub }}" title="Назад" style="position:absolute;left:{{ wheel.hubL }};top:{{ wheel.hubT }};width:150px;height:300px;box-sizing:border-box;border-radius:150px 0 0 150px;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:6px;padding:0 14px 0 30px;text-align:right;cursor:pointer;background-color:{{ t.panel }};background-image:{{ t.tex }};background-size:{{ t.texSize }};border:4px solid {{ t.fd }};border-right:none;box-shadow:-3px 0 0 {{ t.fl }}">
+      <div style="display:flex;flex-direction:column;gap:3px;align-items:flex-end">
+        <sc-for list="{{ wheel.dots }}" as="x" hint-placeholder-count="3">
+          <span style="font-family:'Pixelify Sans',monospace;font-size:11px;padding:1px 6px;max-width:100px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background-color:{{ x.bg }};color:{{ x.fg }}">{{ x.n }}</span>
+        </sc-for>
+      </div>
+      <span style="font-family:{{ t.head }};letter-spacing:{{ t.headLs }};font-size:20px;line-height:1.05">{{ wheel.q }}</span>
+      <span style="font-family:'Pixelify Sans',monospace;font-size:20px;color:{{ wheel.cc }}">{{ wheel.chance }}</span>
+      <span style="font-family:'Pixelify Sans',monospace;font-size:10px;color:{{ t.dim }}">{{ wheel.back }}</span>
+    </div>
+    <sc-if value="{{ wheel.preview }}">
+      <div style="position:absolute;right:{{ wheel.pvR }};top:{{ wheel.pvT }};width:420px;box-sizing:border-box;padding:10px 14px;background-color:{{ t.panel }};border:3px solid {{ t.fd }};border-right:4px solid {{ t.acc }};font-size:17px;font-style:italic;line-height:1.35;color:{{ wheel.pc }};text-wrap:pretty;text-align:right">{{ wheel.preview }}</div>
+    </sc-if>
   </sc-if>
 
   <!-- drawers -->
@@ -295,15 +327,58 @@
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props="{&quot;culture&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;hellenic&quot;,&quot;assyrian&quot;,&quot;egyptian&quot;,&quot;steppe&quot;,&quot;northern&quot;],&quot;default&quot;:&quot;hellenic&quot;,&quot;tsType&quot;:&quot;string&quot;}}">
-const SPH = [
-  { n: 'Личное', subs: ['Семья', 'Здоровье'], a: 1, line: 'Жена моя хворает третью луну. Знахарка твердит — сглаз, а я думаю: вода в колодце дурная.', opts: [['Моя мать знает травы. Пришлю её.', 'Помощь · отношение +5', 'g'], ['Колодец общий. Проверим вместе.', '2 ч · стамина −8', 'n'], ['Сглаз? Кто её невзлюбил?', 'Проницательность 8', 'a'], ['Да хранят её боги.', '', 'n']] },
-  { n: 'Ремесло', subs: ['Корабельное дело'], a: 0, line: 'Конопатить борт умею, а киль ставить — нужен мастер. Хочешь — научу смоле и пакле, пока не ушёл.', opts: [['Научи. Сколько дней?', 'Обучение', 'g'], ['Помоги с моей ладьёй — заплачу.', 'Наём', 'n'], ['Какое дерево годится на вёсла?', 'Знание', 'n']] },
-  { n: 'Торг', subs: ['Обмен'], a: 0, line: 'Рыба свежая, утренняя. За кувшин {drink} отдам две корзины — и угря сверху.', opts: [['По рукам.', 'Обмен', 'n'], ['Три корзины — или ищи другого.', 'Торг · 62%', 'a'], ['Запиши в долг до жатвы.', 'Нужно отношение 20', 'b']] },
-  { n: 'Слухи', subs: ['Чужеземцы'], a: 0, deep: 'Корабль у мыса', line: 'Видел его на рассвете: чёрный корпус, паруса без знаков. Встали за мысом и жгут костры. Не купцы это, хозяин.', opts: [['Сколько их? Есть ли при них оружие?', 'Расспросить', 'n'], ['Проводи меня к мысу. Дам 5 {cur}.', 'Торг · 70%', 'g'], ['Ты что-то недоговариваешь.', 'Проницательность 12 против 9', 'a'], ['Это знамение. Нужна жертва {god2}.', 'Боги · −1 коза', 'm'], ['Молчи об этом в деревне.', 'Отношение −5', 'b']] },
-  { n: 'Боги и духи', subs: ['Знамения'], a: 0, line: 'Вчера чайки летели против ветра. Старики говорят — {god2} гневается. А у источника опять кто-то пел без голоса.', opts: [['Принесём жертву вместе, у воды.', '{god2} +6', 'm'], ['Чайки — просто чайки.', 'Благочестие −1', 'b'], ['Кто из жрецов толкует такие знаки?', 'Узнать', 'n']] },
-  { n: 'Род и брак', subs: ['Сватовство'], a: 0, line: 'Сын у меня подрастает, и твоя {daughter} скоро войдёт в возраст. Подумай, хозяин.', opts: [['Рано. Ей нет и десяти.', 'Отказ', 'n'], ['Вернёмся к этому через пять лет.', 'Помолвка', 'g'], ['Что ты дашь за неё?', 'Выкуп', 'a']] },
-  { n: 'Угрозы', subs: ['Долг брата'], a: 0, line: 'Говори прямо, хозяин. Я человек простой, но не глупый.', opts: [['Брат мой должен тебе. Забудь этот долг.', 'Сила 11 против 7 · отношение −15', 'b'], ['Ладно. Забудь.', '', 'n']] }
-];
+const TOPICS = {
+  ship: ['Корабль у мыса', 'Чёрный, длинный, по двадцать вёсел с борта. Такие ходят за [рабами|slaves], хозяин, не за рыбой.'],
+  cape: ['Мыс', 'За мысом бухта, с моря её не видно. Отец мой прятал там ладью от бури. Чужаки знали, куда встать.'],
+  strangers: ['Чужеземцы', 'Говорят на языке, какого я не слыхал. Один [махал мне с берега|wave] — будто знал меня.'],
+  slaves: ['Набеги за рабами', 'Прошлым летом у соседей увели шестерых. Детей и девушек. Никто не вернулся.'],
+  wave: ['Чужак, что махал', 'Высокий, шрам через бровь. Мне показалось — он смотрел на твой дом, хозяин.'],
+  wife: ['Жена {npc}', 'Третью луну хворает. Знахарка твердит — сглаз, а я думаю: [колодец|well] у нас дурной.'],
+  well: ['Колодец', 'Вода горчит с тех пор, как {rival} чистили свой край. Может, и случайно.'],
+  debt: ['Долг {brother}', 'Пять {cur}. Я не тороплю — но и не забываю. Так и передай.'],
+  creature: ['{creature}', 'Тише. Не говори о ней громко у воды — слышит. Вчера опять пела без голоса.'],
+  fish: ['Цена рыбы', 'Две корзины за кувшин {drink}. Угорь сверху — если поторгуешься.']
+};
+const O = {
+  count: ['Сколько их? Есть ли при них оружие?', '', 'n', 'count'],
+  guide: ['Проводи меня к мысу. Дам 5 {cur}.', 'Торг · 70%', 'g', 'guide'],
+  hide: ['Ты что-то недоговариваешь.', 'Проницательность 12 vs 9', 'a', 'hide'],
+  omen: ['Это знамение. Нужна жертва {god2}.', 'Боги', 'm', 'omen'],
+  silence: ['Молчи об этом в деревне.', 'Отношение −5', 'b', 'silence'],
+  deal: ['Договорились. На закате у ограды.', 'Сделка', 'g', 'end'],
+  haggle: ['Шесть — и до самой бухты.', 'Торг · 45%', 'a', 'end'],
+  herbs: ['Моя мать знает травы. Пришлю её к твоей жене.', 'Отношение +5', 'g', 'end'],
+  bye: ['Ладно. Спасибо, что сказал.', '', 'n', 'end'],
+  leave: ['[Уйти]', '', 'n', 'close']
+};
+const NODES = {
+  start: ['Видел его на рассвете: [чёрный корпус|ship], паруса без знаков. Встали за [мысом|cape] и жгут костры. Не купцы это, хозяин.', ['count', 'guide', 'hide', 'omen', 'silence']],
+  count: ['Два десятка у костров, не меньше. Копья видел, щиты круглые. И [один|strangers] стоял в стороне — в дорогом плаще.', ['guide', 'hide', 'bye']],
+  guide: ['Пять {cur}… Добро. Но к самой бухте не пойду — у меня [жена|wife] хворает, сам знаешь.', ['deal', 'haggle', 'herbs']],
+  hide: ['Ох… ладно. Один из них [махал мне с берега|wave]. Будто знал меня. Или знал тебя, хозяин.', ['count', 'guide', 'bye']],
+  omen: ['Может, и так. Чайки вчера летели против ветра. Жрец {god2} скажет лучше меня.', ['guide', 'bye']],
+  silence: ['Молчать-то я умею. Да только {rival} не слепые — к вечеру вся деревня будет знать.', ['guide', 'bye']],
+  end: ['Да хранят тебя боги, хозяин. Если что — я у лодок.', ['leave']]
+};
+const INT = [['ask', 'Спросить', 'eye', 80], ['tell', 'Рассказать', 'scroll', 90], ['request', 'Попросить', 'hand', 55], ['offer', 'Предложить', 'coin', 65], ['flatter', 'Польстить', 'star', 60], ['threat', 'Пригрозить', 'bolt', 40]];
+const TONE = [['soft', 'Мягко', 5, 1], ['plain', 'Прямо', 0, 0], ['rough', 'Грубо', -15, -3]];
+const PHR = {
+  ask: ['Скажи, добрый человек, что тебе известно: {T}?', 'Что знаешь про {T}?', 'Выкладывай всё про {T}.'],
+  tell: ['Хочу, чтобы ты знал кое-что про {T}…', 'Вот что я знаю про {T}.', 'Слушай и запоминай: {T}.'],
+  request: ['Не откажи в помощи — дело касается: {T}.', 'Помоги мне. {T}.', 'Ты поможешь мне: {T}. Это не просьба.'],
+  offer: ['Позволь отблагодарить тебя за {T}.', 'Дам 3 {cur} за {T}.', 'Бери плату за {T} и не торгуйся.'],
+  flatter: ['Никто в деревне не знает про {T} лучше тебя.', 'Ты толковый человек. {T} — твоё дело.', 'Даже ты должен понимать: {T}.'],
+  threat: ['Не хотелось бы ссоры из-за {T}…', 'Про {T} — скажешь, или пожалеешь.', 'Ещё слово мимо про {T} — и пожалеешь.']
+};
+const REPLY = {
+  tell: ['Вот как… Запомню. Спасибо, что сказал.', 'И зачем ты мне это говоришь?'],
+  request: ['Раз уж ты просишь — помогу. Но и я однажды попрошу.', 'Не могу, хозяин. Своих забот хватает.'],
+  offer: ['По рукам. Слово твоё крепкое.', 'Мало. Или ты меня за дурака держишь?'],
+  flatter: ['Хе… скажешь тоже. Ну, слушай.', 'Мёдом мажешь, хозяин. Чего тебе надо?'],
+  threat: ['Ладно, ладно! Не горячись. Скажу.', 'Угрожаешь мне на моём берегу? Ступай-ка отсюда.']
+};
+const DLG0 = () => ({ hist: [{ w: 'sys', text: 'Вы подходите к лодкам. {npc} чинит сеть и не сразу поднимает глаза.' }, { w: 'npc', text: 'А, хозяин. Рано ты сегодня. Сеть опять порвало — то ли камень, то ли что похуже.' }, { w: 'me', text: 'Говорят, ты ходил на рассвете за мыс. Что видел?' }, { w: 'sys', text: 'Он оглядывается на воду и понижает голос.' }], cur: NODES.start[0], node: 'start', seen: [], known: ['ship', 'wife', 'debt', 'creature', 'fish'], fresh: [], asked: [], intent: 'ask', tone: 1, topic: 'ship', rel: 18 });
+const keysIn = txt => [...String(txt).matchAll(/\[[^|\]]+\|(\w+)\]/g)].map(m => m[1]);
 const LOGS = [
   [['Утро', '{creature}: видели у источника на рассвете. {daughter} клянётся, что слышала пение.', 'm'], ['Рассвет', 'У мыса встал чужой корабль без знаков. Жгут костры.', 'a'], ['Утро', '{wife} закончила хитон из тонкой шерсти.', 'n'], ['Вчера', '{brother} отбился от волка в роще. Ушиб голени.', 'b'], ['Вчера', 'Жертва {god}: дым поднялся прямо — добрый знак.', 'g'], ['5 дней назад', '{rival} отказали в сватовстве к {daughter}. Обида рода.', 'b']],
   [['Вчера, сумерки', 'Волк выходит из кустов. {brother} замечает его поздно.', 'n'], ['', '{brother}: копьё → волк, передняя лапа. Порез.', 'g'], ['', 'Волк: укус → {brother}, левая голень. Поножи выдержали, ушиб.', 'b'], ['', 'Стамина {brother} падает до 18 — удары слабеют.', 'a'], ['', 'Волк бежит. Предел стамины {brother} −6 на 2 дня.', 'n']],
@@ -320,7 +395,8 @@ const BCATS = [
 const BUILDERS = [[5, 35, 'Обида: «сам строй»'], [3, 80, 'Рад помочь отцу'], [1, 20, 'Занята станком']];
 
 class Component extends DCLogic {
-  state = { ready: !!window.AQ, culture: null, ctl: 0, ctx: 'npc', ctxSub: false, dialog: false, sphere: 3, overlay: null, drawer: null, heroTab: 0, station: 0, bcat: 3, bitem: 0, speed: 1, scale: 1, logTab: 0, asked: {}, used: {} };
+  state = { wheel: null, ready: !!window.AQ, culture: null, ctl: 0, ctx: null, ctxSub: false, dialog: true, d: DLG0(), sphere: 3, overlay: null, drawer: null, heroTab: 0, station: 0, bcat: 3, bitem: 0, speed: 1, scale: 1, logTab: 0, asked: {}, used: {} };
+  scrollRef = el => { this.scrollEl = el; if (el) el.scrollTop = el.scrollHeight; };
   cvRef = el => { this.cvEl = el; if (el) { this.lastKey = null; this.draw(); } };
   componentDidMount() {
     this.onR = () => this.setState({ scale: Math.min(innerWidth / 1920, (innerHeight - 40) / 1080) }); this.onR(); addEventListener('resize', this.onR);
@@ -328,7 +404,10 @@ class Component extends DCLogic {
     this.onKey = e => {
       if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
       const k = e.key.toLowerCase(), M = { v: ['settle'], м: ['settle'], i: ['hero', 1], ш: ['hero', 1], k: ['hero', 0], л: ['hero', 0], r: ['dyn'], к: ['dyn'] };
-      if (k === 'escape') this.setState({ overlay: null, dialog: false, drawer: null, ctx: null });
+      if (this.state.wheel) { if (k === 'escape') this.wheelBack(); else if (/^[1-9]$/.test(k)) { const w = this._witems && this._witems[+k - 1]; if (w) w.go(); } return; }
+      if (this.state.dialog && k === ' ') { e.preventDefault(); this.openWheel(); return; }
+      if (this.state.dialog && /^[1-9]$/.test(k)) { const o = this._opts && this._opts[+k - 1]; if (o) o.go(); return; }
+            if (k === 'escape') this.setState({ overlay: null, dialog: false, drawer: null, ctx: null });
       else if (M[k]) this.setState({ overlay: M[k][0], heroTab: M[k][1] ?? 0 });
       else if (k === 'j' || k === 'о') this.toggleDrawer('journal');
       else if (k === 'b' || k === 'и') this.toggleDrawer('build');
@@ -337,7 +416,7 @@ class Component extends DCLogic {
     addEventListener('keydown', this.onKey);
   }
   componentWillUnmount() { removeEventListener('resize', this.onR); removeEventListener('keydown', this.onKey); clearInterval(this.poll); }
-  componentDidUpdate(pp) { if (pp.culture !== this.props.culture && this.props.culture) { window.AQ && AQ.setCulture(this.props.culture); this.setState({ culture: this.props.culture }); } this.draw(); }
+  componentDidUpdate(pp, ps) { if (this.scrollEl && ps && ps.d !== this.state.d) this.scrollEl.scrollTop = this.scrollEl.scrollHeight; if (pp.culture !== this.props.culture && this.props.culture) { window.AQ && AQ.setCulture(this.props.culture); this.setState({ culture: this.props.culture }); } this.draw(); }
   toggleDrawer(d) { this.setState(s => ({ drawer: s.drawer === d ? null : d, dialog: false, ctx: null })); }
   cu() { return this.state.culture || (window.AQ && AQ.getCulture()) || this.props.culture || 'hellenic'; }
   draw() {
@@ -346,6 +425,79 @@ class Component extends DCLogic {
     if (key === this.lastKey) return; this.lastKey = key;
     const c = AQ.get(this.cu());
     AQ.drawWorld(this.cvEl, c, { ctl: this.state.ctl, build, inspect: this.state.ctx === 'tree', ghost: c.t.magic });
+  }
+  push(me, npc, sys, relD, upd) {
+    this.setState(s => { const d = s.d, nk = keysIn(npc).filter(k => !d.known.includes(k)); let nd = { ...d, hist: d.hist.concat([{ w: 'npc', text: d.cur }, { w: 'me', text: me }], sys ? [{ w: 'sys', text: sys }] : []), cur: npc, known: d.known.concat(nk), fresh: d.fresh.concat(nk), rel: d.rel + (relD || 0) }; if (upd) nd = { ...nd, ...upd(nd) }; return { d: nd }; });
+  }
+  pickOpt(key) {
+    const o = O[key]; if (o[3] === 'close') return this.setState({ dialog: false });
+    const c = AQ.get(this.cu()), S = x => AQ.sub(c, x), rel = o[2] === 'g' ? 3 : o[2] === 'b' ? -5 : 0;
+    const sys = [o[1] && /vs|%/.test(o[1]) ? `${o[1]} — успех` : '', rel ? `Отношение ${rel > 0 ? '+' : '−'}${Math.abs(rel)}` : ''].filter(Boolean).join(' · ');
+    this.push(S(o[0]), NODES[o[3]][0], sys, rel, d => ({ node: o[3], seen: d.seen.concat(key) }));
+  }
+  askTopic(k) {
+    const c = AQ.get(this.cu()), S = x => AQ.sub(c, x), tp = TOPICS[k];
+    this.push(`Что скажешь про «${S(tp[0])}»?`, tp[1], '', 0, d => ({ asked: d.asked.includes(k) ? d.asked : d.asked.concat(k), fresh: d.fresh.filter(x => x !== k), known: d.known.includes(k) ? d.known : d.known.concat(k), topic: k }));
+  }
+  openWheel() { this.setState(s => ({ wheel: { step: 0, intent: null, topic: null, hover: null } })); }
+  wheelBack() { this.setState(s => !s.wheel ? null : s.wheel.step === 0 ? { wheel: null } : { wheel: { ...s.wheel, step: s.wheel.step - 1 } }); }
+  dlg(c, t, S, I) {
+    const d = this.state.d, N = c.names;
+    const segsOf = (txt, live) => S(txt).split(/(\[[^\]]+\])/).filter(Boolean).map(p => { const m = p.match(/^\[([^|]+)\|(\w+)\]$/); if (!m) return { t: p, col: 'inherit', cur: 'text', ul: 'none', tip: '', go: () => { } }; const done = d.asked.includes(m[2]); return { t: m[1], col: done ? 'inherit' : t.acc, cur: 'pointer', ul: `2px dotted ${done ? t.dim : t.acc}`, tip: done ? 'Уже спрашивали' : 'Спросить об этом', go: () => this.askTopic(m[2]) }; });
+    const all = d.hist.concat([{ w: 'npc', text: d.cur, cur: 1 }]);
+    const lines = all.map((h, i) => ({ who: h.w === 'npc' ? N[6].toUpperCase() : h.w === 'me' ? N[0].toUpperCase() : '', segs: segsOf(h.w === 'me' ? '— ' + h.text : h.text), pad: h.w === 'me' ? '60px' : '0', align: h.w === 'sys' ? 'center' : 'left', op: h.cur ? '1' : i >= all.length - 3 ? '.85' : '.55', fs: h.w === 'sys' ? '14px' : h.cur ? '22px' : '18px', fst: h.w === 'npc' ? 'italic' : 'normal', col: h.w === 'sys' ? t.acc : h.w === 'me' ? t.acc2 : t.ink, wc: h.w === 'me' ? t.acc2 : t.dim }));
+    const tone = { n: t.dim, a: t.acc, g: t.good, b: t.bad, m: t.magic };
+    const opts = NODES[d.node][1].map((key, i) => { const o = O[key], seen = d.seen.includes(key); return { n: i + 1, t: S(o[0]), tag: o[1] ? '[' + S(o[1]) + ']' : '', col: tone[o[2]], fg: seen ? t.dim : t.ink, go: () => this.pickOpt(key) }; });
+    this._opts = opts;
+    const rel = d.rel, rc = rel < 0 ? t.bad : rel > 30 ? t.good : t.acc2;
+    return {
+      lines, opts, wheelIc: I('talk', t.onAcc, t.fd),
+      relV: (rel > 0 ? '+' : rel < 0 ? '−' : '') + Math.abs(rel), relCol: rc, relL: rel < 0 ? (50 + rel / 2) + '%' : '50%', relW: Math.min(50, Math.abs(rel / 2)) + '%',
+      memTip: `Помнит: помогли починить сеть (+10) · ${N[5]} должен ему 5 ${c.cur} · сочувствует вам из-за ${c.rival}`
+    };
+  }
+  wheelVals(c, t, S, I) {
+    const w = this.state.wheel; if (!w || !this.state.dialog) return null;
+    const d = this.state.d, CX = 1240, CY = 640, R = 270;
+    const chanceOf = (intent, ti) => { const it = INT.find(x => x[0] === intent), tn = TONE[ti]; return Math.max(5, Math.min(95, it[3] + (intent === 'threat' ? -tn[2] : tn[2]) + Math.round((d.rel - 20) / 2))); };
+    const phraseOf = (intent, topic, ti) => S(PHR[intent][ti].replace('{T}', '«' + S(TOPICS[topic][0]) + '»'));
+    const say = (intent, topic, ti) => {
+      const ch = chanceOf(intent, ti), ok = ch >= 50, tn = TONE[ti], it = INT.find(x => x[0] === intent), tp = TOPICS[topic];
+      const relD = intent === 'threat' ? -8 : intent === 'flatter' ? 2 : tn[3];
+      const ans = intent === 'ask' ? tp[1] : REPLY[intent][ok ? 0 : 1];
+      this.setState({ wheel: null });
+      this.push(phraseOf(intent, topic, ti), ans, `${it[1]} · ${tn[1].toLowerCase()} · ${ch}% — ${ok ? 'успех' : 'неудача'}${relD ? ` · отношение ${relD > 0 ? '+' : '−'}${Math.abs(relD)}` : ''}`, relD, nd => ({ asked: intent === 'ask' && !nd.asked.includes(topic) ? nd.asked.concat(topic) : nd.asked, fresh: nd.fresh.filter(x => x !== topic) }));
+    };
+    const set = p => this.setState(s => ({ wheel: { ...s.wheel, ...p } }));
+    let raw = [], q = '', preview = '', chance = '';
+    if (w.step === 0) { q = 'Что сделать?'; raw = INT.map(([k, n, ic, base]) => ({ n, ic, sub: '', go: () => set({ step: 1, intent: k, hover: null }) })); preview = ''; }
+    else if (w.step === 1) { const it = INT.find(x => x[0] === w.intent); q = 'О чём?'; preview = ''; raw = d.known.map(k => ({ n: S(TOPICS[k][0]), ic: d.fresh.includes(k) ? 'star' : d.asked.includes(k) ? 'check' : 'scroll', sub: d.fresh.includes(k) ? 'НОВОЕ' : d.asked.includes(k) ? 'БЫЛО' : '', subc: d.fresh.includes(k) ? t.acc : t.dim, go: () => set({ step: 2, topic: k, hover: 1 }) })); }
+    else { q = 'Как сказать?'; const hv = w.hover ?? 1; preview = '«' + phraseOf(w.intent, w.topic, hv) + '»'; chance = chanceOf(w.intent, hv) + '%'; raw = TONE.map(([k, n], i) => ({ n, ic: ['heart', 'talk', 'bolt'][i], sub: chanceOf(w.intent, i) + '%' + (TONE[i][3] > 0 ? ' · +1' : TONE[i][3] < 0 ? ' · −3' : ''), go: () => say(w.intent, w.topic, i) })); }
+    const n = raw.length, R0 = 152, R1 = w.step === 1 && n > 6 ? 470 : 410, hv = w.hover;
+    const span = Math.PI / n, ang = i => Math.PI / 2 + i * span;
+    const P = (rad, a) => (CX + Math.cos(a) * rad).toFixed(1) + ' ' + (CY + Math.sin(a) * rad).toFixed(1);
+    const items = raw.map((it, i) => {
+      const a0 = ang(i), a1 = a0 + span, am = a0 + span / 2, on = w.step === 2 ? i === (hv ?? 1) : i === hv;
+      const rm = (R0 + R1) / 2 + 8, arc = rm * span;
+      return { k: i + 1, n: it.n, ic: I(it.ic, on ? t.onAcc : t.ink, on ? t.fd : t.fl), sub: it.sub, sc: on ? t.onAcc : (it.subc || t.dim), kc: on ? t.onAcc : t.dim, fg: on ? t.onAcc : t.ink,
+        fill: on ? t.acc : (i % 2 ? t.panel : t.panel2),
+        d: `M ${P(R1, a0)} A ${R1} ${R1} 0 0 1 ${P(R1, a1)} L ${P(R0, a1)} A ${R0} ${R0} 0 0 0 ${P(R0, a0)} Z`,
+        rim: `M ${P(R1 - 7, a0 + 0.02)} A ${R1 - 7} ${R1 - 7} 0 0 1 ${P(R1 - 7, a1 - 0.02)}`, rimC: on ? t.fd : t.fl,
+        x: (CX + Math.cos(am) * rm) + 'px', y: (CY + Math.sin(am) * rm) + 'px', w: Math.min(170, arc * 0.82) + 'px', fs: n > 6 ? '15px' : '18px', is: n > 6 ? '22px' : '30px',
+        go: it.go, hover: () => set({ hover: i }) };
+    });
+    this._witems = items;
+    const spokes = [];
+    const it = w.intent && INT.find(x => x[0] === w.intent);
+    const crumb = [it ? it[1] : 'Намерение', w.topic && w.step >= 2 ? S(TOPICS[w.topic][0]) : 'Тема', 'Тон'];
+    return {
+      items, spokes, q, preview, chance, pc: w.step === 2 ? t.ink : t.dim, cc: parseInt(chance) >= 50 ? t.good : t.warn,
+      dots: crumb.map((x, i) => ({ n: i < w.step ? x : String(i + 1), bg: i === w.step ? t.acc : i < w.step ? t.panel2 : 'transparent', fg: i === w.step ? t.onAcc : t.dim })),
+      back: w.step ? 'ЦЕНТР / ESC — НАЗАД' : 'ESC — ЗАКРЫТЬ', hubTip: 'Назад',
+      hubL: (CX - 150) + 'px', hubT: (CY - 150) + 'px',
+      pvR: (1920 - CX + 10) + 'px', pvT: (CY - R1 - 110) + 'px',
+      hub: () => this.wheelBack(), close: () => this.setState({ wheel: null })
+    };
   }
   renderVals() {
     if (!window.AQ) return { cvRef: this.cvRef, scale: this.state.scale, t: {}, c: {}, cm: { p: {} }, np: {}, ic: {} };
@@ -368,7 +520,7 @@ class Component extends DCLogic {
     const spots = Object.keys(T).map(k => { const p = T[k]; const big = k === 'tree' || k === 'creature'; return { l: (p.x - (big ? 28 : 22)) + 'px', t: p.y + 'px', w: (big ? 56 : 44) + 'px', h: (big ? 64 : 48) + 'px', title: '', ol: s.ctx === k ? `2px solid ${t.acc}` : 'none', go: e => { e && e.stopPropagation && e.stopPropagation(); this.setState({ ctx: k, ctxSub: false, dialog: false }); } }; });
     const tags = [{ x: P[ctl][0], y: P[ctl][1], name: N[ctl], me: 1 }, { x: P[6][0], y: P[6][1], name: N[6] }].map(g => ({ left: g.x * 4 + 'px', top: (g.y - 11) * 4 + 'px', name: g.name, bg: g.me ? '#f3ead6' : 'rgba(10,8,6,.72)', fg: g.me ? '#140e0b' : '#f3ead6' }));
     tags.push({ left: '480px', top: '262px', name: '◆ ' + c.creature, bg: 'rgba(10,30,40,.75)', fg: '#bff0ff' });
-    const talk = () => this.setState({ dialog: true, ctx: null, drawer: null });
+    const talk = () => this.setState(x => ({ dialog: true, ctx: null, drawer: null, d: x.d.node === 'end' ? DLG0() : x.d }));
     const row = (ic, n, h, go, k, pad) => ({ ic: I(ic, tone[k || 'n'] === t.dim ? t.ink : tone[k], t.fl), n, h: h || '', go: go || (() => this.setState({ ctx: null })), col: k && k !== 'n' ? tone[k] : t.ink, pad: pad || '10px' });
     let ctx = null;
     if (s.ctx) {
@@ -396,8 +548,6 @@ class Component extends DCLogic {
       const right = p.x + 300 > 1800;
       ctx = { name, sub, rows, l: (right ? p.x - 310 : p.x + 34) + 'px', t: Math.min(p.y - 10, 1080 - 70 - rows.length * 38) + 'px' };
     }
-    const sp = SPH[s.sphere];
-    const opts = sp.opts.map((o, i) => ({ n: i + 1, t: S(o[0]), tag: S(o[1]) || 'Без проверки', col: tone[o[2]], go: () => this.setState({ dialog: false, ctx: null }) }));
     const L = LOGS[s.logTab].map(([time, text, k]) => ({ time: S(time), text: S(text), ic: I(toneIc[k], tone[k] === t.dim ? t.ink : tone[k], t.panel2) }));
     const railDefs = [['bag', 'Снаряжение', 'I', () => this.setState({ overlay: 'hero', heroTab: 1 }), s.overlay === 'hero' && s.heroTab === 1], ['hero', 'Тело и умения', 'K', () => this.setState({ overlay: 'hero', heroTab: 0 }), s.overlay === 'hero' && s.heroTab !== 1], ['scroll', 'Дневник', 'J', () => this.toggleDrawer('journal'), s.drawer === 'journal'], ['tree', 'Род', 'R', () => this.setState({ overlay: 'dyn' }), s.overlay === 'dyn'], ['altar', 'Боги и духи', 'G', () => this.toggleDrawer('gods'), s.drawer === 'gods'], ['hammer', 'Стройка', 'B', () => this.toggleDrawer('build'), s.drawer === 'build'], ['people', 'Поселение', 'V', () => this.setState({ overlay: 'settle' }), s.overlay === 'settle']];
     const rail = railDefs.map(([ic, n, k, go, on]) => ({ ic: I(ic, on ? t.onAcc : t.ink, on ? t.fd : t.fl), n, k, go, bg: on ? t.acc : t.panel, ring: on ? t.acc : t.fl }));
@@ -409,7 +559,7 @@ class Component extends DCLogic {
     const gods = c.gods.map(([n, v], i) => ({ n, v: (v > 0 ? '+' : '−') + Math.abs(v), col: v < 0 ? t.bad : t.good, l: v < 0 ? (50 + v * 2) + '%' : '50%', w: Math.abs(v * 2) + '%', note: godNotes[i] }));
     gods.push({ n: c.creature, v: '?', col: t.magic, l: '50%', w: '0%', note: 'Дух места заметил род. Чего хочет — неизвестно' });
     return {
-      scale: s.scale, cvRef: this.cvRef, t, c, cu, ctl, cm, fam, spots, tags, ctx,
+      d: this.dlg(c, t, S, I), wheel: this.wheelVals(c, t, S, I), openWheel: () => s.wheel ? this.setState({ wheel: null }) : this.openWheel(), tabT: '597px', tabBg: s.wheel ? t.acc : t.panel, tabIc: I('talk', s.wheel ? t.onAcc : t.ink, s.wheel ? t.fd : t.acc), scrollRef: this.scrollRef, scale: s.scale, cvRef: this.cvRef, t, c, cu, ctl, cm, fam, spots, tags, ctx,
       ic: { heart: I('heart', t.bad, t.bad), bolt: I('bolt', t.good, t.good), sun: I('sun', t.warn, t.warn), omen: I('bolt', t.bad, t.bad) },
       omenTitle: `Знамение: гнев ${c.gods[1][0]}`,
       closeCtx: () => this.setState({ ctx: null }),
@@ -418,8 +568,6 @@ class Component extends DCLogic {
       toasts: LOGS[0].slice(0, 3).map(([time, text, k], i) => ({ text: S(text), op: [1, .8, .55][i], ic: I(toneIc[k], tone[k] === t.dim ? '#efe6d4' : tone[k], '#2a2018') })),
       showDialog: s.dialog, closeDialog: () => this.setState({ dialog: false }),
       np: AQ.portrait(c, 6), npcName: N[6],
-      sphTabs: SPH.map((x, i) => ({ n: x.n, bg: i === s.sphere ? t.panel2 : 'transparent', fg: i === s.sphere ? t.acc : t.dim, pick: () => this.setState({ sphere: i }) })),
-      crumb: [sp.n, sp.subs[sp.a], sp.deep].filter(Boolean).join(' › ').toUpperCase(), line: S(sp.line), opts,
       drawerJournal: s.drawer === 'journal', drawerGods: s.drawer === 'gods', build: s.drawer === 'build', closeDrawer: () => this.setState({ drawer: null }),
       openGods: () => this.toggleDrawer('gods'),
       logTabs: ['Хроника', 'Бой', 'Слухи'].map((n, i) => ({ n, bg: i === s.logTab ? t.acc : t.panel2, fg: i === s.logTab ? t.onAcc : t.ink, pick: () => this.setState({ logTab: i }) })), log: L, gods,

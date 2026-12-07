@@ -1365,6 +1365,17 @@ struct Window::Impl : Ctx {
         SDL_RenderFillRect(ren, &r);
         ui.ink({x, y, w, h});
     }
+    void tris(const std::vector<SDL_Vertex>& v) override {
+        if (v.size() < 3) return;
+        SDL_RenderGeometry(ren, nullptr, v.data(), int(v.size() / 3 * 3), nullptr, 0);
+        float x0 = v[0].position.x, y0 = v[0].position.y, x1 = x0, y1 = y0;
+        for (const auto& p : v) {
+            x0 = std::min(x0, p.position.x), y0 = std::min(y0, p.position.y);
+            x1 = std::max(x1, p.position.x), y1 = std::max(y1, p.position.y);
+        }
+        if (lay.on) layCheck({x0, y0, x1 - x0, y1 - y0}, "", false);
+        ui.ink({x0, y0, x1 - x0, y1 - y0});
+    }
     void frame(float x, float y, float w, float h, const ui::Colour& c, float t) override {
         fill(x, y, w, t, c);
         fill(x, y + h - t, w, t, c);
@@ -2581,7 +2592,7 @@ struct Window::Impl : Ctx {
                 {"", ""}, {"", "journal"}, {"", "gods"}, {"sheet", "overview"}, {"sheet", "things"}, {"sheet", "skills"}, {"sheet", "relations"},
                 {"sheet", "chronicle"}, {"settle", "overview"}, {"settle", "rights"}, {"settle", "zones"}, {"settle", "orders"}, {"settle", "build"},
                 {"colony", ""}, {"workshop", "bench"}, {"workshop", "things"}, {"dynasty", ""}, {"death", ""}, {"menu", ""}, {"lineage", ""},
-                {"new", ""}, {"map", ""}, {"culture", ""}, {"chronicle", ""}, {"talk", ""}, {"trade", ""}, {"build", ""},
+                {"new", ""}, {"map", ""}, {"culture", ""}, {"chronicle", ""}, {"talk", ""}, {"talk", "wheel"}, {"talk", "wheel_tone"}, {"trade", ""}, {"build", ""},
                 {"settings", "game"}, {"settings", "keys"}, {"pick", "newcomer"}};   // LR-205
             std::vector<std::string> themesL = {"hellenic", "assyrian", "egyptian", "steppe", "northern", "forest"};
             if (const char* t = SDL_getenv("LR_2D_LAYOUT_THEMES")) {
@@ -2589,9 +2600,16 @@ struct Window::Impl : Ctx {
                 std::stringstream ss(t);
                 for (std::string x; std::getline(ss, x, ',');) themesL.push_back(x);
             }
+            // LR-247: LR_2D_LAYOUT_SCREENS=talk,trade walks only those windows (a drawer by its name)
+            std::set<std::string> only;
+            if (const char* o = SDL_getenv("LR_2D_LAYOUT_SCREENS")) {
+                std::stringstream ss(o);
+                for (std::string x; std::getline(ss, x, ',');) only.insert(x);
+            }
             for (const auto& [w0, h0] : std::vector<std::pair<int, int>>{{1280, 720}, {1920, 1080}, {2560, 1440}})
                 for (const auto& th : themesL)
                     for (const auto& [s, tb] : scr) {
+                        if (!only.empty() && !only.count(s.empty() ? tb : s)) continue;
                         LayStep st;
                         st.theme = th, st.w = w0, st.h = h0;
                         if (s.empty()) st.drawer = tb;

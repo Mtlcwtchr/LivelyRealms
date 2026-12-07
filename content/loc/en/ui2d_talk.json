@@ -58,5 +58,12 @@
  "ui2d.trade.no_trade": "There is no trade in this world.",
  "ui2d.trade.likes_mark": "likes",
  "ui2d.trade.dislikes_mark": "dislikes",
- "ui2d.talk.open": "Talk"
+ "ui2d.talk.open": "Talk",
+ "ui2d.talk.hint": "DIGITS — ANSWER · SPACE — YOUR OWN WORD · ESC — LEAVE",
+ "ui2d.talk.wheel.q0": "What to do?",
+ "ui2d.talk.wheel.q1": "What about?",
+ "ui2d.talk.wheel.q2": "Which one?",
+ "ui2d.talk.wheel.q3": "How to say it?",
+ "ui2d.talk.wheel.back": "ESC — BACK",
+ "ui2d.talk.wheel.close": "ESC — CLOSE"
 }

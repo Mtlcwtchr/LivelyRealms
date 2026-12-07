@@ -102,6 +102,8 @@ public:
     virtual std::string word(const std::string& w) const = 0;
     virtual void panel(const ui::Rect& r) = 0;
     virtual float ornament(float x, float y, float w) = 0;
+    // LR-247: a list of triangles (3 vertices each) in screen pixels, coloured by the vertices
+    virtual void tris(const std::vector<SDL_Vertex>& v) = 0;
     virtual void glyph(const std::string& icon, float x, float y, float size, const ui::Colour& c1, const ui::Colour& c2, float alpha = 1.0f) = 0;
     virtual void head(float x, float y, const std::string& s, const ui::Colour& c, float px) = 0;
     // LR-193, the theme's drawn art (content/ui/art): how far in from a panel's edge its frame

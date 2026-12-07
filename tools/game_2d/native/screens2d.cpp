@@ -146,6 +146,8 @@ void Screens::start() { open("menu"); }
 bool Screens::key(SDL_Scancode sc, SDL_Keymod mod) {
     if (mod & (SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_GUI)) return false;
     if (sc == SDL_SCANCODE_ESCAPE) {
+        // LR-247: a window may take Esc itself first (the talk's wheel steps back)
+        if (Win* t = top(); t && t->onKey && t->onKey(c_, *t, sc)) return true;
         if (any()) {
             closeTop();
             return true;
@@ -206,7 +208,7 @@ void Screens::draw() {
     Win& w = *stack_.back();
     if (w.bare) {   // LR-188: a whole screen of its own
         g.claim({0, 0, W, H});
-        c_.layoutScope(w.id, {0, 0, W, H});   // LR-197
+        c_.layoutScope(w.id + (w.tab.empty() ? "" : "/" + w.tab), {0, 0, W, H});   // LR-197
         if (w.render) w.render(c_, w, {0, 0, W, H});
         c_.layoutScope("", {});
         ++w.frames;

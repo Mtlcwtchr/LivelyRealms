@@ -836,7 +836,7 @@ void dispatch(App& a, Reply& s, const std::string& method, const std::string& pa
             } catch (...) {
             }
             respond(s, 200, "application/json",
-                    c2::talkJson(*a.world, a.text, a.acts, a.talk, controlled(a), target, queryParam(path, "tone")).dump());
+                    c2::talkJson(*a.world, a.text, a.acts, a.talk, controlled(a), target, queryParam(path, "tone"), queryParam(path, "act")).dump());
         } else if (path.rfind("/api/trade", 0) == 0 && method == "POST") {
             // AL-98: the trade window, the draft {target, give, take} weighed
             const Json q = Json::parse(body.empty() ? "{}" : body);

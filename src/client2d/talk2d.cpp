@@ -61,15 +61,21 @@ TalkCatalog TalkCatalog::make(const Json& wheel) {
     for (const auto& sp : wheel.value("spheres", Json::array())) {
         Sphere s;
         s.id = sp.value("id", std::string());
-        for (const auto& sub : sp.value("subs", Json::array()))
-            for (const auto& id : sub.value("interactions", Json::array())) s.acts.push_back(id.get<std::string>());
+        for (const auto& sub : sp.value("subs", Json::array())) {
+            std::pair<std::string, std::vector<std::string>> sb{sub.value("id", std::string()), {}};
+            for (const auto& id : sub.value("interactions", Json::array())) {
+                s.acts.push_back(id.get<std::string>());
+                sb.second.push_back(id.get<std::string>());
+            }
+            s.subs.push_back(std::move(sb));
+        }
         if (!s.acts.empty()) c.spheres.push_back(std::move(s));
     }
     return c;
 }
 
 Json talkJson(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, EntityId meId, EntityId targetId,
-              const std::string& toneIn) {
+              const std::string& toneIn, const std::string& actFor) {
     Character* me = w.character(meId);
     Character* them = w.character(targetId);
     if (!me || !them || me == them || them->isAnimal() || !t.loc) return {{"ok", false}};
@@ -156,6 +162,14 @@ Json talkJson(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, E
     Json spheres = Json::array();
     for (const auto& sp : cat.spheres) {
         Json list = Json::array();
+        // LR-247: the wheel's sections of the sphere (wheel.json subs), with the acts that are here
+        Json subs = Json::array();
+        for (const auto& [sid, ids] : sp.subs) {
+            Json in = Json::array();
+            for (const auto& id : ids)
+                if (byId.count(id)) in.push_back(id);
+            if (!in.empty()) subs.push_back({{"id", sid}, {"name", text(t, "hud.wheel.sub." + sid)}, {"acts", in}});
+        }
         for (const auto& id : sp.acts) {
             auto it = byId.find(id);
             if (it == byId.end()) continue;
@@ -166,9 +180,19 @@ Json talkJson(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, E
             }
             list.push_back(std::move(a));
         }
-        if (!list.empty()) spheres.push_back({{"id", sp.id}, {"name", text(t, "hud.wheel.sphere." + sp.id)}, {"acts", list}});
+        if (!list.empty()) spheres.push_back({{"id", sp.id}, {"name", text(t, "hud.wheel.sphere." + sp.id)}, {"acts", list}, {"subs", subs}});
     }
     j["spheres"] = spheres;
+    // LR-247: the wheel's last step: one act's chance in every tone (the sim's own roll)
+    if (!actFor.empty() && tr && them->body.alive)
+        if (const InteractionDef* d = w.content().interaction(actFor)) {
+            Json at = Json::array();
+            for (const auto& id : tr->order) {
+                const ActChance ac = actChance(w, *me, *d, them, id);
+                at.push_back({{"id", id}, {"name", t.name("tone", id)}, {"chance", r2(ac.p)}, {"kind", ac.kind}});
+            }
+            j["act_tones"] = {{"act", actFor}, {"tones", at}};
+        }
 
     // they ask something and wait for the answer
     const SocialLink& l = me->ai.social;

@@ -102,6 +102,11 @@ int slot(Ctx& c, const ui::Rect& r, const Json& g, int n, bool dim, std::uint64_
 }
 
 // --- the talk window ----------------------------------------------------------------------
+// LR-247 (design "Game v2", the talk of 07.12): a panel down the right edge over the
+// undarkened map (680 of 1920 design pixels): who it is and how they feel, the talk as lines
+// (the newest of theirs the largest), the numbered answers under them; and "own word", a half
+// wheel opening left of the panel: what sphere -> its section -> the act -> the tone, the sim's
+// chance of each tone on the last ring.
 void loadTalk(Ctx& c, Win& w) {
     const long long id = w.data["id"].get<long long>();
     std::string q = "/api/talk?target=" + std::to_string(id);
@@ -114,10 +119,7 @@ void loadTalk(Ctx& c, Win& w) {
         if (!w.data.contains("start") || jid(w.data["start"], "id") != jid(them, "id"))
             w.data["start"] = {{"id", jid(them, "id")}, {"rel", d.value("rel", Json::object())}};
         if (jstr(w.data, "tone").empty()) w.data["tone"] = jstr(d, "tone");
-        bool has = false;
-        for (const auto& s : jarr(d, "spheres")) has = has || jstr(s, "id") == jstr(w.data, "sphere");
-        if (!has) w.data["sphere"] = jarr(d, "spheres").empty() ? "" : jstr(jarr(d, "spheres")[0], "id");
-        if (!w.data.contains("d") || w.data["d"] != d) w.data["scrollDown"] = true;
+        if (!w.data.contains("d") || jarr(w.data["d"], "lines") != jarr(d, "lines")) w.data["scrollDown"] = true;
     }
     w.data["d"] = d;
 }
@@ -130,252 +132,603 @@ void talkTitle(Ctx& c, Win& w) {
     w.title = c.L("ui2d.talk.title", {{"who", who}});
 }
 
-void renderTalk(Ctx& c, Screens& s, Win& w, const ui::Rect& body) {
+constexpr double kPi = 3.14159265358979323846;
+constexpr float kPanelW = 680, kR0 = 152, kHub = 150;
+
+// the panel's box and the wheel's centre (its left edge, at the tab) on this screen
+ui::Rect talkPanel(Ctx& c) {
+    const float U = c.u(), W = c.screenW(), H = c.screenH();
+    const float pw = std::round(std::min(kPanelW * U, W * 0.6f));
+    return {W - pw, 0, pw, H};
+}
+
+// the wheel's outer radius for n segments and its centre; scaled down when the screen is short
+struct WheelGeo {
+    float cx = 0, cy = 0, r0 = 0, r1 = 0, hub = 0, k = 1;
+};
+WheelGeo wheelGeo(Ctx& c, int n) {
+    const float U = c.u(), H = c.screenH();
+    WheelGeo g;
+    const float r1 = (n > 6 ? 470 : 410) * U;
+    g.k = std::min(1.0f, (H / 2 - 8 * U) / r1);
+    g.r1 = r1 * g.k, g.r0 = kR0 * U * g.k, g.hub = kHub * U * g.k;
+    g.cx = talkPanel(c).x;
+    g.cy = std::clamp(640 * U, g.r1 + 8 * U, H - g.r1 - 8 * U);
+    return g;
+}
+
+// a band of a ring from angle a0 to a1 (radians, y down) between radii ra and rb
+void ringBand(Ctx& c, float cx, float cy, float ra, float rb, double a0, double a1, const ui::Colour& col) {
+    const int steps = std::max(2, int(std::ceil((a1 - a0) * rb / 6.0)));
+    std::vector<SDL_Vertex> v;
+    v.reserve(std::size_t(steps) * 6);
+    const SDL_FColor fc{col.r, col.g, col.b, col.a};
+    auto P = [&](float r, double a) { return SDL_Vertex{{float(cx + std::cos(a) * r), float(cy + std::sin(a) * r)}, fc, {0, 0}}; };
+    for (int i = 0; i < steps; ++i) {
+        const double b0 = a0 + (a1 - a0) * i / steps, b1 = a0 + (a1 - a0) * (i + 1) / steps;
+        const SDL_Vertex p0 = P(ra, b0), p1 = P(rb, b0), p2 = P(rb, b1), p3 = P(ra, b1);
+        v.insert(v.end(), {p0, p1, p2, p0, p2, p3});
+    }
+    c.tris(v);
+}
+
+const char* sphereGlyph(const std::string& id) {
+    static const std::map<std::string, const char*> m = {{"social", "talk"},  {"family", "people"}, {"economy", "coin"},
+                                                         {"politics", "crown"}, {"knowledge", "scroll"}, {"faith", "altar"},
+                                                         {"violence", "sword"}, {"medicine", "herb"}};
+    const auto it = m.find(id);
+    return it == m.end() ? "star" : it->second;
+}
+const char* toneGlyph(const std::string& id) {
+    static const std::map<std::string, const char*> m = {{"warm", "heart"},   {"polite", "hand"}, {"neutral", "talk"}, {"playful", "star"},
+                                                         {"pleading", "drop"}, {"cold", "eye"},   {"hostile", "bolt"}};
+    const auto it = m.find(id);
+    return it == m.end() ? "talk" : it->second;
+}
+
+std::string chanceText(Ctx& c, const Json& a) {
+    if (a.contains("can") && !jflag(a, "can")) return jstr(a, "why");
+    if (jstr(a, "kind") == "certain" || !a.contains("chance") || !a["chance"].is_number()) return c.L("ui2d.talk.certain");
+    if (jstr(a, "kind") == "win") return c.L("ui2d.talk.win", {{"p", std::to_string(int(std::lround(jnum(a, "chance") * 100)))}});
+    return pct(jnum(a, "chance"));
+}
+
+// the wheel: {step 0 sphere | 1 section | 2 act | 3 tone, sphere, sub, act, actName, choose?, tones?, hover, skipSub}
+struct WheelItem {
+    std::string name, glyph, sub;
+    ui::Colour subCol;
+    bool dim = false;
+    std::function<void()> go;
+};
+
+void wheelOpen(Win& w) { w.data["wheel"] = {{"step", 0}, {"hover", -1}}; }
+void wheelBack(Win& w) {
+    if (!w.data.contains("wheel")) return;
+    Json& wh = w.data["wheel"];
+    int st = int(jnum(wh, "step"));
+    if (st == 2 && wh.contains("choose")) {   // a parametric act's choices: back to the acts
+        wh.erase("choose");
+    } else if (st <= 0) {
+        w.data.erase("wheel");
+        return;
+    } else {
+        --st;
+        if (st == 1 && jflag(wh, "skipSub")) st = 0;
+        wh["step"] = st;
+    }
+    wh["hover"] = -1;
+}
+
+// does the act with this id lie in the talk's data; the act's json
+const Json* actOf(const Json& d, const std::string& id) {
+    for (const auto& sp : jarr(d, "spheres"))
+        for (const auto& a : jarr(sp, "acts"))
+            if (jstr(a, "id") == id) return &a;
+    return nullptr;
+}
+
+void perform(Ctx& c, Win& w, const std::string& act, const std::string& name, const std::string& tone) {
+    const long long talkId = w.data["id"].get<long long>();
+    const Json r2 = c.cmd({{"op", "cmd"}, {"type", "perform"}, {"args", {{"id", c.meId()}, {"interaction", act}, {"target", talkId}, {"tone", tone}}}});
+    const std::string rr = jstr(r2, "result");
+    c.toast(rr.empty() || rr == "ok" ? name : (jstr(r2, "text").empty() ? rr : jstr(r2, "text")));
+    w.data["tone"] = tone;   // the tone chosen stays the talk's
+    w.data["at"] = now() - 800;   // look again soon: the sim answers on its step
+}
+
+std::vector<WheelItem> wheelItems(Ctx& c, Screens& s, Win& w, const Json& d, std::string& q, std::vector<std::string>& crumb) {
+    Json& wh = w.data["wheel"];
+    const int step = int(jnum(wh, "step"));
+    std::vector<WheelItem> out;
+    const Json* sphere = nullptr;
+    for (const auto& sp : jarr(d, "spheres"))
+        if (jstr(sp, "id") == jstr(wh, "sphere")) sphere = &sp;
+    crumb = {sphere ? jstr(*sphere, "name") : "", "", jstr(wh, "actName"), ""};
+    if (sphere)
+        for (const auto& sb : jarr(*sphere, "subs"))
+            if (jstr(sb, "id") == jstr(wh, "sub")) crumb[1] = jstr(sb, "name");
+    q = c.L("ui2d.talk.wheel.q" + std::to_string(step));
+    auto set = [&w](Json p) {
+        for (auto& [k, v] : p.items()) w.data["wheel"][k] = v;
+        w.data["wheel"]["hover"] = -1;
+    };
+    if (step == 0) {
+        for (const auto& sp : jarr(d, "spheres")) {
+            int can = 0;
+            for (const auto& a : jarr(sp, "acts")) can += jflag(a, "can") ? 1 : 0;
+            const Json subs = sp.value("subs", Json::array());
+            const std::string id = jstr(sp, "id");
+            WheelItem it{jstr(sp, "name"), sphereGlyph(id), std::to_string(can), pal::dim, can == 0, {}};
+            it.go = [set, id, subs]() {
+                if (subs.size() == 1) set({{"step", 2}, {"sphere", id}, {"sub", jstr(subs[0], "id")}, {"skipSub", true}});
+                else set({{"step", 1}, {"sphere", id}, {"skipSub", false}});
+            };
+            out.push_back(std::move(it));
+        }
+    } else if (step == 1 && sphere) {
+        for (const auto& sb : jarr(*sphere, "subs")) {
+            int can = 0;
+            for (const auto& id : jarr(sb, "acts"))
+                if (const Json* a = actOf(d, id.get<std::string>()); a && jflag(*a, "can")) ++can;
+            const std::string id = jstr(sb, "id");
+            WheelItem it{jstr(sb, "name"), sphereGlyph(jstr(*sphere, "id")), std::to_string(can), pal::dim, can == 0, {}};
+            it.go = [set, id]() { set({{"step", 2}, {"sub", id}}); };
+            out.push_back(std::move(it));
+        }
+    } else if (step == 2 && sphere) {
+        Json acts = Json::array();
+        if (wh.contains("choose") && wh["choose"].is_array()) acts = wh["choose"];
+        else
+            for (const auto& sb : jarr(*sphere, "subs"))
+                if (jstr(sb, "id") == jstr(wh, "sub"))
+                    for (const auto& id : jarr(sb, "acts"))
+                        if (const Json* a = actOf(d, id.get<std::string>())) acts.push_back(*a);
+        const long long talkId = w.data["id"].get<long long>();
+        for (const auto& a : acts) {
+            const bool can = !a.contains("can") || jflag(a, "can");
+            WheelItem it{jstr(a, "name"), sphereGlyph(jstr(*sphere, "id")), chanceText(c, a), can ? pal::acc : pal::bad, !can, {}};
+            const std::string id = jstr(a, "id"), name = jstr(a, "name"), why = jstr(a, "why");
+            const bool trade = id.rfind("trade_", 0) == 0 && jflag(d, "trade");
+            const Json choices = a.value("choices", Json());
+            Ctx* cp = &c;
+            Screens* sp = &s;
+            Win* wp = &w;
+            it.go = [cp, sp, wp, set, can, id, name, why, trade, choices, talkId]() {
+                if (!can) {
+                    cp->toast(why.empty() ? name : why);
+                    return;
+                }
+                if (trade) {
+                    wp->data.erase("wheel");
+                    openTalk(*cp, *sp, talkId, true);
+                    return;
+                }
+                if (choices.is_array() && !choices.empty()) {
+                    set({{"choose", choices}});
+                    return;
+                }
+                // the tone step: this act's chance in every tone
+                std::string qs = "/api/talk?target=" + std::to_string(talkId) + "&act=" + id;
+                if (!jstr(wp->data, "tone").empty()) qs += "&tone=" + jstr(wp->data, "tone");
+                const Json r = cp->get(qs);
+                Json tones = r.is_object() && r.contains("act_tones") ? r["act_tones"].value("tones", Json::array()) : Json::array();
+                if (tones.empty()) {   // a world without tones: said as it is
+                    perform(*cp, *wp, id, name, jstr(wp->data, "tone"));
+                    wp->data.erase("wheel");
+                    return;
+                }
+                set({{"step", 3}, {"act", id}, {"actName", name}, {"tones", tones}});
+            };
+            out.push_back(std::move(it));
+        }
+    } else if (step == 3) {
+        const Json tones = wh.value("tones", Json::array());
+        const std::string act = jstr(wh, "act"), name = jstr(wh, "actName");
+        for (const auto& tn : tones) {
+            const double ch = jnum(tn, "chance");
+            const bool sure = jstr(tn, "kind") == "certain";
+            const std::string id = jstr(tn, "id");
+            WheelItem it{jstr(tn, "name"), toneGlyph(id), sure ? c.L("ui2d.talk.certain") : pct(ch), sure || ch >= 0.5 ? pal::good : pal::warn, false, {}};
+            Ctx* cp = &c;
+            Win* wp = &w;
+            it.go = [cp, wp, act, name, id]() {
+                wp->data.erase("wheel");
+                perform(*cp, *wp, act, name, id);
+            };
+            out.push_back(std::move(it));
+        }
+    }
+    return out;
+}
+
+// the wheel over the map left of the panel; true while it is open
+void renderWheel(Ctx& c, Screens& s, Win& w, const Json& d) {
+    if (!w.data.contains("wheel")) return;
+    const float U = c.u();
+    ui::Input& in = c.input();
+    std::string q;
+    std::vector<std::string> crumb;
+    std::vector<WheelItem> items = wheelItems(c, s, w, d, q, crumb);
+    if (!w.data.contains("wheel")) return;   // an item closed it while building (none do; safe)
+    Json& wh = w.data["wheel"];
+    const int step = int(jnum(wh, "step")), n = int(items.size());
+    const WheelGeo g = wheelGeo(c, n);
+    // the map darkens towards the panel
+    {
+        const float x0 = g.cx * 0.3f;
+        const SDL_FColor a{0, 0, 0, 0}, b{0, 0, 0, 0.55f};
+        auto V = [](float x, float y, SDL_FColor col) { return SDL_Vertex{{x, y}, col, {0, 0}}; };
+        const float H = c.screenH();
+        c.tris({V(x0, 0, a), V(g.cx, 0, b), V(g.cx, H, b), V(x0, 0, a), V(g.cx, H, b), V(x0, H, a)});
+    }
+    const double span = n > 0 ? kPi / n : kPi;
+    // the pointer: which segment, the hub
+    const float dx = in.mouseX - g.cx, dy = in.mouseY - g.cy, rr = std::sqrt(dx * dx + dy * dy);
+    int over = -1;
+    if (n > 0 && dx < 0 && rr >= g.r0 && rr <= g.r1) {
+        double a = std::atan2(dy, dx);   // (pi/2 .. 3pi/2 on the left half)
+        if (a < 0) a += 2 * kPi;
+        over = std::clamp(int((a - kPi / 2) / span), 0, n - 1);
+    }
+    const bool onHub = dx < 0 && rr < g.hub;
+    if (over >= 0 && int(jnum(wh, "hover")) != over) wh["hover"] = over;
+    int hv = int(wh.value("hover", -1));
+    if (step == 3 && hv < 0) {   // the tone step lights the talk's tone
+        const Json& tones = wh["tones"];
+        for (std::size_t k = 0; k < tones.size(); ++k)
+            if (jstr(tones[k], "id") == jstr(w.data, "tone")) hv = int(k);
+        if (hv < 0) hv = 0;
+    }
+    // the ring: a frame-coloured half under the segments shows as their 4 px seams
+    ringBand(c, g.cx, g.cy, g.r0 - 2 * U, g.r1 + 2 * U, kPi / 2, 3 * kPi / 2, pal::fd);
+    const float seam = 2 * U;
+    for (int i = 0; i < n; ++i) {
+        const double a0 = kPi / 2 + i * span, a1 = a0 + span;
+        const bool on = i == hv;
+        const double ga = seam / g.r0;
+        ringBand(c, g.cx, g.cy, g.r0 + seam, g.r1 - seam, a0 + (i ? ga : 0), a1 - (i < n - 1 ? ga : 0),
+                 on ? pal::acc : (i % 2 ? pal::panel : pal::panel2));
+        ringBand(c, g.cx, g.cy, g.r1 - 8.5f * U * g.k, g.r1 - 5.5f * U * g.k, a0 + 0.02, a1 - 0.02, on ? pal::fd : pal::fl);
+        // the label: key, glyph, name, the sub line
+        const WheelItem& it = items[std::size_t(i)];
+        const double am = a0 + span / 2;
+        const float rm = (g.r0 + g.r1) / 2 + 8 * U * g.k, arc = float(rm * span);
+        const float lw = std::min(170 * U, arc * 0.82f);
+        const float fsz = (n > 6 ? 15 : 18) * U, isz = std::round((n > 6 ? 22 : 30) * U * g.k);
+        const ui::Colour fg = on ? pal::onAcc : it.dim ? pal::dim : pal::text;
+        auto rows = c.wrap(it.name, lw, fsz);
+        if (rows.size() > 2) {
+            rows.resize(2);
+            rows[1] = c.fit(rows[1] + "…", lw, fsz);
+        }
+        const float kH = c.textH(10 * U), nH = c.textH(fsz) * 1.1f, sH = it.sub.empty() ? 0 : c.textH(11 * U);
+        const float th = kH + 3 * U + isz + 3 * U + nH * rows.size() + (sH > 0 ? 3 * U + sH : 0);
+        const float x = float(g.cx + std::cos(am) * rm), y0 = float(g.cy + std::sin(am) * rm) - th / 2;
+        float y = y0;
+        c.textC(x, y, std::to_string(i + 1), on ? pal::onAcc : pal::dim, 10 * U);
+        y += kH + 3 * U;
+        c.glyph(it.glyph, std::round(x - isz / 2), std::round(y), isz, on ? pal::onAcc : pal::text, on ? pal::fd : pal::fl, it.dim && !on ? 0.5f : 1.0f);
+        y += isz + 3 * U;
+        for (const auto& r : rows) {
+            c.textC(x, y, r, fg, fsz);
+            y += nH;
+        }
+        if (sH > 0) c.textC(x, y + 3 * U, c.fit(it.sub, lw, 11 * U), on ? pal::onAcc : it.subCol, 11 * U);
+    }
+    // the hub: where we are, the question, the chance, back
+    ringBand(c, g.cx, g.cy, 0, g.hub, kPi / 2, 3 * kPi / 2, pal::fl);
+    ringBand(c, g.cx, g.cy, 0, g.hub - 3 * U, kPi / 2, 3 * kPi / 2, pal::fd);
+    ringBand(c, g.cx, g.cy, 0, g.hub - 7 * U, kPi / 2, 3 * kPi / 2, pal::panel);
+    {
+        const float right = g.cx - 14 * U;
+        // the text column narrows with the half disc: keep it inside at its rows' heights
+        auto room = [&](float y) {
+            const float h = std::abs(y - g.cy) + 2 * U;
+            const float r = g.hub - 10 * U;
+            return h >= r ? 0.0f : std::sqrt(r * r - h * h) - 14 * U;
+        };
+        std::string chance;
+        if (step == 3 && hv >= 0 && hv < n) chance = items[std::size_t(hv)].sub;
+        const float chipH = c.textH(11 * U) + 2 * U, qH = c.textH(20 * U), cH = chance.empty() ? 0 : c.textH(20 * U), bH = c.textH(10 * U);
+        const float total = 4 * (chipH + 2 * U) + 4 * U + qH + (cH > 0 ? 4 * U + cH : 0) + 4 * U + bH;
+        float y = g.cy - total / 2;
+        for (int k = 0; k < 4; ++k) {
+            const bool cur = k == step, done = k < step;
+            const std::string t = c.fit(done && !crumb[std::size_t(k)].empty() ? crumb[std::size_t(k)] : std::to_string(k + 1),
+                                        std::min(100 * U, room(y)) - 12 * U, 11 * U);
+            const float tw = c.textW(t, 11 * U) + 12 * U;
+            if (cur || done) c.fill(right - tw, y, tw, chipH, cur ? pal::acc : pal::panel2);
+            c.text(right - tw + 6 * U, y + U, t, cur ? pal::onAcc : pal::dim, 11 * U);
+            y += chipH + 2 * U;
+        }
+        y += 4 * U;
+        const std::string qq = c.fitHead(q, room(y + qH), 20 * U);
+        c.head(right - c.headW(qq, 20 * U), y, qq, pal::text, 20 * U);
+        y += qH + 4 * U;
+        if (cH > 0) {
+            c.text(right - c.textW(chance, 20 * U), y, chance, items[std::size_t(hv)].subCol, 20 * U);
+            y += cH + 4 * U;
+        }
+        // the hint whole where the half disc has room for it, else just the key
+        std::string back = c.L(step ? "ui2d.talk.wheel.back" : "ui2d.talk.wheel.close");
+        if (c.textW(back, 10 * U) > room(y + bH)) back = c.fit("ESC", room(y + bH), 10 * U);
+        c.text(right - c.textW(back, 10 * U), y, back, pal::dim, 10 * U);
+    }
+    // the preview of what is said: the act, the tone
+    if (step == 3 && hv >= 0 && hv < n) {
+        const float pw = 420 * U * g.k, px = g.cx - 10 * U - pw;
+        const std::string t = "«" + jstr(wh, "actName") + "» — " + items[std::size_t(hv)].name;
+        const auto rows = c.wrap(t, pw - 28 * U - 4 * U, 17 * U);
+        const float lh = c.textH(17 * U) * 1.2f, ph = rows.size() * lh + 20 * U;
+        const float py = std::max(8 * U, g.cy - g.r1 - ph - 8 * U);
+        c.fill(px, py, pw, ph, pal::panel);
+        c.frame(px, py, pw, ph, pal::fd, 3 * U);
+        c.fill(px + pw - 4 * U, py, 4 * U, ph, pal::acc);
+        float y = py + 10 * U;
+        for (const auto& r : rows) {
+            c.text(px + pw - 18 * U - c.textW(r, 17 * U), y, r, pal::text, 17 * U);
+            y += lh;
+        }
+    }
+    // the clicks: a segment, the hub (back), the map outside (closes)
+    const ui::Rect panel = talkPanel(c);
+    if (in.pressed && !panel.contains(in.mouseX, in.mouseY)) {
+        in.pressed = false;
+        if (over >= 0) items[std::size_t(over)].go();
+        else if (onHub) wheelBack(w);
+        else w.data.erase("wheel");
+    }
+    // a digit typed (onKey) picks a segment
+    if (w.data.contains("wheel") && w.data.contains("key")) {
+        const int k = int(jnum(w.data, "key"));
+        w.data.erase("key");
+        if (k >= 1 && k <= n) items[std::size_t(k - 1)].go();
+    }
+}
+
+// the numbered answers under the talk: an ask of theirs, the topics, trade, leave
+struct TalkOpt {
+    std::string text, tag;
+    ui::Colour tagCol;
+    std::function<void()> go;
+};
+
+void renderTalk(Ctx& c, Screens& s, Win& w, const ui::Rect& screen) {
     const float U = c.u();
     ui::Ui& g = c.gui();
     ui::Input& in = c.input();
     const Json d = w.data.value("d", Json());
     talkTitle(c, w);
-    if (!d.is_object()) {
-        c.parchLines(body.x, body.y, body.w, {c.L("ui2d.loading")}, 14 * U);
-        return;
+    const ui::Rect P = talkPanel(c);
+    // the layout check's look at the wheel (LR_2D_LAYOUT_CHECK, its "tab")
+    if (w.frames == 0 && w.tab.rfind("wheel", 0) == 0 && jflag(d, "ok") && !w.data.contains("wheel")) {
+        wheelOpen(w);
+        if (w.tab == "wheel_tone")   // the last ring: the first act that can be done, through its own click
+            for (const auto& sp : jarr(d, "spheres"))
+                for (const auto& sb : jarr(sp, "subs"))
+                    for (const auto& id : jarr(sb, "acts"))
+                        if (const Json* a = actOf(d, id.get<std::string>());
+                            a && jflag(*a, "can") && !a->contains("choices") && jstr(*a, "id").rfind("trade_", 0) != 0 && w.data["wheel"].value("step", 0) == 0) {
+                            w.data["wheel"] = {{"step", 2}, {"hover", -1}, {"sphere", jstr(sp, "id")}, {"sub", jstr(sb, "id")}};
+                            std::string q;
+                            std::vector<std::string> crumb;
+                            for (auto& it : wheelItems(c, s, w, d, q, crumb))
+                                if (!it.dim && w.data["wheel"].value("step", 0) == 2) it.go();
+                        }
     }
-    if (!jflag(d, "ok")) {
-        c.parchLines(body.x, body.y, body.w, {c.L("ui2d.talk.dead")}, 14 * U);
+    // the panel: a frame line on the left, a lighter one outside it, a shadow on the map
+    for (int k = 0; k < 6; ++k) c.fill(P.x - 3 * U - (k + 1) * 3 * U, 0, 3 * U, P.h, ui::Colour(0, 0, 0, 0.08f * (6 - k) / 6));
+    c.fill(P.x - 3 * U, 0, 3 * U, P.h, pal::fl);
+    c.fill(P.x, 0, P.w, P.h, pal::panel);
+    c.fill(P.x, 0, 4 * U, P.h, pal::fd);
+    const ui::Rect in4{P.x + 4 * U, 0, P.w - 4 * U, P.h};
+    g.claim(P);
+    if (!d.is_object() || !jflag(d, "ok")) {
+        c.parchLines(in4.x + 24 * U, 24 * U, in4.w - 48 * U, {c.L(d.is_object() ? "ui2d.talk.dead" : "ui2d.loading")}, 14 * U);
+        if (in.pressed && !P.contains(in.mouseX, in.mouseY)) w.closing = true;
         return;
     }
     const long long talkId = w.data["id"].get<long long>();
     const Json me = d.value("me", Json::object()), them = d.value("them", Json::object());
     const std::string meName = jstr(me, "name"), themName = jstr(them, "name");
-    // the meeting: me | how they feel | them
-    const float topH = 104 * U, pt = 96 * U;
-    c.face(jid(me, "id"), meName, body.x, body.y, pt);
-    c.text(body.x + pt + 8 * U, body.y + 20 * U, c.fit(meName, 200 * U, 17 * U), pal::gold, 17 * U, true);
-    c.text(body.x + pt + 8 * U, body.y + 44 * U, c.fit(jstr(me, "role"), 200 * U, 13 * U), pal::dim, 13 * U);
-    c.face(jid(them, "id"), themName, body.right() - pt, body.y, pt);
-    const float rx = body.right() - pt - 8 * U;
-    c.text(rx - c.textW(c.fit(themName, 200 * U, 17 * U), 17 * U), body.y + 20 * U, c.fit(themName, 200 * U, 17 * U), pal::gold, 17 * U, true);
-    const std::string sub = jstr(them, "role"), vy = c.L(jflag(them, "vy") ? "ui2d.talk.vy" : "ui2d.talk.ty");
-    c.text(rx - c.textW(c.fit(sub, 200 * U, 13 * U), 13 * U), body.y + 44 * U, c.fit(sub, 200 * U, 13 * U), pal::dim, 13 * U);
-    c.text(rx - c.textW(vy, 12 * U), body.y + 64 * U, vy, pal::dim, 12 * U);
+    // the head: portrait, name and role, how they feel, close
+    const float hx = in4.x + 24 * U, hy = 18 * U, fsz = 76 * U;
+    c.fill(hx - 5 * U, hy - 5 * U, fsz + 10 * U, fsz + 10 * U, pal::fl);
+    c.fill(hx - 3 * U, hy - 3 * U, fsz + 6 * U, fsz + 6 * U, pal::fd);
+    c.fill(hx, hy, fsz, fsz, pal::panel2);
+    c.face(jid(them, "id"), themName, hx, hy, fsz);
+    const ui::Rect closeR{in4.right() - 24 * U - std::max(c.minHit(), c.textW("ESC ×", 13 * U) + 8 * U), hy - 4 * U,
+                          std::max(c.minHit(), c.textW("ESC ×", 13 * U) + 8 * U), std::max(c.minHit(), c.textH(13 * U) + 8 * U)};
     {
-        const float cx0 = body.x + pt + 220 * U, cx1 = rx - 220 * U, cw = cx1 - cx0;
-        if (cw > 160 * U) {
-            c.text(cx0, body.y, c.fit(c.L("ui2d.talk.rel", {{"who", jstr(them, "name_gen")}}), cw, 14 * U), pal::gold, 14 * U, true);
-            static const char* AXES[] = {"affinity", "trust", "fear", "respect"};
-            const Json rel = d.value("rel", Json::object()), names = d.value("rel_names", Json::object());
-            const Json start = w.data.value("start", Json::object()).value("rel", Json::object());
-            float y = body.y + 24 * U;
-            for (const char* a : AXES) {
-                const double v = jnum(rel, a), dv = v - jnum(start, a);
-                const std::string nm = jstr(names, a).empty() ? a : jstr(names, a);
-                c.text(cx0, y, c.fit(nm, 90 * U, 12 * U), pal::text, 12 * U);
-                const ui::Rect bar{cx0 + 94 * U, y + 3 * U, cw - 94 * U - 40 * U, 10 * U};
-                c.fill(bar.x, bar.y, bar.w, bar.h, pal::leatherD);
-                const ui::Colour col = std::string(a) == "fear" ? pal::bad : std::string(a) == "trust" ? pal::hex("#4a8ab8")
-                                                                         : std::string(a) == "respect" ? pal::gold : pal::good;
-                const float mid = bar.x + bar.w / 2, len = float(std::abs(v)) * bar.w / 2;
-                c.fill(v >= 0 ? mid : mid - len, bar.y, len, bar.h, col);
-                c.fill(mid, bar.y - 2 * U, std::max(1.0f, U), bar.h + 4 * U, pal::bronzeL);
-                c.frame(bar.x, bar.y, bar.w, bar.h, pal::out, 1);
-                if (std::abs(dv) > 0.005) c.text(bar.right() + 6 * U, y, signed100(dv), dv > 0 ? pal::good : pal::bad, 12 * U);
-                y += 18 * U;
-            }
-        }
+        c.layoutHit(closeR);
+        const bool ov = closeR.contains(in.mouseX, in.mouseY);
+        c.text(closeR.x + 4 * U, closeR.y + 4 * U, "ESC ×", ov ? pal::acc : pal::dim, 13 * U);
+        if (ov && in.pressed) w.closing = true;
     }
-    float y = body.y + topH + 6 * U;
-    // the lines said
-    const float logH = std::max(90 * U, body.h * 0.26f);
-    const ui::Rect logR{body.x, y, body.w, logH};
-    c.parchBox(logR);
     {
-        const std::uint64_t lid = ui::widgetId("talk.log");
-        const ui::Rect li = g.beginScroll(lid, logR.inset(6 * U));
-        float ly = li.y;
-        const Json& lines = jarr(d, "lines");
-        if (lines.empty()) {
-            c.text(li.x, ly, c.L("ui2d.talk.log_empty"), pal::ink.withAlpha(0.6f), 13 * U);
-            ly += 20 * U;
-        }
-        for (const auto& l : lines) {
-            const bool mine = jid(l, "who") == jid(me, "id");
-            const std::string head = jstr(l, "t") + "  " + (mine ? meName : themName) + ": ";
-            const auto rows = c.wrap(head + jstr(l, "text"), li.w - 8 * U, 13 * U);
-            for (std::size_t k = 0; k < rows.size(); ++k) {
-                if (k == 0) {
-                    c.text(li.x, ly, head, mine ? pal::hex("#2a4a98") : pal::hex("#8a2a1a"), 13 * U);
-                    c.text(li.x + c.textW(head, 13 * U), ly, rows[0].size() > head.size() ? rows[0].substr(head.size()) : "", pal::ink, 13 * U);
-                } else c.text(li.x, ly, rows[k], pal::ink, 13 * U);
-                ly += c.textH(13 * U) + 5 * U;
+        const float tx = hx + fsz + 14 * U, tw = closeR.x - 8 * U - tx;
+        const float nameH = c.textH(28 * U);
+        const std::string nm = c.fitHead(themName, tw * 0.62f, 28 * U);
+        const float ny = hy + (fsz - nameH - 4 * U - 16 * U) / 2;
+        c.head(tx, ny, nm, pal::text, 28 * U);
+        const float rx = tx + c.headW(nm, 28 * U) + 10 * U;
+        const std::string role = c.fit(jstr(them, "role"), tx + tw - rx, 15 * U);
+        c.text(rx, ny + nameH - c.textH(15 * U), role, pal::dim, 15 * U);
+        // affinity as a bar from the middle; the strongest of the rest beside it
+        const Json rel = d.value("rel", Json::object()), names = d.value("rel_names", Json::object());
+        const double v = std::clamp(jnum(rel, "affinity"), -1.0, 1.0);
+        const float by = ny + nameH + 8 * U, bw = 160 * U, bh = 8 * U;
+        const ui::Colour rc = v < 0 ? pal::bad : v > 0.3 ? pal::good : pal::acc2;
+        c.fill(tx, by, bw + 4 * U, bh + 4 * U, pal::fd);
+        c.fill(tx + 2 * U, by + 2 * U, bw, bh, ui::Colour(0, 0, 0, 0.4f));
+        const float mid = tx + 2 * U + bw / 2, len = float(std::abs(v)) * bw / 2;
+        c.fill(v >= 0 ? mid : mid - len, by + 2 * U, len, bh, rc);
+        c.fill(mid - U, by - 2 * U, 2 * U, bh + 8 * U, pal::dim);
+        const std::string rv = signed100(v);
+        float x = tx + bw + 14 * U;
+        c.text(x, by + (bh + 4 * U - c.textH(13 * U)) / 2, rv, rc, 13 * U);
+        x += c.textW(rv, 13 * U) + 10 * U;
+        std::string mood;
+        double best = 0.15;
+        for (const char* a : {"fear", "trust", "respect", "enmity"})
+            if (std::abs(jnum(rel, a)) > best) {
+                best = std::abs(jnum(rel, a));
+                mood = (jstr(names, a).empty() ? a : jstr(names, a)) + " " + signed100(jnum(rel, a));
             }
-        }
-        if (!jstr(d, "aside").empty()) {
-            const auto rows = c.wrap(themName + " " + c.L("ui2d.talk.aside") + ": " + jstr(d, "aside"), li.w - 8 * U, 13 * U);
-            for (const auto& r : rows) {
-                c.text(li.x, ly, r, pal::ink.withAlpha(0.7f), 13 * U);
-                ly += c.textH(13 * U) + 5 * U;
-            }
-        }
-        g.endScroll(ly);
-        if (jflag(w.data, "scrollDown")) {
-            g.scrollTo(lid, 1e9f);
-            w.data["scrollDown"] = false;
-        }
+        if (!mood.empty()) c.text(x, by + (bh + 4 * U - c.textH(14 * U)) / 2, c.fit(mood, tx + tw - x, 14 * U), pal::warn, 14 * U);
     }
-    y += logH + 8 * U;
-    // an ask of theirs
+    float y = hy + fsz + 12 * U;
+    y += c.ornament(in4.x + 2 * U, y, in4.w - 8 * U);
+    // the foot: how to answer
+    const float footH = 10 * U + c.textH(12 * U) + 14 * U;
+    const float footY = P.h - footH;
+    c.fill(in4.x, footY, in4.w, 3 * U, pal::fd);
+    c.text(in4.x + 24 * U, footY + 10 * U, c.fit(c.L("ui2d.talk.hint"), in4.w - 48 * U, 12 * U), pal::dim, 12 * U);
+    // the answers
+    std::vector<TalkOpt> opts;
     if (d.contains("ask") && d["ask"].is_object()) {
-        const Json ask = d["ask"];
-        const std::string t = c.L(jstr(ask, "tone").empty() ? "ui2d.talk.asks" : "ui2d.talk.asks_tone",
-                                  {{"who", themName}, {"act", jstr(ask, "name")}, {"tone", jstr(ask, "tone")}});
-        const ui::Rect r{body.x, y, body.w, 36 * U};
-        c.fill(r.x, r.y, r.w, r.h, pal::leather);
-        c.frame(r.x, r.y, r.w, r.h, pal::gold, U);
-        c.text(r.x + 8 * U, r.y + 9 * U, c.fit(t, r.w - 300 * U, 14 * U), pal::text, 14 * U);
         for (int k = 0; k < 2; ++k) {
-            const ui::Rect b{r.right() - (2 - k) * 140 * U, r.y + 3 * U, 132 * U, 30 * U};
-            if (g.button(ui::widgetId("talk.ans", k), b, c.L(k == 0 ? "ui2d.talk.yes" : "ui2d.talk.no"))) {
-                c.cmdToast({{"op", "cmd"}, {"type", "answer_social"}, {"args", {{"id", c.meId()}, {"accept", k == 0}}}});
-                loadTalk(c, w);
-                if (k == 1 && jflag(w.data, "invite")) s.close("talk");   // LR-157: a refused invitation closes the window
-            }
+            Ctx* cp = &c;
+            Win* wp = &w;
+            Screens* sp = &s;
+            opts.push_back({c.L(k == 0 ? "ui2d.talk.yes" : "ui2d.talk.no"), "", pal::dim, [cp, wp, sp, k]() {
+                                cp->cmdToast({{"op", "cmd"}, {"type", "answer_social"}, {"args", {{"id", cp->meId()}, {"accept", k == 0}}}});
+                                loadTalk(*cp, *wp);
+                                if (k == 1 && jflag(wp->data, "invite")) sp->close("talk");   // LR-157: a refused invitation closes the window
+                            }});
         }
-        y += 42 * U;
     }
-    // topics | acts
-    const float gridH = body.bottom() - y;
-    const float tw = std::round(body.w * 0.32f);
-    const ui::Rect tr{body.x, y, tw, gridH};
-    c.fill(tr.x, tr.y, tr.w, tr.h, pal::leather);
-    c.text(tr.x + 8 * U, tr.y + 6 * U, c.L("ui2d.talk.topics"), pal::gold, 15 * U, true);
+    for (const auto& t : jarr(d, "topics")) {
+        const std::string label = jstr(t, "verb") + " " + jstr(t, "label");
+        const long long idx = (long long)jnum(t, "i");
+        const std::string lab = jstr(t, "label");
+        Ctx* cp = &c;
+        Win* wp = &w;
+        opts.push_back({label, jflag(t, "rumor") ? "[" + c.L("ui2d.talk.rumor") + "]" : "", pal::warn, [cp, wp, idx, lab, talkId]() {
+                            const Json res = cp->cmd({{"op", "say_topic"}, {"target", talkId}, {"index", idx}});
+                            const std::string rr = jstr(res, "result");
+                            cp->toast(rr == "ok" || rr.empty() ? cp->L("ui2d.talk.said", {{"what", lab}}) : (jstr(res, "text").empty() ? rr : jstr(res, "text")));
+                            loadTalk(*cp, *wp);
+                        }});
+    }
+    if (jflag(d, "trade")) {
+        Ctx* cp = &c;
+        Screens* sp = &s;
+        opts.push_back({c.L("ui2d.talk.trade"), "", pal::dim, [cp, sp, talkId]() { openTalk(*cp, *sp, talkId, true); }});
+    }
     {
-        const ui::Rect ti = g.beginScroll(ui::widgetId("talk.topics"), {tr.x + 6 * U, tr.y + 30 * U, tr.w - 12 * U, tr.h - 36 * U});
-        float ty = ti.y;
-        const Json& topics = jarr(d, "topics");
-        if (topics.empty()) {
-            for (const auto& r : c.wrap(c.L("ui2d.talk.no_topics"), ti.w, 12 * U)) {
-                c.text(ti.x, ty, r, pal::dim, 12 * U);
-                ty += 18 * U;
-            }
-        }
-        int k = 0;
-        for (const auto& t : topics) {
-            std::string label = jstr(t, "verb") + " " + jstr(t, "label");
-            if (jflag(t, "rumor")) label += " [" + c.L("ui2d.talk.rumor") + "]";
-            const auto rows = c.wrap(label, ti.w - 12 * U, 13 * U);
-            const float h = rows.size() * (c.textH(13 * U) + 4 * U) + 8 * U;
-            const ui::Rect r{ti.x, ty, ti.w, h};
-            if (g.selectable(ui::widgetId("talk.topic", k++), r, false)) {
-                const Json res = c.cmd({{"op", "say_topic"}, {"target", talkId}, {"index", (long long)jnum(t, "i")}});
-                const std::string rr = jstr(res, "result");
-                c.toast(rr == "ok" || rr.empty() ? c.L("ui2d.talk.said", {{"what", jstr(t, "label")}}) : (jstr(res, "text").empty() ? rr : jstr(res, "text")));
-                loadTalk(c, w);
-            }
-            float ry = r.y + 4 * U;
-            for (const auto& row : rows) {
-                c.text(r.x + 6 * U, ry, row, pal::text, 13 * U);
-                ry += c.textH(13 * U) + 4 * U;
-            }
-            ty += h + 3 * U;
-        }
-        g.endScroll(ty);
+        Win* wp = &w;
+        opts.push_back({"[" + c.L("ui2d.talk.leave") + "]", "", pal::dim, [wp]() { wp->closing = true; }});
     }
-    const ui::Rect ar{body.x + tw + 10 * U, y, body.w - tw - 10 * U, gridH};
-    float ay = ar.y;
-    // spheres
+    // the talk and the answers in one scroll
+    const ui::Rect sr{in4.x, y, in4.w, footY - y};
+    const std::uint64_t lid = ui::widgetId("talk.log");
+    const ui::Rect li = g.beginScroll(lid, sr.inset(30 * U, 20 * U, 30 * U, 16 * U));
+    const bool overScroll = sr.contains(in.mouseX, in.mouseY);
+    float ly = li.y;
+    const Json& lines = jarr(d, "lines");
+    struct Line {
+        int who;   // 0 them, 1 me, 2 aside
+        std::string text;
+    };
+    std::vector<Line> all;
+    for (const auto& l : lines) all.push_back({jid(l, "who") == jid(me, "id") ? 1 : 0, jstr(l, "text")});
+    if (!jstr(d, "aside").empty()) all.push_back({2, themName + " " + c.L("ui2d.talk.aside") + ": " + jstr(d, "aside")});
+    if (all.empty()) all.push_back({2, c.L("ui2d.talk.log_empty")});
+    int lastThem = -1;
+    for (int i = 0; i < int(all.size()); ++i)
+        if (all[std::size_t(i)].who == 0) lastThem = i;
+    for (int i = 0; i < int(all.size()); ++i) {
+        const Line& l = all[std::size_t(i)];
+        const bool cur = i == lastThem && lastThem >= int(all.size()) - 2;
+        const float a = cur ? 1.0f : i >= int(all.size()) - 3 ? 0.85f : 0.55f;
+        const float px = (l.who == 2 ? 14 : cur ? 22 : 18) * U;
+        const float pad = l.who == 1 ? 60 * U : 0;
+        const ui::Colour col = (l.who == 2 ? pal::acc : l.who == 1 ? pal::acc2 : pal::text).withAlpha(a);
+        if (l.who != 2) {
+            c.text(li.x + pad, ly, c.fit(l.who == 1 ? meName : themName, li.w - pad, 11 * U), (l.who == 1 ? pal::acc2 : pal::dim).withAlpha(a), 11 * U);
+            ly += c.textH(11 * U) + 2 * U;
+        }
+        const std::string body = l.who == 1 ? "— " + l.text : l.text;
+        for (const auto& r : c.wrap(body, li.w - pad, px)) {
+            if (l.who == 2) c.textC(li.x + li.w / 2, ly, r, col, px);
+            else c.text(li.x + pad, ly, r, col, px);
+            ly += c.textH(px) * 1.25f;
+        }
+        ly += 14 * U;
+    }
+    // the answers, numbered
+    ly += 6 * U - 14 * U;
+    c.fill(li.x, ly, li.w, 2 * U, pal::fd);
+    ly += 2 * U + 12 * U;
+    const ui::Colour hoverBg(1, 1, 1, 0.07f);
+    int pick = -1;
+    if (w.data.contains("key") && !w.data.contains("wheel")) {
+        pick = int(jnum(w.data, "key")) - 1;
+        w.data.erase("key");
+    }
+    for (int i = 0; i < int(opts.size()); ++i) {
+        const TalkOpt& o = opts[std::size_t(i)];
+        const float numW = 28 * U, tx = li.x + 8 * U + numW + 10 * U, tw = li.right() - 8 * U - tx;
+        const float lh = c.textH(19 * U) * 1.2f;
+        auto rows = c.wrap(o.text, tw, 19 * U);
+        if (rows.empty()) rows.push_back("");
+        bool tagOwnRow = false;
+        if (!o.tag.empty() && c.textW(rows.back(), 19 * U) + 6 * U + c.textW(o.tag, 14 * U) > tw) tagOwnRow = true;
+        const float h = 12 * U + lh * float(rows.size() + (tagOwnRow ? 1 : 0));
+        const ui::Rect r{li.x, ly, li.w, h};
+        c.layoutHit(r);
+        const bool ov = overScroll && r.contains(in.mouseX, in.mouseY) && !w.data.contains("wheel");
+        if (ov) c.fill(r.x, r.y, r.w, r.h, hoverBg);
+        const std::string num = i < 9 ? std::to_string(i + 1) + "." : "";
+        c.text(li.x + 8 * U, ly + 6 * U + (lh - c.textH(15 * U)) / 2, num, pal::acc, 15 * U);
+        float ry = ly + 6 * U;
+        for (const auto& row : rows) {
+            c.text(tx, ry, row, ov ? pal::acc : pal::text, 19 * U);
+            ry += lh;
+        }
+        if (!o.tag.empty()) {
+            const float tgx = tagOwnRow ? tx : tx + c.textW(rows.back(), 19 * U) + 6 * U;
+            const float tgy = tagOwnRow ? ry : ry - lh;
+            c.text(tgx, tgy + (lh - c.textH(14 * U)) / 2, c.fit(o.tag, tx + tw - tgx, 14 * U), o.tagCol, 14 * U);
+        }
+        if ((ov && in.pressed) || pick == i) {
+            in.pressed = false;
+            o.go();
+        }
+        ly += h + 2 * U;
+    }
+    g.endScroll(ly);
+    if (jflag(w.data, "scrollDown")) {
+        g.scrollTo(lid, 1e9f);
+        w.data["scrollDown"] = false;
+    }
+    // the tab on the panel's edge: own word (the wheel)
     {
-        float x = ar.x;
-        int k = 0;
-        for (const auto& sp : jarr(d, "spheres")) {
-            const float bw = c.textW(jstr(sp, "name"), 13 * U) + 22 * U;
-            if (x + bw > ar.right()) break;
-            if (g.toggle(ui::widgetId("talk.sphere", k++), {x, ay, bw, 28 * U}, jstr(sp, "name"), jstr(sp, "id") == jstr(w.data, "sphere")))
-            {
-                w.data["sphere"] = jstr(sp, "id");
-                w.data.erase("choose");   // LR-123: another sphere drops the pick
-            }
-            x += bw + 4 * U;
+        const WheelGeo wg = wheelGeo(c, 6);
+        const ui::Rect tab{P.x - 63 * U, std::round(wg.cy - 43 * U), 60 * U, 64 * U};
+        const bool open = w.data.contains("wheel");
+        const bool ov = tab.contains(in.mouseX, in.mouseY);
+        c.layoutHit(tab);
+        c.fill(tab.x - 3 * U, tab.y - 3 * U, tab.w + 3 * U, tab.h + 6 * U, pal::fl);
+        c.fill(tab.x, tab.y, tab.w + 3 * U, tab.h, pal::fd);
+        c.fill(tab.x + 4 * U, tab.y + 4 * U, tab.w - 4 * U + 3 * U, tab.h - 8 * U, open ? pal::acc : ov ? pal::panel2 : pal::panel);
+        const float is = std::round(32 * U);
+        c.glyph("talk", std::round(tab.x + 4 * U + (tab.w - 4 * U - is) / 2), std::round(tab.y + (tab.h - is) / 2), is, open ? pal::onAcc : pal::text,
+                open ? pal::fd : pal::acc);
+        if (ov && in.pressed && !open) {   // open, the hub lies over it
+            in.pressed = false;
+            wheelOpen(w);
         }
-        ay += 34 * U;
+        g.claim(tab);
     }
-    const float bottomH = 40 * U + 38 * U;   // tone row + buttons
-    {
-        Json acts = Json::array();
-        for (const auto& sp : jarr(d, "spheres"))
-            if (jstr(sp, "id") == jstr(w.data, "sphere")) acts = sp.value("acts", Json::array());
-        // LR-123: a parametric act picked: its choices (what to lend, give, trade) stand in for the acts
-        if (w.data.contains("choose") && w.data["choose"].is_array()) acts = w.data["choose"];
-        const ui::Rect gi = g.beginScroll(ui::widgetId("talk.acts"), {ar.x, ay, ar.w, ar.bottom() - ay - bottomH});
-        const int cols = std::max(1, int(gi.w / (190 * U)));
-        const float bw = (gi.w - (cols - 1) * 6 * U) / cols, bh = 46 * U;
-        int k = 0;
-        for (const auto& a : acts) {
-            const ui::Rect r{gi.x + (k % cols) * (bw + 6 * U), gi.y + (k / cols) * (bh + 6 * U), bw, bh};
-            const bool can = jflag(a, "can");
-            const bool hit = g.selectable(ui::widgetId("talk.act", k), r, false);
-            c.fill(r.x, r.y, r.w, r.h, can ? pal::leatherD : pal::leatherD.withAlpha(0.5f));
-            c.frame(r.x, r.y, r.w, r.h, can ? pal::bronze : pal::bronze.withAlpha(0.35f), U);
-            c.text(r.x + 6 * U, r.y + 4 * U, c.fit(jstr(a, "name"), r.w - 12 * U, 14 * U), can ? pal::text : pal::dim, 14 * U);
-            std::string ch;
-            if (!can) ch = jstr(a, "why");
-            else if (jstr(a, "kind") == "certain" || !a.contains("chance") || !a["chance"].is_number()) ch = c.L("ui2d.talk.certain");
-            else if (jstr(a, "kind") == "win") ch = c.L("ui2d.talk.win", {{"p", std::to_string(int(std::lround(jnum(a, "chance") * 100)))}});
-            else ch = pct(jnum(a, "chance"));
-            c.text(r.x + 6 * U, r.y + 25 * U, c.fit(ch, r.w - 12 * U, 12 * U), can ? pal::gold : pal::bad, 12 * U);
-            if (hit && can) {
-                const std::string id = jstr(a, "id");
-                if (id.rfind("trade_", 0) == 0 && jflag(d, "trade")) openTalk(c, s, talkId, true);
-                else if (a.contains("choices") && a["choices"].is_array()) w.data["choose"] = a["choices"];
-                else {
-                    w.data.erase("choose");
-                    const Json r2 = c.cmd({{"op", "cmd"}, {"type", "perform"},
-                                           {"args", {{"id", c.meId()}, {"interaction", id}, {"target", talkId}, {"tone", jstr(w.data, "tone")}}}});
-                    const std::string rr = jstr(r2, "result");
-                    c.toast(rr.empty() || rr == "ok" ? jstr(a, "name") : (jstr(r2, "text").empty() ? rr : jstr(r2, "text")));
-                    w.data["at"] = now() - 800;   // look again soon: the sim answers on its step
-                }
-            }
-            ++k;
-        }
-        g.endScroll(gi.y + ((k + cols - 1) / cols) * (bh + 6 * U));
+    if (w.data.contains("wheelKey")) {   // Space
+        w.data.erase("wheelKey");
+        if (w.data.contains("wheel")) w.data.erase("wheel");
+        else wheelOpen(w);
     }
-    // the tone: 7 steps, the wheel over them
-    {
-        const float ty = ar.bottom() - bottomH + 4 * U;
-        c.text(ar.x, ty + 6 * U, c.L("ui2d.talk.tone"), pal::gold, 14 * U, true);
-        const Json& tones = jarr(d, "tones");
-        const float sx = ar.x + 60 * U, sw = 28 * U;
-        int cur = 0;
-        for (std::size_t k = 0; k < tones.size(); ++k)
-            if (jstr(tones[k], "id") == jstr(w.data, "tone")) cur = int(k);
-        const ui::Rect strip{sx, ty, tones.size() * (sw + 3 * U), 28 * U};
-        for (std::size_t k = 0; k < tones.size(); ++k) {
-            const ui::Rect r{sx + k * (sw + 3 * U), ty, sw, 28 * U};
-            const double t = tones.size() > 1 ? double(k) / double(tones.size() - 1) : 0.5;
-            const ui::Colour col = pal::good.lerp(pal::bad, float(t));
-            c.fill(r.x, r.y, r.w, r.h, int(k) == cur ? col : col.withAlpha(0.35f));
-            c.frame(r.x, r.y, r.w, r.h, int(k) == cur ? pal::gold : pal::out, int(k) == cur ? 2 * U : 1);
-            if (g.selectable(ui::widgetId("talk.tone", int(k)), r, int(k) == cur) && int(k) != cur) {
-                w.data["tone"] = jstr(tones[k], "id");
-                loadTalk(c, w);
-            }
-        }
-        if (strip.contains(in.mouseX, in.mouseY) && in.wheel != 0 && !tones.empty()) {
-            const int j = std::clamp(cur + (in.wheel < 0 ? 1 : -1), 0, int(tones.size()) - 1);
-            in.wheel = 0;
-            if (j != cur) {
-                w.data["tone"] = jstr(tones[std::size_t(j)], "id");
-                loadTalk(c, w);
-            }
-        }
-        const std::string tn = cur < int(tones.size()) ? "«" + jstr(tones[std::size_t(cur)], "name") + "»" : "";
-        c.text(strip.right() + 10 * U, ty + 6 * U, tn, pal::text, 14 * U);
-        c.text(strip.right() + 20 * U + c.textW(tn, 14 * U), ty + 8 * U, c.L("ui2d.talk.tone_hint"), pal::dim, 12 * U);
-        // buttons
-        const float by = ar.bottom() - 34 * U, bw = 170 * U;
-        if (jflag(d, "trade") && g.button(ui::widgetId("talk.trade"), {ar.x, by, bw, 32 * U}, c.L("ui2d.talk.trade"))) openTalk(c, s, talkId, true);
-        if (g.button(ui::widgetId("talk.leave"), {ar.right() - bw, by, bw, 32 * U}, c.L("ui2d.talk.leave"))) w.closing = true;
-    }
+    renderWheel(c, s, w, d);
+    (void)screen;
 }
 
 // --- the trade window ---------------------------------------------------------------------
@@ -642,16 +995,32 @@ void openTalk(Ctx& c, Screens& s, long long target, bool trade) {
     w->autoFit = true;   // LR-143
     if (!trade) {
         w->id = "talk";
-        // LR-177 (design "Game v2"): the talk is a band at the bottom over the undarkened map
-        w->place = {330, 1050, 1260, -1};
+        // LR-247 (design "Game v2", 07.12): a panel down the right edge over the undarkened map,
+        // the wheel opening left of it: the window draws it all itself
+        w->bare = true;
         w->dim = false;
-        w->height = 0.6f;
-        w->data = {{"id", target}, {"tone", ""}, {"sphere", ""}};
+        w->data = {{"id", target}, {"tone", ""}};
         loadTalk(c, *w);
         talkTitle(c, *w);
         w->render = [&s](Ctx& c, Win& w, const ui::Rect& body) { renderTalk(c, s, w, body); };
         w->onPoll = [](Ctx& c, Win& w) {
             if (now() - jnum(w.data, "at") > 1200) loadTalk(c, w);
+        };
+        // digits answer (or pick on the wheel), Space opens the wheel, Esc steps back on it
+        w->onKey = [](Ctx&, Win& w, SDL_Scancode sc) {
+            if (sc >= SDL_SCANCODE_1 && sc <= SDL_SCANCODE_9) {
+                w.data["key"] = int(sc - SDL_SCANCODE_1) + 1;
+                return true;
+            }
+            if (sc == SDL_SCANCODE_SPACE) {
+                w.data["wheelKey"] = true;
+                return true;
+            }
+            if (sc == SDL_SCANCODE_ESCAPE && w.data.contains("wheel")) {
+                wheelBack(w);
+                return true;
+            }
+            return false;
         };
         // LR-157: the window closed on a talk the player leads ends it (goodbyes), and an ask
         // left unanswered is a no

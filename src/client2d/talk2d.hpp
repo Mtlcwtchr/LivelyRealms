@@ -19,6 +19,7 @@
 
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "client2d/acts2d.hpp"
@@ -32,6 +33,7 @@ struct TalkCatalog {
     struct Sphere {
         std::string id;
         std::vector<std::string> acts;
+        std::vector<std::pair<std::string, std::vector<std::string>>> subs;   // LR-247: id, its acts
     };
     std::vector<Sphere> spheres;   // content/ui/wheel.json, in its order
     // the chances of one pair in one tone, kept a few ticks (fights draw battles)
@@ -46,9 +48,10 @@ struct TalkCatalog {
 // The talk window of `me` with `target` in `tone` ("" = the person's current tone).
 // {ok, me, them: {id, name, role, vy}, rel: {axis: v}, lines: [{t, who, text}],
 //  aside, topics: [{i, act, verb, label, rumor}], tones: [{id, name}], tone,
-//  spheres: [{id, name, acts: [act + chance, kind]}], ask?: {act, name, tone, left}}
+//  spheres: [{id, name, acts: [act + chance, kind], subs: [{id, name, acts: [act id]}]}], ask?: {act, name, tone, left},
+//  act_tones?: {act, tones: [{id, name, chance, kind}]} (LR-247: `actFor`'s chance in every tone)}
 sim::Json talkJson(sim::World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, sim::EntityId me,
-                   sim::EntityId target, const std::string& tone);
+                   sim::EntityId target, const std::string& tone, const std::string& actFor = "");
 
 // The trade window of `me` with `target`, the draft {give, take} weighed.
 // {ok, role, mine/theirs: [{item, name, n, worth, taste}], coin, likes, dislikes,
