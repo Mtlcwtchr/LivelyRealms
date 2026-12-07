@@ -1,0 +1,76 @@
+"""LR-246: pixel sheet from a hand-polished .blend (models/pawn_base.blend, made in Blender with blender-mcp).
+
+Expected hierarchy: root > body > head, hand_l, hand_r; face_* empties under head (pixel faces, faces.py).
+The walk is procedural: deltas over the rest pose (body bob/sway, head tipped toward the camera, hands swing).
+
+  python scene6.py models/pawn_base.blend out_dir
+"""
+import json
+import math
+import os
+import sys
+
+import bpy
+from mathutils import Euler, Vector
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import scene as S  # noqa: E402
+import scene3 as S3  # noqa: E402
+import scene5 as S5  # noqa: E402
+
+SRC, OUT = sys.argv[-2], sys.argv[-1]
+HEAD_TILT = 22
+
+
+def load():
+    # append the objects into our own fresh scene (opening the file would pull its EEVEE/GPU settings)
+    S.reset(); S.MATS.clear()
+    with bpy.data.libraries.load(SRC, link=False) as (src, dst):
+        dst.objects = [n for n in src.objects]
+    for o in dst.objects:
+        if o is not None and o.type != "CAMERA":
+            bpy.context.scene.collection.objects.link(o)
+    ob = bpy.data.objects
+    P = {k: ob[k] for k in ("root", "body", "head", "hand_l", "hand_r")}
+    P["face"] = {o.name[len("face_"):]: o for o in ob if o.type == "EMPTY" and o.name.startswith("face_")}
+    P["rest"] = {k: (P[k].location.copy(), P[k].rotation_euler.copy()) for k in ("body", "head", "hand_l", "hand_r")}
+    for o in list(ob):
+        if o.type == "CAMERA":
+            bpy.data.objects.remove(o)
+    S3.shadow_disc(P["root"], 0.26, 0.2)
+    return P
+
+
+def walk(P, t):
+    w = t * 2 * math.pi
+    R = P["rest"]
+    def put(k, dloc, drot):
+        l, r = R[k]
+        P[k].location = l + Vector(dloc)
+        P[k].rotation_euler = Euler((r.x + drot[0], r.y + drot[1], r.z + drot[2]))
+    put("body", (0, 0, 0.03 * abs(math.sin(w))), (math.radians(-5), math.radians(4 * math.sin(w)), math.radians(3 * math.sin(w))))
+    put("head", (0, 0, 0), (math.radians(3 * math.sin(2 * w + 0.6)) - math.radians(HEAD_TILT), math.radians(-2 * math.sin(w)), 0))
+    put("hand_l", (0, -0.12 * math.sin(w), 0.03 * math.cos(2 * w)), (0, 0, 0))
+    put("hand_r", (0, 0.12 * math.sin(w), 0.03 * math.cos(2 * w)), (0, 0, 0))
+
+
+def main(frames=4, size_m=2.0, target_z=0.9):
+    os.makedirs(OUT, exist_ok=True)
+    S3.PPM = int(os.environ.get("LR_PPM", "96"))
+    P = load()
+    S3.bake_modifiers()
+    cam = S.camera(int(size_m * S3.PPM), size_m, target_z)
+    name = os.path.splitext(os.path.basename(SRC))[0]
+    root = P["root"]
+    for d, yaw in S.DIRS.items():
+        root.rotation_euler = Euler((0, 0, math.radians(yaw)))
+        for f in range(frames):
+            walk(P, f / frames)
+            base = os.path.join(OUT, f"{name}_{d}_{f}")
+            S3.render_passes(base)
+            with open(base + "_face.json", "w") as fh:
+                json.dump(S5.face_data(P, cam), fh)
+
+
+if __name__ == "__main__":
+    main()
