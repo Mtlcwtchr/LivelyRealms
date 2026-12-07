@@ -80,7 +80,7 @@ def sheet(gdir, name, dirs, frames):
             t = PX.pixelize(base)
             try:
                 fd = json.load(open(base + "_face.json"))
-                light_face(t, base, fd, SKIN)
+                light_face(t, base, fd, tuple(fd.get("skin", SKIN)))
                 t = face(t, fd)
             except FileNotFoundError:
                 pass

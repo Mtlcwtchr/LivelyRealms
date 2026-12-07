@@ -1,0 +1,94 @@
+{
+  "_doc": "LR-251: pawn outfits by culture belt, built by outfits.py on the hand-made bodies (models/pawn_base.blend = fem, pawn_male.blend = male). Colours are natural dyes (RGB, sRGB). Garments are cloth-simulated (pawn_kit.garment), capes are cloth panels over body+garment. Hair/hat/beard styles are code in outfits.py; keys here only pick and tune them.",
+  "dyes": {
+    "linen": [222, 210, 182], "bleached": [238, 234, 222], "madder": [164, 52, 40], "madder_pale": [196, 112, 92],
+    "kermes": [140, 30, 44], "woad": [58, 82, 132], "woad_pale": [116, 140, 170], "weld": [212, 182, 80],
+    "saffron": [224, 158, 54], "walnut": [104, 76, 52], "oak_grey": [118, 112, 100], "undyed_wool": [196, 182, 156],
+    "black_wool": [52, 46, 44], "green": [86, 112, 64], "felt": [176, 150, 112], "felt_red": [150, 50, 40],
+    "fur": [128, 96, 64], "fur_light": [210, 196, 170], "gold": [226, 180, 72], "bronze": [176, 118, 58],
+    "carnelian": [182, 64, 40], "lapis": [42, 70, 150], "turquoise": [64, 160, 150], "amber": [212, 132, 40],
+    "hair_black": [36, 30, 30], "hair_dark": [62, 42, 30], "hair_brown": [102, 68, 40], "hair_red": [150, 76, 36],
+    "hair_blond": [206, 168, 98], "hair_ash": [170, 150, 112]
+  },
+  "skins": {
+    "olive": [226, 168, 128], "nile": [178, 116, 80], "fair": [238, 192, 160], "tan": [208, 150, 108],
+    "ruddy": [232, 176, 146]
+  },
+  "outfits": [
+    {
+      "id": "hellas_f", "belt": "mediterranean", "base": "fem", "skin": "olive", "hair": {"style": "parted_bun", "color": "hair_dark"},
+      "headband": {"color": "madder"},
+      "garment": {"cut": "chiton", "base": "bleached", "bands": [{"at": "hem", "from": 0.03, "to": 0.05, "color": "kermes"}, {"at": "hem", "from": 0.06, "to": 0.07, "color": "kermes"}], "belt": "madder"},
+      "cape": {"kind": "shawl", "base": "saffron", "bands": [{"at": "hem", "from": 0.0, "to": 0.025, "color": "kermes"}]}
+    },
+    {
+      "id": "hellas_m", "belt": "mediterranean", "base": "male", "skin": "tan", "hair": {"style": "crop", "color": "hair_dark"}, "beard": {"style": "short", "color": "hair_dark"},
+      "garment": {"cut": "exomis", "base": "linen", "bands": [{"at": "hem", "from": 0.03, "to": 0.045, "color": "woad"}], "belt": "walnut"}
+    },
+    {
+      "id": "nile_f", "belt": "nile", "base": "fem", "skin": "nile", "hair": {"style": "bob_wig", "color": "hair_black"},
+      "headband": {"color": "gold"},
+      "garment": {"cut": "sheath", "base": "bleached"},
+      "collar": {"rings": ["lapis", "gold", "carnelian", "turquoise", "gold"]}
+    },
+    {
+      "id": "nile_m", "belt": "nile", "base": "male", "skin": "nile", "hair": {"style": "short_wig", "color": "hair_black"}, "beard": {"style": "none"},
+      "garment": {"cut": "kalasiris", "base": "bleached", "bands": [{"at": "hem", "from": 0.02, "to": 0.03, "color": "linen"}], "belt": "bleached"},
+      "collar": {"rings": ["turquoise", "gold", "lapis", "gold"]}
+    },
+    {
+      "id": "twin_rivers_f", "belt": "twin_rivers", "base": "fem", "skin": "tan", "hair": {"style": "parted_bun", "color": "hair_black"},
+      "headband": {"color": "gold"},
+      "garment": {"cut": "wrap", "base": "woad_pale", "pattern": {"kind": "fringe_tiers", "step": 0.085, "color": "woad"}, "bands": [{"at": "neck", "from": 0.0, "to": 0.02, "color": "madder"}], "belt": "madder"}
+    },
+    {
+      "id": "twin_rivers_m", "belt": "twin_rivers", "base": "male", "skin": "tan", "hair": {"style": "long", "color": "hair_black"}, "beard": {"style": "long_ribbed", "color": "hair_black"},
+      "headband": {"color": "madder"},
+      "garment": {"cut": "wrap_shoulder", "base": "madder_pale", "pattern": {"kind": "fringe_tiers", "step": 0.075, "color": "madder"}, "belt": "madder"}
+    },
+    {
+      "id": "forest_f", "belt": "forest", "base": "fem", "skin": "fair", "hair": {"style": "braid_front", "color": "hair_brown"},
+      "headband": {"color": "madder"},
+      "garment": {"cut": "tunic", "base": "linen", "bands": [{"at": "hem", "from": 0.025, "to": 0.06, "color": "madder"}, {"at": "hem", "from": 0.07, "to": 0.08, "color": "madder"}, {"at": "neck", "from": 0.0, "to": 0.03, "color": "madder"}], "belt": "madder"}
+    },
+    {
+      "id": "forest_m", "belt": "forest", "base": "male", "skin": "ruddy", "hair": {"style": "long", "color": "hair_red"}, "beard": {"style": "moustache", "color": "hair_red"},
+      "garment": {"cut": "tunic", "base": "green", "pattern": {"kind": "check", "size": 0.055, "color": "madder"}, "belt": "walnut"},
+      "cape": {"kind": "brat", "base": "woad", "brooch": "bronze"},
+      "torc": {"color": "gold"}
+    },
+    {
+      "id": "north_f", "belt": "north", "base": "fem", "skin": "fair", "hair": {"style": "braid_back", "color": "hair_blond"},
+      "garment": {"cut": "apron_dress", "base": "woad", "under": "undyed_wool", "bands": [{"at": "hem", "from": 0.02, "to": 0.04, "color": "madder"}], "belt": "walnut"},
+      "brooches": {"color": "bronze", "beads": ["amber", "carnelian", "turquoise"]}
+    },
+    {
+      "id": "north_m", "belt": "north", "base": "male", "skin": "ruddy", "hair": {"style": "crop", "color": "hair_ash"}, "beard": {"style": "braided", "color": "hair_ash"},
+      "hat": {"style": "cap", "color": "black_wool", "trim": "fur"},
+      "garment": {"cut": "tunic", "base": "madder", "bands": [{"at": "hem", "from": 0.025, "to": 0.045, "color": "weld"}], "belt": "walnut"},
+      "cape": {"kind": "cloak", "base": "oak_grey", "fur_collar": "fur", "brooch": "bronze"}
+    },
+    {
+      "id": "steppe_f", "belt": "steppe", "base": "fem", "skin": "tan", "hair": {"style": "braid_back", "color": "hair_black"},
+      "hat": {"style": "tall_cone", "color": "felt_red"},
+      "garment": {"cut": "kaftan", "base": "felt", "edge": {"color": "kermes"}, "fur_hem": "fur_light", "belt": "walnut", "plaques": "gold"}
+    },
+    {
+      "id": "steppe_m", "belt": "steppe", "base": "male", "skin": "tan", "hair": {"style": "crop", "color": "hair_black"}, "beard": {"style": "short", "color": "hair_black"},
+      "hat": {"style": "hood", "color": "felt"},
+      "garment": {"cut": "kaftan", "base": "walnut", "edge": {"color": "madder"}, "fur_hem": "fur", "belt": "black_wool", "plaques": "gold"}
+    }
+  ],
+  "cuts": {
+    "_doc": "pawn_kit.garment parameters per cut",
+    "chiton": {"RX": 0.27, "RY": 0.165, "flare_hem": 0.22},
+    "exomis": {"RX": 0.27, "RY": 0.165, "flare_hem": 0.18, "pin_sides": [1], "right_drop": 0.2},
+    "sheath": {"RX": 0.225, "RY": 0.145, "flare_hem": 0.04, "belt_on": false, "shrink_max": 0.12, "fibulae": false},
+    "kalasiris": {"RX": 0.26, "RY": 0.16, "flare_hem": 0.12, "fibulae": false, "shrink_max": 0.28},
+    "wrap": {"RX": 0.25, "RY": 0.16, "flare_hem": 0.08, "fibulae": false, "shrink_max": 0.3},
+    "wrap_shoulder": {"RX": 0.26, "RY": 0.165, "flare_hem": 0.08, "pin_sides": [1], "right_drop": 0.22, "fibulae": false, "shrink_max": 0.3},
+    "tunic": {"RX": 0.27, "RY": 0.17, "flare_hem": 0.2, "fibulae": false},
+    "apron_dress": {"RX": 0.25, "RY": 0.16, "flare_hem": 0.14, "fibulae": false, "shrink_max": 0.2, "belt_on": false},
+    "kaftan": {"RX": 0.29, "RY": 0.18, "flare_hem": 0.18, "fibulae": false, "shrink_max": 0.36}
+  }
+}

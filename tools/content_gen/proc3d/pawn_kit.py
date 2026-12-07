@@ -205,7 +205,8 @@ def tube(name, pts, r, mat, closed=True, nv=6):
 
 # ------------------------------------------------------------------ garment
 def garment(body, mat_name, pin_sides=(1, -1), right_drop=0.0, RX=0.27, RY=0.165, HEM_Z=0.27,
-            NU=72, NV=36, frames=60, flare_hem=0.22, belt_mat="belt", fib_mat="bronze"):
+            NU=72, NV=36, frames=60, flare_hem=0.22, belt_mat="belt", fib_mat="bronze", shrink_max=0.40,
+            belt_on=True, fibulae=True):
     """sew a linen tube, pin its top edge on the shoulder ridge (pin_sides: +1 left, -1 right),
     belt it (cloth shrink), drape on the body and bake; right_drop lowers the free right edge (exomis)"""
     sc = bpy.context.scene
@@ -281,7 +282,7 @@ def garment(body, mat_name, pin_sides=(1, -1), right_drop=0.0, RX=0.27, RY=0.165
     s.vertex_group_mass = "pin"
     s.vertex_group_shrink = "belt"
     s.shrink_min = 0.0
-    s.shrink_max = 0.40
+    s.shrink_max = shrink_max
     cl.collision_settings.use_self_collision = True
     cl.collision_settings.self_distance_min = 0.004
     cl.collision_settings.distance_min = 0.006
@@ -314,13 +315,15 @@ def garment(body, mat_name, pin_sides=(1, -1), right_drop=0.0, RX=0.27, RY=0.165
         d = Vector((v.x - cc.x, v.y - cc.y, 0)).normalized()
         pts.append(Vector((v.x + d.x * 0.014, v.y + d.y * 0.014, v.z)))
     bmat, fmat = bpy.data.materials[belt_mat], bpy.data.materials[fib_mat]
-    objs = [tube("belt", pts, 0.013, bmat)]
-    fr = min(pts, key=lambda p: p.y)
-    objs.append(ellip("knot", (fr.x + 0.05, fr.y - 0.006, fr.z - 0.005), (0.024, 0.016, 0.03), bmat))
-    objs.append(tube("knot_end", [Vector((fr.x + 0.05, fr.y - 0.01, fr.z - 0.02)),
-                                  Vector((fr.x + 0.06, fr.y - 0.014, fr.z - 0.08))], 0.008, bmat, closed=False))
+    objs = []
+    if belt_on:
+        objs.append(tube("belt", pts, 0.013, bmat))
+        fr = min(pts, key=lambda p: p.y)
+        objs.append(ellip("knot", (fr.x + 0.05, fr.y - 0.006, fr.z - 0.005), (0.024, 0.016, 0.03), bmat))
+        objs.append(tube("knot_end", [Vector((fr.x + 0.05, fr.y - 0.01, fr.z - 0.02)),
+                                      Vector((fr.x + 0.06, fr.y - 0.014, fr.z - 0.08))], 0.008, bmat, closed=False))
     top = [V[i] for i in range(NU)]
-    for sd_ in pin_sides:
+    for sd_ in (pin_sides if fibulae else ()):
         for xx in (0.11, 0.185):
             v = min(top, key=lambda q: abs(q.co.x - sd_ * xx) + abs(q.co.y) * 0.5)
             objs.append(ellip("fibula", (v.co.x, v.co.y - 0.012, v.co.z + 0.008), (0.019, 0.010, 0.019), fmat))

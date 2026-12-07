@@ -1,0 +1,682 @@
+"""LR-251: dress the hand-made pawn bodies by culture belt (recipes/pawn_outfits.json) and save one .blend each.
+
+The bodies, heads, hands and face anchors come from models/pawn_base.blend (fem) and pawn_male.blend (male);
+everything worn is rebuilt here: the garment is cloth-simulated (pawn_kit.garment), capes are cloth panels
+draped over body + garment, hair/hats are shells over the head (pawn_kit.head_shell) plus braids and locks,
+jewellery is small meshes placed by ray casts. Colours are natural dyes from the recipe file.
+
+  python outfits.py recipes/pawn_outfits.json out_dir [id ...]     (bpy 5.x, headless)
+  then: LR_FRAMES=1 python scene6.py out_dir/<id>.blend gbuf_dir ; python pawn_sheet.py ...
+"""
+import json
+import math
+import os
+import random
+import sys
+
+import bpy  # noqa: I001  (bpy first: it provides bmesh/mathutils)
+import bmesh
+from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import pawn_kit as K  # noqa: E402
+import scene as S  # noqa: E402
+
+BASES = {"fem": "models/pawn_base.blend", "male": "models/pawn_male.blend"}
+KEEP = {"root", "body", "head", "hand_l", "hand_r", "thumb_l", "thumb_r", "nose", "ear_l", "ear_r"}
+HC = K.HEAD_C
+DYES = {}
+
+
+# ------------------------------------------------------------------ small helpers
+def lin3(rgb):
+    return [K.lin(c) for c in rgb]
+
+
+def col(name_or_rgb):
+    return DYES[name_or_rgb] if isinstance(name_or_rgb, str) else name_or_rgb
+
+
+def flat_mat(name, rgb):
+    m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    e = nt.nodes.new("ShaderNodeEmission")
+    o = nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(e.outputs[0], o.inputs[0])
+    e.inputs["Color"].default_value = (*lin3(col(rgb)), 1)
+    return m
+
+
+def recolor(mat_name, rgb):
+    m = bpy.data.materials.get(mat_name)
+    if not m:
+        return
+    for n in m.node_tree.nodes:
+        if n.type == "EMISSION":
+            n.inputs["Color"].default_value = (*lin3(col(rgb)), 1)
+
+
+def link_new(name, bm, mat, parent, smooth=True):
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    for p in me.polygons:
+        p.use_smooth = smooth
+    me.materials.append(mat)
+    o = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(o)
+    if parent is not None:
+        K.parent_keep(o, parent)
+    return o
+
+
+def world_bm(objs):
+    """one bmesh of the evaluated objects in world space"""
+    dg = bpy.context.evaluated_depsgraph_get()
+    bm = bmesh.new()
+    for o in objs:
+        me = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
+        me.transform(o.matrix_world)
+        bm.from_mesh(me)
+        bpy.data.meshes.remove(me)
+    return bm
+
+
+def bvh_of(objs):
+    bm = world_bm(objs)
+    t = BVHTree.FromBMesh(bm)
+    bm.free()
+    return t
+
+
+def collider_of(objs, name="collider"):
+    bm = world_bm(objs)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(o)
+    o.modifiers.new("col", "COLLISION")
+    o.collision.thickness_outer = 0.01
+    o.collision.cloth_friction = 8.0
+    return o
+
+
+def surface(bvh, origin, direction, fallback):
+    hit = bvh.ray_cast(origin, direction)
+    return hit[0] if hit[0] else fallback
+
+
+def anchor(name):
+    o = bpy.data.objects.get("face_" + name)
+    return o.matrix_world.translation.copy() if o else None
+
+
+def noise_displace(o, scale, strength, kind="CLOUDS"):
+    tex = bpy.data.textures.get(f"n_{kind}_{scale}") or bpy.data.textures.new(f"n_{kind}_{scale}", kind)
+    tex.noise_scale = scale
+    d = o.modifiers.new("noise", "DISPLACE")
+    d.texture = tex
+    d.strength = strength
+    d.mid_level = 0.5
+    return d
+
+
+# ------------------------------------------------------------------ cloth material (node graph from the recipe)
+class G:
+    """tiny node-graph builder for an emission material driven by object coordinates"""
+
+    def __init__(self, m):
+        m.use_nodes = True
+        self.nt = nt = m.node_tree
+        for n in list(nt.nodes):
+            nt.nodes.remove(n)
+        self.e = nt.nodes.new("ShaderNodeEmission")
+        o = nt.nodes.new("ShaderNodeOutputMaterial")
+        nt.links.new(self.e.outputs[0], o.inputs[0])
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        sp = nt.nodes.new("ShaderNodeSeparateXYZ")
+        nt.links.new(tc.outputs["Object"], sp.inputs[0])
+        self.co = tc.outputs["Object"]
+        self.x, self.y, self.z = sp.outputs[0], sp.outputs[1], sp.outputs[2]
+
+    def _in(self, sock, v):
+        if hasattr(v, "is_output"):
+            self.nt.links.new(v, sock)
+        else:
+            sock.default_value = v
+
+    def m(self, op, a, b=0.0):
+        n = self.nt.nodes.new("ShaderNodeMath")
+        n.operation = op
+        self._in(n.inputs[0], a)
+        self._in(n.inputs[1], b)
+        return n.outputs[0]
+
+    def rgb(self, c):
+        n = self.nt.nodes.new("ShaderNodeRGB")
+        n.outputs[0].default_value = (*lin3(col(c)), 1)
+        return n.outputs[0]
+
+    def mix(self, a, b, fac):
+        n = self.nt.nodes.new("ShaderNodeMix")
+        n.data_type = "RGBA"
+        ins = {i.identifier: i for i in n.inputs}
+        self._in(ins["Factor_Float"], fac)
+        self._in(ins["A_Color"], a)
+        self._in(ins["B_Color"], b)
+        return next(o for o in n.outputs if o.identifier == "Result_Color")
+
+    def between(self, v, lo, hi):
+        return self.m("MULTIPLY", self.m("GREATER_THAN", v, lo), self.m("LESS_THAN", v, hi))
+
+    def out(self, c):
+        self.nt.links.new(c, self.e.inputs["Color"])
+
+
+def cloth_material(name, spec, zmin, zmax):
+    m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    g = G(m)
+    c = g.rgb(spec["base"])
+    if spec.get("under"):   # apron dress: the undertunic shows above the dress line and between the straps
+        up = g.m("GREATER_THAN", g.z, zmax - 0.15)
+        c = g.mix(c, g.rgb(spec["under"]), up)
+    p = spec.get("pattern")
+    if p and p["kind"] == "check":
+        n = g.nt.nodes.new("ShaderNodeTexChecker")
+        n.inputs["Scale"].default_value = 1.0 / p["size"]
+        g.nt.links.new(g.co, n.inputs["Vector"])
+        fac = g.m("MULTIPLY", n.outputs["Fac"], 0.55)       # woven check: half-strength crossing stripes
+        c = g.mix(c, g.rgb(p["color"]), fac)
+    elif p and p["kind"] == "fringe_tiers":
+        # tiers of fringe wrapped around the body (kaunakes): a dark scalloped edge every step
+        wig = g.m("MULTIPLY", g.m("SINE", g.m("MULTIPLY", g.m("ARCTAN2", g.x, g.y), 22.0)), 0.006)
+        t = g.m("FRACT", g.m("DIVIDE", g.m("ADD", g.z, wig), p["step"]))
+        c = g.mix(c, g.rgb(p["color"]), g.m("LESS_THAN", t, 0.26))
+        c = g.mix(c, g.rgb([v * 0.8 for v in col(p["color"])]), g.m("LESS_THAN", t, 0.08))
+    e = spec.get("edge")
+    if e:   # wrap-over front edge (kaftan): from the neck down-left to the waist, then straight to the hem
+        f = g.nt.nodes.new("ShaderNodeMapRange")
+        f.clamp = True
+        g._in(f.inputs["Value"], g.z)
+        f.inputs["From Min"].default_value = 0.95
+        f.inputs["From Max"].default_value = 0.62
+        f.inputs["To Min"].default_value = 0.0
+        f.inputs["To Max"].default_value = 0.12
+        d = g.m("ABSOLUTE", g.m("SUBTRACT", g.x, f.outputs[0]))
+        on = g.m("MULTIPLY", g.m("LESS_THAN", d, 0.02), g.m("LESS_THAN", g.y, 0.0))
+        c = g.mix(c, g.rgb(e["color"]), on)
+    for b in spec.get("bands", []):
+        if b["at"] == "hem":
+            lo, hi = zmin + b["from"], zmin + b["to"]
+        else:
+            lo, hi = zmax - b["to"], zmax - b["from"]
+        c = g.mix(c, g.rgb(b["color"]), g.between(g.z, lo, hi))
+    g.out(c)
+    return m
+
+
+# ------------------------------------------------------------------ load
+def load(base):
+    S.reset()
+    with bpy.data.libraries.load(os.path.join(HERE, BASES[base]), link=False) as (src, dst):
+        dst.objects = list(src.objects)
+    for o in dst.objects:
+        bpy.context.scene.collection.objects.link(o)
+    bpy.context.view_layer.update()   # matrix_world of appended children is stale until an update
+    return {o.name for o in dst.objects}
+
+
+def drop(names):
+    for n in list(names):
+        o = bpy.data.objects.get(n)
+        if o:
+            bpy.data.objects.remove(o)
+
+
+# ------------------------------------------------------------------ garment, cape, trims
+def dress(ob, g, cuts):
+    body = bpy.data.objects["body"]
+    flat_mat("garment", g["base"])
+    flat_mat("belt", g.get("belt", "walnut"))
+    kw = dict(cuts[g["cut"]])
+    kw = {k: (tuple(v) if isinstance(v, list) else v) for k, v in kw.items() if not k.startswith("_")}
+    if "belt" not in g:
+        kw["belt_on"] = False
+    ch = K.garment(body, "garment", frames=60, **kw)
+    zs = [v.co.z for v in ch.data.vertices]
+    cloth_material("garment", g, min(zs), max(zs))
+    if g.get("fur_hem"):
+        fur_hem(ch, col(g["fur_hem"]))
+    if g.get("plaques"):
+        plaques(col(g["plaques"]))
+    return ch
+
+
+def fur_hem(ch, rgb, NU=72, NV=36):
+    V = ch.data.vertices
+    ring = [V[NV * NU + i].co.copy() for i in range(0, NU, 2)]
+    cc = sum(ring, Vector()) / len(ring)
+    pts = [Vector((p.x + (p.x - cc.x) * 0.06, p.y + (p.y - cc.y) * 0.06, p.z + 0.02)) for p in ring]
+    o = K.tube("fur_hem", pts, 0.024, flat_mat("fur_hem", rgb), nv=8)
+    noise_displace(o, 0.02, 0.012)
+    K.parent_keep(o, bpy.data.objects["body"])
+
+
+def plaques(rgb):
+    belt = bpy.data.objects.get("belt")
+    if not belt:
+        return
+    pts = [belt.matrix_world @ v.co for v in belt.data.vertices]
+    c = sum(pts, Vector()) / len(pts)
+    m = flat_mat("plaque", rgb)
+    for a in range(-60, 61, 24):
+        t = math.radians(a)
+        want = Vector((math.sin(t), -math.cos(t), 0))
+        p = max(pts, key=lambda q: Vector((q.x - c.x, q.y - c.y, 0)).normalized().dot(want) * 10 + (q - c).length)
+        d = Vector((p.x - c.x, p.y - c.y, 0)).normalized()
+        o = K.ellip("plaque", (p.x + d.x * 0.004, p.y + d.y * 0.004, c.z), (0.016, 0.016, 0.016), m)
+        o.scale = (1.0, 1.0, 1.0)
+        K.parent_keep(o, bpy.data.objects["body"])
+
+
+def cape(spec, wear):
+    """a cloth panel pinned along an arc over the shoulders and across the back (cloak, brat, shawl),
+    draped over body + garment with the cloth solver, baked"""
+    body = bpy.data.objects["body"]
+    kind = spec["kind"]
+    colo = collider_of([body] + wear)
+    bvh = BVHTree.FromObject(colo, bpy.context.evaluated_depsgraph_get())
+    # pinned arc over the shoulders and across the back: angle span, drop length, flare of the hem
+    a0, length, widen = {"cloak": (125, 0.58, 0.18), "brat": (112, 0.44, 0.18), "shawl": (128, 0.52, 0.12)}[kind]
+    NV = 30
+    top, out_dirs = [], []
+    for k in range(25):
+        a = math.radians(-a0 + 2 * a0 * k / 24)
+        x, y = 0.205 * math.sin(a), 0.125 * math.cos(a) + 0.01
+        p = surface(bvh, Vector((x, y, 1.5)), Vector((0, 0, -1)), Vector((x, y, 0.9)))
+        top.append(Vector((x, y, max(p.z + 0.014, 0.86))))
+        out_dirs.append(Vector((math.sin(a), math.cos(a), 0)).normalized())
+    NU = len(top)
+    bm = bmesh.new()
+    rows = []
+    for j in range(NV + 1):
+        t = j / NV
+        row = []
+        for i, p in enumerate(top):
+            o = out_dirs[i] * (0.012 + 0.05 * min(1.0, t * 3) + widen * t * t)
+            row.append(bm.verts.new(Vector((p.x, p.y, p.z - length * t)) + o))
+        rows.append(row)
+    for j in range(NV):
+        for i in range(NU - 1):
+            bm.faces.new((rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]))
+    me = bpy.data.meshes.new("cape")
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new("cape", me)
+    bpy.context.scene.collection.objects.link(ob)
+    pin = ob.vertex_groups.new(name="pin")
+    pin.add(list(range(NU)), 1.0, "REPLACE")
+    cl = ob.modifiers.new("cloth", "CLOTH")
+    s = cl.settings
+    s.quality = 10
+    s.mass = 0.25
+    s.tension_stiffness = s.compression_stiffness = 15
+    s.shear_stiffness = 5
+    s.bending_stiffness = 1.5
+    s.air_damping = 1.5
+    s.vertex_group_mass = "pin"
+    cl.collision_settings.use_self_collision = True
+    cl.collision_settings.self_distance_min = 0.004
+    cl.collision_settings.distance_min = 0.008
+    cl.point_cache.frame_start = 1
+    cl.point_cache.frame_end = 50
+    sc = bpy.context.scene
+    for f in range(1, 51):
+        sc.frame_set(f)
+    dg = bpy.context.evaluated_depsgraph_get()
+    baked = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
+    ob.modifiers.clear()
+    ob.data = baked
+    sc.frame_set(1)
+    bpy.data.objects.remove(colo)
+    for p in baked.polygons:
+        p.use_smooth = True
+    sm = ob.modifiers.new("smooth", "CORRECTIVE_SMOOTH")
+    sm.iterations = 6
+    so = ob.modifiers.new("thick", "SOLIDIFY")
+    so.thickness = 0.012
+    so.offset = 1.0
+    zs = [v.co.z for v in baked.vertices]
+    baked.materials.append(cloth_material("cape", spec, min(zs), max(zs)))
+    K.parent_keep(ob, body)
+    if spec.get("fur_collar"):
+        pts = [p + d * 0.02 + Vector((0, 0, 0.01)) for p, d in zip(top, out_dirs)]
+        fc = K.tube("fur_collar", pts, 0.035, flat_mat("fur_collar", col(spec["fur_collar"])), closed=False, nv=8)
+        noise_displace(fc, 0.02, 0.016)
+        K.parent_keep(fc, body)
+    if spec.get("brooch"):
+        p = top[0]
+        b = K.ellip("brooch", (p.x, p.y - 0.02, p.z - 0.015), (0.026, 0.012, 0.026), flat_mat("brooch", col(spec["brooch"])))
+        K.parent_keep(b, body)
+    return ob
+
+
+def collar(spec, wear):
+    """broad bead collar (usekh): an annulus lying on the shoulders, concentric bead rows"""
+    body = bpy.data.objects["body"]
+    bvh = bvh_of([body] + wear)
+    rings = spec["rings"]
+    r0, r1, NU, NV = 0.075, 0.2, 48, len(rings) * 2
+    bm = bmesh.new()
+    rows = []
+    for j in range(NV + 1):
+        r = r0 + (r1 - r0) * j / NV
+        row = []
+        for i in range(NU):
+            a = 2 * math.pi * i / NU
+            x, y = r * math.sin(a) * 1.05, -r * math.cos(a) * 0.62 + 0.01
+            p = surface(bvh, Vector((x, y, 1.12)), Vector((0, 0, -1)), Vector((x, y, 0.9)))
+            row.append(bm.verts.new(Vector((x, y, p.z + 0.010))))
+        rows.append(row)
+    for j in range(NV):
+        for i in range(NU):
+            bm.faces.new((rows[j][i], rows[j][(i + 1) % NU], rows[j + 1][(i + 1) % NU], rows[j + 1][i]))
+    m = bpy.data.materials.new("collar")
+    g = G(m)
+    v = g.nt.nodes.new("ShaderNodeCombineXYZ")
+    g._in(v.inputs[0], g.m("DIVIDE", g.x, 1.05))
+    g._in(v.inputs[1], g.m("DIVIDE", g.m("SUBTRACT", g.y, 0.01), 0.62))
+    ln = g.nt.nodes.new("ShaderNodeVectorMath")
+    ln.operation = "LENGTH"
+    g.nt.links.new(v.outputs[0], ln.inputs[0])
+    r = ln.outputs["Value"]
+    c = g.rgb(rings[0])
+    for k, rc in enumerate(rings[1:], 1):
+        c = g.mix(c, g.rgb(rc), g.m("GREATER_THAN", r, r0 + (r1 - r0) * k / len(rings)))
+    g.out(c)
+    o = link_new("collar", bm, m, body)
+    so = o.modifiers.new("thick", "SOLIDIFY")
+    so.thickness = 0.01
+    so.offset = 1.0
+    return o
+
+
+def torc(spec):
+    body = bpy.data.objects["body"]
+    m = flat_mat("torc", col(spec["color"]))
+    pts = []
+    for k in range(21):
+        a = math.radians(-155 + 310 * k / 20) + math.pi
+        pts.append(Vector((0.078 * math.sin(a), 0.07 * math.cos(a) + 0.008, 0.965 - 0.025 * math.cos(a))))
+    K.parent_keep(K.tube("torc", pts, 0.011, m, closed=False, nv=6), body)
+    for p in (pts[0], pts[-1]):
+        K.parent_keep(K.ellip("torc_end", tuple(p), (0.017, 0.017, 0.017), m), body)
+
+
+def brooches(spec, wear):
+    """apron dress: two oval brooches on the straps, a string of beads hanging between them"""
+    body = bpy.data.objects["body"]
+    bvh = bvh_of([body] + wear)
+    bm_ = flat_mat("brooch", col(spec["color"]))
+    ps = []
+    for sx in (1, -1):
+        p = surface(bvh, Vector((sx * 0.085, -1.0, 0.80)), Vector((0, 1, 0)), Vector((sx * 0.085, -0.12, 0.80)))
+        ps.append(p)
+        K.parent_keep(K.ellip("brooch", (p.x, p.y - 0.010, p.z), (0.030, 0.013, 0.040), bm_), body)
+    mats = [flat_mat(f"bead_{c}", col(c)) for c in spec["beads"]]
+    a, b = ps
+    n = 11
+    for k in range(n):
+        t = (k + 0.5) / n
+        p = a.lerp(b, t)
+        p = Vector((p.x, p.y - 0.012 - 0.02 * math.sin(math.pi * t), p.z - 0.11 * math.sin(math.pi * t)))
+        q = surface(bvh, Vector((p.x, -1.0, p.z)), Vector((0, 1, 0)), p)
+        y = min(p.y, q.y - 0.012)
+        K.parent_keep(K.ellip("bead", (p.x, y, p.z), (0.011, 0.011, 0.011), mats[k % len(mats)], segs=(8, 6)), body)
+
+
+# ------------------------------------------------------------------ hair, beards, hats
+def hair_shell(name, tab, thick, mat, flare=0.0, part=False):
+    """hair as a shell over the head: tab = hairline elevation (deg) by |azimuth| (0 front, 180 back);
+    flare pushes the lower rim out (a wig's straight cut); part adds a centre parting groove"""
+    head = bpy.data.objects["head"]
+
+    def mask(p):
+        az, el = K._sph(p)
+        return K.smooth((el - K._tab(abs(az), tab)) / 5.0)
+
+    def extra(v, m):
+        az, el = K._sph(v.co)
+        if flare:
+            low = K.smooth((10 - el) / 50.0)
+            v.co += Vector((v.co.x - HC.x, v.co.y - HC.y, 0)).normalized() * flare * low * m
+        if part and el > 20 and abs(az) < 120:
+            d = abs(az) * math.cos(math.radians(el))
+            v.co += (v.co - HC).normalized() * (-0.008 * math.exp(-(d * d) / 8.0)) * m
+
+    o = K.head_shell(head, name, mask, thick, extra, mat=mat)
+    noise_displace(o, 0.03, 0.003)
+    return o
+
+
+def braid(name, pts, r0, r1, mat, parent):
+    """a braid as a chain of overlapping beads (reads as plaits at pixel size), tapering, with a tie"""
+    n = len(pts)
+    for k, p in enumerate(pts):
+        t = k / max(1, n - 1)
+        r = r0 + (r1 - r0) * t
+        K.parent_keep(K.ellip(name, tuple(p), (r, r * 0.85, r * 1.25), mat, segs=(10, 6)), parent)
+
+
+def path(a, b, c, n):
+    return [K._qbez(a, b, c, k / (n - 1)) for k in range(n)]
+
+
+def hang_locks(name, mat, parent, z_end=0.93, n=11, spread=0.15):
+    """loose hair down the back to the shoulders: flat locks from the back of the head"""
+    head = bpy.data.objects["head"]
+    bvh, bmh = K._head_bvh(head)
+    bmh.free()
+    bm = bmesh.new()
+    for k in range(n):
+        u = (k / (n - 1) - 0.5) * 2
+        az = math.radians(180 + u * 70)
+        d = Vector((math.sin(az), -math.cos(az), 0.25)).normalized()
+        s = surface(bvh, HC + d * 0.6, -d, HC + d * 0.2) + d * 0.02
+        out = Vector((d.x, d.y, 0)).normalized()
+        e = Vector((s.x * 1.25, s.y + 0.04, z_end + 0.03 * abs(u)))
+        m = (s + e) / 2 + out * 0.05
+        pts = []
+        for j in range(14):
+            t = j / 13
+            p = K._qbez(s, m, e, t)
+            pts.append((p, out, t))
+        K._loft_lock(bm, pts, w0=0.045, w1=0.03, h=0.014)
+    o = link_new(name, bm, mat, parent)
+    sub = o.modifiers.new("sub", "SUBSURF")
+    sub.levels = sub.render_levels = 1
+    return o
+
+
+CROP = [(0, 26), (35, 28), (58, 20), (82, -2), (96, -4), (106, 12), (122, 4), (145, -22), (180, -36)]
+FEM_LINE = [(0, 24), (40, 22), (70, 8), (90, 0), (110, 6), (140, -24), (180, -34)]
+
+
+def hair(h, base, names):
+    head = bpy.data.objects["head"]
+    style = h["style"]
+    recolor("hair", h.get("color", "hair_dark"))
+    hm = bpy.data.materials["hair"]
+    orig = {"fem": ("hair", "locks", "bun"), "male": ("hair",)}[base]
+    if style == "parted_bun" and base == "fem":
+        return [bpy.data.objects[n] for n in orig if n in names]
+    if style == "crop" and base == "male":
+        return [bpy.data.objects["hair"]]
+    drop(orig + ("band",))
+    out = []
+    if style == "crop":
+        out.append(K.crop_hair(head))
+    elif style == "bob_wig":     # Nile wig: blunt fringe, straight cut at the jaw, flared rim
+        out.append(hair_shell("hair", [(0, 14), (36, 14), (52, -40), (180, -50)], 0.036, "hair", flare=0.03))
+    elif style == "short_wig":
+        out.append(hair_shell("hair", [(0, 20), (40, 18), (70, -14), (100, -24), (180, -32)], 0.03, "hair"))
+    elif style == "long":
+        out.append(hair_shell("hair", FEM_LINE, 0.024, "hair", part=True))
+        out.append(hang_locks("locks", hm, head))
+    elif style in ("braid_back", "braid_front"):
+        out.append(hair_shell("hair", FEM_LINE, 0.022, "hair", part=True))
+        if style == "braid_back":
+            a = HC + Vector((0, 0.17, -0.08))
+            pts = path(a, a + Vector((0, 0.09, -0.12)), Vector((0, 0.17, 0.62)), 12)
+            braid("braid", pts, 0.032, 0.022, hm, head)
+        else:
+            for sx in (1, -1):
+                a = HC + Vector((sx * 0.15, 0.06, -0.10))
+                pts = path(a, Vector((sx * 0.2, -0.02, 0.98)), Vector((sx * 0.13, -0.16, 0.66)), 11)
+                braid("braid", pts, 0.028, 0.02, hm, head)
+    return out
+
+
+def beard(b):
+    style = b.get("style", "short")
+    bo = bpy.data.objects.get("beard")
+    if style in ("none", "moustache") and bo:
+        bpy.data.objects.remove(bo)
+        bo = None
+    head = bpy.data.objects["head"]
+    hm = bpy.data.materials["hair"]
+    mo = anchor("mouth")
+    if style == "moustache" and mo:
+        for sx in (1, -1):
+            pts = [mo + Vector((sx * 0.006, -0.012, 0.022)), mo + Vector((sx * 0.04, -0.008, 0.008)),
+                   mo + Vector((sx * 0.055, 0.0, -0.035))]
+            K.parent_keep(K.tube("moustache", pts, 0.010, hm, closed=False, nv=6), head)
+    if bo and style in ("long_ribbed", "braided"):
+        vs = [bo.matrix_world @ v.co for v in bo.data.vertices]
+        zmin = min(v.z for v in vs)
+        low = [v for v in vs if v.z < zmin + 0.03]
+        c = sum(low, Vector()) / len(low)
+        if style == "long_ribbed":   # Twin Rivers: a long squared beard in ringlet rows
+            for k in range(6):
+                t = k / 5
+                p = c + Vector((0, -0.01 + 0.025 * t, 0.01 - 0.042 * k))
+                w = 0.085 - 0.02 * t
+                for sx in (-1, 0, 1):
+                    K.parent_keep(K.ellip("beard_curl", (p.x + sx * w * 0.6, p.y, p.z), (w * 0.42, 0.04, 0.026), hm,
+                                          segs=(10, 6)), head)
+        else:                         # North: a single braid under the chin
+            pts = path(c + Vector((0, 0, 0.0)), c + Vector((0, -0.03, -0.07)), c + Vector((0, -0.02, -0.16)), 7)
+            braid("beard_braid", pts, 0.024, 0.016, hm, head)
+
+
+def headband(spec, worn):
+    head = bpy.data.objects["head"]
+    band = bpy.data.objects.get("band")
+    if band and band.parent == head and not spec.get("new"):
+        recolor("band", spec["color"])
+        return
+    m = flat_mat("headband", col(spec["color"]))
+    bvh = bvh_of([head] + worn)
+    pts = []
+    for k in range(32):
+        az = 2 * math.pi * k / 32
+        el = math.radians(18 - 12 * (1 - math.cos(az)) / 2)
+        d = Vector((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el)))
+        pts.append(surface(bvh, HC + d * 0.6, -d, HC + d * 0.24) + d * 0.004)
+    K.parent_keep(K.tube("headband", pts, 0.011, m, nv=6), head)
+
+
+def lathe_cone(name, base_c, r0, h, tilt, mat, parent, n=16, rows=10):
+    bm = bmesh.new()
+    R = Matrix.Rotation(math.radians(tilt), 3, "X")
+    rings = []
+    for j in range(rows + 1):
+        t = j / rows
+        r = r0 * (1 - t) ** 0.9 + 0.012 * t
+        rings.append([bm.verts.new(base_c + R @ Vector((r * math.cos(2 * math.pi * i / n),
+                                                          r * 0.9 * math.sin(2 * math.pi * i / n), h * t)))
+                      for i in range(n)])
+    for j in range(rows):
+        for i in range(n):
+            bm.faces.new((rings[j][i], rings[j][(i + 1) % n], rings[j + 1][(i + 1) % n], rings[j + 1][i]))
+    bm.faces.new(list(reversed(rings[0])))
+    return link_new(name, bm, mat, parent)
+
+
+def hat(spec):
+    head = bpy.data.objects["head"]
+    m = flat_mat("hat", col(spec["color"]))
+    st = spec["style"]
+    if st == "cap":
+        hair_shell("hat", [(0, 16), (180, 8)], 0.05, "hat")
+        if spec.get("trim"):
+            pts = []
+            for k in range(32):
+                az = 2 * math.pi * k / 32
+                el = math.radians(16 - 8 * (1 - math.cos(az)) / 2)
+                d = Vector((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el)))
+                pts.append(HC + d * 0.25)
+            t = K.tube("hat_trim", pts, 0.028, flat_mat("hat_trim", col(spec["trim"])), nv=8)
+            noise_displace(t, 0.02, 0.012)
+            K.parent_keep(t, head)
+    elif st == "hood":    # bashlyk: felt hood over the ears and neck, a soft point bent back
+        hair_shell("hat", [(0, 24), (40, 20), (55, -60), (180, -70)], 0.045, "hat", flare=0.01)
+        lathe_cone("hat_tip", HC + Vector((0, 0.04, 0.17)), 0.12, 0.22, -38, m, head)
+    elif st == "tall_cone":
+        hair_shell("hat", [(0, 22), (180, 6)], 0.04, "hat")
+        lathe_cone("hat_tip", HC + Vector((0, 0.03, 0.16)), 0.15, 0.42, -10, m, head)
+
+
+# ------------------------------------------------------------------ main
+def build(o, cuts, out_dir):
+    names = load(o["base"])
+    faces = {n for n in names if n.startswith("face_")}
+    keep = KEEP | faces | {"hair", "locks", "bun", "beard"} | ({"band"} if o.get("headband") else set())
+    drop(names - keep)
+    recolor("skin", DYES.get(o["skin"]) or o["skin"])
+    worn_hair = hair(o["hair"], o["base"], names)
+    if o["base"] == "male":
+        beard(o.get("beard", {"style": "short"}))
+    if o.get("hat"):
+        hat(o["hat"])
+    if o.get("headband"):
+        if o["hair"]["style"] != "parted_bun":
+            o["headband"]["new"] = True
+        headband(o["headband"], worn_hair)
+    ch = dress(names, o["garment"], cuts)
+    wear = [ch]
+    if o.get("collar"):
+        wear.append(collar(o["collar"], wear))
+    if o.get("brooches"):
+        brooches(o["brooches"], wear)
+    if o.get("torc"):
+        torc(o["torc"])
+    if o.get("cape"):
+        cape(o["cape"], wear)
+    path_ = os.path.join(out_dir, o["id"] + ".blend")
+    bpy.ops.wm.save_as_mainfile(filepath=path_)
+    return path_
+
+
+def main():
+    rec, out = sys.argv[1], sys.argv[2]
+    ids = sys.argv[3:]
+    R = json.load(open(rec))
+    DYES.update({k: v for k, v in R["dyes"].items()})
+    DYES.update({k: v for k, v in R["skins"].items()})
+    os.makedirs(out, exist_ok=True)
+    for o in R["outfits"]:
+        if ids and o["id"] not in ids:
+            continue
+        random.seed(o["id"])
+        print("LR251 built", build(o, R["cuts"], out), flush=True)
+
+
+if __name__ == "__main__":
+    main()
