@@ -39,6 +39,7 @@ struct Caches {
     std::map<std::string, std::shared_ptr<LpcImage>> raw;      // file -> image (null: none)
     std::map<std::string, std::shared_ptr<LpcSheet>> styled;   // file|base|iris|skin -> sheet
     std::map<std::string, bool> covers;
+    std::map<std::string, bool> plays;   // LR-233: spec key | move -> every layer has the move's sheet
 };
 Caches& caches() { static Caches c; return c; }
 
@@ -363,34 +364,89 @@ bool lpcCovers(const FigureSpec& spec) {
     return cv.emplace(key, ok).first->second;
 }
 
+bool lpcPlays(const FigureSpec& spec, const std::string& act) {
+    if (!lpcCovers(spec)) return false;
+    const std::string key = spec.key() + '|' + act;
+    auto& pc = caches().plays;
+    if (const auto it = pc.find(key); it != pc.end()) return it->second;
+    const Json& ps = sub(sub(D(), "poses"), act.c_str());
+    bool ok = ps.is_object();
+    if (ok) {
+        const std::string anim = ps.value("anim", std::string("walk"));
+        const Plan pl = planOf(spec);
+        for (const Part& p : pl.parts)
+            if (!styled(p, pl.body, anim, pl.iris)) { ok = false; break; }
+    }
+    return pc.emplace(key, ok).first->second;
+}
+
+int lpcMoveFrame(const std::string& act, double u, double strikeU) {
+    const Json& ps = sub(sub(D(), "poses"), act.c_str());
+    const Json& fr = sub(ps, "frames");
+    const int n = fr.is_array() ? int(fr.size()) : 0;
+    if (n <= 1) return 0;
+    const int h = std::clamp(ps.value("hit", n - 1), 0, n - 1);
+    u = std::clamp(u, 0.0, 1.0);
+    strikeU = std::clamp(strikeU, 0.01, 0.99);
+    if (u < strikeU) return std::min(h, int(std::floor(u / strikeU * h)));
+    return std::min(n - 1, h + int(std::floor((u - strikeU) / (1 - strikeU) * (n - h))));
+}
+
+std::string lpcWorkMove(const std::string& actId) {
+    if (actId.empty()) return {};
+    for (const Json& m : sub(D(), "work_moves"))
+        if (m.is_array() && m.size() >= 2 && m[0].is_string() && m[1].is_string() &&
+            actId.find(m[0].get<std::string>()) != std::string::npos)
+            return m[1].get<std::string>();
+    return {};
+}
+
 Pixels lpcPixels(const FigureSpec& spec, char side, const PawnPose& pose) {
     Pixels out;
     if (!lpcCovers(spec)) return out;
     const Plan pl = planOf(spec);
     int F = D().value("frame", 64);
-    // the pose: walking by the step, at work the blow by the swing, else standing
+    // the pose: a named move (LR-233: fights, work by its act), walking by the step, at work the blow by the swing,
+    // else standing. A layer without the move's sheet draws the pose's "standin" (a still frame) if it has one, else
+    // the whole figure takes the pose's "fallback" move (at last: stand).
     const Json& poses = sub(D(), "poses");
-    auto choose = [&](const char* name, int i, std::string& anim, int& frame) {
-        const Json& ps = sub(poses, name);
+    const Json& rows = sub(D(), "rows");
+    const int sideRow = rows.value(std::string(1, side), side == 'N' ? 0 : side == 'W' ? 1 : side == 'E' ? 3 : 2);
+    std::string name;
+    int idx = 0;
+    if (!pose.act.empty() && poses.contains(pose.act)) name = pose.act, idx = pose.frame;
+    else if (pose.step >= 0) name = "walk", idx = pose.step;
+    else if (pose.work) name = "work", idx = pose.swing;
+    else name = "stand";
+    std::string anim;
+    int frame = 0, row = sideRow;
+    std::vector<const LpcSheet*> sheets;
+    std::vector<int> pFrame, pRow;
+    for (int hop = 0; hop < 6; ++hop) {
+        const Json& ps = sub(poses, name.c_str());
         anim = ps.value("anim", std::string("walk"));
         const Json& fr = sub(ps, "frames");
-        frame = fr.is_array() && !fr.empty() ? fr[std::size_t(std::max(0, i) % fr.size())].get<int>() : 0;
-    };
-    std::string anim;
-    int frame = 0;
-    if (pose.step >= 0) choose("walk", pose.step, anim, frame);
-    else if (pose.work) choose("work", pose.swing, anim, frame);
-    else choose("stand", 0, anim, frame);
-    std::vector<const LpcSheet*> sheets;
-    for (const Part& p : pl.parts) sheets.push_back(styled(p, pl.body, anim, pl.iris));
-    if (std::find(sheets.begin(), sheets.end(), nullptr) != sheets.end()) {   // a layer without this move: stand
-        choose("stand", 0, anim, frame);
+        frame = fr.is_array() && !fr.empty() ? fr[std::size_t(std::max(0, idx) % int(fr.size()))].get<int>() : 0;
+        row = ps.contains("row") && ps["row"].is_number_integer() ? ps["row"].get<int>() : sideRow;
+        const Json& si = sub(ps, "standin");
+        const std::string sAnim = si.value("anim", std::string());
+        const int sFrame = si.value("frame", 0);
+        sheets.clear(), pFrame.clear(), pRow.clear();
+        bool ok = true;
+        for (const Part& p : pl.parts) {
+            const LpcSheet* sh = styled(p, pl.body, anim, pl.iris);
+            int f = frame, r = row;
+            if (!sh && !sAnim.empty()) sh = styled(p, pl.body, sAnim, pl.iris), f = sFrame, r = sideRow;
+            if (!sh) { ok = false; break; }
+            sheets.push_back(sh), pFrame.push_back(f), pRow.push_back(r);
+        }
+        if (ok) break;
         sheets.clear();
-        for (const Part& p : pl.parts) sheets.push_back(styled(p, pl.body, anim, pl.iris));
-        if (std::find(sheets.begin(), sheets.end(), nullptr) != sheets.end()) return out;
+        if (name == "stand") return out;
+        const std::string fb = ps.value("fallback", std::string("stand"));
+        name = poses.contains(fb) ? fb : "stand";
     }
-    const Json& rows = sub(D(), "rows");
-    const int row = rows.value(std::string(1, side), side == 'N' ? 0 : side == 'W' ? 1 : side == 'E' ? 3 : 2);
+    if (sheets.empty()) return out;
     // LR-176: a people with a bigger picture (a centaur: 96) puts the human frame into it at `at` (+ the gait's bob)
     static const Json noPeople = Json::object();
     const Json& pp = pl.people ? *pl.people : noPeople;
@@ -419,7 +475,7 @@ Pixels lpcPixels(const FigureSpec& spec, char side, const PawnPose& pose) {
         const LpcSheet* s = sheets[pi];
         const std::string& layer = pl.parts[pi].layer;
         const int lf = sub(sub(D(), "layers"), layer.c_str()).value("frame", HF);
-        const int x0 = frame * lf, y0 = row * lf;
+        const int x0 = pFrame[pi] * lf, y0 = pRow[pi] * lf;
         if (x0 + lf > s->w || y0 + lf > s->h) continue;   // the sheet is shorter: the part is left out
         const int ox = lf == F ? 0 : atX, oy = lf == F ? 0 : atY;
         const bool cut = !clip.empty() && lf == HF && !pl.free.count(layer);

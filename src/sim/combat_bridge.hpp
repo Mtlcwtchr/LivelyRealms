@@ -32,6 +32,8 @@ struct CombatBridge {
     std::vector<std::string> weaponItems;                 // preference order
     std::map<std::string, std::string> weaponOfItem, armorOfItem;
     std::map<std::string, std::string> shieldOfItem;      // LR-168: a carried shield item -> shields.json id
+    // LR-234: a carried bow, sling... -> ranged_weapons.json id, and the item it shoots (none: needs nothing)
+    std::map<std::string, std::string> rangedOfItem, rangedAmmo;
     // AL-109: armour counts only when it is worn. The crafting form of a made thing ->
     // its inventory item, and the items gear.json can wear (those must be on the body).
     std::map<std::string, std::string> itemOfForm;
@@ -65,6 +67,10 @@ struct CombatBridge {
 // Throws combat::DataError on broken combat data.
 const CombatBridge* combatBridge(const Content& c);
 
+// LR-234: the ranged weapon (index in CombatData::ranged) a person shoots with: the held one first
+// (worn["hand:weapon"]), else the first carried in sim_bridge ranged_of_item order that has its ammo; -1: none.
+int rangedWeaponOf(const CombatBridge& b, const Character& c);
+
 struct CombatResolution {
     bool ran = false;
     std::string outcome;             // actor's: win | lose | draw | flee
@@ -72,6 +78,7 @@ struct CombatResolution {
     double actorHealth = 1.0, targetHealth = 1.0; // multipliers of current health
     bool actorDead = false, targetDead = false;
     int rounds = 0;
+    std::string ranged;              // LR-234: the ranged weapon the actor opened with ("" = melee only)
     std::vector<std::string> actorWounds, targetWounds; // severity ids (new wounds of this fight)
     std::vector<WoundHit> actorHits, targetHits;        // the same with zone and damage
     double actorBlood = 100.0, targetBlood = 100.0;     // after the fight

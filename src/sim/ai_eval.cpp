@@ -125,6 +125,10 @@ double evalSubject(const EvalCtx& x, const Condition& k) {
     if (s == "site") return siteValue(x.w, c, x.target, k.key);
     if (s == "build") return buildValue(x.w, c, k.key);
     if (s == "charity") return charityValue(x.w, c, x.targetChar, k.key);
+    if (s == "arms") {   // LR-234: arms:ranged = carries a bow, sling... with what it shoots (sim_bridge ranged_of_item)
+        const CombatBridge* b = combatBridge(x.w.content());
+        return k.key == "ranged" && b && rangedWeaponOf(*b, c) >= 0 ? 1.0 : 0.0;
+    }
     if (s == "target_owner") {
         const std::string r = ownerRelation(c, x.target, x.targetChar);
         return (r == k.key || (k.key == "self" && r == "family")) ? 1.0 : 0.0;

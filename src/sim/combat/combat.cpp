@@ -607,7 +607,7 @@ int Engine::shootZone(const Fighter& a, const Fighter& d, const RangedDef& w) {
     return pickZone(bias);
 }
 
-void Engine::rangedDuel(Fighter& a, Fighter& d, int rangedWeapon, double distM) {
+int Engine::rangedDuel(Fighter& a, Fighter& d, int rangedWeapon, double distM) {
     const RangedDef& wp = d_.ranged[rangedWeapon];
     const auto& R = d_.rangedCfg;
     int ammo = wp.ammo, r = 0;
@@ -653,13 +653,12 @@ void Engine::rangedDuel(Fighter& a, Fighter& d, int rangedWeapon, double distM) 
         a.stam = clampd(a.stam + d_.staminaRegen, 0.0, a.stamCap);
         if (ev_) ev_->flush();
     }
-    if (d.fighting() && a.fighting()) fight(a, d);
-    else {
-        Event e;
-        e.kind = EventKind::End;
-        emit(e);
-        if (ev_) ev_->flush();
-    }
+    if (d.fighting() && a.fighting()) return r + fight(a, d);
+    Event e;
+    e.kind = EventKind::End;
+    emit(e);
+    if (ev_) ev_->flush();
+    return r;
 }
 
 // --- group battle -----------------------------------------------------------

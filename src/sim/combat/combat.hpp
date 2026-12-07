@@ -119,7 +119,8 @@ public:
     // 1 on 1 melee until someone leaves the fight. Returns rounds played.
     int fight(Fighter& a, Fighter& b, bool useReach = true, bool clinch = true, int maxRounds = -1);
     // Shooter fires at a target that runs in from `distM` metres, then melee.
-    void rangedDuel(Fighter& shooter, Fighter& target, int rangedWeapon, double distM);
+    // LR-234: returns the rounds played (the shots while the target closes in, then the melee)
+    int rangedDuel(Fighter& shooter, Fighter& target, int rangedWeapon, double distM);
     // N on M.
     BattleResult battle(std::vector<Fighter>& A, std::vector<Fighter>& B, bool clinch = true, int maxRounds = -1);
 

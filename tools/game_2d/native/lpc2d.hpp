@@ -35,6 +35,15 @@ bool lpcCovers(const FigureSpec& spec);
 // The frame (frame x frame) seen from 'N' | 'W' | 'S' | 'E' in the pose; empty when not covered.
 Pixels lpcPixels(const FigureSpec& spec, char side, const PawnPose& pose);
 
+// LR-233: the named moves (lpc2d.json poses). Does every layer of this person have the move's own sheet (no standin,
+// no fallback)? E.g. a fall drawn by LPC instead of the picture turned on its side.
+bool lpcPlays(const FigureSpec& spec, const std::string& act);
+// The index into the move's frames at progress u (0..1) of an exchange whose blow lands at strikeU: the frames before
+// the pose's "hit" frame play up to the strike, the rest after it. 0 for an unknown move.
+int lpcMoveFrame(const std::string& act, double u, double strikeU);
+// The move a person at work plays by the act's id (lpc2d.json work_moves: the first substring that matches); "" = work.
+std::string lpcWorkMove(const std::string& actId);
+
 // Where the picture sits: the frame, the feet in it, world px per art px, the head square.
 struct LpcPlace {
     int frame = 64;

@@ -66,6 +66,7 @@
  "interaction.shove.name": "Толкнуть",
  "interaction.brawl.name": "Подраться",
  "interaction.attack.name": "Напасть",
+ "interaction.shoot_at.name": "Выстрелить",
  "interaction.defend_other.name": "Заступиться",
  "interaction.duel.name": "Вызвать на поединок",
  "interaction.restrain.name": "Связать",
