@@ -1,7 +1,7 @@
 // Ported from Campfire (CampfireLite core/src/landscape/terrain_gen.cpp): the
-// same steps and constants, on terrain_core's own grid; see terrain_gen.hpp.
+// same steps and constants, on its own grid; see terrain_gen.hpp.
 
-#include "terrain_core/terrain_gen.hpp"
+#include "sim/terrain_gen.hpp"
 
 #include <algorithm>
 #include <array>
@@ -9,7 +9,7 @@
 #include <numeric>
 #include <queue>
 
-namespace terrain_core::gen {
+namespace lr::sim::terrain_gen {
 namespace {
 
 constexpr int Dx[8] = {1, -1, 0, 0, 1, 1, -1, -1};
@@ -415,4 +415,4 @@ void smooth(Grid& g, int passes) {
     }
 }
 
-} // namespace terrain_core::gen
+} // namespace lr::sim::terrain_gen

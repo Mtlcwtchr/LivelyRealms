@@ -30,7 +30,6 @@ target_include_directories(asr_engine_render PUBLIC src)
 target_link_libraries(asr_engine_render PUBLIC asr_core SDL3::SDL3-static SDL3_image::SDL3_image-static
         SDL3_shadercross::SDL3_shadercross-static PRIVATE asr_warnings)
 add_library(RealSimEngine::Render ALIAS asr_engine_render)
-include("${CMAKE_SOURCE_DIR}/cmake/dlss.cmake")
 
 add_library(asr_impostors_gpu STATIC src/engine/render/impostor_gpu_cache.cpp)
 target_include_directories(asr_impostors_gpu PUBLIC src)

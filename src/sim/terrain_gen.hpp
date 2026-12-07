@@ -22,7 +22,7 @@
 #include <functional>
 #include <vector>
 
-namespace terrain_core::gen {
+namespace lr::sim::terrain_gen {
 
 struct Grid {
     int w = 0, h = 0;
@@ -84,4 +84,4 @@ std::vector<float> catchment(const Grid& g, float seaLevel);
 float valueNoise(double x, double z, std::uint32_t seed);              // 0..1
 float fbm(double x, double z, int octaves, bool ridged, std::uint32_t seed);   // -1..1 (ridged 0..1)
 
-} // namespace terrain_core::gen
+} // namespace lr::sim::terrain_gen
