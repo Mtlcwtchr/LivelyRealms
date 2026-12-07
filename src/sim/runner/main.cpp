@@ -124,6 +124,34 @@ void writeLedger(std::ostream& out, const World& w, bool header) {
     out.flush();
 }
 
+// LR-236: the step's budget (gdd/PLAYABLE_ROADMAP.md E4): a tick's own work (substep 0) and the other substeps,
+// in ms; 0 = no check. The window draws while the step runs, so these keep the world's pace, not the frame's
+struct StepBudget {
+    double p99 = 0, max = 0, subMax = 0;
+    bool any() const { return p99 > 0 || max > 0 || subMax > 0; }
+};
+double quantile(std::vector<double> v, double f) {
+    if (v.empty()) return 0;
+    std::sort(v.begin(), v.end());
+    return v[std::min(v.size() - 1, std::size_t(f * double(v.size())))];
+}
+// true when the steps kept to the budget; prints one BUDGET line per check
+bool checkBudget(const World& w, const StepBudget& b) {
+    const auto& st = w.prof.steps;
+    bool ok = true;
+    auto line = [&](const char* what, double got, double limit) {
+        if (limit <= 0) return;
+        const bool in = got <= limit;
+        ok = ok && in;
+        std::printf("BUDGET %-8s %8.3f ms (limit %.1f) %s\n", what, got, limit, in ? "ok" : "OVER");
+    };
+    line("p99", quantile(st, 0.99), b.p99);
+    line("max", st.empty() ? 0.0 : *std::max_element(st.begin(), st.end()), b.max);
+    const auto it = w.prof.sections.find("substep");
+    line("sub_max", it == w.prof.sections.end() ? 0.0 : it->second.max, b.subMax);
+    return ok;
+}
+
 // LR-208: the steps' times (all, the day's first tick, the others) and the sections by total
 void printProfile(const World& w, double wallS) {
     const auto& st = w.prof.steps;
@@ -168,6 +196,7 @@ int main(int argc, char** argv) {
     int days = 3;
     bool validateOnly = false;
     bool profile = false;
+    StepBudget budget;
     int corpusCount = 0;
     std::string corpusOut, corpusReport;
     bool corpusGame = false;
@@ -194,6 +223,9 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(argv[i], "--chronicle-only")) chronicleFilter = next(); // a code prefix, e.g. chronicle.realm.
         else if (!std::strcmp(argv[i], "--validate")) validateOnly = true;
         else if (!std::strcmp(argv[i], "--profile")) profile = true;                 // LR-208: where the steps' time goes
+        else if (!std::strcmp(argv[i], "--budget-p99")) budget.p99 = std::stod(next()), profile = true;      // LR-236: exit 3 when over
+        else if (!std::strcmp(argv[i], "--budget-max")) budget.max = std::stod(next()), profile = true;
+        else if (!std::strcmp(argv[i], "--budget-sub-max")) budget.subMax = std::stod(next()), profile = true;
         else if (!std::strcmp(argv[i], "--ledger")) ledgerFile = next();            // AL-93: the village's food, day by day (csv)
         else if (!std::strcmp(argv[i], "--ledger-every")) ledgerEvery = std::stoi(next());
         else if (!std::strcmp(argv[i], "--loc")) locDir = next();
@@ -324,6 +356,7 @@ int main(int argc, char** argv) {
             const auto t0 = std::chrono::steady_clock::now();
             world.run(static_cast<Tick>(days) * kTicksPerDay);
             if (profile) printProfile(world, std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
+            if (budget.any() && !checkBudget(world, budget)) return 3;
         }
         Json report = aiReport(world);
         localizeReport(report, loc, lang, world);

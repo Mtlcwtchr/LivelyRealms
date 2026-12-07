@@ -1132,6 +1132,16 @@ struct Window::Impl : Ctx {
         toastText = t;
         toastUntil = nowMs() + 3200;
     }
+    void getAsync(const std::string& path, std::function<void(const Json&)> done) override {
+        callAsync("GET", path, "", [done = std::move(done)](int code, std::string&, Json& j) { done(code == 200 ? j : Json()); });
+    }
+    void cmdAsync(const Json& body) override {
+        callAsync("POST", "/api/cmd", body.dump(), [this](int code, std::string&, Json& r) {
+            if (code != 200) return;
+            const std::string res = str(r, "result");
+            if (!res.empty() && res != "ok") toast(str(r, "text").empty() ? res : str(r, "text"));
+        });
+    }
     void cmdToast(const Json& body) override {
         const Json r = cmd(body);
         const std::string res = str(r, "result");
@@ -1210,7 +1220,7 @@ struct Window::Impl : Ctx {
     bool isPaused() const override { return paused; }
     void setPaused(bool on) override {
         paused = on;
-        cmd({{"op", "pause"}, {"on", on}});
+        cmdAsync({{"op", "pause"}, {"on", on}});   // LR-236: the frame does not wait for the step
     }
     double camAtX() const override { return camX; }
     double camAtY() const override { return camY; }
@@ -1219,7 +1229,7 @@ struct Window::Impl : Ctx {
     // LR-160: multiplayer
     std::string remoteAddr() const override { return host ? host->remote : std::string(); }
     bool connectTo(const std::string& addr) override { return host && host->connect && host->connect(addr); }
-    void menuPause(bool on) override { cmd({{"op", "pause"}, {"on", on}, {"menu", true}}); }
+    void menuPause(bool on) override { cmdAsync({{"op", "pause"}, {"on", on}, {"menu", true}}); }
     // a new world in play: the map, the people, the camera start over
     void worldChanged(const Json& view) override {
         ++callEpoch;   // LR-196: the answers on the way are the old world's
@@ -1539,13 +1549,23 @@ struct Window::Impl : Ctx {
         return pawnSprite(spec, side, pose);
     }
     Sprite pawnSprite(const PawnSpec& spec, char side, const PawnPose& pose) {
-        const std::string k = "p:" + spec.key() + side + pose.key();
+        PawnPose still = pose;   // LR-233: the named moves are LPC's only
+        still.act.clear(), still.frame = 0;
+        const std::string k = "p:" + spec.key() + side + still.key();
         if (const Sprite* s = atlas.find(k)) return *s;
-        return atlas.put(k, pawnPixels(spec, side, pose));
+        return atlas.put(k, pawnPixels(spec, side, still));
     }
     // LR-139: the frame of the pawn's walk, work or idle breath now
     PawnPose poseOf(const Json& p, const Vis& v) const {
-        return pawnPose(v.moving, v.walked, str(p, "st") == "Work", nowMs(), ident(p, "id"));
+        PawnPose pose = pawnPose(v.moving, v.walked, str(p, "st") == "Work", nowMs(), ident(p, "id"));
+        // LR-233: at work an LPC person plays the act's own move (lpc2d.json work_moves: praying casts, hunting shoots)
+        if (pose.work)
+            if (const std::string mv = lpcWorkMove(str(p, "ia")); !mv.empty()) {
+                const double ms = std::max(200.0, lpcData().value("work_move_ms", 1100.0));
+                const double u = std::fmod(nowMs() / ms + double(ident(p, "id") % 7) / 7.0, 1.0);
+                pose.act = mv, pose.frame = lpcMoveFrame(mv, u, 0.5);
+            }
+        return pose;
     }
     // LR-139: a person's height against the kind's: each one a little taller or shorter
     static float heightK(const Json& p) {
@@ -1932,9 +1952,11 @@ struct Window::Impl : Ctx {
             if (const Sprite* s = bigAtlas.find(k)) return *s;
             return bigAtlas.put(k, lpcPixels(f, side, pose));
         }
-        const std::string k = "f:" + f.key() + side + pose.key();
+        PawnPose still = pose;   // LR-233: the named moves are LPC's only
+        still.act.clear(), still.frame = 0;
+        const std::string k = "f:" + f.key() + side + still.key();
         if (const Sprite* s = bigAtlas.find(k)) return *s;
-        return bigAtlas.put(k, figurePixels(f, side, pose));
+        return bigAtlas.put(k, figurePixels(f, side, still));
     }
     // The square a figure is drawn into with its feet at (sx, sy): art pixels of `sc` screen
     // pixels per world pixel times figures2d.json world_px_per_art_px, the people's scale, one's height.
@@ -4725,7 +4747,7 @@ struct Window::Impl : Ctx {
                 return p ? str(*p, "name") : std::string();
             };
             const double hold = fights.add(f, nowMs(), me, nameOf(ident(f, "a")), nameOf(ident(f, "b")));
-            if (hold > 0) cmd({{"op", "hold"}, {"ms", hold}});
+            if (hold > 0) cmdAsync({{"op", "hold"}, {"ms", hold}});
             fightSeen = std::max(fightSeen, ident(f, "id"));
         }
         if (fightSeen < 0 && s.contains("fight_last") && s["fight_last"].is_number()) fightSeen = s["fight_last"].get<long long>();
@@ -5013,9 +5035,8 @@ struct Window::Impl : Ctx {
             lastSteer = t;
             haveSteer = true;
             steerX = v.x, steerY = v.y;
-            const Json r = cmd({{"op", "cmd"}, {"type", "steer"}, {"args", {{"id", me}, {"x", v.x}, {"y", v.y}, {"run", run}, {"dt", sdt}}}});
-            const std::string res = str(r, "result");
-            if (!res.empty() && res != "ok") toast(str(r, "text").empty() ? res : str(r, "text"));
+            // LR-236: from the calls' thread: on the frame's one the walk waited for the sim's substep every 120 ms
+            cmdAsync({{"op", "cmd"}, {"type", "steer"}, {"args", {{"id", me}, {"x", v.x}, {"y", v.y}, {"run", run}, {"dt", sdt}}}});
         }
         if (v.driven && t - lastMove > 700 && t - lastSteer > 300) v.driven = false;
     }
@@ -7374,10 +7395,17 @@ struct Window::Impl : Ctx {
         if (inFight) side = v.face;
         FigureSpec fig;
         if (figureSpec(p, fig)) {   // LR-165: the 48x64 figure, its feet at (sx, sy)
-            const bool down = fallen && (!inFight || fp.lie >= 1);
-            const Sprite img = figureSprite(fig, down ? 'S' : side, down || inFight ? PawnPose{} : poseOf(p, v));
+            // LR-233: an LPC person plays the fight's moves (lpc2d.json poses); one with its own fall sheet falls
+            // by it instead of the picture turned on its side
+            const bool lpcFall = fallen && lpcPlays(fig, "fall");
+            const bool down = fallen && !lpcFall && (!inFight || fp.lie >= 1);
+            PawnPose pose = down || inFight ? PawnPose{} : poseOf(p, v);
+            if (inFight && !fp.act.empty() && !fallen) pose.act = fp.act, pose.frame = lpcMoveFrame(fp.act, fp.actU, fp.actHit);
+            if (lpcFall) pose = PawnPose{}, pose.act = "fall", pose.frame = lpcMoveFrame("fall", inFight ? fp.lie : 1.0, 0.01);
+            const Sprite img = figureSprite(fig, down ? 'S' : side, pose);
             SDL_FRect r = figureRect(fig, p, down ? 'S' : side, sx, sy - lift * sc + float(fp.kneel * 4) * sc, sc);
-            if (inFight && fp.lie > 0 && fp.lie < 1) blit(img, r.x, r.y + float(fp.lie * 8) * sc, r.w, r.h, 1.0f, -90.0 * fp.lie);
+            if (lpcFall) blit(img, r.x, r.y, r.w, r.h, alive ? 1.0f : 0.6f);
+            else if (inFight && fp.lie > 0 && fp.lie < 1) blit(img, r.x, r.y + float(fp.lie * 8) * sc, r.w, r.h, 1.0f, -90.0 * fp.lie);
             else if (fallen) {
                 const SDL_FRect c = figureRect(fig, p, 'S', sx, sy, sc);
                 blit(img, c.x, c.y - c.h * 0.25f, c.w, c.h, alive ? 1.0f : 0.6f, -90);
@@ -8688,7 +8716,7 @@ struct Window::Impl : Ctx {
                 }
                 if (paused) togglePause();
                 tps = v;
-                cmd({{"op", "speed"}, {"tps", tps}});
+                cmdAsync({{"op", "speed"}, {"tps", tps}});
             };
             // LR-192: the camera, roofs, 3D, speed and menu buttons by the clock; the place and the
             // selected one under it; the map's hover hint
@@ -9254,11 +9282,11 @@ struct Window::Impl : Ctx {
         if (i >= 7) i = 6;
         i = std::clamp(i + dir, 0, 6);
         tps = SPEEDS[i] * normalTps();
-        cmd({{"op", "speed"}, {"tps", tps}});
+        cmdAsync({{"op", "speed"}, {"tps", tps}});
     }
     void togglePause() {
         paused = !paused;
-        cmd({{"op", "pause"}, {"on", paused}});
+        cmdAsync({{"op", "pause"}, {"on", paused}});
     }
     void cycleRoofs() { roofMode = roofMode == "auto" ? "all" : roofMode == "all" ? "none" : "auto"; }
     void toggleFullscreen() {

@@ -1,0 +1,62 @@
+{
+ "_doc": "Параметры малого тестового мира (расширение AI_DATA_SCHEMA §11). Блок history включает генерацию истории; history.years = 0 оставляет старое поведение (families/people_per_family случайно). Размер 12 км как в тестовом мире на ПК (9ad01f0).",
+ "schema": "altera.sim.test_world/2",
+ "seed": 1234,
+ "size_m": 12000,
+ "cell_m": 250,
+ "biomes": [
+  {
+   "id": "meadow",
+   "warmth": 1.0,
+   "fertility": 1.0,
+   "wood": 0.25
+  },
+  {
+   "id": "forest",
+   "warmth": 0.9,
+   "fertility": 0.45,
+   "wood": 1.0
+  },
+  {
+   "id": "marsh",
+   "warmth": 0.8,
+   "fertility": 0.55,
+   "wood": 0.35
+  }
+ ],
+ "river": true,
+ "families": 3,
+ "people_per_family": [
+  3,
+  6
+ ],
+ "traits_pool": "content/ai/traits.json",
+ "knowledge_start": "content/ai/knowledge.json",
+ "history": {
+  "years": 200,
+  "mode": "procedural",
+  "cultures": [
+   "fantasy_european"
+  ],
+  "people_per_founder": [
+   3,
+   6
+  ],
+  "settlement_count_max": 4,
+  "volatility": 0.5,
+  "start_season": "autumn",
+  "preset": null,
+  "rules": "history_rules.json",
+  "overrides": null,
+  "start_settlements": [
+   {
+    "culture": "fantasy_european",
+    "founders": 4
+   },
+   {
+    "culture": "fantasy_european",
+    "founders": 3
+   }
+  ]
+ }
+}

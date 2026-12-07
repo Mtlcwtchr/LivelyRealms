@@ -177,6 +177,7 @@
   ["chat|gossip|greet|joke|story|talk|dialog|flirt|compliment|argue|insult|thank|apolog|comfort|kiss", "ic_talk"],
   ["berries|apple|hazel|acorn|mushroom|honey|eggs", "it_apple"],
   ["herb|remedy|treat|tend|bandage", "it_herb"],
+  ["shoot", "ic_bow"],
   ["attack|brawl|duel|defend|fight|hunt", "it_sword"],
   ["stone|clay|ore", "it_ore"],
   ["^goto$|travel|wander|migrate", "ic_walk"],

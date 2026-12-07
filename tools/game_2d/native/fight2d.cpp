@@ -46,6 +46,7 @@ void Fight2d::clear() {
     shows_.clear();
     parts_.clear();
     floats_.clear();
+    stuck_.clear();
 }
 
 double Fight2d::rnd(std::uint32_t& s) const {
@@ -79,6 +80,7 @@ double Fight2d::add(const Json& fight, double nowMs, long long me, const std::st
         by = fight["pos_b"][1].get<double>();
     }
     double dx = bx - ax, dy = by - ay, d = std::hypot(dx, dy);
+    const double worldGap = d;   // LR-234: how far apart they stood (a shooter keeps it)
     if (d < 1e-3) dx = 1, dy = 0, d = 1;
     dx /= d, dy /= d;
     const double mx = (ax + bx) / 2, my = (ay + by) / 2, half = num(D_, "spacing_m", 1.15) / 2;
@@ -100,6 +102,15 @@ double Fight2d::add(const Json& fight, double nowMs, long long me, const std::st
             lastR = r;
         }
         auto& list = rounds.back();
+        // LR-234: the shot's outcome rides on its "shoot" (the sim emits shoot, then projectile_hit | projectile_miss)
+        if ((k == "projectile_hit" || k == "projectile_miss") && !list.empty() && list.back().kind == "shoot" &&
+            list.back().out.empty() && list.back().att == ident(e, "a")) {
+            Exchange& x = list.back();
+            x.out = k == "projectile_hit" ? "arrow_hit" : "arrow_miss";
+            if (x.zone.empty()) x.zone = str(e, "zone");
+            if (x.weapon.empty()) x.weapon = str(e, "weapon");
+            continue;
+        }
         if (k == "attack" || k == "clinch" || k == "shoot" || k == "projectile_hit" || k == "projectile_miss") {
             Exchange x;
             x.kind = k == "attack" ? "attack" : (k == "clinch" ? "clinch" : "shoot");
@@ -151,6 +162,15 @@ double Fight2d::add(const Json& fight, double nowMs, long long me, const std::st
     }
     s.length = t + num(D_, "tail_ms", 1600);
     s.start = nowMs;
+    for (const Exchange& x : s.ex)   // LR-234: shots first: the shooter stands off, the other closes in by the last one
+        if (x.kind == "shoot") {
+            if (s.shooter < 0) s.shooter = x.att;
+            s.rangedEnd = x.t1;
+        }
+    if (s.shooter >= 0) {
+        const Json& R = D_.value("ranged", Json::object());
+        s.gap0 = std::clamp(worldGap, num(R, "min_gap_m", 3.0), std::max(num(R, "min_gap_m", 3.0), num(R, "max_gap_m", 12.0)));
+    }
     shows_.push_back(std::move(s));
     while (shows_.size() > 12) shows_.pop_front();
     const Show& b = shows_.back();
@@ -230,15 +250,25 @@ void Fight2d::fire(Show& s, Exchange& e, double nowMs) {
     if (A && e.riposte) say("riposte", A->x, A->y - 0.35, nowMs);
     const Json& fx = D_.value("effects", Json::object());
     if (B && (e.kind == "attack" || e.kind == "shoot") && !e.out.empty()) {
-        const double hx = (A ? (A->x + B->x) / 2 : B->x), hy = (A ? (A->y + B->y) / 2 : B->y);
+        double hx = (A ? (A->x + B->x) / 2 : B->x), hy = (A ? (A->y + B->y) / 2 : B->y);
+        double bx = B->x, by = B->y;
+        if (e.kind == "shoot") {   // LR-234: where the shot lands: on the target as it stands off now, or by it
+            FightPose bp;
+            if (pose(e.def, nowMs, bp)) bx = bp.x, by = bp.y;
+            double z, vx, vy, vz;
+            if (flight(s, e, t, hx, hy, z, vx, vy, vz) && e.out == "arrow_miss") {
+                const double v = std::max(1e-6, std::hypot(vx, vy));
+                stuck_.push_back({hx, hy, nowMs, vx / v, vy / v, e.weapon});
+            }
+        }
         const bool onBody = e.out == "hit" || e.out == "arrow_hit" || e.out == "dodge";
-        const double px = onBody ? B->x : hx, py = onBody ? B->y : hy;
+        const double px = onBody ? bx : hx, py = onBody ? by : hy;
         const double mult = e.out == "hit" && !e.sev.empty() ? num(D_.value("wound_blood", Json::object()), e.sev.c_str(), 1.0)
                                                              : (e.out == "hit" ? 0.5 : 1.0);
         burst(s, e.out, px, py, nowMs, mult);
         if (e.out == "hit" || e.out == "arrow_hit") {
             const std::string zk = "ui2d.fight.zone." + e.zone;
-            floats_.push_back({B->x, B->y, nowMs, "@hit:" + zk, colourOf(fx.value(e.out, Json::object()), "text_colour", "#ff6050")});
+            floats_.push_back({bx, by, nowMs, "@hit:" + zk, colourOf(fx.value(e.out, Json::object()), "text_colour", "#ff6050")});
         } else
             say(e.out, px, py, nowMs);
         if (fx.contains(e.out) && fx[e.out].contains("flash")) {
@@ -288,12 +318,15 @@ void Fight2d::tick(double nowMs, double dt) {
         const double t = nowMs - s.start;
         for (Exchange& e : s.ex) {
             if (e.fired) continue;
-            const double hit = e.t0 + (e.t1 - e.t0) * phase("strike", 0.5);
+            const double hit = e.t0 + (e.t1 - e.t0) * (e.kind == "shoot" ? num(D_.value("ranged", Json::object()), "impact", 0.78)
+                                                                            : phase("strike", 0.5));
             if (t >= hit) fire(s, e, nowMs);
             else break;
         }
     }
     while (!shows_.empty() && nowMs > shows_.front().start + shows_.front().length + 500) shows_.pop_front();
+    const double stuckMs = num(D_.value("ranged", Json::object()), "stuck_ms", 2600);
+    stuck_.erase(std::remove_if(stuck_.begin(), stuck_.end(), [&](const Stuck& k) { return nowMs - k.born > stuckMs; }), stuck_.end());
     const Json& P = D_.value("particles", Json::object());
     (void)P;
     for (Particle& p : parts_) {
@@ -328,10 +361,23 @@ bool Fight2d::pose(long long id, double nowMs, FightPose& out) const {
         // a little side to side in the stance
         x += -F.fy * sway;
         y += F.fx * sway;
+        if (s.shooter >= 0 && id != s.shooter) {   // LR-234: the other one is still closing in on the shooter
+            const double g = gapExtra(s, t);
+            x -= F.fx * g, y -= F.fy * g;
+        }
+        const Json& MV = D_.value("moves", Json::object());
+        std::string act;
+        double actU = 0, actHit = 0.5;
         const Exchange* e = current(s, t);
         if (e && F.state == "fight") {
             const double u = (t - e->t0) / std::max(1.0, e->t1 - e->t0);
             const double W = phase("windup", 0.34), S = phase("strike", 0.5);
+            // LR-233: the LPC move: the blow or the shot of the one who strikes, a flinch of the one hit
+            if (e->att == id && (e->kind == "attack" || e->kind == "shoot")) act = moveOf(*e), actU = u, actHit = S;
+            else if (e->def == id && (e->out == "hit" || e->out == "arrow_hit")) {
+                const double hu = e->kind == "shoot" ? num(D_.value("ranged", Json::object()), "impact", 0.78) : S;
+                if (u >= hu) act = MV.value("hurt", std::string("hurt")), actU = (u - hu) / std::max(1e-6, 1 - hu), actHit = 0.01;
+            }
             if (e->kind == "attack" && e->att == id) {
                 double k = 0;
                 if (u < W) k = -num(D_, "lean_back_m", 0.12) * ease(u / W);
@@ -369,10 +415,146 @@ bool Fight2d::pose(long long id, double nowMs, FightPose& out) const {
             out.flash = 1 - (t - F.flashAt) / flashMs;
             out.flashColour = F.flashColour;
         }
+        out.act = act, out.actU = actU, out.actHit = actHit;
+        if (out.lie > 0) out.act = MV.value("fall", std::string("fall")), out.actU = out.lie, out.actHit = 0.01;
         out.x = x, out.y = y;
         return true;
     }
     return false;
+}
+
+std::string Fight2d::moveOf(const Exchange& e) const {
+    const Json& MV = D_.value("moves", Json::object());
+    if (e.kind == "shoot") return MV.value("shoot", std::string("shoot"));
+    const Json& D = D_.value("directions", Json::object());
+    if (D.contains(e.dir) && D[e.dir].value("thrust", false)) return MV.value("thrust", std::string("thrust"));
+    const Json& W = MV.value("weapons", Json::object());
+    if (W.contains(e.weapon) && W[e.weapon].is_string()) return W[e.weapon].get<std::string>();
+    return MV.value("default", std::string("slash"));
+}
+
+double Fight2d::gapExtra(const Show& s, double t) const {
+    if (s.shooter < 0 || s.ex.empty()) return 0;
+    const double extra = std::max(0.0, s.gap0 - num(D_, "spacing_m", 1.15));
+    const double t0 = s.ex.front().t0, t1 = std::max(t0 + 1, s.rangedEnd);
+    return extra * (1 - ease((t - t0) / (t1 - t0)));
+}
+
+const Json& Fight2d::projectile(const std::string& weapon) const {
+    static const Json none = Json::object();
+    const Json& P = D_.contains("projectiles") && D_["projectiles"].is_object() ? D_["projectiles"] : none;
+    if (P.contains(weapon) && P[weapon].is_object()) return P[weapon];
+    return P.contains("default") && P["default"].is_object() ? P["default"] : none;
+}
+
+bool Fight2d::flight(const Show& s, const Exchange& e, double t, double& x, double& y, double& z, double& vx, double& vy,
+                     double& vz) const {
+    const double slot = std::max(1.0, e.t1 - e.t0);
+    const Json& R = D_.value("ranged", Json::object());
+    const double t0 = e.t0 + slot * phase("strike", 0.5), t1 = e.t0 + slot * std::max(phase("strike", 0.5) + 0.01, num(R, "impact", 0.78));
+    if (t < t0) return false;
+    FightPose a, b;
+    if (!pose(e.att, s.start + t0, a) || !pose(e.def, s.start + t1, b)) return false;
+    const double handUp = num(R, "hand_up_m", 0.55);
+    double ex = b.x, ey = b.y, ez = 0.5;
+    if (e.out != "arrow_hit") {   // a miss: by the target and past it, into the ground
+        const double dx = b.x - a.x, dy = b.y - a.y, d = std::max(1e-6, std::hypot(dx, dy));
+        const double side = (s.seed ^ std::uint32_t(e.t0)) % 2 ? 1.0 : -1.0;
+        ex += dx / d * num(R, "miss_past_m", 1.6) - dy / d * num(R, "miss_side_m", 0.7) * side;
+        ey += dy / d * num(R, "miss_past_m", 1.6) + dx / d * num(R, "miss_side_m", 0.7) * side;
+        ez = 0;
+    }
+    const double sx = a.x + (ex - a.x) * 0.02, sy = a.y + (ey - a.y) * 0.02;
+    const double range = std::hypot(ex - sx, ey - sy);
+    const double arc = num(projectile(e.weapon), "arc", 0.12) * range;
+    auto at = [&](double k, double& px, double& py, double& pz) {
+        px = sx + (ex - sx) * k, py = sy + (ey - sy) * k;
+        pz = handUp + (ez - handUp) * k + 4 * arc * k * (1 - k);
+    };
+    const double k = std::clamp((t - t0) / std::max(1.0, t1 - t0), 0.0, 1.0);
+    at(k, x, y, z);
+    double x2, y2, z2;
+    const double dk = 0.02, k2 = std::min(1.0, k + dk), k1 = k2 - dk;
+    double x1, y1, z1;
+    at(k1, x1, y1, z1);
+    at(k2, x2, y2, z2);
+    vx = x2 - x1, vy = y2 - y1, vz = z2 - z1;
+    return true;
+}
+
+void Fight2d::drawMissile(Ctx& c, const std::string& weapon, double x, double y, double z, double vx, double vy, double vz,
+                          double age, float sc) {
+    const Json& P = projectile(weapon);
+    const double tp = c.tilePx();
+    float gx, gy;
+    c.toScreen(x, y, gx, gy);
+    const float hx = gx, hy = gy - float(z * tp);
+    if (z > 0.05) c.fill(gx - sc, gy - sc * 0.5f, sc * 2, sc, ui::Colour(0, 0, 0, 0.22f));   // its shadow on the ground
+    const std::string shape = P.value("shape", std::string("arrow"));
+    const float w = float(num(P, "w", 1.0)) * sc;
+    if (shape == "stone") {
+        c.fill(std::round(hx - w / 2), std::round(hy - w / 2), w, w, colourOf(P, "head", "#9a9488"));
+        return;
+    }
+    // the direction on the screen (z goes up)
+    double dx = vx * tp, dy = vy * tp - vz * tp;
+    if (shape == "axe") {   // spinning end over end
+        const double a = age / 1000.0 * num(P, "spin_hz", 3.0) * 2 * kPi;
+        dx = std::cos(a), dy = std::sin(a);
+    }
+    const double d = std::hypot(dx, dy);
+    if (d < 1e-9) dx = 1, dy = 0;
+    else dx /= d, dy /= d;
+    const double L = num(P, "len", 0.55) * tp;
+    const double tx = hx - dx * L, ty = hy - dy * L;
+    line(c, tx, ty, hx, hy, w, colourOf(P, "shaft", "#8a6a48"));
+    if (shape == "axe") {
+        line(c, hx - dy * 1.5 * sc, hy + dx * 1.5 * sc, hx + dy * 1.5 * sc, hy - dx * 1.5 * sc, w * 1.4f, colourOf(P, "head", "#b8bec6"));
+        return;
+    }
+    c.fill(std::round(float(hx) - w * 0.75f), std::round(float(hy) - w * 0.75f), w * 1.5f, w * 1.5f, colourOf(P, "head", "#c8ccd0"));
+    if (P.contains("fletch"))
+        line(c, tx, ty, tx + dx * L * 0.2, ty + dy * L * 0.2, w * 1.6f, colourOf(P, "fletch", "#e8e0d0"));
+}
+
+void Fight2d::drawBow(Ctx& c, const Show& s, const Exchange* e, long long who, double t, float sc) {
+    const auto fi = s.f.find(who);
+    if (fi == s.f.end() || fi->second.state != "fight") return;
+    const Fighter& F = fi->second;
+    FightPose p;
+    if (!pose(who, s.start + t, p)) return;
+    const std::string weapon = e && e->kind == "shoot" && e->att == who ? e->weapon : std::string();
+    const Json& P = projectile(weapon.empty() ? std::string("shortbow") : weapon);
+    if (!P.contains("bow")) return;   // a sling, a javelin: nothing in the hand but what flies
+    const double tp = c.tilePx();
+    const Json& R = D_.value("ranged", Json::object());
+    float hx, hy;
+    c.toScreen(p.x + F.fx * 0.22, p.y + F.fy * 0.22, hx, hy);
+    hy -= float(num(R, "hand_up_m", 0.55) * tp);
+    double fx = F.fx, fy = F.fy;
+    const double fd = std::max(1e-6, std::hypot(fx, fy));
+    fx /= fd, fy /= fd;
+    const double px = -fy, py = fx;   // across the facing on the screen
+    const double half = num(P, "bow_len", 0.9) * 0.5 * tp, bulge = 0.12 * tp;
+    double pull = 0;
+    if (e && e->kind == "shoot" && e->att == who) {
+        const double u = (t - e->t0) / std::max(1.0, e->t1 - e->t0), S = phase("strike", 0.5);
+        if (u < S) pull = ease(u / S);
+    }
+    const ui::Colour bc = colourOf(P, "bow", "#6a4a2a");
+    double lx = hx + px * half, ly = hy + py * half;
+    for (int i = 1; i <= 6; ++i) {   // the limbs: a bent line through the grip
+        const double k = 1 - i / 3.0;
+        const double nx = hx + px * half * k + fx * bulge * (1 - k * k), ny = hy + py * half * k + fy * bulge * (1 - k * k);
+        line(c, lx, ly, nx, ny, sc, bc);
+        lx = nx, ly = ny;
+    }
+    const double nockX = hx - fx * 0.3 * tp * pull, nockY = hy - fy * 0.3 * tp * pull;
+    const ui::Colour sc2(0.9f, 0.88f, 0.8f, 0.8f);
+    line(c, hx + px * half, hy + py * half, nockX, nockY, std::max(1.0f, sc * 0.5f), sc2);
+    line(c, hx - px * half, hy - py * half, nockX, nockY, std::max(1.0f, sc * 0.5f), sc2);
+    if (pull > 0.05) line(c, nockX, nockY, nockX + fx * num(P, "len", 0.55) * tp, nockY + fy * num(P, "len", 0.55) * tp, sc,
+                          colourOf(P, "shaft", "#8a6a48"));
 }
 
 void Fight2d::line(Ctx& c, double x0, double y0, double x1, double y1, float w, const ui::Colour& col) {
@@ -455,8 +637,17 @@ void Fight2d::drawWorld(Ctx& c, double nowMs, float sc) {
         const double t = nowMs - s.start;
         if (t < 0 || t > s.length) continue;
         const Exchange* e = current(s, t);
-        drawWeapon(c, s, e, s.a, t, sc);
-        drawWeapon(c, s, e, s.b, t, sc);
+        for (const long long who : {s.a, s.b}) {
+            if (who == s.shooter && t <= s.rangedEnd) drawBow(c, s, e, who, t, sc);   // LR-234
+            else drawWeapon(c, s, e, who, t, sc);
+        }
+        const double impact = num(D_.value("ranged", Json::object()), "impact", 0.78);
+        for (const Exchange& x : s.ex) {   // LR-234: the shots in the air
+            if (x.kind != "shoot" || t < x.t0 || t > x.t0 + (x.t1 - x.t0) * impact) continue;
+            double px, py, pz, vx, vy, vz;
+            if (flight(s, x, t, px, py, pz, vx, vy, vz))
+                drawMissile(c, x.weapon, px, py, pz, vx, vy, vz, t - (x.t0 + (x.t1 - x.t0) * phase("strike", 0.5)), sc);
+        }
         // the bars over the fighters: stamina, and a pip a wound
         const Json& B = D_.value("bars", Json::object());
         for (const auto& [id, F] : s.f) {
@@ -473,6 +664,8 @@ void Fight2d::drawWorld(Ctx& c, double nowMs, float sc) {
                 c.fill(x0 + float(i) * 2 * sc, y0 + h + float(num(B, "gap", 1)) * sc, sc * 1.2f, sc * 1.2f, colourOf(B, "blood", "#c03020"));
         }
     }
+    for (const Stuck& k : stuck_)   // LR-234: the misses in the ground, slanted the way they flew
+        drawMissile(c, k.weapon, k.x, k.y, 0.0, k.dx, k.dy, -0.6, 0.0, sc);
     for (const Particle& p : parts_) {
         float sx, sy;
         c.toScreen(p.x, p.y, sx, sy);

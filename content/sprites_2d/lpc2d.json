@@ -46,6 +46,106 @@
     1,
     4
    ]
+  },
+  "slash": {
+   "anim": "slash",
+   "frames": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "standin": {
+    "anim": "walk",
+    "frame": 0
+   },
+   "fallback": "work",
+   "hit": 3
+  },
+  "thrust": {
+   "anim": "thrust",
+   "frames": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "standin": {
+    "anim": "walk",
+    "frame": 0
+   },
+   "fallback": "slash",
+   "hit": 5
+  },
+  "shoot": {
+   "anim": "shoot",
+   "frames": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "standin": {
+    "anim": "walk",
+    "frame": 0
+   },
+   "fallback": "slash",
+   "hit": 9
+  },
+  "cast": {
+   "anim": "spellcast",
+   "frames": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "standin": {
+    "anim": "walk",
+    "frame": 0
+   },
+   "fallback": "slash",
+   "hit": 5
+  },
+  "hurt": {
+   "anim": "hurt",
+   "row": 0,
+   "frames": [
+    0,
+    1
+   ],
+   "hit": 1
+  },
+  "fall": {
+   "anim": "hurt",
+   "row": 0,
+   "frames": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "hit": 5
   }
  },
  "outline_luma": 48,
@@ -1751,15 +1851,24 @@
    "paths": {
     "m": {
      "walk": "body/bodies/male/walk.png",
-     "slash": "body/bodies/male/slash.png"
+     "slash": "body/bodies/male/slash.png",
+     "thrust": "body/bodies/male/thrust.png",
+     "shoot": "body/bodies/male/shoot.png",
+     "spellcast": "body/bodies/male/spellcast.png",
+     "hurt": "body/bodies/male/hurt.png"
     },
     "f": {
      "walk": "body/bodies/female/walk.png",
-     "slash": "body/bodies/female/slash.png"
+     "slash": "body/bodies/female/slash.png",
+     "thrust": "body/bodies/female/thrust.png",
+     "shoot": "body/bodies/female/shoot.png",
+     "spellcast": "body/bodies/female/spellcast.png",
+     "hurt": "body/bodies/female/hurt.png"
     },
     "c": {
      "walk": "body/bodies/child/walk.png",
-     "slash": "body/bodies/child/slash.png"
+     "slash": "body/bodies/child/slash.png",
+     "hurt": "body/bodies/child/hurt.png"
     }
    },
    "credits": [
@@ -1773,15 +1882,27 @@
    "paths": {
     "m": {
      "walk": "head/heads/human/male/walk.png",
-     "slash": "head/heads/human/male/slash.png"
+     "slash": "head/heads/human/male/slash.png",
+     "thrust": "head/heads/human/male/thrust.png",
+     "shoot": "head/heads/human/male/shoot.png",
+     "spellcast": "head/heads/human/male/spellcast.png",
+     "hurt": "head/heads/human/male/hurt.png"
     },
     "f": {
      "walk": "head/heads/human/female/walk.png",
-     "slash": "head/heads/human/female/slash.png"
+     "slash": "head/heads/human/female/slash.png",
+     "thrust": "head/heads/human/female/thrust.png",
+     "shoot": "head/heads/human/female/shoot.png",
+     "spellcast": "head/heads/human/female/spellcast.png",
+     "hurt": "head/heads/human/female/hurt.png"
     },
     "c": {
      "walk": "head/heads/human/child/walk.png",
-     "slash": "head/heads/human/child/slash.png"
+     "slash": "head/heads/human/child/slash.png",
+     "thrust": "head/heads/human/child/thrust.png",
+     "shoot": "head/heads/human/child/shoot.png",
+     "spellcast": "head/heads/human/child/spellcast.png",
+     "hurt": "head/heads/human/child/hurt.png"
     }
    },
    "credits": [
@@ -1796,15 +1917,27 @@
    "paths": {
     "m": {
      "walk": "head/ears/long/adult/walk.png",
-     "slash": "head/ears/long/adult/slash.png"
+     "slash": "head/ears/long/adult/slash.png",
+     "thrust": "head/ears/long/adult/thrust.png",
+     "shoot": "head/ears/long/adult/shoot.png",
+     "spellcast": "head/ears/long/adult/spellcast.png",
+     "hurt": "head/ears/long/adult/hurt.png"
     },
     "f": {
      "walk": "head/ears/long/adult/walk.png",
-     "slash": "head/ears/long/adult/slash.png"
+     "slash": "head/ears/long/adult/slash.png",
+     "thrust": "head/ears/long/adult/thrust.png",
+     "shoot": "head/ears/long/adult/shoot.png",
+     "spellcast": "head/ears/long/adult/spellcast.png",
+     "hurt": "head/ears/long/adult/hurt.png"
     },
     "c": {
      "walk": "head/ears/long/child/walk.png",
-     "slash": "head/ears/long/child/slash.png"
+     "slash": "head/ears/long/child/slash.png",
+     "thrust": "head/ears/long/child/thrust.png",
+     "shoot": "head/ears/long/child/shoot.png",
+     "spellcast": "head/ears/long/child/spellcast.png",
+     "hurt": "head/ears/long/child/hurt.png"
     }
    },
    "credits": [
@@ -1816,15 +1949,27 @@
    "paths": {
     "m": {
      "walk": "head/ears/medium/adult/walk.png",
-     "slash": "head/ears/medium/adult/slash.png"
+     "slash": "head/ears/medium/adult/slash.png",
+     "thrust": "head/ears/medium/adult/thrust.png",
+     "shoot": "head/ears/medium/adult/shoot.png",
+     "spellcast": "head/ears/medium/adult/spellcast.png",
+     "hurt": "head/ears/medium/adult/hurt.png"
     },
     "f": {
      "walk": "head/ears/medium/adult/walk.png",
-     "slash": "head/ears/medium/adult/slash.png"
+     "slash": "head/ears/medium/adult/slash.png",
+     "thrust": "head/ears/medium/adult/thrust.png",
+     "shoot": "head/ears/medium/adult/shoot.png",
+     "spellcast": "head/ears/medium/adult/spellcast.png",
+     "hurt": "head/ears/medium/adult/hurt.png"
     },
     "c": {
      "walk": "head/ears/medium/child/walk.png",
-     "slash": "head/ears/medium/child/slash.png"
+     "slash": "head/ears/medium/child/slash.png",
+     "thrust": "head/ears/medium/child/thrust.png",
+     "shoot": "head/ears/medium/child/shoot.png",
+     "spellcast": "head/ears/medium/child/spellcast.png",
+     "hurt": "head/ears/medium/child/hurt.png"
     }
    },
    "credits": [
@@ -1836,11 +1981,19 @@
    "paths": {
     "m": {
      "walk": "hair/plain/adult/walk.png",
-     "slash": "hair/plain/adult/slash.png"
+     "slash": "hair/plain/adult/slash.png",
+     "thrust": "hair/plain/adult/thrust.png",
+     "shoot": "hair/plain/adult/shoot.png",
+     "spellcast": "hair/plain/adult/spellcast.png",
+     "hurt": "hair/plain/adult/hurt.png"
     },
     "f": {
      "walk": "hair/plain/adult/walk.png",
-     "slash": "hair/plain/adult/slash.png"
+     "slash": "hair/plain/adult/slash.png",
+     "thrust": "hair/plain/adult/thrust.png",
+     "shoot": "hair/plain/adult/shoot.png",
+     "spellcast": "hair/plain/adult/spellcast.png",
+     "hurt": "hair/plain/adult/hurt.png"
     }
    },
    "credits": [
@@ -1852,11 +2005,19 @@
    "paths": {
     "m": {
      "walk": "hair/long_straight/adult/walk.png",
-     "slash": "hair/long_straight/adult/slash.png"
+     "slash": "hair/long_straight/adult/slash.png",
+     "thrust": "hair/long_straight/adult/thrust.png",
+     "shoot": "hair/long_straight/adult/shoot.png",
+     "spellcast": "hair/long_straight/adult/spellcast.png",
+     "hurt": "hair/long_straight/adult/hurt.png"
     },
     "f": {
      "walk": "hair/long_straight/adult/walk.png",
-     "slash": "hair/long_straight/adult/slash.png"
+     "slash": "hair/long_straight/adult/slash.png",
+     "thrust": "hair/long_straight/adult/thrust.png",
+     "shoot": "hair/long_straight/adult/shoot.png",
+     "spellcast": "hair/long_straight/adult/spellcast.png",
+     "hurt": "hair/long_straight/adult/hurt.png"
     }
    },
    "credits": [
@@ -1868,11 +2029,19 @@
    "paths": {
     "m": {
      "walk": "hair/bob/adult/walk.png",
-     "slash": "hair/bob/adult/slash.png"
+     "slash": "hair/bob/adult/slash.png",
+     "thrust": "hair/bob/adult/thrust.png",
+     "shoot": "hair/bob/adult/shoot.png",
+     "spellcast": "hair/bob/adult/spellcast.png",
+     "hurt": "hair/bob/adult/hurt.png"
     },
     "f": {
      "walk": "hair/bob/adult/walk.png",
-     "slash": "hair/bob/adult/slash.png"
+     "slash": "hair/bob/adult/slash.png",
+     "thrust": "hair/bob/adult/thrust.png",
+     "shoot": "hair/bob/adult/shoot.png",
+     "spellcast": "hair/bob/adult/spellcast.png",
+     "hurt": "hair/bob/adult/hurt.png"
     }
    },
    "credits": [
@@ -1884,11 +2053,19 @@
    "paths": {
     "m": {
      "walk": "hair/braid/adult/fg/walk.png",
-     "slash": "hair/braid/adult/fg/slash.png"
+     "slash": "hair/braid/adult/fg/slash.png",
+     "thrust": "hair/braid/adult/fg/thrust.png",
+     "shoot": "hair/braid/adult/fg/shoot.png",
+     "spellcast": "hair/braid/adult/fg/spellcast.png",
+     "hurt": "hair/braid/adult/fg/hurt.png"
     },
     "f": {
      "walk": "hair/braid/adult/fg/walk.png",
-     "slash": "hair/braid/adult/fg/slash.png"
+     "slash": "hair/braid/adult/fg/slash.png",
+     "thrust": "hair/braid/adult/fg/thrust.png",
+     "shoot": "hair/braid/adult/fg/shoot.png",
+     "spellcast": "hair/braid/adult/fg/spellcast.png",
+     "hurt": "hair/braid/adult/fg/hurt.png"
     }
    },
    "credits": [
@@ -1900,11 +2077,19 @@
    "paths": {
     "m": {
      "walk": "hair/braid/adult/bg/walk.png",
-     "slash": "hair/braid/adult/bg/slash.png"
+     "slash": "hair/braid/adult/bg/slash.png",
+     "thrust": "hair/braid/adult/bg/thrust.png",
+     "shoot": "hair/braid/adult/bg/shoot.png",
+     "spellcast": "hair/braid/adult/bg/spellcast.png",
+     "hurt": "hair/braid/adult/bg/hurt.png"
     },
     "f": {
      "walk": "hair/braid/adult/bg/walk.png",
-     "slash": "hair/braid/adult/bg/slash.png"
+     "slash": "hair/braid/adult/bg/slash.png",
+     "thrust": "hair/braid/adult/bg/thrust.png",
+     "shoot": "hair/braid/adult/bg/shoot.png",
+     "spellcast": "hair/braid/adult/bg/spellcast.png",
+     "hurt": "hair/braid/adult/bg/hurt.png"
     }
    },
    "credits": [
@@ -1916,11 +2101,19 @@
    "paths": {
     "m": {
      "walk": "hair/bangs_bun/adult/walk.png",
-     "slash": "hair/bangs_bun/adult/slash.png"
+     "slash": "hair/bangs_bun/adult/slash.png",
+     "thrust": "hair/bangs_bun/adult/thrust.png",
+     "shoot": "hair/bangs_bun/adult/shoot.png",
+     "spellcast": "hair/bangs_bun/adult/spellcast.png",
+     "hurt": "hair/bangs_bun/adult/hurt.png"
     },
     "f": {
      "walk": "hair/bangs_bun/adult/walk.png",
-     "slash": "hair/bangs_bun/adult/slash.png"
+     "slash": "hair/bangs_bun/adult/slash.png",
+     "thrust": "hair/bangs_bun/adult/thrust.png",
+     "shoot": "hair/bangs_bun/adult/shoot.png",
+     "spellcast": "hair/bangs_bun/adult/spellcast.png",
+     "hurt": "hair/bangs_bun/adult/hurt.png"
     }
    },
    "credits": [
@@ -1932,11 +2125,19 @@
    "paths": {
     "m": {
      "walk": "hair/high_ponytail/adult/fg/walk.png",
-     "slash": "hair/high_ponytail/adult/fg/slash.png"
+     "slash": "hair/high_ponytail/adult/fg/slash.png",
+     "thrust": "hair/high_ponytail/adult/fg/thrust.png",
+     "shoot": "hair/high_ponytail/adult/fg/shoot.png",
+     "spellcast": "hair/high_ponytail/adult/fg/spellcast.png",
+     "hurt": "hair/high_ponytail/adult/fg/hurt.png"
     },
     "f": {
      "walk": "hair/high_ponytail/adult/fg/walk.png",
-     "slash": "hair/high_ponytail/adult/fg/slash.png"
+     "slash": "hair/high_ponytail/adult/fg/slash.png",
+     "thrust": "hair/high_ponytail/adult/fg/thrust.png",
+     "shoot": "hair/high_ponytail/adult/fg/shoot.png",
+     "spellcast": "hair/high_ponytail/adult/fg/spellcast.png",
+     "hurt": "hair/high_ponytail/adult/fg/hurt.png"
     }
    },
    "credits": [
@@ -1948,11 +2149,19 @@
    "paths": {
     "m": {
      "walk": "hair/high_ponytail/adult/bg/walk.png",
-     "slash": "hair/high_ponytail/adult/bg/slash.png"
+     "slash": "hair/high_ponytail/adult/bg/slash.png",
+     "thrust": "hair/high_ponytail/adult/bg/thrust.png",
+     "shoot": "hair/high_ponytail/adult/bg/shoot.png",
+     "spellcast": "hair/high_ponytail/adult/bg/spellcast.png",
+     "hurt": "hair/high_ponytail/adult/bg/hurt.png"
     },
     "f": {
      "walk": "hair/high_ponytail/adult/bg/walk.png",
-     "slash": "hair/high_ponytail/adult/bg/slash.png"
+     "slash": "hair/high_ponytail/adult/bg/slash.png",
+     "thrust": "hair/high_ponytail/adult/bg/thrust.png",
+     "shoot": "hair/high_ponytail/adult/bg/shoot.png",
+     "spellcast": "hair/high_ponytail/adult/bg/spellcast.png",
+     "hurt": "hair/high_ponytail/adult/bg/hurt.png"
     }
    },
    "credits": [
@@ -1964,11 +2173,19 @@
    "paths": {
     "m": {
      "walk": "hair/curly_short/adult/walk.png",
-     "slash": "hair/curly_short/adult/slash.png"
+     "slash": "hair/curly_short/adult/slash.png",
+     "thrust": "hair/curly_short/adult/thrust.png",
+     "shoot": "hair/curly_short/adult/shoot.png",
+     "spellcast": "hair/curly_short/adult/spellcast.png",
+     "hurt": "hair/curly_short/adult/hurt.png"
     },
     "f": {
      "walk": "hair/curly_short/adult/walk.png",
-     "slash": "hair/curly_short/adult/slash.png"
+     "slash": "hair/curly_short/adult/slash.png",
+     "thrust": "hair/curly_short/adult/thrust.png",
+     "shoot": "hair/curly_short/adult/shoot.png",
+     "spellcast": "hair/curly_short/adult/spellcast.png",
+     "hurt": "hair/curly_short/adult/hurt.png"
     }
    },
    "credits": [
@@ -1980,11 +2197,19 @@
    "paths": {
     "m": {
      "walk": "hair/spiked/adult/walk.png",
-     "slash": "hair/spiked/adult/slash.png"
+     "slash": "hair/spiked/adult/slash.png",
+     "thrust": "hair/spiked/adult/thrust.png",
+     "shoot": "hair/spiked/adult/shoot.png",
+     "spellcast": "hair/spiked/adult/spellcast.png",
+     "hurt": "hair/spiked/adult/hurt.png"
     },
     "f": {
      "walk": "hair/spiked/adult/walk.png",
-     "slash": "hair/spiked/adult/slash.png"
+     "slash": "hair/spiked/adult/slash.png",
+     "thrust": "hair/spiked/adult/thrust.png",
+     "shoot": "hair/spiked/adult/shoot.png",
+     "spellcast": "hair/spiked/adult/spellcast.png",
+     "hurt": "hair/spiked/adult/hurt.png"
     }
    },
    "credits": [
@@ -1996,7 +2221,11 @@
    "paths": {
     "c": {
      "walk": "hair/relm_short/child/walk.png",
-     "slash": "hair/relm_short/child/slash.png"
+     "slash": "hair/relm_short/child/slash.png",
+     "thrust": "hair/relm_short/child/thrust.png",
+     "shoot": "hair/relm_short/child/shoot.png",
+     "spellcast": "hair/relm_short/child/spellcast.png",
+     "hurt": "hair/relm_short/child/hurt.png"
     }
    },
    "credits": [
@@ -2008,7 +2237,11 @@
    "paths": {
     "c": {
      "walk": "hair/wavy/child/walk.png",
-     "slash": "hair/wavy/child/slash.png"
+     "slash": "hair/wavy/child/slash.png",
+     "thrust": "hair/wavy/child/thrust.png",
+     "shoot": "hair/wavy/child/shoot.png",
+     "spellcast": "hair/wavy/child/spellcast.png",
+     "hurt": "hair/wavy/child/hurt.png"
     }
    },
    "credits": [
@@ -2020,7 +2253,11 @@
    "paths": {
     "m": {
      "walk": "beards/beard/medium/walk.png",
-     "slash": "beards/beard/medium/slash.png"
+     "slash": "beards/beard/medium/slash.png",
+     "thrust": "beards/beard/medium/thrust.png",
+     "shoot": "beards/beard/medium/shoot.png",
+     "spellcast": "beards/beard/medium/spellcast.png",
+     "hurt": "beards/beard/medium/hurt.png"
     }
    },
    "credits": [
@@ -2032,7 +2269,11 @@
    "paths": {
     "m": {
      "walk": "beards/beard/winter/male/walk.png",
-     "slash": "beards/beard/winter/male/slash.png"
+     "slash": "beards/beard/winter/male/slash.png",
+     "thrust": "beards/beard/winter/male/thrust.png",
+     "shoot": "beards/beard/winter/male/shoot.png",
+     "spellcast": "beards/beard/winter/male/spellcast.png",
+     "hurt": "beards/beard/winter/male/hurt.png"
     }
    },
    "credits": [
@@ -2044,7 +2285,11 @@
    "paths": {
     "m": {
      "walk": "beards/beard/trimmed/walk.png",
-     "slash": "beards/beard/trimmed/slash.png"
+     "slash": "beards/beard/trimmed/slash.png",
+     "thrust": "beards/beard/trimmed/thrust.png",
+     "shoot": "beards/beard/trimmed/shoot.png",
+     "spellcast": "beards/beard/trimmed/spellcast.png",
+     "hurt": "beards/beard/trimmed/hurt.png"
     }
    },
    "credits": [
@@ -2056,7 +2301,11 @@
    "paths": {
     "m": {
      "walk": "beards/mustache/walrus/walk.png",
-     "slash": "beards/mustache/walrus/slash.png"
+     "slash": "beards/mustache/walrus/slash.png",
+     "thrust": "beards/mustache/walrus/thrust.png",
+     "shoot": "beards/mustache/walrus/shoot.png",
+     "spellcast": "beards/mustache/walrus/spellcast.png",
+     "hurt": "beards/mustache/walrus/hurt.png"
     }
    },
    "credits": [
@@ -2068,7 +2317,11 @@
    "paths": {
     "m": {
      "walk": "beards/mustache/horseshoe/walk.png",
-     "slash": "beards/mustache/horseshoe/slash.png"
+     "slash": "beards/mustache/horseshoe/slash.png",
+     "thrust": "beards/mustache/horseshoe/thrust.png",
+     "shoot": "beards/mustache/horseshoe/shoot.png",
+     "spellcast": "beards/mustache/horseshoe/spellcast.png",
+     "hurt": "beards/mustache/horseshoe/hurt.png"
     }
    },
    "credits": [
@@ -2080,11 +2333,19 @@
    "paths": {
     "m": {
      "walk": "torso/clothes/shortsleeve/shortsleeve/male/walk.png",
-     "slash": "torso/clothes/shortsleeve/shortsleeve/male/slash.png"
+     "slash": "torso/clothes/shortsleeve/shortsleeve/male/slash.png",
+     "thrust": "torso/clothes/shortsleeve/shortsleeve/male/thrust.png",
+     "shoot": "torso/clothes/shortsleeve/shortsleeve/male/shoot.png",
+     "spellcast": "torso/clothes/shortsleeve/shortsleeve/male/spellcast.png",
+     "hurt": "torso/clothes/shortsleeve/shortsleeve/male/hurt.png"
     },
     "f": {
      "walk": "torso/clothes/shortsleeve/shortsleeve/female/walk.png",
-     "slash": "torso/clothes/shortsleeve/shortsleeve/female/slash.png"
+     "slash": "torso/clothes/shortsleeve/shortsleeve/female/slash.png",
+     "thrust": "torso/clothes/shortsleeve/shortsleeve/female/thrust.png",
+     "shoot": "torso/clothes/shortsleeve/shortsleeve/female/shoot.png",
+     "spellcast": "torso/clothes/shortsleeve/shortsleeve/female/spellcast.png",
+     "hurt": "torso/clothes/shortsleeve/shortsleeve/female/hurt.png"
     }
    },
    "credits": [
@@ -2097,11 +2358,19 @@
    "paths": {
     "m": {
      "walk": "torso/clothes/longsleeve/longsleeve/male/walk.png",
-     "slash": "torso/clothes/longsleeve/longsleeve/male/slash.png"
+     "slash": "torso/clothes/longsleeve/longsleeve/male/slash.png",
+     "thrust": "torso/clothes/longsleeve/longsleeve/male/thrust.png",
+     "shoot": "torso/clothes/longsleeve/longsleeve/male/shoot.png",
+     "spellcast": "torso/clothes/longsleeve/longsleeve/male/spellcast.png",
+     "hurt": "torso/clothes/longsleeve/longsleeve/male/hurt.png"
     },
     "f": {
      "walk": "torso/clothes/longsleeve/longsleeve/female/walk.png",
-     "slash": "torso/clothes/longsleeve/longsleeve/female/slash.png"
+     "slash": "torso/clothes/longsleeve/longsleeve/female/slash.png",
+     "thrust": "torso/clothes/longsleeve/longsleeve/female/thrust.png",
+     "shoot": "torso/clothes/longsleeve/longsleeve/female/shoot.png",
+     "spellcast": "torso/clothes/longsleeve/longsleeve/female/spellcast.png",
+     "hurt": "torso/clothes/longsleeve/longsleeve/female/hurt.png"
     }
    },
    "credits": [
@@ -2114,11 +2383,19 @@
    "paths": {
     "m": {
      "walk": "torso/clothes/sleeveless/sleeveless2/male/walk.png",
-     "slash": "torso/clothes/sleeveless/sleeveless2/male/slash.png"
+     "slash": "torso/clothes/sleeveless/sleeveless2/male/slash.png",
+     "thrust": "torso/clothes/sleeveless/sleeveless2/male/thrust.png",
+     "shoot": "torso/clothes/sleeveless/sleeveless2/male/shoot.png",
+     "spellcast": "torso/clothes/sleeveless/sleeveless2/male/spellcast.png",
+     "hurt": "torso/clothes/sleeveless/sleeveless2/male/hurt.png"
     },
     "f": {
      "walk": "torso/clothes/sleeveless/sleeveless2/female/walk.png",
-     "slash": "torso/clothes/sleeveless/sleeveless2/female/slash.png"
+     "slash": "torso/clothes/sleeveless/sleeveless2/female/slash.png",
+     "thrust": "torso/clothes/sleeveless/sleeveless2/female/thrust.png",
+     "shoot": "torso/clothes/sleeveless/sleeveless2/female/shoot.png",
+     "spellcast": "torso/clothes/sleeveless/sleeveless2/female/spellcast.png",
+     "hurt": "torso/clothes/sleeveless/sleeveless2/female/hurt.png"
     }
    },
    "credits": [
@@ -2130,7 +2407,11 @@
    "paths": {
     "f": {
      "walk": "torso/clothes/tunic/female/walk/gray.png",
-     "slash": "torso/clothes/tunic/female/slash/gray.png"
+     "slash": "torso/clothes/tunic/female/slash/gray.png",
+     "thrust": "torso/clothes/tunic/female/thrust/gray.png",
+     "shoot": "torso/clothes/tunic/female/shoot/gray.png",
+     "spellcast": "torso/clothes/tunic/female/spellcast/gray.png",
+     "hurt": "torso/clothes/tunic/female/hurt/gray.png"
     }
    },
    "credits": [
@@ -2142,7 +2423,11 @@
    "paths": {
     "f": {
      "walk": "torso/clothes/blouse_longsleeve/female/walk/gray.png",
-     "slash": "torso/clothes/blouse_longsleeve/female/slash/gray.png"
+     "slash": "torso/clothes/blouse_longsleeve/female/slash/gray.png",
+     "thrust": "torso/clothes/blouse_longsleeve/female/thrust/gray.png",
+     "shoot": "torso/clothes/blouse_longsleeve/female/shoot/gray.png",
+     "spellcast": "torso/clothes/blouse_longsleeve/female/spellcast/gray.png",
+     "hurt": "torso/clothes/blouse_longsleeve/female/hurt/gray.png"
     }
    },
    "credits": [
@@ -2154,7 +2439,11 @@
    "paths": {
     "f": {
      "walk": "dress/slit/female/walk/gray.png",
-     "slash": "dress/slit/female/slash/gray.png"
+     "slash": "dress/slit/female/slash/gray.png",
+     "thrust": "dress/slit/female/thrust/gray.png",
+     "shoot": "dress/slit/female/shoot/gray.png",
+     "spellcast": "dress/slit/female/spellcast/gray.png",
+     "hurt": "dress/slit/female/hurt/gray.png"
     }
    },
    "credits": [
@@ -2166,7 +2455,11 @@
    "paths": {
     "f": {
      "walk": "dress/bodice/female/walk/gray.png",
-     "slash": "dress/bodice/female/slash/gray.png"
+     "slash": "dress/bodice/female/slash/gray.png",
+     "thrust": "dress/bodice/female/thrust/gray.png",
+     "shoot": "dress/bodice/female/shoot/gray.png",
+     "spellcast": "dress/bodice/female/spellcast/gray.png",
+     "hurt": "dress/bodice/female/hurt/gray.png"
     }
    },
    "credits": [
@@ -2178,11 +2471,19 @@
    "paths": {
     "m": {
      "walk": "torso/jacket/tabard/male/walk/gray.png",
-     "slash": "torso/jacket/tabard/male/slash/gray.png"
+     "slash": "torso/jacket/tabard/male/slash/gray.png",
+     "thrust": "torso/jacket/tabard/male/thrust/gray.png",
+     "shoot": "torso/jacket/tabard/male/shoot/gray.png",
+     "spellcast": "torso/jacket/tabard/male/spellcast/gray.png",
+     "hurt": "torso/jacket/tabard/male/hurt/gray.png"
     },
     "f": {
      "walk": "torso/jacket/tabard/female/walk/gray.png",
-     "slash": "torso/jacket/tabard/female/slash/gray.png"
+     "slash": "torso/jacket/tabard/female/slash/gray.png",
+     "thrust": "torso/jacket/tabard/female/thrust/gray.png",
+     "shoot": "torso/jacket/tabard/female/shoot/gray.png",
+     "spellcast": "torso/jacket/tabard/female/spellcast/gray.png",
+     "hurt": "torso/jacket/tabard/female/hurt/gray.png"
     }
    },
    "credits": [
@@ -2206,11 +2507,19 @@
    "paths": {
     "m": {
      "walk": "legs/skirts/plain/male/walk.png",
-     "slash": "legs/skirts/plain/male/slash.png"
+     "slash": "legs/skirts/plain/male/slash.png",
+     "thrust": "legs/skirts/plain/male/thrust.png",
+     "shoot": "legs/skirts/plain/male/shoot.png",
+     "spellcast": "legs/skirts/plain/male/spellcast.png",
+     "hurt": "legs/skirts/plain/male/hurt.png"
     },
     "f": {
      "walk": "legs/skirts/plain/thin/walk.png",
-     "slash": "legs/skirts/plain/thin/slash.png"
+     "slash": "legs/skirts/plain/thin/slash.png",
+     "thrust": "legs/skirts/plain/thin/thrust.png",
+     "shoot": "legs/skirts/plain/thin/shoot.png",
+     "spellcast": "legs/skirts/plain/thin/spellcast.png",
+     "hurt": "legs/skirts/plain/thin/hurt.png"
     }
    },
    "credits": [
@@ -2222,7 +2531,11 @@
    "paths": {
     "f": {
      "walk": "legs/skirts/straight/thin/walk.png",
-     "slash": "legs/skirts/straight/thin/slash.png"
+     "slash": "legs/skirts/straight/thin/slash.png",
+     "thrust": "legs/skirts/straight/thin/thrust.png",
+     "shoot": "legs/skirts/straight/thin/shoot.png",
+     "spellcast": "legs/skirts/straight/thin/spellcast.png",
+     "hurt": "legs/skirts/straight/thin/hurt.png"
     }
    },
    "credits": [
@@ -2234,11 +2547,19 @@
    "paths": {
     "m": {
      "walk": "legs/skirts/legion/male/walk.png",
-     "slash": "legs/skirts/legion/male/slash.png"
+     "slash": "legs/skirts/legion/male/slash.png",
+     "thrust": "legs/skirts/legion/male/thrust.png",
+     "shoot": "legs/skirts/legion/male/shoot.png",
+     "spellcast": "legs/skirts/legion/male/spellcast.png",
+     "hurt": "legs/skirts/legion/male/hurt.png"
     },
     "f": {
      "walk": "legs/skirts/legion/thin/walk.png",
-     "slash": "legs/skirts/legion/thin/slash.png"
+     "slash": "legs/skirts/legion/thin/slash.png",
+     "thrust": "legs/skirts/legion/thin/thrust.png",
+     "shoot": "legs/skirts/legion/thin/shoot.png",
+     "spellcast": "legs/skirts/legion/thin/spellcast.png",
+     "hurt": "legs/skirts/legion/thin/hurt.png"
     }
    },
    "credits": [
@@ -2250,11 +2571,19 @@
    "paths": {
     "m": {
      "walk": "legs/pants/male/walk.png",
-     "slash": "legs/pants/male/slash.png"
+     "slash": "legs/pants/male/slash.png",
+     "thrust": "legs/pants/male/thrust.png",
+     "shoot": "legs/pants/male/shoot.png",
+     "spellcast": "legs/pants/male/spellcast.png",
+     "hurt": "legs/pants/male/hurt.png"
     },
     "f": {
      "walk": "legs/pants/thin/walk.png",
-     "slash": "legs/pants/thin/slash.png"
+     "slash": "legs/pants/thin/slash.png",
+     "thrust": "legs/pants/thin/thrust.png",
+     "shoot": "legs/pants/thin/shoot.png",
+     "spellcast": "legs/pants/thin/spellcast.png",
+     "hurt": "legs/pants/thin/hurt.png"
     }
    },
    "credits": [
@@ -2267,11 +2596,19 @@
    "paths": {
     "m": {
      "walk": "legs/pantaloons/male/walk.png",
-     "slash": "legs/pantaloons/male/slash.png"
+     "slash": "legs/pantaloons/male/slash.png",
+     "thrust": "legs/pantaloons/male/thrust.png",
+     "shoot": "legs/pantaloons/male/shoot.png",
+     "spellcast": "legs/pantaloons/male/spellcast.png",
+     "hurt": "legs/pantaloons/male/hurt.png"
     },
     "f": {
      "walk": "legs/pantaloons/thin/walk.png",
-     "slash": "legs/pantaloons/thin/slash.png"
+     "slash": "legs/pantaloons/thin/slash.png",
+     "thrust": "legs/pantaloons/thin/thrust.png",
+     "shoot": "legs/pantaloons/thin/shoot.png",
+     "spellcast": "legs/pantaloons/thin/spellcast.png",
+     "hurt": "legs/pantaloons/thin/hurt.png"
     }
    },
    "credits": [
@@ -2284,11 +2621,19 @@
    "paths": {
     "m": {
      "walk": "legs/shorts/shorts/male/walk.png",
-     "slash": "legs/shorts/shorts/male/slash.png"
+     "slash": "legs/shorts/shorts/male/slash.png",
+     "thrust": "legs/shorts/shorts/male/thrust.png",
+     "shoot": "legs/shorts/shorts/male/shoot.png",
+     "spellcast": "legs/shorts/shorts/male/spellcast.png",
+     "hurt": "legs/shorts/shorts/male/hurt.png"
     },
     "f": {
      "walk": "legs/shorts/shorts/thin/walk.png",
-     "slash": "legs/shorts/shorts/thin/slash.png"
+     "slash": "legs/shorts/shorts/thin/slash.png",
+     "thrust": "legs/shorts/shorts/thin/thrust.png",
+     "shoot": "legs/shorts/shorts/thin/shoot.png",
+     "spellcast": "legs/shorts/shorts/thin/spellcast.png",
+     "hurt": "legs/shorts/shorts/thin/hurt.png"
     }
    },
    "credits": [
@@ -2323,11 +2668,19 @@
    "paths": {
     "m": {
      "walk": "feet/sandals/male/walk.png",
-     "slash": "feet/sandals/male/slash.png"
+     "slash": "feet/sandals/male/slash.png",
+     "thrust": "feet/sandals/male/thrust.png",
+     "shoot": "feet/sandals/male/shoot.png",
+     "spellcast": "feet/sandals/male/spellcast.png",
+     "hurt": "feet/sandals/male/hurt.png"
     },
     "f": {
      "walk": "feet/sandals/thin/walk.png",
-     "slash": "feet/sandals/thin/slash.png"
+     "slash": "feet/sandals/thin/slash.png",
+     "thrust": "feet/sandals/thin/thrust.png",
+     "shoot": "feet/sandals/thin/shoot.png",
+     "spellcast": "feet/sandals/thin/spellcast.png",
+     "hurt": "feet/sandals/thin/hurt.png"
     }
    },
    "credits": [
@@ -2339,11 +2692,19 @@
    "paths": {
     "m": {
      "walk": "feet/boots/basic/male/walk.png",
-     "slash": "feet/boots/basic/male/slash.png"
+     "slash": "feet/boots/basic/male/slash.png",
+     "thrust": "feet/boots/basic/male/thrust.png",
+     "shoot": "feet/boots/basic/male/shoot.png",
+     "spellcast": "feet/boots/basic/male/spellcast.png",
+     "hurt": "feet/boots/basic/male/hurt.png"
     },
     "f": {
      "walk": "feet/boots/basic/thin/walk.png",
-     "slash": "feet/boots/basic/thin/slash.png"
+     "slash": "feet/boots/basic/thin/slash.png",
+     "thrust": "feet/boots/basic/thin/thrust.png",
+     "shoot": "feet/boots/basic/thin/shoot.png",
+     "spellcast": "feet/boots/basic/thin/spellcast.png",
+     "hurt": "feet/boots/basic/thin/hurt.png"
     }
    },
    "credits": [
@@ -2356,11 +2717,19 @@
    "paths": {
     "m": {
      "walk": "feet/boots/fold/male/walk.png",
-     "slash": "feet/boots/fold/male/slash.png"
+     "slash": "feet/boots/fold/male/slash.png",
+     "thrust": "feet/boots/fold/male/thrust.png",
+     "shoot": "feet/boots/fold/male/shoot.png",
+     "spellcast": "feet/boots/fold/male/spellcast.png",
+     "hurt": "feet/boots/fold/male/hurt.png"
     },
     "f": {
      "walk": "feet/boots/fold/thin/walk.png",
-     "slash": "feet/boots/fold/thin/slash.png"
+     "slash": "feet/boots/fold/thin/slash.png",
+     "thrust": "feet/boots/fold/thin/thrust.png",
+     "shoot": "feet/boots/fold/thin/shoot.png",
+     "spellcast": "feet/boots/fold/thin/spellcast.png",
+     "hurt": "feet/boots/fold/thin/hurt.png"
     }
    },
    "credits": [
@@ -2372,11 +2741,19 @@
    "paths": {
     "m": {
      "walk": "feet/shoes/basic/male/walk.png",
-     "slash": "feet/shoes/basic/male/slash.png"
+     "slash": "feet/shoes/basic/male/slash.png",
+     "thrust": "feet/shoes/basic/male/thrust.png",
+     "shoot": "feet/shoes/basic/male/shoot.png",
+     "spellcast": "feet/shoes/basic/male/spellcast.png",
+     "hurt": "feet/shoes/basic/male/hurt.png"
     },
     "f": {
      "walk": "feet/shoes/basic/thin/walk.png",
-     "slash": "feet/shoes/basic/thin/slash.png"
+     "slash": "feet/shoes/basic/thin/slash.png",
+     "thrust": "feet/shoes/basic/thin/thrust.png",
+     "shoot": "feet/shoes/basic/thin/shoot.png",
+     "spellcast": "feet/shoes/basic/thin/spellcast.png",
+     "hurt": "feet/shoes/basic/thin/hurt.png"
     }
    },
    "credits": [
@@ -2389,11 +2766,19 @@
    "paths": {
     "m": {
      "walk": "torso/waist/belt_leather/male/walk.png",
-     "slash": "torso/waist/belt_leather/male/slash.png"
+     "slash": "torso/waist/belt_leather/male/slash.png",
+     "thrust": "torso/waist/belt_leather/male/thrust.png",
+     "shoot": "torso/waist/belt_leather/male/shoot.png",
+     "spellcast": "torso/waist/belt_leather/male/spellcast.png",
+     "hurt": "torso/waist/belt_leather/male/hurt.png"
     },
     "f": {
      "walk": "torso/waist/belt_leather/female/walk.png",
-     "slash": "torso/waist/belt_leather/female/slash.png"
+     "slash": "torso/waist/belt_leather/female/slash.png",
+     "thrust": "torso/waist/belt_leather/female/thrust.png",
+     "shoot": "torso/waist/belt_leather/female/shoot.png",
+     "spellcast": "torso/waist/belt_leather/female/spellcast.png",
+     "hurt": "torso/waist/belt_leather/female/hurt.png"
     }
    },
    "credits": [
@@ -2405,11 +2790,19 @@
    "paths": {
     "m": {
      "walk": "torso/waist/sash/male/walk.png",
-     "slash": "torso/waist/sash/male/slash.png"
+     "slash": "torso/waist/sash/male/slash.png",
+     "thrust": "torso/waist/sash/male/thrust.png",
+     "shoot": "torso/waist/sash/male/shoot.png",
+     "spellcast": "torso/waist/sash/male/spellcast.png",
+     "hurt": "torso/waist/sash/male/hurt.png"
     },
     "f": {
      "walk": "torso/waist/sash/female/walk.png",
-     "slash": "torso/waist/sash/female/slash.png"
+     "slash": "torso/waist/sash/female/slash.png",
+     "thrust": "torso/waist/sash/female/thrust.png",
+     "shoot": "torso/waist/sash/female/shoot.png",
+     "spellcast": "torso/waist/sash/female/spellcast.png",
+     "hurt": "torso/waist/sash/female/hurt.png"
     }
    },
    "credits": [
@@ -2421,11 +2814,19 @@
    "paths": {
     "m": {
      "walk": "cape/solid/fg/walk.png",
-     "slash": "cape/solid/fg/slash.png"
+     "slash": "cape/solid/fg/slash.png",
+     "thrust": "cape/solid/fg/thrust.png",
+     "shoot": "cape/solid/fg/shoot.png",
+     "spellcast": "cape/solid/fg/spellcast.png",
+     "hurt": "cape/solid/fg/hurt.png"
     },
     "f": {
      "walk": "cape/solid/fg/walk.png",
-     "slash": "cape/solid/fg/slash.png"
+     "slash": "cape/solid/fg/slash.png",
+     "thrust": "cape/solid/fg/thrust.png",
+     "shoot": "cape/solid/fg/shoot.png",
+     "spellcast": "cape/solid/fg/spellcast.png",
+     "hurt": "cape/solid/fg/hurt.png"
     }
    },
    "credits": [
@@ -2437,11 +2838,19 @@
    "paths": {
     "m": {
      "walk": "cape/solid/bg/walk.png",
-     "slash": "cape/solid/bg/slash.png"
+     "slash": "cape/solid/bg/slash.png",
+     "thrust": "cape/solid/bg/thrust.png",
+     "shoot": "cape/solid/bg/shoot.png",
+     "spellcast": "cape/solid/bg/spellcast.png",
+     "hurt": "cape/solid/bg/hurt.png"
     },
     "f": {
      "walk": "cape/solid/bg/walk.png",
-     "slash": "cape/solid/bg/slash.png"
+     "slash": "cape/solid/bg/slash.png",
+     "thrust": "cape/solid/bg/thrust.png",
+     "shoot": "cape/solid/bg/shoot.png",
+     "spellcast": "cape/solid/bg/spellcast.png",
+     "hurt": "cape/solid/bg/hurt.png"
     }
    },
    "credits": [
@@ -2453,11 +2862,19 @@
    "paths": {
     "m": {
      "walk": "neck/necklace/beaded_large/male/walk.png",
-     "slash": "neck/necklace/beaded_large/male/slash.png"
+     "slash": "neck/necklace/beaded_large/male/slash.png",
+     "thrust": "neck/necklace/beaded_large/male/thrust.png",
+     "shoot": "neck/necklace/beaded_large/male/shoot.png",
+     "spellcast": "neck/necklace/beaded_large/male/spellcast.png",
+     "hurt": "neck/necklace/beaded_large/male/hurt.png"
     },
     "f": {
      "walk": "neck/necklace/beaded_large/female/walk.png",
-     "slash": "neck/necklace/beaded_large/female/slash.png"
+     "slash": "neck/necklace/beaded_large/female/slash.png",
+     "thrust": "neck/necklace/beaded_large/female/thrust.png",
+     "shoot": "neck/necklace/beaded_large/female/shoot.png",
+     "spellcast": "neck/necklace/beaded_large/female/spellcast.png",
+     "hurt": "neck/necklace/beaded_large/female/hurt.png"
     }
    },
    "credits": [
@@ -2469,11 +2886,19 @@
    "paths": {
     "m": {
      "walk": "arms/bracers/male/walk.png",
-     "slash": "arms/bracers/male/slash.png"
+     "slash": "arms/bracers/male/slash.png",
+     "thrust": "arms/bracers/male/thrust.png",
+     "shoot": "arms/bracers/male/shoot.png",
+     "spellcast": "arms/bracers/male/spellcast.png",
+     "hurt": "arms/bracers/male/hurt.png"
     },
     "f": {
      "walk": "arms/bracers/thin/walk.png",
-     "slash": "arms/bracers/thin/slash.png"
+     "slash": "arms/bracers/thin/slash.png",
+     "thrust": "arms/bracers/thin/thrust.png",
+     "shoot": "arms/bracers/thin/shoot.png",
+     "spellcast": "arms/bracers/thin/spellcast.png",
+     "hurt": "arms/bracers/thin/hurt.png"
     }
    },
    "credits": [
@@ -2485,11 +2910,19 @@
    "paths": {
     "m": {
      "walk": "hat/headband/tied/adult/walk.png",
-     "slash": "hat/headband/tied/adult/slash.png"
+     "slash": "hat/headband/tied/adult/slash.png",
+     "thrust": "hat/headband/tied/adult/thrust.png",
+     "shoot": "hat/headband/tied/adult/shoot.png",
+     "spellcast": "hat/headband/tied/adult/spellcast.png",
+     "hurt": "hat/headband/tied/adult/hurt.png"
     },
     "f": {
      "walk": "hat/headband/tied/adult/walk.png",
-     "slash": "hat/headband/tied/adult/slash.png"
+     "slash": "hat/headband/tied/adult/slash.png",
+     "thrust": "hat/headband/tied/adult/thrust.png",
+     "shoot": "hat/headband/tied/adult/shoot.png",
+     "spellcast": "hat/headband/tied/adult/spellcast.png",
+     "hurt": "hat/headband/tied/adult/hurt.png"
     }
    },
    "credits": [
@@ -2501,11 +2934,19 @@
    "paths": {
     "m": {
      "walk": "hat/cloth/bandana/adult/walk.png",
-     "slash": "hat/cloth/bandana/adult/slash.png"
+     "slash": "hat/cloth/bandana/adult/slash.png",
+     "thrust": "hat/cloth/bandana/adult/thrust.png",
+     "shoot": "hat/cloth/bandana/adult/shoot.png",
+     "spellcast": "hat/cloth/bandana/adult/spellcast.png",
+     "hurt": "hat/cloth/bandana/adult/hurt.png"
     },
     "f": {
      "walk": "hat/cloth/bandana/adult/walk.png",
-     "slash": "hat/cloth/bandana/adult/slash.png"
+     "slash": "hat/cloth/bandana/adult/slash.png",
+     "thrust": "hat/cloth/bandana/adult/thrust.png",
+     "shoot": "hat/cloth/bandana/adult/shoot.png",
+     "spellcast": "hat/cloth/bandana/adult/spellcast.png",
+     "hurt": "hat/cloth/bandana/adult/hurt.png"
     }
    },
    "credits": [
@@ -2517,11 +2958,19 @@
    "paths": {
     "m": {
      "walk": "torso/armour/legion/male/walk.png",
-     "slash": "torso/armour/legion/male/slash.png"
+     "slash": "torso/armour/legion/male/slash.png",
+     "thrust": "torso/armour/legion/male/thrust.png",
+     "shoot": "torso/armour/legion/male/shoot.png",
+     "spellcast": "torso/armour/legion/male/spellcast.png",
+     "hurt": "torso/armour/legion/male/hurt.png"
     },
     "f": {
      "walk": "torso/armour/legion/female/walk.png",
-     "slash": "torso/armour/legion/female/slash.png"
+     "slash": "torso/armour/legion/female/slash.png",
+     "thrust": "torso/armour/legion/female/thrust.png",
+     "shoot": "torso/armour/legion/female/shoot.png",
+     "spellcast": "torso/armour/legion/female/spellcast.png",
+     "hurt": "torso/armour/legion/female/hurt.png"
     }
    },
    "credits": [
@@ -2533,11 +2982,19 @@
    "paths": {
     "m": {
      "walk": "shoulders/legion/male/walk.png",
-     "slash": "shoulders/legion/male/slash.png"
+     "slash": "shoulders/legion/male/slash.png",
+     "thrust": "shoulders/legion/male/thrust.png",
+     "shoot": "shoulders/legion/male/shoot.png",
+     "spellcast": "shoulders/legion/male/spellcast.png",
+     "hurt": "shoulders/legion/male/hurt.png"
     },
     "f": {
      "walk": "shoulders/legion/female/walk.png",
-     "slash": "shoulders/legion/female/slash.png"
+     "slash": "shoulders/legion/female/slash.png",
+     "thrust": "shoulders/legion/female/thrust.png",
+     "shoot": "shoulders/legion/female/shoot.png",
+     "spellcast": "shoulders/legion/female/spellcast.png",
+     "hurt": "shoulders/legion/female/hurt.png"
     }
    },
    "credits": [
@@ -2549,11 +3006,19 @@
    "paths": {
     "m": {
      "walk": "torso/armour/leather/male/walk.png",
-     "slash": "torso/armour/leather/male/slash.png"
+     "slash": "torso/armour/leather/male/slash.png",
+     "thrust": "torso/armour/leather/male/thrust.png",
+     "shoot": "torso/armour/leather/male/shoot.png",
+     "spellcast": "torso/armour/leather/male/spellcast.png",
+     "hurt": "torso/armour/leather/male/hurt.png"
     },
     "f": {
      "walk": "torso/armour/leather/female/walk.png",
-     "slash": "torso/armour/leather/female/slash.png"
+     "slash": "torso/armour/leather/female/slash.png",
+     "thrust": "torso/armour/leather/female/thrust.png",
+     "shoot": "torso/armour/leather/female/shoot.png",
+     "spellcast": "torso/armour/leather/female/spellcast.png",
+     "hurt": "torso/armour/leather/female/hurt.png"
     }
    },
    "credits": [
@@ -2566,11 +3031,19 @@
    "paths": {
     "m": {
      "walk": "torso/chainmail/male/walk.png",
-     "slash": "torso/chainmail/male/slash.png"
+     "slash": "torso/chainmail/male/slash.png",
+     "thrust": "torso/chainmail/male/thrust.png",
+     "shoot": "torso/chainmail/male/shoot.png",
+     "spellcast": "torso/chainmail/male/spellcast.png",
+     "hurt": "torso/chainmail/male/hurt.png"
     },
     "f": {
      "walk": "torso/chainmail/female/walk.png",
-     "slash": "torso/chainmail/female/slash.png"
+     "slash": "torso/chainmail/female/slash.png",
+     "thrust": "torso/chainmail/female/thrust.png",
+     "shoot": "torso/chainmail/female/shoot.png",
+     "spellcast": "torso/chainmail/female/spellcast.png",
+     "hurt": "torso/chainmail/female/hurt.png"
     }
    },
    "credits": [
@@ -2582,11 +3055,19 @@
    "paths": {
     "m": {
      "walk": "hat/helmet/legion/adult/walk.png",
-     "slash": "hat/helmet/legion/adult/slash.png"
+     "slash": "hat/helmet/legion/adult/slash.png",
+     "thrust": "hat/helmet/legion/adult/thrust.png",
+     "shoot": "hat/helmet/legion/adult/shoot.png",
+     "spellcast": "hat/helmet/legion/adult/spellcast.png",
+     "hurt": "hat/helmet/legion/adult/hurt.png"
     },
     "f": {
      "walk": "hat/helmet/legion/adult/walk.png",
-     "slash": "hat/helmet/legion/adult/slash.png"
+     "slash": "hat/helmet/legion/adult/slash.png",
+     "thrust": "hat/helmet/legion/adult/thrust.png",
+     "shoot": "hat/helmet/legion/adult/shoot.png",
+     "spellcast": "hat/helmet/legion/adult/spellcast.png",
+     "hurt": "hat/helmet/legion/adult/hurt.png"
     }
    },
    "credits": [
@@ -2598,11 +3079,19 @@
    "paths": {
     "m": {
      "walk": "hat/helmet/spangenhelm_viking/adult/walk.png",
-     "slash": "hat/helmet/spangenhelm_viking/adult/slash.png"
+     "slash": "hat/helmet/spangenhelm_viking/adult/slash.png",
+     "thrust": "hat/helmet/spangenhelm_viking/adult/thrust.png",
+     "shoot": "hat/helmet/spangenhelm_viking/adult/shoot.png",
+     "spellcast": "hat/helmet/spangenhelm_viking/adult/spellcast.png",
+     "hurt": "hat/helmet/spangenhelm_viking/adult/hurt.png"
     },
     "f": {
      "walk": "hat/helmet/spangenhelm_viking/adult/walk.png",
-     "slash": "hat/helmet/spangenhelm_viking/adult/slash.png"
+     "slash": "hat/helmet/spangenhelm_viking/adult/slash.png",
+     "thrust": "hat/helmet/spangenhelm_viking/adult/thrust.png",
+     "shoot": "hat/helmet/spangenhelm_viking/adult/shoot.png",
+     "spellcast": "hat/helmet/spangenhelm_viking/adult/spellcast.png",
+     "hurt": "hat/helmet/spangenhelm_viking/adult/hurt.png"
     }
    },
    "credits": [
@@ -2614,11 +3103,19 @@
    "paths": {
     "m": {
      "walk": "hat/helmet/pointed/adult/walk.png",
-     "slash": "hat/helmet/pointed/adult/slash.png"
+     "slash": "hat/helmet/pointed/adult/slash.png",
+     "thrust": "hat/helmet/pointed/adult/thrust.png",
+     "shoot": "hat/helmet/pointed/adult/shoot.png",
+     "spellcast": "hat/helmet/pointed/adult/spellcast.png",
+     "hurt": "hat/helmet/pointed/adult/hurt.png"
     },
     "f": {
      "walk": "hat/helmet/pointed/adult/walk.png",
-     "slash": "hat/helmet/pointed/adult/slash.png"
+     "slash": "hat/helmet/pointed/adult/slash.png",
+     "thrust": "hat/helmet/pointed/adult/thrust.png",
+     "shoot": "hat/helmet/pointed/adult/shoot.png",
+     "spellcast": "hat/helmet/pointed/adult/spellcast.png",
+     "hurt": "hat/helmet/pointed/adult/hurt.png"
     }
    },
    "credits": [
@@ -2630,11 +3127,19 @@
    "paths": {
     "m": {
      "walk": "own/head_orc_m/walk.png",
-     "slash": "own/head_orc_m/slash.png"
+     "slash": "own/head_orc_m/slash.png",
+     "thrust": "own/head_orc_m/thrust.png",
+     "shoot": "own/head_orc_m/shoot.png",
+     "spellcast": "own/head_orc_m/spellcast.png",
+     "hurt": "own/head_orc_m/hurt.png"
     },
     "f": {
      "walk": "own/head_orc_f/walk.png",
-     "slash": "own/head_orc_f/slash.png"
+     "slash": "own/head_orc_f/slash.png",
+     "thrust": "own/head_orc_f/thrust.png",
+     "shoot": "own/head_orc_f/shoot.png",
+     "spellcast": "own/head_orc_f/spellcast.png",
+     "hurt": "own/head_orc_f/hurt.png"
     }
    },
    "z": 100,
@@ -2649,11 +3154,19 @@
    "paths": {
     "m": {
      "walk": "own/head_goblin/walk.png",
-     "slash": "own/head_goblin/slash.png"
+     "slash": "own/head_goblin/slash.png",
+     "thrust": "own/head_goblin/thrust.png",
+     "shoot": "own/head_goblin/shoot.png",
+     "spellcast": "own/head_goblin/spellcast.png",
+     "hurt": "own/head_goblin/hurt.png"
     },
     "f": {
      "walk": "own/head_goblin/walk.png",
-     "slash": "own/head_goblin/slash.png"
+     "slash": "own/head_goblin/slash.png",
+     "thrust": "own/head_goblin/thrust.png",
+     "shoot": "own/head_goblin/shoot.png",
+     "spellcast": "own/head_goblin/spellcast.png",
+     "hurt": "own/head_goblin/hurt.png"
     }
    },
    "z": 100,
@@ -2667,11 +3180,19 @@
    "paths": {
     "m": {
      "walk": "own/head_troll/walk.png",
-     "slash": "own/head_troll/slash.png"
+     "slash": "own/head_troll/slash.png",
+     "thrust": "own/head_troll/thrust.png",
+     "shoot": "own/head_troll/shoot.png",
+     "spellcast": "own/head_troll/spellcast.png",
+     "hurt": "own/head_troll/hurt.png"
     },
     "f": {
      "walk": "own/head_troll/walk.png",
-     "slash": "own/head_troll/slash.png"
+     "slash": "own/head_troll/slash.png",
+     "thrust": "own/head_troll/thrust.png",
+     "shoot": "own/head_troll/shoot.png",
+     "spellcast": "own/head_troll/spellcast.png",
+     "hurt": "own/head_troll/hurt.png"
     }
    },
    "z": 100,
@@ -2685,11 +3206,19 @@
    "paths": {
     "m": {
      "walk": "head/horns/curled/adult/walk.png",
-     "slash": "head/horns/curled/adult/slash.png"
+     "slash": "head/horns/curled/adult/slash.png",
+     "thrust": "head/horns/curled/adult/thrust.png",
+     "shoot": "head/horns/curled/adult/shoot.png",
+     "spellcast": "head/horns/curled/adult/spellcast.png",
+     "hurt": "head/horns/curled/adult/hurt.png"
     },
     "f": {
      "walk": "head/horns/curled/adult/walk.png",
-     "slash": "head/horns/curled/adult/slash.png"
+     "slash": "head/horns/curled/adult/slash.png",
+     "thrust": "head/horns/curled/adult/thrust.png",
+     "shoot": "head/horns/curled/adult/shoot.png",
+     "spellcast": "head/horns/curled/adult/spellcast.png",
+     "hurt": "head/horns/curled/adult/hurt.png"
     }
    },
    "z": 127,
@@ -2701,11 +3230,19 @@
    "paths": {
     "m": {
      "walk": "hat/cloth/hood/adult/walk.png",
-     "slash": "hat/cloth/hood/adult/slash.png"
+     "slash": "hat/cloth/hood/adult/slash.png",
+     "thrust": "hat/cloth/hood/adult/thrust.png",
+     "shoot": "hat/cloth/hood/adult/shoot.png",
+     "spellcast": "hat/cloth/hood/adult/spellcast.png",
+     "hurt": "hat/cloth/hood/adult/hurt.png"
     },
     "f": {
      "walk": "hat/cloth/hood/adult/walk.png",
-     "slash": "hat/cloth/hood/adult/slash.png"
+     "slash": "hat/cloth/hood/adult/slash.png",
+     "thrust": "hat/cloth/hood/adult/thrust.png",
+     "shoot": "hat/cloth/hood/adult/shoot.png",
+     "spellcast": "hat/cloth/hood/adult/spellcast.png",
+     "hurt": "hat/cloth/hood/adult/hurt.png"
     }
    },
    "z": 128,
@@ -2717,7 +3254,11 @@
    "paths": {
     "m": {
      "walk": "own/goat_legs/walk.png",
-     "slash": "own/goat_legs/slash.png"
+     "slash": "own/goat_legs/slash.png",
+     "thrust": "own/goat_legs/thrust.png",
+     "shoot": "own/goat_legs/shoot.png",
+     "spellcast": "own/goat_legs/spellcast.png",
+     "hurt": "own/goat_legs/hurt.png"
     }
    },
    "z": 12,
@@ -2729,7 +3270,11 @@
    "paths": {
     "m": {
      "walk": "own/hooves/walk.png",
-     "slash": "own/hooves/slash.png"
+     "slash": "own/hooves/slash.png",
+     "thrust": "own/hooves/thrust.png",
+     "shoot": "own/hooves/shoot.png",
+     "spellcast": "own/hooves/spellcast.png",
+     "hurt": "own/hooves/hurt.png"
     }
    },
    "z": 13,
@@ -2741,7 +3286,11 @@
    "paths": {
     "m": {
      "walk": "own/clip_feet/walk.png",
-     "slash": "own/clip_feet/slash.png"
+     "slash": "own/clip_feet/slash.png",
+     "thrust": "own/clip_feet/thrust.png",
+     "shoot": "own/clip_feet/shoot.png",
+     "spellcast": "own/clip_feet/spellcast.png",
+     "hurt": "own/clip_feet/hurt.png"
     }
    },
    "z": 0,
@@ -2753,11 +3302,19 @@
    "paths": {
     "m": {
      "walk": "own/head_cyclops_m/walk.png",
-     "slash": "own/head_cyclops_m/slash.png"
+     "slash": "own/head_cyclops_m/slash.png",
+     "thrust": "own/head_cyclops_m/thrust.png",
+     "shoot": "own/head_cyclops_m/shoot.png",
+     "spellcast": "own/head_cyclops_m/spellcast.png",
+     "hurt": "own/head_cyclops_m/hurt.png"
     },
     "f": {
      "walk": "own/head_cyclops_f/walk.png",
-     "slash": "own/head_cyclops_f/slash.png"
+     "slash": "own/head_cyclops_f/slash.png",
+     "thrust": "own/head_cyclops_f/thrust.png",
+     "shoot": "own/head_cyclops_f/shoot.png",
+     "spellcast": "own/head_cyclops_f/spellcast.png",
+     "hurt": "own/head_cyclops_f/hurt.png"
     }
    },
    "z": 100,
@@ -2772,11 +3329,19 @@
    "paths": {
     "m": {
      "walk": "own/head_bull/walk.png",
-     "slash": "own/head_bull/slash.png"
+     "slash": "own/head_bull/slash.png",
+     "thrust": "own/head_bull/thrust.png",
+     "shoot": "own/head_bull/shoot.png",
+     "spellcast": "own/head_bull/spellcast.png",
+     "hurt": "own/head_bull/hurt.png"
     },
     "f": {
      "walk": "own/head_bull/walk.png",
-     "slash": "own/head_bull/slash.png"
+     "slash": "own/head_bull/slash.png",
+     "thrust": "own/head_bull/thrust.png",
+     "shoot": "own/head_bull/shoot.png",
+     "spellcast": "own/head_bull/spellcast.png",
+     "hurt": "own/head_bull/hurt.png"
     }
    },
    "z": 100,
@@ -2789,11 +3354,19 @@
    "paths": {
     "m": {
      "walk": "own/horns_bull/walk.png",
-     "slash": "own/horns_bull/slash.png"
+     "slash": "own/horns_bull/slash.png",
+     "thrust": "own/horns_bull/thrust.png",
+     "shoot": "own/horns_bull/shoot.png",
+     "spellcast": "own/horns_bull/spellcast.png",
+     "hurt": "own/horns_bull/hurt.png"
     },
     "f": {
      "walk": "own/horns_bull/walk.png",
-     "slash": "own/horns_bull/slash.png"
+     "slash": "own/horns_bull/slash.png",
+     "thrust": "own/horns_bull/thrust.png",
+     "shoot": "own/horns_bull/shoot.png",
+     "spellcast": "own/horns_bull/spellcast.png",
+     "hurt": "own/horns_bull/hurt.png"
     }
    },
    "z": 127,
@@ -2873,11 +3446,19 @@
    "paths": {
     "m": {
      "walk": "own/clip_legs_m/walk.png",
-     "slash": "own/clip_legs_m/slash.png"
+     "slash": "own/clip_legs_m/slash.png",
+     "thrust": "own/clip_legs_m/thrust.png",
+     "shoot": "own/clip_legs_m/shoot.png",
+     "spellcast": "own/clip_legs_m/spellcast.png",
+     "hurt": "own/clip_legs_m/hurt.png"
     },
     "f": {
      "walk": "own/clip_legs_f/walk.png",
-     "slash": "own/clip_legs_f/slash.png"
+     "slash": "own/clip_legs_f/slash.png",
+     "thrust": "own/clip_legs_f/thrust.png",
+     "shoot": "own/clip_legs_f/shoot.png",
+     "spellcast": "own/clip_legs_f/spellcast.png",
+     "hurt": "own/clip_legs_f/hurt.png"
     }
    },
    "z": 0,
@@ -2889,11 +3470,19 @@
    "paths": {
     "m": {
      "walk": "own/exomis_m/walk.png",
-     "slash": "own/exomis_m/slash.png"
+     "slash": "own/exomis_m/slash.png",
+     "thrust": "own/exomis_m/thrust.png",
+     "shoot": "own/exomis_m/shoot.png",
+     "spellcast": "own/exomis_m/spellcast.png",
+     "hurt": "own/exomis_m/hurt.png"
     },
     "f": {
      "walk": "own/exomis_f/walk.png",
-     "slash": "own/exomis_f/slash.png"
+     "slash": "own/exomis_f/slash.png",
+     "thrust": "own/exomis_f/thrust.png",
+     "shoot": "own/exomis_f/shoot.png",
+     "spellcast": "own/exomis_f/spellcast.png",
+     "hurt": "own/exomis_f/hurt.png"
     }
    },
    "z": 36,
@@ -2905,11 +3494,19 @@
    "paths": {
     "m": {
      "walk": "own/wrap_m/walk.png",
-     "slash": "own/wrap_m/slash.png"
+     "slash": "own/wrap_m/slash.png",
+     "thrust": "own/wrap_m/thrust.png",
+     "shoot": "own/wrap_m/shoot.png",
+     "spellcast": "own/wrap_m/spellcast.png",
+     "hurt": "own/wrap_m/hurt.png"
     },
     "f": {
      "walk": "own/wrap_f/walk.png",
-     "slash": "own/wrap_f/slash.png"
+     "slash": "own/wrap_f/slash.png",
+     "thrust": "own/wrap_f/thrust.png",
+     "shoot": "own/wrap_f/shoot.png",
+     "spellcast": "own/wrap_f/spellcast.png",
+     "hurt": "own/wrap_f/hurt.png"
     }
    },
    "z": 56,
@@ -2921,11 +3518,19 @@
    "paths": {
     "m": {
      "walk": "own/wrap_spots_m/walk.png",
-     "slash": "own/wrap_spots_m/slash.png"
+     "slash": "own/wrap_spots_m/slash.png",
+     "thrust": "own/wrap_spots_m/thrust.png",
+     "shoot": "own/wrap_spots_m/shoot.png",
+     "spellcast": "own/wrap_spots_m/spellcast.png",
+     "hurt": "own/wrap_spots_m/hurt.png"
     },
     "f": {
      "walk": "own/wrap_spots_f/walk.png",
-     "slash": "own/wrap_spots_f/slash.png"
+     "slash": "own/wrap_spots_f/slash.png",
+     "thrust": "own/wrap_spots_f/thrust.png",
+     "shoot": "own/wrap_spots_f/shoot.png",
+     "spellcast": "own/wrap_spots_f/spellcast.png",
+     "hurt": "own/wrap_spots_f/hurt.png"
     }
    },
    "z": 57,
@@ -2937,11 +3542,19 @@
    "paths": {
     "m": {
      "walk": "own/kaftan_m/walk.png",
-     "slash": "own/kaftan_m/slash.png"
+     "slash": "own/kaftan_m/slash.png",
+     "thrust": "own/kaftan_m/thrust.png",
+     "shoot": "own/kaftan_m/shoot.png",
+     "spellcast": "own/kaftan_m/spellcast.png",
+     "hurt": "own/kaftan_m/hurt.png"
     },
     "f": {
      "walk": "own/kaftan_f/walk.png",
-     "slash": "own/kaftan_f/slash.png"
+     "slash": "own/kaftan_f/slash.png",
+     "thrust": "own/kaftan_f/thrust.png",
+     "shoot": "own/kaftan_f/shoot.png",
+     "spellcast": "own/kaftan_f/spellcast.png",
+     "hurt": "own/kaftan_f/hurt.png"
     }
    },
    "z": 46,
@@ -2953,11 +3566,19 @@
    "paths": {
     "m": {
      "walk": "own/kaftan_trim_m/walk.png",
-     "slash": "own/kaftan_trim_m/slash.png"
+     "slash": "own/kaftan_trim_m/slash.png",
+     "thrust": "own/kaftan_trim_m/thrust.png",
+     "shoot": "own/kaftan_trim_m/shoot.png",
+     "spellcast": "own/kaftan_trim_m/spellcast.png",
+     "hurt": "own/kaftan_trim_m/hurt.png"
     },
     "f": {
      "walk": "own/kaftan_trim_f/walk.png",
-     "slash": "own/kaftan_trim_f/slash.png"
+     "slash": "own/kaftan_trim_f/slash.png",
+     "thrust": "own/kaftan_trim_f/thrust.png",
+     "shoot": "own/kaftan_trim_f/shoot.png",
+     "spellcast": "own/kaftan_trim_f/spellcast.png",
+     "hurt": "own/kaftan_trim_f/hurt.png"
     }
    },
    "z": 47,
@@ -2969,11 +3590,19 @@
    "paths": {
     "m": {
      "walk": "own/shenti_m/walk.png",
-     "slash": "own/shenti_m/slash.png"
+     "slash": "own/shenti_m/slash.png",
+     "thrust": "own/shenti_m/thrust.png",
+     "shoot": "own/shenti_m/shoot.png",
+     "spellcast": "own/shenti_m/spellcast.png",
+     "hurt": "own/shenti_m/hurt.png"
     },
     "f": {
      "walk": "own/shenti_f/walk.png",
-     "slash": "own/shenti_f/slash.png"
+     "slash": "own/shenti_f/slash.png",
+     "thrust": "own/shenti_f/thrust.png",
+     "shoot": "own/shenti_f/shoot.png",
+     "spellcast": "own/shenti_f/spellcast.png",
+     "hurt": "own/shenti_f/hurt.png"
     }
    },
    "z": 21,
@@ -2985,11 +3614,19 @@
    "paths": {
     "m": {
      "walk": "own/usekh_m/walk.png",
-     "slash": "own/usekh_m/slash.png"
+     "slash": "own/usekh_m/slash.png",
+     "thrust": "own/usekh_m/thrust.png",
+     "shoot": "own/usekh_m/shoot.png",
+     "spellcast": "own/usekh_m/spellcast.png",
+     "hurt": "own/usekh_m/hurt.png"
     },
     "f": {
      "walk": "own/usekh_f/walk.png",
-     "slash": "own/usekh_f/slash.png"
+     "slash": "own/usekh_f/slash.png",
+     "thrust": "own/usekh_f/thrust.png",
+     "shoot": "own/usekh_f/shoot.png",
+     "spellcast": "own/usekh_f/spellcast.png",
+     "hurt": "own/usekh_f/hurt.png"
     }
    },
    "z": 82,
@@ -3001,11 +3638,19 @@
    "paths": {
     "m": {
      "walk": "own/usekh_trim_m/walk.png",
-     "slash": "own/usekh_trim_m/slash.png"
+     "slash": "own/usekh_trim_m/slash.png",
+     "thrust": "own/usekh_trim_m/thrust.png",
+     "shoot": "own/usekh_trim_m/shoot.png",
+     "spellcast": "own/usekh_trim_m/spellcast.png",
+     "hurt": "own/usekh_trim_m/hurt.png"
     },
     "f": {
      "walk": "own/usekh_trim_f/walk.png",
-     "slash": "own/usekh_trim_f/slash.png"
+     "slash": "own/usekh_trim_f/slash.png",
+     "thrust": "own/usekh_trim_f/thrust.png",
+     "shoot": "own/usekh_trim_f/shoot.png",
+     "spellcast": "own/usekh_trim_f/spellcast.png",
+     "hurt": "own/usekh_trim_f/hurt.png"
     }
    },
    "z": 83,
@@ -3017,7 +3662,11 @@
    "paths": {
     "f": {
      "walk": "own/peplos/walk.png",
-     "slash": "own/peplos/slash.png"
+     "slash": "own/peplos/slash.png",
+     "thrust": "own/peplos/thrust.png",
+     "shoot": "own/peplos/shoot.png",
+     "spellcast": "own/peplos/spellcast.png",
+     "hurt": "own/peplos/hurt.png"
     }
    },
    "z": 31,
@@ -3029,7 +3678,11 @@
    "paths": {
     "f": {
      "walk": "own/peplos_trim/walk.png",
-     "slash": "own/peplos_trim/slash.png"
+     "slash": "own/peplos_trim/slash.png",
+     "thrust": "own/peplos_trim/thrust.png",
+     "shoot": "own/peplos_trim/shoot.png",
+     "spellcast": "own/peplos_trim/spellcast.png",
+     "hurt": "own/peplos_trim/hurt.png"
     }
    },
    "z": 32,
@@ -3041,7 +3694,11 @@
    "paths": {
     "f": {
      "walk": "own/sarafan/walk.png",
-     "slash": "own/sarafan/slash.png"
+     "slash": "own/sarafan/slash.png",
+     "thrust": "own/sarafan/thrust.png",
+     "shoot": "own/sarafan/shoot.png",
+     "spellcast": "own/sarafan/spellcast.png",
+     "hurt": "own/sarafan/hurt.png"
     }
    },
    "z": 46,
@@ -3053,7 +3710,11 @@
    "paths": {
     "f": {
      "walk": "own/sarafan_trim/walk.png",
-     "slash": "own/sarafan_trim/slash.png"
+     "slash": "own/sarafan_trim/slash.png",
+     "thrust": "own/sarafan_trim/thrust.png",
+     "shoot": "own/sarafan_trim/shoot.png",
+     "spellcast": "own/sarafan_trim/spellcast.png",
+     "hurt": "own/sarafan_trim/hurt.png"
     }
    },
    "z": 47,
@@ -3065,11 +3726,19 @@
    "paths": {
     "m": {
      "walk": "own/wreath/walk.png",
-     "slash": "own/wreath/slash.png"
+     "slash": "own/wreath/slash.png",
+     "thrust": "own/wreath/thrust.png",
+     "shoot": "own/wreath/shoot.png",
+     "spellcast": "own/wreath/spellcast.png",
+     "hurt": "own/wreath/hurt.png"
     },
     "f": {
      "walk": "own/wreath/walk.png",
-     "slash": "own/wreath/slash.png"
+     "slash": "own/wreath/slash.png",
+     "thrust": "own/wreath/thrust.png",
+     "shoot": "own/wreath/shoot.png",
+     "spellcast": "own/wreath/spellcast.png",
+     "hurt": "own/wreath/hurt.png"
     }
    },
    "z": 129,
@@ -3081,11 +3750,19 @@
    "paths": {
     "m": {
      "walk": "own/wreath_flowers/walk.png",
-     "slash": "own/wreath_flowers/slash.png"
+     "slash": "own/wreath_flowers/slash.png",
+     "thrust": "own/wreath_flowers/thrust.png",
+     "shoot": "own/wreath_flowers/shoot.png",
+     "spellcast": "own/wreath_flowers/spellcast.png",
+     "hurt": "own/wreath_flowers/hurt.png"
     },
     "f": {
      "walk": "own/wreath_flowers/walk.png",
-     "slash": "own/wreath_flowers/slash.png"
+     "slash": "own/wreath_flowers/slash.png",
+     "thrust": "own/wreath_flowers/thrust.png",
+     "shoot": "own/wreath_flowers/shoot.png",
+     "spellcast": "own/wreath_flowers/spellcast.png",
+     "hurt": "own/wreath_flowers/hurt.png"
     }
    },
    "z": 130,
@@ -3097,11 +3774,19 @@
    "paths": {
     "m": {
      "walk": "own/fur_cap/walk.png",
-     "slash": "own/fur_cap/slash.png"
+     "slash": "own/fur_cap/slash.png",
+     "thrust": "own/fur_cap/thrust.png",
+     "shoot": "own/fur_cap/shoot.png",
+     "spellcast": "own/fur_cap/spellcast.png",
+     "hurt": "own/fur_cap/hurt.png"
     },
     "f": {
      "walk": "own/fur_cap/walk.png",
-     "slash": "own/fur_cap/slash.png"
+     "slash": "own/fur_cap/slash.png",
+     "thrust": "own/fur_cap/thrust.png",
+     "shoot": "own/fur_cap/shoot.png",
+     "spellcast": "own/fur_cap/spellcast.png",
+     "hurt": "own/fur_cap/hurt.png"
     }
    },
    "z": 131,
@@ -3113,11 +3798,19 @@
    "paths": {
     "m": {
      "walk": "own/fur_cap_trim/walk.png",
-     "slash": "own/fur_cap_trim/slash.png"
+     "slash": "own/fur_cap_trim/slash.png",
+     "thrust": "own/fur_cap_trim/thrust.png",
+     "shoot": "own/fur_cap_trim/shoot.png",
+     "spellcast": "own/fur_cap_trim/spellcast.png",
+     "hurt": "own/fur_cap_trim/hurt.png"
     },
     "f": {
      "walk": "own/fur_cap_trim/walk.png",
-     "slash": "own/fur_cap_trim/slash.png"
+     "slash": "own/fur_cap_trim/slash.png",
+     "thrust": "own/fur_cap_trim/thrust.png",
+     "shoot": "own/fur_cap_trim/shoot.png",
+     "spellcast": "own/fur_cap_trim/spellcast.png",
+     "hurt": "own/fur_cap_trim/hurt.png"
     }
    },
    "z": 132,
@@ -3129,11 +3822,19 @@
    "paths": {
     "m": {
      "walk": "own/nemes/walk.png",
-     "slash": "own/nemes/slash.png"
+     "slash": "own/nemes/slash.png",
+     "thrust": "own/nemes/thrust.png",
+     "shoot": "own/nemes/shoot.png",
+     "spellcast": "own/nemes/spellcast.png",
+     "hurt": "own/nemes/hurt.png"
     },
     "f": {
      "walk": "own/nemes/walk.png",
-     "slash": "own/nemes/slash.png"
+     "slash": "own/nemes/slash.png",
+     "thrust": "own/nemes/thrust.png",
+     "shoot": "own/nemes/shoot.png",
+     "spellcast": "own/nemes/spellcast.png",
+     "hurt": "own/nemes/hurt.png"
     }
    },
    "z": 131,
@@ -3145,11 +3846,19 @@
    "paths": {
     "m": {
      "walk": "own/nemes_stripes/walk.png",
-     "slash": "own/nemes_stripes/slash.png"
+     "slash": "own/nemes_stripes/slash.png",
+     "thrust": "own/nemes_stripes/thrust.png",
+     "shoot": "own/nemes_stripes/shoot.png",
+     "spellcast": "own/nemes_stripes/spellcast.png",
+     "hurt": "own/nemes_stripes/hurt.png"
     },
     "f": {
      "walk": "own/nemes_stripes/walk.png",
-     "slash": "own/nemes_stripes/slash.png"
+     "slash": "own/nemes_stripes/slash.png",
+     "thrust": "own/nemes_stripes/thrust.png",
+     "shoot": "own/nemes_stripes/shoot.png",
+     "spellcast": "own/nemes_stripes/spellcast.png",
+     "hurt": "own/nemes_stripes/hurt.png"
     }
    },
    "z": 132,
@@ -3161,11 +3870,19 @@
    "paths": {
     "m": {
      "walk": "own/bashlyk/walk.png",
-     "slash": "own/bashlyk/slash.png"
+     "slash": "own/bashlyk/slash.png",
+     "thrust": "own/bashlyk/thrust.png",
+     "shoot": "own/bashlyk/shoot.png",
+     "spellcast": "own/bashlyk/spellcast.png",
+     "hurt": "own/bashlyk/hurt.png"
     },
     "f": {
      "walk": "own/bashlyk/walk.png",
-     "slash": "own/bashlyk/slash.png"
+     "slash": "own/bashlyk/slash.png",
+     "thrust": "own/bashlyk/thrust.png",
+     "shoot": "own/bashlyk/shoot.png",
+     "spellcast": "own/bashlyk/spellcast.png",
+     "hurt": "own/bashlyk/hurt.png"
     }
    },
    "z": 128,
@@ -3178,11 +3895,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_spear_w_m/walk.png",
-     "slash": "own/tool_spear_w_m/slash.png"
+     "slash": "own/tool_spear_w_m/slash.png",
+     "thrust": "own/tool_spear_w_m/thrust.png",
+     "shoot": "own/tool_spear_w_m/shoot.png",
+     "spellcast": "own/tool_spear_w_m/spellcast.png",
+     "hurt": "own/tool_spear_w_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_spear_w_f/walk.png",
-     "slash": "own/tool_spear_w_f/slash.png"
+     "slash": "own/tool_spear_w_f/slash.png",
+     "thrust": "own/tool_spear_w_f/thrust.png",
+     "shoot": "own/tool_spear_w_f/shoot.png",
+     "spellcast": "own/tool_spear_w_f/spellcast.png",
+     "hurt": "own/tool_spear_w_f/hurt.png"
     }
    },
    "z": 140,
@@ -3194,11 +3919,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_spear_m_m/walk.png",
-     "slash": "own/tool_spear_m_m/slash.png"
+     "slash": "own/tool_spear_m_m/slash.png",
+     "thrust": "own/tool_spear_m_m/thrust.png",
+     "shoot": "own/tool_spear_m_m/shoot.png",
+     "spellcast": "own/tool_spear_m_m/spellcast.png",
+     "hurt": "own/tool_spear_m_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_spear_m_f/walk.png",
-     "slash": "own/tool_spear_m_f/slash.png"
+     "slash": "own/tool_spear_m_f/slash.png",
+     "thrust": "own/tool_spear_m_f/thrust.png",
+     "shoot": "own/tool_spear_m_f/shoot.png",
+     "spellcast": "own/tool_spear_m_f/spellcast.png",
+     "hurt": "own/tool_spear_m_f/hurt.png"
     }
    },
    "z": 141,
@@ -3210,11 +3943,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_spear_g_m/walk.png",
-     "slash": "own/tool_spear_g_m/slash.png"
+     "slash": "own/tool_spear_g_m/slash.png",
+     "thrust": "own/tool_spear_g_m/thrust.png",
+     "shoot": "own/tool_spear_g_m/shoot.png",
+     "spellcast": "own/tool_spear_g_m/spellcast.png",
+     "hurt": "own/tool_spear_g_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_spear_g_f/walk.png",
-     "slash": "own/tool_spear_g_f/slash.png"
+     "slash": "own/tool_spear_g_f/slash.png",
+     "thrust": "own/tool_spear_g_f/thrust.png",
+     "shoot": "own/tool_spear_g_f/shoot.png",
+     "spellcast": "own/tool_spear_g_f/spellcast.png",
+     "hurt": "own/tool_spear_g_f/hurt.png"
     }
    },
    "z": 142,
@@ -3226,11 +3967,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_hammer_w_m/walk.png",
-     "slash": "own/tool_hammer_w_m/slash.png"
+     "slash": "own/tool_hammer_w_m/slash.png",
+     "thrust": "own/tool_hammer_w_m/thrust.png",
+     "shoot": "own/tool_hammer_w_m/shoot.png",
+     "spellcast": "own/tool_hammer_w_m/spellcast.png",
+     "hurt": "own/tool_hammer_w_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_hammer_w_f/walk.png",
-     "slash": "own/tool_hammer_w_f/slash.png"
+     "slash": "own/tool_hammer_w_f/slash.png",
+     "thrust": "own/tool_hammer_w_f/thrust.png",
+     "shoot": "own/tool_hammer_w_f/shoot.png",
+     "spellcast": "own/tool_hammer_w_f/spellcast.png",
+     "hurt": "own/tool_hammer_w_f/hurt.png"
     }
    },
    "z": 140,
@@ -3242,11 +3991,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_hammer_m_m/walk.png",
-     "slash": "own/tool_hammer_m_m/slash.png"
+     "slash": "own/tool_hammer_m_m/slash.png",
+     "thrust": "own/tool_hammer_m_m/thrust.png",
+     "shoot": "own/tool_hammer_m_m/shoot.png",
+     "spellcast": "own/tool_hammer_m_m/spellcast.png",
+     "hurt": "own/tool_hammer_m_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_hammer_m_f/walk.png",
-     "slash": "own/tool_hammer_m_f/slash.png"
+     "slash": "own/tool_hammer_m_f/slash.png",
+     "thrust": "own/tool_hammer_m_f/thrust.png",
+     "shoot": "own/tool_hammer_m_f/shoot.png",
+     "spellcast": "own/tool_hammer_m_f/spellcast.png",
+     "hurt": "own/tool_hammer_m_f/hurt.png"
     }
    },
    "z": 141,
@@ -3258,11 +4015,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_hammer_g_m/walk.png",
-     "slash": "own/tool_hammer_g_m/slash.png"
+     "slash": "own/tool_hammer_g_m/slash.png",
+     "thrust": "own/tool_hammer_g_m/thrust.png",
+     "shoot": "own/tool_hammer_g_m/shoot.png",
+     "spellcast": "own/tool_hammer_g_m/spellcast.png",
+     "hurt": "own/tool_hammer_g_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_hammer_g_f/walk.png",
-     "slash": "own/tool_hammer_g_f/slash.png"
+     "slash": "own/tool_hammer_g_f/slash.png",
+     "thrust": "own/tool_hammer_g_f/thrust.png",
+     "shoot": "own/tool_hammer_g_f/shoot.png",
+     "spellcast": "own/tool_hammer_g_f/spellcast.png",
+     "hurt": "own/tool_hammer_g_f/hurt.png"
     }
    },
    "z": 142,
@@ -3274,11 +4039,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_staff_w_m/walk.png",
-     "slash": "own/tool_staff_w_m/slash.png"
+     "slash": "own/tool_staff_w_m/slash.png",
+     "thrust": "own/tool_staff_w_m/thrust.png",
+     "shoot": "own/tool_staff_w_m/shoot.png",
+     "spellcast": "own/tool_staff_w_m/spellcast.png",
+     "hurt": "own/tool_staff_w_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_staff_w_f/walk.png",
-     "slash": "own/tool_staff_w_f/slash.png"
+     "slash": "own/tool_staff_w_f/slash.png",
+     "thrust": "own/tool_staff_w_f/thrust.png",
+     "shoot": "own/tool_staff_w_f/shoot.png",
+     "spellcast": "own/tool_staff_w_f/spellcast.png",
+     "hurt": "own/tool_staff_w_f/hurt.png"
     }
    },
    "z": 140,
@@ -3290,11 +4063,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_staff_m_m/walk.png",
-     "slash": "own/tool_staff_m_m/slash.png"
+     "slash": "own/tool_staff_m_m/slash.png",
+     "thrust": "own/tool_staff_m_m/thrust.png",
+     "shoot": "own/tool_staff_m_m/shoot.png",
+     "spellcast": "own/tool_staff_m_m/spellcast.png",
+     "hurt": "own/tool_staff_m_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_staff_m_f/walk.png",
-     "slash": "own/tool_staff_m_f/slash.png"
+     "slash": "own/tool_staff_m_f/slash.png",
+     "thrust": "own/tool_staff_m_f/thrust.png",
+     "shoot": "own/tool_staff_m_f/shoot.png",
+     "spellcast": "own/tool_staff_m_f/spellcast.png",
+     "hurt": "own/tool_staff_m_f/hurt.png"
     }
    },
    "z": 141,
@@ -3306,11 +4087,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_staff_g_m/walk.png",
-     "slash": "own/tool_staff_g_m/slash.png"
+     "slash": "own/tool_staff_g_m/slash.png",
+     "thrust": "own/tool_staff_g_m/thrust.png",
+     "shoot": "own/tool_staff_g_m/shoot.png",
+     "spellcast": "own/tool_staff_g_m/spellcast.png",
+     "hurt": "own/tool_staff_g_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_staff_g_f/walk.png",
-     "slash": "own/tool_staff_g_f/slash.png"
+     "slash": "own/tool_staff_g_f/slash.png",
+     "thrust": "own/tool_staff_g_f/thrust.png",
+     "shoot": "own/tool_staff_g_f/shoot.png",
+     "spellcast": "own/tool_staff_g_f/spellcast.png",
+     "hurt": "own/tool_staff_g_f/hurt.png"
     }
    },
    "z": 142,
@@ -3322,11 +4111,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_bread_w_m/walk.png",
-     "slash": "own/tool_bread_w_m/slash.png"
+     "slash": "own/tool_bread_w_m/slash.png",
+     "thrust": "own/tool_bread_w_m/thrust.png",
+     "shoot": "own/tool_bread_w_m/shoot.png",
+     "spellcast": "own/tool_bread_w_m/spellcast.png",
+     "hurt": "own/tool_bread_w_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_bread_w_f/walk.png",
-     "slash": "own/tool_bread_w_f/slash.png"
+     "slash": "own/tool_bread_w_f/slash.png",
+     "thrust": "own/tool_bread_w_f/thrust.png",
+     "shoot": "own/tool_bread_w_f/shoot.png",
+     "spellcast": "own/tool_bread_w_f/spellcast.png",
+     "hurt": "own/tool_bread_w_f/hurt.png"
     }
    },
    "z": 140,
@@ -3338,11 +4135,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_bread_m_m/walk.png",
-     "slash": "own/tool_bread_m_m/slash.png"
+     "slash": "own/tool_bread_m_m/slash.png",
+     "thrust": "own/tool_bread_m_m/thrust.png",
+     "shoot": "own/tool_bread_m_m/shoot.png",
+     "spellcast": "own/tool_bread_m_m/spellcast.png",
+     "hurt": "own/tool_bread_m_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_bread_m_f/walk.png",
-     "slash": "own/tool_bread_m_f/slash.png"
+     "slash": "own/tool_bread_m_f/slash.png",
+     "thrust": "own/tool_bread_m_f/thrust.png",
+     "shoot": "own/tool_bread_m_f/shoot.png",
+     "spellcast": "own/tool_bread_m_f/spellcast.png",
+     "hurt": "own/tool_bread_m_f/hurt.png"
     }
    },
    "z": 141,
@@ -3354,11 +4159,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_bread_g_m/walk.png",
-     "slash": "own/tool_bread_g_m/slash.png"
+     "slash": "own/tool_bread_g_m/slash.png",
+     "thrust": "own/tool_bread_g_m/thrust.png",
+     "shoot": "own/tool_bread_g_m/shoot.png",
+     "spellcast": "own/tool_bread_g_m/spellcast.png",
+     "hurt": "own/tool_bread_g_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_bread_g_f/walk.png",
-     "slash": "own/tool_bread_g_f/slash.png"
+     "slash": "own/tool_bread_g_f/slash.png",
+     "thrust": "own/tool_bread_g_f/thrust.png",
+     "shoot": "own/tool_bread_g_f/shoot.png",
+     "spellcast": "own/tool_bread_g_f/spellcast.png",
+     "hurt": "own/tool_bread_g_f/hurt.png"
     }
    },
    "z": 142,
@@ -3370,11 +4183,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_sickle_w_m/walk.png",
-     "slash": "own/tool_sickle_w_m/slash.png"
+     "slash": "own/tool_sickle_w_m/slash.png",
+     "thrust": "own/tool_sickle_w_m/thrust.png",
+     "shoot": "own/tool_sickle_w_m/shoot.png",
+     "spellcast": "own/tool_sickle_w_m/spellcast.png",
+     "hurt": "own/tool_sickle_w_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_sickle_w_f/walk.png",
-     "slash": "own/tool_sickle_w_f/slash.png"
+     "slash": "own/tool_sickle_w_f/slash.png",
+     "thrust": "own/tool_sickle_w_f/thrust.png",
+     "shoot": "own/tool_sickle_w_f/shoot.png",
+     "spellcast": "own/tool_sickle_w_f/spellcast.png",
+     "hurt": "own/tool_sickle_w_f/hurt.png"
     }
    },
    "z": 140,
@@ -3386,11 +4207,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_sickle_m_m/walk.png",
-     "slash": "own/tool_sickle_m_m/slash.png"
+     "slash": "own/tool_sickle_m_m/slash.png",
+     "thrust": "own/tool_sickle_m_m/thrust.png",
+     "shoot": "own/tool_sickle_m_m/shoot.png",
+     "spellcast": "own/tool_sickle_m_m/spellcast.png",
+     "hurt": "own/tool_sickle_m_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_sickle_m_f/walk.png",
-     "slash": "own/tool_sickle_m_f/slash.png"
+     "slash": "own/tool_sickle_m_f/slash.png",
+     "thrust": "own/tool_sickle_m_f/thrust.png",
+     "shoot": "own/tool_sickle_m_f/shoot.png",
+     "spellcast": "own/tool_sickle_m_f/spellcast.png",
+     "hurt": "own/tool_sickle_m_f/hurt.png"
     }
    },
    "z": 141,
@@ -3402,11 +4231,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_sickle_g_m/walk.png",
-     "slash": "own/tool_sickle_g_m/slash.png"
+     "slash": "own/tool_sickle_g_m/slash.png",
+     "thrust": "own/tool_sickle_g_m/thrust.png",
+     "shoot": "own/tool_sickle_g_m/shoot.png",
+     "spellcast": "own/tool_sickle_g_m/spellcast.png",
+     "hurt": "own/tool_sickle_g_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_sickle_g_f/walk.png",
-     "slash": "own/tool_sickle_g_f/slash.png"
+     "slash": "own/tool_sickle_g_f/slash.png",
+     "thrust": "own/tool_sickle_g_f/thrust.png",
+     "shoot": "own/tool_sickle_g_f/shoot.png",
+     "spellcast": "own/tool_sickle_g_f/spellcast.png",
+     "hurt": "own/tool_sickle_g_f/hurt.png"
     }
    },
    "z": 142,
@@ -3418,11 +4255,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_axe_w_m/walk.png",
-     "slash": "own/tool_axe_w_m/slash.png"
+     "slash": "own/tool_axe_w_m/slash.png",
+     "thrust": "own/tool_axe_w_m/thrust.png",
+     "shoot": "own/tool_axe_w_m/shoot.png",
+     "spellcast": "own/tool_axe_w_m/spellcast.png",
+     "hurt": "own/tool_axe_w_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_axe_w_f/walk.png",
-     "slash": "own/tool_axe_w_f/slash.png"
+     "slash": "own/tool_axe_w_f/slash.png",
+     "thrust": "own/tool_axe_w_f/thrust.png",
+     "shoot": "own/tool_axe_w_f/shoot.png",
+     "spellcast": "own/tool_axe_w_f/spellcast.png",
+     "hurt": "own/tool_axe_w_f/hurt.png"
     }
    },
    "z": 140,
@@ -3434,11 +4279,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_axe_m_m/walk.png",
-     "slash": "own/tool_axe_m_m/slash.png"
+     "slash": "own/tool_axe_m_m/slash.png",
+     "thrust": "own/tool_axe_m_m/thrust.png",
+     "shoot": "own/tool_axe_m_m/shoot.png",
+     "spellcast": "own/tool_axe_m_m/spellcast.png",
+     "hurt": "own/tool_axe_m_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_axe_m_f/walk.png",
-     "slash": "own/tool_axe_m_f/slash.png"
+     "slash": "own/tool_axe_m_f/slash.png",
+     "thrust": "own/tool_axe_m_f/thrust.png",
+     "shoot": "own/tool_axe_m_f/shoot.png",
+     "spellcast": "own/tool_axe_m_f/spellcast.png",
+     "hurt": "own/tool_axe_m_f/hurt.png"
     }
    },
    "z": 141,
@@ -3450,11 +4303,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_axe_g_m/walk.png",
-     "slash": "own/tool_axe_g_m/slash.png"
+     "slash": "own/tool_axe_g_m/slash.png",
+     "thrust": "own/tool_axe_g_m/thrust.png",
+     "shoot": "own/tool_axe_g_m/shoot.png",
+     "spellcast": "own/tool_axe_g_m/spellcast.png",
+     "hurt": "own/tool_axe_g_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_axe_g_f/walk.png",
-     "slash": "own/tool_axe_g_f/slash.png"
+     "slash": "own/tool_axe_g_f/slash.png",
+     "thrust": "own/tool_axe_g_f/thrust.png",
+     "shoot": "own/tool_axe_g_f/shoot.png",
+     "spellcast": "own/tool_axe_g_f/spellcast.png",
+     "hurt": "own/tool_axe_g_f/hurt.png"
     }
    },
    "z": 142,
@@ -3466,11 +4327,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_knife_w_m/walk.png",
-     "slash": "own/tool_knife_w_m/slash.png"
+     "slash": "own/tool_knife_w_m/slash.png",
+     "thrust": "own/tool_knife_w_m/thrust.png",
+     "shoot": "own/tool_knife_w_m/shoot.png",
+     "spellcast": "own/tool_knife_w_m/spellcast.png",
+     "hurt": "own/tool_knife_w_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_knife_w_f/walk.png",
-     "slash": "own/tool_knife_w_f/slash.png"
+     "slash": "own/tool_knife_w_f/slash.png",
+     "thrust": "own/tool_knife_w_f/thrust.png",
+     "shoot": "own/tool_knife_w_f/shoot.png",
+     "spellcast": "own/tool_knife_w_f/spellcast.png",
+     "hurt": "own/tool_knife_w_f/hurt.png"
     }
    },
    "z": 140,
@@ -3482,11 +4351,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_knife_m_m/walk.png",
-     "slash": "own/tool_knife_m_m/slash.png"
+     "slash": "own/tool_knife_m_m/slash.png",
+     "thrust": "own/tool_knife_m_m/thrust.png",
+     "shoot": "own/tool_knife_m_m/shoot.png",
+     "spellcast": "own/tool_knife_m_m/spellcast.png",
+     "hurt": "own/tool_knife_m_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_knife_m_f/walk.png",
-     "slash": "own/tool_knife_m_f/slash.png"
+     "slash": "own/tool_knife_m_f/slash.png",
+     "thrust": "own/tool_knife_m_f/thrust.png",
+     "shoot": "own/tool_knife_m_f/shoot.png",
+     "spellcast": "own/tool_knife_m_f/spellcast.png",
+     "hurt": "own/tool_knife_m_f/hurt.png"
     }
    },
    "z": 141,
@@ -3498,11 +4375,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_knife_g_m/walk.png",
-     "slash": "own/tool_knife_g_m/slash.png"
+     "slash": "own/tool_knife_g_m/slash.png",
+     "thrust": "own/tool_knife_g_m/thrust.png",
+     "shoot": "own/tool_knife_g_m/shoot.png",
+     "spellcast": "own/tool_knife_g_m/spellcast.png",
+     "hurt": "own/tool_knife_g_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_knife_g_f/walk.png",
-     "slash": "own/tool_knife_g_f/slash.png"
+     "slash": "own/tool_knife_g_f/slash.png",
+     "thrust": "own/tool_knife_g_f/thrust.png",
+     "shoot": "own/tool_knife_g_f/shoot.png",
+     "spellcast": "own/tool_knife_g_f/spellcast.png",
+     "hurt": "own/tool_knife_g_f/hurt.png"
     }
    },
    "z": 142,
@@ -3514,11 +4399,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_sword_w_m/walk.png",
-     "slash": "own/tool_sword_w_m/slash.png"
+     "slash": "own/tool_sword_w_m/slash.png",
+     "thrust": "own/tool_sword_w_m/thrust.png",
+     "shoot": "own/tool_sword_w_m/shoot.png",
+     "spellcast": "own/tool_sword_w_m/spellcast.png",
+     "hurt": "own/tool_sword_w_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_sword_w_f/walk.png",
-     "slash": "own/tool_sword_w_f/slash.png"
+     "slash": "own/tool_sword_w_f/slash.png",
+     "thrust": "own/tool_sword_w_f/thrust.png",
+     "shoot": "own/tool_sword_w_f/shoot.png",
+     "spellcast": "own/tool_sword_w_f/spellcast.png",
+     "hurt": "own/tool_sword_w_f/hurt.png"
     }
    },
    "z": 140,
@@ -3530,11 +4423,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_sword_m_m/walk.png",
-     "slash": "own/tool_sword_m_m/slash.png"
+     "slash": "own/tool_sword_m_m/slash.png",
+     "thrust": "own/tool_sword_m_m/thrust.png",
+     "shoot": "own/tool_sword_m_m/shoot.png",
+     "spellcast": "own/tool_sword_m_m/spellcast.png",
+     "hurt": "own/tool_sword_m_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_sword_m_f/walk.png",
-     "slash": "own/tool_sword_m_f/slash.png"
+     "slash": "own/tool_sword_m_f/slash.png",
+     "thrust": "own/tool_sword_m_f/thrust.png",
+     "shoot": "own/tool_sword_m_f/shoot.png",
+     "spellcast": "own/tool_sword_m_f/spellcast.png",
+     "hurt": "own/tool_sword_m_f/hurt.png"
     }
    },
    "z": 141,
@@ -3546,11 +4447,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_sword_g_m/walk.png",
-     "slash": "own/tool_sword_g_m/slash.png"
+     "slash": "own/tool_sword_g_m/slash.png",
+     "thrust": "own/tool_sword_g_m/thrust.png",
+     "shoot": "own/tool_sword_g_m/shoot.png",
+     "spellcast": "own/tool_sword_g_m/spellcast.png",
+     "hurt": "own/tool_sword_g_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_sword_g_f/walk.png",
-     "slash": "own/tool_sword_g_f/slash.png"
+     "slash": "own/tool_sword_g_f/slash.png",
+     "thrust": "own/tool_sword_g_f/thrust.png",
+     "shoot": "own/tool_sword_g_f/shoot.png",
+     "spellcast": "own/tool_sword_g_f/spellcast.png",
+     "hurt": "own/tool_sword_g_f/hurt.png"
     }
    },
    "z": 142,
@@ -3562,11 +4471,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_bow_w_m/walk.png",
-     "slash": "own/tool_bow_w_m/slash.png"
+     "slash": "own/tool_bow_w_m/slash.png",
+     "thrust": "own/tool_bow_w_m/thrust.png",
+     "shoot": "own/tool_bow_w_m/shoot.png",
+     "spellcast": "own/tool_bow_w_m/spellcast.png",
+     "hurt": "own/tool_bow_w_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_bow_w_f/walk.png",
-     "slash": "own/tool_bow_w_f/slash.png"
+     "slash": "own/tool_bow_w_f/slash.png",
+     "thrust": "own/tool_bow_w_f/thrust.png",
+     "shoot": "own/tool_bow_w_f/shoot.png",
+     "spellcast": "own/tool_bow_w_f/spellcast.png",
+     "hurt": "own/tool_bow_w_f/hurt.png"
     }
    },
    "z": 140,
@@ -3578,11 +4495,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_bow_m_m/walk.png",
-     "slash": "own/tool_bow_m_m/slash.png"
+     "slash": "own/tool_bow_m_m/slash.png",
+     "thrust": "own/tool_bow_m_m/thrust.png",
+     "shoot": "own/tool_bow_m_m/shoot.png",
+     "spellcast": "own/tool_bow_m_m/spellcast.png",
+     "hurt": "own/tool_bow_m_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_bow_m_f/walk.png",
-     "slash": "own/tool_bow_m_f/slash.png"
+     "slash": "own/tool_bow_m_f/slash.png",
+     "thrust": "own/tool_bow_m_f/thrust.png",
+     "shoot": "own/tool_bow_m_f/shoot.png",
+     "spellcast": "own/tool_bow_m_f/spellcast.png",
+     "hurt": "own/tool_bow_m_f/hurt.png"
     }
    },
    "z": 141,
@@ -3594,11 +4519,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_bow_g_m/walk.png",
-     "slash": "own/tool_bow_g_m/slash.png"
+     "slash": "own/tool_bow_g_m/slash.png",
+     "thrust": "own/tool_bow_g_m/thrust.png",
+     "shoot": "own/tool_bow_g_m/shoot.png",
+     "spellcast": "own/tool_bow_g_m/spellcast.png",
+     "hurt": "own/tool_bow_g_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_bow_g_f/walk.png",
-     "slash": "own/tool_bow_g_f/slash.png"
+     "slash": "own/tool_bow_g_f/slash.png",
+     "thrust": "own/tool_bow_g_f/thrust.png",
+     "shoot": "own/tool_bow_g_f/shoot.png",
+     "spellcast": "own/tool_bow_g_f/spellcast.png",
+     "hurt": "own/tool_bow_g_f/hurt.png"
     }
    },
    "z": 142,
@@ -3610,11 +4543,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_stick_w_m/walk.png",
-     "slash": "own/tool_stick_w_m/slash.png"
+     "slash": "own/tool_stick_w_m/slash.png",
+     "thrust": "own/tool_stick_w_m/thrust.png",
+     "shoot": "own/tool_stick_w_m/shoot.png",
+     "spellcast": "own/tool_stick_w_m/spellcast.png",
+     "hurt": "own/tool_stick_w_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_stick_w_f/walk.png",
-     "slash": "own/tool_stick_w_f/slash.png"
+     "slash": "own/tool_stick_w_f/slash.png",
+     "thrust": "own/tool_stick_w_f/thrust.png",
+     "shoot": "own/tool_stick_w_f/shoot.png",
+     "spellcast": "own/tool_stick_w_f/spellcast.png",
+     "hurt": "own/tool_stick_w_f/hurt.png"
     }
    },
    "z": 140,
@@ -3626,11 +4567,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_stick_m_m/walk.png",
-     "slash": "own/tool_stick_m_m/slash.png"
+     "slash": "own/tool_stick_m_m/slash.png",
+     "thrust": "own/tool_stick_m_m/thrust.png",
+     "shoot": "own/tool_stick_m_m/shoot.png",
+     "spellcast": "own/tool_stick_m_m/spellcast.png",
+     "hurt": "own/tool_stick_m_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_stick_m_f/walk.png",
-     "slash": "own/tool_stick_m_f/slash.png"
+     "slash": "own/tool_stick_m_f/slash.png",
+     "thrust": "own/tool_stick_m_f/thrust.png",
+     "shoot": "own/tool_stick_m_f/shoot.png",
+     "spellcast": "own/tool_stick_m_f/spellcast.png",
+     "hurt": "own/tool_stick_m_f/hurt.png"
     }
    },
    "z": 141,
@@ -3642,11 +4591,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_stick_g_m/walk.png",
-     "slash": "own/tool_stick_g_m/slash.png"
+     "slash": "own/tool_stick_g_m/slash.png",
+     "thrust": "own/tool_stick_g_m/thrust.png",
+     "shoot": "own/tool_stick_g_m/shoot.png",
+     "spellcast": "own/tool_stick_g_m/spellcast.png",
+     "hurt": "own/tool_stick_g_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_stick_g_f/walk.png",
-     "slash": "own/tool_stick_g_f/slash.png"
+     "slash": "own/tool_stick_g_f/slash.png",
+     "thrust": "own/tool_stick_g_f/thrust.png",
+     "shoot": "own/tool_stick_g_f/shoot.png",
+     "spellcast": "own/tool_stick_g_f/spellcast.png",
+     "hurt": "own/tool_stick_g_f/hurt.png"
     }
    },
    "z": 142,
@@ -3658,11 +4615,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_pick_w_m/walk.png",
-     "slash": "own/tool_pick_w_m/slash.png"
+     "slash": "own/tool_pick_w_m/slash.png",
+     "thrust": "own/tool_pick_w_m/thrust.png",
+     "shoot": "own/tool_pick_w_m/shoot.png",
+     "spellcast": "own/tool_pick_w_m/spellcast.png",
+     "hurt": "own/tool_pick_w_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_pick_w_f/walk.png",
-     "slash": "own/tool_pick_w_f/slash.png"
+     "slash": "own/tool_pick_w_f/slash.png",
+     "thrust": "own/tool_pick_w_f/thrust.png",
+     "shoot": "own/tool_pick_w_f/shoot.png",
+     "spellcast": "own/tool_pick_w_f/spellcast.png",
+     "hurt": "own/tool_pick_w_f/hurt.png"
     }
    },
    "z": 140,
@@ -3674,11 +4639,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_pick_m_m/walk.png",
-     "slash": "own/tool_pick_m_m/slash.png"
+     "slash": "own/tool_pick_m_m/slash.png",
+     "thrust": "own/tool_pick_m_m/thrust.png",
+     "shoot": "own/tool_pick_m_m/shoot.png",
+     "spellcast": "own/tool_pick_m_m/spellcast.png",
+     "hurt": "own/tool_pick_m_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_pick_m_f/walk.png",
-     "slash": "own/tool_pick_m_f/slash.png"
+     "slash": "own/tool_pick_m_f/slash.png",
+     "thrust": "own/tool_pick_m_f/thrust.png",
+     "shoot": "own/tool_pick_m_f/shoot.png",
+     "spellcast": "own/tool_pick_m_f/spellcast.png",
+     "hurt": "own/tool_pick_m_f/hurt.png"
     }
    },
    "z": 141,
@@ -3690,11 +4663,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_pick_g_m/walk.png",
-     "slash": "own/tool_pick_g_m/slash.png"
+     "slash": "own/tool_pick_g_m/slash.png",
+     "thrust": "own/tool_pick_g_m/thrust.png",
+     "shoot": "own/tool_pick_g_m/shoot.png",
+     "spellcast": "own/tool_pick_g_m/spellcast.png",
+     "hurt": "own/tool_pick_g_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_pick_g_f/walk.png",
-     "slash": "own/tool_pick_g_f/slash.png"
+     "slash": "own/tool_pick_g_f/slash.png",
+     "thrust": "own/tool_pick_g_f/thrust.png",
+     "shoot": "own/tool_pick_g_f/shoot.png",
+     "spellcast": "own/tool_pick_g_f/spellcast.png",
+     "hurt": "own/tool_pick_g_f/hurt.png"
     }
    },
    "z": 142,
@@ -3706,11 +4687,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_spade_w_m/walk.png",
-     "slash": "own/tool_spade_w_m/slash.png"
+     "slash": "own/tool_spade_w_m/slash.png",
+     "thrust": "own/tool_spade_w_m/thrust.png",
+     "shoot": "own/tool_spade_w_m/shoot.png",
+     "spellcast": "own/tool_spade_w_m/spellcast.png",
+     "hurt": "own/tool_spade_w_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_spade_w_f/walk.png",
-     "slash": "own/tool_spade_w_f/slash.png"
+     "slash": "own/tool_spade_w_f/slash.png",
+     "thrust": "own/tool_spade_w_f/thrust.png",
+     "shoot": "own/tool_spade_w_f/shoot.png",
+     "spellcast": "own/tool_spade_w_f/spellcast.png",
+     "hurt": "own/tool_spade_w_f/hurt.png"
     }
    },
    "z": 140,
@@ -3722,11 +4711,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_spade_m_m/walk.png",
-     "slash": "own/tool_spade_m_m/slash.png"
+     "slash": "own/tool_spade_m_m/slash.png",
+     "thrust": "own/tool_spade_m_m/thrust.png",
+     "shoot": "own/tool_spade_m_m/shoot.png",
+     "spellcast": "own/tool_spade_m_m/spellcast.png",
+     "hurt": "own/tool_spade_m_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_spade_m_f/walk.png",
-     "slash": "own/tool_spade_m_f/slash.png"
+     "slash": "own/tool_spade_m_f/slash.png",
+     "thrust": "own/tool_spade_m_f/thrust.png",
+     "shoot": "own/tool_spade_m_f/shoot.png",
+     "spellcast": "own/tool_spade_m_f/spellcast.png",
+     "hurt": "own/tool_spade_m_f/hurt.png"
     }
    },
    "z": 141,
@@ -3738,11 +4735,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_spade_g_m/walk.png",
-     "slash": "own/tool_spade_g_m/slash.png"
+     "slash": "own/tool_spade_g_m/slash.png",
+     "thrust": "own/tool_spade_g_m/thrust.png",
+     "shoot": "own/tool_spade_g_m/shoot.png",
+     "spellcast": "own/tool_spade_g_m/spellcast.png",
+     "hurt": "own/tool_spade_g_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_spade_g_f/walk.png",
-     "slash": "own/tool_spade_g_f/slash.png"
+     "slash": "own/tool_spade_g_f/slash.png",
+     "thrust": "own/tool_spade_g_f/thrust.png",
+     "shoot": "own/tool_spade_g_f/shoot.png",
+     "spellcast": "own/tool_spade_g_f/spellcast.png",
+     "hurt": "own/tool_spade_g_f/hurt.png"
     }
    },
    "z": 142,
@@ -3754,11 +4759,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_fork_w_m/walk.png",
-     "slash": "own/tool_fork_w_m/slash.png"
+     "slash": "own/tool_fork_w_m/slash.png",
+     "thrust": "own/tool_fork_w_m/thrust.png",
+     "shoot": "own/tool_fork_w_m/shoot.png",
+     "spellcast": "own/tool_fork_w_m/spellcast.png",
+     "hurt": "own/tool_fork_w_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_fork_w_f/walk.png",
-     "slash": "own/tool_fork_w_f/slash.png"
+     "slash": "own/tool_fork_w_f/slash.png",
+     "thrust": "own/tool_fork_w_f/thrust.png",
+     "shoot": "own/tool_fork_w_f/shoot.png",
+     "spellcast": "own/tool_fork_w_f/spellcast.png",
+     "hurt": "own/tool_fork_w_f/hurt.png"
     }
    },
    "z": 140,
@@ -3770,11 +4783,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_fork_m_m/walk.png",
-     "slash": "own/tool_fork_m_m/slash.png"
+     "slash": "own/tool_fork_m_m/slash.png",
+     "thrust": "own/tool_fork_m_m/thrust.png",
+     "shoot": "own/tool_fork_m_m/shoot.png",
+     "spellcast": "own/tool_fork_m_m/spellcast.png",
+     "hurt": "own/tool_fork_m_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_fork_m_f/walk.png",
-     "slash": "own/tool_fork_m_f/slash.png"
+     "slash": "own/tool_fork_m_f/slash.png",
+     "thrust": "own/tool_fork_m_f/thrust.png",
+     "shoot": "own/tool_fork_m_f/shoot.png",
+     "spellcast": "own/tool_fork_m_f/spellcast.png",
+     "hurt": "own/tool_fork_m_f/hurt.png"
     }
    },
    "z": 141,
@@ -3786,11 +4807,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_fork_g_m/walk.png",
-     "slash": "own/tool_fork_g_m/slash.png"
+     "slash": "own/tool_fork_g_m/slash.png",
+     "thrust": "own/tool_fork_g_m/thrust.png",
+     "shoot": "own/tool_fork_g_m/shoot.png",
+     "spellcast": "own/tool_fork_g_m/spellcast.png",
+     "hurt": "own/tool_fork_g_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_fork_g_f/walk.png",
-     "slash": "own/tool_fork_g_f/slash.png"
+     "slash": "own/tool_fork_g_f/slash.png",
+     "thrust": "own/tool_fork_g_f/thrust.png",
+     "shoot": "own/tool_fork_g_f/shoot.png",
+     "spellcast": "own/tool_fork_g_f/spellcast.png",
+     "hurt": "own/tool_fork_g_f/hurt.png"
     }
    },
    "z": 142,
@@ -3802,11 +4831,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_rod_w_m/walk.png",
-     "slash": "own/tool_rod_w_m/slash.png"
+     "slash": "own/tool_rod_w_m/slash.png",
+     "thrust": "own/tool_rod_w_m/thrust.png",
+     "shoot": "own/tool_rod_w_m/shoot.png",
+     "spellcast": "own/tool_rod_w_m/spellcast.png",
+     "hurt": "own/tool_rod_w_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_rod_w_f/walk.png",
-     "slash": "own/tool_rod_w_f/slash.png"
+     "slash": "own/tool_rod_w_f/slash.png",
+     "thrust": "own/tool_rod_w_f/thrust.png",
+     "shoot": "own/tool_rod_w_f/shoot.png",
+     "spellcast": "own/tool_rod_w_f/spellcast.png",
+     "hurt": "own/tool_rod_w_f/hurt.png"
     }
    },
    "z": 140,
@@ -3818,11 +4855,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_rod_m_m/walk.png",
-     "slash": "own/tool_rod_m_m/slash.png"
+     "slash": "own/tool_rod_m_m/slash.png",
+     "thrust": "own/tool_rod_m_m/thrust.png",
+     "shoot": "own/tool_rod_m_m/shoot.png",
+     "spellcast": "own/tool_rod_m_m/spellcast.png",
+     "hurt": "own/tool_rod_m_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_rod_m_f/walk.png",
-     "slash": "own/tool_rod_m_f/slash.png"
+     "slash": "own/tool_rod_m_f/slash.png",
+     "thrust": "own/tool_rod_m_f/thrust.png",
+     "shoot": "own/tool_rod_m_f/shoot.png",
+     "spellcast": "own/tool_rod_m_f/spellcast.png",
+     "hurt": "own/tool_rod_m_f/hurt.png"
     }
    },
    "z": 141,
@@ -3834,11 +4879,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_rod_g_m/walk.png",
-     "slash": "own/tool_rod_g_m/slash.png"
+     "slash": "own/tool_rod_g_m/slash.png",
+     "thrust": "own/tool_rod_g_m/thrust.png",
+     "shoot": "own/tool_rod_g_m/shoot.png",
+     "spellcast": "own/tool_rod_g_m/spellcast.png",
+     "hurt": "own/tool_rod_g_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_rod_g_f/walk.png",
-     "slash": "own/tool_rod_g_f/slash.png"
+     "slash": "own/tool_rod_g_f/slash.png",
+     "thrust": "own/tool_rod_g_f/thrust.png",
+     "shoot": "own/tool_rod_g_f/shoot.png",
+     "spellcast": "own/tool_rod_g_f/spellcast.png",
+     "hurt": "own/tool_rod_g_f/hurt.png"
     }
    },
    "z": 142,
@@ -3850,11 +4903,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_needle_w_m/walk.png",
-     "slash": "own/tool_needle_w_m/slash.png"
+     "slash": "own/tool_needle_w_m/slash.png",
+     "thrust": "own/tool_needle_w_m/thrust.png",
+     "shoot": "own/tool_needle_w_m/shoot.png",
+     "spellcast": "own/tool_needle_w_m/spellcast.png",
+     "hurt": "own/tool_needle_w_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_needle_w_f/walk.png",
-     "slash": "own/tool_needle_w_f/slash.png"
+     "slash": "own/tool_needle_w_f/slash.png",
+     "thrust": "own/tool_needle_w_f/thrust.png",
+     "shoot": "own/tool_needle_w_f/shoot.png",
+     "spellcast": "own/tool_needle_w_f/spellcast.png",
+     "hurt": "own/tool_needle_w_f/hurt.png"
     }
    },
    "z": 140,
@@ -3866,11 +4927,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_needle_m_m/walk.png",
-     "slash": "own/tool_needle_m_m/slash.png"
+     "slash": "own/tool_needle_m_m/slash.png",
+     "thrust": "own/tool_needle_m_m/thrust.png",
+     "shoot": "own/tool_needle_m_m/shoot.png",
+     "spellcast": "own/tool_needle_m_m/spellcast.png",
+     "hurt": "own/tool_needle_m_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_needle_m_f/walk.png",
-     "slash": "own/tool_needle_m_f/slash.png"
+     "slash": "own/tool_needle_m_f/slash.png",
+     "thrust": "own/tool_needle_m_f/thrust.png",
+     "shoot": "own/tool_needle_m_f/shoot.png",
+     "spellcast": "own/tool_needle_m_f/spellcast.png",
+     "hurt": "own/tool_needle_m_f/hurt.png"
     }
    },
    "z": 141,
@@ -3882,11 +4951,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_needle_g_m/walk.png",
-     "slash": "own/tool_needle_g_m/slash.png"
+     "slash": "own/tool_needle_g_m/slash.png",
+     "thrust": "own/tool_needle_g_m/thrust.png",
+     "shoot": "own/tool_needle_g_m/shoot.png",
+     "spellcast": "own/tool_needle_g_m/spellcast.png",
+     "hurt": "own/tool_needle_g_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_needle_g_f/walk.png",
-     "slash": "own/tool_needle_g_f/slash.png"
+     "slash": "own/tool_needle_g_f/slash.png",
+     "thrust": "own/tool_needle_g_f/thrust.png",
+     "shoot": "own/tool_needle_g_f/shoot.png",
+     "spellcast": "own/tool_needle_g_f/spellcast.png",
+     "hurt": "own/tool_needle_g_f/hurt.png"
     }
    },
    "z": 142,
@@ -3898,11 +4975,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_spindle_w_m/walk.png",
-     "slash": "own/tool_spindle_w_m/slash.png"
+     "slash": "own/tool_spindle_w_m/slash.png",
+     "thrust": "own/tool_spindle_w_m/thrust.png",
+     "shoot": "own/tool_spindle_w_m/shoot.png",
+     "spellcast": "own/tool_spindle_w_m/spellcast.png",
+     "hurt": "own/tool_spindle_w_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_spindle_w_f/walk.png",
-     "slash": "own/tool_spindle_w_f/slash.png"
+     "slash": "own/tool_spindle_w_f/slash.png",
+     "thrust": "own/tool_spindle_w_f/thrust.png",
+     "shoot": "own/tool_spindle_w_f/shoot.png",
+     "spellcast": "own/tool_spindle_w_f/spellcast.png",
+     "hurt": "own/tool_spindle_w_f/hurt.png"
     }
    },
    "z": 140,
@@ -3914,11 +4999,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_spindle_m_m/walk.png",
-     "slash": "own/tool_spindle_m_m/slash.png"
+     "slash": "own/tool_spindle_m_m/slash.png",
+     "thrust": "own/tool_spindle_m_m/thrust.png",
+     "shoot": "own/tool_spindle_m_m/shoot.png",
+     "spellcast": "own/tool_spindle_m_m/spellcast.png",
+     "hurt": "own/tool_spindle_m_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_spindle_m_f/walk.png",
-     "slash": "own/tool_spindle_m_f/slash.png"
+     "slash": "own/tool_spindle_m_f/slash.png",
+     "thrust": "own/tool_spindle_m_f/thrust.png",
+     "shoot": "own/tool_spindle_m_f/shoot.png",
+     "spellcast": "own/tool_spindle_m_f/spellcast.png",
+     "hurt": "own/tool_spindle_m_f/hurt.png"
     }
    },
    "z": 141,
@@ -3930,11 +5023,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_spindle_g_m/walk.png",
-     "slash": "own/tool_spindle_g_m/slash.png"
+     "slash": "own/tool_spindle_g_m/slash.png",
+     "thrust": "own/tool_spindle_g_m/thrust.png",
+     "shoot": "own/tool_spindle_g_m/shoot.png",
+     "spellcast": "own/tool_spindle_g_m/spellcast.png",
+     "hurt": "own/tool_spindle_g_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_spindle_g_f/walk.png",
-     "slash": "own/tool_spindle_g_f/slash.png"
+     "slash": "own/tool_spindle_g_f/slash.png",
+     "thrust": "own/tool_spindle_g_f/thrust.png",
+     "shoot": "own/tool_spindle_g_f/shoot.png",
+     "spellcast": "own/tool_spindle_g_f/spellcast.png",
+     "hurt": "own/tool_spindle_g_f/hurt.png"
     }
    },
    "z": 142,
@@ -3946,11 +5047,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_saw_w_m/walk.png",
-     "slash": "own/tool_saw_w_m/slash.png"
+     "slash": "own/tool_saw_w_m/slash.png",
+     "thrust": "own/tool_saw_w_m/thrust.png",
+     "shoot": "own/tool_saw_w_m/shoot.png",
+     "spellcast": "own/tool_saw_w_m/spellcast.png",
+     "hurt": "own/tool_saw_w_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_saw_w_f/walk.png",
-     "slash": "own/tool_saw_w_f/slash.png"
+     "slash": "own/tool_saw_w_f/slash.png",
+     "thrust": "own/tool_saw_w_f/thrust.png",
+     "shoot": "own/tool_saw_w_f/shoot.png",
+     "spellcast": "own/tool_saw_w_f/spellcast.png",
+     "hurt": "own/tool_saw_w_f/hurt.png"
     }
    },
    "z": 140,
@@ -3962,11 +5071,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_saw_m_m/walk.png",
-     "slash": "own/tool_saw_m_m/slash.png"
+     "slash": "own/tool_saw_m_m/slash.png",
+     "thrust": "own/tool_saw_m_m/thrust.png",
+     "shoot": "own/tool_saw_m_m/shoot.png",
+     "spellcast": "own/tool_saw_m_m/spellcast.png",
+     "hurt": "own/tool_saw_m_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_saw_m_f/walk.png",
-     "slash": "own/tool_saw_m_f/slash.png"
+     "slash": "own/tool_saw_m_f/slash.png",
+     "thrust": "own/tool_saw_m_f/thrust.png",
+     "shoot": "own/tool_saw_m_f/shoot.png",
+     "spellcast": "own/tool_saw_m_f/spellcast.png",
+     "hurt": "own/tool_saw_m_f/hurt.png"
     }
    },
    "z": 141,
@@ -3978,11 +5095,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_saw_g_m/walk.png",
-     "slash": "own/tool_saw_g_m/slash.png"
+     "slash": "own/tool_saw_g_m/slash.png",
+     "thrust": "own/tool_saw_g_m/thrust.png",
+     "shoot": "own/tool_saw_g_m/shoot.png",
+     "spellcast": "own/tool_saw_g_m/spellcast.png",
+     "hurt": "own/tool_saw_g_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_saw_g_f/walk.png",
-     "slash": "own/tool_saw_g_f/slash.png"
+     "slash": "own/tool_saw_g_f/slash.png",
+     "thrust": "own/tool_saw_g_f/thrust.png",
+     "shoot": "own/tool_saw_g_f/shoot.png",
+     "spellcast": "own/tool_saw_g_f/spellcast.png",
+     "hurt": "own/tool_saw_g_f/hurt.png"
     }
    },
    "z": 142,
@@ -3994,11 +5119,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_torch_w_m/walk.png",
-     "slash": "own/tool_torch_w_m/slash.png"
+     "slash": "own/tool_torch_w_m/slash.png",
+     "thrust": "own/tool_torch_w_m/thrust.png",
+     "shoot": "own/tool_torch_w_m/shoot.png",
+     "spellcast": "own/tool_torch_w_m/spellcast.png",
+     "hurt": "own/tool_torch_w_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_torch_w_f/walk.png",
-     "slash": "own/tool_torch_w_f/slash.png"
+     "slash": "own/tool_torch_w_f/slash.png",
+     "thrust": "own/tool_torch_w_f/thrust.png",
+     "shoot": "own/tool_torch_w_f/shoot.png",
+     "spellcast": "own/tool_torch_w_f/spellcast.png",
+     "hurt": "own/tool_torch_w_f/hurt.png"
     }
    },
    "z": 140,
@@ -4010,11 +5143,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_torch_m_m/walk.png",
-     "slash": "own/tool_torch_m_m/slash.png"
+     "slash": "own/tool_torch_m_m/slash.png",
+     "thrust": "own/tool_torch_m_m/thrust.png",
+     "shoot": "own/tool_torch_m_m/shoot.png",
+     "spellcast": "own/tool_torch_m_m/spellcast.png",
+     "hurt": "own/tool_torch_m_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_torch_m_f/walk.png",
-     "slash": "own/tool_torch_m_f/slash.png"
+     "slash": "own/tool_torch_m_f/slash.png",
+     "thrust": "own/tool_torch_m_f/thrust.png",
+     "shoot": "own/tool_torch_m_f/shoot.png",
+     "spellcast": "own/tool_torch_m_f/spellcast.png",
+     "hurt": "own/tool_torch_m_f/hurt.png"
     }
    },
    "z": 141,
@@ -4026,11 +5167,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_torch_g_m/walk.png",
-     "slash": "own/tool_torch_g_m/slash.png"
+     "slash": "own/tool_torch_g_m/slash.png",
+     "thrust": "own/tool_torch_g_m/thrust.png",
+     "shoot": "own/tool_torch_g_m/shoot.png",
+     "spellcast": "own/tool_torch_g_m/spellcast.png",
+     "hurt": "own/tool_torch_g_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_torch_g_f/walk.png",
-     "slash": "own/tool_torch_g_f/slash.png"
+     "slash": "own/tool_torch_g_f/slash.png",
+     "thrust": "own/tool_torch_g_f/thrust.png",
+     "shoot": "own/tool_torch_g_f/shoot.png",
+     "spellcast": "own/tool_torch_g_f/spellcast.png",
+     "hurt": "own/tool_torch_g_f/hurt.png"
     }
    },
    "z": 142,
@@ -4042,11 +5191,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_basket_w_m/walk.png",
-     "slash": "own/tool_basket_w_m/slash.png"
+     "slash": "own/tool_basket_w_m/slash.png",
+     "thrust": "own/tool_basket_w_m/thrust.png",
+     "shoot": "own/tool_basket_w_m/shoot.png",
+     "spellcast": "own/tool_basket_w_m/spellcast.png",
+     "hurt": "own/tool_basket_w_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_basket_w_f/walk.png",
-     "slash": "own/tool_basket_w_f/slash.png"
+     "slash": "own/tool_basket_w_f/slash.png",
+     "thrust": "own/tool_basket_w_f/thrust.png",
+     "shoot": "own/tool_basket_w_f/shoot.png",
+     "spellcast": "own/tool_basket_w_f/spellcast.png",
+     "hurt": "own/tool_basket_w_f/hurt.png"
     }
    },
    "z": 140,
@@ -4058,11 +5215,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_basket_m_m/walk.png",
-     "slash": "own/tool_basket_m_m/slash.png"
+     "slash": "own/tool_basket_m_m/slash.png",
+     "thrust": "own/tool_basket_m_m/thrust.png",
+     "shoot": "own/tool_basket_m_m/shoot.png",
+     "spellcast": "own/tool_basket_m_m/spellcast.png",
+     "hurt": "own/tool_basket_m_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_basket_m_f/walk.png",
-     "slash": "own/tool_basket_m_f/slash.png"
+     "slash": "own/tool_basket_m_f/slash.png",
+     "thrust": "own/tool_basket_m_f/thrust.png",
+     "shoot": "own/tool_basket_m_f/shoot.png",
+     "spellcast": "own/tool_basket_m_f/spellcast.png",
+     "hurt": "own/tool_basket_m_f/hurt.png"
     }
    },
    "z": 141,
@@ -4074,11 +5239,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_basket_g_m/walk.png",
-     "slash": "own/tool_basket_g_m/slash.png"
+     "slash": "own/tool_basket_g_m/slash.png",
+     "thrust": "own/tool_basket_g_m/thrust.png",
+     "shoot": "own/tool_basket_g_m/shoot.png",
+     "spellcast": "own/tool_basket_g_m/spellcast.png",
+     "hurt": "own/tool_basket_g_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_basket_g_f/walk.png",
-     "slash": "own/tool_basket_g_f/slash.png"
+     "slash": "own/tool_basket_g_f/slash.png",
+     "thrust": "own/tool_basket_g_f/thrust.png",
+     "shoot": "own/tool_basket_g_f/shoot.png",
+     "spellcast": "own/tool_basket_g_f/spellcast.png",
+     "hurt": "own/tool_basket_g_f/hurt.png"
     }
    },
    "z": 142,
@@ -4090,11 +5263,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_bucket_w_m/walk.png",
-     "slash": "own/tool_bucket_w_m/slash.png"
+     "slash": "own/tool_bucket_w_m/slash.png",
+     "thrust": "own/tool_bucket_w_m/thrust.png",
+     "shoot": "own/tool_bucket_w_m/shoot.png",
+     "spellcast": "own/tool_bucket_w_m/spellcast.png",
+     "hurt": "own/tool_bucket_w_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_bucket_w_f/walk.png",
-     "slash": "own/tool_bucket_w_f/slash.png"
+     "slash": "own/tool_bucket_w_f/slash.png",
+     "thrust": "own/tool_bucket_w_f/thrust.png",
+     "shoot": "own/tool_bucket_w_f/shoot.png",
+     "spellcast": "own/tool_bucket_w_f/spellcast.png",
+     "hurt": "own/tool_bucket_w_f/hurt.png"
     }
    },
    "z": 140,
@@ -4106,11 +5287,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_bucket_m_m/walk.png",
-     "slash": "own/tool_bucket_m_m/slash.png"
+     "slash": "own/tool_bucket_m_m/slash.png",
+     "thrust": "own/tool_bucket_m_m/thrust.png",
+     "shoot": "own/tool_bucket_m_m/shoot.png",
+     "spellcast": "own/tool_bucket_m_m/spellcast.png",
+     "hurt": "own/tool_bucket_m_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_bucket_m_f/walk.png",
-     "slash": "own/tool_bucket_m_f/slash.png"
+     "slash": "own/tool_bucket_m_f/slash.png",
+     "thrust": "own/tool_bucket_m_f/thrust.png",
+     "shoot": "own/tool_bucket_m_f/shoot.png",
+     "spellcast": "own/tool_bucket_m_f/spellcast.png",
+     "hurt": "own/tool_bucket_m_f/hurt.png"
     }
    },
    "z": 141,
@@ -4122,11 +5311,19 @@
    "paths": {
     "m": {
      "walk": "own/tool_bucket_g_m/walk.png",
-     "slash": "own/tool_bucket_g_m/slash.png"
+     "slash": "own/tool_bucket_g_m/slash.png",
+     "thrust": "own/tool_bucket_g_m/thrust.png",
+     "shoot": "own/tool_bucket_g_m/shoot.png",
+     "spellcast": "own/tool_bucket_g_m/spellcast.png",
+     "hurt": "own/tool_bucket_g_m/hurt.png"
     },
     "f": {
      "walk": "own/tool_bucket_g_f/walk.png",
-     "slash": "own/tool_bucket_g_f/slash.png"
+     "slash": "own/tool_bucket_g_f/slash.png",
+     "thrust": "own/tool_bucket_g_f/thrust.png",
+     "shoot": "own/tool_bucket_g_f/shoot.png",
+     "spellcast": "own/tool_bucket_g_f/spellcast.png",
+     "hurt": "own/tool_bucket_g_f/hurt.png"
     }
    },
    "z": 142,
@@ -7293,7 +8490,23 @@
   "head/heads/goblin/adult/walk.png",
   "head/heads/goblin/adult/slash.png",
   "head/heads/troll/adult/walk.png",
-  "head/heads/troll/adult/slash.png"
+  "head/heads/troll/adult/slash.png",
+  "head/heads/orc/male/thrust.png",
+  "head/heads/orc/male/shoot.png",
+  "head/heads/orc/male/spellcast.png",
+  "head/heads/orc/male/hurt.png",
+  "head/heads/orc/female/thrust.png",
+  "head/heads/orc/female/shoot.png",
+  "head/heads/orc/female/spellcast.png",
+  "head/heads/orc/female/hurt.png",
+  "head/heads/goblin/adult/thrust.png",
+  "head/heads/goblin/adult/shoot.png",
+  "head/heads/goblin/adult/spellcast.png",
+  "head/heads/goblin/adult/hurt.png",
+  "head/heads/troll/adult/thrust.png",
+  "head/heads/troll/adult/shoot.png",
+  "head/heads/troll/adult/spellcast.png",
+  "head/heads/troll/adult/hurt.png"
  ],
  "_doc_own": "LR-176: свои слои (paths own/...) рисует tools/game_2d/lpc_own.py из листов LPC в root (нужны Pillow и numpy); lpc_fetch.py качает и их исходники own_sources и сам запускает генератор. Народ: head (слой вместо head), drop (слои наряда, которые не надеваются), wear [[слой, цвет]] (всегда надето), clip (слой-маска: что стереть у слоёв человека, кроме wear и инструмента), adult_only (ребёнка рисует старая фигура), t {sx, sy: растяжение при выводе; body_sy: сжатие тела ниже шеи}, frame/anchor/at {сторона: [dx, dy]}/bob {anim: {сторона: [dy по кадрам]}}: большой кадр (кентавр 96), куда ставится кадр человека. Слой: frame (если не 64). tools: предмет figures2d.json tools -> [[слой, цвет]], рисуется, если лист есть. Цвета народа: fur, coat, coat_d (figures2d.json fur, coats).",
  "_doc_nudity": "LR-176: нагота по умолчанию показана (несексуализированная, как в античном искусстве): запись наряда [слой, цвет, \"hide\"] надевается только при скрытой наготе (figures2d.json hide_nudity: true, либо LR_2D_HIDE_NUDITY=1). Так помечен верх там, где по наряду грудь открыта (south_light, south_nebris, nile_guard, bare). Ребёнок всегда в child_outfit.",
@@ -7903,5 +9116,69 @@
    }
   }
  },
- "_doc_gen": "LR-183: наряды и инструменты, нарисованные codex (tools/content_gen/char_art, build.py пишет листы в root/gen/ и этот раздел). gen.outfits[наряд][m|f] и gen.tools[предмет][m|f]: [[слой, цвет]] вместо outfits/tools, если лист первого слоя есть; под нарядом остаётся bare (бельё)."
+ "_doc_gen": "LR-183: наряды и инструменты, нарисованные codex (tools/content_gen/char_art, build.py пишет листы в root/gen/ и этот раздел). gen.outfits[наряд][m|f] и gen.tools[предмет][m|f]: [[слой, цвет]] вместо outfits/tools, если лист первого слоя есть; под нарядом остаётся bare (бельё).",
+ "_doc_poses": "LR-233: позы боя и работы. stand/walk/work как раньше; именованные ходы (PawnPose.act + индекс кадра): slash (рубка), thrust (выпад: копьё, кинжал), shoot (лук, праща: 0-8 натяг, 9 выстрел), cast (каст, молитва), hurt (вздрог при ранении), fall (падение, лист hurt LPC одной строкой: row 0). standin: слой без листа этой позы рисует этот неподвижный кадр (наряды codex gen/ без новых поз); fallback: если слоя нет и standin нет — вся фигура играет этот ход (в конце stand). work_moves: какой ход играет пешка за работой по id действия (ia): первое совпадение подстроки; нет совпадения — work. hit: кадр, который совпадает с ударом/выстрелом раунда (fight2d: до него кадры замаха, после — отход).",
+ "work_moves": [
+  [
+   "pray",
+   "cast"
+  ],
+  [
+   "rite",
+   "cast"
+  ],
+  [
+   "bless",
+   "cast"
+  ],
+  [
+   "curse",
+   "cast"
+  ],
+  [
+   "cast_",
+   "cast"
+  ],
+  [
+   "enchant",
+   "cast"
+  ],
+  [
+   "hunt_",
+   "shoot"
+  ],
+  [
+   "fish_with",
+   "thrust"
+  ],
+  [
+   "fish_by",
+   "thrust"
+  ],
+  [
+   "dig",
+   "thrust"
+  ],
+  [
+   "till",
+   "thrust"
+  ],
+  [
+   "plant",
+   "thrust"
+  ],
+  [
+   "sow",
+   "thrust"
+  ],
+  [
+   "slaughter",
+   "thrust"
+  ],
+  [
+   "shoot",
+   "shoot"
+  ]
+ ],
+ "work_move_ms": 1100
 }

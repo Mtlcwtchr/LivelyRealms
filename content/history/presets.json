@@ -1,0 +1,31 @@
+{
+ "_doc": "Заготовки сценариев (ARCH §11.4). Накладываются поверх test_world.history и history_rules (ключи — пути через точку).",
+ "presets": {
+  "peaceful": {
+   "history.volatility": 0.2,
+   "rules.economy.harvest_var": 0.1,
+   "rules.politics.raid_base": 0.02
+  },
+  "hungry": {
+   "history.volatility": 0.5,
+   "rules.economy.harvest_var": 0.3,
+   "rules.economy.fert_mult": 0.7,
+   "rules.economy.final_poor_years": 3
+  },
+  "border": {
+   "history.volatility": 0.85,
+   "rules.politics.spacing_m": 1500,
+   "rules.politics.raid_base": 0.12,
+   "history.start_settlements": [
+    {
+     "culture": "fantasy_european",
+     "founders": 4
+    },
+    {
+     "culture": "fantasy_european",
+     "founders": 4
+    }
+   ]
+  }
+ }
+}

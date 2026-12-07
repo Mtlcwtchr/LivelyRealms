@@ -66,6 +66,7 @@
  "interaction.shove.name": "Shove",
  "interaction.brawl.name": "Brawl",
  "interaction.attack.name": "Attack",
+ "interaction.shoot_at.name": "Shoot at",
  "interaction.defend_other.name": "Defend other",
  "interaction.duel.name": "Duel",
  "interaction.restrain.name": "Restrain",

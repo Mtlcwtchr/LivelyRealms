@@ -38,6 +38,8 @@ const CombatBridge* combatBridge(const Content& c) {
         b->weaponOfItem = j.value("weapon_of_item", std::map<std::string, std::string>{});
         b->armorOfItem = j.value("armor_of_item", std::map<std::string, std::string>{});
         b->shieldOfItem = j.value("shield_of_item", std::map<std::string, std::string>{});
+        b->rangedOfItem = j.value("ranged_of_item", std::map<std::string, std::string>{});   // LR-234
+        b->rangedAmmo = j.value("ranged_ammo", std::map<std::string, std::string>{});
         for (const auto& f : c.craft.forms)
             if (!f.item.empty()) b->itemOfForm[f.id] = f.item;
         if (const GearRules* R = gearRules(c))
@@ -70,6 +72,14 @@ const CombatBridge* combatBridge(const Content& c) {
         for (const auto& [item, sh] : b->shieldOfItem) {
             if (!d.shieldIx.count(sh)) err.push_back("sim_bridge.shield_of_item." + item + ": unknown shield '" + sh + "'");
             if (!c.items.count(item)) err.push_back("sim_bridge.shield_of_item: unknown item '" + item + "'");
+        }
+        for (const auto& [item, rw] : b->rangedOfItem) {   // LR-234
+            if (!d.rangedIx.count(rw)) err.push_back("sim_bridge.ranged_of_item." + item + ": unknown ranged weapon '" + rw + "'");
+            if (!c.items.count(item)) err.push_back("sim_bridge.ranged_of_item: unknown item '" + item + "'");
+        }
+        for (const auto& [rw, ammo] : b->rangedAmmo) {
+            if (!d.rangedIx.count(rw)) err.push_back("sim_bridge.ranged_ammo." + rw + ": unknown ranged weapon");
+            if (!c.items.count(ammo)) err.push_back("sim_bridge.ranged_ammo." + rw + ": unknown item '" + ammo + "'");
         }
         for (const auto& [item, a] : b->armorOfItem) {
             if (!d.armorIx.count(a)) err.push_back("sim_bridge.armor_of_item." + item + ": unknown armor '" + a + "'");
@@ -260,6 +270,23 @@ double healthLeft(const combat::CombatData& d, const combat::Fighter& f, const s
 
 } // namespace
 
+int rangedWeaponOf(const CombatBridge& b, const Character& c) {
+    if (!b.data || b.rangedOfItem.empty()) return -1;
+    auto usable = [&](const std::string& item) {
+        const auto r = b.rangedOfItem.find(item);
+        if (r == b.rangedOfItem.end() || c.has(item) < 1) return -1;
+        const auto ix = b.data->rangedIx.find(r->second);
+        if (ix == b.data->rangedIx.end()) return -1;
+        if (const auto a = b.rangedAmmo.find(r->second); a != b.rangedAmmo.end() && c.has(a->second) < 1) return -1;
+        return ix->second;
+    };
+    if (const auto h = c.worn.find("hand:weapon"); h != c.worn.end())
+        if (const int i = usable(h->second); i >= 0) return i;
+    for (const auto& [item, rw] : b.rangedOfItem)
+        if (const int i = usable(item); i >= 0) return i;
+    return -1;
+}
+
 bool combatNeedsFullMode(const World& w, const CombatBridge& b, const Character& actor, const Character& target) {
     if (!b.lodEnabled || !b.lod) return true;
     for (const Character* c : {&actor, &target}) {
@@ -296,7 +323,13 @@ CombatResolution resolveCombat(const World& w, const Character& actor, const Int
     carryWounds(cd, b->recovery, target, t);
     const std::vector<double> hpA = a.hp, hpT = t.hp;
     r.ran = true;
-    if (full || !b->lod) {
+    // LR-234: one who carries a bow (sling, ...) and stands farther than melee reach shoots while the other closes in
+    const int ranged = rangedWeaponOf(*b, actor);
+    const double gap = dist(actor.pos, target.pos);
+    if (ranged >= 0 && gap > cd.rangedCfg.meleeRange && (full || !b->lod)) {
+        r.rounds = e.rangedDuel(a, t, ranged, gap);
+        r.ranged = cd.ranged[static_cast<std::size_t>(ranged)].id;
+    } else if (full || !b->lod) {
         r.rounds = e.fight(a, t);
     } else {
         // Statistical resolution: a sample of the same core's results for this match-up.

@@ -293,6 +293,7 @@ add_library(lr_terrain_gen STATIC src/terrain_core/terrain_gen.cpp)
 target_include_directories(lr_terrain_gen PUBLIC src)
 
 add_library(lr_sim STATIC
+        src/sim/history/histgen.cpp
         src/sim/relief.cpp
         src/sim/world_fields.cpp
         src/sim/world_reactions.cpp
@@ -405,6 +406,22 @@ target_compile_definitions(lr_combat_tables PRIVATE LR_SIM_SOURCE_DIR="${CMAKE_S
 add_executable(lr_craft_report src/sim/craft/tool/craft_report.cpp)
 target_link_libraries(lr_craft_report PRIVATE lr_sim asr_warnings)
 target_compile_definitions(lr_craft_report PRIVATE LR_SIM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+
+# LR-238: the history generator follows the Python reference float op by float op:
+# no fused multiply-add (the same digest on every compiler and CPU).
+if(NOT MSVC OR CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    if(MSVC)
+        set_source_files_properties(src/sim/history/histgen.cpp PROPERTIES COMPILE_OPTIONS "/clang:-ffp-contract=off")
+    else()
+        set_source_files_properties(src/sim/history/histgen.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
+    endif()
+else()
+    set_source_files_properties(src/sim/history/histgen.cpp PROPERTIES COMPILE_OPTIONS "/fp:precise")
+endif()
+
+add_executable(lr_hist_runner src/sim/history/tool/hist_runner.cpp)   # LR-238
+target_link_libraries(lr_hist_runner PRIVATE lr_sim asr_warnings)
+target_compile_definitions(lr_hist_runner PRIVATE LR_SIM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 
 add_executable(lr_sim_runner src/sim/runner/main.cpp)
 target_link_libraries(lr_sim_runner PRIVATE lr_sim asr_warnings)
@@ -870,6 +887,7 @@ if(ASR_BUILD_TESTS)
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_theme.cpp)   # LR-177
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_governance.cpp)   # LR-186
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_succession.cpp)   # LR-188
+    target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_history.cpp)      # LR-238
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_control.cpp)   # LR-195
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_worldmap.cpp)   # LR-153
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_bestiary.cpp)   # LR-170
@@ -877,6 +895,7 @@ if(ASR_BUILD_TESTS)
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_nature.cpp)       # LR-200
     target_sources(lr_sim_tests PRIVATE tests/test_lr_survival.cpp)         # LR-212..217
     target_sources(lr_sim_tests PRIVATE tests/test_lr_balance.cpp)          # LR-237/LR-218
+    target_sources(lr_sim_tests PRIVATE tests/test_lr_ranged.cpp)           # LR-234
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_crops.cpp)   # AL-112
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_relief.cpp)  # LR-156
     target_sources(lr_sim_tests PRIVATE tests/test_lr_need_tiers.cpp)       # LR-140
@@ -895,6 +914,11 @@ if(ASR_BUILD_TESTS)
     # C++ core vs the Python prototype's tables (n=3000, seed 1), +-5 pp per cell
     add_test(NAME lr_combat_golden COMMAND lr_combat_tables --n 3000 --seed 1
             --golden ${CMAKE_SOURCE_DIR}/tests/data/combat/golden_combat_sim_n3000_seed1.md --tol 5)
+    # LR-236: the sim step's budget (gdd/PLAYABLE_ROADMAP.md E4): two days of the test world, a tick's own work
+    # p99/max and any substep in ms (the first day has the region's genesis, ~230 ms once). Wide limits: they
+    # catch the spikes of seconds (LR-208), not a few ms of noise between machines.
+    add_test(NAME lr_sim_budget COMMAND lr_sim_runner --days 2 --seed 7 --budget-p99 50 --budget-max 100 --budget-sub-max 500)
+    set_tests_properties(lr_sim_budget PROPERTIES TIMEOUT 120)
     # LR-203: the rooms' floors plain and seamless, the campfire and the drying rack with their own pictures
     find_package(Python3 QUIET COMPONENTS Interpreter)
     if(Python3_Interpreter_FOUND)

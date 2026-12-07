@@ -1,0 +1,403 @@
+{
+ "_doc": "Правила исторической симуляции L3 (шаг = 1 год). Все числа здесь, код только интерпретирует. В правилах нет exp/sin/pow: только арифметика и сравнения, чтобы C++ и Python давали один результат. Единица еды = годовой прокорм одного взрослого.",
+ "schema": "altera.hist.rules/1",
+ "ages": {
+  "child": 0,
+  "youth": 12,
+  "adult": 16,
+  "elder": 60,
+  "max": 95
+ },
+ "mortality": {
+  "bands": [
+   [
+    0,
+    0.045
+   ],
+   [
+    5,
+    0.008
+   ],
+   [
+    15,
+    0.009
+   ],
+   [
+    40,
+    0.018
+   ],
+   [
+    50,
+    0.03
+   ],
+   [
+    60,
+    0.055
+   ],
+   [
+    70,
+    0.11
+   ],
+   [
+    80,
+    0.22
+   ],
+   [
+    90,
+    0.45
+   ]
+  ],
+  "trait_mult": {
+   "frail": 1.5,
+   "hardy": 0.7
+  },
+  "homeless_mult": 1.3,
+  "medicine_mult": 0.85,
+  "famine_add": {
+   "child": 0.25,
+   "elder": 0.25,
+   "adult": 0.08
+  },
+  "maternal": 0.015,
+  "accident": 0.003
+ },
+ "fertility": {
+  "min_age": 16,
+  "max_age": 44,
+  "base": 0.34,
+  "per_child": 0.06,
+  "floor": 0.03,
+  "famine_mult": 0.4,
+  "crowd_k": 1.25,
+  "crowd_floor": 0.25
+ },
+ "marriage": {
+  "seek": 0.4,
+  "max_age_gap": 14,
+  "other_settlement_w": 0.35,
+  "other_culture_w": 0.2,
+  "neighbor_m": 3500,
+  "trait_mult": {
+   "sociable": 1.3,
+   "loner": 0.6
+  }
+ },
+ "economy": {
+  "radius_cells": 3,
+  "cell_cap": 2.2,
+  "fert_mult": 1.0,
+  "yield": {
+   "adult": 2.0,
+   "youth": 0.8,
+   "elder": 0.6,
+   "child": 0.0
+  },
+  "need": {
+   "adult": 1.0,
+   "youth": 0.8,
+   "elder": 0.8,
+   "child": 0.5
+  },
+  "harvest_var": 0.18,
+  "spoil": 0.35,
+  "granary_spoil": 0.15,
+  "stock_cap_years": 1.5,
+  "no_tools_mult": 0.75,
+  "final_poor_years": 0,
+  "forage_floor": 0.35
+ },
+ "learning": {
+  "household": 0.1,
+  "settlement": 0.06,
+  "self": 0.004,
+  "curious_mult": 3.0,
+  "family_knowledge_outside_kin": false,
+  "per_year": 1,
+  "adult_mult": 0.4
+ },
+ "housing": {
+  "max_household": 9,
+  "decay": [
+   0.005,
+   0.02
+  ],
+  "abandoned_decay": 0.08,
+  "ruin_below": 0.2,
+  "repair_diligent": 0.03,
+  "public": [
+   {
+    "program": "shrine",
+    "pop": 18,
+    "knows": "faith"
+   },
+   {
+    "program": "granary",
+    "pop": 22,
+    "knows": "building"
+   },
+   {
+    "program": "workshop",
+    "pop": 26,
+    "knows": "toolmaking"
+   }
+  ],
+  "stage_up": {
+   "village": {
+    "pop": 30,
+    "needs": [
+     "shrine",
+     "granary"
+    ]
+   }
+  }
+ },
+ "social": {
+  "pairs_per_person": 1.5,
+  "affinity_step": 0.08,
+  "relation_decay": 0.9,
+  "prune": 0.04,
+  "friend_at": 0.55,
+  "brawl_at": 0.5,
+  "murder_at": 0.7,
+  "murder_base": 0.06,
+  "theft_base": 0.25,
+  "witness": 0.55,
+  "feud_end_years": 35,
+  "feud_end_chance": 0.05,
+  "enmity_decay": 0.97
+ },
+ "politics": {
+  "legit_low": 0.35,
+  "coup_base": 0.22,
+  "challenger_min": 0.6,
+  "heir_name_age": 50,
+  "split_base": 0.12,
+  "split_pop_frac": 0.8,
+  "split_min_pop": 24,
+  "followers_max": 3,
+  "spacing_m": 2000,
+  "raid_range_m": 4500,
+  "raid_base": 0.08,
+  "raid_steal": 0.3,
+  "abandon_below": 4,
+  "newcomer_every": 15,
+  "newcomer_target_pop": 250,
+  "raid_deaths_max": 1,
+  "raid_rival": 0.25,
+  "raid_other_culture": 0.3,
+  "newcomer_chance": 0.6
+ },
+ "memory": {
+  "decay": 0.93,
+  "lasting_decay": 0.985,
+  "keep_min": 0.05,
+  "per_person": 12,
+  "heard": 0.9,
+  "rumor": 0.7,
+  "rumor_sig": 0.6,
+  "lasting": [
+   "murder",
+   "raid",
+   "coup",
+   "exile",
+   "feud_start",
+   "founding",
+   "death_kin",
+   "marriage"
+  ]
+ },
+ "snapshot": {
+  "min_food_days": 3,
+  "min_conflicts": 2,
+  "chronicle_min_sig": 0.55,
+  "recent_years": 15,
+  "grudge_at": 0.4,
+  "grudges_max": 3
+ },
+ "events": {
+  "_doc": "type → значимость (0..1), тип памяти участника (config.memory_types; ext — предложение добавить в config), кто запоминает. Текст — ключ hist.ev.<type>.",
+  "founding": {
+   "sig": 0.9,
+   "mem": "founded_settlement",
+   "ext": true,
+   "legend": true
+  },
+  "birth": {
+   "sig": 0.5,
+   "mem": "child_born",
+   "ext": true
+  },
+  "death": {
+   "sig": 0.6,
+   "mem": "buried"
+  },
+  "marriage": {
+   "sig": 0.6,
+   "mem": "wedding"
+  },
+  "alliance": {
+   "sig": 0.75,
+   "mem": "wedding"
+  },
+  "learned_family": {
+   "sig": 0.35,
+   "mem": "learned_skill"
+  },
+  "discovered": {
+   "sig": 0.55,
+   "mem": "learned_skill",
+   "legend": true
+  },
+  "knowledge_lost": {
+   "sig": 0.6,
+   "mem": "knowledge_lost",
+   "ext": true
+  },
+  "house_built": {
+   "sig": 0.4,
+   "mem": "built_home"
+  },
+  "public_built": {
+   "sig": 0.55,
+   "mem": "built_home"
+  },
+  "house_ruined": {
+   "sig": 0.25,
+   "mem": null
+  },
+  "stage_up": {
+   "sig": 0.6,
+   "mem": null
+  },
+  "famine": {
+   "sig": 0.8,
+   "mem": "starved",
+   "legend": true
+  },
+  "good_harvest": {
+   "sig": 0.25,
+   "mem": null
+  },
+  "theft": {
+   "sig": 0.45,
+   "mem": "was_robbed"
+  },
+  "punished": {
+   "sig": 0.5,
+   "mem": "judged"
+  },
+  "blood_price": {
+   "sig": 0.5,
+   "mem": "judged"
+  },
+  "exile": {
+   "sig": 0.75,
+   "mem": "exiled",
+   "ext": true
+  },
+  "brawl": {
+   "sig": 0.35,
+   "mem": "brawl"
+  },
+  "friendship": {
+   "sig": 0.3,
+   "mem": "sworn_friend"
+  },
+  "murder": {
+   "sig": 0.9,
+   "mem": "attacked",
+   "legend": true
+  },
+  "feud_start": {
+   "sig": 0.8,
+   "mem": "feud_started",
+   "ext": true
+  },
+  "feud_end": {
+   "sig": 0.6,
+   "mem": "oath"
+  },
+  "succession": {
+   "sig": 0.7,
+   "mem": "heir_named"
+  },
+  "succession_contested": {
+   "sig": 0.8,
+   "mem": "heir_named"
+  },
+  "heir_named": {
+   "sig": 0.5,
+   "mem": "heir_named"
+  },
+  "coup": {
+   "sig": 0.95,
+   "mem": "coup",
+   "legend": true
+  },
+  "coup_failed": {
+   "sig": 0.8,
+   "mem": "coup"
+  },
+  "raid": {
+   "sig": 0.85,
+   "mem": "raid",
+   "legend": true
+  },
+  "abandoned": {
+   "sig": 0.8,
+   "mem": "migrated"
+  },
+  "migrated": {
+   "sig": 0.4,
+   "mem": "migrated"
+  },
+  "newcomers": {
+   "sig": 0.5,
+   "mem": "migrated"
+  },
+  "wanderer": {
+   "sig": 0.45,
+   "mem": "migrated"
+  },
+  "relic_made": {
+   "sig": 0.7,
+   "mem": null,
+   "legend": true
+  },
+  "relic_inherited": {
+   "sig": 0.5,
+   "mem": null
+  }
+ },
+ "memory_types_ext": {
+  "founded_settlement": 0.9,
+  "child_born": 0.6,
+  "knowledge_lost": 0.5,
+  "exiled": 0.8,
+  "feud_started": 0.7,
+  "death_kin": 0.7
+ },
+ "mandate": {
+  "_doc": "Мандат (GDD §2.3): кем выдан, полномочия, условия сохранения, как оспаривается. Стартовое устройство — «глава».",
+  "chief": {
+   "powers": [
+    "assign_plots",
+    "judge",
+    "call_work",
+    "lead_raid",
+    "admit_settler",
+    "exile"
+   ],
+   "keep": [
+    "alive",
+    "resident",
+    "legitimacy>=0.2"
+   ],
+   "contest": [
+    "seize_power",
+    "succession_rule"
+   ],
+   "succession": "culture"
+  }
+ }
+}
