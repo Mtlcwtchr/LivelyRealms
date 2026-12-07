@@ -19,7 +19,7 @@ import scene3 as S3  # noqa: E402
 import scene5 as S5  # noqa: E402
 
 SRC, OUT = sys.argv[-2], sys.argv[-1]
-HEAD_TILT = 22
+HEAD_TILT = 10  # face a little toward the camera, not looking at the sky
 
 
 def load():
@@ -42,19 +42,22 @@ def load():
 
 
 def walk(P, t):
+    """a calm walk: two steps per cycle -> the body bobs twice, a slight lean-free sway, head steady
+    (counter-rotates the sway), hands swing opposite each other; no drunken roll"""
     w = t * 2 * math.pi
     R = P["rest"]
     def put(k, dloc, drot):
         l, r = R[k]
         P[k].location = l + Vector(dloc)
         P[k].rotation_euler = Euler((r.x + drot[0], r.y + drot[1], r.z + drot[2]))
-    put("body", (0, 0, 0.03 * abs(math.sin(w))), (math.radians(-5), math.radians(4 * math.sin(w)), math.radians(3 * math.sin(w))))
-    put("head", (0, 0, 0), (math.radians(3 * math.sin(2 * w + 0.6)) - math.radians(HEAD_TILT), math.radians(-2 * math.sin(w)), 0))
-    put("hand_l", (0, -0.12 * math.sin(w), 0.03 * math.cos(2 * w)), (0, 0, 0))
-    put("hand_r", (0, 0.12 * math.sin(w), 0.03 * math.cos(2 * w)), (0, 0, 0))
+    sway = math.radians(1.2) * math.sin(w)
+    put("body", (0, 0, 0.012 * (1 - math.cos(2 * w)) / 2), (0, sway, math.radians(1.5) * math.sin(w)))
+    put("head", (0, 0, 0), (-math.radians(HEAD_TILT), -sway, -math.radians(1.0) * math.sin(w)))
+    put("hand_l", (0, -0.07 * math.sin(w), 0.01 * (1 - math.cos(2 * w))), (0, 0, 0))
+    put("hand_r", (0, 0.07 * math.sin(w), 0.01 * (1 - math.cos(2 * w))), (0, 0, 0))
 
 
-def main(frames=4, size_m=2.0, target_z=0.9):
+def main(frames=int(os.environ.get("LR_FRAMES", "8")), size_m=2.0, target_z=0.9):
     os.makedirs(OUT, exist_ok=True)
     S3.PPM = int(os.environ.get("LR_PPM", "96"))
     P = load()
