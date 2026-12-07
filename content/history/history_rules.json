@@ -367,6 +367,49 @@
   "relic_inherited": {
    "sig": 0.5,
    "mem": null
+  },
+  "tradition_formed": {
+   "sig": 0.5,
+   "mem": null,
+   "legend": true
+  },
+  "tradition_adopted": {
+   "sig": 0.45,
+   "mem": null
+  },
+  "tradition_lost": {
+   "sig": 0.45,
+   "mem": null
+  },
+  "culture_born": {
+   "sig": 0.85,
+   "mem": null,
+   "legend": true
+  },
+  "culture_assimilated": {
+   "sig": 0.75,
+   "mem": null,
+   "legend": true
+  },
+  "heresy": {
+   "sig": 0.85,
+   "mem": null,
+   "legend": true
+  },
+  "heresy_preached": {
+   "sig": 0.7,
+   "mem": null,
+   "legend": true
+  },
+  "faith_converted": {
+   "sig": 0.75,
+   "mem": null,
+   "legend": true
+  },
+  "syncretism": {
+   "sig": 0.8,
+   "mem": null,
+   "legend": true
   }
  },
  "memory_types_ext": {
@@ -398,6 +441,410 @@
     "succession_rule"
    ],
    "succession": "culture"
+  }
+ },
+ "drift": {
+  "_doc": "LR-245: дрейф культур и вер за предысторию (CK3: культура = набор обычаев и ценностей, вера = обряды, грехи, ценности, рвение; Azgaar: соседство по расстоянию). Поселение несёт состояние: обычаи (сила 0..1), ценности (−1..1), веру и набожность (piety 0..1). Шаг раз в год после политики. Без этого блока (эталонный мир) дрейфа нет.",
+  "tradition": {
+   "_doc": "start — сила обычаев культуры в новом поселении. Обычаи поселения (customs) тянутся к start × (1 + fit × Σ ценность обычая × ценность поселения), прочие гаснут к 0 (relax в год, доля разницы). Чужой обычай, набравший ≥ fixed (события, практика), закрепляется: становится обычаем поселения (tradition_formed), передаётся соседям, входит в новую культуру. Обычай поселения ниже forming утрачен (tradition_lost); след ниже lost стирается. Обычаев у поселения не больше max_customs: новый (перенятый с силой соседа × w или сложившийся) вытесняет самый слабый, если сильнее его.",
+   "start": 0.85,
+   "relax": 0.06,
+   "forming": 0.3,
+   "fixed": 0.55,
+   "lost": 0.05,
+   "max": 1.0,
+   "fit": 0.5,
+   "max_customs": 9
+  },
+  "values": {
+   "_doc": "ценности тянутся к ценностям своей культуры на relax в год (доля разницы).",
+   "relax": 0.04
+  },
+  "events": {
+   "_doc": "тип события → правки поселения: at — место события, args.<слот> — поселение из аргумента (набег: place — нападавшие, place2 — жертва). values / traditions — прибавки, piety — набожность.",
+   "famine": {
+    "at": {
+     "values": {
+      "piety": 0.05,
+      "hospitality": -0.02
+     },
+     "traditions": {
+      "fasting_days": 0.2,
+      "daily_prayer": 0.12
+     },
+     "piety": 0.08
+    }
+   },
+   "good_harvest": {
+    "at": {
+     "values": {
+      "nature": 0.02
+     },
+     "traditions": {
+      "spring_offerings": 0.12,
+      "festive_gatherings": 0.1
+     },
+     "piety": 0.03
+    }
+   },
+   "raid": {
+    "args": {
+     "place": {
+      "values": {
+       "martial": 0.06,
+       "wealth": 0.03,
+       "order": -0.03
+      },
+      "traditions": {
+       "raiding": 0.3
+      }
+     },
+     "place2": {
+      "values": {
+       "martial": 0.05,
+       "hospitality": -0.05
+      },
+      "traditions": {
+       "blood_feud": 0.1
+      },
+      "piety": 0.05
+     }
+    }
+   },
+   "murder": {
+    "at": {
+     "values": {
+      "order": 0.02,
+      "honor": 0.02
+     },
+     "traditions": {
+      "blood_feud": 0.12
+     },
+     "piety": -0.02
+    }
+   },
+   "feud_start": {
+    "at": {
+     "values": {
+      "honor": 0.04,
+      "martial": 0.02
+     },
+     "traditions": {
+      "blood_feud": 0.2
+     }
+    }
+   },
+   "feud_end": {
+    "at": {
+     "values": {
+      "kinship": 0.02
+     },
+     "traditions": {
+      "oath_keeping": 0.1,
+      "wedding_customs": 0.05
+     }
+    }
+   },
+   "coup": {
+    "at": {
+     "values": {
+      "order": -0.06,
+      "freedom": 0.03
+     },
+     "traditions": {
+      "council_of_elders": -0.2
+     },
+     "piety": -0.04
+    }
+   },
+   "coup_failed": {
+    "at": {
+     "values": {
+      "order": 0.04
+     },
+     "traditions": {
+      "council_of_elders": 0.12,
+      "oath_keeping": 0.05
+     }
+    }
+   },
+   "succession_contested": {
+    "at": {
+     "values": {
+      "order": -0.02
+     },
+     "traditions": {
+      "council_of_elders": 0.08
+     }
+    }
+   },
+   "exile": {
+    "at": {
+     "values": {
+      "order": 0.02
+     }
+    }
+   },
+   "theft": {
+    "at": {
+     "values": {
+      "order": 0.02,
+      "hospitality": -0.02
+     }
+    }
+   },
+   "blood_price": {
+    "at": {
+     "values": {
+      "order": 0.02
+     },
+     "traditions": {
+      "oath_keeping": 0.05
+     }
+    }
+   },
+   "punished": {
+    "at": {
+     "values": {
+      "order": 0.03
+     },
+     "traditions": {
+      "council_of_elders": 0.05
+     }
+    }
+   },
+   "marriage": {
+    "at": {
+     "values": {
+      "kinship": 0.005
+     },
+     "traditions": {
+      "wedding_customs": 0.04
+     }
+    }
+   },
+   "alliance": {
+    "at": {
+     "values": {
+      "kinship": 0.03,
+      "honor": 0.02
+     },
+     "traditions": {
+      "wedding_customs": 0.1,
+      "oath_keeping": 0.05
+     }
+    }
+   },
+   "friendship": {
+    "at": {
+     "values": {
+      "hospitality": 0.005
+     },
+     "traditions": {
+      "hospitality": 0.03
+     }
+    }
+   },
+   "discovered": {
+    "at": {
+     "values": {
+      "learning": 0.03
+     },
+     "traditions": {
+      "storytelling": 0.05
+     }
+    }
+   },
+   "learned_family": {
+    "at": {
+     "values": {
+      "craft": 0.01,
+      "tradition": 0.01
+     },
+     "traditions": {
+      "craft_pride": 0.04
+     }
+    }
+   },
+   "knowledge_lost": {
+    "at": {
+     "values": {
+      "tradition": 0.02
+     }
+    }
+   },
+   "public_built": {
+    "at": {
+     "values": {
+      "craft": 0.02
+     },
+     "piety": 0.03
+    }
+   },
+   "relic_made": {
+    "at": {
+     "values": {
+      "tradition": 0.03,
+      "kinship": 0.02
+     },
+     "traditions": {
+      "ancestor_rites": 0.15
+     }
+    }
+   },
+   "death": {
+    "at": {
+     "traditions": {
+      "ancestor_rites": 0.01
+     }
+    }
+   },
+   "migrated": {
+    "at": {
+     "values": {
+      "hospitality": 0.02
+     },
+     "traditions": {
+      "hospitality": 0.06
+     }
+    }
+   },
+   "newcomers": {
+    "at": {
+     "values": {
+      "hospitality": 0.02
+     },
+     "traditions": {
+      "xenia": 0.04,
+      "hospitality": 0.06
+     }
+    }
+   },
+   "abandoned": {
+    "args": {
+     "place2": {
+      "values": {
+       "hospitality": 0.03
+      },
+      "traditions": {
+       "hospitality": 0.08
+      }
+     }
+    }
+   },
+   "stage_up": {
+    "at": {
+     "values": {
+      "order": 0.02,
+      "wealth": 0.02
+     },
+     "traditions": {
+      "festive_gatherings": 0.1
+     }
+    }
+   }
+  },
+  "contact": {
+   "_doc": "соседи ближе range_m общаются: вес w = 1 − расстояние / range_m. Закреплённый обычай соседа перенимается с шансом diffuse × w × (1 − консерватизм), консерватизм = max(0, ценность tradition) × conservatism; принятый стартует с adopt_start. Ценности сближаются на blend × w в год.",
+   "range_m": 5000,
+   "diffuse": 0.04,
+   "adopt_start": 0.35,
+   "blend": 0.015,
+   "conservatism": 0.6
+  },
+  "culture": {
+   "_doc": "расстояние состояния от культуры: values_w × средняя |разница ценностей| по всем ценностям + traditions_w × доля несовпавших закреплённых обычаев. Раскол: расстояние ≥ split, прошло ≥ min_years с прошлой смены, жива ещё деревня той же культуры, шанс split_chance в год → новая культура (имена слогов от корня). Ассимиляция: сосед в range_m, людей у него ≥ size_ratio × своих, а его культура ближе к состоянию, чем своя, хотя бы на assimilate → шанс assimilate_chance в год.",
+   "values_w": 1.0,
+   "traditions_w": 0.6,
+   "split": 0.3,
+   "min_years": 40,
+   "split_chance": 0.1,
+   "assimilate": 0.02,
+   "assimilate_chance": 0.15,
+   "size_ratio": 2
+  },
+  "faith": {
+   "_doc": "набожность поселения: старт piety_start + zeal веры × piety_zeal, тянется туда же на relax в год. Ересь: в год, когда в поселении было кризисное событие (crisis), с шансом heresy_base × число кризисов × (heresy_k − piety) встаёт пророк — взрослый не глава с чертой из prophet_traits; секта = вера с mutations (count штук). Если уважение пророка ≥ take_respect или шанс take_chance — поселение принимает секту (+take_piety), иначе при терпимости веры < exile_below глава изгоняет пророка; изгнанник проповедует в новом поселении (шанс preach_chance × (1 − piety) в год). Обращение соседом: шанс convert_base × w × рвение и набожность соседа × (1 − своя набожность) × (1 − своё рвение). Синкретизм: веры соседей разные, обе терпимы (≥ syncretism_tolerance), соседствуют ≥ syncretism_years лет → шанс syncretism_chance: меньшее поселение берёт смешанную веру. Разные веры соседей держат вражду поселений не ниже enmity × рвение (секты одного корня × schism_mult) — это питает набеги.",
+   "piety_start": 0.45,
+   "piety_zeal": 0.4,
+   "relax": 0.05,
+   "crisis": [
+    "famine",
+    "raid",
+    "coup",
+    "murder",
+    "house_ruined",
+    "abandoned",
+    "knowledge_lost"
+   ],
+   "heresy_base": 0.015,
+   "heresy_k": 1.1,
+   "prophet_traits": [
+    "pious",
+    "curious",
+    "stubborn"
+   ],
+   "take_respect": 0.75,
+   "take_chance": 0.25,
+   "take_piety": 0.15,
+   "exile_below": 0.5,
+   "preach_chance": 0.12,
+   "convert_base": 0.15,
+   "syncretism_tolerance": 0.55,
+   "syncretism_years": 30,
+   "syncretism_chance": 0.04,
+   "enmity": 0.35,
+   "schism_mult": 1.5,
+   "count": 2,
+   "mutations": [
+    {
+     "kind": "add_rite",
+     "pool": [
+      "fasted",
+      "buried",
+      "read_omen",
+      "sang_together",
+      "danced",
+      "gave_food",
+      "helped",
+      "oath",
+      "told_stories",
+      "prayed"
+     ],
+     "w": 0.06
+    },
+    {
+     "kind": "add_sin",
+     "pool": [
+      "lied",
+      "stole",
+      "used_magic",
+      "insulted_someone",
+      "refused",
+      "disobeyed",
+      "surrendered"
+     ],
+     "w": 0.06
+    },
+    {
+     "kind": "drop_sin"
+    },
+    {
+     "kind": "drop_rite"
+    },
+    {
+     "kind": "value",
+     "amount": 0.3
+    },
+    {
+     "kind": "zeal",
+     "amount": 0.15
+    },
+    {
+     "kind": "tolerance",
+     "amount": -0.15
+    }
+   ]
   }
  }
 }

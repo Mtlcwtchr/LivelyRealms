@@ -18,11 +18,11 @@
    "rules.politics.raid_base": 0.12,
    "history.start_settlements": [
     {
-     "culture": "fantasy_european",
+     "culture": "slav_village",
      "founders": 4
     },
     {
-     "culture": "fantasy_european",
+     "culture": "celtic_grove",
      "founders": 4
     }
    ]

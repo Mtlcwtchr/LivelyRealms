@@ -1,5 +1,5 @@
 {
- "_doc": "LR-238: мир предыстории (HISTORY_GEN_v0.1 §1, src/sim/history). Блок history: лет, культуры, стартовые поселения, volatility, пресет; правила в history_rules.json, пресеты в presets.json. Черты и знания берутся из content/ai (traits.json, knowledge.json).",
+ "_doc": "LR-238/245: мир предыстории (HISTORY_GEN_v0.1 §1, src/sim/history). Блок history: лет, культуры (id из content/species/cultures; имена и нормы из kits их пояса в cultures.json), стартовые поселения, лимит поселений, volatility, пресет; правила в history_rules.json (блок drift — дрейф культур и вер), пресеты в presets.json. Черты и знания берутся из content/ai (traits.json, knowledge.json).",
  "schema": "altera.sim.test_world/2",
  "seed": 1234,
  "size_m": 12000,
@@ -31,13 +31,14 @@
   "years": 200,
   "mode": "procedural",
   "cultures": [
-   "fantasy_european"
+   "slav_village",
+   "celtic_grove"
   ],
   "people_per_founder": [
    3,
    6
   ],
-  "settlement_count_max": 4,
+  "settlement_count_max": 6,
   "volatility": 0.5,
   "start_season": "autumn",
   "preset": null,
@@ -45,11 +46,15 @@
   "overrides": null,
   "start_settlements": [
    {
-    "culture": "fantasy_european",
+    "culture": "slav_village",
     "founders": 4
    },
    {
-    "culture": "fantasy_european",
+    "culture": "slav_village",
+    "founders": 3
+   },
+   {
+    "culture": "celtic_grove",
     "founders": 3
    }
   ]
