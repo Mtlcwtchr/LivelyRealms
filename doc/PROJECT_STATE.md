@@ -12,11 +12,11 @@
 | 3D-слой | рельеф с высотами, процедурные строения (E9, LR-231) | в разработке, дизайн сначала макетом, апрув пользователя |
 | Движок | `src/engine`, `src/game` | RealSimEngine, меняется редко |
 
-## Не развиваем (устарело)
+## Удалено (LR-241)
 
-- Старый 3D-клиент `src/game_view` (см. `src/game_view/OBSOLETE.md`), RTS Campfire.
-- Terrain lab и генерация природных мегалитов/клифов/шпилей/биомов Altera (`src/terrain_core`, `tools/terrain_lab`, `tools/blender` и т.п.): код пока лежит в дереве, но не растёт; решение об удалении кода принимается отдельной задачей.
-- Документы этого направления вынесены в историю git и в архив общей папки `process/archive/altera_legacy/`.
+- Старый 3D-клиент `src/game_view`, RTS Campfire, terrain lab и `src/terrain_core` (клипмап, биомы, мегалиты, PSX, DLSS), `tools/terrain_lab`, `tools/blender`, шейдеры и конфиги terrain_core.
+- Остались: генератор высот `src/sim/terrain_gen` (рельеф мира для сима) и движок `src/engine`, `src/game`.
+- Документы и код этого направления: в истории git (до PR LR-241) и в архиве общей папки `process/archive/altera_legacy/`.
 
 ## Процесс
 

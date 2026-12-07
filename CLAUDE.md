@@ -4,9 +4,9 @@ LivelyRealms: an RPG life simulator about a dynasty, deep simulation and realism
 setting, hybrid 2D+3D (LPC sprites on 3D relief, procedural 3D buildings). Sim: src/sim on RealSimEngine
 (src/engine); main client: 2D (src/client2d, lr_game_2d). No storyteller: stories are not hardcoded,
 they are decomposed into possibilities that the sandbox uses itself (gdd/PLAYABLE_ROADMAP.md, README.md,
-doc/PROJECT_STATE.md). The old 3D client (src/game_view), Campfire RTS, terrain lab and the Altera
-megalith/cliff/biome work are OBSOLETE: not developed, docs archived (history + shared folder
-process/archive/altera_legacy/).
+doc/PROJECT_STATE.md). The old 3D client (game_view), Campfire RTS, terrain lab/terrain_core and the Altera
+megalith/cliff/biome work are REMOVED (LR-241): they live only in git history and the shared
+folder archive process/archive/altera_legacy/. The height generator stayed: src/sim/terrain_gen.
 Several threads work in one working copy and in worktrees (D:/AlteraGame/altera-wt/*).
 
 ## Check layers (cheapest first; stop at the first one that answers the question)
@@ -30,7 +30,7 @@ check_fast prints only the outcome and the first 20 errors; full logs are in
 | Dir | What | How |
 |-----|------|-----|
 | `cmake-build-sim` | sim only (`LR_SIM_ONLY=ON`): lr_sim, lr_combat, lr_sim_runner, lr_combat_tables, lr_sim_tests, lr_combat_tests, lr_sim_view. No fetches, engine, D3D12, shaders, assets. One per worktree. | `cmake --preset sim`, `cmake --build --preset sim`, `ctest --preset sim-fast` |
-| `cmake-build-windows` | full client/lab/editor (CLion, preset `windows` in CMakeUserPresets.json). Shared, heavy: one build at a time. | `cmake --build cmake-build-windows --target <target>` |
+| `cmake-build-windows` | full client/editor (CLion, preset `windows` in CMakeUserPresets.json). Shared, heavy: one build at a time. | `cmake --build cmake-build-windows --target <target>` |
 | Linux/cloud | the same sim-only build | `cmake --preset sim-linux && cmake --build --preset sim-linux && ctest --preset sim-linux-fast` |
 
 - Build only the targets you need (`--target`), never the whole full tree without a reason.
@@ -51,7 +51,6 @@ check_fast prints only the outcome and the first 20 errors; full logs are in
 | `src/sim`, `content/ai`, `content/*` sim data, `tests/test_lr_*` | sim / AI / crafting threads | headless, deterministic |
 | `src/sim/combat`, `content/combat` | combat | golden: tests/data/combat |
 | `src/client2d`, `tools/game_2d` | 2D game client | built in the sim tree too |
-| `src/game_view`, `src/terrain_core`, `tools/terrain_lab` | obsolete (old 3D client, terrain lab) | not built/extended; removal is a separate task |
 | `src/engine`, `src/game` | engine (RealSimEngine) | rarely touched |
 | `CMakeLists.txt`, `CMakePresets.json`, `cmake/`, `tools/check_fast.bat`, `CLAUDE.md` | build setup | keep edits small, own hunks only |
 | `doc/`, `assets/source` | project | doc/PROJECT_STATE.md is the map; keep docs about the current direction only |

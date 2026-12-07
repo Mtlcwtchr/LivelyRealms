@@ -288,8 +288,8 @@ endif() # NOT LR_SIM_ONLY
 # deterministic from seed + command log; depends on nothing but the JSON header.
 # ---------------------------------------------------------------------------
 # LR-156: Campfire's terrain steps (geology, droplets, talus): pure functions, no GPU.
-# The sim makes its relief with them; the terrain core links the same library.
-add_library(lr_terrain_gen STATIC src/terrain_core/terrain_gen.cpp)
+# The sim makes its relief with them.
+add_library(lr_terrain_gen STATIC src/sim/terrain_gen.cpp)
 target_include_directories(lr_terrain_gen PUBLIC src)
 
 add_library(lr_sim STATIC
@@ -684,53 +684,6 @@ if(ASR_BUILD_CLIENT)
     target_link_libraries(asr_mesh_lab PRIVATE asr_geometry nlohmann_json
             SDL3::SDL3-static SDL3_image::SDL3_image-static asr_warnings)
 
-    # The terrain core (doc/rework/TERRAIN_REWORK_PLAN.md): macro map, GPU
-    # clipmap, CDLOD patches. Depends on the device and nothing of the game.
-    add_library(lr_terrain_core STATIC
-            src/terrain_core/macro_map.cpp
-            src/terrain_core/biomes.cpp
-            src/terrain_core/erosion.cpp
-            src/terrain_core/drainage.cpp
-            src/terrain_core/world_gen.cpp
-            src/terrain_core/foliage.cpp
-            src/terrain_core/far_detail.cpp
-            src/terrain_core/props.cpp
-            src/terrain_core/grass.cpp
-            src/terrain_core/post.cpp
-            src/terrain_core/psx.cpp
-            src/terrain_core/outline.cpp
-            src/terrain_core/enb.cpp
-            src/terrain_core/lighting.cpp
-            src/terrain_core/sky.cpp
-            src/terrain_core/hydrology.cpp
-            src/terrain_core/ground_height.cpp
-            src/terrain_core/water.cpp
-            src/terrain_core/rivers.cpp
-            src/terrain_core/relief.cpp
-            src/terrain_core/lod_select.cpp
-            src/terrain_core/renderer.cpp)
-    target_include_directories(lr_terrain_core PUBLIC src)
-    target_link_libraries(lr_terrain_core PUBLIC asr_engine_render asr_world_source lr_terrain_gen PRIVATE nlohmann_json asr_warnings)
-
-    # terrain_lab - the terrain core on an empty scene: fly it, or benchmark it.
-    # The 3D game client (lr_game, src/game_view) is OBSOLETE and out of the build
-    # (src/game_view/OBSOLETE.md); the lab keeps only its loading window from there.
-    add_executable(terrain_lab tools/terrain_lab/main.cpp src/game_view/loading_screen.cpp src/game_view/saves.cpp)
-    target_link_libraries(terrain_lab PRIVATE lr_terrain_core asr_engine_gui nlohmann_json asr_warnings)
-    target_compile_definitions(terrain_lab PRIVATE _CRT_SECURE_NO_WARNINGS LR_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
-    lr_configure_dlss(lr_terrain_core terrain_lab)
-
-    # lr_world_gen - a procedural world (AL-69) into its folder, with its
-    # picture and checks, without the game: lr_world_gen --spec '{...}' --out DIR
-    add_executable(lr_world_gen tools/world_gen_cli.cpp)
-    target_link_libraries(lr_world_gen PRIVATE lr_terrain_core asr_warnings)
-
-    if(ASR_BUILD_TESTS AND ASR_DLSS_AVAILABLE)
-        add_executable(asr_dlss_gpu_check tests/test_dlss_gpu.cpp)
-        target_link_libraries(asr_dlss_gpu_check PRIVATE lr_terrain_core asr_warnings)
-        lr_copy_dlss_runtime(asr_dlss_gpu_check)
-    endif()
-
     add_executable(asr_shader_check tools/shader_check.cpp)
     target_link_libraries(asr_shader_check PRIVATE SDL3::SDL3-static
             SDL3_shadercross::SDL3_shadercross-static asr_warnings)
@@ -776,7 +729,6 @@ if(ASR_BUILD_CLIENT)
                     VERBATIM)
         endif()
     endfunction()
-    lr_copy_shader_runtime(terrain_lab)
     if(TARGET realsim_editor)
         lr_copy_shader_runtime(realsim_editor)
     endif()
@@ -857,7 +809,6 @@ if(ASR_BUILD_TESTS)
             tests/test_lr_sim_social.cpp
             tests/test_lr_sim_dialogue_memory.cpp tests/test_lr_sim_dialogue_lines.cpp
             tests/test_lr_sim_trade.cpp tests/test_lr_sim_species.cpp
-            tests/test_lr_ui_theme.cpp
             tests/test_lr_sim_dialogue_corpus.cpp tests/test_lr_client2d.cpp
             tests/test_lr_client2d_talk.cpp tests/test_lr_client2d_session.cpp tests/test_lr_client2d_net.cpp
             tests/test_lr_client2d_craft.cpp
@@ -876,7 +827,7 @@ if(ASR_BUILD_TESTS)
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_nature.cpp)       # LR-200
     target_sources(lr_sim_tests PRIVATE tests/test_lr_survival.cpp)         # LR-212..217
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_crops.cpp)   # AL-112
-    target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_relief.cpp)  # LR-156
+    target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_relief.cpp tests/test_lr_sim_terrain_gen.cpp)  # LR-156
     target_sources(lr_sim_tests PRIVATE tests/test_lr_need_tiers.cpp)       # LR-140
     target_include_directories(lr_sim_tests PRIVATE src tests)
     target_link_libraries(lr_sim_tests PRIVATE lr_sim lr_client2d asr_warnings)
@@ -906,15 +857,6 @@ if(ASR_BUILD_TESTS)
     if(LR_SIM_ONLY)
         lr_label_tests()
         return()
-    endif()
-    add_executable(asr_dlss_math_tests tests/main.cpp tests/test_dlss_math.cpp)
-    target_include_directories(asr_dlss_math_tests PRIVATE src tests)
-    target_link_libraries(asr_dlss_math_tests PRIVATE asr_warnings)
-    add_test(NAME dlss_math COMMAND asr_dlss_math_tests)
-    if(TARGET asr_dlss_gpu_check AND ASR_TEST_GPU)
-        add_test(NAME dlss_gpu COMMAND asr_dlss_gpu_check)
-        set_tests_properties(dlss_gpu PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
-            SKIP_RETURN_CODE 77 TIMEOUT 120)
     endif()
     if(TARGET asr_engine_gui)
         # The interface layer on a software renderer: the face, typing, sliders.
@@ -1080,12 +1022,6 @@ if(ASR_BUILD_TESTS)
     target_sources(asr_terrain_tests PRIVATE tests/test_natural_basins.cpp)
     target_sources(asr_terrain_tests PRIVATE tests/test_world_scale.cpp tests/test_land_coverage.cpp
             tests/test_terrain_source.cpp)
-    if(TARGET lr_terrain_core)
-        add_executable(lr_terrain_core_tests tests/main.cpp tests/test_terrain_core.cpp tests/test_world_gen.cpp
-                tests/test_terrain_core_enb.cpp)
-        target_link_libraries(lr_terrain_core_tests PRIVATE lr_terrain_core asr_warnings)
-        add_test(NAME terrain_core_unit COMMAND lr_terrain_core_tests)
-    endif()
     add_test(NAME terrain_unit COMMAND asr_terrain_tests)
     set_tests_properties(terrain_unit PROPERTIES TIMEOUT 120)
 

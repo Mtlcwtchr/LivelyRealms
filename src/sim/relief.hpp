@@ -1,6 +1,6 @@
 #pragma once
 // LR-156: the lie of the land of a world - heights in metres over the whole map,
-// made once at worldgen by the project's terrain generator (src/terrain_core/
+// made once at worldgen by the project's terrain generator (src/sim/
 // terrain_gen: geology, droplets, talus) on a coarse grid, read back bilinear
 // with a fine noise on top. Heights cut into levels of `level_m` metres give the
 // 2D client its cliffs (src/client2d/grid2d) and the walk its climbs.

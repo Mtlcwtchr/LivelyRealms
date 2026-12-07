@@ -553,34 +553,6 @@
 - `worker_runtime.cpp`
 - `worker_runtime.hpp`
 
-### src/game_view
-- `cutaway.hpp` — Walls and roofs out of the way of the top view, as in The Sims (AL-56).
-- `game_layer.hpp` — What the world view (terrain_lab's Lab today, lr_world_view after the
-- `hotbar.hpp` — AL-80: the quick bars of the HUD (gdd/ui/hud_wow_skyrim/HUD_WOW_SKYRIM.md):
-- `hud.cpp` — The game's interface, style G of the design canvas "LivelyRealms UI и HUD"
-- `hud.hpp` — The game's interface, style G of the design canvas "LivelyRealms UI и HUD"
-- `hud_edge.cpp` — The primitives of the "Edge" style (AL-63, gdd/ui/four_styles/STYLE_3_SKYRIM_MOD.md):
-- `hud_edge_bar.cpp` — AL-80: the HUD of WoW and Skyrim on the Edge style
-- `hud_edge_hud.cpp` — The HUD of the "Edge" style (AL-64): the layout of the mockup's style 3
-- `hud_edge_screens.cpp` — New screens of the Edge style (AL-67):
-- `hud_edge_social.cpp` — Social chains in the HUD (AL-65, sim/social_chain.hpp): an NPC asks the
-- `hud_edge_trade.cpp` — The trade window of the Edge style (AL-75, sim/trade.hpp): the goods of both
-- `hud_menu.cpp` — The game's menus in style G: the main menu over the village, the pause
-- `hud_style.hpp` — The HUD's palette, read from the interface theme (ui_theme.hpp, AL-62).
-- `hud_world.cpp` — AL-69: the making of a new world, in style Edge - the size, the seed, the
-- `loading_screen.cpp` — The loading screen: while the world opens (heightmap, water, shaders,
-- `loading_screen.hpp` — The loading screen: while the world opens (heightmap, water, shaders,
-- `locomotion.hpp` — AL-79: how a person moves on screen. The sim says where someone is and what
-- `saves.cpp` — Saved games and the game's settings on disk.
-- `saves.hpp` — Saved games and the game's settings on disk.
-- `sim_game.cpp` — The life-sim in the world: lr_sim steps on a thread of its own, the
-- `skinned.cpp` — Skinned figures for the game: the people (and, with their own files, the
-- `skinned.hpp` — Skinned figures for the game: the people (and, with their own files, the
-- `snapshot.hpp` — What the sim thread hands the frame (src/game_view/sim_game.cpp builds it
-- `statics.cpp` — The village's buildings and works as static meshes: one bake
-- `statics.hpp` — The village's buildings and works as static meshes: one bake
-- `ui_theme.hpp` — The interface's look as data (AL-62): content/ui/themes/<id>.json holds the
-
 ### src/sim
 - `act_check.cpp` — LR-141: an act's check in data (gdd/stats/STATS_SKILLS_v0.3.md §6).
 - `act_check.hpp` — LR-141: an act's check in data (gdd/stats/STATS_SKILLS_v0.3.md §6).
@@ -716,6 +688,8 @@
 - `succession.hpp` — LR-188 (LR-177 Dynasty): who keeps the hearth when the head of a house dies. The law of
 - `templates.cpp` — Templates in the data (LR-142, doc/design/DATA_DRIVEN.md §5): inheritance and
 - `templates.hpp` — Templates in the data (LR-142, doc/design/DATA_DRIVEN.md §5): inheritance and
+- `terrain_gen.cpp` — Ported from Campfire (CampfireLite core/src/landscape/terrain_gen.cpp): the
+- `terrain_gen.hpp` — The terrain steps of Campfire's terrain_gen (CampfireLite core/src/landscape/
 - `tones.cpp` — The tone of an act (content/ai/tones.json): the player picks it on the
 - `tones.hpp` — The tone of an act (content/ai/tones.json): the player picks it on the
 - `trade.cpp` — AL-75: trade, barter, treats and gifts (content/ai/trade.json).
@@ -776,59 +750,6 @@
 ### src/sim/runner
 - `main.cpp` — lr_sim_runner - headless runs of the LivelyRealms life-sim core.
 
-### src/terrain_core
-- `biomes.cpp` — What the ground is made of: the biome map over the world and, per biome,
-- `biomes.hpp` — What the ground is made of: the biome map over the world and, per biome,
-- `clearings.hpp` — Clearings: discs where plants do not grow (the game's village, its yards
-- `dlss.cpp` — if ASR_HAS_DLSS
-- `dlss.hpp`
-- `dlss_math.hpp`
-- `drainage.cpp` — Large-scale hydraulic erosion: valleys cut by the water a whole catchment
-- `drainage.hpp` — Large-scale hydraulic erosion: valleys cut by the water a whole catchment
-- `enb.cpp` — The ENB-like frame chain (AL-77): the scene in half floats, then light,
-- `enb.hpp` — The ENB-like frame chain (AL-77): the scene in half floats, then light,
-- `erosion.cpp` — Offline erosion of the macro map, on the GPU.
-- `erosion.hpp` — Offline erosion of the macro map, on the GPU.
-- `far_detail.cpp` — The far ground's painted detail (far_detail.hlsli): gullies, strata,
-- `far_detail.hpp` — The far ground's painted detail (far_detail.hlsli): gullies, strata,
-- `foliage.cpp` — Foliage on the GPU (stage 3 of doc/rework/TERRAIN_REWORK_PLAN.md).
-- `foliage.hpp` — Foliage on the GPU (stage 3 of doc/rework/TERRAIN_REWORK_PLAN.md).
-- `grass.cpp` — The grass cover: solid grass wherever the ground is grass, in the ground's
-- `grass.hpp` — The grass cover: solid grass wherever the ground is grass, in the ground's
-- `ground_height.cpp` — The ground's height on the CPU, as the GPU makes it: terrainHeight() in
-- `ground_height.hpp` — The ground's height on the CPU, as the GPU makes it: terrainHeight() in
-- `hydrology.cpp` — Rivers and lakes, worked out once from the macro map when a world loads.
-- `hydrology.hpp` — Rivers and lakes, worked out once from the macro map when a world loads.
-- `lighting.cpp` — Light for the terrain core: the sun and sky by time of day, height fog,
-- `lighting.hpp` — Light for the terrain core: the sun and sky by time of day, height fog,
-- `lod_select.cpp` — Which pieces of ground are drawn at which level, and which texels of the
-- `lod_select.hpp` — Which pieces of ground are drawn at which level, and which texels of the
-- `macro_map.cpp` — The macro height map: one 16-bit picture stretched over the whole world.
-- `macro_map.hpp` — The macro height map: one 16-bit picture stretched over the whole world.
-- `outline.cpp` — Ink outline over the finished frame (assets/shaders/terrain_core/outline.hlsl):
-- `outline.hpp` — Ink outline over the finished frame (assets/shaders/terrain_core/outline.hlsl):
-- `params.hpp` — The few numbers the whole terrain core is built from.
-- `post.cpp` — Picture styles over the finished frame: dark fantasy, Frazetta, Vallejo
-- `post.hpp` — Picture styles over the finished frame: dark fantasy, Frazetta, Vallejo
-- `props.cpp` — Mega structures: the mesh part of the hybrid terrain
-- `props.hpp` — Mega structures: the mesh part of the hybrid terrain
-- `psx.cpp` — The PSX look as the very last pass over the frame (assets/shaders/terrain_core/psx.hlsl):
-- `psx.hpp` — The PSX look as the very last pass over the frame (assets/shaders/terrain_core/psx.hlsl):
-- `relief.cpp` — Fine relief: small windows of the ground at a metre or two a texel, for
-- `relief.hpp` — Fine relief: small windows of the ground at a metre or two a texel, for
-- `renderer.cpp` — The terrain core on the GPU: the macro map, the clipmap it generates from it,
-- `renderer.hpp` — The terrain core on the GPU: the macro map, the clipmap it generates from it,
-- `rivers.cpp` — The river graph's segments on the GPU (hydrology.hpp), with a grid of
-- `rivers.hpp` — The river graph's segments on the GPU (hydrology.hpp), with a grid of
-- `sky.cpp` — The sky (a full-screen pass drawn first) and the volumetric clouds (a
-- `sky.hpp` — The sky (a full-screen pass drawn first) and the volumetric clouds (a
-- `terrain_gen.cpp` — Ported from Campfire (CampfireLite core/src/landscape/terrain_gen.cpp): the
-- `terrain_gen.hpp` — The terrain steps of Campfire's terrain_gen (CampfireLite core/src/landscape/
-- `water.cpp` — Water on the GPU: the sea, lakes and rivers of the water map (hydrology.hpp)
-- `water.hpp` — Water on the GPU: the sea, lakes and rivers of the water map (hydrology.hpp)
-- `world_gen.cpp` — AL-69: the procedural world; see world_gen.hpp.
-- `world_gen.hpp` — A procedural world from a few choices (AL-69): the new game's world, made
-
 ## tests/
 ### tests
 - `framework.hpp` — A test harness small enough to not be a dependency. Registration happens at
@@ -842,8 +763,6 @@
 - `test_cluster_dag.cpp`
 - `test_cluster_draws.cpp`
 - `test_dag_viewport_gpu.cpp`
-- `test_dlss_gpu.cpp`
-- `test_dlss_math.cpp`
 - `test_draw_distance.cpp`
 - `test_ecology_shadow.cpp`
 - `test_engine_clock.cpp` — The fixed step, which is the only clock the world is allowed to have.
@@ -883,9 +802,6 @@
 - `test_lr_client2d_theme.cpp` — LR-177: the culture themes of the 2D client (src/client2d/theme2d): the colour forms, a theme
 - `test_lr_client2d_worldmap.cpp` — LR-153: the world map (src/sim/worldmap, src/client2d/worldmap2d): the land around
 - `test_lr_combat.cpp` — Combat core (src/sim/combat): data validator, determinism of the event log,
-- `test_lr_cutaway.cpp` — The top view's cutaway (src/game_view/cutaway.hpp, AL-56): which walls and
-- `test_lr_hotbar.cpp` — AL-80: the HUD's quick bars as data (src/game_view/hotbar.hpp): a new
-- `test_lr_locomotion.cpp` — AL-79: the people's locomotion math (src/game_view/locomotion.hpp): blend
 - `test_lr_need_tiers.cpp` — LR-140: derived needs (safety, provision, kinship, acceptance, standing, legacy,
 - `test_lr_qa_al120.cpp` — LR-121…135: the bugs of the AL-120 QA playtest, checked headless.
 - `test_lr_sim.cpp` — LivelyRealms life-sim core (src/sim): world skeleton, determinism, persistence.
@@ -950,13 +866,13 @@
 - `test_lr_sim_stats.cpp` — LR-141: stats and skills side by side (gdd/stats/STATS_SKILLS_v0.3.md). 16 stats in
 - `test_lr_sim_structures.cpp` — AL-76 / AL-81: village houses put together from rooms, from modules (sim/structure_plan, sim/rooms).
 - `test_lr_sim_succession.cpp` — LR-188: the law of succession (sim/succession, content/culture/government "succession"):
+- `test_lr_sim_terrain_gen.cpp` — LR-156: the terrain generator the sim makes its relief with (src/sim/terrain_gen):
 - `test_lr_sim_trade.cpp` — AL-75: trade, barter, treats and gifts by the NPC's own worth of things and
 - `test_lr_sim_transport.cpp` — LR-159: riding and draught beasts, vehicles (sim/transport.hpp, content/ai/transport.json):
 - `test_lr_sim_village.cpp` — AL-8: the start village laid out on the ground (sim/village_plan).
 - `test_lr_sim_village_life.cpp` — Village life (AL-39): courtship -> betrothal -> wedding with a move into the
 - `test_lr_sim_worth.cpp` — AL-87: worth as a value component. Any def (material, shape, process, form,
 - `test_lr_survival.cpp` — LR-212..217: survival from nothing. Stones picked up by hand at a boulder; simple
-- `test_lr_ui_theme.cpp` — The interface theme as data (src/game_view/ui_theme.hpp, AL-62): the Edge
 - `test_marsh_islands.py` — Run with python -m unittest discover -s tests -p test_marsh_islands.py.
 - `test_natural_basins.cpp`
 - `test_page_residency.cpp`
@@ -977,8 +893,6 @@
 - `test_terrain_adaptive.cpp`
 - `test_terrain_brush.cpp`
 - `test_terrain_config.cpp`
-- `test_terrain_core.cpp`
-- `test_terrain_core_enb.cpp` — AL-77: the ENB-like frame chain's settings and per-frame uniforms (the GPU
 - `test_terrain_cut.cpp`
 - `test_terrain_foundation.cpp`
 - `test_terrain_gather.cpp`
@@ -996,7 +910,6 @@
 - `test_water_selection.cpp` — Picking a piece of the water picks what drains into it, and nothing it
 - `test_world_compose.cpp`
 - `test_world_delta.cpp`
-- `test_world_gen.cpp` — AL-69: the procedural world - the Campfire terrain steps and the generator's checks.
 - `test_world_import.cpp` — An imported skeleton (world_import.hpp) is the ground of the region it is in.
 - `test_world_layers.cpp`
 - `test_world_layout.cpp`
@@ -1131,27 +1044,11 @@
 - `validate_content.py` — Единый валидатор контента LivelyRealms (облако и ПК, только stdlib).
 - `verify_vegetation_trace.py` — Validate the step-4 forest --trace route: continuous pan, zoom and LOD fallback.
 - `water_edge_probe.cpp` — Where the drawn water does not meet the drawn ground, counted.
-- `world_gen_cli.cpp` — lr_world_gen - a procedural world (AL-69) into its folder without the game:
 - `world_load_probe.cpp` — What opening a world costs, pass by pass: the world made from a preset over
 - `world_root_inspect.cpp` — world_root_inspect - what a world root on disk holds, chunk by chunk.
 - `world_scale_policy_probe.cpp`
 - `world_scale_probe.cpp` — What the bounded composition actually costs and contains, at several world
 - `worldtool.cpp` — worldtool: the authoring package <-> WorldSource bridge
-
-### tools/blender
-- `asr_blender.py` — Engine-side Blender toolkit: shapes made monumental and weathered, textured
-- `dead_trees.py` — Dead trees for the stele's glade (doc/megaliths/A2_CARVED_STELE.md): bare,
-- `export_foliage.py` — Blender (background) side of tools/terrain_lab/build_foliage.py.
-- `export_sketchfab_models.py` — Re-export picks from the processed Sketchfab library for the scene catalogue.
-- `megalith_a2_carved_stele.py` — Magic megalith A-2: the carved stele (doc/BIOME_PLAN.md, kind A:
-- `megalith_a3_desert_gate.py` — Magic megalith A-3: the gate of the golden desert (doc/BIOME_PLAN.md 3.4, kind A:
-- `megalith_a4_canyon_arch.py` — Magic megalith A-4: the arch-bridge of the canyon (kind A: blockout -> sculpt -> material,
-- `megalith_a_monolith.py` — Magic megalith A-1: the giant monolith slabs (doc/BIOME_PLAN.md, kind A:
-- `megaliths.py` — This game's megaliths, for the 1960s-80s fantasy look (doc/references/artstyle):
-- `prepare_sketchfab_asset.py` — Preserve imported materials, UVs and rigs while preparing painted Sketchfab assets.
-- `preview_sketchfab_fantasy.py` — A small review scene made from the actual converted Sketchfab meshes.
-- `stylize_mesh.py` — Any source mesh made to sit in the painted world (fantasy_80s_art_asset_style_spec
-- `terrain_props.py` — The terrain core's mega structures (the mesh part of the hybrid terrain,
 
 ### tools/canyon_lab
 - `analyze.py` — Stage 2 of the canyon sandbox: read the heights a run made and say what
@@ -1320,37 +1217,6 @@
 ### tools/sim_view
 - `main.cpp` — lr_sim_view - watch and play the LivelyRealms life-sim in a browser.
 
-### tools/terrain_lab
-- `build_foliage.py` — build_foliage - the terrain core's foliage models, from new_assets.
-- `build_grass.py` — build_grass - the grass cover's sprites, from new_assets/kenney_foliageSprites.zip.
-- `build_materials.py` — build_materials - the terrain core's ground pictures, from new_assets/Free.zip.
-- `build_world.py` — Builds the generated world, start to finish, into terrain_lab_out/world_*.
-- `canyon_features.py` — The canyon's meshes in the world (user 15.10): the sandbox's analysis and
-- `canyon_relief.py` — The canyon steppe from the sandbox (tools/canyon_lab, user 15.10: "Да,
-- `import_megalith.py` — import_megalith - a magic megalith made in Blender (doc/megaliths/) into the
-- `import_old_world.py` — import_old_world - the old assembled world (doc/OldWorld/assembled) as a
-- `main.cpp` — terrain_lab - the terrain core alone, on an empty scene, with numbers.
-- `make_crust.py` — Cracked orange clay crust for the canyon floors (doc/BIOME_PLAN.md 3.3): a seamless
-- `marsh_hill_mesh.py` — marsh_hill_mesh - a terraced hill of the great marshes as a mesh: the
-- `marsh_islands.py` — marsh_islands - the layout of the great marshes (doc/BIOME_PLAN.md 3.1,
-- `regenerate.py` — Another world by the same rules, another seed - started from the lab with G.
-- `reshape_v5.py` — Reshape the v5 heightmap so water can do what it should.
-- `stele_glade.py` — stele_glade - the glade the carved stele A-2 stands in
-- `steppe_checks.py` — The canyon steppe's own checks (doc/BIOME_PLAN.md 3.3, common ones in 1.5),
-- `steppe_ground.py` — The canyon steppe's and the stone desert's ground (doc/BIOME_PLAN.md 3.3).
-- `steppe_relief.py` — The canyon steppe's relief cut into mesas (doc/BIOME_PLAN.md 3.3, the
-- `sweep.py` — sweep - run terrain_lab's benchmark over a matrix of parameters, write a report.
-- `world_buildings.py` — world_buildings - built structures (doc/BIOMES_RU.md): the desert's buried
-- `world_canyon_arch.py` — world_canyon_arch - the canyon's chain of portals A-4 in the world
-- `world_cliffs.py` — world_cliffs - the cliff walls of the hybrid terrain (doc/rework/MESH_TERRAIN_PLAN.md).
-- `world_features.py` — world_features - where the mega structures of a generated world stand (the
-- `world_gate.py` — world_gate - the desert gate A-3 in the world (doc/megaliths/A3_DESERT_GATE.md),
-- `world_gen.py` — World generator driven by rules (doc/rework/WORLD_GENERATOR_PLAN.md).
-- `world_megaliths.py` — world_megaliths - the megaliths (doc/rework/MESH_TERRAIN_PLAN.md): strange,
-- `world_stele.py` — world_stele - the carved stele A-2 and its fallen pieces in the world
-- `world_terrain_parts.py` — world_terrain_parts - the large parts of the hybrid terrain that are
-- `world_zones.py` — Where things go: the continent's shape is read, covered with patches of natural
-
 ### tools/village_layout
 - `render.py` — Top-down SVG of a planned village (AL-84) from a world config (its
 - `sites.py` — Synthetic village sites for the planner (AL-84): world configs with a
@@ -1361,7 +1227,7 @@
 - `content/animations/` — 3 json
 - `content/buildings/` — 3 json
 - `content/combat/` — 15 json
-- `content/config/` — 60 json
+- `content/config/` — 42 json
 - `content/creatures/` — 32 json
 - `content/crops/` — 1 json
 - `content/culture/` — 45 json

@@ -5,11 +5,11 @@
 
 #include "sim/data_fs.hpp"
 #include "sim/world.hpp"
-#include "terrain_core/terrain_gen.hpp"
+#include "sim/terrain_gen.hpp"
 
 namespace lr::sim {
 
-namespace gen = terrain_core::gen;
+namespace gen = terrain_gen;
 
 namespace {
 

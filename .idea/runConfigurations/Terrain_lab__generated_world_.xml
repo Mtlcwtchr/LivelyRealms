@@ -1,7 +1,0 @@
-<component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="Terrain lab (generated world)" type="CMakeRunConfiguration" factoryName="Application" folderName="Terrain" PROGRAM_PARAMS="--heightmap terrain_lab_out/world_final.r16 --world-km 131.072 --main-river-area 80 --main-lake-area 2 --height-range 6000 --sea 0.13 --biomes terrain_lab_out/world_biomes.png --water-rules terrain_lab_out/world_water.png" REDIRECT_INPUT="false" ELEVATE="false" USE_EXTERNAL_CONSOLE="false" EMULATE_TERMINAL="false" WORKING_DIR="$PROJECT_DIR$" PASS_PARENT_ENVS_2="true" PROJECT_NAME="altera" TARGET_NAME="terrain_lab" CONFIG_NAME="windows" RUN_TARGET_PROJECT_NAME="altera" RUN_TARGET_NAME="terrain_lab">
-    <method v="2">
-      <option name="com.jetbrains.cidr.execution.CidrBuildBeforeRunTaskProvider$BuildBeforeRunTask" enabled="true" />
-    </method>
-  </configuration>
-</component>
