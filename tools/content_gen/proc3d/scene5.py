@@ -63,11 +63,16 @@ def body_and_head(root):
     # hairline high on the forehead: the face stays open (RimWorld reads faces, not hair)
     h2 = shell("hair_front", cap, hair, head, 0.022, 1.3, 1.6, voxel=0.007)
     S3.displace(h2, "WOOD", 0.02, 0.01, wood_type="BANDNOISE", noise_basis_2="SIN", turbulence=4)
-    ell("bun", (0, 0.24, 1.3), (0.1, 0.09, 0.1), hair, head)
+    # sides down to the ears (the face front stays open), a low krobylos bun at the nape with a wrapped band
+    h3 = shell("hair_side", cap, hair, head, 0.026, 1.06, 1.35, voxel=0.007, ymin=-0.11)
+    S3.displace(h3, "WOOD", 0.018, 0.012, wood_type="BANDNOISE", noise_basis_2="SIN", turbulence=5)
+    bun = blob("bun", [("ELLIPSOID", (0, 0.27, 1.13), 0.11, (1.15, 0.9, 0.85))], hair, head, voxel=0.006, smooth=3)
+    S3.displace(bun, "WOOD", 0.015, 0.01, wood_type="RINGNOISE", noise_basis_2="SIN", turbulence=3)
+    tube("band", [(-0.11, 0.2, 1.2), (0, 0.24, 1.23), (0.11, 0.2, 1.2)], 0.012, S3.flat("band", MADDER), head)
     for side, x in (("l", 0.3), ("r", -0.3)):
         h = pivot("hand_" + side, (x, -0.02, 0.55), body)
-        blob("hand", [("ELLIPSOID", (x, -0.02, 0.55), 0.07, (0.85, 0.7, 1.1)),
-                      ("BALL", (x - math.copysign(0.04, x), -0.06, 0.58), 0.035, (1, 1, 1))], sk, h, voxel=0.006, smooth=3)
+        blob("hand", [("ELLIPSOID", (x, -0.02, 0.55), 0.075, (0.85, 0.7, 1.1)),
+                      ("BALL", (x - math.copysign(0.045, x), -0.06, 0.585), 0.035, (1, 1, 1))], sk, h, voxel=0.005, smooth=3)
         P["hand_" + side] = h
     return P
 
@@ -80,10 +85,12 @@ def sew_chiton(rx=0.3, ry=0.2, nu=72, nv=34):
     for j in range(nv + 1):
         z = SHOULDER_Z - (SHOULDER_Z - HEM_Z) * j / nv
         flare = 1.0 + 0.25 * max(0.0, (WAIST_Z - z) / (WAIST_Z - HEM_Z))  # skirt cut a little wider than the torso
+        top = max(0.0, (z - 0.85) / (SHOULDER_Z - 0.85))  # narrower over the shoulders: no flared collar
+        kx, ky = flare * (1 - 0.16 * top), flare * (1 - 0.2 * top)
         row = []
         for i in range(nu):
             a = 2 * math.pi * i / nu
-            row.append(bm.verts.new((rx * flare * math.cos(a), ry * flare * math.sin(a), z)))
+            row.append(bm.verts.new((rx * kx * math.cos(a), ry * ky * math.sin(a), z)))
         rows.append(row)
     for j in range(nv):
         for i in range(nu):
@@ -115,7 +122,7 @@ def drape(o, collider, frames=50):
     s.mass = 0.15                    # light linen
     s.tension_stiffness = s.compression_stiffness = 12
     s.shear_stiffness = 4
-    s.bending_stiffness = 0.08       # soft: many small folds
+    s.bending_stiffness = 0.6        # linen: a few readable folds, not crumple
     s.air_damping = 1.5
     s.vertex_group_mass = "pin"
     s.vertex_group_shrink = "belt"
@@ -148,7 +155,9 @@ def pawn7(root):
     drape(ch, col)
     bpy.data.objects.remove(col)
     # thickness + flat pixel material: madder hem band and a thin border, linen body
+    sm = ch.modifiers.new("smooth", "CORRECTIVE_SMOOTH"); sm.iterations = 6; sm.smooth_type = "LENGTH_WEIGHTED"
     ch.modifiers.new("thick", "SOLIDIFY").thickness = 0.008
+    sd = ch.modifiers.new("sub", "SUBSURF"); sd.levels = sd.render_levels = 1
     zs = [v.co.z for v in ch.data.vertices]
     zmin = min(zs)
     m = S3.bands("chiton7", [(zmin + 0.035, MADDER), (zmin + 0.045, LINEN), (zmin + 0.055, MADDER), (zmin + 0.065, LINEN), (2.0, LINEN)])
@@ -253,6 +262,7 @@ HEAD_TILT = 22
 
 def main():
     os.makedirs(OUT, exist_ok=True)
+    S3.PPM = int(os.environ.get("LR_PPM", "96"))  # pawns: 96 px/m, the head is ~45 px across
     shoot("pawn7", pawn7, walk7, 4, 2.0, 0.9, OUT)
 
 

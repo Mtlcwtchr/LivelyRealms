@@ -15,11 +15,11 @@ import pixelize3 as PX
 
 # stamps: rows of chars; '.' = keep, other chars index the palette
 STAMPS = {
-    "eye": ["kk", "kk", "wk"],    # 2x3 dark eye, a light catch under the inner corner
-    "eye_side": ["k", "k", "w"],  # profile: a 1x3 sliver
-    "brow": ["bbb"],
+    "eye": ["wk", "kk", "kk"],      # 2x3 dark eye with a catch light
+    "eye_side": ["k", "k", "k"],    # profile: a 1x3 sliver
+    "brow": [".bb", "bb."],
     "brow_side": ["bb"],
-    "mouth": [".m.", "m.m"],
+    "mouth": ["mmm"],
     "mouth_side": ["m"],
 }
 SKIN = (226, 168, 128)  # scene3.SKIN
@@ -49,7 +49,7 @@ def light_face(out, base, fd, skin):
     cx = sum(p["x"] for p in pts) / len(pts); cy = sum(p["y"] for p in pts) / len(pts)
     H, W = out.shape[:2]
     yy, xx = np.mgrid[0:H, 0:W]
-    inside = ((xx - cx) / 10.5) ** 2 + ((yy - cy) / 9.0) ** 2 <= 1
+    inside = ((xx - cx) / (10.5 * W / 128)) ** 2 + ((yy - cy) / (9.0 * W / 128)) ** 2 <= 1
     sel = inside & isskin & (out[..., 3] > 0)
     rp = PX.ramp_of(skin)
     lum = out[..., :3].astype(int).sum(2)
