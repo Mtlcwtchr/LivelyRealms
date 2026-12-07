@@ -51,7 +51,8 @@ def mat(name, rgb):
     for n in list(nt.nodes):
         nt.nodes.remove(n)
     e = nt.nodes.new("ShaderNodeEmission")
-    e.inputs["Color"].default_value = (*[c / 255 for c in rgb], 1)
+    lin = [((c / 255 + 0.055) / 1.055) ** 2.4 if c > 10 else c / 255 / 12.92 for c in rgb]  # sRGB -> linear
+    e.inputs["Color"].default_value = (*lin, 1)
     o = nt.nodes.new("ShaderNodeOutputMaterial")
     nt.links.new(e.outputs[0], o.inputs[0])
     MATS[name] = m
@@ -243,7 +244,7 @@ def quadruped(root, s):
     return P
 
 
-GOAT = dict(name="goat", len=0.75, h=0.38, w=0.17, leg=0.36, leg_r=0.035, neck=0.22, head=0.13, coat=(132, 82, 50), belly=(226, 210, 180),
+GOAT = dict(name="goat", len=0.8, h=0.42, w=0.2, leg=0.36, leg_r=0.035, neck=0.22, head=0.13, coat=(132, 82, 50), belly=(226, 210, 180),
             muzzle=(226, 210, 180), spots=(232, 220, 196), horns="goat", tail=0.06, ear_tilt=35)
 COW = dict(name="cow", len=1.4, h=0.72, w=0.36, leg=0.55, leg_r=0.07, neck=0.28, head=0.22, coat=(168, 82, 44), muzzle=(222, 190, 160),
            horns="cow", tail=0.55, ear_tilt=10)
@@ -365,5 +366,155 @@ def main():
             shoot(*j, OUT)
 
 
+def main2():
+    os.makedirs(OUT, exist_ok=True)
+    global PX_PER_M
+    jobs = [
+        ("pawn2", pawn2, walk_pawn2, 4, 1.6, 64, 0.8),
+        ("goat2", lambda r: quadruped2(r, GOAT), walk_quad, 4, 2.0, 64, 0.45),
+        ("cow2", lambda r: quadruped2(r, COW), walk_quad, 4, 3.0, 96, 0.7),
+    ]
+    only = os.environ.get("LR_ONLY", "")
+    for j in jobs:
+        if not only or j[0] in only.split(","):
+            shoot(*j, OUT)
+
+
+
+# ------------------------------------------------------------------ v2: sculpted blobs (metaballs -> voxel remesh -> smooth)
+def blob(name, elements, m, parent=None, voxel=0.012, smooth=6, res=0.02):
+    """elements: [(type, (x,y,z), radius, (sx,sy,sz))]; metaballs fuse into one organic form,
+    then voxel remesh + Laplacian smooth (the headless-safe sculpt ops of the blender-sculpting skill)."""
+    mb = bpy.data.metaballs.new(name)
+    mb.resolution = res; mb.render_resolution = res
+    mb.threshold = 0.25  # surface close to the element radius, neighbours still fuse
+    for t, co, r, s in elements:
+        e = mb.elements.new(type=t)
+        e.co = co; e.radius = r
+        if t in ("ELLIPSOID", "CAPSULE"):
+            e.size_x, e.size_y, e.size_z = s
+        if t == "CAPSULE":  # metaball capsules lie along local X: stand them up along Z
+            e.rotation = (0.7071068, 0.0, 0.7071068, 0.0)
+    mo = bpy.data.objects.new(name + "_mb", mb)
+    bpy.context.scene.collection.objects.link(mo)
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(mo.evaluated_get(dg))
+    bpy.data.objects.remove(mo)
+    o = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(o)
+    if voxel:
+        rm = o.modifiers.new("remesh", "REMESH"); rm.mode = "VOXEL"; rm.voxel_size = voxel
+    if smooth:
+        sm = o.modifiers.new("smooth", "LAPLACIANSMOOTH"); sm.iterations = smooth; sm.lambda_factor = 0.8
+    return _finish(o, m, parent)
+
+
+def shell(name, src_elements, m, parent, grow, zmin, zmax, voxel=0.012, ymin=-3.0):
+    """clothing shell: the same blob grown outward, cut to a height band (bisect by boolean box)"""
+    els = [(t, co, r + grow, tuple(v + grow for v in s)) for t, co, r, s in src_elements]
+    o = blob(name, els, m, None, voxel=voxel, smooth=4)
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, (ymin + 3) / 2, (zmin + zmax) / 2))
+    box = bpy.context.active_object
+    box.scale = (3, 3 - ymin, zmax - zmin)
+    b = o.modifiers.new("cut", "BOOLEAN"); b.operation = "INTERSECT"; b.object = box; b.solver = "EXACT"
+    box.hide_render = True
+    attach(o, parent)
+    return o
+
+
+def pawn2(root):
+    """RimWorld-like: no legs; a floating body (torso fused with hips), big head, floating hands"""
+    sk = mat("skin", SKIN)
+    P = {}
+    P["body"] = body = pivot("body", (0, 0, 0.35), root)
+    torso_el = [("ELLIPSOID", (0, 0, 0.55), 0.22, (0.85, 0.65, 1.15)),
+                ("ELLIPSOID", (0, 0, 0.36), 0.2, (0.95, 0.7, 0.8)),
+                ("BALL", (0.13, 0, 0.7), 0.1, (1, 1, 1)), ("BALL", (-0.13, 0, 0.7), 0.1, (1, 1, 1))]
+    blob("torso", torso_el, sk, body)
+    P["neck"] = neck = pivot("neck", (0, 0, 0.8), body)
+    head_el = [("ELLIPSOID", (0, 0, 1.02), 0.25, (1.0, 0.92, 1.0)), ("ELLIPSOID", (0, -0.04, 0.92), 0.16, (0.9, 0.9, 0.7)),
+               ("BALL", (0, -0.22, 0.98), 0.04, (1, 1, 1))]
+    blob("head", head_el, sk, neck)
+    hair_el = [("ELLIPSOID", (0, 0.03, 1.04), 0.25, (1.0, 0.95, 1.0))]
+    shell("hair", hair_el, mat("hair", HAIR), neck, 0.015, 0.84, 1.5, ymin=-0.05)
+    shell("fringe", hair_el, mat("hair", HAIR), neck, 0.015, 1.13, 1.5)
+    ell("bun", (0, 0.22, 1.16), (0.09, 0.08, 0.09), mat("hair", HAIR), neck)
+    for x in (0.07, -0.07):
+        ell("eye", (x * 1.25, -0.215, 1.0), (0.03, 0.015, 0.04), mat("eye", EYE), neck)
+    for side, x in (("l", 0.27), ("r", -0.27)):
+        h = pivot("hand_" + side, (x, -0.02, 0.45), body)
+        ell("hand", (x, -0.02, 0.45), (0.055, 0.055, 0.055), sk, h)
+        P["hand_" + side] = h
+    # clothes: chiton = grown torso shell from shoulders down, hem trim and belt
+    li = mat("linen", LINEN)
+    shell("chiton", torso_el, li, body, 0.025, 0.12, 0.74)
+    shell("belt", torso_el, mat("belt", BELT), body, 0.035, 0.43, 0.47)
+    shell("hem", torso_el, mat("trim", TRIM), body, 0.035, 0.1, 0.27)
+    # weapon in the right hand
+    hr = P["hand_r"]
+    cyl("spear_shaft", (-0.27, -0.02, 0.1), (-0.27, -0.02, 1.55), 0.016, 0.016, mat("wood", WOOD), hr)
+    cyl("spear_head", (-0.27, -0.02, 1.55), (-0.27, -0.02, 1.72), 0.035, 0.0, mat("bronze", BRONZE), hr)
+    return P
+
+
+def walk_pawn2(P, t):
+    """procedural: body bobs and leans, hands swing on arcs, head counter-nods"""
+    w = t * 2 * math.pi
+    P["body"].location.z = 0.35 + 0.025 * abs(math.sin(w))
+    P["body"].rotation_euler = Euler((math.radians(-4), math.radians(3 * math.sin(w)), 0))
+    P["neck"].rotation_euler = Euler((math.radians(3 * math.sin(2 * w)), 0, 0))
+    P["hand_l"].location = (0.27 - 0.08 + 0.0, -0.02 - 0.08 * math.sin(w), 0.45 - 0.35 + 0.02 * math.cos(w))
+    P["hand_r"].location = (-0.27 + 0.08, -0.02 + 0.03 * math.sin(w), 0.45 - 0.35)
+
+
+def quadruped2(root, s):
+    """one fused body (torso+neck+head) from metaballs, legs as tapered limbs"""
+    coat = mat(s["name"] + "_coat", s["coat"])
+    P = {}
+    L, H, leg = s["len"], s["h"], s["leg"]
+    z = leg + H * 0.45
+    P["body"] = body = pivot("body", (0, 0, z), root)
+    hd = (0, -L * 0.5 - s["neck"] * 0.5, z + s["neck"] * 0.75)
+    els = [("ELLIPSOID", (0, 0, z), H * 0.5, (s["w"] / (H * 0.5), L * 0.5 / (H * 0.5) * 0.75, 1.0)),
+           ("ELLIPSOID", (0, -L * 0.3, z + H * 0.05), H * 0.5, (s["w"] / (H * 0.5) * 1.05, 0.7, 1.02)),
+           ("ELLIPSOID", (0, L * 0.3, z), H * 0.48, (s["w"] / (H * 0.5), 0.7, 1.0)),
+           ("CAPSULE", (0, -L * 0.48, z + s["neck"] * 0.4), H * 0.27, (s["neck"] * 0.45, 1, 1))]
+    blob("torso", els, coat, body, voxel=0.015 * L, smooth=8)
+    P["neck"] = neck = pivot("neck", (0, -L * 0.42, z + H * 0.1), body)
+    he = [("ELLIPSOID", hd, s["head"] * 0.7, (0.8, 1.0, 0.85)),
+          ("ELLIPSOID", (0, hd[1] - s["head"] * 0.7, hd[2] - s["head"] * 0.3), s["head"] * 0.5, (0.8, 1.0, 0.8))]
+    blob("head", he, coat, neck, voxel=0.01, smooth=5)
+    ell("muzzle", (0, hd[1] - s["head"] * 0.95, hd[2] - s["head"] * 0.38), (s["head"] * 0.38, s["head"] * 0.25, s["head"] * 0.32),
+        mat(s["name"] + "_muzzle", s.get("muzzle", s["coat"])), neck)
+    hv = Vector(hd)
+    for x in (1, -1):
+        ell("eye", tuple(hv + Vector((x * s["head"] * 0.5, -s["head"] * 0.35, s["head"] * 0.18))), (0.018, 0.015, 0.022), mat("eye", EYE), neck)
+        ell("ear", tuple(hv + Vector((x * s["head"] * 0.7, s["head"] * 0.15, s["head"] * 0.35))), (s["head"] * 0.38, 0.03, 0.07), coat, neck,
+            rot=(0, x * s.get("ear_tilt", 20), 0))
+        if s.get("horns") == "goat":
+            b = hv + Vector((x * 0.045, 0.0, s["head"] * 0.55))
+            tube("horn", [tuple(b), tuple(b + Vector((x * 0.03, 0.08, 0.1))), tuple(b + Vector((x * 0.05, 0.2, 0.08))), tuple(b + Vector((x * 0.06, 0.24, 0.0)))],
+                 0.028, mat("horn", (200, 180, 140)), neck, taper=[1, 0.8, 0.5, 0.2])
+        if s.get("horns") == "cow":
+            b = hv + Vector((x * s["head"] * 0.5, 0.02, s["head"] * 0.5))
+            tube("horn", [tuple(b), tuple(b + Vector((x * 0.14, 0.0, 0.02))), tuple(b + Vector((x * 0.22, -0.04, 0.14)))],
+                 0.038, mat("horn", (225, 210, 170)), neck, taper=[1, 0.7, 0.25])
+    for i, (x, y) in enumerate(((s["w"] * 0.55, -L * 0.33), (-s["w"] * 0.55, -L * 0.33), (s["w"] * 0.55, L * 0.33), (-s["w"] * 0.55, L * 0.33))):
+        hip = pivot(f"hip{i}", (x, y, leg + H * 0.15), root)
+        blob(f"leg{i}", [("CAPSULE", (x, y, leg * 0.75), s["leg_r"] * 1.5, (leg * 0.25, 1, 1)),
+                         ("CAPSULE", (x, y, leg * 0.3), s["leg_r"] * 0.9, (leg * 0.28, 1, 1))], coat, hip, voxel=0.01, smooth=4)
+        P["blob_rot"] = True
+        cyl(f"hoof{i}", (x, y, 0.07), (x, y, 0.0), s["leg_r"] * 0.85, s["leg_r"] * 0.9, mat("hoof", (50, 38, 34)), hip)
+        P[f"hip{i}"] = hip
+    tb = Vector((0, L * 0.5, z + H * 0.2))
+    tube("tail", [tuple(tb), tuple(tb + Vector((0, 0.06, -0.05))), tuple(tb + Vector((0, 0.08, -s["tail"])))], 0.025, coat, body,
+         taper=[1, 0.8, 1.6 if s["name"] == "cow" else 0.6])
+    if s.get("spots"):
+        sp = mat(s["name"] + "_spot", s["spots"])
+        shell("spots", [("ELLIPSOID", (0, 0, z), H * 0.5, (s["w"] / (H * 0.5), L * 0.5 / (H * 0.5) * 0.75, 1.0))], sp, body, 0.01, z - H * 0.1, z + H)
+    return P
+
+
 if __name__ == "__main__":
-    main()
+    main2() if os.environ.get("LR_V2") else main()
