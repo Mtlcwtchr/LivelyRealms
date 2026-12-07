@@ -17,7 +17,8 @@ set(LR_SIM_SLOW_TESTS
         lr_sim_ecology_holds_without_people       # AL-82, 3 years of beasts only
         lr_sim_pantheon_worship_feeds_standing    # LR-169, three weeks of worship
         lr_sim_rites_daily_schedules_by_calendar   # LR-171, twelve days of the rites calendar (~5 min)
-        lr_stats_unused_skill_fades_used_one_stays) # LR-177: ten days of the real world (~11 min)
+        lr_stats_unused_skill_fades_used_one_stays # LR-177: ten days of the real world (~11 min)
+        lr_hist_matches_python_reference_all)       # LR-238: six more 200-year worlds against the reference
 
 # Tests in the fast layer; any other test is labelled full.
 set(LR_FAST_TESTS lr_sim lr_combat lr_combat_golden lr_floors lr_sim_budget)

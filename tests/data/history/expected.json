@@ -1,0 +1,95 @@
+{
+ "_doc": "LR-238: digests of tools/history_proto/histgen.py (make_expected.py); the C++ port must match.",
+ "cases": [
+  {
+   "seed": 1234,
+   "preset": null,
+   "years": 200,
+   "digest": "9b9da8fa3d41712a",
+   "pop": 74,
+   "settlements": 3,
+   "events": 1467,
+   "errors": 0
+  },
+  {
+   "seed": 1,
+   "preset": null,
+   "years": 200,
+   "digest": "fe0524efeca22320",
+   "pop": 138,
+   "settlements": 3,
+   "events": 1817,
+   "errors": 0
+  },
+  {
+   "seed": 2,
+   "preset": null,
+   "years": 200,
+   "digest": "cc2450604ec79461",
+   "pop": 76,
+   "settlements": 2,
+   "events": 1234,
+   "errors": 0
+  },
+  {
+   "seed": 3,
+   "preset": null,
+   "years": 200,
+   "digest": "8a71bf00a71647bf",
+   "pop": 33,
+   "settlements": 3,
+   "events": 1070,
+   "errors": 0
+  },
+  {
+   "seed": 4,
+   "preset": null,
+   "years": 200,
+   "digest": "ec85bdd9bd36e81a",
+   "pop": 153,
+   "settlements": 4,
+   "events": 2331,
+   "errors": 0
+  },
+  {
+   "seed": 5,
+   "preset": null,
+   "years": 200,
+   "digest": "9a2423b79ebc898a",
+   "pop": 172,
+   "settlements": 4,
+   "events": 2098,
+   "errors": 0
+  },
+  {
+   "seed": 1,
+   "preset": "hungry",
+   "years": 200,
+   "digest": "074322f367316dd5",
+   "pop": 40,
+   "settlements": 2,
+   "events": 937,
+   "errors": 0
+  },
+  {
+   "seed": 1,
+   "preset": "border",
+   "years": 200,
+   "digest": "ddc3f19373c6ac6c",
+   "pop": 28,
+   "settlements": 2,
+   "events": 877,
+   "errors": 0
+  },
+  {
+   "seed": 1,
+   "preset": "peaceful",
+   "years": 200,
+   "digest": "4369ca83a884b332",
+   "pop": 121,
+   "settlements": 2,
+   "events": 1541,
+   "errors": 0
+  }
+ ]
+}
