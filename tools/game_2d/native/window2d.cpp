@@ -1132,6 +1132,16 @@ struct Window::Impl : Ctx {
         toastText = t;
         toastUntil = nowMs() + 3200;
     }
+    void getAsync(const std::string& path, std::function<void(const Json&)> done) override {
+        callAsync("GET", path, "", [done = std::move(done)](int code, std::string&, Json& j) { done(code == 200 ? j : Json()); });
+    }
+    void cmdAsync(const Json& body) override {
+        callAsync("POST", "/api/cmd", body.dump(), [this](int code, std::string&, Json& r) {
+            if (code != 200) return;
+            const std::string res = str(r, "result");
+            if (!res.empty() && res != "ok") toast(str(r, "text").empty() ? res : str(r, "text"));
+        });
+    }
     void cmdToast(const Json& body) override {
         const Json r = cmd(body);
         const std::string res = str(r, "result");
@@ -1210,7 +1220,7 @@ struct Window::Impl : Ctx {
     bool isPaused() const override { return paused; }
     void setPaused(bool on) override {
         paused = on;
-        cmd({{"op", "pause"}, {"on", on}});
+        cmdAsync({{"op", "pause"}, {"on", on}});   // LR-236: the frame does not wait for the step
     }
     double camAtX() const override { return camX; }
     double camAtY() const override { return camY; }
@@ -1219,7 +1229,7 @@ struct Window::Impl : Ctx {
     // LR-160: multiplayer
     std::string remoteAddr() const override { return host ? host->remote : std::string(); }
     bool connectTo(const std::string& addr) override { return host && host->connect && host->connect(addr); }
-    void menuPause(bool on) override { cmd({{"op", "pause"}, {"on", on}, {"menu", true}}); }
+    void menuPause(bool on) override { cmdAsync({{"op", "pause"}, {"on", on}, {"menu", true}}); }
     // a new world in play: the map, the people, the camera start over
     void worldChanged(const Json& view) override {
         ++callEpoch;   // LR-196: the answers on the way are the old world's
@@ -4725,7 +4735,7 @@ struct Window::Impl : Ctx {
                 return p ? str(*p, "name") : std::string();
             };
             const double hold = fights.add(f, nowMs(), me, nameOf(ident(f, "a")), nameOf(ident(f, "b")));
-            if (hold > 0) cmd({{"op", "hold"}, {"ms", hold}});
+            if (hold > 0) cmdAsync({{"op", "hold"}, {"ms", hold}});
             fightSeen = std::max(fightSeen, ident(f, "id"));
         }
         if (fightSeen < 0 && s.contains("fight_last") && s["fight_last"].is_number()) fightSeen = s["fight_last"].get<long long>();
@@ -5013,9 +5023,8 @@ struct Window::Impl : Ctx {
             lastSteer = t;
             haveSteer = true;
             steerX = v.x, steerY = v.y;
-            const Json r = cmd({{"op", "cmd"}, {"type", "steer"}, {"args", {{"id", me}, {"x", v.x}, {"y", v.y}, {"run", run}, {"dt", sdt}}}});
-            const std::string res = str(r, "result");
-            if (!res.empty() && res != "ok") toast(str(r, "text").empty() ? res : str(r, "text"));
+            // LR-236: from the calls' thread: on the frame's one the walk waited for the sim's substep every 120 ms
+            cmdAsync({{"op", "cmd"}, {"type", "steer"}, {"args", {{"id", me}, {"x", v.x}, {"y", v.y}, {"run", run}, {"dt", sdt}}}});
         }
         if (v.driven && t - lastMove > 700 && t - lastSteer > 300) v.driven = false;
     }
@@ -8688,7 +8697,7 @@ struct Window::Impl : Ctx {
                 }
                 if (paused) togglePause();
                 tps = v;
-                cmd({{"op", "speed"}, {"tps", tps}});
+                cmdAsync({{"op", "speed"}, {"tps", tps}});
             };
             // LR-192: the camera, roofs, 3D, speed and menu buttons by the clock; the place and the
             // selected one under it; the map's hover hint
@@ -9254,11 +9263,11 @@ struct Window::Impl : Ctx {
         if (i >= 7) i = 6;
         i = std::clamp(i + dir, 0, 6);
         tps = SPEEDS[i] * normalTps();
-        cmd({{"op", "speed"}, {"tps", tps}});
+        cmdAsync({{"op", "speed"}, {"tps", tps}});
     }
     void togglePause() {
         paused = !paused;
-        cmd({{"op", "pause"}, {"on", paused}});
+        cmdAsync({{"op", "pause"}, {"on", paused}});
     }
     void cycleRoofs() { roofMode = roofMode == "auto" ? "all" : roofMode == "all" ? "none" : "auto"; }
     void toggleFullscreen() {

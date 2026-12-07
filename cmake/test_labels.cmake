@@ -20,7 +20,7 @@ set(LR_SIM_SLOW_TESTS
         lr_stats_unused_skill_fades_used_one_stays) # LR-177: ten days of the real world (~11 min)
 
 # Tests in the fast layer; any other test is labelled full.
-set(LR_FAST_TESTS lr_sim lr_combat lr_combat_golden lr_floors)
+set(LR_FAST_TESTS lr_sim lr_combat lr_combat_golden lr_floors lr_sim_budget)
 
 function(lr_add_sim_tests exe)
     set(excludes)

@@ -601,10 +601,18 @@ void openWorldMap(Ctx& c, Screens& s) {
     w->data = {{"d", c.get("/api/worldmap")}, {"at", now()}, {"fresh", true}, {"hover", 0}};
     w->render = [](Ctx& c, Win& w, const ui::Rect& body) { render(c, w, body); };
     w->onPoll = [](Ctx& c, Win& w) {
-        if (now() - jnum(w.data, "at") > 5000) {   // the realm moves by days: a slow poll
-            w.data["d"] = c.get("/api/worldmap");
+        // LR-236: from the calls' thread; the answer comes on a later frame (a new world drops it: asked again)
+        static Json got;
+        static bool have = false;
+        static double askedAt = -1e18;
+        if (have) w.data["d"] = std::move(got), w.data["fresh"] = true, have = false;
+        if (now() - jnum(w.data, "at") > 5000 && now() - askedAt > 10000) {   // the realm moves by days: a slow poll
             w.data["at"] = now();
-            w.data["fresh"] = true;
+            askedAt = now();
+            c.getAsync("/api/worldmap", [](const Json& r) {
+                askedAt = -1e18;
+                if (r.is_object()) got = r, have = true;
+            });
         }
     };
     w->onClose = [](Ctx&, Win& w) { viewOf(w) = View{}; };

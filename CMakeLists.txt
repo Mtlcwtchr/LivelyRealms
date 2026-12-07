@@ -893,6 +893,11 @@ if(ASR_BUILD_TESTS)
     # C++ core vs the Python prototype's tables (n=3000, seed 1), +-5 pp per cell
     add_test(NAME lr_combat_golden COMMAND lr_combat_tables --n 3000 --seed 1
             --golden ${CMAKE_SOURCE_DIR}/tests/data/combat/golden_combat_sim_n3000_seed1.md --tol 5)
+    # LR-236: the sim step's budget (gdd/PLAYABLE_ROADMAP.md E4): two days of the test world, a tick's own work
+    # p99/max and any substep in ms (the first day has the region's genesis, ~230 ms once). Wide limits: they
+    # catch the spikes of seconds (LR-208), not a few ms of noise between machines.
+    add_test(NAME lr_sim_budget COMMAND lr_sim_runner --days 2 --seed 7 --budget-p99 50 --budget-max 100 --budget-sub-max 500)
+    set_tests_properties(lr_sim_budget PROPERTIES TIMEOUT 120)
     # LR-203: the rooms' floors plain and seamless, the campfire and the drying rack with their own pictures
     find_package(Python3 QUIET COMPONENTS Interpreter)
     if(Python3_Interpreter_FOUND)

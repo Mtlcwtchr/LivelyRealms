@@ -237,8 +237,9 @@ void loadGods(Ctx& c, HudFeed& f, bool force) {
     if (!force && me == H.godsFor && f.now - H.godsAt < 15000) return;
     H.godsAt = f.now;
     H.godsFor = me;
-    const Json r = c.get("/api/culture?id=" + std::to_string(me));
-    H.gods = r.is_object() ? r.value("faith", Json::object()) : Json::object();
+    c.getAsync("/api/culture?id=" + std::to_string(me), [](const Json& r) {   // LR-236: not on the frame's thread
+        H.gods = r.is_object() ? r.value("faith", Json::object()) : Json::object();
+    });
 }
 
 void clockTools(Ctx& c, HudFeed& f, const ui::Rect& clockBox);
@@ -529,10 +530,13 @@ void journal(Ctx& c, HudFeed& f) {
     const float U = c.u();
     if (f.now - H.chronAt > 3000) {
         H.chronAt = f.now;
-        const Json r = c.get("/api/chronicle?since=" + std::to_string(H.since));
-        for (const auto& e : jarr(r, "list")) H.chron.push_back(e);
-        while (H.chron.size() > 400) H.chron.erase(0);
-        H.since = (long long)jnum(r, "n", double(H.since));
+        const long long asked = H.since;
+        c.getAsync("/api/chronicle?since=" + std::to_string(asked), [asked](const Json& r) {   // LR-236
+            if (!r.is_object() || asked != H.since) return;   // an answer for an older ask: the next one comes
+            for (const auto& e : jarr(r, "list")) H.chron.push_back(e);
+            while (H.chron.size() > 400) H.chron.erase(0);
+            H.since = (long long)jnum(r, "n", double(H.since));
+        });
     }
     bool close = false;
     const ui::Rect body = drawerBox(c, 780 * U, c.L("ui2d.hv.rail.journal"), close);
