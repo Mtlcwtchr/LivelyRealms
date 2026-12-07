@@ -4,4 +4,4 @@
 Формат: Назначение / Где / Тесты и запуск / Подводные камни / Спеки. Метка **[сверить]** — написано облаком по спекам, ПК-сессия проверяет по коду при первой правке и снимает метку.
 Индекс файлов: `python tools/gen_index.py` (пересобирает `doc/INDEX.md` из шапок файлов). Проверка контента: `python tools/validate_content.py`.
 
-Модули: sim, ai, crafting, interactions, combat, terrain_core, world_view, ui, loc.
+Модули: sim, ai, crafting, interactions, combat, ui, loc. Карта проекта: `doc/PROJECT_STATE.md`.

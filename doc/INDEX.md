@@ -3,6 +3,46 @@
 Автогенерация: `python tools/gen_index.py` (не править руками). Одна строка на файл = его шапка. Карточки модулей: `doc/modules/`.
 
 ## src/
+### src/client2d
+- `acts2d.cpp` — AL-96: what the player's person can do, for the 2D client (the act menu on
+- `acts2d.hpp` — AL-96: what the player's person can do, for the 2D client (the act menu on
+- `build2d.cpp` — AL-94 (settlement and building from above): the 2D client's build mode.
+- `build2d.hpp` — AL-94 (settlement and building from above): the 2D client's build mode.
+- `control2d.cpp` — LR-195: the rules of the 2D client's camera and of the led person's pace, kept out of the
+- `control2d.hpp` — LR-195: the rules of the 2D client's camera and of the led person's pace, kept out of the
+- `craft2d.cpp` — AL-97: the workshop of the 2D client (craft2d.hpp). A port of the 3D game's
+- `craft2d.hpp` — AL-97: the workshop of the 2D client (gdd/ui/CRAFT_UI_VARIANTS.md, chosen
+- `culture2d.cpp` — LR-155: the culture and faith window and the "inspect" sheet of the 2D client.
+- `culture2d.hpp` — LR-155: the culture and faith window and the "inspect" sheet of the 2D client.
+- `farm2d.cpp` — AL-112: fields and kitchen gardens on the 2D map. A crop object of the sim
+- `farm2d.hpp` — AL-112: fields and kitchen gardens on the 2D map. A crop object of the sim
+- `grid2d.cpp` — AL-95: the 2D client's map (gdd/ui/client_2d/CLIENT_2D.md §1.3): the sim's
+- `grid2d.hpp` — AL-95: the 2D client's map (gdd/ui/client_2d/CLIENT_2D.md §1.3): the sim's
+- `lobby2d.cpp` — LR-160: the players of one running game (see lobby2d.hpp).
+- `lobby2d.hpp` — LR-160: the players of one running game (multiplayer, cross-play). The game
+- `nature_place.cpp` — LR-201: see nature_place.hpp. The bodies are the window's (window2d.cpp, LR-179..LR-185) moved here unchanged.
+- `nature_place.hpp` — LR-201: where the land's nature stands (the woods by density maps, the scatter rules
+- `nature_src.cpp` — LR-201: see nature_src.hpp.
+- `nature_src.hpp` — LR-201: the land's nature for the sim. The window draws the woods, the scatter and the
+- `relief2d.cpp` — LR-156: the relief on the 2D map. The sim's heights (sim/relief.hpp) cut into
+- `relief2d.hpp` — LR-156: the relief on the 2D map. The sim's heights (sim/relief.hpp) cut into
+- `session2d.cpp` — AL-99: the 2D client's game session: a new game (seed, world size, season),
+- `session2d.hpp` — AL-99: the 2D client's game session: a new game (seed, world size, season),
+- `settle2d.cpp` — LR-186: the settlement window's JSON (settle2d.hpp).
+- `settle2d.hpp` — LR-186 (LR-177 stage 2-bis): the settlement window of the 2D client (V; design
+- `sheet2d.cpp` — AL-100: the character sheet of the 2D client (gdd/ui/client_2d/ui_h3/UI_H3.md,
+- `sheet2d.hpp` — AL-100: the character sheet of the 2D client (gdd/ui/client_2d/ui_h3/UI_H3.md,
+- `sky2d.cpp` — AL-110: the sky over the 2D map (see sky2d.hpp).
+- `sky2d.hpp` — AL-110: the sky over the 2D map, hour by hour. The sim keeps the day's mean
+- `talk2d.cpp` — AL-98: the talk and the trade windows of the 2D client (gdd/ui/client_2d/
+- `talk2d.hpp` — AL-98: the talk and the trade windows of the 2D client (gdd/ui/client_2d/
+- `theme2d.cpp` — LR-177: the culture themes of the 2D client (design "Game v2", gdd/ui/client_2d/design_v2).
+- `theme2d.hpp` — LR-177: the culture themes of the 2D client (design "Game v2", gdd/ui/client_2d/design_v2).
+- `view2d.cpp` — AL-95: what the 2D client reads of the sim besides the map (grid2d.hpp):
+- `view2d.hpp` — AL-95: what the 2D client reads of the sim besides the map (grid2d.hpp):
+- `worldmap2d.cpp` — LR-153: the world map's data for the 2D client (client2d/worldmap2d.hpp).
+- `worldmap2d.hpp` — LR-153: /api/worldmap - the world map window of the 2D client (M): the land
+
 ### src/engine/animation
 - `animator.cpp` — The animator: layers of nodes over one skeleton, parameters in, a pose out,
 - `animator.hpp` — The animator: layers of nodes over one skeleton, parameters in, a pose out,
@@ -258,54 +298,22 @@
 - `world_root.cpp` — A world on disk.
 - `world_root.hpp` — A world on disk.
 
-### src/game/ai
-- `components.hpp`
-- `intents.hpp`
-- `planner.cpp`
-- `planner.hpp`
-
 ### src/game/client
-- `asset_browser.cpp` — A window for choosing what the ground is made of from what the build has:
-- `asset_browser.hpp` — A window for choosing what the ground is made of from what the build has:
 - `camera.hpp` — Compatibility only: projection and camera controls are an engine module.
 - `character_controller.cpp` — The player's character on the ground: WASD relative to where the camera
 - `character_controller.hpp` — The player's character on the ground: WASD relative to where the camera
-- `client_app.cpp` — The game client: main menu, the saved worlds, and a world to explore or
-- `client_app.hpp` — The game client: main menu, the saved worlds, and a world to explore or
-- `client_ui.cpp` — The game client's interface: every screen it has, drawn with ui::Ui.
-- `client_ui.hpp` — The game client's interface: every screen it has, drawn with ui::Ui.
-- `controls.cpp` — Camera control and picking: the two things that make a strategy game feel like
-- `controls.hpp` — Camera control and picking: the two things that make a strategy game feel like
-- `explore_bench.cpp` — A scripted camera and a frame-time report: `asr_client --explore --bench`.
-- `explore_bench.hpp` — A scripted camera and a frame-time report: `asr_client --explore --bench`.
-- `explore_diagnostics.cpp` — if ASR_ENABLE_PROFILING
-- `explore_diagnostics.hpp` — if ASR_ENABLE_PROFILING
 - `explore_menu.cpp` — The explorer's own world menu.
 - `explore_menu.hpp` — The explorer's own world menu.
-- `explore_view.cpp` — Client controls/menu adapter. World ownership and rendering live in game subsystems.
-- `explore_view.hpp` — Client controls/menu adapter. World ownership and rendering live in game subsystems.
-- `explorer.cpp` — Looking at the world.
 - `explorer.hpp` — Looking at the world.
 - `graphics_panel.cpp` — The graphics settings window of the explorer: tabs, dropdowns, checkboxes and
 - `graphics_panel.hpp` — The graphics settings window of the explorer: tabs, dropdowns, checkboxes and
 - `hero_camera.cpp` — The player's character and the camera that goes with it, for any view that
 - `hero_camera.hpp` — The player's character and the camera that goes with it, for any view that
-- `main.cpp` — Graphical client.
-- `newgame_screen.cpp` — The screen the game opens on: choose a world, look at it, and start.
-- `newgame_screen.hpp` — The screen the game opens on: choose a world, look at it, and start.
-- `renderer.cpp` — Top-down tile renderer. Reads the world, never writes to it.
-- `renderer.hpp` — Top-down tile renderer. Reads the world, never writes to it.
-- `selection.cpp` — What the player currently has selected, and how a click turns into one.
-- `selection.hpp` — What the player currently has selected, and how a click turns into one.
-- `terrain_panel.cpp` — The Ground tab: how the control maps' categories paint the ground, edited
-- `terrain_panel.hpp` — The Ground tab: how the control maps' categories paint the ground, edited
-- `wall_tiling.hpp`
 - `world_dials.cpp` — The generator's dials, with names on them.
 - `world_dials.hpp` — The generator's dials, with names on them.
 - `world_editor.cpp` — The world editor: the explorer's Edit mode.
 - `world_editor.hpp` — The world editor: the explorer's Edit mode.
 - `world_editor_biomes.cpp` — The world editor's terrain categories and details (engine/biomes,
-- `world_inspection.hpp`
 
 ### src/game/content
 - `content_db.cpp` — Loads every JSON file under content/ into immutable tables and resolves the
@@ -314,46 +322,6 @@
 - `defs.hpp` — Declarative content definitions (GDD 11: "content is described by declarative
 - `ground_materials.cpp` — What the ground is made of, as data.
 - `ground_materials.hpp` — What the ground is made of, as data.
-
-### src/game/ecs
-- `commands.hpp`
-- `entity.hpp`
-- `registry.hpp` — Compatibility vocabulary: the ECS core belongs to the engine; this binds it
-- `scheduler.hpp` — Compatibility vocabulary: batching and deterministic command merging belong
-- `snapshot.hpp` — Compatibility vocabulary: the ECS core belongs to the engine.
-
-### src/game/ecs/construction
-- `components.hpp`
-
-### src/game/ecs/inventory
-- `components.hpp`
-
-### src/game/ecs/jobs
-- `components.hpp`
-
-### src/game/ecs/life
-- `components.hpp`
-
-### src/game/ecs/needs
-- `components.hpp`
-
-### src/game/ecs/render
-- `components.hpp`
-- `extraction.cpp`
-- `extraction.hpp`
-
-### src/game/ecs/resources
-- `components.hpp`
-
-### src/game/ecs/social
-- `components.hpp`
-
-### src/game/ecs/spatial
-- `components.hpp` — Compatibility vocabulary: the ECS core belongs to the engine.
-- `index.hpp` — Compatibility vocabulary: the ECS core belongs to the engine.
-
-### src/game/editor
-- `main.cpp` — The editor, on its own.
 
 ### src/game/environment
 - `natural_zones.cpp` — This game's natural zones (doc/plan_procedural_environment_2026-10-03.md, part J):
@@ -369,8 +337,7 @@
 - `hybrid_terrain.hpp`
 - `land_coverage.cpp` — What a rectangle of the world may contain, before anything expensive is built.
 - `land_coverage.hpp` — What a rectangle of the world may contain, before anything expensive is built.
-- `local_map_gen.cpp` — Local map generation.
-- `local_map_gen.hpp` — Local map generation.
+- `local_map_gen.hpp` — What remains of the Campfire local map generator (removed with the legacy
 - `mountain_shape.hpp`
 - `plate_field.hpp`
 - `range_field.hpp`
@@ -476,45 +443,6 @@
 - `water_pass.hpp` — The water, over the ground it stands on.
 - `weather_pass.cpp`
 - `weather_pass.hpp`
-
-### src/game/simulation
-- `ecs.hpp` — The ECS seam for simulation and presentation data.
-- `farming.cpp` — Sown fields (GDD 14: the grain chain). A tile inside a farm area can be broken,
-- `farming.hpp` — Sown fields (GDD 14: the grain chain). A tile inside a farm area can be broken,
-- `inventory.cpp` — Queries and mutations over physical goods. Everything here works in terms of
-- `inventory.hpp` — Queries and mutations over physical goods. Everything here works in terms of
-- `livestock.cpp` — The flock (GDD 7). Animals age, graze, give wool and milk, breed and die. They
-- `livestock.hpp` — The flock (GDD 7). Animals age, graze, give wool and milk, breed and die. They
-- `needs.cpp` — Bodily states. GDD 7: these are separate axes, not one wellbeing bar, and an
-- `needs.hpp` — Bodily states. GDD 7: these are separate axes, not one wellbeing bar, and an
-- `pathfinder.cpp` — A* over the tile grid. Bodies move continuously between tile centres, but they
-- `pathfinder.hpp` — A* over the tile grid. Bodies move continuously between tile centres, but they
-- `population.cpp` — Demography: ageing, life stages, pairing, conception, birth and natural death,
-- `population.hpp` — Demography: ageing, life stages, pairing, conception, birth and natural death,
-- `report.cpp` — Turns a finished headless run into the plain-text report GDD 14 asks for: why
-- `report.hpp` — Turns a finished headless run into the plain-text report GDD 14 asks for: why
-- `savegame.cpp` — Saving and loading, in the game's own binary form.
-- `savegame.hpp` — Saving and loading, in the game's own binary form.
-- `world.cpp` — The whole simulated world. Headless by construction: nothing in this header or
-- `world.hpp` — The whole simulated world. Headless by construction: nothing in this header or
-- `zones.cpp` — Areas (GDD 9). Two kinds of area exist and they are not the same thing:
-- `zones.hpp` — Areas (GDD 9). Two kinds of area exist and they are not the same thing:
-
-### src/game/ui
-- `editor.cpp` — The editor: a way to look at the game's own data and to tune how it looks,
-- `editor.hpp` — The editor: a way to look at the game's own data and to tune how it looks,
-- `hud.cpp` — The head-up display: what the player reads and touches while the game runs.
-- `hud.hpp` — The head-up display: what the player reads and touches while the game runs.
-- `info_panel.cpp` — The inspector. Everything the player clicks gets a panel explaining what it is,
-- `info_panel.hpp` — The inspector. Everything the player clicks gets a panel explaining what it is,
-- `overlay.cpp` — The HUD. GDD 9 requires the interface to keep two things visibly apart: the
-- `overlay.hpp` — The HUD. GDD 9 requires the interface to keep two things visibly apart: the
-
-### src/game/work
-- `execution.cpp` — Advances whatever each pawn is currently doing by one tick: walking a path,
-- `execution.hpp` — Advances whatever each pawn is currently doing by one tick: walking a path,
-- `planner.cpp` — Autonomous work selection (GDD 2.1, 2.3, 6).
-- `planner.hpp` — Autonomous work selection (GDD 2.1, 2.3, 6).
 
 ### src/game/world
 - `climate_field.cpp` — The climate of the whole world, at 256-512 metres, held once.
@@ -626,19 +554,38 @@
 - `worker_runtime.hpp`
 
 ### src/game_view
-- `game_layer.hpp` — What the world view (terrain_lab's Lab today, altera_world_view after the
-- `hud.cpp` — The game's interface, style G of the design canvas "Altera UI и HUD"
-- `hud.hpp` — The game's interface, style G of the design canvas "Altera UI и HUD"
+- `cutaway.hpp` — Walls and roofs out of the way of the top view, as in The Sims (AL-56).
+- `game_layer.hpp` — What the world view (terrain_lab's Lab today, lr_world_view after the
+- `hotbar.hpp` — AL-80: the quick bars of the HUD (gdd/ui/hud_wow_skyrim/HUD_WOW_SKYRIM.md):
+- `hud.cpp` — The game's interface, style G of the design canvas "LivelyRealms UI и HUD"
+- `hud.hpp` — The game's interface, style G of the design canvas "LivelyRealms UI и HUD"
+- `hud_edge.cpp` — The primitives of the "Edge" style (AL-63, gdd/ui/four_styles/STYLE_3_SKYRIM_MOD.md):
+- `hud_edge_bar.cpp` — AL-80: the HUD of WoW and Skyrim on the Edge style
+- `hud_edge_hud.cpp` — The HUD of the "Edge" style (AL-64): the layout of the mockup's style 3
+- `hud_edge_screens.cpp` — New screens of the Edge style (AL-67):
+- `hud_edge_social.cpp` — Social chains in the HUD (AL-65, sim/social_chain.hpp): an NPC asks the
+- `hud_edge_trade.cpp` — The trade window of the Edge style (AL-75, sim/trade.hpp): the goods of both
+- `hud_menu.cpp` — The game's menus in style G: the main menu over the village, the pause
+- `hud_style.hpp` — The HUD's palette, read from the interface theme (ui_theme.hpp, AL-62).
+- `hud_world.cpp` — AL-69: the making of a new world, in style Edge - the size, the seed, the
 - `loading_screen.cpp` — The loading screen: while the world opens (heightmap, water, shaders,
 - `loading_screen.hpp` — The loading screen: while the world opens (heightmap, water, shaders,
-- `sim_game.cpp` — The life-sim in the world: altera_sim steps on a thread of its own, the
+- `locomotion.hpp` — AL-79: how a person moves on screen. The sim says where someone is and what
+- `saves.cpp` — Saved games and the game's settings on disk.
+- `saves.hpp` — Saved games and the game's settings on disk.
+- `sim_game.cpp` — The life-sim in the world: lr_sim steps on a thread of its own, the
 - `skinned.cpp` — Skinned figures for the game: the people (and, with their own files, the
 - `skinned.hpp` — Skinned figures for the game: the people (and, with their own files, the
 - `snapshot.hpp` — What the sim thread hands the frame (src/game_view/sim_game.cpp builds it
 - `statics.cpp` — The village's buildings and works as static meshes: one bake
 - `statics.hpp` — The village's buildings and works as static meshes: one bake
+- `ui_theme.hpp` — The interface's look as data (AL-62): content/ui/themes/<id>.json holds the
 
 ### src/sim
+- `act_check.cpp` — LR-141: an act's check in data (gdd/stats/STATS_SKILLS_v0.3.md §6).
+- `act_check.hpp` — LR-141: an act's check in data (gdd/stats/STATS_SKILLS_v0.3.md §6).
+- `act_info.cpp` — What an act asks and gives, for the player's eyes: every precondition of an
+- `act_info.hpp` — What an act asks and gives, for the player's eyes: every precondition of an
 - `aftermath.cpp` — After a fight (COMBAT_DESIGN §7-8, §17; CORE_SPEC §6, §11):
 - `aftermath.hpp` — After a fight (COMBAT_DESIGN §7-8, §17; CORE_SPEC §6, §11):
 - `ai.hpp` — The four-layer mind (AI_ARCHITECTURE_v0.1): Utility -> HTN -> GOAP -> FSM.
@@ -649,34 +596,148 @@
 - `ai_mind.cpp` — The mind loop: Utility selection (hysteresis, interrupts, weighted top-K),
 - `ai_report.cpp` — "Why" report (AI_ARCHITECTURE §8): per character and aggregated - why
 - `ai_utility.cpp` — Layer 1 - Utility: "what do I want now?" Scores every goal type from its
+- `alchemy.cpp` — AL-117 (LivelyRealms §7-§8) in the life-sim: drinking a potion, using a rune,
+- `alchemy.hpp` — AL-117 (LivelyRealms §7-§8) in the life-sim: drinking a potion, using a rune,
+- `amends.cpp` — Amends: apology and making a loss good (LR-204). See amends.hpp.
+- `amends.hpp` — Amends (LR-204, content/ai/amends.json).
 - `animals.cpp` — Animals and monsters: characters of the same core (Character with a
+- `backstory.cpp` — Backstories: parse, validate, apply (see backstory.hpp).
+- `backstory.hpp` — Backstories (content/ai/backstories.json): who the player was before the
+- `bestiary.cpp` — LR-170: the myth creatures of the belts (gdd/setting/LIVELYREALMS_SETTING_v0.3 §5.2, §7.1):
+- `bestiary.hpp` — LR-170: the myth creatures of the belts (gdd/setting/LIVELYREALMS_SETTING_v0.3 §5.2, §7.1):
 - `building.cpp` — Building from modules and the colony's mandate (sim/building.hpp).
 - `building.hpp` — Building from modules (content/ai/build.json, gdd/blueprints/
 - `captivity.cpp` — A captive's fate (COMBAT_DESIGN §7, §17; content/combat/captivity.json):
 - `captivity.hpp` — A captive's fate (COMBAT_DESIGN §7, §17; content/combat/captivity.json):
+- `caravan.cpp` — LR-154: caravans, peddlers and supply trains - see caravan.hpp.
+- `caravan.hpp` — LR-154: caravans, peddlers and supply trains (content/ai/caravans.json).
 - `care.cpp` — Care (care.json): who depends on others - infants, children, the old, the
+- `char_expr.cpp` — The expression context of a person (LR-142): what a named formula
+- `char_expr.hpp` — The expression context of a person (LR-142): what a named formula
 - `character.cpp` — Character - one data type for the player's people and every NPC
 - `character.hpp` — Character - one data type for the player's people and every NPC
-- `combat_bridge.cpp` — altera_sim <-> combat core (src/sim/combat). An interaction with a `combat`
-- `combat_bridge.hpp` — altera_sim <-> combat core (src/sim/combat). An interaction with a `combat`
+- `charcreate.cpp` — AL-136: the player's character created at a new game - over the backstory
+- `charcreate.hpp` — AL-136: the player's character created at a new game - over the backstory
+- `collide.cpp` — Walking among things: what blocks a walker on the ground (houses, walls,
+- `collide.hpp` — Walking among things: what blocks a walker on the ground (houses, walls,
+- `combat_bridge.cpp` — lr_sim <-> combat core (src/sim/combat). An interaction with a `combat`
+- `combat_bridge.hpp` — lr_sim <-> combat core (src/sim/combat). An interaction with a `combat`
+- `combat_show.cpp` — LR-152: the fights a game client watches. When World::client.recordFights is on,
+- `combat_show.hpp` — LR-152: the fights a game client watches. When World::client.recordFights is on,
+- `consequences.cpp` — Consequences of deeds (consequences.hpp, AL-31..AL-36).
+- `consequences.hpp` — Consequences of deeds (AL-31, content/ai/consequences.json).
 - `content.cpp` — Declarative content (content/ai/*.json, doc/design/AI_DATA_SCHEMA.md). Code is
 - `content.hpp` — Declarative content (content/ai/*.json, doc/design/AI_DATA_SCHEMA.md). Code is
-- `core.hpp` — Altera simulation core: basic types shared by every module. Headless, no
+- `core.hpp` — LivelyRealms simulation core: basic types shared by every module. Headless, no
+- `craft_sim.cpp` — Crafting in the life-sim (gdd crafting design v0.2 §7, §8, §17, §18; K3):
+- `craft_sim.hpp` — Crafting in the life-sim (gdd crafting design v0.2 §7, §8, §17, §18; K3):
+- `culture.cpp` — LR-155: cultures and faiths of people and settlements. See culture.hpp.
+- `culture.hpp` — LR-155: cultures and faiths of people and settlements.
+- `data_fs.cpp` — The data layers (LR-142, doc/design/DATA_DRIVEN.md §2): every content file the sim
+- `data_fs.hpp` — The data layers (LR-142, doc/design/DATA_DRIVEN.md §2): every content file the sim
+- `dialogue_corpus.cpp` — Dialogue corpus and quality checks (AL-54). See dialogue_corpus.hpp.
+- `dialogue_corpus.hpp` — Dialogue corpus and quality checks (AL-54, T7 of doc/design/DIALOGUE_GEN.md §9).
+- `dialogue_gen.cpp` — Dialogue generation contract (AL-46): JSON form of the meaning types,
+- `dialogue_gen.hpp` — Dialogue generation, the contract (AL-46, design: doc/design/DIALOGUE_GEN.md).
+- `dialogue_memory.cpp` — Memory -> meaning (AL-49, AL-38). See dialogue_memory.hpp.
+- `dialogue_memory.hpp` — Memory -> meaning (AL-49 T3, AL-38; doc/design/DIALOGUE_GEN.md §3, §10).
+- `dialogue_rules.cpp` — Dialogue generation, layer 2: context facts, rule choice, memory of what was said (AL-48).
+- `dialogue_rules.hpp` — Dialogue generation, layer 2: choosing the line (AL-48, T2 of doc/design/DIALOGUE_GEN.md §4).
+- `dialogue_say.cpp` — Saying a line in the sim (AL-53, AL-36). See dialogue_say.hpp.
+- `dialogue_say.hpp` — Saying a line in the sim (AL-53, doc/design/DIALOGUE_GEN.md §3.3, §7): an
+- `elementals.cpp` — AL-115: elementals (sim/elementals.hpp).
+- `elementals.hpp` — AL-115 (LIVELYREALMS_SETTING_v0.2 §5.7): elementals - a clot of an aspect
+- `expansion.cpp` — Content expansion (content/ai/expansion): merge into the base JSON and check its reference books.
+- `expr.cpp` — expr (born as craft-expr): the small expression language of the content
+- `expr.hpp` — expr (born as craft-expr): the small expression language of the content
+- `facts.cpp` — The registry of truth at work: vouch, prove, the truth report (facts.hpp, AL-55).
+- `facts.hpp` — The registry of truth at work (DIALOGUE_GEN §6.4, AL-55).
 - `farming.cpp` — Fields (objects.json `crop`): tilling and sowing in a window of the year,
+- `firefight.cpp` — AL-115: fighting fires (sim/firefight.hpp).
+- `firefight.hpp` — AL-115: people put out a fire that comes near their village. A fire within
+- `formulas.cpp` — Named formulas of the content (LR-142, doc/design/DATA_DRIVEN.md §4):
+- `formulas.hpp` — Named formulas of the content (LR-142, doc/design/DATA_DRIVEN.md §4):
+- `gear.cpp` — What a person carries and wears (content/ai/gear.json).
+- `gear.hpp` — What a person carries and wears (content/ai/gear.json).
+- `governance.cpp` — LR-186: the settlement's government - offices, the ladder of will, influence, proposals and
+- `governance.hpp` — LR-186 (LR-177 stage 2-bis): how a settlement is ruled - the "ladder of will" of the
 - `group_combat.cpp` — Group fights (COMBAT_DESIGN §9, CORE_SPEC §6): when an act with a combat
 - `group_combat.hpp` — Group fights (COMBAT_DESIGN §9, CORE_SPEC §6): when an act with a combat
+- `justice.cpp` — After an accusation: answer, pursuit, court, sentence (justice.hpp, AL-37).
+- `justice.hpp` — After an accusation (AL-37, content/ai/consequences.json "case").
 - `loc.cpp` — Localization tables, the placeholder formatter, the loc validator and the
 - `loc.hpp` — Localization (doc/design/LOC_FORMAT.md). Data and code carry keys only;
+- `loc_gen.cpp` — LOC v0.2 text generator (AL-47): sub-rules, predicate frames, verb / adjective
+- `loc_gen.hpp` — LOC v0.2 (AL-47): the text generator behind Loc::text / formatLoc.
+- `magic.cpp` — Magic of aspects, the undead and the paths out of grief (AL-116). See magic.hpp.
+- `magic.hpp` — Magic of aspects (LivelyRealms, gdd/setting/LIVELYREALMS_SETTING_v0.2.md §4.4, §5; AL-116).
+- `magic_society.cpp` — Magic in society: laws and witch trials, guilds, paid services, magic at
+- `magic_society.hpp` — Magic in society (LivelyRealms §5.9, §5.10, §9; AL-118).
+- `memory_budget.cpp` — AL-83 memory budget: what one person may keep (memories, the recipe book, the
+- `memory_budget.hpp` — AL-83 memory budget: what one person may keep (memories, the recipe book, the
+- `memory_talk.cpp` — Talking over remembered moments (LR-158). See memory_talk.hpp.
+- `memory_talk.hpp` — Talking over remembered moments (LR-158): people bring up what they lived
+- `nature.cpp` — LR-200: living nature. The client draws the land's trees, shrubs, stones and
+- `nature.hpp` — LR-200: living nature. The client draws the land's trees, shrubs, stones and
+- `need_tiers.cpp` — LR-140: derived needs and the tiers of needs (see need_tiers.hpp).
+- `need_tiers.hpp` — LR-140: derived needs and the tiers of needs (gdd/motivation/motivation.json:
+- `news.cpp` — News and things worth telling (AL-111). See news.hpp.
+- `news.hpp` — News and things worth telling (AL-111): what people talk about.
+- `pantheon.cpp` — LR-169: the pantheon - Powers, liks, the world laws, prayer. See pantheon.hpp.
+- `pantheon.hpp` — LR-169: the pantheon - Powers, their liks (the gods of each belt), the world laws.
+- `realm.cpp` — The realm (AL-85, AL-92): see realm.hpp and gdd/realm/REALM_v0.2_unified.md.
+- `realm.hpp` — The realm (AL-85, AL-92; gdd/realm/REALM_v0.2_unified.md, content/ai/realm.json):
+- `regional.cpp` — LR-168: things of a belt (content/ai/regional/regions.json).
+- `regional.hpp` — LR-168: things of a belt (content/ai/regional/regions.json).
+- `relief.cpp` — LR-156: the lie of the land of a world - heights in metres over the whole map,
+- `relief.hpp` — LR-156: the lie of the land of a world - heights in metres over the whole map,
+- `rites.cpp` — LR-171: prayers and rites of the cults. See rites.hpp.
+- `rites.hpp` — LR-171: prayers and rites of the cults (setting v0.3 §6.5, §1.1).
+- `rooms.cpp` — AL-81: rooms by what stands in them (sim/rooms.hpp).
+- `rooms.hpp` — AL-81: rooms as RimWorld has them. A room is the cells of one storey that
 - `rules.cpp` — The condition/effect mini-language of AI_DATA_SCHEMA.md §1.
 - `rules.hpp` — The condition/effect mini-language of AI_DATA_SCHEMA.md §1.
+- `rumor_noise.cpp` — Rumour noise (AL-50): operators over the meaning of a retold rumour.
+- `rumor_noise.hpp` — Rumour noise (AL-50, doc/design/DIALOGUE_GEN.md §6): what a retelling does
+- `social_chain.cpp` — Social chains (AL-40): see social_chain.hpp.
+- `social_chain.hpp` — Social chains (AL-40, content/ai/social_chains.json), as in The Sims: an act
+- `species.cpp` — Peoples as data (AL-114): see species.hpp.
+- `species.hpp` — Peoples (AL-114, gdd/setting/LIVELYREALMS_SETTING_v0.2.md §3-4): the sapient
+- `speech_feed.cpp` — What the people said since the last look (AL-57, the client side of AL-36 /
+- `speech_feed.hpp` — What the people said since the last look (AL-57, the client side of AL-36 /
+- `stamina.cpp` — LR-152: stamina, the strength for actions right now (Kingdom Come's stamina,
+- `stamina.hpp` — LR-152: stamina, the strength for actions right now (Kingdom Come's stamina,
+- `stats.cpp` — LR-141: the stats of a person (gdd/stats/STATS_SKILLS_v0.3.md).
+- `stats.hpp` — LR-141: the stats of a person (gdd/stats/STATS_SKILLS_v0.3.md).
+- `step_prof.hpp` — LR-208: where a step of the world spends its time. Off by default (one branch a
+- `structure_plan.cpp` — AL-76 / AL-81: houses put together from rooms, from modules of the build kit (sim/structure_plan.hpp).
+- `structure_plan.hpp` — AL-76 / AL-81: a house of the village put together from rooms
+- `succession.cpp` — LR-188 (LR-177 Dynasty): who keeps the hearth when the head of a house dies. The law of
+- `succession.hpp` — LR-188 (LR-177 Dynasty): who keeps the hearth when the head of a house dies. The law of
+- `templates.cpp` — Templates in the data (LR-142, doc/design/DATA_DRIVEN.md §5): inheritance and
+- `templates.hpp` — Templates in the data (LR-142, doc/design/DATA_DRIVEN.md §5): inheritance and
 - `tones.cpp` — The tone of an act (content/ai/tones.json): the player picks it on the
 - `tones.hpp` — The tone of an act (content/ai/tones.json): the player picks it on the
+- `trade.cpp` — AL-75: trade, barter, treats and gifts (content/ai/trade.json).
+- `trade.hpp` — AL-75: trade, barter, treats and gifts (content/ai/trade.json).
+- `transport.cpp` — LR-159: riding and draught beasts, vehicles (see transport.hpp).
+- `transport.hpp` — LR-159: riding and draught beasts, carts, wagons, coaches, sleds (content/ai/transport.json).
 - `validate.cpp` — Content validators (AI_DATA_SCHEMA.md §12, AI_ARCHITECTURE §10).
+- `village_life.cpp` — Village life (village_life.hpp, AL-39).
+- `village_life.hpp` — Village life (AL-39, content/ai/village_life.json).
+- `village_plan.cpp` — AL-8: the start village laid out on the world's own ground, after the
+- `village_plan.hpp` — AL-8: the start village laid out on the world's own ground, after the
 - `weather.cpp` — Daily weather of a settlement (climate.json), a pure function of the world
 - `world.cpp` — World state: time, map stub, objects, characters, families, the event queue
 - `world.hpp` — World state: time, map stub, objects, characters, families, the event queue
+- `world_fields.cpp` — AL-115: the fields of the world's cells, fire and destruction (sim/world_fields.hpp).
+- `world_fields.hpp` — AL-115 (LIVELYREALMS_SETTING_v0.2 §6.1-6.2, M2): the fields of the world's
+- `world_reactions.cpp` — AL-115 M4: reactions of the elements in the world (sim/world_reactions.hpp).
+- `world_reactions.hpp` — AL-115 (LIVELYREALMS_SETTING_v0.2 §5.6, §6.3, M4): how the elements meet.
 - `worldgen.cpp` — The small test world of AI_ARCHITECTURE §11.1: a stub map (8-16 km), 2-3
 - `worldgen.hpp` — The small test world of AI_ARCHITECTURE §11.1: a stub map (8-16 km), 2-3
+- `worldmap.cpp` — LR-153: the world map (sim/worldmap.hpp, content/ai/worldmap.json).
+- `worldmap.hpp` — LR-153: the world map - the land the realm (sim/realm.hpp) lies on, as one
 - `wounds.cpp` — Wounds in the character profile (Kenshi-like, COMBAT_DESIGN §6, CORE_SPEC §6):
 - `wounds.hpp` — Wounds in the character profile (Kenshi-like, COMBAT_DESIGN §6, CORE_SPEC §6):
 
@@ -692,10 +753,28 @@
 - `combat_rng.hpp` — Combat PRNG: xoshiro256** seeded through splitmix64. One generator per
 
 ### src/sim/combat/tool
-- `combat_tables.cpp` — altera_combat_tables: runs the same tables as gdd/combat/tools/combat_sim.py
+- `combat_tables.cpp` — lr_combat_tables: runs the same tables as gdd/combat/tools/combat_sim.py
+
+### src/sim/craft
+- `craft.cpp` — The crafting resolver (gdd crafting design v0.2 §4-§6, §16): one step of an
+- `craft.hpp` — The crafting resolver (gdd crafting design v0.2 §4-§6, §16): one step of an
+- `craft_chain.cpp` — Chains of steps (gdd crafting design v0.2 §7, §16.1, §17): starter designs,
+- `craft_chain.hpp` — Chains of steps (gdd crafting design v0.2 §7, §16.1, §17): starter designs,
+- `craft_data.cpp` — Crafting content (content/ai/craft/*.json, gdd crafting design v0.2): what
+- `craft_data.hpp` — Crafting content (content/ai/craft/*.json, gdd crafting design v0.2): what
+- `craft_expr.hpp` — craft-expr is the general expression language now (sim/expr.hpp, LR-142); the craft
+- `craft_magic.cpp` — AL-117 (LivelyRealms §7-§8): aspects of magic inside made things. Alchemy
+- `craft_magic.hpp` — AL-117 (LivelyRealms §7-§8): aspects of magic inside made things. Alchemy
+- `craft_state.cpp` — What a person carries of crafting (gdd crafting design v0.2 §7, §17): the
+- `craft_state.hpp` — What a person carries of crafting (gdd crafting design v0.2 §7, §17): the
+- `craft_validate.cpp` — Validation of the crafting content against itself and the rest of the
+- `craft_validate.hpp` — Validation of the crafting content against itself and the rest of the
+
+### src/sim/craft/tool
+- `craft_report.cpp` — lr_craft_report: outcome tables of the starter designs by skill, and a
 
 ### src/sim/runner
-- `main.cpp` — altera_sim_runner - headless runs of the Altera life-sim core.
+- `main.cpp` — lr_sim_runner - headless runs of the LivelyRealms life-sim core.
 
 ### src/terrain_core
 - `biomes.cpp` — What the ground is made of: the biome map over the world and, per biome,
@@ -706,6 +785,8 @@
 - `dlss_math.hpp`
 - `drainage.cpp` — Large-scale hydraulic erosion: valleys cut by the water a whole catchment
 - `drainage.hpp` — Large-scale hydraulic erosion: valleys cut by the water a whole catchment
+- `enb.cpp` — The ENB-like frame chain (AL-77): the scene in half floats, then light,
+- `enb.hpp` — The ENB-like frame chain (AL-77): the scene in half floats, then light,
 - `erosion.cpp` — Offline erosion of the macro map, on the GPU.
 - `erosion.hpp` — Offline erosion of the macro map, on the GPU.
 - `far_detail.cpp` — The far ground's painted detail (far_detail.hlsli): gullies, strata,
@@ -724,6 +805,8 @@
 - `lod_select.hpp` — Which pieces of ground are drawn at which level, and which texels of the
 - `macro_map.cpp` — The macro height map: one 16-bit picture stretched over the whole world.
 - `macro_map.hpp` — The macro height map: one 16-bit picture stretched over the whole world.
+- `outline.cpp` — Ink outline over the finished frame (assets/shaders/terrain_core/outline.hlsl):
+- `outline.hpp` — Ink outline over the finished frame (assets/shaders/terrain_core/outline.hlsl):
 - `params.hpp` — The few numbers the whole terrain core is built from.
 - `post.cpp` — Picture styles over the finished frame: dark fantasy, Frazetta, Vallejo
 - `post.hpp` — Picture styles over the finished frame: dark fantasy, Frazetta, Vallejo
@@ -739,28 +822,18 @@
 - `rivers.hpp` — The river graph's segments on the GPU (hydrology.hpp), with a grid of
 - `sky.cpp` — The sky (a full-screen pass drawn first) and the volumetric clouds (a
 - `sky.hpp` — The sky (a full-screen pass drawn first) and the volumetric clouds (a
+- `terrain_gen.cpp` — Ported from Campfire (CampfireLite core/src/landscape/terrain_gen.cpp): the
+- `terrain_gen.hpp` — The terrain steps of Campfire's terrain_gen (CampfireLite core/src/landscape/
 - `water.cpp` — Water on the GPU: the sea, lakes and rivers of the water map (hydrology.hpp)
 - `water.hpp` — Water on the GPU: the sea, lakes and rivers of the water map (hydrology.hpp)
-
-## sim_runner/
-### sim_runner
-- `main.cpp` — Headless scenario runner (GDD 11).
+- `world_gen.cpp` — AL-69: the procedural world; see world_gen.hpp.
+- `world_gen.hpp` — A procedural world from a few choices (AL-69): the new game's world, made
 
 ## tests/
 ### tests
 - `framework.hpp` — A test harness small enough to not be a dependency. Registration happens at
 - `main.cpp`
 - `support.hpp` — Shared setup: every simulation test needs the real content tree, loaded once.
-- `test_altera_combat.cpp` — Combat core (src/sim/combat): data validator, determinism of the event log,
-- `test_altera_sim.cpp` — Altera life-sim core (src/sim): world skeleton, determinism, persistence.
-- `test_altera_sim_build.cpp` — Building from modules (content/ai/build.json, sim/building.hpp) and the
-- `test_altera_sim_captivity.cpp` — Group fights (group.json), the captive's fate and executions
-- `test_altera_sim_combat.cpp` — altera_sim <-> combat core: an act with a combat block (FSM Fight) is played
-- `test_altera_sim_content.cpp` — Altera life-sim core on the real content (content/ai, parts B and C) and the
-- `test_altera_sim_control.cpp` — Altera life-sim core: controllers, Sims-style switching, player/NPC equality.
-- `test_altera_sim_crafts.cpp` — Household crafts on the real content: livestock (animals.cpp domestic
-- `test_altera_sim_farming.cpp` — Fields (farming.cpp): sowing window, growth, ripening, shattering, the
-- `test_altera_sim_loc.cpp` — Altera life-sim core: localization (LOC_FORMAT.md) and the mini-language
 - `test_animation.cpp` — The animator (engine/animation): pose maths, blend spaces, the state
 - `test_biomes.cpp`
 - `test_camera.cpp`
@@ -768,19 +841,15 @@
 - `test_cluster_cull_gpu.cpp`
 - `test_cluster_dag.cpp`
 - `test_cluster_draws.cpp`
-- `test_content.cpp`
 - `test_dag_viewport_gpu.cpp`
-- `test_determinism.cpp`
 - `test_dlss_gpu.cpp`
 - `test_dlss_math.cpp`
 - `test_draw_distance.cpp`
 - `test_ecology_shadow.cpp`
-- `test_ecs.cpp`
 - `test_engine_clock.cpp` — The fixed step, which is the only clock the world is allowed to have.
 - `test_engine_modules.cpp`
 - `test_environment.cpp`
 - `test_environment_menu.cpp`
-- `test_environment_workers.cpp`
 - `test_erosion_field.cpp`
 - `test_external_profiler.py` — External profiler tests: no engine, Xcode, target process or GPU required.
 - `test_fixed.cpp`
@@ -794,17 +863,103 @@
 - `test_impostor_depth.py`
 - `test_impostor_hierarchy.cpp`
 - `test_indirect_draw_gpu.cpp` — Proving the draw path before anything is built on it.
-- `test_inspector.cpp`
 - `test_instance_arena.cpp` — if defined(__unix__) || defined(__APPLE__)
 - `test_instance_gather.cpp`
 - `test_instance_hierarchy.cpp`
 - `test_land_coverage.cpp`
 - `test_level_select.cpp`
+- `test_lr_build2d.cpp` — AL-94: the 2D client's build mode (src/client2d/build2d): a tool's stroke
+- `test_lr_client2d.cpp` — AL-95: the 2D client's map (src/client2d): the sim's planned village cut
+- `test_lr_client2d_control.cpp` — LR-195: the 2D client's camera mode and the led person's pace (src/client2d/control2d):
+- `test_lr_client2d_craft.cpp` — AL-97: the workshop of the 2D client (src/client2d/craft2d): what the page
+- `test_lr_client2d_crops.cpp` — AL-112: fields and kitchen gardens on the 2D map (src/client2d/farm2d):
+- `test_lr_client2d_culture.cpp` — LR-155: the culture and faith window (/api/culture) and "inspect" (/api/inspect) of the
+- `test_lr_client2d_net.cpp` — LR-160: the players of a multiplayer game (src/client2d/lobby2d): tokens to
+- `test_lr_client2d_relief.cpp` — LR-156: the relief of the world (src/sim/relief) and its cliffs on the 2D map
+- `test_lr_client2d_session.cpp` — AL-99: the 2D client's session (src/client2d/session2d): a new game by seed
+- `test_lr_client2d_sheet.cpp` — AL-100: the character sheet of the 2D client (src/client2d/sheet2d): the five
+- `test_lr_client2d_sky.cpp` — AL-110: the sky of the 2D client (src/client2d/sky2d): the sun and the light
+- `test_lr_client2d_talk.cpp` — AL-98: the talk and the trade windows of the 2D client (src/client2d/talk2d):
+- `test_lr_client2d_theme.cpp` — LR-177: the culture themes of the 2D client (src/client2d/theme2d): the colour forms, a theme
+- `test_lr_client2d_worldmap.cpp` — LR-153: the world map (src/sim/worldmap, src/client2d/worldmap2d): the land around
+- `test_lr_combat.cpp` — Combat core (src/sim/combat): data validator, determinism of the event log,
+- `test_lr_cutaway.cpp` — The top view's cutaway (src/game_view/cutaway.hpp, AL-56): which walls and
+- `test_lr_hotbar.cpp` — AL-80: the HUD's quick bars as data (src/game_view/hotbar.hpp): a new
+- `test_lr_locomotion.cpp` — AL-79: the people's locomotion math (src/game_view/locomotion.hpp): blend
+- `test_lr_need_tiers.cpp` — LR-140: derived needs (safety, provision, kinship, acceptance, standing, legacy,
+- `test_lr_qa_al120.cpp` — LR-121…135: the bugs of the AL-120 QA playtest, checked headless.
+- `test_lr_sim.cpp` — LivelyRealms life-sim core (src/sim): world skeleton, determinism, persistence.
+- `test_lr_sim_actinfo.cpp` — What an act asks and gives (sim/act_info.hpp): the game's act ring shows
+- `test_lr_sim_alchemy.cpp` — AL-117 (LivelyRealms §7-§8): aspects in materials, alchemy processes (dissolve,
+- `test_lr_sim_amends.cpp` — LR-204: talk that does not stand still and amends that work - an apology
+- `test_lr_sim_backstory.cpp` — Backstories (content/ai/backstories.json): they load and validate, the
+- `test_lr_sim_bestiary.cpp` — LR-170: the myth creatures of the belts (sim/bestiary.hpp, content/creatures): data,
+- `test_lr_sim_build.cpp` — Building from modules (content/ai/build.json, sim/building.hpp) and the
+- `test_lr_sim_captivity.cpp` — Group fights (group.json), the captive's fate and executions
+- `test_lr_sim_caravan.cpp` — LR-154: caravans, peddlers and supply trains - ordinary people of a settlement who
+- `test_lr_sim_charcreate.cpp` — AL-136: the village's peoples come from its culture (cultures/*.json peoples,
+- `test_lr_sim_collide.cpp` — Walking among things (sim/collide.hpp): discs, turned boxes and walls block
+- `test_lr_sim_combat.cpp` — lr_sim <-> combat core: an act with a combat block (FSM Fight) is played
+- `test_lr_sim_consequences.cpp` — Consequences of deeds (AL-31) and the QA fixes of 21.11 (AL-23..AL-30):
+- `test_lr_sim_content.cpp` — LivelyRealms life-sim core on the real content (content/ai, parts B and C) and the
+- `test_lr_sim_control.cpp` — LivelyRealms life-sim core: controllers, Sims-style switching, player/NPC equality.
+- `test_lr_sim_craft.cpp` — Crafting without recipes (gdd crafting design v0.2): craft-expr, the
+- `test_lr_sim_crafts.cpp` — Household crafts on the real content: livestock (animals.cpp domestic
+- `test_lr_sim_cuisine.cpp` — AL-74: the cuisine pack (content/ai/cuisine + the new forms and designs of
+- `test_lr_sim_culture.cpp` — LR-155: cultures and faiths (sim/culture.hpp): what people are given, how a settlement's
+- `test_lr_sim_data.cpp` — LR-142: data-driven content. The data layers (a mod over content/, "_merge" by id,
+- `test_lr_sim_dialogue_corpus.cpp` — The corpus of lines and its quality checks (AL-54, T7): the linter catches
+- `test_lr_sim_dialogue_gen.cpp` — Dialogue generation contract (AL-46): the meaning types survive JSON,
+- `test_lr_sim_dialogue_lines.cpp` — Shipped dialogue lines (AL-51 ru, AL-52 en): every say.* / slot.* / part.* key
+- `test_lr_sim_dialogue_memory.cpp` — Memory -> meaning (AL-49, AL-38): a remembered deed becomes a Prop with its
+- `test_lr_sim_dialogue_rules.cpp` — Dialogue rules (AL-48): context facts from the utterance and the world, the
+- `test_lr_sim_dialogue_say.cpp` — Saying lines in the sim (AL-53) and no silent "no" (AL-36): a refusal is
+- `test_lr_sim_ecology.cpp` — AL-82: the wild beasts hold their numbers for years. Without people the
+- `test_lr_sim_elementals.cpp` — AL-115 §5.7: elementals live while the cell feeds them (sim/elementals.hpp).
+- `test_lr_sim_facts.cpp` — The registry of truth (AL-55, DIALOGUE_GEN §6.4): memories point at the
+- `test_lr_sim_farming.cpp` — Fields (farming.cpp): sowing window, growth, ripening, shattering, the
+- `test_lr_sim_fields.cpp` — AL-115: the fields of the world's cells (sim/world_fields.hpp): writing and easing
+- `test_lr_sim_gear.cpp` — What a person carries and wears (sim/gear.hpp, content/ai/gear.json):
+- `test_lr_sim_governance.cpp` — LR-186: the settlement's government (sim/governance) - the ladder of will by culture and
+- `test_lr_sim_justice.cpp` — After an accusation (AL-37): the accused gives back, pays off, denies or
+- `test_lr_sim_loc.cpp` — LivelyRealms life-sim core: localization (LOC_FORMAT.md) and the mini-language
+- `test_lr_sim_loc_gen.cpp` — LOC v0.2 morphology (AL-47): sub-rules, frames, agreement, pronouns,
+- `test_lr_sim_magic.cpp` — Magic of aspects (AL-116, LivelyRealms §5): data, casting, knowledge and the
+- `test_lr_sim_magic_society.cpp` — Magic in society (AL-118, LivelyRealms §5.9, §5.10): norms by culture, witnesses
+- `test_lr_sim_memory_budget.cpp` — AL-83: the memory budget (sim/memory_budget.hpp): per-person caps shrink with
+- `test_lr_sim_memory_talk.cpp` — LR-158: people talk over the moments they lived through (sim/memory_talk.hpp):
+- `test_lr_sim_nature.cpp` — LR-200: living nature: what the 2D client draws (trees, stones, shrubs, the
+- `test_lr_sim_news.cpp` — AL-111: news and things worth telling (sim/news.hpp): who knows a chronicle
+- `test_lr_sim_pantheon.cpp` — LR-169: the pantheon (sim/pantheon.hpp): Powers and liks from data, a person's gods by the
+- `test_lr_sim_peoples.cpp` — LR-166: regional peoples of the mythic world (gdd/setting/LIVELYREALMS_SETTING_v0.3_MYTHIC_WORLD_PROPOSAL.md
+- `test_lr_sim_player_acts.cpp` — The player's acts, seen tick by tick (AL-73): an order walks the person to
+- `test_lr_sim_reach.cpp` — AL-108: an act is done at its target, facing it. Nobody pets the goats or
+- `test_lr_sim_reactions.cpp` — AL-115 M4: the elements meeting in the world (sim/world_reactions.hpp): the
+- `test_lr_sim_realm.cpp` — The realm (AL-85, AL-92): the region beyond the map and the village in it, one
+- `test_lr_sim_regional.cpp` — LR-168: things of the belts (sim/regional.hpp, content/ai/regional): a person of a belt
+- `test_lr_sim_relief_firefight.cpp` — AL-115 follow-ups: walking slows in mud, on ice and on steep ground; Earth~
+- `test_lr_sim_resources.cpp` — AL-86 resources pack: every crafting material has a source in the world, every
+- `test_lr_sim_rites.cpp` — LR-171: prayers and rites of the cults (sim/rites.hpp): the data loads and validates,
+- `test_lr_sim_rooms.cpp` — AL-81: rooms told apart by what stands in them, for any building (sim/rooms).
+- `test_lr_sim_rumor_noise.cpp` — Rumour noise (AL-50): retelling distorts the meaning deterministically,
+- `test_lr_sim_rumor_spread.cpp` — Rumour noise in the sim (AL-50 part 2): a retold misdeed reaches the
+- `test_lr_sim_social.cpp` — Social chains (AL-40..AL-43): an act that asks the other's answer, the
+- `test_lr_sim_species.cpp` — Peoples as data (AL-114): kinds over the one Character, their life in human years,
+- `test_lr_sim_speech_feed.cpp` — What the client shows of the talk (AL-57): every new "say.line" once, from
+- `test_lr_sim_stamina.cpp` — LR-152: stamina for every act (content/ai/stamina.json, formulas/stamina.json): the cap
+- `test_lr_sim_stats.cpp` — LR-141: stats and skills side by side (gdd/stats/STATS_SKILLS_v0.3.md). 16 stats in
+- `test_lr_sim_structures.cpp` — AL-76 / AL-81: village houses put together from rooms, from modules (sim/structure_plan, sim/rooms).
+- `test_lr_sim_succession.cpp` — LR-188: the law of succession (sim/succession, content/culture/government "succession"):
+- `test_lr_sim_trade.cpp` — AL-75: trade, barter, treats and gifts by the NPC's own worth of things and
+- `test_lr_sim_transport.cpp` — LR-159: riding and draught beasts, vehicles (sim/transport.hpp, content/ai/transport.json):
+- `test_lr_sim_village.cpp` — AL-8: the start village laid out on the ground (sim/village_plan).
+- `test_lr_sim_village_life.cpp` — Village life (AL-39): courtship -> betrothal -> wedding with a move into the
+- `test_lr_sim_worth.cpp` — AL-87: worth as a value component. Any def (material, shape, process, form,
+- `test_lr_survival.cpp` — LR-212..217: survival from nothing. Stones picked up by hand at a boulder; simple
+- `test_lr_ui_theme.cpp` — The interface theme as data (src/game_view/ui_theme.hpp, AL-62): the Edge
 - `test_marsh_islands.py` — Run with python -m unittest discover -s tests -p test_marsh_islands.py.
-- `test_medicine.cpp` — Medicine and burial (D98, D99).
 - `test_natural_basins.cpp`
 - `test_page_residency.cpp`
-- `test_pathfinding.cpp`
 - `test_plate_field.cpp`
 - `test_prepare_ue_assets.py` — CPU-only regression tests for staged UE import; no Unreal/GPU needed.
 - `test_procedural_environment.cpp` — The procedural environment's mechanism (doc/plan_procedural_environment_2026-10-03.md):
@@ -812,12 +967,9 @@
 - `test_range_field.cpp`
 - `test_recursive_impostor.cpp`
 - `test_region_mass.cpp`
-- `test_ring_stream.cpp`
-- `test_savegame.cpp`
 - `test_scene_entities.cpp`
 - `test_scene_scatter.cpp`
 - `test_scene_view.cpp`
-- `test_simulation.cpp`
 - `test_slope_shadow_gpu.cpp`
 - `test_smart_mesh.cpp` — if ASR_SMART_RENDER_TESTS
 - `test_soil.cpp`
@@ -826,6 +978,7 @@
 - `test_terrain_brush.cpp`
 - `test_terrain_config.cpp`
 - `test_terrain_core.cpp`
+- `test_terrain_core_enb.cpp` — AL-77: the ENB-like frame chain's settings and per-frame uniforms (the GPU
 - `test_terrain_cut.cpp`
 - `test_terrain_foundation.cpp`
 - `test_terrain_gather.cpp`
@@ -841,9 +994,9 @@
 - `test_water_bodies.cpp`
 - `test_water_queries.cpp`
 - `test_water_selection.cpp` — Picking a piece of the water picks what drains into it, and nothing it
-- `test_weather.cpp`
 - `test_world_compose.cpp`
 - `test_world_delta.cpp`
+- `test_world_gen.cpp` — AL-69: the procedural world - the Campfire terrain steps and the generator's checks.
 - `test_world_import.cpp` — An imported skeleton (world_import.hpp) is the ground of the region it is in.
 - `test_world_layers.cpp`
 - `test_world_layout.cpp`
@@ -860,8 +1013,18 @@
 - `test_worldgen.cpp` — The country above the map (D84, D88).
 
 ## tools/
+### tools/anim_retarget
+- `asf_amc.py` — CMU ASF/AMC reader for Blender: builds an armature with one action, resampled.
+- `bindings.py` — Which retargeted clips serve which game keys.
+- `bone_maps.py` — Bone maps onto the Quaternius Universal Animation Library rig (UE-style names).
+- `build_jobs.py` — Build the job list for retarget_ual.py from the unpacked sources.
+- `build_manifest.py` — Write the clip manifest and the gap report for the retargeted humanoid clips.
+- `preview_sheet.py` — Contact sheet of clips on the UAL mannequin (Workbench, front 3/4 view).
+- `probe_skeleton.py` — Print armature bones (name, parent, world head/tail, rest dir) of an FBX/GLB/BVH.
+- `retarget_ual.py` — Batch retarget onto the Quaternius UAL rig and export one GLB per clip.
+- `verify_glb.py` — Re-import exported clips and check them against the UAL rig.
+
 ### tools
-- `altera_profiler.py` — Altera external profiler: Instruments capture without engine instrumentation.
 - `apply_terrain_materials_to_ground.py` — Bridge new terrain library materials into legacy ground textures.
 - `assemble_controls.py` — Control maps for an assembled world, read off hand-drawn region maps
 - `assemble_heightmap.py` — Lays several height pictures out on one world and writes it as an
@@ -883,7 +1046,6 @@
 - `character_import_blender.py` — Blender (headless) half of the character import: FBX in, glTF binary out.
 - `check_fast.bat` — check_fast.bat - the quick check layer: build the sim-only tree (cmake-build-sim,
 - `compare_tree_shells.py` — Isolated, equal-frame tree/LOD comparisons (CPU, not game screenshots).
-- `content_validator.cpp` — Content validator (GDD 7, 11).
 - `discover_itch.py` — List itch.io game-asset pages from free listings: discover_itch.py tag-3d/tag-fantasy [pages]
 - `environment_probe.cpp` — environment_probe - what the procedural environment makes of a world, and
 - `ethnos_table.py` — Write doc/ETHNOS_CONTENT.md: what each people is made of.
@@ -893,6 +1055,7 @@
 - `export_ue_terrain.py` — Export extra ground surface textures from the AncientSettlement UE project.
 - `extract_sprites.py` — Cuts the game's sprites out of the source art sheets.
 - `feature_forms.cpp` — feature_forms - procedural feature meshes as source assets
+- `fetch_fonts.py` — LR-177: the culture themes' heading fonts (content/ui/themes/*.json "fonts").
 - `fetch_itch.py` — Download every free upload of an itch.io page (no login; skips paid/PWYW-with-minimum pages).
 - `fetch_models.py` — fetch_models - brings down the source scene models (trees, shrubs, ground
 - `fetch_terrain.py` — fetch_terrain - brings down the source textures the terrain is made of.
@@ -906,12 +1069,14 @@
 - `impostor_bake.cpp` — impostor_bake - the impostor rasterizer of tools/prepare_scene_models.py
 - `install_ue_assets.py` — Validate and activate a prepared UE bundle, retaining the previous resources.
 - `lake_edge_probe.cpp` — Lakes hanging in the air, counted.
+- `lexgen.py` — Генератор парадигм лексем ru для реплик (AL-51, doc/design/DIALOGUE_GEN.md §5.1).
 - `look_ablation.sh` — What each graphics feature costs: the same scripted bench with one thing
 - `look_grid.py` — A picture as a small text grid, for reading a shot without a screen.
 - `look_hues.py` — Hue histogram of the lower part of shots (saturated pixels only).
 - `look_metrics.py` — Numbers for a picture, for comparing looks without eyes on the screen.
 - `look_palette.py` — Palette summary of shots: overall luma/contrast, the ground's mean hue and
 - `look_shots.sh` — A fixed set of views for judging the look: on foot in a wood, on foot in a
+- `lr_profiler.py` — LivelyRealms external profiler: Instruments capture without engine instrumentation.
 - `make_flower_cards.py` — Flower cards of real species, composed from the simplified flower models.
 - `make_foliage_cards.py` — Ground flora cards beyond the six imported grass views: the meadow flowers,
 - `mesh_lab.cpp` — asr_mesh_lab - side by side: what Unreal's Nanite bake makes of a mesh, and
@@ -920,6 +1085,7 @@
 - `mountain_shape_probe.cpp`
 - `pack_character.py` — The engine half of the character import: a skinned .glb in, the engine's files out.
 - `pack_terrain.py` — pack_terrain - turns the downloaded source maps into what the game loads.
+- `port_dialogue_rules.py` — Перенос шаблонов content/ai/dialogue.json (268 строк dialogue.<template>.<variant>) в правила
 - `ppm_to_png.py` — PPM -> PNG, with no dependencies. sim_runner writes the world map as a PPM
 - `prepare_environment_models.py` — Append the selected environment visuals to the existing scene catalogue.
 - `prepare_environment_textures.py` — Prepare downloaded moss/debris through the existing terrain map packer.
@@ -930,6 +1096,7 @@
 - `prepare_ue_foliage.py` — prepare_ue_foliage - the raw UE foliage export (tools/export_ue_foliage.py)
 - `reach_probe.cpp` — Prints a reach's course: where it runs, its head, and the ground either
 - `rebuild_prop_lods.py` — Rebuild the distance chain of the solid scene props and orient every model.
+- `rename_livelyrealms.py` — AL-119: rename the game Altera -> LivelyRealms and its engine Campfire -> RealSimEngine.
 - `repack_ue_terrain.py` — Re-pack the installed UE terrain materials at a higher runtime resolution.
 - `ripple_bisect.py` — Which shader term is the ripple. Measured, one term at a time.
 - `ripple_shape.py` — What the ripple actually looks like, as numbers.
@@ -939,7 +1106,7 @@
 - `shot_diff.py` — Pixel comparison of two shot directories: share of differing pixels, max and mean |delta|.
 - `simplify_models.py` — simplify_models - the downloaded source models reduced to import budgets.
 - `sketchfab_download.py` — Download Sketchfab models listed in a candidates JSON using YOUR API token.
-- `sketchfab_search.py` — Collect downloadable CC0 / CC-BY Sketchfab models for Altera -> doc/sketchfab_candidates.{json,md}
+- `sketchfab_search.py` — Collect downloadable CC0 / CC-BY Sketchfab models for Lively Realms -> doc/sketchfab_candidates.{json,md}
 - `sprite_grid.py` — Finds the variant grid in a source art sheet.
 - `stage_ue_terrain.py` — Stage the UE terrain exports as ordinary material sources.
 - `style_reference.py` — What a folder of style references is made of, as numbers a look can use.
@@ -961,25 +1128,15 @@
 - `ue_nanite_reference.py` — Unreal editor script: export what Nanite's bake makes of a few reference meshes.
 - `ue_terrain_sources.py` — List large ground-like textures in the UE project (read-only, no loading).
 - `ue_tree_assembly.py` — Read Nanite assembly metadata without copying high-resolution trunk geometry.
-- `validate_content.py` — Единый валидатор контента Altera (облако и ПК, только stdlib).
+- `validate_content.py` — Единый валидатор контента LivelyRealms (облако и ПК, только stdlib).
 - `verify_vegetation_trace.py` — Validate the step-4 forest --trace route: continuous pan, zoom and LOD fallback.
 - `water_edge_probe.cpp` — Where the drawn water does not meet the drawn ground, counted.
+- `world_gen_cli.cpp` — lr_world_gen - a procedural world (AL-69) into its folder without the game:
 - `world_load_probe.cpp` — What opening a world costs, pass by pass: the world made from a preset over
 - `world_root_inspect.cpp` — world_root_inspect - what a world root on disk holds, chunk by chunk.
 - `world_scale_policy_probe.cpp`
 - `world_scale_probe.cpp` — What the bounded composition actually costs and contains, at several world
 - `worldtool.cpp` — worldtool: the authoring package <-> WorldSource bridge
-
-### tools/anim_retarget
-- `asf_amc.py` — CMU ASF/AMC reader for Blender: builds an armature with one action, resampled.
-- `bindings.py` — Which retargeted clips serve which game keys.
-- `bone_maps.py` — Bone maps onto the Quaternius Universal Animation Library rig (UE-style names).
-- `build_jobs.py` — Build the job list for retarget_ual.py from the unpacked sources.
-- `build_manifest.py` — Write the clip manifest and the gap report for the retargeted humanoid clips.
-- `preview_sheet.py` — Contact sheet of clips on the UAL mannequin (Workbench, front 3/4 view).
-- `probe_skeleton.py` — Print armature bones (name, parent, world head/tail, rest dir) of an FBX/GLB/BVH.
-- `retarget_ual.py` — Batch retarget onto the Quaternius UAL rig and export one GLB per clip.
-- `verify_glb.py` — Re-import exported clips and check them against the UAL rig.
 
 ### tools/blender
 - `asr_blender.py` — Engine-side Blender toolkit: shapes made monumental and weathered, textured
@@ -1008,19 +1165,160 @@
 - `place.py` — Stage 3 of the canyon sandbox: the meshes put on the sites the analysis
 - `render.py` — Pictures of the sandbox's heights: hillshade, slope, a coloured map with
 
+### tools/content_gen/char_art
+- `build.py` — LR-183: codex sheets (raw/) -> our LPC layers.
+- `make_ref.py` — LR-183: reference sheets for the image generator (codex): our LPC figures on the LPC grid.
+- `mock.py` — LR-183: probe mock: our LPC now / codex edit / codex design / extracted clothing layer / horse; and a small sc
+- `mock2.py` — LR-183 pass 2 mock: each outfit/tool cut out of codex's edit of our bald base as a layer, then worn by a
+- `outfits3.py` — LR-183 pass 3: every outfit of lpc2d.json for both sexes ("<outfit>_<m|f>"), and the tools.
+- `preview.py` — LR-183: how the game draws codex's outfits/tools (lpc_sheet.py, the Python twin of lpc2d.cpp): a sheet of
+- `prompts.py` — LR-183 probe: characters through codex. Run: python prompts.py <name>  -> prints the full codex prompt.
+- `retool.py` — LR-183: a codex tool re-seated in our hand in every frame (the user, 04.12: "нормальное позиционирование и под
+- `run.sh` — LR-183. usage (from tools/content_gen/char_art/): bash run.sh <name>   ; names: python -c "import prompts;prin
+- `run2.sh` — LR-183 pass 2 (from tools/content_gen/char_art/): every outfit/tool walk then work, all in parallel; animals i
+- `run3.sh` — LR-183 pass 3 (from tools/content_gen/char_art/): everything missing in raw/, 6 codex at a time.
+- `run_animals.sh` — LR-183: only the animals (an_*) missing in raw/, N codex at a time (sheep, pig, chicken come from LPC farm ani
+
+### tools/content_gen
+- `gen_alchemy.py` — Alchemy, enchanting and artifacts (AL-117, LivelyRealms setting v0.2 §7-§8).
+- `gen_build_mats_2d.py` — LR-180: pixel materials of the procedural buildings of the 2D client's 3D view: wall faces
+- `gen_cliffs_2d.py` — LR-156: cliffs of the 2D client's relief as 16x16 tiles: content/sprites_2d/cliffs2d.json.
+- `gen_craft_icons.py` — AL-109: 16x16 pixel icons of the workshop's processes and actions.
+- `gen_crops_2d.py` — AL-112: fields and kitchen gardens of the 2D client as 16x16 tiles:
+- `gen_decals_2d.py` — LR-185: procedural decals for the buildings of the 2D client's 3D view: moss and dirt at a
+- `gen_ground_detail.py` — LR-185: the detail maps of the painted terrain (content/sprites_2d/ground_detail.png + the "detail" block of
+- `gen_ground_tiles.py` — LR-185: the paved grounds drawn as textures (content/sprites_2d/ground_tiles.png + terrain_paint.json "tile_im
+- `gen_hud2d.py` — LR-137: the 2D window's pixel HUD: 9x9 icons and what they stand for.
+- `gen_icons_2d.py` — LR-161: which picture each of the sim's things, objects and acts gets in the 2D client.
+- `gen_nature_2d.py` — LR-179: the upright nature of the 3D view: trees, bushes, rocks, grass and flowers as
+- `gen_normals_2d.py` — LR-185: normal maps from the pictures themselves, for every atlas of the 2D client's 3D view:
+- `gen_regional.py` — Regional pack (LR-168): the things of the belts of the mythic world (setting v0.3, LR-164).
+- `gen_resources.py` — Resources pack (epic AL-86): world sources, raw items and their crafting links.
+- `gen_sprites_2d.py` — AL-95: the 2D client's sprites as data: content/sprites_2d/sprites.json.
+- `gen_transport_2d.py` — LR-159: mounts, draught beasts and vehicles of the 2D client as 32x32 grids of the
+- `gen_worldmap2d.py` — LR-153: the look of the world map window (content/sprites_2d/worldmap2d.json).
+- `icons_2d_src.py` — LR-161: the icons the 2D client lacked: things, objects and acts as 16x16 grids of
+- `sprites_2d_src.py` — AL-95: copied from gdd/ui/client_2d/mockups/src (the design source); gen_sprites_2d.py reads it.
+- `terrain_tiles_2d.py` — LR-178: the ground tiles of the 2D client redrawn as pixel art: clusters of three tones with
+
+### tools/content_gen/ui_art
+- `mock.py` — LR-193: a mock screen per culture from the sliced pieces (out/<theme>/), for the user's approval.
+- `pack.py` — LR-193: pack the sliced UI art (out/<set>/, slice.py) into the game's content:
+- `prompts.py` — LR-193: codex prompts for the culture UI art (frames, widgets) of the 2D client.
+- `run.sh` — LR-193. From tools/content_gen/ui_art/: bash run.sh <theme> <kind>   (python prompts.py --list)
+- `slice.py` — LR-193: cut codex UI sheets (raw/<theme>_frame.png, raw/<theme>_widgets.png) into art-pixel pieces.
+
+### tools/content_gen/vibe_art
+- `floors.py` — LR-203: the rooms' floors by the belt's set, plain and seamless (out2/<set>/floor.png), and the village
+- `floors_check.py` — LR-203: the rooms' floors in content/sprites_2d/build_mats.png are plain and seamless, and the campfire and
+- `kit_parts.py` — LR-185: stand-in parts of the trees, drawn by code at the game's scale (32 px a metre), so the
+- `mock.py`
+- `pack.py` — LR-182: packs the cut sprites (out/, out2/) into the game's atlases:
+- `pack_nature.py` — LR-184: the nature sheets (raw3/nature_*.png, drawn with codex) cut to the game's grid and
+- `rock_parts.py` — LR-185: stand-in rocks drawn by code (32 px a metre) by where they lie, till codex draws raw4/rocks_*:
+- `slice.py` — LR-182: cuts the raw sheets (raw/*.png, generated with codex, magenta background) into
+- `slice2.py` — LR-182: the belts' sheets (raw2/<belt>_build.png, <belt>_furniture.png) cut to the game's
+- `tree_probe.py` — LR-185: a probe of trees assembled from parts (raw4/parts_<kind>.png: a row of trunks, a row of boughs,
+- `weather.py` — LR-185: what time leaves on a wall's panel and on a roof's covering, by masks, as texture
+
+### tools/content_gen/vibe_art/raw2
+- `check.py` — LR-182 raw2: count objects on magenta per sheet, build a contact sheet. python check.py out.png
+- `grid.py` — LR-182 raw2: count grid cells of *_build.png by magenta separator rows/columns
+- `prompts.py` — LR-182 raw2: prompts per belt. Run: python prompts.py <belt> <kind>  -> prints the full codex prompt
+- `run.sh` — usage: bash run.sh belt kind   (from raw2/)
+
+### tools/content_gen/vibe_art/raw3
+- `check.py` — LR-182 raw3: count objects on magenta per sheet, build a contact sheet. python check.py out.png
+- `prompts.py` — LR-182 raw3: nature and village decor sheets. Run: python prompts.py <sheet>  -> prints the full codex prompt
+- `run.sh` — usage: bash run.sh <sheet>   (from raw3/)
+
+### tools/content_gen/vibe_art/raw6
+- `prompts.py` — LR-185 raw6: top-down seamless ground sheets for roads, paths, plazas, fields, shores.
+- `run.sh` — usage: bash raw6/run.sh <name>   (from vibe_art/)
+- `run_trim.sh` — usage: bash raw6/run_trim.sh <name>   (from vibe_art/)
+- `trims.py` — LR-185 raw6 trims: narrow seamless border strips (roofs, kerbs, verandas, fences, friezes).
+
+### tools/content_gen/walls3d
+- `filter_walls.py` — LR-179: pixel filter + atlas for the wall modules rendered by render_walls.py.
+- `render_walls.py` — LR-179: render 1 m wall modules from the Quaternius Medieval Village MegaKit (CC0) in 8 views.
+
+### tools/game_2d
+- `lpc_assets_step.py` — LR-203: the build step of lr_game_2d (CMake target lr_lpc_assets, option LR_LPC_FETCH).
+- `lpc_fetch.py` — LR-175: download the LPC sheets lpc2d.json needs into its root (LR-203: the root is now in git as plain files;
+- `lpc_own.py` — LR-176: draw our own LPC-template layers (lpc2d.json paths own/...) into lpc2d.json root.
+- `lpc_sheet.py` — LR-175: LPC people in our style, the reference for native/lpc2d.cpp (pixel-equal).
+- `main.cpp` — lr_game_2d - the 2D client (gdd/ui/client_2d/CLIENT_2D.md): the LivelyRealms
+- `mp_check.py` — LR-160: headless check of the multiplayer server (no window, no browser).
+- `net2d.cpp` — LR-160: see net2d.hpp.
+- `net2d.hpp` — LR-160: the network side of lr_game_2d - a tiny HTTP client (a window that
+
+### tools/game_2d/native
+- `atmos2d.cpp` — AL-110: light, shadows and weather of the 2D window (see atmos2d.hpp).
+- `atmos2d.hpp` — AL-110: light, shadows and weather of the 2D window, in 2D with the SDL
+- `build2d_view.cpp` — The build mode (B) and the colony window (O) in the 2D window (port of
+- `craft2d_view.cpp` — The workshop (K) in the 2D window (port of web/craft.js): the crafting UI the
+- `create2d_view.cpp` — AL-136: the character's creation, after the backstory is picked (menu2d_view.cpp
+- `ctx2d.hpp` — What the 2D window's screens (menu, saves, talk, sheet, workshop, build,
+- `culture2d_view.cpp` — LR-162: the culture and faith window (V) and "inspect" of the 2D window, after the approved
+- `dynasty2d_view.cpp` — LR-145, LR-188 (LR-177 Dynasty): the dynasty window (Y / R on the rail) after the design
+- `fight2d.cpp` — LR-152: the combat state of the 2D window. The sim plays a fight round by round
+- `fight2d.hpp` — LR-152: the combat state of the 2D window. The sim plays a fight round by round
+- `figure2d.cpp` — LR-165: the 48x64 figures from content/sprites_2d/figures2d.json. A line-by-line port of
+- `figure2d.hpp` — LR-165: the 48x64 people of the mythic world (centaurs on a horse's body), drawn from
+- `figure2d_check.cpp` — LR-165: does native/figure2d.cpp draw what web/figures.js draws? Reads the dump of
+- `gpu2d.cpp` — LR-194: the 2D client's renderer on SDL_GPU, with SDL_Renderer's functions. See gpu2d.hpp.
+- `gpu2d.hpp` — LR-194: the 2D client's own renderer on SDL_GPU (Vulkan), with the functions of SDL_Renderer.
+- `gpu2d_check.cpp` — LR-194: headless check of the GPU layer (gpu2d) against SDL's own renderer: the same scene of every
+- `gpu2d_redirect.hpp` — LR-194: force-included into every source of lr_game_2d (see CMakeLists.txt): after SDL's own header
+- `gpu2d_shaders.h` — Generated by gpu2d_shaders/build_shaders.sh from the .vert/.frag files here. Do not edit.
+- `hud2d_view.cpp` — LR-177: the HUD v2 of the 2D window (design "Game v2", gdd/ui/client_2d/design_v2/Game v2.dc.html)
+- `lpc2d.cpp` — LR-175: LPC people restyled into the pilot sheet's look. See lpc2d.hpp; the reference in
+- `lpc2d.hpp` — LR-175: people drawn from the layers of the Universal LPC Spritesheet Character Generator,
+- `lpc2d_check.cpp` — LR-175: does native/lpc2d.cpp draw what tools/game_2d/lpc_sheet.py draws? Reads the dump of
+- `menu2d_view.cpp` — The main menu and what it leads to, in the window (port of web/menu.js):
+- `pixels2d.cpp` — The 2D client's pictures as pixels, for the native window (AL-94): the 16x16
+- `pixels2d.hpp` — The 2D client's pictures as pixels, for the native window (AL-94): the 16x16
+- `screens2d.cpp` — The windows over the 2D map (see ctx2d.hpp): the stack, the frame, Esc, the
+- `settings2d_view.cpp` — LR-205: the settings window (main menu "Настройки", in the game Esc -> menu). Each row a name
+- `settle2d_view.cpp` — LR-186 (LR-177 stage 2-bis): the settlement window (V on the rail) of the 2D window, after the
+- `sheet2d_view.cpp` — The character sheet (C) in the 2D window. LR-187 (LR-177 stage 2): the hero sheet of the
+- `talk2d_view.cpp` — The talk and trade windows in the 2D window (port of web/talk.js): a meeting
+- `view3d.hpp` — LR-178: the world in 3D. The relief is a mesh over the cells (the ground's tiles laid on it,
+- `window2d.cpp` — AL-94: the 2D client in its own window (see window2d.hpp). A port of the
+- `window2d.hpp` — AL-94: the 2D client in its own window - no browser. SDL3 with its GPU
+- `worldmap2d_view.cpp` — LR-153: the world map window (M) of the 2D window: the land around the realm's
+
+### tools/game_2d/native/gpu2d_shaders
+- `build_shaders.sh` — LR-194: GLSL -> SPIR-V, embedded into gpu2d_shaders.h (so the PC needs no shader compiler).
+
 ### tools/game_assets
 - `bake_animals.py` — Bake the sim's beasts: Quaternius Ultimate Animated Animals (glTF) and Farm Animals
 - `bake_buildings.py` — Bake the village's buildings and works for the game: blueprints assembled from the
 - `bake_people.py` — Bake the game's people: Quaternius base heads + fantasy outfits + hair on the UAL rig,
 - `kit_fe.py` — Kit fantasy_european: assemble a blueprint (2 m cells, walls on cell edges, roof parts)
-- `make_icons.py` — Rasterise the HUD's line icons (the stroke paths of the design canvas "Altera UI и HUD",
+- `make_build_previews.py` — AL-10: preview pictures of the build pieces for the build catalog.
+- `make_icons.py` — Rasterise the HUD's line icons (the stroke paths of the design canvas "LivelyRealms UI и HUD",
 - `proc_beasts.py` — Procedural low-poly beasts for bake_animals.py: hens and fish, built in an
 
+### tools/game_assets/skyrim
+- `actors.py` — AL-11: dev-only Skyrim people and beasts on OUR rigs, so the baked clips play on them.
+- `askin.py` — ASKN v1 read/write (the format of src/game_view/skinned.cpp, see bake_people.py).
+- `bsa.py`
+- `convert.py` — AL-11: the dev-only Skyrim stand-ins -> assets/lr_game/props/props.astm.
+- `foliage.py` — AL-68: Skyrim trees and bushes as dev stand-ins for the terrain core's foliage.
+- `grass.py` — AL-68: Skyrim grass as a dev stand-in for the terrain core's grass sprites.
+- `hkx.py` — Skyrim SE Havok packfiles (hk_2010.2.0-r1, 64-bit) for the dev-only people (AL-70).
+- `nif.py` — Skyrim SE NIF (20.2.0.7, user 12, stream 100) reader for static meshes, dev-only (AL-11).
+- `people_native.py` — AL-70: dev-only Skyrim people on Skyrim's OWN skeleton, skinning and animations.
+- `portraits.py` — AL-68: HUD portraits of the Skyrim stand-in people (people_sky.askin).
+- `preview_people.py` — Posed preview of the people bake (askin + aanim) without the game: skins on the CPU
+- `world_tex.py` — AL-11: dev-only Skyrim textures for the build kit, the ground and the sky.
+
 ### tools/gpu_profiler
-- `altera_gpu_layer.cpp` — altera_gpu_layer - a Vulkan layer that times the GPU work of any Vulkan
+- `lr_gpu_layer.cpp` — lr_gpu_layer - a Vulkan layer that times the GPU work of any Vulkan
 
 ### tools/sim_view
-- `main.cpp` — altera_sim_view - watch and play the Altera life-sim in a browser.
+- `main.cpp` — lr_sim_view - watch and play the LivelyRealms life-sim in a browser.
 
 ### tools/terrain_lab
 - `build_foliage.py` — build_foliage - the terrain core's foliage models, from new_assets.
@@ -1053,21 +1351,33 @@
 - `world_terrain_parts.py` — world_terrain_parts - the large parts of the hybrid terrain that are
 - `world_zones.py` — Where things go: the continent's shape is read, covered with patches of natural
 
+### tools/village_layout
+- `render.py` — Top-down SVG of a planned village (AL-84) from a world config (its
+- `sites.py` — Synthetic village sites for the planner (AL-84): world configs with a
+
 ## content/ (данные)
-- `content/ai/` — 18 json
+- `content/ai/` — 105 json
 - `content/animals/` — 6 json
-- `content/animations/` — 2 json
+- `content/animations/` — 3 json
 - `content/buildings/` — 3 json
 - `content/combat/` — 15 json
-- `content/config/` — 58 json
+- `content/config/` — 60 json
+- `content/creatures/` — 32 json
 - `content/crops/` — 1 json
+- `content/culture/` — 45 json
 - `content/ethnos/` — 4 json
 - `content/items/` — 6 json
 - `content/knowledge/` — 1 json
-- `content/loc/` — 22 json
+- `content/laws/` — 8 json
+- `content/loc/` — 154 json
+- `content/magic/` — 7 json
+- `content/pantheon/` — 7 json
 - `content/presets/` — 30 json
 - `content/recipes/` — 8 json
 - `content/resources/` — 3 json
 - `content/sim/` — 1 json
+- `content/species/` — 46 json
+- `content/sprites_2d/` — 26 json
 - `content/traits/` — 1 json
-- `content/ui/` — 1 json
+- `content/ui/` — 19 json
+- `content/world/` — 5 json
