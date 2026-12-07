@@ -202,8 +202,12 @@ void growDay(WorldObject& o, const CropDef& crop, const DayWeather& sky) {
     const bool growing = s["sown"] > 0;
     const double cover =
         growing ? 0.6 + 0.8 * std::min(1.0, s["grown"] / (0.5 * std::max(1, cd->growDays))) : 0.6;
-    const double et = sky.tempC <= 0.0 ? 0.2 : (0.6 + 0.13 * sky.tempC) * cover;
-    m += sky.rainMm - et;
+    // LR-248: one calendar day is 1 / kCalendarScale days of the 360-day year the crop
+    // data is written in (grow_days are mapped at load): the soil gains and loses that
+    // many days' water, so a season can still run dry as it did over its 115 days
+    const double span = 1.0 / kCalendarScale;
+    const double et = (sky.tempC <= 0.0 ? 0.2 : (0.6 + 0.13 * sky.tempC) * cover) * span;
+    m += sky.spanRainMm - et;
     if (m > cap) m -= (m - cap) * drain;
     m = std::clamp(m, 0.0, cap * 1.3);
     s["moisture"] = static_cast<int>(std::round(m));
@@ -221,7 +225,7 @@ void growDay(WorldObject& o, const CropDef& crop, const DayWeather& sky) {
     else if (rel > cd->waterlogAt) stress = std::min(1.0, (rel - cd->waterlogAt) / 0.2) * 0.8;
     if (sky.tempC > 30.0 && stage > 0.5 && stage < 0.8) stress += 0.3;
     s["water_stress"] += static_cast<int>(std::round(1000.0 * stress * weight));
-    if (sky.tempC < cd->frostC && grown > 8 && stage < 0.7)
+    if (sky.tempC < cd->frostC && grown * span > 8.0 && stage < 0.7)
         s["frost"] += static_cast<int>(std::round((cd->frostC - sky.tempC) * 10.0));
 }
 

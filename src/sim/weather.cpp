@@ -68,15 +68,29 @@ DayWeather weatherAt(const World& w, EntityId settlement, int epochDay) {
     const std::uint64_t k = hashCombine(w.seed(), hashCombine(settlement, hashStr("weather")));
     auto key = [&](const char* salt) { return hashCombine(k, hashStr(salt)); };
     const double d = epochDay;
+    // LR-248: the spells and the years are lengths of the 360-day year the climate is
+    // written in; a calendar day stands for 1 / kCalendarScale of its days, so they
+    // run on that time (a warm or dry year is one calendar year, not ten).
+    const double ld = d / kCalendarScale;
     // Temperature: the season, plus a few-day swing, a monthly spell, a warm or cold year.
-    const double tAnom = 0.75 * vnoise(key("t_days"), d / 4.0) + 0.55 * vnoise(key("t_weeks"), d / 30.0) +
-                         0.45 * vnoise(key("t_year"), d / 300.0);
+    const double tAnom = 0.75 * vnoise(key("t_days"), d / 4.0) + 0.55 * vnoise(key("t_weeks"), ld / 30.0) +
+                         0.45 * vnoise(key("t_year"), ld / 300.0);
     out.tempC = s.tempC + tempAdd + s.tempSd * 1.6 * tAnom;
     // Rain: the chance of a wet day rises and falls with spells and years.
-    const double slow = vnoise(key("r_year"), d / 300.0);
-    const double wet = 1.0 + 0.7 * vnoise(key("r_days"), d / 5.0) + 0.55 * vnoise(key("r_weeks"), d / 40.0) + 0.55 * slow;
+    const double slow = vnoise(key("r_year"), ld / 300.0);
+    const double spell = 1.0 + 0.55 * vnoise(key("r_weeks"), ld / 40.0) + 0.55 * slow;
+    const double wet = spell + 0.7 * vnoise(key("r_days"), d / 5.0);
     const double p = std::clamp(s.wetChance * wet, 0.02, 0.97);
     out.wet = hashU(key("r_wet"), epochDay) < p;
+    // the days this one stands for: the spell and the year stay, their few-day swings
+    // even out - the mean chance of a wet day over the swing's range (a dry spell still
+    // has its showers), times the mean wet day's rain
+    double pMean = 0.0;
+    constexpr int kSwing = 9;
+    for (int i = 0; i < kSwing; ++i)
+        pMean += std::clamp(s.wetChance * (spell + 0.7 * (2.0 * i / (kSwing - 1) - 1.0)), 0.02, 0.97);
+    pMean /= kSwing;
+    out.spanRainMm = pMean * s.rainMm * rainMult / std::max(0.05, s.wetChance) * std::max(0.3, 1.0 + 0.3 * slow) / kCalendarScale;
     if (out.wet) {
         const double mean = s.rainMm * rainMult / std::max(0.05, s.wetChance);
         const double u = hashU(key("r_amount"), epochDay);
