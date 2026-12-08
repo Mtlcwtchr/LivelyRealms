@@ -48,5 +48,11 @@
  "reason.steered_by_player": "игрок увёл персонажа",
  "trace.ask.posted": "{who} спрашивает и ждёт ответа",
  "trace.ask.answered": "Ответ на просьбу {who}",
- "trace.ask.unanswered": "{who} не ответил{who:g||а}, {self} уходит"
+ "trace.ask.unanswered": "{who} не ответил{who:g||а}, {self} уходит",
+ "trace.order.asked": "Заказ {who}: {item}{task} за {price}",
+ "trace.order.taken": "Заказ взят: {item}{task} за {price}",
+ "trace.order.refused": "{who} не берёт заказ",
+ "trace.order.done": "Заказ выполнен: {item}{task}",
+ "trace.order.broken": "Заказ сорван: {item}{task}",
+ "trace.trade.want": "Нужно {item}: иду к {target}"
 }

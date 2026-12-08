@@ -7,6 +7,7 @@
 #include "sim/amends.hpp"
 #include "sim/character.hpp"
 #include "sim/dialogue_say.hpp"
+#include "sim/orders.hpp"
 #include "sim/social_chain.hpp"
 #include "sim/trade.hpp"
 #include "sim/world.hpp"
@@ -122,11 +123,12 @@ bool answerAsk(World& w, Character& player, bool accept, std::string& why, Entit
     const std::string kind = ask.value("kind", std::string());
     bool ok = true;
     if (kind == "trade") ok = tradeAskAnswered(w, player, *f, ask, accept, why);
+    else if (kind == "order") ok = orderAskAnswered(w, player, *f, ask, accept, why);
     else if (kind == "apology") apologyAnswered(w, player, *f, accept, ask.value("chance", 0.5));
     else if (accept && kind == "favor") ok = favorYes(w, player, *f, ask, why);
     else if (accept && kind == "help") ok = helpYes(w, player, *f, ask, why);
     if (!ok) return false;   // a yes that cannot be done: the ask stays, the player may say no
-    if (!accept && kind != "apology") {
+    if (!accept && kind != "apology" && kind != "order") {
         w.remember(*f, MemoryEntry{0, "was_refused", {player.id}, kNone, -0.2, 0.0, "seen", 1.0});
         if (kind != "trade") sayRefusal(w, player, *f, "consent", "ui2d.talk.ask." + kind);
     }

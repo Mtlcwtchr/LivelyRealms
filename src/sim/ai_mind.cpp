@@ -8,6 +8,7 @@
 #include <cmath>
 
 #include "sim/player_asks.hpp"
+#include "sim/orders.hpp"
 #include "sim/nature.hpp"
 #include "sim/dialogue_say.hpp"
 #include "sim/rumors.hpp"
@@ -839,6 +840,7 @@ void installAi(World& w) {
         { StepProf::Scope ps(world.prof, "pantheonTick"); pantheonTick(world); } // LR-208: answers to prayers over the day     // LR-171: the rites going on lead their steps
         { StepProf::Scope ps(world.prof, "undeadTick"); undeadTick(world); }    // AL-118: mindless undead follow their master, the unbound go for the living
         { StepProf::Scope ps(world.prof, "tradeTick"); tradeTick(world); }
+        ordersTick(world); // LR-274: makers bring made orders over, hired work is paid, due orders break
         asksTick(world);   // LR-274: asks of the player's person the player left unanswered lapse     // AL-75: roles, the tavern's hungry customers, treats among friends
         { StepProf::Scope ps(world.prof, "dressTick"); dressTick(world); }     // AL-109: people put on what they carry and can wear
         { StepProf::Scope ps(world.prof, "staminaTick"); staminaTick(world); }   // LR-152: every act spends stamina, it comes back fast; the cap falls with fatigue
@@ -895,6 +897,7 @@ void installAi(World& w) {
     installGear(w);
     installTrade(w);
     installPlayerAsks(w);
+    installOrders(w);
     installRealm(w);
     installWorldMap(w);   // LR-153: the world map (fealty at the start, battlefields)
     installCaravans(w); // LR-154: caravans, peddlers, supply trains
