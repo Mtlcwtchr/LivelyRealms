@@ -9,6 +9,7 @@
 
 #include "sim/nature.hpp"
 #include "sim/dialogue_say.hpp"
+#include "sim/rumors.hpp"
 #include "sim/ai.hpp"
 #include "sim/craft_sim.hpp"
 #include "sim/memory_budget.hpp"
@@ -748,7 +749,7 @@ void fineCharacter(World& w, Character& c) {
 }
 
 // The day's passes, in their order. LR-211: each on a substep of its own.
-static constexpr int kDailyPasses = 11;
+static constexpr int kDailyPasses = 12;
 static void dailyPass(World& world, int k) {
     switch (k) {
     case 0: { StepProf::Scope ps(world.prof, "animalsDaily"); animalsDaily(world); } break;
@@ -762,6 +763,7 @@ static void dailyPass(World& world, int k) {
     case 8: { StepProf::Scope ps(world.prof, "ritesDaily"); ritesDaily(world); } break;     // LR-171: the rites of the day per settlement, deferred prayers come due
     case 9: { StepProf::Scope ps(world.prof, "pantheonDaily"); pantheonDaily(world); } break; // LR-169: the gods' standing and favour, prayers due, the world laws, identification
     case 10: { StepProf::Scope ps(world.prof, "budgetDaily"); budgetDaily(world); } break;  // AL-83: each person keeps what his share of the memory budget allows
+    case 11: { StepProf::Scope ps(world.prof, "rumorsDaily"); rumorsDaily(world); } break;  // LR-262: rumours cool, spread in counted settlements, reach newcomers
     default: break;
     }
 }

@@ -17,6 +17,7 @@
 #include "sim/dialogue_gen.hpp"
 #include "sim/dialogue_memory.hpp"
 #include "sim/rumor_noise.hpp"
+#include "sim/rumors.hpp"
 
 namespace fs = std::filesystem;
 
@@ -375,6 +376,13 @@ void passRumor(World& w, Character& from, Character& to, const ConsequenceRules&
                 break;
             }
     }
+    if (heard.fact != kNone) { // LR-262: the retelling goes into the rumour's chronicle by short id, no text
+        std::vector<std::string> ops;
+        for (const auto& a : applied) ops.push_back(a.get<std::string>());
+        const auto* mine = memoryOfFact(to, heard.fact, "rumor_crime");
+        recordRetelling(w, heard.fact, from.id, to.id, conf, mine ? static_cast<int>(mine->chain.size()) : 1,
+                        distorted, ops);
+    }
     relTo(to, doerId, R.rumorTrust * conf, 0.0);
     Json tp = {{"doer", doerId}, {"from", from.id}, {"confidence", conf}};
     if (!applied.empty()) tp["noise"] = applied;
@@ -480,6 +488,8 @@ void afterDeed(World& w, Character& doer, const InteractionDef& d, WorldObject* 
                         remember(w, *m, "told_crime", doer.id, teller, object, "told", R.tellConfidence, -0.4,
                                  teller != kNone ? std::vector<EntityId>{teller} : std::vector<EntityId>{}, fact,
                                  deedGoods(d));
+                if (teller != kNone) // LR-262: the first word of it is a retelling too
+                    for (Character* m : household) recordRetelling(w, fact, teller, m->id, R.tellConfidence, 1);
                 wronged(w, doer, household, R.tellConfidence, R, "told");
             } else if (ownersSaw) {
                 wronged(w, doer, household, 1.0, R, "seen");
