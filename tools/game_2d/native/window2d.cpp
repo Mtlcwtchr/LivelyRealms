@@ -292,6 +292,7 @@ public:
         std::uint32_t seed = 0;
         std::shared_ptr<const lr::decor3d::Kit> kit;
         lr::pawn3d::Camera cam;
+        bool snow = false;   // LR-268: the snowy picture
     };
     struct Done {
         std::string name;
@@ -308,7 +309,7 @@ public:
     }
     void post(Job j) {
         if (SDL_getenv("LR_2D_SYNC_DECOR3D")) {
-            Done d{j.name, j.gen, lr::decor3d::bake(*j.kit, j.kind, j.seed, j.cam)};
+            Done d{j.name, j.gen, lr::decor3d::bake(*j.kit, j.kind, j.seed, j.cam, j.snow)};
             std::lock_guard<std::mutex> l(mu_);
             done_.push_back(std::move(d));
             return;
@@ -336,7 +337,7 @@ private:
                 j = std::move(jobs_.front());
                 jobs_.pop_front();
             }
-            Done d{j.name, j.gen, lr::decor3d::bake(*j.kit, j.kind, j.seed, j.cam)};
+            Done d{j.name, j.gen, lr::decor3d::bake(*j.kit, j.kind, j.seed, j.cam, j.snow)};
             std::lock_guard<std::mutex> l(mu_);
             done_.push_back(std::move(d));
         }
@@ -2303,22 +2304,32 @@ struct Window::Impl : Ctx {
     // the stable name of a variant of a "p3:" picture placed at (x, y)
     const std::string* d3Variant(const std::string& base, double x, double y) {
         if (base.find('#') != std::string::npos) return &*d3Names.insert(base).first;
-        return &*d3Names.insert(lr::decor3d::variantName(base, x, y, d3Kit->variants)).first;
+        return &*d3Names.insert(lr::decor3d::variantName(base, x, y, d3Kit->variantsOf(base.substr(3)))).first;
     }
     lr::pawn3d::Camera d3Camera() const {
         lr::pawn3d::Camera cam = lr::pawn3d::Camera::pitch(d3Kit->pitchDeg, d3Kit->ppm);
         if (use3d()) cam.pR = v3.pR, cam.pH = v3.pH, cam.dR = v3.dR, cam.dH = v3.dH;   // the 3D view's own projection
         return cam;
     }
-    Sprite d3Sprite(const std::string& name) {
-        if (const Sprite* s = d3Atlas.find(name)) return *s;
-        if (const Sprite* s = d3BigAtlas.find(name)) return *s;
+    Sprite d3Sprite(const std::string& name, bool snow = false) {
+        const std::string key = snow ? name + "~snow" : name;
+        if (const Sprite* s = d3Atlas.find(key)) return *s;
+        if (const Sprite* s = d3BigAtlas.find(key)) return *s;
         std::string kind;
         int v = 0;
-        if (!lr::decor3d::parseName(name, kind, v) || !d3Kit->has(kind) || d3Pending.count(name)) return {};
-        d3Pending.insert(name);
-        d3Worker.post({name, kind, d3Gen, lr::decor3d::variantSeed(kind, v), d3Kit, d3Camera()});
-        return {};
+        if (!lr::decor3d::parseName(name, kind, v) || !d3Kit->has(kind)) return {};
+        if (!d3Pending.count(key)) {
+            d3Pending.insert(key);
+            d3Worker.post({key, kind, d3Gen, lr::decor3d::variantSeed(kind, v), d3Kit, d3Camera(), snow});
+        }
+        return snow ? d3Sprite(name, false) : Sprite{};   // the snowy one baking: the bare one meanwhile
+    }
+    static bool isD3(const std::string& n) { return n.rfind("p3:", 0) == 0; }
+    // LR-268: bushes and trees of decor3d sway in the wind like the drawn ones; stones do not
+    bool d3Sways(const std::string& n) const {
+        std::string kind;
+        int v = 0;
+        return isD3(n) && lr::decor3d::parseName(n, kind, v) && lr::decor3d::sways(*d3Kit, kind);
     }
     void d3Take() {
         // the view's pitch changed: every picture is baked again for it
@@ -5978,11 +5989,15 @@ struct Window::Impl : Ctx {
                 if (const TreeKit* k = kitOf(*it.decor->sprite)) {
                     drawTree(*it.decor->sprite, *k, seedAt(it.wx, it.wy), fx, fy, float(sc), it.wx, it.wy, it.decor->snow || seasonSnow, it.decor->scale);
                 } else {
-                    Sprite sp = sprite(*it.decor->sprite);
+                    const std::string& nm = *it.decor->sprite;
+                    const bool d3 = isD3(nm);
+                    Sprite sp = d3 ? d3Sprite(nm, it.decor->snow || seasonSnow) : sprite(nm);   // LR-268
                     if ((it.decor->snow || seasonSnow) && sp.tex == artTex && artSnowTex) sp.tex = artSnowTex;
                     const SDL_FRect d = uprightRect(sp, fx, fy, float(sc) * it.decor->scale);
                     const SDL_FRect dd{d.x, d.y + float(sc) - float(sc) * it.decor->scale, d.w, d.h};   // the foot stays where it was
-                    if (sp.tex == artTex || sp.tex == artSnowTex) drawUprightWind(sp, dd, it.decor->flip, it.wx, it.wy, seedAt(it.wx, it.wy), *it.decor->sprite);
+                    if (d3 && sp.tex && d3Sways(nm)) drawUprightWind(sp, dd, it.decor->flip, it.wx, it.wy, seedAt(it.wx, it.wy), nm);
+                    else if (d3 && sp.tex) SDL_RenderTextureRotated(ren, sp.tex, &sp.src, &dd, 0.0, nullptr, it.decor->flip ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
+                    else if (sp.tex == artTex || sp.tex == artSnowTex) drawUprightWind(sp, dd, it.decor->flip, it.wx, it.wy, seedAt(it.wx, it.wy), *it.decor->sprite);
                     else blit(sp, dd.x, dd.y, dd.w, dd.h);
                 }
             } else if (it.kind == 2) guard("wall", [&] { drawWallCached(wallBoxes[it.idx]); });
@@ -6382,14 +6397,15 @@ struct Window::Impl : Ctx {
                         shade, kk, hm, p.crown, treeWind.on);
                 }
             } else {
-                Sprite sp = sprite(*d.sprite);
+                const bool d3 = isD3(*d.sprite);
+                Sprite sp = d3 ? d3Sprite(*d.sprite, d.snow || seasonSnow) : sprite(*d.sprite);   // LR-268: a snowy picture of its own
                 if (!sp.tex) continue;
                 const bool art = sp.tex == artTex || sp.tex == artSnowTex;
                 if ((d.snow || seasonSnow) && sp.tex == artTex && artSnowTex) sp.tex = artSnowTex;
                 const float km = d.scale * spK(sp) / float(T);   // metres a sprite pixel
                 const float w = sp.src.w * km, h = sp.src.h * km;
-                const bool wind = art && treeWind.on && !stillPicture(*d.sprite);
-                put(sp.tex, sp.src, art && d.flip, -w / 2, h, w, h, wind ? 2.0f : 0.0f, float(seed % 97), 1.0f, 1.0f, h, false, wind);
+                const bool wind = (art || d3Sways(*d.sprite)) && treeWind.on && !stillPicture(*d.sprite);
+                put(sp.tex, sp.src, (art || d3) && d.flip, -w / 2, h, w, h, wind ? 2.0f : 0.0f, float(seed % 97), 1.0f, 1.0f, h, false, wind);
             }
         }
         for (auto& [tex, v] : by) {

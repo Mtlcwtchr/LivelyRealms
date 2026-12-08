@@ -236,7 +236,7 @@ TEST(lr_sim_nature_source_places_the_land) {
     CHECK_EQ(d1.size(), d2.size());
 }
 
-// LR-265: the stones and scatters built in code (decor3d.json, "p3:<kind>") are placed by the server too, and
+// LR-265, LR-268: the stones, scatters, bushes and trees built in code (decor3d.json, "p3:<kind>") are placed by the server too, and
 // every one of them is a thing of the sim (a boulder, loose stones) when someone turns to it.
 TEST(lr_sim_nature_source_places_code_built_stones) {
     World w = natureWorld();
@@ -245,17 +245,26 @@ TEST(lr_sim_nature_source_places_code_built_stones) {
     for (const auto& [id, s] : w.settlements())
         if (s.full()) c = s.center;
     const NatureConfig& cfg = natureConfig(w);
-    std::map<std::string, int> p3;
+    std::map<std::string, int> p3, objs;
     for (const auto& sp : src.spots(w, c.x, c.y, 250))
         if (sp.art.rfind("p3:", 0) == 0) {
             ++p3[sp.art];
             const NatureRule* r = cfg.ruleOf(sp.art);
-            CHECK(r != nullptr && (r->object == "boulder" || r->object == "loose_stones"));
+            CHECK(r != nullptr);
+            if (!r) continue;
+            ++objs[r->object];
+            if (sp.art.find("p3:boulder") == 0 || sp.art.find("p3:rock") == 0 || sp.art.find("p3:pebbles") == 0 || sp.art.find("p3:scree") == 0)
+                CHECK(r->object == "boulder" || r->object == "loose_stones");
         }
     std::printf("  p3:");
     for (const auto& [a, n] : p3) std::printf(" %s %d", a.c_str(), n);
     std::printf("\n");
     CHECK(!p3.empty());
+    // LR-268: the trees and bushes built in code are things of the sim too (an oak tree, a shrub...)
+    std::printf("  as things:");
+    for (const auto& [o, n] : objs) std::printf(" %s %d", o.c_str(), n);
+    std::printf("\n");
+    CHECK(objs.count("shrub") && (objs.count("oak_tree") || objs.count("pine_tree")));
 }
 
 // LR-201: each settlement claims the nearest places of each nature type once a day and its

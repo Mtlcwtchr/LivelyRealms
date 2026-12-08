@@ -1,5 +1,5 @@
 {
- "_doc": "LR-265: природа, собранная процедурно в игре (src/client2d/decor3d). Каждый камень, россыпь, куст и дерево строится из своего зерна как маленькая 3D-модель и запекается в пиксели растеризатором LR-250 (pawn3d). В правилах природы (nature_art.json: scatter_ground, clusters, forests) вид пишется как p3:<вид>; клиент подставляет вариант по месту (p3:<вид>#N, N < variants), сим узнаёт тип по правилам content/world/nature.json. ppm — пикселей на метр картинки (как у арта природы); pitch_deg — камера, когда у клиента нет своего 3D-вида; style — как в pawns3d.json (smooth_bands: без одиночных пикселей полос). materials: tones — ступени цвета по шуму в координатах модели (scale клеток шума на метр, contrast — разброс по ступеням, stretch — вытянуть шум по x, y, z, например волокна коры), alt: up — грани, смотрящие вверх (thr по нормали + шум), берут alt_tones (мох на камне, светлая листва сверху); cells — листовые клетки на метр. kinds: type rock (size [[от,до]] по x, y, z в метрах, sharp — глубина срезов, cuts — сколько плоскостей, sink — какая доля снизу уходит в землю, extra — камешки рядом), scatter (count, radius, piece — размер камешка), bush (size, lobes, berries, berry), tree (form oak|olive|cypress|pine|spruce, size — масштаб, crown — ширина кроны дуба). Эталон вида: tools/content_gen/proc3d/decor.py (LR-256).",
+ "_doc": "LR-265: природа, собранная процедурно в игре (src/client2d/decor3d). Каждый камень, россыпь, куст и дерево строится из своего зерна как маленькая 3D-модель и запекается в пиксели растеризатором LR-250 (pawn3d). В правилах природы (nature_art.json: scatter_ground, clusters, forests) вид пишется как p3:<вид>; клиент подставляет вариант по месту (p3:<вид>#N, N < variants), сим узнаёт тип по правилам content/world/nature.json. ppm — пикселей на метр картинки (как у арта природы); pitch_deg — камера, когда у клиента нет своего 3D-вида; style — как в pawns3d.json (smooth_bands: без одиночных пикселей полос). materials: tones — ступени цвета по шуму в координатах модели (scale клеток шума на метр, contrast — разброс по ступеням, stretch — вытянуть шум по x, y, z, например волокна коры), alt: up — грани, смотрящие вверх (thr по нормали + шум), берут alt_tones (мох на камне, светлая листва сверху); cells — листовые клетки на метр. kinds: type rock (size [[от,до]] по x, y, z в метрах, sharp — глубина срезов, cuts — сколько плоскостей, sink — какая доля снизу уходит в землю, extra — камешки рядом), scatter (count, radius, piece — размер камешка), bush (size, lobes, berries, berry), tree (form oak|olive|cypress|pine|spruce, size — масштаб, crown — ширина кроны дуба). Эталон вида: tools/content_gen/proc3d/decor.py (LR-256). LR-268: snow — снежные картинки (сезонный снег, снежные земли): тона снега ложатся, где поверхность смотрит вверх (thr по нормали + шум). Кусты и деревья качаются на ветру tree_wind, камни нет. variants у вида — своё число вариантов (деревьям меньше: атлас).",
  "ppm": 32,
  "pitch_deg": 38,
  "variants": 32,
@@ -10,6 +10,16 @@
   "ao_gap_m": 0.04,
   "ao_k": 0.5,
   "pad": 2
+ },
+ "snow": {
+  "_doc": "LR-268: the snowy pictures (season snow, snowy lands): these tones lie where the surface faces up, thr against the normal's up (+ noise)",
+  "tones": [
+   "#b9c3d4",
+   "#d3dbe6",
+   "#e8edf3",
+   "#f7f9fb"
+  ],
+  "thr": 0.28
  },
  "materials": {
   "stone": {
@@ -306,7 +316,7 @@
    ],
    "berry": "berry"
   },
-  "bush_olive": {
+  "bush_myrtle": {
    "type": "bush",
    "material": "leaf_olive",
    "bark": "bark",
@@ -331,7 +341,8 @@
    "crown": [
     0.85,
     1.15
-   ]
+   ],
+   "variants": 16
   },
   "olive": {
    "type": "tree",
@@ -341,7 +352,8 @@
    "size": [
     0.8,
     1.1
-   ]
+   ],
+   "variants": 16
   },
   "cypress": {
    "type": "tree",
@@ -351,7 +363,8 @@
    "size": [
     0.8,
     1.2
-   ]
+   ],
+   "variants": 16
   },
   "pine": {
    "type": "tree",
@@ -361,7 +374,8 @@
    "size": [
     0.85,
     1.1
-   ]
+   ],
+   "variants": 16
   },
   "spruce": {
    "type": "tree",
@@ -371,7 +385,8 @@
    "size": [
     0.75,
     1.15
-   ]
+   ],
+   "variants": 16
   }
  }
 }
