@@ -100,8 +100,16 @@ def pixelize(base, line_m=0.12):
         src = np.roll(np.roll(R[..., 4, :], -dy, 0), -dx, 1)
         out[ring, :3] = src[ring].astype(np.uint8); out[ring, 3] = 255
     out = despeckle(out, body & ~line & ~g)
-    sh = shadow & (out[..., 3] == 0)
-    out[sh] = (34, 28, 48, 110)
+    # shadow catcher: only where the sun is blocked (cast shadow) or ambient light is (contact shadow)
+    if shadow.any():
+        ref = np.percentile(lit[shadow], 98) or 1.0
+        cast = shadow & (lit < ref * 0.5)
+        cast = np.array(Image.fromarray((cast * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(3))) > 127
+        contact = shadow & (ao < 0.72)
+        sh = (cast | contact) & shadow & (out[..., 3] == 0)
+        out[sh] = (34, 28, 48, 110)
+        deep = sh & cast & contact & (ao < 0.5)
+        out[deep] = (30, 24, 44, 150)
     return out
 
 

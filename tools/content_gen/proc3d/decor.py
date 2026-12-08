@@ -72,7 +72,7 @@ def _noise(nt, vec, scale, detail=0.6, w=0.0, stretch=None):
     return nz.outputs["Fac"]
 
 
-def pm(name, tones, scale=4.0, alt=None, alt_tones=None, thr=0.55, stretch=None, seed=0.0, alt_kind="noise", freq=40.0):
+def pm(name, tones, scale=4.0, alt=None, alt_tones=None, thr=0.55, stretch=None, seed=0.0, alt_kind="noise", freq=40.0, cells=0.0):
     """tones: 2..4 colours over a noise; alt: 'up' (moss/snow on up-facing), 'cap' (|normal.z| -> rings),
     'weave' (basket checker), None. One constant ramp: [0, .49] main tones, [.5, 1] alt tones."""
     if name in S.MATS:
@@ -81,6 +81,13 @@ def pm(name, tones, scale=4.0, alt=None, alt_tones=None, thr=0.55, stretch=None,
     tc = nt.nodes.new("ShaderNodeTexCoord")
     obj, nrm = tc.outputs["Object"], tc.outputs["Normal"]
     n = _noise(nt, obj, scale, 0.6, seed, stretch)
+    if cells:  # leaf tufts: voronoi cells, bright centre -> dark gaps, mixed with the soft noise
+        vo = nt.nodes.new("ShaderNodeTexVoronoi"); vo.inputs["Scale"].default_value = cells
+        if "Randomness" in vo.inputs:
+            vo.inputs["Randomness"].default_value = 1.0
+        nt.links.new(obj, vo.inputs["Vector"])
+        cellv = _math(nt, "SUBTRACT", 1.0, _math(nt, "MULTIPLY", vo.outputs["Distance"], 1.25))
+        n = _math(nt, "ADD", _math(nt, "MULTIPLY", n, 0.4), _math(nt, "MULTIPLY", cellv, 0.62))
     nlo = _math(nt, "MULTIPLY", _math(nt, "SUBTRACT", _math(nt, "MULTIPLY", n, 1.8), 0.4), 0.49)
     nlo = _math(nt, "MINIMUM", _math(nt, "MAXIMUM", nlo, 0.0), 0.489)
     stops = [(i / len(tones) * 0.49, c) for i, c in enumerate(tones)]
@@ -139,9 +146,12 @@ def mats():
         stone=pm("stone", STONE, 3.0, "up", MOSS, 0.82, seed=1.0),
         stone_bare=pm("stone_bare", STONE, 4.0),
         stone_warm=pm("stone_warm", STONE_WARM, 3.0, "up", MOSS, 0.92, seed=2.0),
-        leaf=pm("leaf", LEAF, 7.0, "up", [(96, 146, 60), (118, 162, 70)], 0.55, seed=4.0),
-        leaf_dark=pm("leaf_dark", [(34, 64, 40), (44, 78, 46), (56, 92, 52)], 6.0, "up", [(70, 106, 58)], 0.6, seed=28.0),
-        leaf_olive=pm("leaf_olive", LEAF_OLIVE, 7.0, "up", [(132, 150, 98)], 0.6, seed=5.0),
+        leaf=pm("leaf", [(36, 70, 38), (48, 88, 44), (62, 106, 50), (80, 126, 56), (100, 144, 62)], 3.0, "up",
+                [(70, 118, 52), (96, 146, 60), (122, 166, 72)], 0.5, seed=4.0, cells=9.0),
+        leaf_dark=pm("leaf_dark", [(26, 50, 34), (34, 64, 40), (44, 78, 46), (56, 92, 52)], 3.0, "up", [(52, 88, 50), (70, 106, 58)], 0.55,
+                     seed=28.0, cells=11.0),
+        leaf_olive=pm("leaf_olive", [(62, 78, 56), (76, 94, 66), (94, 112, 78), (114, 132, 92)], 3.0, "up",
+                      [(118, 136, 96), (140, 156, 112)], 0.55, seed=5.0, cells=12.0),
         bark=pm("bark", BARK, 6.0, stretch=(1, 1, 6), seed=6.0),
         log=pm("log", BARK, 6.0, "cap", RINGS, 0.7, stretch=(1, 1, 6), seed=7.0, alt_kind="cap", freq=40.0),
         log_moss=pm("log_moss", BARK, 6.0, "up", MOSS, 0.55, stretch=(1, 1, 6), seed=8.0),
@@ -342,16 +352,8 @@ def bush(M, seed=11, berries=False, olive=False, size=1.0):
     for i in range(3):
         a = rnd.uniform(0, 6.28)
         cyl(f"twig{i}", (0, 0, 0), (math.cos(a) * 0.15 * size, math.sin(a) * 0.15 * size, 0.35 * size), 0.025 * size, 0.012 * size, M["bark"], 6)
-    lobes = [(0, 0, 0.45, 0.42), (0.28, 0.1, 0.35, 0.3), (-0.26, -0.05, 0.36, 0.32), (0.05, 0.22, 0.4, 0.3), (0.0, -0.2, 0.32, 0.3)]
-    for i, (x, y, z, r) in enumerate(lobes):
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=r * size, location=(x * size + seed * 31, y * size, z * size))
-        o = bpy.context.active_object; o.name = f"leaves{i}"
-        o.scale = (1, 1, 0.85)
-        displace(o, "CLOUDS", 0.09 * size, 0.12 * size)
-        displace(o, "VORONOI", 0.05 * size, 0.06 * size)
-        apply_all(o)
-        o.location.x -= seed * 31
-        finish(o, m, True)
+    crown("leaves", (0, 0, 0.38 * size), 0.5 * size, m, rnd, n=rnd.randint(7, 10), squash=(0.6, 0.95), size=(0.32, 0.6),
+          spread=(0.8, 0.75, 0.45), fringe=True)
     if berries:
         for i in range(22):
             a = rnd.uniform(0, 6.28); u = rnd.uniform(0.2, 1.0)
@@ -478,15 +480,36 @@ def stump(M, seed=27):
 
 
 # ------------------------------------------------------------------ trees (branching skeleton + leaf clumps)
-def clump(name, c, r, m, squash=0.85, lumps=0.14):
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=r, location=c)
+def clump(name, c, r, m, squash=0.85, lumps=0.14, rot=(0, 0, 0), stretch=(1, 1, 1), subdiv=4):
+    """one leafy mass: multi-scale displacement = big lobes, tufts, leaf-cluster bumps"""
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=subdiv, radius=r, location=c)
     o = bpy.context.active_object; o.name = name
-    o.scale = (1, 1, squash)
+    o.scale = (stretch[0], stretch[1], squash * stretch[2]); o.rotation_euler = Euler(rot)
     apply_all(o)
-    displace(o, "CLOUDS", 0.35 * r, lumps * r * 1.6)
-    displace(o, "VORONOI", 0.18 * r, 0.1 * r)
+    displace(o, "CLOUDS", 0.55 * r, lumps * r * 2.0, noise_depth=1)
+    displace(o, "CLOUDS", 0.2 * r, 0.12 * r, noise_depth=0)
+    displace(o, "VORONOI", 0.09 * r, 0.09 * r)
     apply_all(o)
     return finish(o, m, True)
+
+
+def crown(name, c, R, m, rnd, n=7, squash=(0.6, 1.0), size=(0.35, 0.65), spread=(0.75, 0.75, 0.5), fringe=True):
+    """a crown = many clumps of different sizes and shapes around c (silhouette breaks up, gaps show sky)"""
+    c = Vector(c)
+    for k in range(n):
+        u = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-0.6, 1)))
+        if u.length > 1:
+            u.normalize()
+        off = Vector((u.x * spread[0], u.y * spread[1], u.z * spread[2])) * R
+        rr = R * rnd.uniform(*size) * (1.15 - 0.3 * u.length)
+        clump(f"{name}_{k}", tuple(c + off), rr, m, rnd.uniform(*squash), rnd.uniform(0.12, 0.2),
+              rot=(rnd.uniform(-0.4, 0.4), rnd.uniform(-0.4, 0.4), rnd.uniform(0, 6.28)),
+              stretch=(rnd.uniform(0.85, 1.25), rnd.uniform(0.85, 1.2), 1))
+    if fringe:  # small hanging tufts along the lower rim
+        for k in range(max(2, n // 2)):
+            a = rnd.uniform(0, 6.28)
+            p = c + Vector((math.cos(a) * R * 0.85, math.sin(a) * R * 0.8, -R * rnd.uniform(0.2, 0.45)))
+            clump(f"{name}_f{k}", tuple(p), R * rnd.uniform(0.18, 0.3), m, rnd.uniform(0.6, 0.9), 0.2, subdiv=3)
 
 
 def limb(M, name, a, direction, length, r, depth, rnd, ends, wobble=0.12, rise=0.35):
@@ -515,22 +538,28 @@ def tree(M, kind="oak", seed=61):
     if kind == "cypress":
         cyl("trunk", (0, 0, 0), (0, 0, 1.2), 0.14, 0.1, M["bark"], 8)
         H = 6.2
-        for i in range(9):
-            t = i / 8
-            z = 0.9 + t * (H - 1.3)
-            w = 0.62 * (1 - t) ** 0.7 + 0.12
-            clump(f"cy{i}", (rnd.uniform(-0.05, 0.05), rnd.uniform(-0.05, 0.05), z), w, M["leaf_dark"], squash=1.4, lumps=0.1)
+        for i in range(26):
+            t = (i / 25) ** 0.9
+            z = 0.9 + t * (H - 1.1)
+            w = 0.6 * (1 - t) ** 0.75 + 0.1
+            a = rnd.uniform(0, 6.28); d = w * rnd.uniform(0.15, 0.55)
+            clump(f"cy{i}", (math.cos(a) * d, math.sin(a) * d * 0.8, z), w * rnd.uniform(0.55, 0.8), M["leaf_dark"], squash=rnd.uniform(1.5, 2.2),
+                  lumps=0.16, rot=(rnd.uniform(-0.15, 0.15), rnd.uniform(-0.15, 0.15), a), subdiv=3)
         return 0.7, 0.6
     if kind == "pine":
         cyl("trunk", (0, 0, 0), (0, 0, 5.2), 0.2, 0.05, M["bark"], 10)
-        for i in range(6):
-            t = i / 5
-            z = 1.5 + t * 3.6
-            r = 1.5 * (1 - t) + 0.3
-            o = cyl(f"tier{i}", (0, 0, z), (0, 0, z + 1.1), r, 0.05, M["leaf_dark"], 14)
-            apply_all(o)
-            displace(o, "CLOUDS", 0.25, 0.18)
-            apply_all(o)
+        for i in range(7):
+            t = i / 6
+            z = 1.6 + t * 3.7
+            r = 1.55 * (1 - t) ** 0.9 + 0.25
+            k = max(3, int(9 * (1 - t)) + 3)
+            for j in range(k):
+                a = j / k * 6.28 + rnd.uniform(-0.25, 0.25) + i
+                L = r * rnd.uniform(0.75, 1.05)
+                p = (math.cos(a) * L * 0.55, math.sin(a) * L * 0.55, z - L * 0.18)
+                clump(f"spray{i}_{j}", p, L * 0.5, M["leaf_dark"], squash=rnd.uniform(0.3, 0.45), lumps=0.18,
+                      rot=(0, rnd.uniform(0.15, 0.35), a), stretch=(1.35, 0.8, 1), subdiv=3)
+            clump(f"core{i}", (0, 0, z + 0.1), r * 0.35, M["leaf_dark"], squash=0.9, subdiv=3)
         return 1.4, 1.2
     olive = kind == "olive"
     H = 1.3 if olive else 2.1
@@ -551,8 +580,11 @@ def tree(M, kind="oak", seed=61):
         limb(M, f"limb{j}", top, dvec, 1.5 if olive else 1.8, 0.16, 2 if not olive else 1, rnd, ends, 0.15, 0.2 if olive else 0.4)
     m = M["leaf_olive"] if olive else M["leaf"]
     for i, (e, L) in enumerate(ends):
-        clump(f"crown{i}", tuple(e + Vector((0, 0, 0.15))), (0.85 if olive else 1.0) * (0.6 + L * 0.35), m, squash=0.7 if olive else 0.85)
-    clump("crown_c", tuple(top + Vector((0, 0, 1.6 if not olive else 0.9))), 1.3 if not olive else 1.0, m, squash=0.7)
+        R = (0.75 if olive else 1.0) * (0.55 + L * 0.35)
+        crown(f"crown{i}", tuple(e + Vector((0, 0, 0.15))), R, m, rnd, n=rnd.randint(6, 8) if olive else rnd.randint(5, 8),
+              squash=(0.45, 0.75) if olive else (0.65, 1.0), size=(0.42, 0.7) if olive else (0.35, 0.65))
+    crown("crown_c", tuple(top + Vector((0, 0, 1.6 if not olive else 0.9))), 1.3 if not olive else 1.2, m, rnd, n=9 if not olive else 8,
+          squash=(0.6, 0.9) if not olive else (0.45, 0.7), fringe=False)
     return (1.6, 1.3) if not olive else (1.5, 1.2)
 
 
@@ -799,7 +831,7 @@ CATALOG = [
 ]
 
 
-def camera_fit(objs, ppm, margin=0.15, yaw_cam=0.0):
+def camera_fit(objs, ppm, margin=0.15, yaw_cam=0.0, extra=()):
     """ortho camera at PITCH looking north, framing the projected bounding box of objs"""
     sc = bpy.context.scene
     p = math.radians(PITCH)
@@ -812,6 +844,8 @@ def camera_fit(objs, ppm, margin=0.15, yaw_cam=0.0):
         for c in o.bound_box:
             w = o.matrix_world @ Vector(c)
             xs.append(w.dot(right)); ys.append(w.dot(up)); ctr += w; n += 1
+    for w in extra:
+        xs.append(w.dot(right)); ys.append(w.dot(up))
     x0, x1, y0, y1 = min(xs) - margin, max(xs) + margin, min(ys) - margin, max(ys) + margin
     W, H = x1 - x0, y1 - y0
     cen = right * (x0 + x1) / 2 + up * (y0 + y1) / 2
@@ -899,9 +933,37 @@ def build_one(key, builder, kw, yaw=0.0, with_shadow=True):
         for o in objs:
             o.parent = root
         root.rotation_euler.z = math.radians(yaw)
-    if with_shadow and not any(o.name.startswith("shadow") for o in objs):
-        objs.append(shadow(rx, ry, M=M))
+    if with_shadow:
+        for o in [o for o in bpy.context.scene.objects if o.name.startswith("shadow")]:
+            bpy.data.objects.remove(o)
+        objs = [o for o in bpy.context.scene.objects if o.type in ("MESH", "CURVE")]
+        catcher(M)
     return objs
+
+
+def sun_dir_world():
+    rot = Euler((math.radians(90 - PITCH), 0, 0)).to_matrix()
+    return (rot @ Vector((-0.55, 0.62, 0.56))).normalized()
+
+
+def catcher(M, size=30.0):
+    """ground plane in the shadow colour: the pixelizer keeps only the part in cast shadow / contact AO"""
+    bpy.ops.mesh.primitive_plane_add(size=size, location=(0, 0, 0.0))
+    g = bpy.context.active_object; g.name = "catcher"
+    g.data.materials.append(M["shadow"])
+    return g
+
+
+def shadow_points(objs):
+    """where the sun throws each bounding-box corner onto the ground (to frame the cast shadow)"""
+    sd = sun_dir_world()
+    pts = []
+    bpy.context.view_layer.update()
+    for o in objs:
+        for c in o.bound_box:
+            w = o.matrix_world @ Vector(c)
+            pts.append(w - sd * (w.z / max(sd.z, 0.2)))
+    return pts
 
 
 def catalog(out, ppm=64):
@@ -910,7 +972,7 @@ def catalog(out, ppm=64):
         if only and key not in only.split(","):
             continue
         objs = build_one(key, builder, kw)
-        cam = camera_fit(objs, 32 if sec == "trees" else ppm)
+        cam = camera_fit(objs, 32 if sec == "trees" else ppm, extra=shadow_points(objs))
         sun_for(cam)
         render_passes(os.path.join(out, key), ao_dist=1.0 if sec == "trees" else 0.35)
         print("done", key, bpy.context.scene.render.resolution_x, bpy.context.scene.render.resolution_y, flush=True)
@@ -921,7 +983,7 @@ def turn(out, ppm=64):
         row = next(c for c in CATALOG if c[0] == key)
         for yaw in (0, 90, 180, 270):
             objs = build_one(key, row[2], row[3], yaw)
-            cam = camera_fit(objs, ppm, margin=0.3)
+            cam = camera_fit(objs, ppm, margin=0.3, extra=shadow_points(objs))
             sun_for(cam)
             render_passes(os.path.join(out, f"turn_{key}_{yaw}"))
 
