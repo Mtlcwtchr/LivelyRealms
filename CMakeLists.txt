@@ -314,6 +314,7 @@ add_library(lr_sim STATIC
         src/sim/rumor_noise.cpp
         src/sim/rumors.cpp
         src/sim/dialogue_say.cpp
+        src/sim/reactions.cpp
         src/sim/news.cpp
         src/sim/memory_talk.cpp
         src/sim/ambient.cpp
@@ -821,7 +822,7 @@ if(ASR_BUILD_TESTS)
             tests/test_lr_sim_gear.cpp tests/test_lr_sim_regional.cpp tests/test_lr_sim_transport.cpp tests/test_lr_sim_village.cpp tests/test_lr_sim_structures.cpp tests/test_lr_sim_rooms.cpp
             tests/test_lr_sim_consequences.cpp tests/test_lr_sim_dialogue_gen.cpp
             tests/test_lr_sim_dialogue_rules.cpp
-            tests/test_lr_sim_rumor_noise.cpp tests/test_lr_sim_rumor_spread.cpp tests/test_lr_sim_rumors.cpp tests/test_lr_sim_dialogue_say.cpp
+            tests/test_lr_sim_rumor_noise.cpp tests/test_lr_sim_rumor_spread.cpp tests/test_lr_sim_rumors.cpp tests/test_lr_sim_dialogue_say.cpp tests/test_lr_sim_reactions.cpp
             tests/test_lr_sim_justice.cpp tests/test_lr_sim_facts.cpp
             tests/test_lr_sim_speech_feed.cpp tests/test_lr_sim_news.cpp tests/test_lr_sim_memory_talk.cpp tests/test_lr_sim_amends.cpp tests/test_lr_sim_ambient.cpp tests/test_lr_sim_talk_circle.cpp tests/test_lr_sim_factors.cpp tests/test_lr_sim_influences.cpp
             tests/test_lr_sim_village_life.cpp tests/test_lr_sim_memory_budget.cpp

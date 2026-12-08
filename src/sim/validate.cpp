@@ -4,6 +4,7 @@
 #include <functional>
 #include <set>
 
+#include "sim/reactions.hpp"
 #include "sim/bestiary.hpp"
 #include "sim/worldmap.hpp"
 #include "sim/charcreate.hpp"
@@ -317,6 +318,7 @@ ValidationReport validate(const Content& c) {
     validatePantheon(c, r); // LR-169
     validateActChecks(c, r);
     validateInfluences(c, r); // LR-269
+    validateReactions(c, r);  // LR-261
     validateTaste(c, r);      // LR-273
 
     // Needs / traits.

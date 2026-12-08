@@ -1,6 +1,7 @@
 // Saying a line in the sim (AL-53, AL-36). See dialogue_say.hpp.
 
 #include "sim/dialogue_say.hpp"
+#include "sim/reactions.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -159,6 +160,7 @@ SaidLine say(World& w, Character& speaker, Character& listener, const std::strin
     trace(w, speaker, 'S', "say.line", params);
     if (listener.id != speaker.id) trace(w, listener, 'S', "say.line", params);
     noteSaid(w, u, out.rule); // AL-111: told news is known now
+    if (listener.id != speaker.id) reactToLine(w, listener, speaker, u); // LR-261: the listener reacts
     return out;
 }
 
