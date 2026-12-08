@@ -12,6 +12,7 @@
 #include "sim/dialogue_say.hpp"
 #include "sim/rumors.hpp"
 #include "sim/ai.hpp"
+#include "sim/bt.hpp"
 #include "sim/ambient.hpp"
 #include "sim/craft_sim.hpp"
 #include "sim/memory_budget.hpp"
@@ -221,72 +222,77 @@ double walkOf(const World& w, const Character& c) {
     return c.controller.isPlayer() && cfg.playerWalkMPerTick > 0 ? cfg.playerWalkMPerTick : cfg.walkMPerTick;
 }
 
-// One FSM tick. Returns true when the running action finished this tick.
-bool tickFsm(World& w, Character& c) {
+// LR-269: the fourth layer is a behaviour tree (bt.hpp): a plan action is carried out by
+// its tree's leaves - move, perform, effects, influences - and the FSM state is the body's.
+} // namespace
+
+const BtBook& btBook(const Content& ct) {
+    static const BtBook builtIn = loadBt("");
+    return ct.bt ? *ct.bt : builtIn;
+}
+
+// Leaf `move`: walk to the goto's target. Success on arrival.
+BtStatus btMove(World& w, Character& c) {
     AiState& ai = c.ai;
     FsmState& f = ai.fsm;
-    if (f.state == "Idle") return false;
     const AiConfig& cfg = w.content().config;
-    if (f.state == "Wait") {
-        if (--f.timer <= 0) c.ai.fsm = FsmState{};
-        return f.timer <= 0;
-    }
-    if (f.state == "Move") {
-        // A moving target (a person, a herd): follow it, stop at the reach of
-        // the act that comes next; give up after a long chase.
-        if (Character* tc = w.character(f.target); tc && tc->id != c.id) {
-            const Plan& pl = ai.plan;
-            const InteractionDef* nd = pl.actionIndex + 1 < pl.actions.size()
-                                           ? w.content().interaction(pl.actions[pl.actionIndex + 1].interaction)
-                                           : nullptr;
-            // AL-108: up close for an act done by hand, a throw away for a hunt
-            const double reach = nd ? approachOf(w, *nd) : cfg.contactM;
-            const double dd = dist(c.pos, tc->pos);
-            if (!tc->body.alive) {
-                replanStep(w, c, "fsm.lost:target_gone");
-                return false;
-            }
-            if (dd <= reach) {
-                trace(w, c, 'F', "fsm.arrived", {{"target", f.target}});
-                c.ai.fsm = FsmState{};
-                ai.plan.actionIndex++;
-                return true;
-            }
-            if (w.now() - f.started > 48) {
-                replanStep(w, c, "fsm.lost:lost_track");
-                return false;
-            }
-            f.dest = {tc->pos.x + (c.pos.x - tc->pos.x) * reach / dd, tc->pos.y + (c.pos.y - tc->pos.y) * reach / dd};
-            f.timer = std::max<Tick>(f.timer, 2 * w.substeps());
+    // A moving target (a person, a herd): follow it, stop at the reach of
+    // the act that comes next; give up after a long chase.
+    if (Character* tc = w.character(f.target); tc && tc->id != c.id) {
+        const Plan& pl = ai.plan;
+        const InteractionDef* nd = pl.actionIndex + 1 < pl.actions.size()
+                                       ? w.content().interaction(pl.actions[pl.actionIndex + 1].interaction)
+                                       : nullptr;
+        // AL-108: up close for an act done by hand, a throw away for a hunt
+        const double reach = nd ? approachOf(w, *nd) : cfg.contactM;
+        const double dd = dist(c.pos, tc->pos);
+        if (!tc->body.alive) {
+            replanStep(w, c, "fsm.lost:target_gone");
+            return BtStatus::Failure;
         }
-        const double d = dist(c.pos, f.dest);
-        // AL-115: mud, ice and steep ground slow the step; the walk takes the ticks it needs
-        // LR-159: a long walk on one's own beast; riding or driving, the step is the mount's / the team's
-        if (w.now() - f.started <= 1) autoRideStart(w, c, f.dest);
-        // LR-209: the walk goes on at every substep, a substep's share of the tick's metres
-        const double walkT = walkOf(w, c);
-        const double perSub = walkT / w.substeps();
-        const double step = perSub * stepMoveFactor(w, c.pos, f.dest, walkT) * transportSpeedMult(w, c);
-        if (d <= step || (f.timer <= 1 && step >= perSub)) {
-            c.pos = f.dest;
-        } else {
-            c.pos.x += (f.dest.x - c.pos.x) * step / d;
-            c.pos.y += (f.dest.y - c.pos.y) * step / d;
-            if (f.timer <= 1) f.timer = 2;
-        }
-        --f.timer;
-        if (dist(c.pos, f.dest) < 1e-6) {
+        if (dd <= reach) {
             trace(w, c, 'F', "fsm.arrived", {{"target", f.target}});
-            c.ai.fsm = FsmState{};
-            ai.plan.actionIndex++;
-            return true;
+            return BtStatus::Success;
         }
-        return false;
+        if (w.now() - f.started > 48) {
+            replanStep(w, c, "fsm.lost:lost_track");
+            return BtStatus::Failure;
+        }
+        f.dest = {tc->pos.x + (c.pos.x - tc->pos.x) * reach / dd, tc->pos.y + (c.pos.y - tc->pos.y) * reach / dd};
+        f.timer = std::max<Tick>(f.timer, 2 * w.substeps());
     }
+    const double d = dist(c.pos, f.dest);
+    // AL-115: mud, ice and steep ground slow the step; the walk takes the ticks it needs
+    // LR-159: a long walk on one's own beast; riding or driving, the step is the mount's / the team's
+    if (w.now() - f.started <= 1) autoRideStart(w, c, f.dest);
+    // LR-209: the walk goes on at every substep, a substep's share of the tick's metres
+    const double walkT = walkOf(w, c);
+    const double perSub = walkT / w.substeps();
+    const double step = perSub * stepMoveFactor(w, c.pos, f.dest, walkT) * transportSpeedMult(w, c);
+    if (d <= step || (f.timer <= 1 && step >= perSub)) {
+        c.pos = f.dest;
+    } else {
+        c.pos.x += (f.dest.x - c.pos.x) * step / d;
+        c.pos.y += (f.dest.y - c.pos.y) * step / d;
+        if (f.timer <= 1) f.timer = 2;
+    }
+    --f.timer;
+    if (dist(c.pos, f.dest) < 1e-6) {
+        trace(w, c, 'F', "fsm.arrived", {{"target", f.target}});
+        return BtStatus::Success;
+    }
+    return BtStatus::Running;
+}
+
+// Leaf `perform`: the act for its duration. Success when it is done (f.missed: the target got away).
+BtStatus btPerform(World& w, Character& c) {
+    AiState& ai = c.ai;
+    FsmState& f = ai.fsm;
+    const AiConfig& cfg = w.content().config;
     const InteractionDef* d = w.content().interaction(f.interaction);
     if (!d) {
         replanStep(w, c, "fsm.unknown_action:" + f.interaction);
-        return false;
+        return BtStatus::Failure;
     }
     WorldObject* target = w.object(f.target);
     Character* creature = (d->targetsCreature() || d->targetsCharacter()) ? w.character(f.target) : nullptr;
@@ -303,19 +309,17 @@ bool tickFsm(World& w, Character& c) {
         }
     }
     // LR-152: a body spent to the bottom stands and catches its breath (staminaTick)
-    if (c.body.stalledAt == w.now() && !d->continuous) return false;
+    if (c.body.stalledAt == w.now() && !d->continuous) return BtStatus::Running;
     --f.timer;
     if (d->continuous) {
         applyEffects(w, c, *d, target, creature);
         const EvalCtx x{w, c, target, nullptr};
         if ((d->hasUntil && evalCondition(x, d->until)) || f.timer <= 0) {
-            trace(w, c, 'F', "fsm.done", {{"action", d->id}});
-            finishAction(w, c);
-            return true;
+            return BtStatus::Success; // the continuous act's effects are applied: done
         }
-        return false;
+        return BtStatus::Running;
     }
-    if (f.timer > 0) return false;
+    if (f.timer > 0) return BtStatus::Running;
     std::string why;
     // Game moves: a group that bolted out of reach during the act means a
     // miss (on_fail), not a lost plan.
@@ -323,13 +327,23 @@ bool tickFsm(World& w, Character& c) {
                         dist(creature->pos, c.pos) > reachOf(w, *d);
     if (!canPerform(w, c, *d, target, &why, !(creature && creature->isAnimal()), creature)) {
         replanStep(w, c, "fsm.lost:" + why);
-        return false;
+        return BtStatus::Failure;
     }
-    if (bolted) {
+    if (bolted) f.missed = true; // the effects leaf applies on_fail
+    return BtStatus::Success;
+}
+
+// Leaf `effects`: the act's effects (on_fail after a miss), its trade offer, craft and talk.
+BtStatus btEffects(World& w, Character& c) {
+    AiState& ai = c.ai;
+    FsmState& f = ai.fsm;
+    const InteractionDef* d = w.content().interaction(f.interaction);
+    if (!d || d->continuous) return BtStatus::Success; // continuous acts applied theirs while performed
+    WorldObject* target = w.object(f.target);
+    Character* creature = (d->targetsCreature() || d->targetsCharacter()) ? w.character(f.target) : nullptr;
+    if (f.missed) {
         applyEffectList(w, c, d->onFail, nullptr, creature);
-        trace(w, c, 'F', "fsm.done", {{"action", d->id}});
-        finishAction(w, c);
-        return true;
+        return BtStatus::Success;
     }
     applyEffects(w, c, *d, target, creature);
     tradeOnAct(w, c, *d, creature); // AL-75: a trade act makes its offer when done
@@ -342,7 +356,35 @@ bool tickFsm(World& w, Character& c) {
         const Json params = p.stepIndex < p.steps.size() ? p.steps[p.stepIndex].params : Json::object();
         runConversation(w, c, *creature, params);
     }
-    trace(w, c, 'F', "fsm.done", {{"action", d->id}});
+    return BtStatus::Success;
+}
+
+namespace {
+
+// One tick of the body: a Wait, else the plan action's behaviour tree. Returns true when
+// the running action finished this tick.
+bool tickFsm(World& w, Character& c) {
+    AiState& ai = c.ai;
+    FsmState& f = ai.fsm;
+    if (f.state == "Idle") return false;
+    if (f.state == "Wait") {
+        if (--f.timer <= 0) c.ai.fsm = FsmState{};
+        return f.timer <= 0;
+    }
+    const bool walking = f.state == "Move";
+    const BtBook& book = btBook(w.content());
+    const BtTree* t = nullptr;
+    if (!f.bt.empty())
+        if (auto it = book.trees.find(f.bt); it != book.trees.end()) t = &it->second;
+    if (!t) t = book.treeFor(w.content().interaction(f.interaction), walking);
+    const BtStatus st = t ? tickBt(w, c, *t) : BtStatus::Failure;
+    if (st != BtStatus::Success) return false;
+    if (walking) {
+        c.ai.fsm = FsmState{};
+        ai.plan.actionIndex++;
+        return true;
+    }
+    trace(w, c, 'F', "fsm.done", {{"action", f.interaction}});
     finishAction(w, c);
     return true;
 }
