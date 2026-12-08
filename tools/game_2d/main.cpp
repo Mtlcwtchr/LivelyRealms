@@ -80,6 +80,7 @@ using socket_t = int;
 #include "sim/building.hpp"
 #include "sim/loc.hpp"
 #include "sim/social_chain.hpp"
+#include "sim/talk_circle.hpp"
 #include "sim/speech_feed.hpp"
 #include "sim/combat_show.hpp"
 #include "sim/worldgen.hpp"
@@ -200,6 +201,9 @@ long long talkKey(const World& w, int player) {
     const Character* me = w.character(c2::controlledBy(w, player));
     if (!me) return 0;
     const EntityId with = lr::sim::pendingInvite(*me) != kNone ? lr::sim::pendingInvite(*me) : lr::sim::ledTalkWith(*me);
+    // LR-266: a talk circle of three and more the player's person stands in holds the world too
+    if (with == kNone && me->ai.circle.active() && lr::sim::circleMembers(w, me->ai.circle.host).size() >= 3)
+        return (long long)(me->ai.circle.host) * 1000003LL + (long long)me->ai.circle.joined + 7;
     return with == kNone ? 0 : (long long)(with) * 1000003LL + (long long)me->ai.social.since + 1;
 }
 
@@ -384,7 +388,7 @@ std::string handleCmd(App& a, const Json& body) {
         return r.result == "ok" ? std::string() : r.result;
     } else if (op == "say_topic") {
         // AL-98: the player's person brings a topic of the talk window up
-        const std::string why = c2::sayTopic(w, controlled(a), body.value("target", kNone), body.value("index", -1));
+        const std::string why = c2::sayTopic(w, controlled(a), body.value("target", kNone), body.value("index", -1), body.value("all", false));
         a.lastResult[pl] = "say_topic: " + (why.empty() ? std::string("ok") : why);
         return why.empty() ? "ok" : "rejected:" + why;
     } else return "unknown op";

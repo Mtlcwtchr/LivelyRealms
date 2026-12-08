@@ -11,6 +11,7 @@
 #include "sim/dialogue_say.hpp"
 #include "sim/rumors.hpp"
 #include "sim/ai.hpp"
+#include "sim/ambient.hpp"
 #include "sim/craft_sim.hpp"
 #include "sim/memory_budget.hpp"
 #include "sim/building.hpp"
@@ -19,6 +20,7 @@
 #include "sim/gear.hpp"
 #include "sim/stamina.hpp"
 #include "sim/social_chain.hpp"
+#include "sim/talk_circle.hpp"
 #include "sim/trade.hpp"
 #include "sim/village_life.hpp"
 #include "sim/realm.hpp"
@@ -659,6 +661,8 @@ void thinkCharacter(World& w, Character& c) {
                    ai.queue.end());
     // AL-40: a social chain holds the body (the actor drives the pair, the
     // target and a follower wait on it); its end hands the act back to the plan.
+    // LR-266: a talk circle holds the body of an NPC in it (its host drives it, also from a chain)
+    const bool inCircle = tickCircle(w, c);
     if (c.ai.social.active()) {
         std::string why;
         const bool actor = c.ai.social.role == "actor";
@@ -673,6 +677,7 @@ void thinkCharacter(World& w, Character& c) {
         }
         if (actor) return; // the next act starts at the next tick
     }
+    if (inCircle) return;
     if (c.controller.isPlayer()) playerThink(w, c);
     else aiThink(w, c);
     // Statistics for the report (what this tick was spent on).
@@ -749,7 +754,7 @@ void fineCharacter(World& w, Character& c) {
 }
 
 // The day's passes, in their order. LR-211: each on a substep of its own.
-static constexpr int kDailyPasses = 12;
+static constexpr int kDailyPasses = 13;
 static void dailyPass(World& world, int k) {
     switch (k) {
     case 0: { StepProf::Scope ps(world.prof, "animalsDaily"); animalsDaily(world); } break;
@@ -762,8 +767,9 @@ static void dailyPass(World& world, int k) {
     case 7: { StepProf::Scope ps(world.prof, "cultureDaily"); cultureDaily(world); } break; // LR-155: bonds to culture, piety and conversion, the settlements' traditions
     case 8: { StepProf::Scope ps(world.prof, "ritesDaily"); ritesDaily(world); } break;     // LR-171: the rites of the day per settlement, deferred prayers come due
     case 9: { StepProf::Scope ps(world.prof, "pantheonDaily"); pantheonDaily(world); } break; // LR-169: the gods' standing and favour, prayers due, the world laws, identification
-    case 10: { StepProf::Scope ps(world.prof, "budgetDaily"); budgetDaily(world); } break;  // AL-83: each person keeps what his share of the memory budget allows
-    case 11: { StepProf::Scope ps(world.prof, "rumorsDaily"); rumorsDaily(world); } break;  // LR-262: rumours cool, spread in counted settlements, reach newcomers
+    case 10: { StepProf::Scope ps(world.prof, "ambientDaily"); ambientDaily(world); } break; // LR-259: the weather, the fields, the home, work, kin noticed as observations
+    case 11: { StepProf::Scope ps(world.prof, "budgetDaily"); budgetDaily(world); } break;  // AL-83: each person keeps what his share of the memory budget allows
+    case 12: { StepProf::Scope ps(world.prof, "rumorsDaily"); rumorsDaily(world); } break;  // LR-262: rumours cool, spread in counted settlements, reach newcomers
     default: break;
     }
 }
@@ -837,6 +843,7 @@ void installAi(World& w) {
     installTransport(w); // LR-159: before control, it takes the transport.* performs
     installControl(w);
     installSocial(w);
+    installCircle(w);
     installBuilding(w);
     installCrafting(w);
     installGear(w);

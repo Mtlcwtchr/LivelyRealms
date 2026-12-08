@@ -229,6 +229,22 @@ struct SocialLink {
     bool active() const { return !chain.empty(); }
 };
 
+// LR-266: a seat in a talk circle - several people talking together (the
+// player's person among them or not). The circle is the set of people whose
+// seat names the same host; the host's seat keeps the circle's own state.
+struct TalkSeat {
+    EntityId host = kNone;     // the circle (= its host's id); kNone: in none
+    Tick joined = 0;           // when this one came to it
+    Tick lastSpoke = -1;       // the last tick this one said a line in it
+    // the host's seat only: the circle's state
+    EntityId awaiting = kNone; // the player's person a line was said to, the circle waits for their answer
+    Tick awaitSince = 0;
+    EntityId lastSpeaker = kNone, lastTo = kNone; // who said the last line to whom (kNone: to all)
+    Tick nextJoin = 0;         // the next look for passers-by who may join
+    int beats = 0;             // exchanges so far
+    bool active() const { return host != kNone; }
+};
+
 struct WeightMod {
     std::string target; // goal:<id>
     double delta = 0.0;
@@ -299,6 +315,7 @@ struct AiState {
     AiStats stats;
     SocialLink social;      // a joint act or a follow in progress (AL-40)
     SocialLink followAfter; // a follow put aside while its leader does a joint act with this follower
+    TalkSeat circle;        // LR-266: the talk circle this one stands in
 };
 
 // AL-92: a person's place in the wider world (sim/realm.hpp) - the same fields

@@ -1,6 +1,8 @@
 // Social chains (AL-40): see social_chain.hpp.
 
 #include "sim/social_chain.hpp"
+#include "sim/social_talk.hpp"
+#include "sim/talk_circle.hpp"
 #include "sim/data_fs.hpp"
 
 #include <algorithm>
@@ -14,6 +16,7 @@
 #include "sim/dialogue_say.hpp"
 #include "sim/news.hpp"
 #include "sim/memory_talk.hpp"
+#include "sim/ambient.hpp"
 #include "sim/ai.hpp"
 #include "sim/character.hpp"
 #include "sim/content.hpp"
@@ -24,6 +27,7 @@
 namespace lr::sim {
 
 namespace fs = std::filesystem;
+using namespace social_detail;
 
 namespace {
 
@@ -74,6 +78,11 @@ SocialChainDef parseChain(const std::string& id, const Json& j) {
                                                     [](const SocialStage& s) { return s.state == "Talk"; });
     return sc;
 }
+
+} // namespace
+
+// LR-266: shared with the talk circle (talk_circle.cpp) through social_talk.hpp
+namespace social_detail {
 
 Character* partnerOf(World& w, const Character& c) {
     Character* p = w.character(c.ai.social.partner);
@@ -150,7 +159,7 @@ Tick stageTicks(const SocialStage& s, const InteractionDef& d) {
 // journal). The beat's intent for the talk's group first ("talk_body.joke"),
 // then the beat alone; `content` (a thing to tell) before both.
 void talkLine(World& w, Character& speaker, Character& listener, const SocialChainDef& sc, const std::string& act,
-              const std::string& beat, const MenuTopic* topic = nullptr, bool byGroup = true) {
+              const std::string& beat, const MenuTopic* topic, bool byGroup) {
     if (sc.talk.empty()) return;
     std::map<std::string, Ref> args;
     args["action"] = Ref{"text", kNone, "interaction." + sc.id + ".name", 0.0, {}};
@@ -182,12 +191,16 @@ void talkBeat(World& w, Character& a, Character& t, const SocialChainDef& sc, in
     // AL-111: nothing new to tell: the news both know is talked over, a story is one's own past
     // LR-158: or a moment one lived through (memory_talk.json talks: which goes first on this turn)
     // (a busy listener still hears a moment out and answers it over his work)
+    // LR-259: or the world around (small talk): a hot observation (the roof fell in, the first
+    // snow) before the news and moments, the rest only when there is nothing better
     if (!topic) {
         const int turnNo = beat / 2;
+        if (!hearerBusy && smallTalk(w, teller, hearer, sc.talk, turnNo, true)) return;
         const bool momentFirst = momentsFirst(w, sc.talk, turnNo);
         if (momentFirst && talkOverMoments(w, teller, hearer, sc.talk, turnNo)) return;
         if (!hearerBusy && talkOverNews(w, teller, hearer, sc.talk, turnNo)) return;
         if (!momentFirst && talkOverMoments(w, teller, hearer, sc.talk, turnNo)) return;
+        if (smallTalk(w, teller, hearer, sc.talk, turnNo)) return;
     }
     talkLine(w, teller, hearer, sc, "inform", "talk_body", topic);
     if (topic && topic->act == "tell_news" && !hearerBusy) { // AL-111: the other takes the news in
@@ -205,6 +218,10 @@ void talkBeat(World& w, Character& a, Character& t, const SocialChainDef& sc, in
     talkLine(w, hearer, teller, sc, "inform", reply, nullptr, reply == "talk_reply" || reply == "talk_reply_busy");
 }
 
+} // namespace social_detail
+
+namespace {
+
 void startStage(World& w, Character& a, Character& t, const SocialRules& R, const SocialChainDef& sc,
                 const InteractionDef& d, int i) {
     const SocialStage& s = sc.stages[static_cast<size_t>(i)];
@@ -217,7 +234,9 @@ void startStage(World& w, Character& a, Character& t, const SocialRules& R, cons
     show(a, s.state, sc.id, t.id, s.actorAnim, ticks, w.now());
     if (!t.ai.social.aside) show(t, s.state, sc.id, a.id, s.targetAnim, ticks, w.now());
     trace(w, a, 'F', "social.stage", {{"action", sc.id}, {"stage", i}, {"who", t.id}, {"anim", s.actorAnim}});
-    if (i == 0) talkBeat(w, a, t, sc, 0);
+    // LR-266: two talking are a circle others may join
+    if (i == 0 && sc.talkOnly && !sc.talk.empty() && !t.ai.social.aside) formCircle(w, a, t);
+    if (i == 0 && !circleTalks(w, a)) talkBeat(w, a, t, sc, 0);
 }
 
 // The place the pair goes to: of the actor's or the target's household,
@@ -313,6 +332,8 @@ void decide(World& w, Character& a, Character& t, const SocialRules& R, const So
         show(a, "Talk", sc.id, t.id, "talk", R.playerTalkTicks, w.now());
         show(t, "Talk", sc.id, a.id, "talk", R.playerTalkTicks, w.now());
         trace(w, a, 'C', "social.led_by_player", {{"action", sc.id}, {"who", t.id}});
+        formCircle(w, t, a); // LR-266: others may join the player's talk
+        openSmallTalk(w, a, t, sc.talk.empty() ? "chat" : sc.talk); // LR-259: he opens on the world around; the player answers
         return;
     }
     startStage(w, a, t, R, sc, d, 0);
@@ -395,6 +416,51 @@ const SocialRules* socialRules(const Content& c) {
         }
         for (auto& [id, sc] : r->chains)
             if (sc.talk.empty() && sc.talkOnly) sc.talk = fallback;
+        // LR-266: the talk circle
+        if (j.contains("circle")) {
+            const Json k = j["circle"];
+            CircleRules& C = r->circle;
+            C.on = true;
+            C.joinEvery = k.value("join_every_ticks", C.joinEvery);
+            C.joinRadiusM = k.value("join_radius_m", C.joinRadiusM);
+            C.ringM = k.value("ring_m", C.ringM);
+            C.leaveM = k.value("leave_m", C.leaveM);
+            C.maxMembers = k.value("max_members", C.maxMembers);
+            C.chain = k.value("chain", C.chain);
+            C.playerFollowUp = k.value("player_follow_up", C.playerFollowUp);
+            C.playerAnswerTicks = k.value("player_answer_ticks", C.playerAnswerTicks);
+            const Json jn = k.value("join", Json::object());
+            C.joinBase = jn.value("base", C.joinBase);
+            C.joinFamiliarity = jn.value("familiarity", C.joinFamiliarity);
+            C.joinAffinity = jn.value("affinity", C.joinAffinity);
+            C.joinIdle = jn.value("idle", C.joinIdle);
+            C.joinMood = jn.value("mood", C.joinMood);
+            C.joinMax = jn.value("max", C.joinMax);
+            C.joinTraits = jn.value("traits", C.joinTraits);
+            const Json lv = k.value("leave", Json::object());
+            C.patience = lv.value("patience_ticks", C.patience);
+            C.patienceTraits = lv.value("traits", C.patienceTraits);
+            C.leaveChance = lv.value("chance", C.leaveChance);
+            const Json sp = k.value("speak", Json::object());
+            C.speakBase = sp.value("base", C.speakBase);
+            C.justSpoke = sp.value("just_spoke", C.justSpoke);
+            C.toPlayer = sp.value("to_player", C.toPlayer);
+            C.speakTraits = sp.value("traits", C.speakTraits);
+            const Json ad = k.value("address", Json::object());
+            C.toAll = ad.value("all", C.toAll);
+            C.addrBase = ad.value("base", C.addrBase);
+            C.addrFamiliarity = ad.value("familiarity", C.addrFamiliarity);
+            C.addrAffinity = ad.value("affinity", C.addrAffinity);
+            C.addrTopic = ad.value("topic", C.addrTopic);
+            const Json rc = k.value("react", Json::object());
+            C.reactChance = rc.value("chance", C.reactChance);
+            C.agreeAffinity = rc.value("agree_affinity", C.agreeAffinity);
+            C.frownAffinity = rc.value("frown_affinity", C.frownAffinity);
+            C.frownEnmity = rc.value("frown_enmity", C.frownEnmity);
+            C.reactShift = rc.value("shift", C.reactShift);
+            if (!r->chains.count(C.chain))
+                throw std::runtime_error("social_chains.json: circle.chain '" + C.chain + "' is no talk chain");
+        }
     }
     return (cache[data::cacheKey(c.dir)] = std::move(r)).get();
 }
@@ -419,6 +485,8 @@ std::string socialBlock(const World& w, const Character& actor, const Character&
         if (fam < sc.minFamiliarity && target.status.family != actor.status.family) return "stranger";
     }
     if (unable(w, target)) return "busy:unable";
+    // LR-266: one talking in a circle is talked to there (a passer-by joins it)
+    if (target.ai.circle.active() && target.ai.circle.host != actor.ai.circle.host) return "busy:circle";
     const SocialLink& tl = target.ai.social;
     // Following the very actor is no obstacle: the follow waits for the act.
     if (tl.active() && !(tl.role == "follower" && tl.partner == actor.id && tl.phase == "follow")) return "busy:engaged";
@@ -456,6 +524,11 @@ bool beginSocial(World& w, Character& actor, Character& target, const Interactio
     if (actor.ai.social.active() && actor.ai.social.role == "target") return why = "busy:engaged", false;
     if (const std::string b = socialBlock(w, actor, target, *sc); !b.empty()) {
         why = "refused:" + d.id + ":" + b;
+        // LR-266: one who comes to talk to a member of a talk circle joins the circle
+        if (b == "busy:circle" && sc->talkOnly && joinCircle(w, actor, target.ai.circle.host, "talks_to:" + std::to_string(target.id))) {
+            why = "joined_circle";
+            return false;
+        }
         trace(w, actor, 'C', "social.blocked", {{"action", sc->id}, {"who", target.id}, {"why", b}});
         // AL-73: one awake but busy says so, not a silent nothing
         if (b.rfind("busy:", 0) == 0 && b != "busy:unable" && target.ai.fsm.state != "Sleep" && !target.isAnimal())
@@ -696,12 +769,17 @@ SocialStep tickSocial(World& w, Character& c, std::string& why) {
             c.ai.fsm.dest = c.pos;
             return SocialStep::Running;
         }
-        if (!left) {
+        const bool circle = circleTalks(w, c); // LR-266: the circle talks on
+        if (!left && !circle) {
             talkLine(w, c, *t, *sc, "farewell", "talk_bye");
             talkLine(w, *t, c, *sc, "farewell", "talk_bye");
         }
         trace(w, c, 'F', "social.done", {{"action", l.chain}, {"who", t->id}, {"led", true}});
         closePair(w, c, t);
+        if (!circle) {
+            leaveCircle(w, c, "talk_over", false);
+            if (left) leaveCircle(w, *t, "talk_over", false);
+        }
         return SocialStep::Done;
     }
     if (l.phase == "refused") {
@@ -742,7 +820,8 @@ SocialStep tickSocial(World& w, Character& c, std::string& why) {
             }
             const SocialStage& cur = sc->stages[static_cast<size_t>(l.stage)];
             const Tick beat = stageTicks(cur, *d) - (l.until - w.now());
-            if (l.stage == 0 && beat > 0) talkBeat(w, c, *t, *sc, static_cast<int>(beat));
+            // LR-266: three and more talk as a circle (its host's beats)
+            if (l.stage == 0 && beat > 0 && !circleTalks(w, c)) talkBeat(w, c, *t, *sc, static_cast<int>(beat));
             return SocialStep::Running;
         }
         const SocialStage& s = sc->stages[static_cast<size_t>(l.stage)];
@@ -761,7 +840,8 @@ SocialStep tickSocial(World& w, Character& c, std::string& why) {
                     break;
                 }
         // AL-73: a talk of some length ends with a goodbye from both (LR-204: after what came of it)
-        if (sc->talkOnly && stageTicks(sc->stages.front(), *d) >= 2) {
+        const bool circle = circleTalks(w, c); // LR-266: the circle talks on, no goodbyes
+        if (sc->talkOnly && stageTicks(sc->stages.front(), *d) >= 2 && !circle) {
             talkLine(w, c, *t, *sc, "farewell", "talk_bye");
             talkLine(w, *t, c, *sc, "farewell", t->ai.social.aside ? "talk_bye_busy" : "talk_bye");
         }
@@ -771,6 +851,11 @@ SocialStep tickSocial(World& w, Character& c, std::string& why) {
         }
         trace(w, c, 'F', "social.done", {{"action", l.chain}, {"who", t->id}});
         closePair(w, c, t);
+        // LR-266: a talk of two that is over ends its circle (one with the player's person stays:
+        // the talk window ends it)
+        if (!circle && sc->talkOnly && !c.controller.isPlayer() && !t->controller.isPlayer() && c.ai.circle.active() &&
+            c.ai.circle.host == t->ai.circle.host)
+            leaveCircle(w, c, "talk_over", false);
         return SocialStep::Done;
     }
     why = "social.bad_phase:" + l.phase;
