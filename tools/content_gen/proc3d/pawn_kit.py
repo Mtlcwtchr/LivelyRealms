@@ -243,8 +243,8 @@ def garment(body, mat_name, pin_sides=(1, -1), right_drop=0.0, RX=0.27, RY=0.165
                     p = ridge.lerp(Vector((tx, ty, ridge.z - 0.10)), t) if j else ridge
                 elif ax <= 0.07:                                 # neckline, free
                     p = Vector((tx, ty * 0.75, 0.915 - 0.08 * t))
-                else:                                            # armhole, free
-                    p = Vector((tx, ty * (0.4 + 0.6 * t), 0.86 - 0.09 * t))
+                else:                                            # armhole, free; high and closed enough that
+                    p = Vector((tx, ty * (0.6 + 0.4 * t), 0.905 - 0.1 * t))   # no skin shows (armless pawn)
             if right_drop and tx < 0.07 and j < K + 4:
                 k = min(1.0, (0.07 - tx) / 0.24)
                 p = Vector((p.x, p.y if j >= K else ty * (0.75 + 0.25 * k),

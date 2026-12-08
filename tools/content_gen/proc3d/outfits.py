@@ -1,12 +1,15 @@
 """LR-251: dress the hand-made pawn bodies by culture belt (recipes/pawn_outfits.json) and save one .blend each.
 
 The bodies, heads, hands and face anchors come from models/pawn_base.blend (fem) and pawn_male.blend (male);
-everything worn is rebuilt here: the garment is cloth-simulated (pawn_kit.garment), capes are cloth panels
-draped over body + garment, hair/hats are shells over the head (pawn_kit.head_shell) plus braids and locks,
-jewellery is small meshes placed by ray casts. Colours are natural dyes from the recipe file.
+everything worn is rebuilt here: the garment is cloth-simulated (pawn_kit.garment), capes hang from the
+shoulders and are pushed out of body + garment by ray casts (recipe "capes"), hair/hats are shells over the
+head (pawn_kit.head_shell) plus braids, locks and the bashlyk's bent point, jewellery is small meshes placed by
+ray casts. Colours are natural dyes from the recipe file.
 
-  python outfits.py recipes/pawn_outfits.json out_dir [id ...]     (bpy 5.x, headless)
+  python outfits.py recipes/pawn_outfits.json out_dir [id ...]     (bpy 5.x module, headless)
+  blender -b --factory-startup -P outfits.py -- recipes/pawn_outfits.json out_dir [id ...]
   then: LR_FRAMES=1 python scene6.py out_dir/<id>.blend gbuf_dir ; python pawn_sheet.py ...
+        export_gltf.py for the glTF layers + content/art3d/pawn_layers.json
 """
 import json
 import math
@@ -285,86 +288,112 @@ def plaques(rgb):
         K.parent_keep(o, bpy.data.objects["body"])
 
 
-def cape(spec, wear):
-    """a cloth panel pinned along an arc over the shoulders and across the back (cloak, brat, shawl),
-    draped over body + garment with the cloth solver, baked"""
+CAPE_DEF = {"a0": 120, "length": 0.5, "widen": 0.15, "folds": 7, "fold_amp": 0.02, "clear": 0.014,
+            "rx": 0.205, "ry": 0.125, "yc": 0.01, "hem_wave": 0.012, "side_widen": 0.4}
+
+
+def cape(spec, wear, shapes):
+    """a cloak panel hung from an arc over the shoulders and across the back (cloak, brat, shawl).
+    No cloth solver (it crumpled the thin panel on the body): every column falls straight down from its pin
+    and is pushed out of body + garment by ray casts (never inside), the hem flares, soft vertical folds
+    are added outward only. Shape keys per kind in the recipe ("capes")."""
     body = bpy.data.objects["body"]
-    kind = spec["kind"]
-    colo = collider_of([body] + wear)
-    bvh = BVHTree.FromObject(colo, bpy.context.evaluated_depsgraph_get())
-    # pinned arc over the shoulders and across the back: angle span, drop length, flare of the hem
-    a0, length, widen = {"cloak": (125, 0.58, 0.18), "brat": (112, 0.44, 0.18), "shawl": (128, 0.52, 0.12)}[kind]
-    NV = 30
-    top, out_dirs = [], []
-    for k in range(25):
-        a = math.radians(-a0 + 2 * a0 * k / 24)
-        x, y = 0.205 * math.sin(a), 0.125 * math.cos(a) + 0.01
+    P = dict(CAPE_DEF)
+    P.update(shapes.get(spec["kind"], {}))
+    P.update(spec.get("shape", {}))
+    bvh = bvh_of([body] + wear)
+    NU, NV = 41, 34
+    yc = P["yc"]
+    cols = []
+    for i in range(NU):
+        u = i / (NU - 1) * 2 - 1
+        a = math.radians(P["a0"] * u)
+        x, y = P["rx"] * math.sin(a), P["ry"] * math.cos(a) + yc
         p = surface(bvh, Vector((x, y, 1.5)), Vector((0, 0, -1)), Vector((x, y, 0.9)))
-        top.append(Vector((x, y, max(p.z + 0.014, 0.86))))
-        out_dirs.append(Vector((math.sin(a), math.cos(a), 0)).normalized())
-    NU = len(top)
+        d = Vector((x, y - yc, 0))
+        r0 = d.length
+        d.normalize()
+        ztop = max(p.z + 0.012, 0.86)
+        rows = []
+        r = r0
+        for j in range(NV + 1):
+            t = j / NV
+            z = ztop - P["length"] * t
+            h = bvh.ray_cast(Vector((d.x * 1.0, yc + d.y * 1.0, z)), -d)
+            rs = (Vector((h[0].x, h[0].y - yc, 0)).length if h[0] else 0.0) + P["clear"]
+            r = max(r, rs)
+            rows.append([t, z, r, rs])
+        cols.append((u, a, d, rows))
+    for _ in range(4):       # smooth the radii across columns and rows, then push out of the body again
+        R = [[row[2] for row in c[3]] for c in cols]
+        for i in range(NU):
+            for j in range(1, NV + 1):
+                nb = [R[k][j] for k in (i - 1, i + 1) if 0 <= k < NU] + [R[i][j - 1]] + ([R[i][j + 1]] if j < NV else [])
+                cols[i][3][j][2] = max(0.5 * R[i][j] + 0.5 * sum(nb) / len(nb), cols[i][3][j][3])
     bm = bmesh.new()
-    rows = []
-    for j in range(NV + 1):
-        t = j / NV
-        row = []
-        for i, p in enumerate(top):
-            o = out_dirs[i] * (0.012 + 0.05 * min(1.0, t * 3) + widen * t * t)
-            row.append(bm.verts.new(Vector((p.x, p.y, p.z - length * t)) + o))
-        rows.append(row)
-    for j in range(NV):
-        for i in range(NU - 1):
-            bm.faces.new((rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]))
-    me = bpy.data.meshes.new("cape")
-    bm.to_mesh(me)
-    bm.free()
-    ob = bpy.data.objects.new("cape", me)
-    bpy.context.scene.collection.objects.link(ob)
-    pin = ob.vertex_groups.new(name="pin")
-    pin.add(list(range(NU)), 1.0, "REPLACE")
-    cl = ob.modifiers.new("cloth", "CLOTH")
-    s = cl.settings
-    s.quality = 10
-    s.mass = 0.25
-    s.tension_stiffness = s.compression_stiffness = 15
-    s.shear_stiffness = 5
-    s.bending_stiffness = 1.5
-    s.air_damping = 1.5
-    s.vertex_group_mass = "pin"
-    cl.collision_settings.use_self_collision = True
-    cl.collision_settings.self_distance_min = 0.004
-    cl.collision_settings.distance_min = 0.008
-    cl.point_cache.frame_start = 1
-    cl.point_cache.frame_end = 50
-    sc = bpy.context.scene
-    for f in range(1, 51):
-        sc.frame_set(f)
-    dg = bpy.context.evaluated_depsgraph_get()
-    baked = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
-    ob.modifiers.clear()
-    ob.data = baked
-    sc.frame_set(1)
-    bpy.data.objects.remove(colo)
-    for p in baked.polygons:
-        p.use_smooth = True
-    sm = ob.modifiers.new("smooth", "CORRECTIVE_SMOOTH")
-    sm.iterations = 6
+    grid = []
+    for u, a, d, rows in cols:
+        side = P["side_widen"] + (1 - P["side_widen"]) * math.cos(a) ** 2   # flare most at the back
+        ph = P["folds"] * math.pi * u
+        colv = []
+        for t, z, r, rs in rows:
+            fold = P["fold_amp"] * min(1.0, t * 2.5) * (0.5 + 0.5 * math.sin(ph))
+            rr = r + P["widen"] * side * t * t + fold
+            zz = z - P["hem_wave"] * t ** 4 * (0.5 + 0.5 * math.sin(ph + 1.3))
+            colv.append(bm.verts.new(Vector((d.x * rr, yc + d.y * rr, zz))))
+        grid.append(colv)
+    for i in range(NU - 1):
+        for j in range(NV):
+            bm.faces.new((grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]))
+    zs = [v.co.z for v in bm.verts]
+    ob = link_new("cape", bm, cloth_material("cape", spec, min(zs), max(zs)), body)
     so = ob.modifiers.new("thick", "SOLIDIFY")
-    so.thickness = 0.012
-    so.offset = 1.0
-    zs = [v.co.z for v in baked.vertices]
-    baked.materials.append(cloth_material("cape", spec, min(zs), max(zs)))
-    K.parent_keep(ob, body)
+    so.thickness = 0.01
+    so.offset = 0.0
+    sd = ob.modifiers.new("sub", "SUBSURF")
+    sd.levels = sd.render_levels = 1
     if spec.get("fur_collar"):
-        pts = [p + d * 0.02 + Vector((0, 0, 0.01)) for p, d in zip(top, out_dirs)]
-        fc = K.tube("fur_collar", pts, 0.035, flat_mat("fur_collar", col(spec["fur_collar"])), closed=False, nv=8)
-        noise_displace(fc, 0.02, 0.016)
-        K.parent_keep(fc, body)
+        fur_collar(col(spec["fur_collar"]), wear + [ob])
     if spec.get("brooch"):
-        p = top[0]
-        b = K.ellip("brooch", (p.x, p.y - 0.02, p.z - 0.015), (0.026, 0.012, 0.026), flat_mat("brooch", col(spec["brooch"])))
-        K.parent_keep(b, body)
+        ring_brooch(col(spec["brooch"]), wear + [ob], side=-1)
     return ob
+
+
+def fur_collar(rgb, wear):
+    """a thick fur roll lying round the neck on the cloak's top edge, closed in front under the chin"""
+    body = bpy.data.objects["body"]
+    bvh = bvh_of([body] + wear)
+    pts = []
+    for k in range(40):
+        a = 2 * math.pi * k / 40
+        x, y = 0.172 * math.sin(a), 0.122 * math.cos(a) + 0.008
+        p = surface(bvh, Vector((x, y, 1.5)), Vector((0, 0, -1)), Vector((x, y, 0.92)))
+        pts.append(Vector((x * 1.04, y * 1.04, min(p.z + 0.03, 0.93 if y < 0 else 1.0))))
+    o = K.tube("fur_collar", pts, 0.05, flat_mat("fur_collar", rgb), nv=10)
+    sd = o.modifiers.new("sub", "SUBSURF")
+    sd.levels = sd.render_levels = 1
+    noise_displace(o, 0.012, 0.026)
+    K.parent_keep(o, body)
+
+
+def ring_brooch(rgb, wear, side=-1):
+    """penannular brooch (ring + pin) on the front of the shoulder (side -1 = right), facing the camera"""
+    body = bpy.data.objects["body"]
+    bvh = bvh_of([body] + wear)
+    m = flat_mat("brooch", rgb)
+    x, z = side * 0.135, 0.875
+    h = surface(bvh, Vector((x, -1.0, z)), Vector((0, 1, 0)), Vector((x, -0.13, z)))
+    c = Vector((x, h.y - 0.018, z))
+    tilt = Matrix.Rotation(math.radians(-30), 3, "X")       # lean back toward the oblique camera
+    R = 0.034
+    ring = [c + tilt @ Vector((R * math.cos(t), 0, R * math.sin(t)))
+            for t in (math.radians(-60 + 300 * k / 23) for k in range(24))]
+    K.parent_keep(K.tube("brooch", ring, 0.0085, m, closed=False, nv=6), body)
+    for t in (math.radians(-60), math.radians(240)):           # knobbed terminals of the open ring
+        q = c + tilt @ Vector((R * math.cos(t), 0, R * math.sin(t)))
+        K.parent_keep(K.ellip("brooch", tuple(q), (0.013, 0.011, 0.013), m), body)
+    pin = [c + tilt @ Vector((0.012, -0.004, R + 0.016)), c + tilt @ Vector((-0.012, -0.004, -R - 0.03))]
+    K.parent_keep(K.tube("brooch", pin, 0.0055, m, closed=False, nv=6), body)
 
 
 def collar(spec, wear):
@@ -372,17 +401,20 @@ def collar(spec, wear):
     body = bpy.data.objects["body"]
     bvh = bvh_of([body] + wear)
     rings = spec["rings"]
-    r0, r1, NU, NV = 0.075, 0.2, 48, len(rings) * 2
+    r0, r1, NU, NV = 0.075, 0.2, 72, len(rings) * 5
     bm = bmesh.new()
     rows = []
+    prev = [0.95] * NU
     for j in range(NV + 1):
         r = r0 + (r1 - r0) * j / NV
         row = []
         for i in range(NU):
             a = 2 * math.pi * i / NU
-            x, y = r * math.sin(a) * 1.05, -r * math.cos(a) * 0.62 + 0.01
-            p = surface(bvh, Vector((x, y, 1.12)), Vector((0, 0, -1)), Vector((x, y, 0.9)))
-            row.append(bm.verts.new(Vector((x, y, p.z + 0.010))))
+            x, y = r * math.sin(a) * 1.05, -r * math.cos(a) * 0.56 + 0.005
+            p = surface(bvh, Vector((x, y, 1.12)), Vector((0, 0, -1)), Vector((x, y, 0.0)))
+            z = p.z + 0.02 if p.z > 0.8 else prev[i] - 0.006   # off the shoulders (back, sides): keep sloping
+            prev[i] = z
+            row.append(bm.verts.new(Vector((x, y, z))))
         rows.append(row)
     for j in range(NV):
         for i in range(NU):
@@ -391,7 +423,7 @@ def collar(spec, wear):
     g = G(m)
     v = g.nt.nodes.new("ShaderNodeCombineXYZ")
     g._in(v.inputs[0], g.m("DIVIDE", g.x, 1.05))
-    g._in(v.inputs[1], g.m("DIVIDE", g.m("SUBTRACT", g.y, 0.01), 0.62))
+    g._in(v.inputs[1], g.m("DIVIDE", g.m("SUBTRACT", g.y, 0.005), 0.56))
     ln = g.nt.nodes.new("ShaderNodeVectorMath")
     ln.operation = "LENGTH"
     g.nt.links.new(v.outputs[0], ln.inputs[0])
@@ -407,16 +439,24 @@ def collar(spec, wear):
     return o
 
 
-def torc(spec):
+def torc(spec, wear):
+    """open neck ring on the collarbones, its terminals in front: lies low and forward of the chin so the
+    oblique camera sees it over the beard line, pushed outside body + garment"""
     body = bpy.data.objects["body"]
+    bvh = bvh_of([body] + wear)
     m = flat_mat("torc", col(spec["color"]))
-    pts = []
-    for k in range(21):
-        a = math.radians(-155 + 310 * k / 20) + math.pi
-        pts.append(Vector((0.078 * math.sin(a), 0.07 * math.cos(a) + 0.008, 0.965 - 0.025 * math.cos(a))))
-    K.parent_keep(K.tube("torc", pts, 0.011, m, closed=False, nv=6), body)
+    r, pts = 0.0125, []
+    for k in range(25):
+        a = math.radians(24 + 312 * k / 24)            # 0 = front (-y), the gap is in front
+        d = Vector((math.sin(a), -math.cos(a), 0))
+        z = 0.948 - 0.032 * math.cos(a)
+        h = bvh.ray_cast(Vector((d.x, d.y - 0.005, z)), -d)
+        rs = Vector((h[0].x, h[0].y + 0.005, 0)).length if h[0] else 0.0
+        rr = max(math.hypot(0.118 * d.x, 0.102 * d.y), rs + r + 0.004)
+        pts.append(Vector((d.x * rr, d.y * rr - 0.005, z)))
+    K.parent_keep(K.tube("torc", pts, r, m, closed=False, nv=8), body)
     for p in (pts[0], pts[-1]):
-        K.parent_keep(K.ellip("torc_end", tuple(p), (0.017, 0.017, 0.017), m), body)
+        K.parent_keep(K.ellip("torc_end", tuple(p), (0.022, 0.02, 0.022), m), body)
 
 
 def brooches(spec, wear):
@@ -428,17 +468,19 @@ def brooches(spec, wear):
     for sx in (1, -1):
         p = surface(bvh, Vector((sx * 0.085, -1.0, 0.80)), Vector((0, 1, 0)), Vector((sx * 0.085, -0.12, 0.80)))
         ps.append(p)
-        K.parent_keep(K.ellip("brooch", (p.x, p.y - 0.010, p.z), (0.030, 0.013, 0.040), bm_), body)
+        # tortoise brooch: a big domed oval shell with a raised boss on top
+        K.parent_keep(K.ellip("brooch", (p.x, p.y - 0.014, p.z), (0.046, 0.022, 0.060), bm_), body)
+        K.parent_keep(K.ellip("brooch", (p.x, p.y - 0.034, p.z + 0.004), (0.016, 0.010, 0.020), bm_), body)
     mats = [flat_mat(f"bead_{c}", col(c)) for c in spec["beads"]]
     a, b = ps
-    n = 11
+    n = 9
     for k in range(n):
         t = (k + 0.5) / n
         p = a.lerp(b, t)
-        p = Vector((p.x, p.y - 0.012 - 0.02 * math.sin(math.pi * t), p.z - 0.11 * math.sin(math.pi * t)))
+        p = Vector((p.x, p.y - 0.012 - 0.02 * math.sin(math.pi * t), p.z - 0.07 - 0.10 * math.sin(math.pi * t)))
         q = surface(bvh, Vector((p.x, -1.0, p.z)), Vector((0, 1, 0)), p)
-        y = min(p.y, q.y - 0.012)
-        K.parent_keep(K.ellip("bead", (p.x, y, p.z), (0.011, 0.011, 0.011), mats[k % len(mats)], segs=(8, 6)), body)
+        y = min(p.y, q.y - 0.018)
+        K.parent_keep(K.ellip("bead", (p.x, y, p.z), (0.017, 0.016, 0.017), mats[k % len(mats)], segs=(10, 8)), body)
 
 
 # ------------------------------------------------------------------ hair, beards, hats
@@ -609,6 +651,38 @@ def lathe_cone(name, base_c, r0, h, tilt, mat, parent, n=16, rows=10):
     return link_new(name, bm, mat, parent)
 
 
+def bent_tip(name, base, mat, parent, n=16, nv=12):
+    """the soft point of a bashlyk: a felt wedge, flat side to side, rising from the crown and folding
+    back over the nape, rounded at the tip (not a stiff cone)"""
+    A = base
+    B = base + Vector((0, 0.02, 0.13))     # low rise, folded back early: a soft hump from the front
+    C = base + Vector((0, 0.21, 0.07))
+    bm = bmesh.new()
+    rings = []
+    X = Vector((1, 0, 0))
+    for k in range(n):
+        t = k / (n - 1)
+        p = K._qbez(A, B, C, t)
+        T = (K._qbez(A, B, C, min(1, t + 0.02)) - K._qbez(A, B, C, max(0, t - 0.02))).normalized()
+        N = T.cross(X).normalized()
+        f = (1 - t) ** 0.85
+        wx = 0.016 + 0.07 * f            # side to side: a soft wedge, not a spike from the front
+        wn = 0.016 + 0.095 * f           # front to back: broad at the crown
+        rings.append([bm.verts.new(p + X * wx * math.cos(2 * math.pi * i / nv) + N * wn * math.sin(2 * math.pi * i / nv))
+                      for i in range(nv)])
+    for k in range(n - 1):
+        for i in range(nv):
+            bm.faces.new((rings[k][i], rings[k][(i + 1) % nv], rings[k + 1][(i + 1) % nv], rings[k + 1][i]))
+    bm.faces.new(list(reversed(rings[0])))
+    tip = bm.verts.new(K._qbez(A, B, C, 1.0) + (C - B).normalized() * 0.012)
+    for i in range(nv):
+        bm.faces.new((rings[-1][i], rings[-1][(i + 1) % nv], tip))
+    o = link_new(name, bm, mat, parent)
+    sd = o.modifiers.new("sub", "SUBSURF")
+    sd.levels = sd.render_levels = 2
+    return o
+
+
 def hat(spec):
     head = bpy.data.objects["head"]
     m = flat_mat("hat", col(spec["color"]))
@@ -627,14 +701,14 @@ def hat(spec):
             K.parent_keep(t, head)
     elif st == "hood":    # bashlyk: felt hood over the ears and neck, a soft point bent back
         hair_shell("hat", [(0, 24), (40, 20), (55, -60), (180, -70)], 0.045, "hat", flare=0.01)
-        lathe_cone("hat_tip", HC + Vector((0, 0.04, 0.17)), 0.12, 0.22, -38, m, head)
+        bent_tip("hat_tip", HC + Vector((0, 0.05, 0.19)), m, head)
     elif st == "tall_cone":
         hair_shell("hat", [(0, 22), (180, 6)], 0.04, "hat")
         lathe_cone("hat_tip", HC + Vector((0, 0.03, 0.16)), 0.15, 0.42, -10, m, head)
 
 
 # ------------------------------------------------------------------ main
-def build(o, cuts, out_dir):
+def build(o, cuts, out_dir, shapes):
     names = load(o["base"])
     faces = {n for n in names if n.startswith("face_")}
     keep = KEEP | faces | {"hair", "locks", "bun", "beard"} | ({"band"} if o.get("headband") else set())
@@ -656,17 +730,18 @@ def build(o, cuts, out_dir):
     if o.get("brooches"):
         brooches(o["brooches"], wear)
     if o.get("torc"):
-        torc(o["torc"])
+        torc(o["torc"], wear)
     if o.get("cape"):
-        cape(o["cape"], wear)
+        cape(o["cape"], wear, shapes)
     path_ = os.path.join(out_dir, o["id"] + ".blend")
     bpy.ops.wm.save_as_mainfile(filepath=path_)
     return path_
 
 
 def main():
-    rec, out = sys.argv[1], sys.argv[2]
-    ids = sys.argv[3:]
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]   # bpy module or blender -b -P
+    rec, out = argv[0], argv[1]
+    ids = argv[2:]
     R = json.load(open(rec))
     DYES.update({k: v for k, v in R["dyes"].items()})
     DYES.update({k: v for k, v in R["skins"].items()})
@@ -675,7 +750,7 @@ def main():
         if ids and o["id"] not in ids:
             continue
         random.seed(o["id"])
-        print("LR251 built", build(o, R["cuts"], out), flush=True)
+        print("LR251 built", build(o, R["cuts"], out, R.get("capes", {})), flush=True)
 
 
 if __name__ == "__main__":

@@ -79,6 +79,12 @@
       "garment": {"cut": "kaftan", "base": "walnut", "edge": {"color": "madder"}, "fur_hem": "fur", "belt": "black_wool", "plaques": "gold"}
     }
   ],
+  "capes": {
+    "_doc": "outfits.cape: a panel hung from an arc over the shoulders (a0 = half span in deg, 0 = back), falls length m, pushed out of body+garment by clear m, hem flare widen (side_widen = share at the sides), outward folds",
+    "cloak": {"a0": 128, "length": 0.6, "widen": 0.2, "folds": 7, "fold_amp": 0.022},
+    "brat": {"a0": 132, "length": 0.62, "widen": 0.24, "folds": 6, "fold_amp": 0.024, "rx": 0.212},
+    "shawl": {"a0": 134, "length": 0.46, "widen": 0.12, "folds": 8, "fold_amp": 0.016, "hem_wave": 0.02}
+  },
   "cuts": {
     "_doc": "pawn_kit.garment parameters per cut",
     "chiton": {"RX": 0.27, "RY": 0.165, "flare_hem": 0.22},
