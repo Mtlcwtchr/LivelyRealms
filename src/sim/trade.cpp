@@ -17,6 +17,7 @@
 #include "sim/dialogue_say.hpp"
 #include "sim/gear.hpp"
 #include "sim/social_chain.hpp"
+#include "sim/taste.hpp"
 #include "sim/world.hpp"
 
 namespace lr::sim {
@@ -368,6 +369,11 @@ std::map<std::string, double> tasteOf(const World& w, const Character& c) {
 }
 
 double itemTaste(const World& w, const Character& c, const std::string& item) {
+    // LR-273: a thing in a taste domain (food, drink, weapon, armour, clothing) is weighed
+    // by the person's taste axes; the rest (tools, toys, faith...) by the categories below.
+    bool has = false;
+    const double like = liking(w, c, item, nullptr, &has);
+    if (has) return like;
     const auto t = tasteOf(w, c);
     double s = 0.0;
     for (const auto& cat : itemCategories(w.content(), item)) {

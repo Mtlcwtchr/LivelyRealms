@@ -11,6 +11,7 @@
 #include "sim/talk_circle.hpp"
 #include "sim/tones.hpp"
 #include "sim/trade.hpp"
+#include "sim/taste.hpp"
 
 namespace lr::client2d {
 
@@ -331,7 +332,16 @@ Json tradeJson(const World& w, const ViewText& t, EntityId meId, EntityId target
     j["coin"] = coin;
     j["their_coin"] = theirCoin;
     Json likes = Json::array(), dislikes = Json::array();
+    // LR-273: the strongest taste axes first (taste.axis.<id>.pos / .neg), then the old
+    // categories for what no axis covers (tools, toys, faith...)
+    const TasteRules* TR = tasteRules(C);
+    for (const auto& [ax, v] : tasteTop(w, *them, 4)) {
+        const std::string n = text(t, "taste.axis." + ax + (v > 0 ? ".pos" : ".neg"));
+        if (!n.empty()) (v > 0 ? likes : dislikes).push_back(n);
+    }
     for (const auto& [cat, v] : tasteOf(w, *them)) {
+        if (TR && std::find(TR->legacyCategories.begin(), TR->legacyCategories.end(), cat) == TR->legacyCategories.end())
+            continue;
         const std::string n = text(t, "trade.cat." + cat);
         if (n.empty()) continue;
         if (v > 0.2) likes.push_back(n);
