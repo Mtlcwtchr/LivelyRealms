@@ -255,5 +255,28 @@ class ServerTest(unittest.TestCase):
         self.assertEqual((root / "items.json").read_text(encoding="utf-8"), EXPANDED)
 
 
+class CatalogTest(unittest.TestCase):
+    """LR-270: content/ai/catalog/<система>.json — абстрактные шаблоны, каждый файл попадает в свою систему графа."""
+
+    def test_catalog_in_systems(self):
+        g = index.Graph(CONTENT)
+        g.build()
+        sysid = {s["i"]: s["id"] for s in g.systems}
+        files = sorted((CONTENT / "ai" / "catalog").glob("*.json"))
+        self.assertGreaterEqual(len(files), 14)
+        seen = set()
+        for f in files:
+            doc = json.loads(f.read_text(encoding="utf-8"))
+            ids = [t["id"] for t in doc["templates"]]
+            self.assertEqual(len(ids), len(set(ids)), f.name)
+            self.assertFalse(seen & set(ids), f.name)
+            seen |= set(ids)
+            for t in doc["templates"]:
+                self.assertTrue(t["id"].startswith("tpl_%s_" % doc["system"]), t["id"])
+            colls = [c for c in g.colls if "catalog/" + f.name in c.file.replace("\\", "/")]
+            self.assertTrue(colls, f.name)
+            self.assertEqual({sysid[c.system] for c in colls}, {doc["system"]}, f.name)
+
+
 if __name__ == "__main__":
     unittest.main()

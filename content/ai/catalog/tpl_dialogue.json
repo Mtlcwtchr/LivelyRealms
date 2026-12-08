@@ -1,0 +1,514 @@
+{
+ "_doc": "LR-270: каталог абстрактных шаблонов системы «dialogue» (одобрен 08.12). Шаблон = тип + роли + параметры/теги + веса + модификаторы; конкретика собирается в рантайме. Пока только описание: движок эти записи не читает, связи (influences) заполняются на этапе LR-269.",
+ "system": "dialogue",
+ "intro": [
+  "Акт — то, что делает реплика. Тема, тон и намерение — независимые параметры, не отдельные акты. Слова берутся из правил реплик по «акт × контекст»."
+ ],
+ "vocab": [],
+ "templates": [
+  {
+   "id": "tpl_dialogue_greet",
+   "name": "greet",
+   "group": "Контакт",
+   "params": "",
+   "desc": "приветствие и прощание (тон, время суток; память и ранг — условия реплик)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_farewell",
+   "name": "farewell",
+   "group": "Контакт",
+   "params": "",
+   "desc": "приветствие и прощание (тон, время суток; память и ранг — условия реплик)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_summon",
+   "name": "summon",
+   "group": "Контакт",
+   "params": "",
+   "desc": "позвать (A→T; срочность)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_dismiss",
+   "name": "dismiss",
+   "group": "Контакт",
+   "params": "",
+   "desc": "отправить прочь (A→T)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_acknowledge",
+   "name": "acknowledge",
+   "group": "Контакт",
+   "params": "",
+   "desc": "признать присутствие",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_small_talk",
+   "name": "small_talk",
+   "group": "Контакт",
+   "params": "",
+   "desc": "светская беседа (тема из окружения)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_interrupt",
+   "name": "interrupt",
+   "group": "Контакт",
+   "params": "",
+   "desc": "перебить (важность)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_inform",
+   "name": "inform",
+   "group": "Сообщение",
+   "params": "",
+   "desc": "сообщить (тема: факт/событие/состояние/место/план; источник: сам/свидетель/слух)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_confide",
+   "name": "confide",
+   "group": "Сообщение",
+   "params": "",
+   "desc": "доверить тайну (секрет, просьба молчать)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_warn",
+   "name": "warn",
+   "group": "Сообщение",
+   "params": "",
+   "desc": "предупредить (угроза)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_announce",
+   "name": "announce",
+   "group": "Сообщение",
+   "params": "",
+   "desc": "объявить группе (P)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_ask",
+   "name": "ask",
+   "group": "Вопрос",
+   "params": "",
+   "desc": "спросить (слот: факт/состояние/мнение/место/причина/намерение/источник слуха)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_probe",
+   "name": "probe",
+   "group": "Вопрос",
+   "params": "",
+   "desc": "осторожно выведывать тайну",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_interrogate",
+   "name": "interrogate",
+   "group": "Вопрос",
+   "params": "",
+   "desc": "допрос с нажимом",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_request",
+   "name": "request",
+   "group": "Побуждение",
+   "params": "",
+   "desc": "просьба (что: помощь/вещь/услуга/разрешение)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_command",
+   "name": "command",
+   "group": "Побуждение",
+   "params": "",
+   "desc": "приказ (действие, право)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_plead",
+   "name": "plead",
+   "group": "Побуждение",
+   "params": "",
+   "desc": "умолять или просить подаяния",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_demand",
+   "name": "demand",
+   "group": "Побуждение",
+   "params": "",
+   "desc": "требовать (основание)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_invite",
+   "name": "invite",
+   "group": "Побуждение",
+   "params": "",
+   "desc": "пригласить (событие или место)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_propose_joint",
+   "name": "propose_joint",
+   "group": "Побуждение",
+   "params": "",
+   "desc": "предложить дело вместе",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_delegate",
+   "name": "delegate",
+   "group": "Побуждение",
+   "params": "",
+   "desc": "поручить (задача, срок)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_accept",
+   "name": "accept",
+   "group": "Ответ",
+   "params": "",
+   "desc": "на предложение (причина, срок, условия)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_refuse",
+   "name": "refuse",
+   "group": "Ответ",
+   "params": "",
+   "desc": "на предложение (причина, срок, условия)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_defer",
+   "name": "defer",
+   "group": "Ответ",
+   "params": "",
+   "desc": "на предложение (причина, срок, условия)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_counter_offer",
+   "name": "counter_offer",
+   "group": "Ответ",
+   "params": "",
+   "desc": "на предложение (причина, срок, условия)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_agree",
+   "name": "agree",
+   "group": "Ответ",
+   "params": "",
+   "desc": "согласие или возражение (позиция, степень)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_deny",
+   "name": "deny",
+   "group": "Ответ",
+   "params": "",
+   "desc": "отрицание и подтверждение факта",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_confirm",
+   "name": "confirm",
+   "group": "Ответ",
+   "params": "",
+   "desc": "отрицание и подтверждение факта",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_evade",
+   "name": "evade",
+   "group": "Ответ",
+   "params": "",
+   "desc": "увиливать",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_concede",
+   "name": "concede",
+   "group": "Ответ",
+   "params": "",
+   "desc": "уступить (цена)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_offer",
+   "name": "offer",
+   "group": "Обмен",
+   "params": "",
+   "desc": "предложить (вид: обмен/дар/заём/услуга)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_name_price",
+   "name": "name_price",
+   "group": "Обмен",
+   "params": "",
+   "desc": "цена и торг",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_bargain",
+   "name": "bargain",
+   "group": "Обмен",
+   "params": "",
+   "desc": "цена и торг",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_thank",
+   "name": "thank",
+   "group": "Обмен",
+   "params": "",
+   "desc": "поблагодарить (за что)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_demand_debt",
+   "name": "demand_debt",
+   "group": "Обмен",
+   "params": "",
+   "desc": "потребовать долг",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_settle",
+   "name": "settle",
+   "group": "Обмен",
+   "params": "",
+   "desc": "рассчитаться по обязательству",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_praise",
+   "name": "praise",
+   "group": "Отношения",
+   "params": "",
+   "desc": "похвалить (мотив: искренне/лесть)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_insult",
+   "name": "insult",
+   "group": "Отношения",
+   "params": "",
+   "desc": "оскорбить и подшутить (тяжесть, граница)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_tease",
+   "name": "tease",
+   "group": "Отношения",
+   "params": "",
+   "desc": "оскорбить и подшутить (тяжесть, граница)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_console",
+   "name": "console",
+   "group": "Отношения",
+   "params": "",
+   "desc": "утешить, поздравить (повод)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_congratulate",
+   "name": "congratulate",
+   "group": "Отношения",
+   "params": "",
+   "desc": "утешить, поздравить (повод)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_confess_feeling",
+   "name": "confess_feeling",
+   "group": "Отношения",
+   "params": "",
+   "desc": "признаться в чувстве (вид)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_reject_advance",
+   "name": "reject_advance",
+   "group": "Отношения",
+   "params": "",
+   "desc": "отклонить залицание",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_change_bond",
+   "name": "change_bond",
+   "group": "Отношения",
+   "params": "",
+   "desc": "помириться или объявить разрыв (направление)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_accuse",
+   "name": "accuse",
+   "group": "Вина",
+   "params": "",
+   "desc": "обвинить (деяние; перекладывание вины = обвинить другого)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_defend",
+   "name": "defend",
+   "group": "Вина",
+   "params": "",
+   "desc": "оправдаться",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_apologize",
+   "name": "apologize",
+   "group": "Вина",
+   "params": "",
+   "desc": "извиниться и простить (тяжесть)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_forgive",
+   "name": "forgive",
+   "group": "Вина",
+   "params": "",
+   "desc": "извиниться и простить (тяжесть)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_confess",
+   "name": "confess",
+   "group": "Вина",
+   "params": "",
+   "desc": "признать проступок",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_amends",
+   "name": "amends",
+   "group": "Вина",
+   "params": "",
+   "desc": "предложить или потребовать возмещение (направление, вид, сумма)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_threaten",
+   "name": "threaten",
+   "group": "Вина",
+   "params": "",
+   "desc": "угроза (последствие)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_swear",
+   "name": "swear",
+   "group": "Обычай и вера",
+   "params": "",
+   "desc": "клятва и обет (перед кем: людьми или Силой; срок)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_bless",
+   "name": "bless",
+   "group": "Обычай и вера",
+   "params": "",
+   "desc": "благословить и проклинать (повод)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_curse",
+   "name": "curse",
+   "group": "Обычай и вера",
+   "params": "",
+   "desc": "благословить и проклинать (повод)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_pray_aloud",
+   "name": "pray_aloud",
+   "group": "Обычай и вера",
+   "params": "",
+   "desc": "молитва вслух",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_invoke_witness",
+   "name": "invoke_witness",
+   "group": "Обычай и вера",
+   "params": "",
+   "desc": "призвать в свидетели",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_toast",
+   "name": "toast",
+   "group": "Обычай и вера",
+   "params": "",
+   "desc": "застольный тост",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_recite_lore",
+   "name": "recite_lore",
+   "group": "Обычай и вера",
+   "params": "",
+   "desc": "предание",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_ritual_formula",
+   "name": "ritual_formula",
+   "group": "Обычай и вера",
+   "params": "",
+   "desc": "обрядовая формула (обряд: включая слова скорби)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_comment",
+   "name": "comment",
+   "group": "Окружение",
+   "params": "",
+   "desc": "замечание о мире (тема: погода/место/работа/тело/родные/чужак)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_bark",
+   "name": "bark",
+   "group": "Окружение",
+   "params": "",
+   "desc": "короткая реплика без адреса (вид: тревога/бормотание)",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_narrate_memory",
+   "name": "narrate_memory",
+   "group": "Окружение",
+   "params": "",
+   "desc": "вспомнить прошлое",
+   "influences": []
+  },
+  {
+   "id": "tpl_dialogue_attention_check",
+   "name": "attention_check",
+   "group": "Окружение",
+   "params": "",
+   "desc": "слово-тема с проверкой внимания или навыка (порог)",
+   "influences": []
+  }
+ ]
+}

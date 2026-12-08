@@ -1,0 +1,674 @@
+{
+ "_doc": "LR-270: каталог абстрактных шаблонов системы «ai» (одобрен 08.12). Шаблон = тип + роли + параметры/теги + веса + модификаторы; конкретика собирается в рантайме. Пока только описание: движок эти записи не читает, связи (influences) заполняются на этапе LR-269.",
+ "system": "ai",
+ "intro": [
+  "Цели — слой Utility, HTN — приёмы, GOAP — условия и эффекты, BT — исполнение. «Добыть еду», «запасти дрова», «сделать топор» — это satisfy_need, secure_supply, acquire с параметрами."
+ ],
+ "vocab": [],
+ "templates": [
+  {
+   "id": "tpl_ai_satisfy_need",
+   "name": "satisfy_need",
+   "group": "Цели: нужды и безопасность",
+   "params": "ось нужды",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_avoid_harm",
+   "name": "avoid_harm",
+   "group": "Цели: нужды и безопасность",
+   "params": "угроза; бегство и укрытие — её методы",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_seek_social",
+   "name": "seek_social",
+   "group": "Цели: нужды и безопасность",
+   "params": "режим: общение или уединение; круг",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_seek_stimulation",
+   "name": "seek_stimulation",
+   "group": "Цели: нужды и безопасность",
+   "params": "интерес",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_secure_supply",
+   "name": "secure_supply",
+   "group": "Цели: хозяйство",
+   "params": "ресурс, горизонт",
+   "desc": "еда, дрова, травы, запас на зиму",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_maintain",
+   "name": "maintain",
+   "group": "Цели: хозяйство",
+   "params": "актив: жильё/поле/скот/орудие",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_provide_for",
+   "name": "provide_for",
+   "group": "Цели: хозяйство",
+   "params": "T — иждивенцы",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_acquire",
+   "name": "acquire",
+   "group": "Цели: хозяйство",
+   "params": "тег вещи",
+   "desc": "орудие, одежда, топор",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_acquire_skill",
+   "name": "acquire_skill",
+   "group": "Цели: хозяйство",
+   "params": "навык",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_earn",
+   "name": "earn",
+   "group": "Цели: хозяйство",
+   "params": "способ",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_repay",
+   "name": "repay",
+   "group": "Цели: хозяйство",
+   "params": "обязательство",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_expand",
+   "name": "expand",
+   "group": "Цели: хозяйство",
+   "params": "владение",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_gain_status",
+   "name": "gain_status",
+   "group": "Цели: отношения",
+   "params": "ось",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_win_favor",
+   "name": "win_favor",
+   "group": "Цели: отношения",
+   "params": "T",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_build_alliance",
+   "name": "build_alliance",
+   "group": "Цели: отношения",
+   "params": "P",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_find_partner",
+   "name": "find_partner",
+   "group": "Цели: отношения",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_start_family",
+   "name": "start_family",
+   "group": "Цели: отношения",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_repair_bond",
+   "name": "repair_bond",
+   "group": "Цели: отношения",
+   "params": "T",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_avenge",
+   "name": "avenge",
+   "group": "Цели: отношения",
+   "params": "T, обида",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_seek_justice",
+   "name": "seek_justice",
+   "group": "Цели: отношения",
+   "params": "дело",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_protect",
+   "name": "protect",
+   "group": "Цели: отношения",
+   "params": "T",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_reconcile",
+   "name": "reconcile",
+   "group": "Цели: отношения",
+   "params": "P",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_honor_power",
+   "name": "honor_power",
+   "group": "Цели: вера и совесть",
+   "params": "Сила",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_atone",
+   "name": "atone",
+   "group": "Цели: вера и совесть",
+   "params": "деяние",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_fulfill_vow",
+   "name": "fulfill_vow",
+   "group": "Цели: вера и совесть",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_keep_custom",
+   "name": "keep_custom",
+   "group": "Цели: вера и совесть",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_seek_omen",
+   "name": "seek_omen",
+   "group": "Цели: вера и совесть",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_purify",
+   "name": "purify",
+   "group": "Цели: вера и совесть",
+   "params": "скверна",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_remember",
+   "name": "remember",
+   "group": "Цели: вера и совесть",
+   "params": "утрата или событие: скорбь и память предков",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_spread_creed",
+   "name": "spread_creed",
+   "group": "Цели: вера и совесть",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_abstain",
+   "name": "abstain",
+   "group": "Цели: вера и совесть",
+   "params": "табу",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_idle",
+   "name": "idle",
+   "group": "Цели: особые",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_explore",
+   "name": "explore",
+   "group": "Цели: особые",
+   "params": "Z",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_follow_order",
+   "name": "follow_order",
+   "group": "Цели: особые",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_pursue_passion",
+   "name": "pursue_passion",
+   "group": "Цели: особые",
+   "params": "интерес",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_avoid",
+   "name": "avoid",
+   "group": "Цели: особые",
+   "params": "T",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_conceal",
+   "name": "conceal",
+   "group": "Цели: особые",
+   "params": "деяние",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_defend_place",
+   "name": "defend_place",
+   "group": "Цели: особые",
+   "params": "Z",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_migrate",
+   "name": "migrate",
+   "group": "Цели: особые",
+   "params": "Z",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_lead",
+   "name": "lead",
+   "group": "Цели: особые",
+   "params": "P, задача",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_obtain",
+   "name": "obtain",
+   "group": "HTN-задачи",
+   "params": "тег",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_produce",
+   "name": "produce",
+   "group": "HTN-задачи",
+   "params": "тег",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_deliver",
+   "name": "deliver",
+   "group": "HTN-задачи",
+   "params": "O→T",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_assemble_party",
+   "name": "assemble_party",
+   "group": "HTN-задачи",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_prepare_site",
+   "name": "prepare_site",
+   "group": "HTN-задачи",
+   "params": "Z",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_travel",
+   "name": "travel",
+   "group": "HTN-задачи",
+   "params": "Z, риск",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_gather_info",
+   "name": "gather_info",
+   "group": "HTN-задачи",
+   "params": "тема",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_negotiate",
+   "name": "negotiate",
+   "group": "HTN-задачи",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_settle_dispute",
+   "name": "settle_dispute",
+   "group": "HTN-задачи",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_use_owned",
+   "name": "use_owned",
+   "group": "HTN-методы",
+   "params": "где: при себе/дома",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_make_new",
+   "name": "make_new",
+   "group": "HTN-методы",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_acquire_from",
+   "name": "acquire_from",
+   "group": "HTN-методы",
+   "params": "T; способ: заём/покупка/мена/просьба/сила",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_substitute",
+   "name": "substitute",
+   "group": "HTN-методы",
+   "params": "тег",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_delegate",
+   "name": "delegate",
+   "group": "HTN-методы",
+   "params": "T",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_has",
+   "name": "has",
+   "group": "Условия GOAP",
+   "params": "тег, кол-во, хозяин",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_at",
+   "name": "at",
+   "group": "Условия GOAP",
+   "params": "Z",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_near",
+   "name": "near",
+   "group": "Условия GOAP",
+   "params": "T, дистанция",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_knows",
+   "name": "knows",
+   "group": "Условия GOAP",
+   "params": "тема",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_holds_role",
+   "name": "holds_role",
+   "group": "Условия GOAP",
+   "params": "роль",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_in_state",
+   "name": "in_state",
+   "group": "Условия GOAP",
+   "params": "ось, диапазон",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_permitted",
+   "name": "permitted",
+   "group": "Условия GOAP",
+   "params": "закон, обычай",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_available",
+   "name": "available",
+   "group": "Условия GOAP",
+   "params": "время",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_safe",
+   "name": "safe",
+   "group": "Условия GOAP",
+   "params": "Z",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_sequence",
+   "name": "sequence",
+   "group": "Узлы BT",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_selector",
+   "name": "selector",
+   "group": "Узлы BT",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_parallel",
+   "name": "parallel",
+   "group": "Узлы BT",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_check",
+   "name": "check",
+   "group": "Узлы BT",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_wait",
+   "name": "wait",
+   "group": "Узлы BT",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_repeat_until",
+   "name": "repeat_until",
+   "group": "Узлы BT",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_interrupt_on",
+   "name": "interrupt_on",
+   "group": "Узлы BT",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_play_pose",
+   "name": "play_pose",
+   "group": "Узлы BT",
+   "params": "поза",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_approach",
+   "name": "approach",
+   "group": "Узлы BT",
+   "params": "T, дистанция",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_use_station",
+   "name": "use_station",
+   "group": "Узлы BT",
+   "params": "функция",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_commit",
+   "name": "commit",
+   "group": "Управление планом",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_replan",
+   "name": "replan",
+   "group": "Управление планом",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_abandon",
+   "name": "abandon",
+   "group": "Управление планом",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_cooldown",
+   "name": "cooldown",
+   "group": "Управление планом",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_escalate",
+   "name": "escalate",
+   "group": "Управление планом",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_fall_back",
+   "name": "fall_back",
+   "group": "Управление планом",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_interrupt",
+   "name": "interrupt",
+   "group": "Управление планом",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_priority_class",
+   "name": "priority_class",
+   "group": "Управление планом",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_aggregate",
+   "name": "aggregate",
+   "group": "Управление планом",
+   "params": "формула факторов",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_ai_response_curve",
+   "name": "response_curve",
+   "group": "Управление планом",
+   "params": "",
+   "desc": "",
+   "influences": []
+  }
+ ]
+}

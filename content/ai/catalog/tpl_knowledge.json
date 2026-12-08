@@ -1,0 +1,100 @@
+{
+ "_doc": "LR-270: каталог абстрактных шаблонов системы «knowledge» (одобрен 08.12). Шаблон = тип + роли + параметры/теги + веса + модификаторы; конкретика собирается в рантайме. Пока только описание: движок эти записи не читает, связи (influences) заполняются на этапе LR-269.",
+ "system": "knowledge",
+ "intro": [
+  "Знание — запись «кто что знает и насколько уверен», а не отдельные факты про «рецепт копья» или «где колодец». Конкретное знание складывается из kind × subject × confidence."
+ ],
+ "vocab": [
+  "Словарь kind: факт, место, лицо, способ, предание, тайна. Словарь source: сам, рассказали, научили, прочёл, прорицание, наследие."
+ ],
+ "templates": [
+  {
+   "id": "tpl_knowledge_knowledge",
+   "name": "knowledge",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "A знает S (субъект: сущность, место, вещь, способ, норма) с confidence и source. Единственная форма знания; kind (fact, place, person, method, lore, secret) — тег.",
+   "influences": []
+  },
+  {
+   "id": "tpl_knowledge_belief",
+   "name": "belief",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "знание с низкой уверенностью или ложное, может расходиться с миром (искажённый слух, суеверие).",
+   "influences": []
+  },
+  {
+   "id": "tpl_knowledge_skill_know_how",
+   "name": "skill_know_how",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "знание способа действия (method) — основа рецептов, обрядов, приёмов; открывает действие или вариант действия.",
+   "influences": []
+  },
+  {
+   "id": "tpl_knowledge_discovery",
+   "name": "discovery",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "появление нового знания из опыта: повторение действия, случайное наблюдение, озарение; порог повторов и шанс — параметры.",
+   "influences": []
+  },
+  {
+   "id": "tpl_knowledge_teaching",
+   "name": "teaching",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "передача method/lore от A к T по роли (мастер, родитель, жрец); скорость задают талант и интерес ученика.",
+   "influences": []
+  },
+  {
+   "id": "tpl_knowledge_source",
+   "name": "source",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "откуда знание (own, told, taught, read, divined, inherited); влияет на confidence.",
+   "influences": []
+  },
+  {
+   "id": "tpl_knowledge_secret",
+   "name": "secret",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "знание с scope (кому нельзя знать) и ценой утечки; основа шантажа, заговора, тайных обрядов.",
+   "influences": []
+  },
+  {
+   "id": "tpl_knowledge_forgetting",
+   "name": "forgetting",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "угасание знания без практики; скорость по давности, роду знания и возрасту.",
+   "influences": []
+  },
+  {
+   "id": "tpl_knowledge_inference",
+   "name": "inference",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "вывод нового знания из имеющихся (кто мог, где искать); вес по уму и вниманию.",
+   "influences": []
+  },
+  {
+   "id": "tpl_knowledge_record",
+   "name": "record",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "знание, вынесенное в предмет или место (запись, знак, песня, предание); читается при контакте.",
+   "influences": []
+  },
+  {
+   "id": "tpl_knowledge_awareness",
+   "name": "awareness",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "что актор замечает здесь и сейчас (notice по навыку, чертам, шуму, освещённости); корень реакций на события.",
+   "influences": []
+  }
+ ]
+}

@@ -1,0 +1,114 @@
+{
+ "_doc": "LR-270: каталог абстрактных шаблонов системы «magic» (одобрен 08.12). Шаблон = тип + роли + параметры/теги + веса + модификаторы; конкретика собирается в рантайме. Пока только описание: движок эти записи не читает, связи (influences) заполняются на этапе LR-269.",
+ "system": "magic",
+ "intro": [
+  "«Огненный шар» — это spell = aspect (огонь) × form (шар) × modifier, а не отдельный шаблон. Реакции стихий на мире живут в field_rule (раздел 6)."
+ ],
+ "vocab": [],
+ "templates": [
+  {
+   "id": "tpl_magic_aspect",
+   "name": "aspect",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "аспект (стихия или сфера; противоположности, связь с Силой)",
+   "influences": []
+  },
+  {
+   "id": "tpl_magic_form",
+   "name": "form",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "форма действия (удар, оберег, касание, область, призыв; дальность, площадь)",
+   "influences": []
+  },
+  {
+   "id": "tpl_magic_modifier",
+   "name": "modifier",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "модификатор заклинания (сила, длительность, скрытность)",
+   "influences": []
+  },
+  {
+   "id": "tpl_magic_spell",
+   "name": "spell",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "заклинание (сборка аспекта, формы и модификаторов; имя — вторичное)",
+   "influences": []
+  },
+  {
+   "id": "tpl_magic_cast_tier",
+   "name": "cast_tier",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "ступень мастерства и порог входа",
+   "influences": []
+  },
+  {
+   "id": "tpl_magic_source",
+   "name": "source",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "откуда сила (сам, место, Сила, предмет)",
+   "influences": []
+  },
+  {
+   "id": "tpl_magic_cost",
+   "name": "cost",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "цена (стамина, здоровье, рассудок, реагент)",
+   "influences": []
+  },
+  {
+   "id": "tpl_magic_backlash",
+   "name": "backlash",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "откат и последствия неудачи (вид, шанс)",
+   "influences": []
+  },
+  {
+   "id": "tpl_magic_focus",
+   "name": "focus",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "предмет, жест или реагент, без которого нельзя (тег)",
+   "influences": []
+  },
+  {
+   "id": "tpl_magic_trace",
+   "name": "trace",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "след магии и как его заметить (область, срок)",
+   "influences": []
+  },
+  {
+   "id": "tpl_magic_tradition",
+   "name": "tradition",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "школа магии и её статус по культурам (разрешена, запрещена, тайна)",
+   "influences": []
+  },
+  {
+   "id": "tpl_magic_artifact",
+   "name": "artifact",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "зачарованный предмет (аспект, срок, цена зарядки)",
+   "influences": []
+  },
+  {
+   "id": "tpl_magic_lasting_effect",
+   "name": "lasting_effect",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "длительный эффект на цели (оберег, проклятие, благословение, зелье, яд; как снять)",
+   "influences": []
+  }
+ ]
+}
