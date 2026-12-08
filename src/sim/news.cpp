@@ -14,6 +14,7 @@
 #include "sim/dialogue_rules.hpp"
 #include "sim/loc.hpp"
 #include "sim/memory_talk.hpp"
+#include "sim/ambient.hpp"
 #include "sim/realm.hpp"
 #include "sim/world.hpp"
 
@@ -748,6 +749,7 @@ std::vector<MenuTopic> askTopics(const World& w, const Character& asker, const C
     plain("ask_news");
     plain("ask_self");
     plain("ask_memory"); // LR-158: what they remember best
+    plain("ask_life");   // LR-259: how things are (home, work, the fields, the weather)
     // people: the answerer's spouse, the chief, then whom the asker knows best
     std::vector<EntityId> people;
     auto addPerson = [&](EntityId id) {
@@ -833,11 +835,16 @@ int askAndAnswer(World& w, Character& asker, Character& answerer, const MenuTopi
         const auto items = newsToTell(w, answerer, asker, 2);
         const auto rumour = items.empty() ? rumourToTell(w, answerer, asker) : std::nullopt;
         if (rumour) tell(*rumour, "tell_news");
-        else if (items.empty()) n += say(w, answerer, asker, "no_news", std::nullopt, Epistemic{}, "", ask.act).ok();
+        else if (items.empty()) {
+            n += say(w, answerer, asker, "no_news", std::nullopt, Epistemic{}, "", ask.act).ok();
+            n += smallTalk(w, answerer, asker, "plain", 0) ? 1 : 0; // LR-259: nothing new, but the weather...
+        }
         for (const auto& it : items) tell(it, "tell_news");
     } else if (ask.act == "ask_self") {
         n += say(w, answerer, asker, "tell_self", std::nullopt, Epistemic{}, "", ask.act).ok();
         for (const auto& it : lifeStory(w, answerer, 1)) tell(it, "tell_story");
+    } else if (ask.act == "ask_life") { // LR-259
+        n += answerLife(w, answerer, asker);
     } else if (ask.act == "ask_memory") { // LR-158
         n += answerMemory(w, answerer, asker);
     } else if (ask.act == "ask_person") {
@@ -901,6 +908,7 @@ void sampleNewsFacts(const std::string& act, const DialogueRuleDef* target, Cont
         f.set("place.size", "village");
     }
     sampleMomentFacts(act, target, f); // LR-158
+    sampleAmbientFacts(act, target, f); // LR-259
     if (!target) return;
     for (const auto& c : target->when) {
         if (!newsFactKey(c.key)) continue;
@@ -947,6 +955,7 @@ void sampleNewsArgs(const Loc& loc, const std::string& lang, Json& args) {
     args["children"] = 3;
     args["spouse"] = other;
     sampleMomentArgs(loc, lang, args); // LR-158
+    sampleAmbientArgs(loc, lang, args); // LR-259
 }
 
 } // namespace lr::sim

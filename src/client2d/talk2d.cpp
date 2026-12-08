@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdio>
 
+#include "sim/ambient.hpp"
 #include "sim/dialogue_say.hpp"
 #include "sim/news.hpp"
 #include "sim/social_chain.hpp"
@@ -119,6 +120,7 @@ Json talkJson(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, E
     // AL-111: the questions first (what's new, about yourself, a person, a place), then what to tell
     std::vector<MenuTopic> menu = them->body.alive ? askTopics(w, *me, *them) : std::vector<MenuTopic>{};
     for (auto& tp : dialogueTopics(w, *me, *them)) menu.push_back(std::move(tp));
+    for (auto& tp : ambientTopics(w, *me, *them)) menu.push_back(std::move(tp)); // LR-259: small talk, answers to it
     for (const auto& tp : menu) {
         topics.push_back({{"i", i++},
                           {"ask", tp.act.rfind("ask_", 0) == 0},
@@ -307,11 +309,16 @@ std::string sayTopic(World& w, EntityId meId, EntityId targetId, int index) {
     // the same list as talkJson's topics: the questions, then dialogueTopics
     std::vector<MenuTopic> topics = them->body.alive ? askTopics(w, *me, *them) : std::vector<MenuTopic>{};
     for (auto& tp : dialogueTopics(w, *me, *them)) topics.push_back(std::move(tp));
+    for (auto& tp : ambientTopics(w, *me, *them)) topics.push_back(std::move(tp)); // LR-259
     if (index < 0 || index >= int(topics.size())) return "no_topic";
     // LR-128: a topic is said within earshot, not across the village
     if (dist(me->pos, them->pos) > w.content().config.talkRangeM) return "out_of_range";
     const MenuTopic& tp = topics[std::size_t(index)];
     if (ledTalkWith(*me) == them->id) keepLedTalk(w, *me); // LR-157: the talk goes on
+    if (isAmbientTopic(tp.act)) { // LR-259: small talk on the world around, and answers to theirs
+        sayAmbientTopic(w, *me, *them, tp);
+        return "";
+    }
     if (tp.act.rfind("ask_", 0) == 0) { // AL-111: they answer from what they know
         askAndAnswer(w, *me, *them, tp);
         return "";

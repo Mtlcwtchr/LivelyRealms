@@ -1,0 +1,457 @@
+{
+ "_doc": "LR-259: светская беседа об окружении. ambient.what.<id> — наблюдение голосом того, кто видел ({obs}); ambient.heard.<id> — о другом ({obs_heard}, {whose}); say.ambient.* — реплики (dialogue_rules/ambient.json).",
+ "ambient.what.any": "всё по-старому",
+ "ambient.what.rain_today": "опять дождь накрапывает",
+ "ambient.what.rain_spell": "который день льёт без продыху",
+ "ambient.what.rain_after_drought": "дождь наконец пошёл после сушняка",
+ "ambient.what.drought": "ни капли с неба который день, земля трескается",
+ "ambient.what.heat": "жара стоит, дышать нечем",
+ "ambient.what.cold_snap": "мороз такой, что птицы на лету мёрзнут",
+ "ambient.what.first_frost": "первый заморозок ударил",
+ "ambient.what.first_snow": "первый снег выпал",
+ "ambient.what.thaw": "оттепель пришла, с крыш капает",
+ "ambient.what.fine_day": "денёк сегодня славный",
+ "ambient.what.warm_turn": "потеплело-то как разом",
+ "ambient.what.cold_turn": "похолодало разом",
+ "ambient.what.gale": "ветрище поднялся, того и гляди крыши посрывает",
+ "ambient.what.spring_came": "весна пришла",
+ "ambient.what.summer_came": "лето настало",
+ "ambient.what.autumn_came": "осень на дворе",
+ "ambient.what.winter_came": "зима пришла",
+ "ambient.what.spring_near": "до весны рукой подать",
+ "ambient.what.field_ripe": "у меня на поле поспело, жать пора",
+ "ambient.what.field_dry": "поле моё сохнет, всходы никнут",
+ "ambient.what.field_waterlogged": "поле моё залило, корни гниют",
+ "ambient.what.field_frost": "всходы мои морозом побило",
+ "ambient.what.field_weeds": "сорняк на поле душит всё",
+ "ambient.what.crop_good": "урожай у меня, похоже, добрый будет",
+ "ambient.what.crop_poor": "урожай у меня, видно, худой будет",
+ "ambient.what.sowing_time": "сеять пора, а у меня ещё не сеяно",
+ "ambient.what.stores_low": "в закромах у нас почти пусто",
+ "ambient.what.stores_full": "закрома у нас полны, слава богам",
+ "ambient.what.roof_damaged": "дом у нас прохудился, чинить надо",
+ "ambient.what.no_hearth": "очага в доме нет, мёрзнем",
+ "ambient.what.newborn": "у нас в доме дитя народилось",
+ "ambient.what.kin_sick": "у нас дома хворают",
+ "ambient.what.full_house": "в доме теснота, повернуться негде",
+ "ambient.what.lively_kids": "детвора дома шумит с утра до ночи",
+ "ambient.what.tired": "умаял{self:g|ся|ась} я за день, ног не чую",
+ "ambient.what.hurt": "рана моя ноет, покоя не даёт",
+ "ambient.what.poorly": "что-то мне неможется",
+ "ambient.what.hungry": "брюхо подвело, поесть бы",
+ "ambient.what.chilled": "продрог{self:g||ла} я до костей",
+ "ambient.what.lonely": "не с кем мне и словом перемолвиться",
+ "ambient.what.old_bones": "к сырости кости ломит",
+ "ambient.what.work_going_well": "дело у меня спорится",
+ "ambient.what.work_going_badly": "работа у меня из рук валится",
+ "ambient.what.harvest_work": "страда в разгаре, спину не разогнуть",
+ "ambient.what.spouse_happy": "живём мы с супругом душа в душу",
+ "ambient.what.spouse_quarrel": "с супругом мы опять в ссоре",
+ "ambient.what.foe_trouble": "есть тут один, жизни мне не даёт",
+ "ambient.what.good_friend": "друг у меня есть верный, не нарадуюсь",
+ "ambient.what.no_chief": "старосты у нас нет, некому порядок держать",
+ "ambient.what.chief_burden": "тяжела ноша старосты, все ко мне идут",
+ "ambient.heard.crop_good": "у {whose:gen} урожай, говорят, добрый будет",
+ "ambient.heard.crop_poor": "у {whose:gen} урожай, говорят, худой",
+ "ambient.heard.stores_low": "у {whose:gen} в закромах шаром покати",
+ "ambient.heard.roof_damaged": "у {whose:gen} дом совсем прохудился",
+ "ambient.heard.kin_sick": "у {whose:gen} дома хворают",
+ "ambient.heard.spouse_quarrel": "{whose} с супругом опять бранятся",
+ "say.ambient.talk": [
+  "{obs_up}.",
+  "Слышь, {listener}, {obs}.",
+  "Вот что скажу, {listener}: {obs}.",
+  "Эх, {obs}."
+ ],
+ "say.ambient.talk.glad": [
+  "Радость-то какая, {listener}: {obs}!",
+  "Хорошо-то как: {obs}.",
+  "А знаешь, {obs}. Любо!"
+ ],
+ "say.ambient.talk.sad": [
+  "Худо мне, {listener}: {obs}.",
+  "Невесело у меня: {obs}.",
+  "Тяжко, {listener}. {obs_up}."
+ ],
+ "say.ambient.talk.alarm": [
+  "Беда, {listener}: {obs}!",
+  "Не к добру это: {obs}.",
+  "Тревожно мне, {listener}. {obs_up}."
+ ],
+ "say.ambient.talk.grumble": [
+  "Ох, {obs}. Сил нет.",
+  "Ну что за напасть: {obs}.",
+  "Опять, {listener}, {obs}. Надоело.",
+  "{obs_up}, чтоб его."
+ ],
+ "say.ambient.talk.neutral": [
+  "{obs_up}, {listener}.",
+  "Такие дела: {obs}.",
+  "Вот, {listener}, {obs}."
+ ],
+ "say.ambient.talk.heard": [
+  "Говорят, {obs_heard}.",
+  "Слыхал{self:g||а}? {obs_heard_up}.",
+  "Люди сказывают, {obs_heard}.",
+  "Мне тут шепнули: {obs_heard}."
+ ],
+ "say.ambient.talk.heard.sad": [
+  "Жалко их: говорят, {obs_heard}.",
+  "Слыхал{self:g||а}? {obs_heard_up}. Не дай боги никому.",
+  "Беда у людей: {obs_heard}."
+ ],
+ "say.ambient.talk.heard.glad": [
+  "Слыхал{self:g||а}? {obs_heard_up}. Повезло же!",
+  "Говорят, {obs_heard}. Ну и славно."
+ ],
+ "say.ambient.talk.weather.farmer": [
+  "{obs_up}. Нам, пахарям, всякая погода на счету.",
+  "Глянь на небо, {listener}: {obs}. Для поля это не мелочь.",
+  "{obs_up}. Земля всё помнит, что с неба падает."
+ ],
+ "say.ambient.talk.weather.pious": [
+  "{obs_up}. На всё воля богов.",
+  "Видно, боги так рассудили: {obs}.",
+  "{obs_up}. Надо бы жертву принести, чтоб милостивы были."
+ ],
+ "say.ambient.talk.weather.slob": [
+  "{obs_up}. Самое время под крышей полежать.",
+  "{obs_up}. Какая уж тут работа."
+ ],
+ "say.ambient.talk.child": [
+  "А знаешь что? {obs_up}!",
+  "{obs_up}! Правда-правда!",
+  "Смотри, {listener}! {obs_up}!"
+ ],
+ "say.ambient.talk.elder.grumble": [
+  "{obs_up}. В мои годы такого не бывало.",
+  "Эх, {listener}, {obs}. Раньше и погода была добрее.",
+  "{obs_up}. Старому человеку всё тяжелей."
+ ],
+ "say.ambient.talk.tender": [
+  "Знаешь, милый мой человек, {obs}.",
+  "Тебе первому скажу: {obs}.",
+  "{obs_up}. С тобой и это не беда."
+ ],
+ "say.ambient.talk.id.rain_spell": [
+  "Льёт и льёт, {listener}. Небо прохудилось, не иначе.",
+  "Который день льёт, всё отсырело.",
+  "Скоро жабры отрастут, столько льёт."
+ ],
+ "say.ambient.talk.id.rain_after_drought": [
+  "Дождь, {listener}! Наконец-то! Земля пьёт не напьётся.",
+  "Услышали боги! Дождь пошёл после сушняка.",
+  "Ну, слава небу, полило. Всходы отопьются."
+ ],
+ "say.ambient.talk.id.drought": [
+  "Сушь какая, {listener}. Земля как камень.",
+  "Ни облачка. Если так пойдёт, без хлеба останемся.",
+  "Колодцы мелеют, всходы никнут. Дождя бы."
+ ],
+ "say.ambient.talk.id.first_snow": [
+  "Снег, {listener}! Первый! Белым-бело.",
+  "Гляди-ка, первый снег лёг. Зима на пороге.",
+  "Первый снежок выпал. Красота, хоть и холодно."
+ ],
+ "say.ambient.talk.id.first_frost": [
+  "Заморозок ночью ударил. Укрывать надо, что не убрано.",
+  "Чуешь, {listener}? Первый заморозок. Скоро холода."
+ ],
+ "say.ambient.talk.id.gale": [
+  "Ну и ветрище, {listener}! Держи шапку.",
+  "Ветер-то какой! Как бы кровлю не сорвало.",
+  "Того и гляди деревья повалит, так дует."
+ ],
+ "say.ambient.talk.id.fine_day": [
+  "Денёк-то какой, {listener}! Солнышко.",
+  "Хорошо сегодня: тепло, тихо.",
+  "Вот бы всегда так: и солнце, и ветерок."
+ ],
+ "say.ambient.talk.id.heat": [
+  "Пекло, {listener}! Хоть в реку лезь.",
+  "Жарища. Скотина в тень жмётся, и я с ней.",
+  "Солнце печёт, как в кузне."
+ ],
+ "say.ambient.talk.id.cold_snap": [
+  "Мороз трещит, {listener}! Дрова бы не кончились.",
+  "Холодина такая, что дыхание стынет.",
+  "Ух, морозно! Носа на улицу не высунешь."
+ ],
+ "say.ambient.talk.id.spring_came": [
+  "Весна, {listener}! Птицы вернулись.",
+  "Чуешь, как пахнет? Весна пришла.",
+  "Ну, перезимовали. Весна!"
+ ],
+ "say.ambient.talk.id.winter_came": [
+  "Зима пришла, {listener}. Теперь только у очага и сидеть.",
+  "Вот и зима. Лишь бы припасов хватило."
+ ],
+ "say.ambient.talk.id.autumn_came": [
+  "Осень, {listener}. Убирать пора.",
+  "Листья желтеют. Осень на дворе, страда скоро."
+ ],
+ "say.ambient.talk.id.roof_damaged": [
+  "Дом мой совсем плох, {listener}. Кровля течёт, стены ходят.",
+  "Чинить надо дом, а руки не доходят.",
+  "Как бы нам на головы не рухнуло, так прохудилось."
+ ],
+ "say.ambient.talk.id.stores_low": [
+  "Закрома пустеют, {listener}. Не знаю, как дотянем.",
+  "Еды в доме на считанные дни. Страшно.",
+  "Мука на исходе. Придётся пояс затянуть."
+ ],
+ "say.ambient.talk.id.crop_poor": [
+  "Худой урожай будет, {listener}. Колос пустой.",
+  "Не уродилось у меня. Зимой туго придётся."
+ ],
+ "say.ambient.talk.id.crop_good": [
+  "Колос налитой, {listener}! С хлебом будем.",
+  "Уродилось у меня славно, грех жаловаться."
+ ],
+ "say.ambient.talk.id.field_ripe": [
+  "Поспело у меня, {listener}. Завтра серп в руки.",
+  "Хлеб стоит золотом, жать пора."
+ ],
+ "say.ambient.talk.id.newborn": [
+  "У нас прибавление, {listener}! Дитя народилось.",
+  "Слышал{listener:g||а}? У нас в доме малыш! Кричит, не умолкает."
+ ],
+ "say.ambient.talk.id.tired": [
+  "Умаял{self:g|ся|ась}, {listener}. Спину ломит.",
+  "С ног валюсь. Отдохнуть бы.",
+  "Работы невпроворот, а сил уже нет."
+ ],
+ "say.ambient.talk.id.hungry": [
+  "Есть хочется, {listener}, аж в глазах темно.",
+  "С утра крошки во рту не было."
+ ],
+ "say.ambient.talk.id.spouse_quarrel": [
+  "С супругом опять поругались. Хоть из дому беги.",
+  "Не ладится у нас дома, {listener}. Ссоримся."
+ ],
+ "say.ambient.talk.id.lonely": [
+  "Хорошо, что ты подош{listener:g|ёл|ла}, {listener}. Не с кем мне словом перекинуться.",
+  "Одиноко мне, {listener}."
+ ],
+ "say.ambient.agree": [
+  "И не говори, {listener}.",
+  "Твоя правда.",
+  "Вот-вот, и я о том же.",
+  "Сам{self:g||а} вижу."
+ ],
+ "say.ambient.agree.glad": [
+  "Да, хорошо! Душа радуется.",
+  "Истинно так, {listener}. Любо!",
+  "Ага, и мне в радость."
+ ],
+ "say.ambient.agree.grumble": [
+  "И не говори! Сил никаких.",
+  "Ох, и не напоминай, {listener}.",
+  "Да уж, напасть. Терпим."
+ ],
+ "say.ambient.agree.alarm": [
+  "Вот и я боюсь, {listener}.",
+  "Да, не к добру. Как бы хуже не было.",
+  "Сам{self:g||а} не сплю, думаю об этом."
+ ],
+ "say.ambient.agree.sad": [
+  "Тяжко, что уж.",
+  "Да, {listener}, у нас то же горе."
+ ],
+ "say.ambient.agree.weather.rain": [
+  "И не говори! Всё отсырело.",
+  "Льёт и льёт. Бельё неделю не сохнет.",
+  "Скоро лодки строить будем."
+ ],
+ "say.ambient.agree.weather.farmer": [
+  "Да, {listener}. Я на поле с утра глядел{self:g||а}: так и есть.",
+  "Знаю. На земле это первым чуешь."
+ ],
+ "say.ambient.echo": [
+  "Это что! {obs_up}.",
+  "Понимаю. А тут ещё {obs}.",
+  "Знаю, каково. {obs_up}."
+ ],
+ "say.ambient.echo.glad": [
+  "Зато радость есть: {obs}.",
+  "А я вот чем порадую: {obs}."
+ ],
+ "say.ambient.echo.sad": [
+  "Мне бы твои заботы. {obs_up}.",
+  "У всех своё горе. {obs_up}."
+ ],
+ "say.ambient.echo.alarm": [
+  "И тут неладно: {obs}.",
+  "Если б только это! {obs_up}."
+ ],
+ "say.ambient.echo.grumble": [
+  "То-то и оно. А тут ещё {obs}.",
+  "Это ещё что. {obs_up}, вот где беда."
+ ],
+ "say.ambient.reply": [
+  "Вот как.",
+  "Понятно, {listener}.",
+  "Ну, бывает.",
+  "Ишь ты."
+ ],
+ "say.ambient.reply.sympathy": [
+  "Сочувствую, {listener}. Если чем помочь, скажи.",
+  "Худо дело. Держись, {listener}.",
+  "Не горюй, {listener}, обойдётся.",
+  "Ох. Боги милостивы, выправится."
+ ],
+ "say.ambient.reply.glad_for": [
+  "Вот и славно, {listener}! Рад{self:g||а} за тебя.",
+  "Хорошее дело! Пусть так и будет.",
+  "Повезло тебе, {listener}."
+ ],
+ "say.ambient.reply.grumble": [
+  "Что поделаешь, {listener}. Всем несладко.",
+  "Потерпи, пройдёт.",
+  "Да уж, жизнь такая."
+ ],
+ "say.ambient.reply.heard": [
+  "Да ну? Не знал{self:g||а}.",
+  "Вон оно что. Надо же.",
+  "Правда? Бедолаги.",
+  "Вот новость так новость."
+ ],
+ "say.ambient.reply.unseen": [
+  "Правда? А я и не заметил{self:g||а}.",
+  "Да? Я за делами и не глядел{self:g||а}.",
+  "Ишь ты. Надо будет поглядеть."
+ ],
+ "say.ambient.reply.busy": [
+  "Угу.",
+  "Ага, ага.",
+  "Мм."
+ ],
+ "say.ambient.ask_life": [
+  "Как поживаешь, {listener}?",
+  "Как жизнь, {listener}? Как дома?",
+  "Ну, как ты, {listener}? Всё ли ладно?"
+ ],
+ "say.ambient.life_fine": [
+  "Да ничего, живём помаленьку.",
+  "Грех жаловаться, {listener}. Всё своим чередом.",
+  "Слава богам, всё ладно.",
+  "По-старому. Ни шатко ни валко."
+ ],
+ "say.ambient.life.talk": [
+  "Да как сказать… {obs_up}.",
+  "Живём. Только вот {obs}.",
+  "Ну, раз спрашиваешь: {obs}."
+ ],
+ "say.ambient.life.talk.glad": [
+  "Хорошо, {listener}! {obs_up}.",
+  "Грех жаловаться: {obs}."
+ ],
+ "say.ambient.life.talk.sad": [
+  "Худо, {listener}. {obs_up}.",
+  "Не спрашивай. {obs_up}."
+ ],
+ "bark.amb.rain_spell": "Опять льёт, чтоб его.",
+ "bark.amb.rain_after_drought": "Дождик! Наконец-то.",
+ "bark.amb.drought": "Хоть бы капля упала…",
+ "bark.amb.heat": "Ну и пекло.",
+ "bark.amb.cold_snap": "Ух, мороз-то какой.",
+ "bark.amb.first_snow": "Снежок… Красота.",
+ "bark.amb.first_frost": "Заморозило ночью.",
+ "bark.amb.gale": "Ну и ветрище.",
+ "bark.amb.fine_day": "Денёк-то славный.",
+ "bark.amb.thaw": "Капель… Весной пахнет.",
+ "bark.amb.spring_came": "Весна, весна…",
+ "bark.amb.stores_low": "Чем же детей кормить…",
+ "bark.amb.roof_damaged": "Крышу бы залатать…",
+ "bark.amb.crop_poor": "Худой колос, худой…",
+ "bark.amb.field_ripe": "Поспело. Пора серп точить.",
+ "bark.amb.field_dry": "Сохнет поле…",
+ "bark.amb.newborn": "Малец-то мой, а?",
+ "bark.amb.kin_sick": "Лишь бы поправились…",
+ "bark.amb.hurt": "Ноет, проклятая…",
+ "bark.amb.spouse_quarrel": "И чего опять не поделили…",
+ "bark.amb.old_bones": "Кости ломит к сырости.",
+ "say.ambient.pleased": [
+  "Вот и я говорю.",
+  "То-то и оно, {listener}.",
+  "Рад{self:g||а}, что мы одного мнения."
+ ],
+ "say.ambient.thanks": [
+  "Спасибо на добром слове, {listener}.",
+  "Добрый ты человек, {listener}.",
+  "Спасибо. Легче стало."
+ ],
+ "say.ambient.thanks.glad": [
+  "Спасибо! Пусть и у тебя так будет.",
+  "Благодарствую, {listener}. Радость пополам — двойная радость."
+ ],
+ "say.ambient.ask_more": [
+  "А что такое? Расскажи.",
+  "Да ну? И как же так вышло?",
+  "Расскажи-ка подробней, {listener}."
+ ],
+ "say.ambient.more": [
+  "Да что рассказывать… {obs_up}, вот и всё.",
+  "Так и есть: {obs}. Сам{self:g||а} не знаю, что дальше будет."
+ ],
+ "say.ambient.more.weather": [
+  "{obs_up}. Говорят старики, к перемене это. Поглядим.",
+  "{obs_up}. По приметам так и выходило: и птица низко летала, и дым к земле стлался."
+ ],
+ "say.ambient.more.field": [
+  "Поле — оно как дитя: недоглядишь, и всё. {obs_up}.",
+  "Весь год на этом поле стоит. {obs_up}, вот и думай."
+ ],
+ "say.ambient.more.home": [
+  "Дом — он и есть дом. {obs_up}, а руки не доходят.",
+  "Своё хозяйство, {listener}, — всегда забота. {obs_up}."
+ ],
+ "say.ambient.more.health": [
+  "Здоровье не купишь. {obs_up}, а работать надо.",
+  "{obs_up}. Травница обещала отвар, да всё некогда."
+ ],
+ "say.ambient.more.kin": [
+  "Семья — и радость, и забота. {obs_up}.",
+  "Своих не выбирают, {listener}. {obs_up}."
+ ],
+ "say.ambient.more.work": [
+  "Работа сама себя не сделает. {obs_up}.",
+  "{obs_up}. С утра до ночи на ногах."
+ ],
+ "say.ambient.shrug": [
+  "Ну и что с того?",
+  "Эка невидаль.",
+  "Мне-то что."
+ ],
+ "say.ambient.hurt": [
+  "Ну, как знаешь.",
+  "Я ж просто так сказал{self:g||а}…",
+  "Ладно, не буду тебе докучать."
+ ],
+ "dialogue.menu.small_talk": "рассказать: {obs}",
+ "hud.talk.act.small_talk": "рассказать",
+ "dialogue.menu.amb_agree": "согласиться",
+ "hud.talk.act.amb_agree": "согласиться",
+ "dialogue.menu.amb_sympathy": "посочувствовать",
+ "hud.talk.act.amb_sympathy": "посочувствовать",
+ "dialogue.menu.amb_glad": "порадоваться за {listener:acc}",
+ "hud.talk.act.amb_glad": "порадоваться",
+ "dialogue.menu.amb_ask_more": "расспросить подробнее",
+ "hud.talk.act.amb_ask_more": "расспросить",
+ "dialogue.menu.amb_echo": "ответить своим: {obs}",
+ "hud.talk.act.amb_echo": "ответить",
+ "dialogue.menu.amb_shrug": "отмахнуться",
+ "hud.talk.act.amb_shrug": "отмахнуться",
+ "dialogue.menu.ask_life": "как {listener:g|ему|ей} живётся",
+ "hud.talk.act.ask_life": "спросить",
+ "moodlet.amb_gloomy.name": "Хмурая погода",
+ "moodlet.amb_relief.name": "Дождь после засухи",
+ "moodlet.amb_worry.name": "Тревога за хозяйство",
+ "moodlet.amb_heat.name": "Жара",
+ "moodlet.amb_chilled.name": "Холодно",
+ "moodlet.amb_first_snow.name": "Первый снег",
+ "moodlet.amb_fine_day.name": "Славный денёк",
+ "moodlet.amb_spring.name": "Весна пришла",
+ "moodlet.amb_home_damaged.name": "Дом прохудился",
+ "moodlet.amb_baby.name": "Дитя в доме"
+}

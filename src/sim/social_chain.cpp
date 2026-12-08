@@ -14,6 +14,7 @@
 #include "sim/dialogue_say.hpp"
 #include "sim/news.hpp"
 #include "sim/memory_talk.hpp"
+#include "sim/ambient.hpp"
 #include "sim/ai.hpp"
 #include "sim/character.hpp"
 #include "sim/content.hpp"
@@ -182,12 +183,16 @@ void talkBeat(World& w, Character& a, Character& t, const SocialChainDef& sc, in
     // AL-111: nothing new to tell: the news both know is talked over, a story is one's own past
     // LR-158: or a moment one lived through (memory_talk.json talks: which goes first on this turn)
     // (a busy listener still hears a moment out and answers it over his work)
+    // LR-259: or the world around (small talk): a hot observation (the roof fell in, the first
+    // snow) before the news and moments, the rest only when there is nothing better
     if (!topic) {
         const int turnNo = beat / 2;
+        if (!hearerBusy && smallTalk(w, teller, hearer, sc.talk, turnNo, true)) return;
         const bool momentFirst = momentsFirst(w, sc.talk, turnNo);
         if (momentFirst && talkOverMoments(w, teller, hearer, sc.talk, turnNo)) return;
         if (!hearerBusy && talkOverNews(w, teller, hearer, sc.talk, turnNo)) return;
         if (!momentFirst && talkOverMoments(w, teller, hearer, sc.talk, turnNo)) return;
+        if (smallTalk(w, teller, hearer, sc.talk, turnNo)) return;
     }
     talkLine(w, teller, hearer, sc, "inform", "talk_body", topic);
     if (topic && topic->act == "tell_news" && !hearerBusy) { // AL-111: the other takes the news in
@@ -313,6 +318,7 @@ void decide(World& w, Character& a, Character& t, const SocialRules& R, const So
         show(a, "Talk", sc.id, t.id, "talk", R.playerTalkTicks, w.now());
         show(t, "Talk", sc.id, a.id, "talk", R.playerTalkTicks, w.now());
         trace(w, a, 'C', "social.led_by_player", {{"action", sc.id}, {"who", t.id}});
+        openSmallTalk(w, a, t, sc.talk.empty() ? "chat" : sc.talk); // LR-259: he opens on the world around; the player answers
         return;
     }
     startStage(w, a, t, R, sc, d, 0);
