@@ -1,5 +1,5 @@
 {
- "_doc": "LR-251: 3D pawn layers (glTF .glb, built by tools/content_gen/proc3d/export_gltf.py from outfits.py). A pawn = its layers stacked in rest pose; attach = the body node a layer follows; tint = material retinted per pawn (skin/hair dye from pawns[].tints, colours in dyes). slot: body/hair/beard/hat/garment/cape/jewel.",
+ "_doc": "LR-251: 3D pawn layers (glTF .glb, built by tools/content_gen/proc3d/export_layers.py from outfits.py). A pawn = its layers stacked in rest pose; attach = the body node a layer follows; tint = material retinted per pawn (skin/hair dye from pawns[].tints, colours in dyes). slot: body/hair/beard/hat/garment/cape/jewel.",
  "dyes": {
   "linen": [
    222,

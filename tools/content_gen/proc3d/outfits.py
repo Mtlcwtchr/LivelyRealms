@@ -9,7 +9,7 @@ ray casts. Colours are natural dyes from the recipe file.
   python outfits.py recipes/pawn_outfits.json out_dir [id ...]     (bpy 5.x module, headless)
   blender -b --factory-startup -P outfits.py -- recipes/pawn_outfits.json out_dir [id ...]
   then: LR_FRAMES=1 python scene6.py out_dir/<id>.blend gbuf_dir ; python pawn_sheet.py ...
-        export_gltf.py for the glTF layers + content/art3d/pawn_layers.json
+        export_layers.py for the glTF layers + content/art3d/pawn_layers.json
 """
 import json
 import math
