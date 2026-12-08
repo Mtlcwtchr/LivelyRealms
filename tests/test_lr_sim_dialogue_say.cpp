@@ -53,6 +53,32 @@ bool clean(const std::string& s) {
 
 } // namespace
 
+TEST(lr_dialogue_say_cause_and_topics) {
+    // LR-258: a line remembers the fact it stands on and names the third parties as topics
+    World w = realWorld();
+    auto people = adults(w);
+    CHECK(people.size() >= 3);
+    if (people.size() < 3) return;
+    Prop p;
+    p.pred = "theft";
+    p.fact = 77;
+    Ref doer;
+    doer.kind = "char";
+    doer.id = people[2]->id;
+    p.roles["doer"] = doer;
+    Ref me;
+    me.kind = "char";
+    me.id = people[0]->id;
+    p.roles["victim"] = me; // the speaker himself is not a topic
+    const SaidLine line = say(w, *people[0], *people[1], "inform", p);
+    CHECK(line.utterance.cause.has_value());
+    if (!line.utterance.cause) return;
+    CHECK(line.utterance.cause->kind == "prop");
+    CHECK_EQ(line.utterance.cause->id, 77u);
+    CHECK_EQ(line.utterance.topics.size(), 1u);
+    if (line.utterance.topics.size() == 1) CHECK_EQ(line.utterance.topics[0].id, people[2]->id);
+}
+
 TEST(lr_dialogue_say_refusal_with_reason) {
     World w = realWorld();
     auto people = adults(w);
