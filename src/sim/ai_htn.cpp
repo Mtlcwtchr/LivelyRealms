@@ -6,6 +6,7 @@
 #include <algorithm>
 
 #include "sim/ai.hpp"
+#include "sim/influences.hpp"
 
 namespace lr::sim {
 
@@ -121,6 +122,7 @@ double methodScore(const World& w, const Character& c, const std::string& task, 
         if (b != td->second.methodBias.end()) s += b->second;
     }
     for (const auto& tag : m.legal) s += legalPrice(w, c, tag);
+    s += modMethodBias(w, c, m.id); // LR-269: active modifier nodes
     auto it = c.ai.methodFails.find(task + "/" + m.id);
     if (it != c.ai.methodFails.end()) s += it->second.count * 1.5;
     // LR-132: the lake by one's feet before the well across the village: a method that needs

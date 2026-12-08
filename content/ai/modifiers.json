@@ -1,0 +1,16 @@
+{
+  "_doc": "LR-269: ноды-модификаторы (kind: modifier) конвейера Utility → HTN → GOAP → BT, формат в src/sim/influences.hpp. Модификатор — обобщённый шаблон, а не конкретная история: роль складывается из факторов персонажа (умение, черта, отношения), а не из ярлыка. applies — условия на общем словаре факторов (src/sim/factors.cpp): модификатор активен у всех, у кого они выполнены; черта может нести модификаторы полем influences. goal_mult — множитель цели Utility, method_bias — добавка к стоимости метода HTN (минус = охотнее), need_gain — действие удовлетворяет нужду сильнее (mult) или вообще (add), topics — о чём такой человек охотнее говорит, influences — следующие ноды.",
+  "modifiers": [
+    {
+      "id": "mod_role_hunter",
+      "kind": "modifier",
+      "_doc": "Роль «охотник»: кто набил руку в охоте, тому охота — досуг, а не только еда; он охотнее выбирает охоту среди способов добыть еду и чаще говорит о звере и следах.",
+      "applies": ["skill:hunting>=0.35"],
+      "need_gain": { "fun": { "acts": ["hunt_game", "hunt_boar", "trap_small_game"], "add": 0.12 } },
+      "method_bias": { "hunt_and_eat": -2.0, "hunt_and_smoke": -1.5, "snare_and_eat": -1.0 },
+      "goal_mult": { "stock_food": 1.1 },
+      "topics": ["game", "tracks"],
+      "influences": []
+    }
+  ]
+}

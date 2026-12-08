@@ -14,6 +14,7 @@
 #include "sim/rites.hpp"
 #include "sim/pantheon.hpp"
 #include "sim/factors.hpp"
+#include "sim/influences.hpp"
 #include "sim/craft/craft_validate.hpp"
 
 namespace lr::sim {
@@ -314,6 +315,7 @@ ValidationReport validate(const Content& c) {
     validateRites(c, r);   // LR-171
     validatePantheon(c, r); // LR-169
     validateActChecks(c, r);
+    validateInfluences(c, r); // LR-269
 
     // Needs / traits.
     for (const auto& n : c.needs) {

@@ -8,6 +8,7 @@
 
 #include "sim/ai.hpp"
 #include "sim/factors.hpp"
+#include "sim/influences.hpp"
 #include "sim/need_tiers.hpp"
 
 namespace lr::sim {
@@ -29,6 +30,7 @@ std::vector<GoalScore> scoreGoals(const World& w, const Character& c) {
     const Content& ct = w.content();
     const AiConfig& cfg = ct.config;
     std::vector<GoalScore> out;
+    const std::vector<const InfluenceNode*> mods = activeModifiers(w, c); // LR-269: modifier nodes
     for (const GoalDef& g : ct.goals) {
         GoalScore gs;
         gs.goal = g.id;
@@ -75,6 +77,11 @@ std::vector<GoalScore> scoreGoals(const World& w, const Character& c) {
             }
         }
         score *= tm;
+        // LR-269: active modifier nodes (a role from skill, a trait's modifiers) bend the goal
+        if (const double mm = modGoalMult(mods, g.id); mm != 1.0) {
+            score *= mm;
+            gs.why["mods"] = round3(mm);
+        }
         // LR-218: culture and faith bend a goal's score as a factor (goal_mult:<id>)
         if (const double gm = modifierSum(c, "goal_mult:" + g.id, w.now()); gm != 0.0) {
             score *= std::max(0.0, 1.0 + gm);

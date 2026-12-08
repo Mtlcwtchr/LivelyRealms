@@ -11,6 +11,7 @@
 #include "sim/dialogue_say.hpp"
 #include "sim/ai.hpp"
 #include "sim/factors.hpp"
+#include "sim/influences.hpp"
 #include "sim/alchemy.hpp"
 #include "sim/building.hpp"
 #include "sim/captivity.hpp"
@@ -937,7 +938,12 @@ void applyEffectsInner(World& w, Character& c, const InteractionDef& d, WorldObj
     const std::vector<EntityId> wit = witnessesOf(w, c, d, targetChar);
     // a crafting act's eff is what the planner expects; the resolver decides
     // what really comes of it (craftAct, called by the FSM with the step's params)
-    if (d.craft.empty()) applyEffectList(w, c, success ? takeWhatFits(w, c, d, d.eff) : d.onFail, target, targetChar, &wit);
+    if (d.craft.empty()) {
+        std::vector<Effect> list = success ? takeWhatFits(w, c, d, d.eff) : d.onFail;
+        // LR-269: modifier nodes (need_gain) - hunting is leisure to a hunter
+        if (std::vector<Effect> scaled; success && scaleNeedGains(w, c, d, list, scaled)) list = std::move(scaled);
+        applyEffectList(w, c, list, target, targetChar, &wit);
+    }
     // LR-141: the act's check in data (factors -> quality -> each target's outcome)
     if (success && d.check.set) success = resolveActCheck(w, c, d, target, targetChar, &wit);
     if (success && d.terms.set && !d.parametric() && targetChar && !targetChar->isAnimal()) applyTerms(w, c, d, *targetChar);
