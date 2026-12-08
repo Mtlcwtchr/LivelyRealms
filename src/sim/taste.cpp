@@ -1,0 +1,396 @@
+// LR-273: personal taste. See taste.hpp.
+#include "sim/taste.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <filesystem>
+#include <memory>
+#include <mutex>
+#include <set>
+
+#include "sim/character.hpp"
+#include "sim/combat_bridge.hpp"
+#include "sim/content.hpp"
+#include "sim/craft/craft.hpp"
+#include "sim/culture.hpp"
+#include "sim/data_fs.hpp"
+#include "sim/influences.hpp"
+#include "sim/regional.hpp"
+#include "sim/world.hpp"
+
+namespace lr::sim {
+
+namespace fs = std::filesystem;
+
+namespace {
+
+std::vector<std::string> strs(const Json& j) {
+    std::vector<std::string> v;
+    if (j.is_array())
+        for (const auto& s : j)
+            if (s.is_string()) v.push_back(s.get<std::string>());
+    return v;
+}
+
+std::map<std::string, double> nums(const Json& j) {
+    std::map<std::string, double> m;
+    if (j.is_object())
+        for (const auto& [k, v] : j.items())
+            if (v.is_number()) m[k] = v.get<double>();
+    return m;
+}
+
+Json readJson(const fs::path& p) {
+    if (!data::exists(p)) return Json();
+    data::InFile f(p, std::ios::binary);
+    if (!f) return Json();
+    try {
+        return Json::parse(f);
+    } catch (const std::exception&) {
+        return Json();
+    }
+}
+
+void pushUnique(std::vector<std::string>& v, const std::string& s) {
+    if (std::find(v.begin(), v.end(), s) == v.end()) v.push_back(s);
+}
+
+TasteRules parse(const Json& j) {
+    TasteRules r;
+    r.cfg = nums(j.value("config", Json::object()));
+    const Json normJ = j.value("norm", Json::object());
+    for (const auto& [k, v] : normJ.items())
+        if (v.is_array() && v.size() == 2 && v[0].is_number() && v[1].is_number())
+            r.norm[k] = {v[0].get<double>(), v[1].get<double>()};
+    for (const auto& dj : j.value("domains", Json::array())) {
+        if (!dj.is_object()) continue;
+        r.domains.push_back({dj.value("id", std::string()), strs(dj.value("tags", Json::array()))});
+    }
+    for (const auto& aj : j.value("axes", Json::array())) {
+        if (!aj.is_object()) continue;
+        TasteAxis a;
+        a.id = aj.value("id", std::string());
+        a.domain = aj.value("domain", std::string("*"));
+        a.weight = aj.value("weight", 1.0);
+        a.read = nums(aj.value("read", Json::object()));
+        r.axes.push_back(std::move(a));
+    }
+    const Json ageJ = j.value("age", Json::object());
+    for (const auto& [stage, m] : ageJ.items()) r.age[stage] = nums(m);
+    r.legacyCategories = strs(j.value("legacy_categories", Json::array()));
+    return r;
+}
+
+// What is home to whom: regions.json belts (native things, plain clothes), the regional
+// things' belts, and each culture's food likes. All read from the world's own data.
+void readHomes(const Content& c, TasteRules& r) {
+    const fs::path ai(c.dir);
+    const Json regions = readJson(ai / "regional" / "regions.json");
+    if (regions.is_object() && regions.contains("belts") && regions["belts"].is_object())
+        for (const auto& [belt, bj] : regions["belts"].items()) {
+            if (!bj.is_object()) continue;
+            auto& home = r.beltHome[belt];
+            for (const auto& it : strs(bj.value("native", Json::array()))) pushUnique(home, it);
+            const Json clothes = bj.value("clothes", Json::object());
+            for (const auto& [who, cj] : clothes.items())
+                if (cj.is_object())
+                    for (const auto& [it, n] : cj.items()) pushUnique(home, it);
+        }
+    const Json items = readJson(ai / "regional" / "items.json");
+    const Json list = items.is_object() ? items.value("items", Json::array()) : items;
+    if (list.is_array())
+        for (const auto& ij : list)
+            if (ij.is_object() && ij.contains("belts"))
+                r.itemBelts[ij.value("id", std::string())] = strs(ij["belts"]);
+    for (const auto& [id, cd] : c.peoples.cultures) {
+        if (!cd.data.is_object()) continue;
+        const Json food = cd.data.value("food", Json::object());
+        if (food.is_object()) r.cultureHome[id] = strs(food.value("likes", Json::array()));
+    }
+}
+
+double clamp1(double v) { return std::clamp(v, -1.0, 1.0); }
+
+// A normal deviate from the person's own stream (Box-Muller).
+double gauss(Rng& r) {
+    const double u1 = std::max(1e-12, r.uniform()), u2 = r.uniform();
+    return std::sqrt(-2.0 * std::log(u1)) * std::cos(6.283185307179586 * u2);
+}
+
+bool inDomain(const std::string& domain, const std::vector<std::string>& doms) {
+    return domain == "*" || std::find(doms.begin(), doms.end(), domain) != doms.end();
+}
+
+// cultures: one home profile per (content generation, culture)
+std::mutex gHomeMu;
+std::map<std::string, std::map<std::string, double>> gHome;
+
+} // namespace
+
+const TasteAxis* TasteRules::axis(const std::string& id) const {
+    for (const auto& a : axes)
+        if (a.id == id) return &a;
+    return nullptr;
+}
+
+const TasteRules* tasteRules(const Content& c) {
+    static std::mutex mu;
+    static std::map<std::string, std::unique_ptr<TasteRules>> cache;
+    if (c.dir.empty()) return nullptr;
+    std::lock_guard<std::mutex> lock(mu);
+    const std::string key = data::cacheKey(c.dir);
+    auto it = cache.find(key);
+    if (it != cache.end()) return it->second.get();
+    std::unique_ptr<TasteRules> r;
+    const Json j = readJson(fs::path(c.dir) / "taste" / "taste.json");
+    if (j.is_object()) {
+        r = std::make_unique<TasteRules>(parse(j));
+        readHomes(c, *r);
+    }
+    const TasteRules* out = r.get();
+    cache[key] = std::move(r);
+    return out;
+}
+
+std::map<std::string, double> itemFeatures(const Content& c, const std::string& item, const craft::Item* made) {
+    std::map<std::string, double> f;
+    const TasteRules* R = tasteRules(c);
+    auto def = c.items.find(item);
+    const ItemDef* d = def == c.items.end() ? nullptr : &def->second;
+    if (d)
+        for (const auto& t : d->tags) f["tag:" + t] = 1.0;
+    // the material: the item's own, else the material that comes as this item
+    const craft::MaterialDef* mat = nullptr;
+    if (c.craft.loaded) {
+        if (d && !d->material.empty()) mat = c.craft.material(d->material);
+        if (!mat)
+            for (const auto& [id, m] : c.craft.materials)
+                if (m.item == item) {
+                    mat = &m;
+                    break;
+                }
+    }
+    if (mat) {
+        for (const auto& [k, v] : mat->p) f["p:" + k] = v;
+        for (const auto& e : mat->effects) f["eff:" + e.id] = std::max(f["eff:" + e.id], e.k);
+        for (const auto& t : mat->tags) f["tag:" + t] = 1.0;
+    }
+    if (made) {
+        for (const auto& [k, v] : made->p) f["p:" + k] = v;
+        for (const auto& [k, v] : made->effects) f["eff:" + k] = v;
+        for (const auto& t : made->tags) f["tag:" + t] = 1.0;
+    }
+    // fighting data: what kind of weapon or armour it is
+    if (const CombatBridge* b = combatBridge(c); b && b->data) {
+        const auto& D = *b->data;
+        if (auto wi = b->weaponOfItem.find(item); wi != b->weaponOfItem.end() && D.hasWeapon(wi->second)) {
+            const auto& wd = D.weapons[static_cast<size_t>(D.weapon(wi->second))];
+            f["w:reach"] = wd.reach;
+            f["w:weight"] = wd.weight;
+            int n = 0;
+            for (char h : wd.hasType) n += h ? 1 : 0;
+            for (size_t t = 0; t < wd.hasType.size() && t < D.dtypes.size(); ++t)
+                if (wd.hasType[t] && n > 0) f["w:" + D.dtypes[t]] = 1.0 / n;
+        }
+        if (auto ai = b->armorOfItem.find(item); ai != b->armorOfItem.end()) {
+            try {
+                const auto& ad = D.armors[static_cast<size_t>(D.armor(ai->second))];
+                f["a:heavy"] = ad.staminaPen;
+                int n = 0;
+                for (char z : ad.cover) n += z ? 1 : 0;
+                f["a:cover"] = D.zones.empty() ? 0.0 : static_cast<double>(n) / D.zones.size();
+            } catch (const std::exception&) {
+            }
+        }
+    }
+    if (d) {
+        if (d->warmth > 0) f["warmth"] = d->warmth;
+        if (d->value > 0) f["value"] = d->value;
+        if (d->quality > 0) f["quality"] = d->quality;
+    }
+    if (made) f["quality"] = made->q;
+    if (R)
+        for (auto& [k, v] : f)
+            if (auto n = R->norm.find(k); n != R->norm.end()) {
+                const double lo = n->second.first, hi = n->second.second;
+                v = hi > lo ? clamp1(2.0 * (v - lo) / (hi - lo) - 1.0) : 0.0;
+            }
+    return f;
+}
+
+std::vector<std::string> itemDomains(const Content& c, const std::string& item) {
+    std::vector<std::string> out;
+    const TasteRules* R = tasteRules(c);
+    auto def = c.items.find(item);
+    if (!R || def == c.items.end()) return out;
+    for (const auto& dm : R->domains)
+        for (const auto& t : dm.tags)
+            if (std::find(def->second.tags.begin(), def->second.tags.end(), t) != def->second.tags.end()) {
+                out.push_back(dm.id);
+                break;
+            }
+    return out;
+}
+
+std::map<std::string, double> itemAxes(const Content& c, const std::string& item, const craft::Item* made) {
+    std::map<std::string, double> out;
+    const TasteRules* R = tasteRules(c);
+    if (!R) return out;
+    const auto doms = itemDomains(c, item);
+    if (doms.empty()) return out; // a thing outside every domain has no taste profile
+    const auto f = itemFeatures(c, item, made);
+    for (const auto& a : R->axes) {
+        if (!inDomain(a.domain, doms) || a.read.count("native")) continue;
+        double s = 0.0;
+        for (const auto& [k, w] : a.read)
+            if (auto it = f.find(k); it != f.end()) s += w * it->second;
+        out[a.id] = clamp1(s);
+    }
+    return out;
+}
+
+std::map<std::string, double> homeTaste(const Content& c, const std::string& culture) {
+    const TasteRules* R = tasteRules(c);
+    if (!R || culture.empty()) return {};
+    const std::string key = data::cacheKey(c.dir) + "|" + culture;
+    {
+        std::lock_guard<std::mutex> lock(gHomeMu);
+        if (auto it = gHome.find(key); it != gHome.end()) return it->second;
+    }
+    std::vector<std::string> things;
+    if (auto it = R->cultureHome.find(culture); it != R->cultureHome.end()) things = it->second;
+    const std::string belt = regionalBelt(c, culture);
+    if (auto it = R->beltHome.find(belt); it != R->beltHome.end())
+        for (const auto& t : it->second) pushUnique(things, t);
+    std::map<std::string, double> sum, n;
+    for (const auto& t : things) {
+        if (!c.items.count(t)) continue;
+        for (const auto& [ax, v] : itemAxes(c, t)) {
+            sum[ax] += v;
+            n[ax] += 1.0;
+        }
+    }
+    std::map<std::string, double> out;
+    for (const auto& [ax, s] : sum) out[ax] = s / n[ax];
+    std::lock_guard<std::mutex> lock(gHomeMu);
+    gHome[key] = out;
+    return out;
+}
+
+Taste tasteFor(const World& w, const Character& c) {
+    Taste t;
+    const Content& C = w.content();
+    const TasteRules* R = tasteRules(C);
+    if (!R || c.isAnimal()) return t;
+    const std::string culture = c.culture.empty() ? cultureOf(w, c) : c.culture;
+    const auto home = homeTaste(C, culture);
+    const double homeK = R->c("home_k", 0.8), sigma = R->c("sigma", 0.45);
+    std::map<std::string, double> bias;
+    for (const InfluenceNode* n : activeModifiers(w, c)) {
+        if (!n->raw.is_object() || !n->raw.contains("taste_bias")) continue;
+        for (const auto& [ax, v] : nums(n->raw["taste_bias"])) bias[ax] += v;
+    }
+    if (auto it = R->age.find(c.body.stage()); it != R->age.end())
+        for (const auto& [ax, v] : it->second) bias[ax] += v;
+    for (const auto& a : R->axes) {
+        // one stream per axis: adding an axis to the data does not reshuffle the others
+        Rng rng = agentRng(w.seed(), c.id, 0, "taste." + a.id);
+        double v = sigma * gauss(rng);
+        if (a.id == "native") v += R->c("native_base", 0.25);
+        if (auto h = home.find(a.id); h != home.end()) v += homeK * h->second;
+        if (auto b = bias.find(a.id); b != bias.end()) v += b->second;
+        t.axes[a.id] = clamp1(v);
+    }
+    Rng rn = agentRng(w.seed(), c.id, 0, "taste.novelty"), rp = agentRng(w.seed(), c.id, 0, "taste.picky");
+    t.novelty = std::clamp(R->c("novelty_mid", 0.5) + R->c("novelty_sigma", 0.2) * gauss(rn) - 0.25 * bias["native"],
+                           0.0, 1.0);
+    t.picky = std::clamp(R->c("picky_mid", 0.5) + R->c("picky_sigma", 0.2) * gauss(rp) + 0.3 * bias["fancy_food"], 0.0,
+                         1.0);
+    return t;
+}
+
+double nativeness(const World& w, const Character& c, const std::string& item) {
+    const Content& C = w.content();
+    const TasteRules* R = tasteRules(C);
+    if (!R) return 0.0;
+    const std::string culture = c.culture.empty() ? cultureOf(w, c) : c.culture;
+    if (auto it = R->cultureHome.find(culture); it != R->cultureHome.end())
+        if (std::find(it->second.begin(), it->second.end(), item) != it->second.end()) return 1.0;
+    const std::string belt = regionalBelt(C, culture);
+    if (auto it = R->beltHome.find(belt); it != R->beltHome.end())
+        if (std::find(it->second.begin(), it->second.end(), item) != it->second.end()) return 1.0;
+    if (auto it = R->itemBelts.find(item); it != R->itemBelts.end() && !it->second.empty()) {
+        if (std::find(it->second.begin(), it->second.end(), belt) != it->second.end()) return 1.0;
+        return belt.empty() ? 0.0 : -1.0;
+    }
+    return 0.0;
+}
+
+double liking(const World& w, const Character& c, const std::string& item, const craft::Item* made, bool* has) {
+    if (has) *has = false;
+    const Content& C = w.content();
+    const TasteRules* R = tasteRules(C);
+    if (!R || c.isAnimal()) return 0.0;
+    auto ax = itemAxes(C, item, made);
+    if (ax.empty()) return 0.0;
+    const double nat = nativeness(w, c, item);
+    for (const auto& a : R->axes)
+        if (a.read.count("native")) ax[a.id] = clamp1(a.read.at("native") * nat);
+    const Taste t = tasteFor(w, c);
+    double s = 0.0, norm = 0.0;
+    for (const auto& [id, v] : ax) {
+        const TasteAxis* a = R->axis(id);
+        const double wt = a ? a->weight : 1.0;
+        auto tv = t.axes.find(id);
+        if (tv != t.axes.end()) s += wt * tv->second * v;
+        norm += wt * std::abs(v);
+    }
+    double like = s / std::max(norm, R->c("norm_floor", 0.6));
+    const auto f = itemFeatures(C, item, made);
+    if (auto q = f.find("quality"); q != f.end()) like += t.picky * R->c("quality_k", 0.6) * 0.5 * q->second;
+    // a picky person feels both ways stronger, an easy one less
+    like *= 0.6 + 0.8 * t.picky;
+    if (has) *has = true;
+    return clamp1(like);
+}
+
+std::vector<std::pair<std::string, double>> tasteTop(const World& w, const Character& c, int n) {
+    std::vector<std::pair<std::string, double>> out;
+    const TasteRules* R = tasteRules(w.content());
+    if (!R) return out;
+    const double at = R->c("show_at", 0.35);
+    for (const auto& [id, v] : tasteFor(w, c).axes)
+        if (std::abs(v) >= at) out.emplace_back(id, v);
+    std::sort(out.begin(), out.end(), [](const auto& a, const auto& b) {
+        return std::abs(a.second) != std::abs(b.second) ? std::abs(a.second) > std::abs(b.second) : a.first < b.first;
+    });
+    if (static_cast<int>(out.size()) > n) out.resize(static_cast<size_t>(n));
+    return out;
+}
+
+void validateTaste(const Content& c, ValidationReport& r) {
+    const TasteRules* R = tasteRules(c);
+    if (!R) return;
+    std::set<std::string> doms;
+    for (const auto& d : R->domains) {
+        if (d.id.empty() || d.tags.empty()) r.errors.push_back("taste.json: a domain without id or tags");
+        doms.insert(d.id);
+    }
+    std::set<std::string> axes;
+    for (const auto& a : R->axes) {
+        if (a.id.empty() || !axes.insert(a.id).second) r.errors.push_back("taste.json: axis id empty or twice: " + a.id);
+        if (a.domain != "*" && !doms.count(a.domain))
+            r.errors.push_back("taste.json: axis " + a.id + " in unknown domain '" + a.domain + "'");
+        if (a.read.empty()) r.errors.push_back("taste.json: axis " + a.id + " reads nothing");
+    }
+    for (const auto& [stage, m] : R->age)
+        for (const auto& [ax, v] : m)
+            if (!axes.count(ax)) r.errors.push_back("taste.json: age." + stage + " names unknown axis '" + ax + "'");
+    if (const InfluenceGraph* g = c.influences.get())
+        for (const auto& [id, n] : g->nodes)
+            if (n.raw.is_object() && n.raw.contains("taste_bias"))
+                for (const auto& [ax, v] : n.raw["taste_bias"].items())
+                    if (!axes.count(ax)) r.errors.push_back(n.file + " " + id + ": taste_bias names unknown axis '" + ax + "'");
+}
+
+} // namespace lr::sim

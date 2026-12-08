@@ -352,6 +352,7 @@ add_library(lr_sim STATIC
         src/sim/ai_eval.cpp
         src/sim/factors.cpp
         src/sim/influences.cpp
+        src/sim/taste.cpp
         src/sim/animals.cpp
         src/sim/farming.cpp
         src/sim/balance.cpp
@@ -861,6 +862,7 @@ if(ASR_BUILD_TESTS)
     target_sources(lr_sim_tests PRIVATE tests/test_lr_build3d.cpp)          # LR-242
     target_sources(lr_sim_tests PRIVATE tests/test_lr_pawn3d.cpp)           # LR-250
     target_sources(lr_sim_tests PRIVATE tests/test_lr_decor3d.cpp)          # LR-265
+    target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_taste.cpp)        # LR-273
     target_include_directories(lr_sim_tests PRIVATE src tests)
     target_link_libraries(lr_sim_tests PRIVATE lr_sim lr_client2d asr_warnings)
     target_compile_definitions(lr_sim_tests PRIVATE LR_SIM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")

@@ -217,7 +217,8 @@ void validateInfluences(const Content& c, ValidationReport& r) {
             if (gn.mult < 0.0) r.errors.push_back(where + ": need_gain mult below 0");
         }
         if (n.kind == "modifier" && n.goalMult.empty() && n.methodBias.empty() && n.needGain.empty() &&
-            n.topics.empty() && n.influences.empty())
+            n.topics.empty() && n.influences.empty() &&
+            !(n.raw.is_object() && n.raw.contains("taste_bias"))) // LR-273: read by taste.cpp
             r.warnings.push_back(where + ": a modifier that changes nothing");
     }
     for (const auto& [id, t] : c.traits)
