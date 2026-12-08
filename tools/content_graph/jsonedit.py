@@ -271,15 +271,12 @@ def _container_layout(st, node, indent, sample_inline):
 
 def _render_obj(st, node, new, indent):
     t = st.text
-    open_c, close_c = "{", "}"
     kept = [(k, ks, ke, n) for k, ks, ke, n in node.items if k in new]
     added = [k for k in new if k not in {k for k, *_ in node.items}]
     if not kept and not added:
         return "{}"
     sample_inline = st.dump(new, indent, prefer_inline=False).find("\n") < 0
     lead, sep, trail, ci, was_inline = _container_layout(st, node, indent, sample_inline)
-    if not node.items and not sample_inline:
-        pass
     parts = []      # (текст члена, исходный индекс или None)
     for k, ks, ke, n in kept:
         colon_txt = t[ke:n.start]
@@ -287,7 +284,7 @@ def _render_obj(st, node, new, indent):
     child_inline = was_inline
     for k in added:
         parts.append((json.dumps(k, ensure_ascii=False) + st.colon + st.dump(new[k], ci, prefer_inline=child_inline), None))
-    return open_c + _join(st, node, parts, lead, sep, trail, key_pos=True) + close_c
+    return "{" + _join(st, node, parts, lead, sep, trail, key_pos=True) + "}"
 
 
 def _render_arr(st, node, new, indent):
