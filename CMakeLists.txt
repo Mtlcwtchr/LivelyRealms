@@ -349,6 +349,7 @@ add_library(lr_sim STATIC
         src/sim/governance.cpp
         src/sim/succession.cpp
         src/sim/ai_eval.cpp
+        src/sim/factors.cpp
         src/sim/animals.cpp
         src/sim/farming.cpp
         src/sim/balance.cpp
@@ -818,7 +819,7 @@ if(ASR_BUILD_TESTS)
             tests/test_lr_sim_dialogue_rules.cpp
             tests/test_lr_sim_rumor_noise.cpp tests/test_lr_sim_rumor_spread.cpp tests/test_lr_sim_rumors.cpp tests/test_lr_sim_dialogue_say.cpp
             tests/test_lr_sim_justice.cpp tests/test_lr_sim_facts.cpp
-            tests/test_lr_sim_speech_feed.cpp tests/test_lr_sim_news.cpp tests/test_lr_sim_memory_talk.cpp tests/test_lr_sim_amends.cpp
+            tests/test_lr_sim_speech_feed.cpp tests/test_lr_sim_news.cpp tests/test_lr_sim_memory_talk.cpp tests/test_lr_sim_amends.cpp tests/test_lr_sim_factors.cpp
             tests/test_lr_sim_village_life.cpp tests/test_lr_sim_memory_budget.cpp
             tests/test_lr_sim_realm.cpp
             tests/test_lr_sim_caravan.cpp

@@ -13,18 +13,13 @@
 #include "sim/culture.hpp"
 #include "sim/rites.hpp"
 #include "sim/pantheon.hpp"
+#include "sim/factors.hpp"
 #include "sim/craft/craft_validate.hpp"
 
 namespace lr::sim {
 namespace {
 
-const std::set<std::string> kCondSubjects = {"has", "at", "need", "knows", "skill", "trait", "age", "body", "time",
-                                             "known", "home", "target_stock", "target_owner", "rel", "moodlet",
-                                             "reputation", "status_pair", "status_pair_any", "right", "verdict", "farm", "care", "herd", "charity",
-                                             "site", "build", "kin", "arms"};
-// t.<subject>: conditions on the target character.
-const std::set<std::string> kTargetCondSubjects = {"need", "skill", "body", "age", "moodlet", "has", "trait",
-                                                   "knows", "reputation", "status_pair_any", "right", "verdict"};
+// LR-269: condition subjects and Utility inputs come from the factor registry (factors.hpp).
 // w.<subject>: effects on every witness of the actor (schema v0.3 §1).
 const std::set<std::string> kWitnessEffSubjects = {"memory", "moodlet", "rel"};
 const std::set<std::string> kEffSubjects = {"has",        "need",           "target_stock",   "home",
@@ -96,11 +91,12 @@ struct V {
     }
 
     void cond(const Condition& k, const std::string& where, const Scope& sc = {}) {
+        const FactorDef* fd = factorDef(c, k.subject);
         if (k.onTarget) {
-            if (!kTargetCondSubjects.count(k.subject))
+            if (!fd || !fd->onTarget)
                 return err(where + ": t." + k.subject + " is not a target condition ('" + k.text + "')");
             if (!sc.charTarget) err(where + ": '" + k.text + "' needs a character target");
-        } else if (!kCondSubjects.count(k.subject) && cropSubjectType(c, k.subject).empty()) {
+        } else if (!fd) {
             return err(where + ": unknown condition subject '" + k.subject + "'");
         }
         if ((k.subject == "rel" || k.subject == "status_pair") && !sc.charTarget) err(where + ": '" + k.text + "' needs a character target");
@@ -480,10 +476,7 @@ ValidationReport validate(const Content& c) {
             if (subj == "need" && !c.need(key) && !c.derivedNeed(key)) v.err(where + ": unknown need input '" + k.input + "'");
             else if ((subj == "has" || subj == "home") && !c.items.count(key))
                 v.err(where + ": unknown item input '" + k.input + "'");
-            else if (subj != "need" && subj != "has" && subj != "home" && subj != "time" && subj != "body" &&
-                     subj != "mood" && subj != "const" && subj != "trait" && subj != "age" && subj != "home_food_days" && subj != "home_food_cover" && subj != "home_food_spare" && subj != "news" &&
-                     subj != "season" && cropSubjectType(c, subj).empty() && subj != "herd" && subj != "knows" && subj != "charity" &&
-                     subj != "care" && subj != "build")
+            else if (subj != "need" && subj != "const" && !factorDef(c, subj))
                 v.err(where + ": unknown input '" + k.input + "'");
         }
         // Score identically zero over the whole range?

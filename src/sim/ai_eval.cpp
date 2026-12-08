@@ -10,6 +10,7 @@
 #include "sim/stats.hpp"
 #include "sim/dialogue_say.hpp"
 #include "sim/ai.hpp"
+#include "sim/factors.hpp"
 #include "sim/alchemy.hpp"
 #include "sim/building.hpp"
 #include "sim/captivity.hpp"
@@ -26,9 +27,8 @@
 
 namespace lr::sim {
 
-namespace {
-
-std::string ownerRelation(const Character& c, const WorldObject* o, const Character* beast = nullptr) {
+// LR-269: ownerRelation and bloodKin are read by the factor registry (factors.cpp) too.
+std::string ownerRelation(const Character& c, const WorldObject* o, const Character* beast) {
     // Livestock is owned like a thing: by the household that keeps it.
     const EntityId owner = o ? o->ownerFamily : (beast && beast->isAnimal() ? beast->status.family : kNone);
     if (owner == kNone) return "none";
@@ -37,7 +37,7 @@ std::string ownerRelation(const Character& c, const WorldObject* o, const Charac
     return owner == c.status.family ? "family" : "other";
 }
 
-const WorldObject* homeStorage(const World& w, const Character& c) { return w.object(c.home); }
+namespace {
 
 // AL-30: how far a person can get at a skill by practice alone, the same on
 // every machine (FNV-1a of the id and the skill's name, not std::hash).
@@ -50,6 +50,8 @@ double skillTalent(const AiConfig& cf, EntityId id, const std::string& skill) {
     const double u = double(h >> 11) / double(1ull << 53);
     return cf.skillTalentMin + (cf.skillTalentMax - cf.skillTalentMin) * u;
 }
+
+} // namespace
 
 // LR-126: blood kin up to two steps (parents, children, siblings, grandparents,
 // grandchildren, half-siblings); spouses are not blood.
@@ -79,113 +81,10 @@ bool bloodKin(const World& w, const Character& a, const Character& b) {
     return grand(pa, b.id) || grand(pb, a.id);
 }
 
-} // namespace
-
 bool goapFact(const Condition& k) { return (k.subject == "has" && !k.onTarget) || k.subject == "at"; }
 
-double evalSubject(const EvalCtx& x, const Condition& k) {
-    // t.<subject>: the same subjects, read from the target character.
-    if (k.onTarget && !x.targetChar) return 0.0;
-    const Character& c = k.onTarget ? *x.targetChar : x.c;
-    const std::string& s = k.subject;
-    if (s == "moodlet") return c.hasMoodlet(k.key, x.w.now()) ? 1.0 : 0.0;
-    if (s == "reputation") {
-        auto it = c.reputation.find(k.key);
-        return it == c.reputation.end() ? 0.0 : it->second;
-    }
-    if (s == "has") return c.has(k.key);
-    if (s == "need") return c.need(k.key);
-    if (s == "knows") return c.knowledge.count(k.key) ? 1.0 : 0.0;
-    if (s == "skill") {
-        auto it = c.skills.find(k.key);
-        return it == c.skills.end() ? 0.0 : it->second;
-    }
-    if (s == "trait") return c.hasTrait(k.key) ? 1.0 : 0.0;
-    if (s == "age") return c.body.stage() == k.key ? 1.0 : 0.0;
-    if (s == "body") {
-        if (k.key == "pregnant") return isPregnant(x.w, c) ? 1.0 : 0.0;
-        return k.key == "health" ? c.body.health : (k.key == "fatigue" ? c.body.fatigue : 0.0);
-    }
-    if (s == "time") return (k.key == "night") == x.w.isNight() ? 1.0 : 0.0;
-    if (s == "home") {
-        const WorldObject* h = homeStorage(x.w, c);
-        if (!h) return 0.0;
-        auto it = h->stock.find(k.key);
-        return it == h->stock.end() ? 0.0 : it->second;
-    }
-    if (s == "target_stock") {
-        if (!x.target) return 0.0;
-        auto it = x.target->stock.find(k.key);
-        return it == x.target->stock.end() ? 0.0 : it->second;
-    }
-    if (s == "herd") return herdValue(x.w, c, x.targetChar && x.targetChar->isAnimal() ? x.targetChar : nullptr, k.key);
-    if (const std::string crop = cropSubjectType(x.w.content(), s); !crop.empty())
-        return farmValue(x.w, c, x.target, k.key, crop);
-    if (s == "care") return careValue(x.w, c, k.key);
-    if (s == "site") return siteValue(x.w, c, x.target, k.key);
-    if (s == "build") return buildValue(x.w, c, k.key);
-    if (s == "charity") return charityValue(x.w, c, x.targetChar, k.key);
-    if (s == "arms") {   // LR-234: arms:ranged = carries a bow, sling... with what it shoots (sim_bridge ranged_of_item)
-        const CombatBridge* b = combatBridge(x.w.content());
-        return k.key == "ranged" && b && rangedWeaponOf(*b, c) >= 0 ? 1.0 : 0.0;
-    }
-    if (s == "target_owner") {
-        const std::string r = ownerRelation(c, x.target, x.targetChar);
-        return (r == k.key || (k.key == "self" && r == "family")) ? 1.0 : 0.0;
-    }
-    if ((s == "known" || s == "at") && x.w.content().speciesOf(k.key)) {
-        // Animals move: known = a live group within the tracking radius.
-        const double radius = s == "known" ? x.w.content().config.trackRadiusM : x.w.content().config.interactionRangeM * 4;
-        int n = 0;
-        const bool tame = x.w.content().speciesOf(k.key)->domestic;
-        for (const auto& [id, o] : x.w.characters())
-            if (o.body.alive && o.species == k.key && dist(o.pos, c.pos) <= radius &&
-                (!tame || o.status.family == c.status.family)) // livestock: only the household's own
-                ++n;
-        return n;
-    }
-    if (s == "known" || s == "at") {
-        const double range = x.w.content().config.interactionRangeM;
-        int n = 0;
-        for (EntityId id : x.w.objectsOfType(k.key)) {
-            if (!c.knownObjects.count(id)) continue;
-            const WorldObject* o = x.w.object(id);
-            if (!o) continue;
-            if (o->reservedFor(c.id, x.w.now())) continue;
-            if (!x.w.inSeason(*o)) continue;
-            if (s == "at" && dist(o->pos, c.pos) > range) continue;
-            ++n;
-        }
-        return n;
-    }
-    if (s == "status_pair") {
-        if (!x.targetChar) return 0.0;
-        return x.c.status.hasPair(x.targetChar->id, k.key) ? 1.0 : 0.0;
-    }
-    if (s == "status_pair_any") return c.status.hasPairAny(k.key) ? 1.0 : 0.0;
-    if (s == "kin") {
-        // LR-126: kin:blood | kin:spouse | kin:household, toward the target character
-        if (!x.targetChar) return 0.0;
-        const Character& o = *x.targetChar;
-        if (k.key == "blood") return bloodKin(x.w, x.c, o) ? 1.0 : 0.0;
-        if (k.key == "spouse") return x.c.status.spouse == o.id || x.c.status.hasPair(o.id, "married") ? 1.0 : 0.0;
-        if (k.key == "household") return x.c.status.family != kNone && x.c.status.family == o.status.family ? 1.0 : 0.0;
-        return 0.0;
-    }
-    if (s == "right") return c.status.rights.count(k.key) ? 1.0 : 0.0;
-    if (s == "verdict") {
-        // A sentence is always read from the target (the one being judged);
-        // without a target character it is the actor's own.
-        const Character& who = x.targetChar ? *x.targetChar : c;
-        return who.status.verdicts.count(k.key) ? 1.0 : 0.0;
-    }
-    if (s == "rel") {
-        if (!x.targetChar) return 0.0;
-        auto it = x.c.relations.find(x.targetChar->id);
-        return it == x.c.relations.end() ? 0.0 : it->second.get(k.key);
-    }
-    return 0.0;
-}
+// LR-269: one registry of factors (factors.cpp) for conditions and Utility inputs.
+double evalSubject(const EvalCtx& x, const Condition& k) { return factorValue(x, k.subject, k.key, k.onTarget); }
 
 bool evalCondition(const EvalCtx& x, const Condition& k) { return k.test(evalSubject(x, k)); }
 

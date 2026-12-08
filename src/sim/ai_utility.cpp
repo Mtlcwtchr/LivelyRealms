@@ -7,62 +7,12 @@
 #include <cmath>
 
 #include "sim/ai.hpp"
-#include "sim/news.hpp"
-#include "sim/building.hpp"
+#include "sim/factors.hpp"
 #include "sim/need_tiers.hpp"
 
 namespace lr::sim {
 
 namespace {
-
-double inputValue(const World& w, const Character& c, const Consideration& k) {
-    const auto colon = k.input.find(':');
-    const std::string subj = k.input.substr(0, colon);
-    const std::string key = colon == std::string::npos ? "" : k.input.substr(colon + 1);
-    const double norm = k.norm > 0.0 ? k.norm : 1.0;
-    if (subj == "need") return needPull(w.content(), c, key); // LR-140: a derived need weighs by care
-    if (subj == "time") return (key == "night") == w.isNight() ? 1.0 : 0.0;
-    if (subj == "body") return key == "health" ? c.body.health : c.body.fatigue;
-    if (subj == "has") return clamp01(c.has(key) / norm);
-    if (subj == "home") {
-        const WorldObject* h = w.object(c.home);
-        if (!h) return 0.0;
-        auto it = h->stock.find(key);
-        return clamp01((it == h->stock.end() ? 0 : it->second) / norm);
-    }
-    if (subj == "mood") return (c.mood(w.now()) + 1.0) * 0.5;
-    if (subj == "home_food_days") return clamp01(homeFoodDays(w, c) / norm);
-    if (subj == "home_food_cover") {
-        // AL-82: the store against what is still to come - `norm` days, plus the
-        // lean days of the next 150 (winter and the hungry gap of early spring,
-        // before anything grows to be gathered).
-        const int doy = (w.startDay() + w.day()) % kDaysPerYear;
-        int lean = 0;
-        for (int d = 0; d < calendarDays(150); ++d) {
-            const int x = (doy + d) % kDaysPerYear;
-            if (x >= 3 * (kDaysPerYear / 4) || x < kDaysPerYear / 6) ++lean;
-        }
-        return clamp01(homeFoodDays(w, c) / (norm + lean));
-    }
-    if (subj == "home_food_spare") {
-        // AL-93: food beyond what the household eats until the next harvest of
-        // its bread, in days per member, against `norm`: what can go into ale
-        // and feasts without eating next spring's bread.
-        return clamp01((homeFoodDays(w, c) - daysToStapleHarvest(w)) / norm);
-    }
-    if (subj == "season") return w.season() == key ? 1.0 : 0.0;
-    if (const std::string crop = cropSubjectType(w.content(), subj); !crop.empty())
-        return clamp01(farmValue(w, c, nullptr, key, crop) / norm);
-    if (subj == "herd") return clamp01(herdValue(w, c, nullptr, key) / norm);
-    if (subj == "knows") return c.knowledge.count(key) ? 1.0 : 0.0;
-    if (subj == "care") return clamp01(careValue(w, c, key) / norm);
-    if (subj == "build") return clamp01(buildValue(w, c, key) / norm);
-    if (subj == "charity") return clamp01(charityValue(w, c, nullptr, key) / norm);
-    if (subj == "trait") return c.hasTrait(key) ? 1.0 : 0.0;
-    if (subj == "age") return c.body.stage() == key ? 1.0 : 0.0;
-    if (subj == "news") return clamp01(freshNewsWeight(w, c) / norm); // AL-111: something to tell
-    return 1.0; // const
-}
 
 double modifierSum(const Character& c, const std::string& target, Tick now) {
     double s = 0.0;
@@ -90,7 +40,7 @@ std::vector<GoalScore> scoreGoals(const World& w, const Character& c) {
         double wsum = 0.0;
         Json inputs = Json::object();
         for (const auto& k : g.considerations) {
-            const double x = inputValue(w, c, k);
+            const double x = factorInput(w, c, k.input, k.norm); // LR-269: the one factor registry
             const double u = k.curve.eval(x);
             inputs[k.input] = round3(x);
             if (g.aggregate == "sum") {
