@@ -1,0 +1,194 @@
+{
+ "_doc": "LR-270: каталог абстрактных шаблонов системы «faith» (одобрен 08.12). Шаблон = тип + роли + параметры/теги + веса + модификаторы; конкретика собирается в рантайме. Пока только описание: движок эти записи не читает, связи (influences) заполняются на этапе LR-269.",
+ "system": "faith",
+ "intro": [
+  "Конкретные боги, обряды, праздники и обычаи поясов — записи этих шаблонов, не сами шаблоны."
+ ],
+ "vocab": [],
+ "templates": [
+  {
+   "id": "tpl_faith_power",
+   "name": "power",
+   "group": "Сущности веры",
+   "params": "",
+   "desc": "Сила (сферы власти, пояса)",
+   "influences": []
+  },
+  {
+   "id": "tpl_faith_power_aspect",
+   "name": "power_aspect",
+   "group": "Сущности веры",
+   "params": "",
+   "desc": "лик Силы (пояс, характер, что почитается)",
+   "influences": []
+  },
+  {
+   "id": "tpl_faith_sacred",
+   "name": "sacred",
+   "group": "Сущности веры",
+   "params": "",
+   "desc": "священное (вид: место, время, предмет, создание, дух места)",
+   "influences": []
+  },
+  {
+   "id": "tpl_faith_intercessor",
+   "name": "intercessor",
+   "group": "Сущности веры",
+   "params": "",
+   "desc": "заступник (предок или смертный)",
+   "influences": []
+  },
+  {
+   "id": "tpl_faith_rite",
+   "name": "rite",
+   "group": "Практики",
+   "params": "",
+   "desc": "обряд (повод: рождение, имя, взросление, союз, смерть, жатва, посев, война, путь, очищение; шаги; роли; бдение как вид шага)",
+   "influences": []
+  },
+  {
+   "id": "tpl_faith_prayer",
+   "name": "prayer",
+   "group": "Практики",
+   "params": "",
+   "desc": "молитва (цель: просьба, благодарность, покаяние, благословение, проклятие)",
+   "influences": []
+  },
+  {
+   "id": "tpl_faith_offering",
+   "name": "offering",
+   "group": "Практики",
+   "params": "",
+   "desc": "дар (вид: еда, вещь, живое, дело; ценность)",
+   "influences": []
+  },
+  {
+   "id": "tpl_faith_power_answer",
+   "name": "power_answer",
+   "group": "Ответ Сил",
+   "params": "",
+   "desc": "ответ (вид: благоволение, гнев, знамение, молчание, дар, испытание, видение, одержимость, защита, отвержение; сила)",
+   "influences": []
+  },
+  {
+   "id": "tpl_faith_custom",
+   "name": "custom",
+   "group": "Обычаи и табу",
+   "params": "",
+   "desc": "обычай (область: приветствие, одежда, еда, гостеприимство, имена, наследование, ухаживание, похороны, траур, споры)",
+   "influences": []
+  },
+  {
+   "id": "tpl_faith_taboo",
+   "name": "taboo",
+   "group": "Обычаи и табу",
+   "params": "",
+   "desc": "запрет (область: еда, касание, место, слова, время, действие)",
+   "influences": []
+  },
+  {
+   "id": "tpl_faith_taint",
+   "name": "taint",
+   "group": "Обычаи и табу",
+   "params": "",
+   "desc": "скверна (источник, степень)",
+   "influences": []
+  },
+  {
+   "id": "tpl_faith_restoration_rite",
+   "name": "restoration_rite",
+   "group": "Обычаи и табу",
+   "params": "",
+   "desc": "восстановление (вид: очищение, искупление, освящение)",
+   "influences": []
+  },
+  {
+   "id": "tpl_faith_calendar_event",
+   "name": "calendar_event",
+   "group": "Календарь и институты",
+   "params": "",
+   "desc": "событие года (вид: праздник, пост, рынок, совет, суд, паломничество, покой; день, период)",
+   "influences": []
+  },
+  {
+   "id": "tpl_faith_institution",
+   "name": "institution",
+   "group": "Календарь и институты",
+   "params": "",
+   "desc": "институт (вид: храм, жречество, оракул, школа, сказители, цех, дружина, братство, тайный культ; функция, члены)",
+   "influences": []
+  },
+  {
+   "id": "tpl_faith_culture_value",
+   "name": "culture_value",
+   "group": "Ценности культуры",
+   "params": "ось, вес",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_faith_ideal_person",
+   "name": "ideal_person",
+   "group": "Ценности культуры",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_faith_honor_code",
+   "name": "honor_code",
+   "group": "Ценности культуры",
+   "params": "что почётно или позорно",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_faith_stance",
+   "name": "stance",
+   "group": "Ценности культуры",
+   "params": "к чему: чужак, магия, смерть, богатство",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_faith_group_norm",
+   "name": "group_norm",
+   "group": "Ценности культуры",
+   "params": "по полу, по возрасту",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_faith_drift",
+   "name": "drift",
+   "group": "Динамика",
+   "params": "",
+   "desc": "сдвиг веры и ценностей со временем",
+   "influences": []
+  },
+  {
+   "id": "tpl_faith_contact",
+   "name": "contact",
+   "group": "Динамика",
+   "params": "",
+   "desc": "встреча культур (вид: заимствование, слияние)",
+   "influences": []
+  },
+  {
+   "id": "tpl_faith_belief_shift",
+   "name": "belief_shift",
+   "group": "Динамика",
+   "params": "",
+   "desc": "обращение, раскол, возрождение, ересь, отречение (вид)",
+   "influences": []
+  },
+  {
+   "id": "tpl_faith_tradition_loss",
+   "name": "tradition_loss",
+   "group": "Динамика",
+   "params": "",
+   "desc": "утрата предания",
+   "influences": []
+  }
+ ]
+}

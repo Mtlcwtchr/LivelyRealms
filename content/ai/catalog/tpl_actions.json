@@ -1,0 +1,488 @@
+{
+ "_doc": "LR-270: каталог абстрактных шаблонов системы «actions» (одобрен 08.12). Шаблон = тип + роли + параметры/теги + веса + модификаторы; конкретика собирается в рантайме. Пока только описание: движок эти записи не читает, связи (influences) заполняются на этапе LR-269.",
+ "system": "actions",
+ "intro": [],
+ "vocab": [],
+ "templates": [
+  {
+   "id": "tpl_actions_move_to",
+   "name": "move_to",
+   "group": "Перемещение",
+   "params": "",
+   "desc": "идти (Z; темп: шаг/бег/крадучись; вплотную или нет)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_follow",
+   "name": "follow",
+   "group": "Перемещение",
+   "params": "",
+   "desc": "идти за кем-то (T; дистанция)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_flee",
+   "name": "flee",
+   "group": "Перемещение",
+   "params": "",
+   "desc": "бежать от угрозы",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_patrol",
+   "name": "patrol",
+   "group": "Перемещение",
+   "params": "",
+   "desc": "обход (маршрут)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_wander",
+   "name": "wander",
+   "group": "Перемещение",
+   "params": "",
+   "desc": "бродить (радиус)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_hide",
+   "name": "hide",
+   "group": "Перемещение",
+   "params": "",
+   "desc": "спрятаться",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_traverse",
+   "name": "traverse",
+   "group": "Перемещение",
+   "params": "",
+   "desc": "преодолеть препятствие (тип)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_escort",
+   "name": "escort",
+   "group": "Перемещение",
+   "params": "",
+   "desc": "сопровождать (T→Z)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_wait",
+   "name": "wait",
+   "group": "Перемещение",
+   "params": "",
+   "desc": "ждать (Z, срок)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_take",
+   "name": "take",
+   "group": "Предметы",
+   "params": "",
+   "desc": "взять (O; как: подобрать/забрать силой; право)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_drop",
+   "name": "drop",
+   "group": "Предметы",
+   "params": "",
+   "desc": "бросить или избавиться",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_give",
+   "name": "give",
+   "group": "Предметы",
+   "params": "",
+   "desc": "передать (T или P; как: из рук в руки/по обычаю/разделить)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_store",
+   "name": "store",
+   "group": "Предметы",
+   "params": "",
+   "desc": "на хранение и из хранилища (место)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_retrieve",
+   "name": "retrieve",
+   "group": "Предметы",
+   "params": "",
+   "desc": "на хранение и из хранилища (место)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_carry",
+   "name": "carry",
+   "group": "Предметы",
+   "params": "",
+   "desc": "нести (вес, маршрут)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_extract",
+   "name": "extract",
+   "group": "Добыча",
+   "params": "",
+   "desc": "добыть из источника (источник: растение/дерево/грунт/пласт/водоём/культура/животное; орудие) — сбор, жатва, рубка, копание, рыбалка, корм, доение в одном",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_hunt",
+   "name": "hunt",
+   "group": "Добыча",
+   "params": "",
+   "desc": "охота на живую цель (вид дичи; метод: преследовать/ловушка/стрельба)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_make",
+   "name": "make",
+   "group": "Изготовление",
+   "params": "",
+   "desc": "сделать вещь (дизайн, материал, станция) — шьёт, ковёт, готовит, пьёт как виды",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_process",
+   "name": "process",
+   "group": "Изготовление",
+   "params": "",
+   "desc": "превратить материал в материал (процесс: очистка/плавка/брожение)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_assemble",
+   "name": "assemble",
+   "group": "Изготовление",
+   "params": "",
+   "desc": "собрать из частей",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_repair",
+   "name": "repair",
+   "group": "Изготовление",
+   "params": "",
+   "desc": "чинить (O, износ)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_dismantle",
+   "name": "dismantle",
+   "group": "Изготовление",
+   "params": "",
+   "desc": "разобрать",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_sow",
+   "name": "sow",
+   "group": "Хозяйство",
+   "params": "",
+   "desc": "сеять (культура, поле)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_tend",
+   "name": "tend",
+   "group": "Хозяйство",
+   "params": "",
+   "desc": "ухаживать (объект: растения/животные/постройка)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_preserve",
+   "name": "preserve",
+   "group": "Хозяйство",
+   "params": "",
+   "desc": "сохранить запас (способ)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_build",
+   "name": "build",
+   "group": "Хозяйство",
+   "params": "",
+   "desc": "возвести часть постройки (блупринт)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_manage_stock",
+   "name": "manage_stock",
+   "group": "Хозяйство",
+   "params": "",
+   "desc": "привести запасы в порядок (склад)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_consume",
+   "name": "consume",
+   "group": "Тело и забота",
+   "params": "",
+   "desc": "есть или пить (вещь с тегом еды/напитка; какой стороной: сам или с помощью)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_sleep",
+   "name": "sleep",
+   "group": "Тело и забота",
+   "params": "",
+   "desc": "спать (место)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_rest",
+   "name": "rest",
+   "group": "Тело и забота",
+   "params": "",
+   "desc": "отдыхать",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_tend_self",
+   "name": "tend_self",
+   "group": "Тело и забота",
+   "params": "",
+   "desc": "позаботиться о себе (нужда: мыться/греться/одеваться/лечиться/надобность)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_care_for",
+   "name": "care_for",
+   "group": "Тело и забота",
+   "params": "",
+   "desc": "сделать что-то для другого (T; услуга: накормить/обмыть/одеть/вылечить/охранять; по просьбе или по своей воле). Пленник, больной, ребёнок — всё это T с нуждой",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_talk_to",
+   "name": "talk_to",
+   "group": "Люди",
+   "params": "",
+   "desc": "начать разговор",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_trade_with",
+   "name": "trade_with",
+   "group": "Люди",
+   "params": "",
+   "desc": "торговать (товары)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_instruct",
+   "name": "instruct",
+   "group": "Люди",
+   "params": "",
+   "desc": "учить или учиться (навык; роль)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_court",
+   "name": "court",
+   "group": "Люди",
+   "params": "",
+   "desc": "ухаживать (дар, жест)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_embrace",
+   "name": "embrace",
+   "group": "Люди",
+   "params": "",
+   "desc": "обнять или поддержать касанием",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_quarrel",
+   "name": "quarrel",
+   "group": "Люди",
+   "params": "",
+   "desc": "ссориться (повод)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_join_activity",
+   "name": "join_activity",
+   "group": "Люди",
+   "params": "",
+   "desc": "праздновать или играть вместе (вид, P)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_intimate",
+   "name": "intimate",
+   "group": "Люди",
+   "params": "",
+   "desc": "близость (только взрослые, взаимное согласие)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_pray",
+   "name": "pray",
+   "group": "Обряд и власть",
+   "params": "",
+   "desc": "молиться (Сила, цель)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_sacrifice",
+   "name": "sacrifice",
+   "group": "Обряд и власть",
+   "params": "",
+   "desc": "принести дар Силе (O)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_perform_rite",
+   "name": "perform_rite",
+   "group": "Обряд и власть",
+   "params": "",
+   "desc": "совершить обряд (обряд: клятва, похороны, освящение, брак)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_judge",
+   "name": "judge",
+   "group": "Обряд и власть",
+   "params": "",
+   "desc": "верить суд (дело)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_punish",
+   "name": "punish",
+   "group": "Обряд и власть",
+   "params": "",
+   "desc": "наказать (мера)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_pardon",
+   "name": "pardon",
+   "group": "Обряд и власть",
+   "params": "",
+   "desc": "помиловать",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_arrest",
+   "name": "arrest",
+   "group": "Обряд и власть",
+   "params": "",
+   "desc": "задержать (основание)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_cast",
+   "name": "cast",
+   "group": "Знание и магия",
+   "params": "",
+   "desc": "чары (аспект, форма)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_train",
+   "name": "train",
+   "group": "Знание и магия",
+   "params": "",
+   "desc": "учиться и тренироваться (навык или тема; метод: практика/чтение/заучивание)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_divine",
+   "name": "divine",
+   "group": "Знание и магия",
+   "params": "",
+   "desc": "гадать и читать знаки (способ, вопрос)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_enchant",
+   "name": "enchant",
+   "group": "Знание и магия",
+   "params": "",
+   "desc": "наделить свойством (O, аспект)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_ward",
+   "name": "ward",
+   "group": "Знание и магия",
+   "params": "",
+   "desc": "оберег (Z или T)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_dispel",
+   "name": "dispel",
+   "group": "Знание и магия",
+   "params": "",
+   "desc": "снять чары",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_attack",
+   "name": "attack",
+   "group": "Насилие и защита",
+   "params": "",
+   "desc": "удар (T; метод: вплотную/издали; цель: оглушить/повредить/убить)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_defend",
+   "name": "defend",
+   "group": "Насилие и защита",
+   "params": "",
+   "desc": "отбить",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_grapple",
+   "name": "grapple",
+   "group": "Насилие и защита",
+   "params": "",
+   "desc": "борьба",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_disarm",
+   "name": "disarm",
+   "group": "Насилие и защита",
+   "params": "",
+   "desc": "обезоружить",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_surrender",
+   "name": "surrender",
+   "group": "Насилие и защита",
+   "params": "",
+   "desc": "сдаться",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_rescue",
+   "name": "rescue",
+   "group": "Насилие и защита",
+   "params": "",
+   "desc": "спасти (T, угроза)",
+   "influences": []
+  },
+  {
+   "id": "tpl_actions_intimidate",
+   "name": "intimidate",
+   "group": "Насилие и защита",
+   "params": "",
+   "desc": "запугивать (T)",
+   "influences": []
+  }
+ ]
+}

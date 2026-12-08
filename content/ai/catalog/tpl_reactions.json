@@ -1,0 +1,370 @@
+{
+ "_doc": "LR-270: каталог абстрактных шаблонов системы «reactions» (одобрен 08.12). Шаблон = тип + роли + параметры/теги + веса + модификаторы; конкретика собирается в рантайме. Пока только описание: движок эти записи не читает, связи (influences) заполняются на этапе LR-269.",
+ "system": "reactions",
+ "intro": [
+  "Реакция = событие × роль участника × отношение × модификаторы. «Смерть вождя» — death с ролью chief у погибшего; «кража скота» — appropriation с тегом livestock; «осквернение храма» — norm_breach с нормой «святое»."
+ ],
+ "vocab": [],
+ "templates": [
+  {
+   "id": "tpl_reactions_death",
+   "name": "death",
+   "group": "События",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_birth",
+   "name": "birth",
+   "group": "События",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_bond_change",
+   "name": "bond_change",
+   "group": "События",
+   "params": "союз/разрыв, вид",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_passage",
+   "name": "passage",
+   "group": "События",
+   "params": "прибытие/уход",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_bodily_harm",
+   "name": "bodily_harm",
+   "group": "События",
+   "params": "увечье/болезнь, степень",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_recovery",
+   "name": "recovery",
+   "group": "События",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_life_stage_change",
+   "name": "life_stage_change",
+   "group": "События",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_gain",
+   "name": "gain",
+   "group": "События",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_loss",
+   "name": "loss",
+   "group": "События",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_appropriation",
+   "name": "appropriation",
+   "group": "События",
+   "params": "взять без права: A, T, O",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_violence",
+   "name": "violence",
+   "group": "События",
+   "params": "тяжесть, включая убийство",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_norm_breach",
+   "name": "norm_breach",
+   "group": "События",
+   "params": "норма: святое, доверие, долг, гостеприимство и т. д.",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_role_change",
+   "name": "role_change",
+   "group": "События",
+   "params": "роль, преемник: преемство, повышение, падение",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_verdict",
+   "name": "verdict",
+   "group": "События",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_confinement_change",
+   "name": "confinement_change",
+   "group": "События",
+   "params": "плен/освобождение",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_gathering",
+   "name": "gathering",
+   "group": "События",
+   "params": "праздник, совет, повод",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_omen",
+   "name": "omen",
+   "group": "События",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_divine_act",
+   "name": "divine_act",
+   "group": "События",
+   "params": "чудо/гнев, Сила",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_calamity",
+   "name": "calamity",
+   "group": "События",
+   "params": "вид, масштаб",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_shortage",
+   "name": "shortage",
+   "group": "События",
+   "params": "ресурс",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_windfall",
+   "name": "windfall",
+   "group": "События",
+   "params": "ресурс",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_react_emotion",
+   "name": "react_emotion",
+   "group": "Реакции людей",
+   "params": "",
+   "desc": "эмоция (вид: горе, радость, страх, гнев, зависть, жалость, стыд, облегчение, трепет, безразличие)",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_react_goal",
+   "name": "react_goal",
+   "group": "Реакции людей",
+   "params": "",
+   "desc": "сдвиг веса цели (цель, вес): помочь, бежать, отомстить, сообщить, скрыть, совершить обряд",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_relation_shift",
+   "name": "relation_shift",
+   "group": "Сдвиги отношений",
+   "params": "ось: симпатия, доверие, уважение, страх, вражда, лояльность; знак",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_reputation_shift",
+   "name": "reputation_shift",
+   "group": "Сдвиги отношений",
+   "params": "ось, знак",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_status_shift",
+   "name": "status_shift",
+   "group": "Сдвиги отношений",
+   "params": "ось, знак",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_memorize",
+   "name": "memorize",
+   "group": "Память и слухи",
+   "params": "вес, окраска",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_rumor_step",
+   "name": "rumor_step",
+   "group": "Память и слухи",
+   "params": "вид: раснести/исказить/опровергнуть",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_testimony",
+   "name": "testimony",
+   "group": "Память и слухи",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_suspicion",
+   "name": "suspicion",
+   "group": "Память и слухи",
+   "params": "вид: подозреть/подтвердить",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_memory_fade",
+   "name": "memory_fade",
+   "group": "Память и слухи",
+   "params": "",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_lasting_feeling",
+   "name": "lasting_feeling",
+   "group": "Память и слухи",
+   "params": "обида или признательность, знак",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_transfer",
+   "name": "transfer",
+   "group": "Материальные последствия",
+   "params": "O, от кого к кому; причина: возврат, вира, конфискация, заявленное право",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_damage",
+   "name": "damage",
+   "group": "Материальные последствия",
+   "params": "O, степень: повреждение/уничтожение/порча",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_mark_place",
+   "name": "mark_place",
+   "group": "Материальные последствия",
+   "params": "Z, печать",
+   "desc": "",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_field_rule",
+   "name": "field_rule",
+   "group": "Реакции среды",
+   "params": "",
+   "desc": "свойства полей → состояние клетки",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_spread",
+   "name": "spread",
+   "group": "Реакции среды",
+   "params": "",
+   "desc": "распространение (среда: огонь/вода/зараза)",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_natural_process",
+   "name": "natural_process",
+   "group": "Реакции среды",
+   "params": "",
+   "desc": "рост или разложение (вид)",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_ambient_effect",
+   "name": "ambient_effect",
+   "group": "Реакции среды",
+   "params": "",
+   "desc": "влияние погоды, сезона, оберега, святости (источник)",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_weight_term",
+   "name": "weight_term",
+   "group": "Управление",
+   "params": "",
+   "desc": "слагаемое веса (источник: база/роль/отношение/тяжесть)",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_scope_rule",
+   "name": "scope_rule",
+   "group": "Управление",
+   "params": "",
+   "desc": "кто реагирует (я/род/поселение)",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_repeat_limit",
+   "name": "repeat_limit",
+   "group": "Управление",
+   "params": "",
+   "desc": "не чаще раза за период; пауза",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_chain_next",
+   "name": "chain_next",
+   "group": "Управление",
+   "params": "",
+   "desc": "породить следующее событие",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_suppress_if",
+   "name": "suppress_if",
+   "group": "Управление",
+   "params": "",
+   "desc": "подавить при условии",
+   "influences": []
+  },
+  {
+   "id": "tpl_reactions_modifier_hook",
+   "name": "modifier_hook",
+   "group": "Управление",
+   "params": "",
+   "desc": "точка подключения модификаторов",
+   "influences": []
+  }
+ ]
+}

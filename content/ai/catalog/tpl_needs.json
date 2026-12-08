@@ -1,0 +1,172 @@
+{
+ "_doc": "LR-270: каталог абстрактных шаблонов системы «needs» (одобрен 08.12). Шаблон = тип + роли + параметры/теги + веса + модификаторы; конкретика собирается в рантайме. Пока только описание: движок эти записи не читает, связи (influences) заполняются на этапе LR-269.",
+ "system": "needs",
+ "intro": [
+  "Конкретные нужды и настроения — параметры шаблонов need и moodlet_*."
+ ],
+ "vocab": [
+  "Словарь осей need: тело (еда, вода, сон, тепло, чистота, кров, надобности, движение, воздух, отсутствие боли), душа (общение, уединение, новизна, смысл, достоинство, принадлежность, безопасность, близость (взрослые), игра, красота), вера и совесть (поклонение, искупление, честь, справедливость, память о предках, очищение, знамение, связи рода, наследие, свобода). Словарь stat: здоровье, стамина, ясность, боль, усталость, напряжение, болезнь, опьянение, истощение, дух."
+ ],
+ "templates": [
+  {
+   "id": "tpl_needs_need",
+   "name": "need",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "нужда (ось, скорость, кривая)",
+   "influences": []
+  },
+  {
+   "id": "tpl_needs_stat",
+   "name": "stat",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "стат состояния (ось)",
+   "influences": []
+  },
+  {
+   "id": "tpl_needs_moodlet_from_need",
+   "name": "moodlet_from_need",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "настроение от удовлетворения или неудовлетворения нужды (ось, направление, качество)",
+   "influences": []
+  },
+  {
+   "id": "tpl_needs_moodlet_from_event",
+   "name": "moodlet_from_event",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "от события (тип события, знак, роль): радость, горе, облегчение",
+   "influences": []
+  },
+  {
+   "id": "tpl_needs_moodlet_from_deed",
+   "name": "moodlet_from_deed",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "от своего поступка (гордость, стыд)",
+   "influences": []
+  },
+  {
+   "id": "tpl_needs_moodlet_from_relation",
+   "name": "moodlet_from_relation",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "от отношения к тебе (вид: похвалили, оскорбили, любят, отвергли, доверяют, предали, зависть, благодарность)",
+   "influences": []
+  },
+  {
+   "id": "tpl_needs_moodlet_from_threat",
+   "name": "moodlet_from_threat",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "от угрозы и необычного (вид: страх, тревога, шок, трепет, удивление, решимость)",
+   "influences": []
+  },
+  {
+   "id": "tpl_needs_moodlet_from_surroundings",
+   "name": "moodlet_from_surroundings",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "от среды (фактор: погода, сезон, красота места, шум, толпа, одиночество, святость, проклятость, дом)",
+   "influences": []
+  },
+  {
+   "id": "tpl_needs_tier",
+   "name": "tier",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "пороги уровня настроения (доволен, не по себе, тяжко, на грани, восторг)",
+   "influences": []
+  },
+  {
+   "id": "tpl_needs_critical_state",
+   "name": "critical_state",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "критическое состояние (вид: изнемождение, голод, обморожение, перегрев, бред)",
+   "influences": []
+  },
+  {
+   "id": "tpl_needs_decay",
+   "name": "decay",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "скорость убывания",
+   "influences": []
+  },
+  {
+   "id": "tpl_needs_tolerance_curve",
+   "name": "tolerance_curve",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "кривая терпимости",
+   "influences": []
+  },
+  {
+   "id": "tpl_needs_duration",
+   "name": "duration",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "срок настроения",
+   "influences": []
+  },
+  {
+   "id": "tpl_needs_stacking",
+   "name": "stacking",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "сложение одинаковых",
+   "influences": []
+  },
+  {
+   "id": "tpl_needs_cap",
+   "name": "cap",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "потолок и пол",
+   "influences": []
+  },
+  {
+   "id": "tpl_needs_feeling_memory",
+   "name": "feeling_memory",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "как чувство остаётся в памяти",
+   "influences": []
+  },
+  {
+   "id": "tpl_needs_contagion",
+   "name": "contagion",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "заразительность",
+   "influences": []
+  },
+  {
+   "id": "tpl_needs_mood_to_behavior",
+   "name": "mood_to_behavior",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "влияние настроения на веса целей",
+   "influences": []
+  },
+  {
+   "id": "tpl_needs_break_threshold",
+   "name": "break_threshold",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "порог срыва",
+   "influences": []
+  },
+  {
+   "id": "tpl_needs_recovery",
+   "name": "recovery",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "правило восстановления",
+   "influences": []
+  }
+ ]
+}

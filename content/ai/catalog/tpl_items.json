@@ -1,0 +1,100 @@
+{
+ "_doc": "LR-270: каталог абстрактных шаблонов системы «items» (одобрен 08.12). Шаблон = тип + роли + параметры/теги + веса + модификаторы; конкретика собирается в рантайме. Пока только описание: движок эти записи не читает, связи (influences) заполняются на этапе LR-269.",
+ "system": "items",
+ "intro": [
+  "Вещь — экземпляр item_kind с набором тегов и свойств. «Копьё», «хлеб», «кувшин» — данные, а не шаблоны; шаблон описывает, что бывает у вещи вообще."
+ ],
+ "vocab": [
+  "Словарь material: камень, дерево, кость, кожа, волокно, глина, металл, пища, снадобье, ткань, топливо."
+ ],
+ "templates": [
+  {
+   "id": "tpl_items_item_kind",
+   "name": "item_kind",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "корневой тип вещи: роль, теги материала, масса, объём, базовая цена.",
+   "influences": []
+  },
+  {
+   "id": "tpl_items_material",
+   "name": "material",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "тег-набор свойств (hard, flexible, edible, flammable, precious); от него зависят изготовление, износ, цена.",
+   "influences": []
+  },
+  {
+   "id": "tpl_items_use",
+   "name": "use",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "что можно сделать с вещью (consume, wield, wear, apply, read, burn, plant); каждый use связан с действием.",
+   "influences": []
+  },
+  {
+   "id": "tpl_items_effect_on_use",
+   "name": "effect_on_use",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "влияние на нужды, статы, состояния, знания при использовании; параметры сила × длительность.",
+   "influences": []
+  },
+  {
+   "id": "tpl_items_container_rule",
+   "name": "container_rule",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "вместимость, ограничения по тегам, порча внутри (холод, влага).",
+   "influences": []
+  },
+  {
+   "id": "tpl_items_spoilage",
+   "name": "spoilage",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "порча по времени и среде для органики; скорости по тегу и условиям хранения.",
+   "influences": []
+  },
+  {
+   "id": "tpl_items_value",
+   "name": "value",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "цена = база × качество × редкость × спрос места × отношение владельца; не фиксированная.",
+   "influences": []
+  },
+  {
+   "id": "tpl_items_ownership",
+   "name": "ownership",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "владелец, держатель, право (owned, borrowed, found, claimed, stolen, sacred); основа реакций на присвоение.",
+   "influences": []
+  },
+  {
+   "id": "tpl_items_provenance",
+   "name": "provenance",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "происхождение и история (чьё, где сделано, кому служило); влияет на ценность и слухи.",
+   "influences": []
+  },
+  {
+   "id": "tpl_items_equipment_slot",
+   "name": "equipment_slot",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "куда надевается/берётся; ограничения по телу и расе.",
+   "influences": []
+  },
+  {
+   "id": "tpl_items_ware_tag",
+   "name": "ware_tag",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "тег торговли/закона (contraband, tribute, offering, relic) — связывает вещь с нормами и обрядами.",
+   "influences": []
+  }
+ ]
+}

@@ -1,0 +1,100 @@
+{
+ "_doc": "LR-270: каталог абстрактных шаблонов системы «beings» (одобрен 08.12). Шаблон = тип + роли + параметры/теги + веса + модификаторы; конкретика собирается в рантайме. Пока только описание: движок эти записи не читает, связи (influences) заполняются на этапе LR-269.",
+ "system": "beings",
+ "intro": [
+  "«Волк», «овца», «человек Нила» — записи данных. Шаблоны описывают, из чего состоят существа и популяции."
+ ],
+ "vocab": [
+  "Словарь тегов вида: хищник, стадный, домашний, разумный, ночной, водный, летающий, падальщик."
+ ],
+ "templates": [
+  {
+   "id": "tpl_beings_species",
+   "name": "species",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "вид: тело (части, размер), набор потребностей, темпы жизни, теги (predator, herd, domestic, sapient).",
+   "influences": []
+  },
+  {
+   "id": "tpl_beings_people",
+   "name": "people",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "народ/раса: привязка к региону, предрасположенности (шаблон affinity), нормы тела, язык.",
+   "influences": []
+  },
+  {
+   "id": "tpl_beings_body_plan",
+   "name": "body_plan",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "набор частей и их роли (хват, ходьба, полёт); основа ранений и ограничений действий.",
+   "influences": []
+  },
+  {
+   "id": "tpl_beings_lifecycle",
+   "name": "lifecycle",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "стадии жизни и их пороги (детство, зрелость, старость), рождение и смерть.",
+   "influences": []
+  },
+  {
+   "id": "tpl_beings_diet",
+   "name": "diet",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "что ест вид: теги пищи; связка consume с extract.",
+   "influences": []
+  },
+  {
+   "id": "tpl_beings_temperament_profile",
+   "name": "temperament_profile",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "распределение черт и реакций вида (пуглив, стайный, территориальный).",
+   "influences": []
+  },
+  {
+   "id": "tpl_beings_domestication",
+   "name": "domestication",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "степень приручения: wild, tamed, domestic, bonded; зависит от обращения, поколений, вида.",
+   "influences": []
+  },
+  {
+   "id": "tpl_beings_herd_rule",
+   "name": "herd_rule",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "группа: вожак, следование, паника, миграция; применяется и к людям.",
+   "influences": []
+  },
+  {
+   "id": "tpl_beings_habitat",
+   "name": "habitat",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "где живёт: теги среды, сезоны, плотность; регулирует появление и перемещение популяции.",
+   "influences": []
+  },
+  {
+   "id": "tpl_beings_animal_product",
+   "name": "animal_product",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "что даёт зверь (мясо, шерсть, молоко, труд) — как extract с условиями.",
+   "influences": []
+  },
+  {
+   "id": "tpl_beings_threat_profile",
+   "name": "threat_profile",
+   "group": "Шаблоны",
+   "params": "",
+   "desc": "чем опасен и как отвечает на угрозу (бежит, нападает, защищает потомство).",
+   "influences": []
+  }
+ ]
+}
