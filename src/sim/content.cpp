@@ -1,6 +1,7 @@
 #include "sim/act_check.hpp"
 #include "sim/content.hpp"
 #include "sim/influences.hpp"
+#include "sim/bt.hpp"
 #include "sim/bestiary.hpp"
 
 #include "sim/char_expr.hpp"
@@ -491,7 +492,7 @@ Content Content::fromJson(const Json& items, const Json& objects, const Json& ne
     for (const auto& j : interactions.value("interactions", Json::array())) {
         warnUnknown(j, {"id", "category", "target", "pre", "eff", "from_target", "duration", "cost", "fsm", "reserve",
                         "goap", "primitive", "legal", "visibility", "social", "speech", "continuous", "until", "params", "chance",
-                        "on_fail", "risk", "combat", "terms", "legal_if", "legal_unless", "consent", "mvp", "intents", "range_m", "craft", "check", "keep_progress", "influences"},
+                        "on_fail", "risk", "combat", "terms", "legal_if", "legal_unless", "consent", "mvp", "intents", "range_m", "craft", "check", "keep_progress", "influences", "bt"},
                     "interactions", W);
         InteractionDef d;
         d.id = j.at("id").get<std::string>();
@@ -593,6 +594,7 @@ Content Content::fromJson(const Json& items, const Json& objects, const Json& ne
         d.primitive = opt(j, "primitive", false);   // LR-214
         d.legal = strings(j, "legal");
         d.influences = strings(j, "influences");
+        d.bt = opt<std::string>(j, "bt", "");
         auto legalRules = [&](const char* key, std::vector<LegalRule>& out) {
             for (const auto& lj : j.value(key, Json::array())) {
                 LegalRule r;
@@ -1081,6 +1083,7 @@ Content Content::load(const std::string& dir) {
         for (const auto& [id, t] : c.traits)
             if (!t.influences.empty()) traitInf[id] = t.influences;
         c.influences = std::make_shared<const InfluenceGraph>(loadInfluences(dir, traitInf));
+        c.bt = std::make_shared<const BtBook>(loadBt(dir)); // the fourth layer's trees
     }
     {   // LR-142: the named formulas, checked against the ids loaded above
         c.formulas = FormulaBook::load(dir + "/formulas", &ferr);

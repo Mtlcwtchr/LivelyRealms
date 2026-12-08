@@ -208,6 +208,11 @@ struct FsmState {
     Tick timer = 0;
     Tick started = 0;
     std::string anim; // social chains: the clip key of this side of a joint act (social_chains.json); "" = by interaction/state
+    // LR-269: the behaviour tree carrying out this plan action (bt.hpp) and the step it is at;
+    // missed: the act's target got away (effects apply on_fail)
+    std::string bt;
+    int btStep = 0;
+    bool missed = false;
 };
 
 // A social chain this character takes part in (sim/social_chain.hpp, AL-40):
