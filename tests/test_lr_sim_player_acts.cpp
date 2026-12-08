@@ -95,6 +95,14 @@ void holdResting(World& w, Character& c) {
     c.ai.nextThink = w.now() + 200;
 }
 
+// LR-266: resting with nothing on its mind - an idle goal, so the mind does not pick a new one
+// at the next tick (with no goal it thinks at once, and a busy village sends it to work)
+void holdFree(World& w, Character& c) {
+    holdResting(w, c);
+    c.ai.goal.id = "idle";
+    c.ai.goal.started = w.now();
+}
+
 Tick talkTo(World& w, Character& me, Character& other, const std::string& act, int ticks = 20) {
     CHECK_EQ(w.applyNow(cmdOf("take_control", {{"id", me.id}})).result, kOk);
     const Tick t0 = w.now();
@@ -178,14 +186,14 @@ TEST(lr_sim_talk_free_person_talks_back) {
         CHECK(me && other);
         if (!me || !other) return;
         other->relations[me->id].affinity = 0.8;
-        holdResting(w, *other);
+        holdFree(w, *other);
         CHECK_EQ(w.applyNow(cmdOf("take_control", {{"id", me->id}})).result, kOk);
         const Tick t0 = w.now();
         CHECK_EQ(w.applyNow(cmdOf("perform", {{"id", me->id}, {"interaction", act}, {"target", other->id}})).result, kOk);
         bool listened = false, near = false;
         // LR-209: the walk there takes the ticks of its metres (config move_scale)
         for (int i = 0; i < 120 && !hasTrace(*me, t0, "social.done"); ++i) {
-            if (!other->ai.social.active()) holdResting(w, *other);   // free while one walks up
+            if (!other->ai.social.active()) holdFree(w, *other);   // free while one walks up
             w.step();
             if (other->ai.social.active() && other->ai.fsm.state == "Talk") listened = true;
             if (me->ai.fsm.state == "Talk" && dist(me->pos, other->pos) < 2.5) near = true;
@@ -211,7 +219,7 @@ TEST(lr_sim_talk_unwilling_person_says_no) {
     // the yes is a roll against a floor of the chance: a lucky yes is talked out and asked again
     Tick t0 = 0;
     for (int k = 0; k < 4; ++k) {
-        holdResting(w, *other);
+        holdFree(w, *other);
         t0 = talkTo(w, *me, *other, "chat", 6);
         if (hasTrace(*me, t0, "social.refused")) break;
         for (int i = 0; i < 40 && (me->ai.social.active() || me->ai.goal.valid()); ++i) w.step();

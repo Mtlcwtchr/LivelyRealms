@@ -65,6 +65,6 @@ std::string offerMode(const sim::Content& c, const sim::Goods& give, const sim::
 
 // The player's person brings topic `index` of dialogueTopics up with `target` (said now).
 // "" when said, else why not.
-std::string sayTopic(sim::World& w, sim::EntityId me, sim::EntityId target, int index);
+std::string sayTopic(sim::World& w, sim::EntityId me, sim::EntityId target, int index, bool toAll = false);
 
 } // namespace lr::client2d

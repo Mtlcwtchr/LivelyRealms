@@ -493,6 +493,158 @@ struct TalkOpt {
     std::function<void()> go;
 };
 
+// LR-266 (the approved layout of 08.12, Game v2 for a group): the head of a talk circle - its
+// members in a row (face, name, how they feel about you, their mood, how they took the last
+// line, "waits for your answer"), "All" before them, one standing by to call in after them;
+// a click (or Tab) on one is whom you speak to. Returns the y under it.
+float circleHead(Ctx& c, Win& w, const Json& d, const ui::Rect& in4, float hy, const ui::Rect& closeR) {
+    const float U = c.u();
+    ui::Input& in = c.input();
+    const Json& circ = d["circle"];
+    const Json& ms = jarr(circ, "members");
+    const long long cur = w.data["id"].get<long long>();
+    const bool all = jflag(w.data, "all");
+    // the title: "Talk · n people"
+    const float x0 = in4.x + 24 * U;
+    const std::string title = c.fitHead(c.L("ui2d.talk.circle.title"), (closeR.x - x0) * 0.6f, 28 * U);
+    c.head(x0, hy, title, pal::text, 28 * U);
+    const float tx = x0 + c.headW(title, 28 * U) + 12 * U;
+    c.text(tx, hy + c.textH(28 * U) - c.textH(15 * U), c.fit(c.L("ui2d.talk.circle.count", {{"n", std::to_string(ms.size() + 1)}}), closeR.x - tx, 15 * U),
+           pal::dim, 15 * U);
+    // how each took the newest line
+    std::map<long long, std::string> react;
+    const Json& lines = jarr(d, "lines");
+    if (!lines.empty())
+        for (const auto& r : jarr(lines.back(), "reacts")) react[jid(r, "who")] = jstr(r, "kind");
+    const float sy = hy + c.textH(28 * U) + 12 * U;
+    const float allW = 76 * U, mW = 104 * U, nearW = 64 * U, gap = 10 * U, face = 56 * U;
+    const float boxH = 6 * U + face + 4 * U + c.textH(17 * U) + 4 * U + 6 * U + 4 * U + c.textH(12 * U) + 6 * U;
+    auto pickTo = [&w](long long id, bool toAll) {
+        if (toAll) w.data["all"] = true;
+        else {
+            w.data.erase("all");
+            w.data["id"] = id;
+        }
+        w.data["at"] = 0;   // look again at once
+    };
+    auto box = [&](const ui::Rect& r, bool on) {
+        c.fill(r.x - 2 * U, r.y - 2 * U, r.w + 4 * U, r.h + 4 * U, on ? pal::acc : pal::fl.withAlpha(0.45f));
+        c.fill(r.x, r.y, r.w, r.h, pal::fd);
+        c.fill(r.x + 3 * U, r.y + 3 * U, r.w - 6 * U, r.h - 6 * U, on ? pal::panel2 : pal::panel);
+    };
+    float x = x0;
+    {   // All
+        const ui::Rect r{x, sy, allW, boxH};
+        c.layoutHit(r);
+        const bool ov = r.contains(in.mouseX, in.mouseY);
+        box(r, all || ov);
+        const std::string nm = c.fitHead(c.L("ui2d.talk.circle.all"), allW - 8 * U, 20 * U);
+        c.head(r.x + (allW - c.headW(nm, 20 * U)) / 2, r.y + boxH / 2 - c.textH(20 * U), nm, all ? pal::acc : pal::acc2, 20 * U);
+        c.textC(r.x + allW / 2, r.y + boxH / 2 + 4 * U, std::to_string(ms.size()), all ? pal::acc : pal::dim, 11 * U);
+        if (ov && in.pressed) {
+            in.pressed = false;
+            pickTo(cur, true);
+        }
+        x += allW + gap;
+    }
+    const Json& near = jarr(circ, "near");
+    const float room = in4.right() - 24 * U - x - (near.empty() ? 0 : nearW + gap);
+    const int fit = std::max(1, int((room + gap) / (mW + gap)));
+    int shown = 0;
+    for (const auto& m : ms) {
+        if (shown >= fit) break;
+        ++shown;
+        const long long id = jid(m, "id");
+        const bool on = !all && id == cur;
+        const ui::Rect r{x, sy, mW, boxH};
+        c.layoutHit(r);
+        const bool ov = r.contains(in.mouseX, in.mouseY);
+        box(r, on || ov);
+        const float fx = r.x + (mW - face) / 2, fy = r.y + 6 * U;
+        c.fill(fx - 2 * U, fy - 2 * U, face + 4 * U, face + 4 * U, pal::fd);
+        c.fill(fx, fy, face, face, pal::panel2);
+        c.face(id, jstr(m, "name"), fx, fy, face);
+        float yy = fy + face + 4 * U;
+        const std::string nm = c.fitHead(jstr(m, "name"), mW - 8 * U, 17 * U);
+        c.head(r.x + (mW - c.headW(nm, 17 * U)) / 2, yy, nm, on ? pal::acc : pal::text, 17 * U);
+        yy += c.textH(17 * U) + 4 * U;
+        // how they feel about you: a bar from the middle
+        const double v = std::clamp(jnum(m, "affinity"), -1.0, 1.0);
+        const float bw = 76 * U, bx = r.x + (mW - bw) / 2, mid = bx + bw / 2, len = float(std::abs(v)) * bw / 2;
+        c.fill(bx - U, yy - U, bw + 2 * U, 6 * U + 2 * U, pal::fd);
+        c.fill(bx, yy, bw, 6 * U, ui::Colour(0, 0, 0, 0.45f));
+        c.fill(v >= 0 ? mid : mid - len, yy, len, 6 * U, v < 0 ? pal::bad : v > 0.3 ? pal::good : pal::acc2);
+        c.fill(mid - U * 0.5f, yy - 2 * U, U, 10 * U, pal::dim);
+        yy += 6 * U + 4 * U;
+        const double mood = jnum(m, "mood");
+        c.textC(r.x + mW / 2, yy, c.fit(jstr(m, "mood_word"), mW - 8 * U, 12 * U), mood > 0.3 ? pal::good : mood < -0.2 ? pal::bad : pal::dim, 12 * U);
+        // the newest line: a nod or a frown, in the corner
+        if (const auto it = react.find(id); it != react.end()) {
+            const std::string mark = it->second == "agree" ? "+" : "-";
+            const float cw = c.textW(mark, 12 * U) + 10 * U, ch = c.textH(12 * U) + 4 * U;
+            const float cx = r.right() - cw + 8 * U, cy = r.y - 12 * U;
+            c.fill(cx - 2 * U, cy - 2 * U, cw + 4 * U, ch + 4 * U, pal::fd);
+            c.fill(cx, cy, cw, ch, it->second == "agree" ? pal::good : pal::warn);
+            c.textC(cx + cw / 2, cy + 2 * U, mark, pal::onAcc, 12 * U);
+        }
+        if (jflag(m, "waits"))
+            c.textC(r.x + mW / 2, r.bottom() + 6 * U, c.fit(c.L("ui2d.talk.circle.waits"), mW + gap, 10 * U), pal::warn, 10 * U);
+        if (ov && in.pressed) {
+            in.pressed = false;
+            pickTo(id, false);
+        }
+        x += mW + gap;
+    }
+    if (!near.empty()) {   // one standing by: call them in
+        const Json& n = near[0];
+        const ui::Rect r{in4.right() - 24 * U - nearW, sy, nearW, boxH};
+        c.layoutHit(r);
+        const bool ov = r.contains(in.mouseX, in.mouseY);
+        for (float k = 0; k < r.w; k += 8 * U) {   // a dashed frame
+            c.fill(r.x + k, r.y, std::min(4 * U, r.w - k), 2 * U, ov ? pal::acc : pal::dim);
+            c.fill(r.x + k, r.bottom() - 2 * U, std::min(4 * U, r.w - k), 2 * U, ov ? pal::acc : pal::dim);
+        }
+        for (float k = 0; k < r.h; k += 8 * U) {
+            c.fill(r.x, r.y + k, 2 * U, std::min(4 * U, r.h - k), ov ? pal::acc : pal::dim);
+            c.fill(r.right() - 2 * U, r.y + k, 2 * U, std::min(4 * U, r.h - k), ov ? pal::acc : pal::dim);
+        }
+        float yy = r.y + boxH / 2 - c.textH(22 * U);
+        c.textC(r.x + nearW / 2, yy, "+", ov ? pal::acc : pal::dim, 22 * U);
+        yy += c.textH(22 * U) + 2 * U;
+        c.textC(r.x + nearW / 2, yy, c.fit(jstr(n, "name"), nearW - 6 * U, 10 * U), pal::dim, 10 * U);
+        yy += c.textH(10 * U) + 2 * U;
+        c.textC(r.x + nearW / 2, yy, std::to_string(int(jnum(n, "m"))) + " m", pal::dim, 10 * U);
+        if (ov && in.pressed) {
+            in.pressed = false;
+            const Json res = c.cmd({{"op", "cmd"}, {"type", "circle_invite"}, {"args", {{"id", c.meId()}, {"who", jid(n, "id")}}}});
+            if (jstr(res, "result") == "refused") c.toast(c.L("ui2d.talk.circle.refused", {{"who", jstr(n, "name")}}));
+            w.data["at"] = 0;
+        }
+    }
+    // to whom: the name, and how your words go down with the others
+    float y = sy + boxH + 24 * U;
+    const std::string to = c.L("ui2d.talk.circle.to");
+    c.text(x0, y + c.textH(20 * U) - c.textH(12 * U), to, pal::dim, 12 * U);
+    float nx = x0 + c.textW(to, 12 * U) + 10 * U;
+    std::string who = c.L("ui2d.talk.circle.all");
+    for (const auto& m : ms)
+        if (!all && jid(m, "id") == cur) who = jstr(m, "name");
+    who = c.fitHead(who, (in4.right() - 24 * U - nx) * 0.45f, 20 * U);
+    c.head(nx, y, who, pal::acc, 20 * U);
+    nx += c.headW(who, 20 * U) + 12 * U;
+    std::string note;
+    if (all) note = c.L("ui2d.talk.circle.all_note");
+    else
+        for (const auto& m : ms) {
+            const std::string k = jstr(m, "react_me");
+            if (k.empty() || jid(m, "id") == cur) continue;
+            note += (note.empty() ? "" : " · ") + jstr(m, "name") + (k == "agree" ? " +" : " -");
+        }
+    c.text(nx, y + c.textH(20 * U) - c.textH(15 * U), c.fit(note, in4.right() - 24 * U - nx, 15 * U), pal::dim, 15 * U);
+    y += c.textH(20 * U) + 8 * U;
+    return y;
+}
+
 void renderTalk(Ctx& c, Screens& s, Win& w, const ui::Rect& screen) {
     const float U = c.u();
     ui::Ui& g = c.gui();
@@ -531,12 +683,15 @@ void renderTalk(Ctx& c, Screens& s, Win& w, const ui::Rect& screen) {
     const long long talkId = w.data["id"].get<long long>();
     const Json me = d.value("me", Json::object()), them = d.value("them", Json::object());
     const std::string meName = jstr(me, "name"), themName = jstr(them, "name");
-    // the head: portrait, name and role, how they feel, close
+    // the head: portrait, name and role, how they feel, close (LR-266: in a circle, its members)
+    const bool group = d.contains("circle") && d["circle"].is_object();
     const float hx = in4.x + 24 * U, hy = 18 * U, fsz = 76 * U;
-    c.fill(hx - 5 * U, hy - 5 * U, fsz + 10 * U, fsz + 10 * U, pal::fl);
-    c.fill(hx - 3 * U, hy - 3 * U, fsz + 6 * U, fsz + 6 * U, pal::fd);
-    c.fill(hx, hy, fsz, fsz, pal::panel2);
-    c.face(jid(them, "id"), themName, hx, hy, fsz);
+    if (!group) {
+        c.fill(hx - 5 * U, hy - 5 * U, fsz + 10 * U, fsz + 10 * U, pal::fl);
+        c.fill(hx - 3 * U, hy - 3 * U, fsz + 6 * U, fsz + 6 * U, pal::fd);
+        c.fill(hx, hy, fsz, fsz, pal::panel2);
+        c.face(jid(them, "id"), themName, hx, hy, fsz);
+    }
     const ui::Rect closeR{in4.right() - 24 * U - std::max(c.minHit(), c.textW("ESC ×", 13 * U) + 8 * U), hy - 4 * U,
                           std::max(c.minHit(), c.textW("ESC ×", 13 * U) + 8 * U), std::max(c.minHit(), c.textH(13 * U) + 8 * U)};
     {
@@ -545,7 +700,7 @@ void renderTalk(Ctx& c, Screens& s, Win& w, const ui::Rect& screen) {
         c.text(closeR.x + 4 * U, closeR.y + 4 * U, "ESC ×", ov ? pal::acc : pal::dim, 13 * U);
         if (ov && in.pressed) w.closing = true;
     }
-    {
+    if (!group) {
         const float tx = hx + fsz + 14 * U, tw = closeR.x - 8 * U - tx;
         const float nameH = c.textH(28 * U);
         const std::string nm = c.fitHead(themName, tw * 0.62f, 28 * U);
@@ -577,13 +732,30 @@ void renderTalk(Ctx& c, Screens& s, Win& w, const ui::Rect& screen) {
             }
         if (!mood.empty()) c.text(x, by + (bh + 4 * U - c.textH(14 * U)) / 2, c.fit(mood, tx + tw - x, 14 * U), pal::warn, 14 * U);
     }
-    float y = hy + fsz + 12 * U;
+    // Tab: the next one to speak to (All, then each)
+    if (group && jflag(w.data, "tabKey")) {
+        w.data.erase("tabKey");
+        const Json& ms = jarr(d["circle"], "members");
+        std::vector<long long> order{-1};
+        for (const auto& m : ms) order.push_back(jid(m, "id"));
+        const long long at = jflag(w.data, "all") ? -1 : w.data["id"].get<long long>();
+        size_t k = 0;
+        while (k < order.size() && order[k] != at) ++k;
+        const long long next = order[(k + 1) % order.size()];
+        if (next < 0) w.data["all"] = true;
+        else {
+            w.data.erase("all");
+            w.data["id"] = next;
+        }
+        w.data["at"] = 0;
+    }
+    float y = group ? circleHead(c, w, d, in4, hy, closeR) : hy + fsz + 12 * U;
     y += c.ornament(in4.x + 2 * U, y, in4.w - 8 * U);
     // the foot: how to answer
     const float footH = 10 * U + c.textH(12 * U) + 14 * U;
     const float footY = P.h - footH;
     c.fill(in4.x, footY, in4.w, 3 * U, pal::fd);
-    c.text(in4.x + 24 * U, footY + 10 * U, c.fit(c.L("ui2d.talk.hint"), in4.w - 48 * U, 12 * U), pal::dim, 12 * U);
+    c.text(in4.x + 24 * U, footY + 10 * U, c.fit(c.L(group ? "ui2d.talk.circle.hint" : "ui2d.talk.hint"), in4.w - 48 * U, 12 * U), pal::dim, 12 * U);
     // the answers
     std::vector<TalkOpt> opts;
     if (d.contains("ask") && d["ask"].is_object()) {
@@ -604,19 +776,45 @@ void renderTalk(Ctx& c, Screens& s, Win& w, const ui::Rect& screen) {
         const std::string lab = jstr(t, "label");
         Ctx* cp = &c;
         Win* wp = &w;
-        opts.push_back({label, jflag(t, "rumor") ? "[" + c.L("ui2d.talk.rumor") + "]" : "", pal::warn, [cp, wp, idx, lab, talkId]() {
-                            const Json res = cp->cmd({{"op", "say_topic"}, {"target", talkId}, {"index", idx}});
+        const bool toAll = group && jflag(w.data, "all");
+        opts.push_back({label, jflag(t, "rumor") ? "[" + c.L("ui2d.talk.rumor") + "]" : "", pal::warn, [cp, wp, idx, lab, talkId, toAll]() {
+                            const Json res = cp->cmd({{"op", "say_topic"}, {"target", talkId}, {"index", idx}, {"all", toAll}});
                             const std::string rr = jstr(res, "result");
                             cp->toast(rr == "ok" || rr.empty() ? cp->L("ui2d.talk.said", {{"what", lab}}) : (jstr(res, "text").empty() ? rr : jstr(res, "text")));
                             loadTalk(*cp, *wp);
                         }});
     }
-    if (jflag(d, "trade")) {
+    if (jflag(d, "trade") && !(group && jflag(w.data, "all"))) {
         Ctx* cp = &c;
         Screens* sp = &s;
         opts.push_back({c.L("ui2d.talk.trade"), "", pal::dim, [cp, sp, talkId]() { openTalk(*cp, *sp, talkId, true); }});
     }
-    {
+    if (group) {   // LR-266: let them talk on, call one in, step aside with this one, leave the talk
+        Ctx* cp = &c;
+        Win* wp = &w;
+        auto circleCmd = [cp, wp](const std::string& type, Json args) {
+            args["id"] = cp->meId();
+            const Json res = cp->cmd({{"op", "cmd"}, {"type", type}, {"args", args}});
+            wp->data["at"] = 0;
+            return res;
+        };
+        opts.push_back({c.L("ui2d.talk.circle.listen"), c.L("ui2d.talk.circle.listen_tag"), pal::dim,
+                        [circleCmd]() { circleCmd("circle_listen", Json::object()); }});
+        const Json& near = jarr(d["circle"], "near");
+        if (!near.empty()) {
+            const Json n = near[0];
+            opts.push_back({c.L("ui2d.talk.circle.invite", {{"who", jstr(n, "name")}}),
+                            c.L("ui2d.talk.circle.invite_tag", {{"p", std::to_string(int(std::lround(jnum(n, "chance") * 100)))}}), pal::acc,
+                            [circleCmd, cp, n]() {
+                                const Json res = circleCmd("circle_invite", {{"who", jid(n, "id")}});
+                                if (jstr(res, "result") == "refused") cp->toast(cp->L("ui2d.talk.circle.refused", {{"who", jstr(n, "name")}}));
+                            }});
+        }
+        if (!jflag(w.data, "all"))
+            opts.push_back({c.L("ui2d.talk.circle.aside", {{"who", jstr(them, "name_ins")}}), c.L("ui2d.talk.circle.aside_tag"), pal::dim,
+                            [circleCmd, talkId]() { circleCmd("circle_aside", {{"with", talkId}}); }});
+        opts.push_back({c.L("ui2d.talk.circle.leave"), "", pal::dim, [wp]() { wp->closing = true; }});
+    } else {
         Win* wp = &w;
         opts.push_back({"[" + c.L("ui2d.talk.leave") + "]", "", pal::dim, [wp]() { wp->closing = true; }});
     }
@@ -630,9 +828,22 @@ void renderTalk(Ctx& c, Screens& s, Win& w, const ui::Rect& screen) {
     struct Line {
         int who;   // 0 them, 1 me, 2 aside
         std::string text;
+        std::string label;                                 // LR-266: "WHO → TO WHOM" in a circle
+        std::vector<std::pair<std::string, bool>> reacts;  // how the others took it (true: agree)
     };
     std::vector<Line> all;
-    for (const auto& l : lines) all.push_back({jid(l, "who") == jid(me, "id") ? 1 : 0, jstr(l, "text")});
+    for (const auto& l : lines) {
+        if (jflag(l, "sys")) {
+            all.push_back({2, jstr(l, "text"), "", {}});
+            continue;
+        }
+        Line ln{jid(l, "who") == jid(me, "id") ? 1 : 0, jstr(l, "text"), "", {}};
+        if (group) {
+            ln.label = jstr(l, "who_name") + " → " + jstr(l, "to_name");
+            for (const auto& r : jarr(l, "reacts")) ln.reacts.push_back({jstr(r, "text"), jstr(r, "kind") == "agree"});
+        }
+        all.push_back(std::move(ln));
+    }
     if (!jstr(d, "aside").empty()) all.push_back({2, themName + " " + c.L("ui2d.talk.aside") + ": " + jstr(d, "aside")});
     if (all.empty()) all.push_back({2, c.L("ui2d.talk.log_empty")});
     int lastThem = -1;
@@ -646,7 +857,8 @@ void renderTalk(Ctx& c, Screens& s, Win& w, const ui::Rect& screen) {
         const float pad = l.who == 1 ? 60 * U : 0;
         const ui::Colour col = (l.who == 2 ? pal::acc : l.who == 1 ? pal::acc2 : pal::text).withAlpha(a);
         if (l.who != 2) {
-            c.text(li.x + pad, ly, c.fit(l.who == 1 ? meName : themName, li.w - pad, 11 * U), (l.who == 1 ? pal::acc2 : pal::dim).withAlpha(a), 11 * U);
+            const std::string who = !l.label.empty() ? l.label : l.who == 1 ? meName : themName;
+            c.text(li.x + pad, ly, c.fit(who, li.w - pad, 11 * U), (l.who == 1 ? pal::acc2 : pal::dim).withAlpha(a), 11 * U);
             ly += c.textH(11 * U) + 2 * U;
         }
         const std::string body = l.who == 1 ? "— " + l.text : l.text;
@@ -655,7 +867,21 @@ void renderTalk(Ctx& c, Screens& s, Win& w, const ui::Rect& screen) {
             else c.text(li.x + pad, ly, r, col, px);
             ly += c.textH(px) * 1.25f;
         }
-        ly += 14 * U;
+        if (!l.reacts.empty()) {   // LR-266: the others' nods and frowns, a row of marks
+            float rx = li.x + pad;
+            const float rh = c.textH(13 * U) + 4 * U;
+            ly += 3 * U;
+            for (const auto& [txt, agree] : l.reacts) {
+                const float rw = std::min(c.textW(txt, 13 * U) + 16 * U, li.right() - rx);
+                if (rw < 40 * U) break;
+                c.fill(rx, ly, rw, rh, ui::Colour(0, 0, 0, 0.3f * a));
+                c.fill(rx, ly, 3 * U, rh, (agree ? pal::good : pal::bad).withAlpha(a));
+                c.text(rx + 10 * U, ly + 2 * U, c.fit(txt, rw - 14 * U, 13 * U), pal::text.withAlpha(0.8f * a), 13 * U);
+                rx += rw + 8 * U;
+            }
+            ly += rh;
+        }
+        ly += (group ? 11 : 14) * U;
     }
     // the answers, numbered
     ly += 6 * U - 14 * U;
@@ -1000,6 +1226,8 @@ void openTalk(Ctx& c, Screens& s, long long target, bool trade) {
         w->bare = true;
         w->dim = false;
         w->data = {{"id", target}, {"tone", ""}};
+        // LR-266: talking to one is standing in their talk (a circle of two, or theirs with others)
+        c.cmd({{"op", "cmd"}, {"type", "circle_join"}, {"args", {{"id", c.meId()}, {"with", target}}}});
         loadTalk(c, *w);
         talkTitle(c, *w);
         w->render = [&s](Ctx& c, Win& w, const ui::Rect& body) { renderTalk(c, s, w, body); };
@@ -1016,6 +1244,10 @@ void openTalk(Ctx& c, Screens& s, long long target, bool trade) {
                 w.data["wheelKey"] = true;
                 return true;
             }
+            if (sc == SDL_SCANCODE_TAB) {   // LR-266: the next one in the circle to speak to
+                w.data["tabKey"] = true;
+                return true;
+            }
             if (sc == SDL_SCANCODE_ESCAPE && w.data.contains("wheel")) {
                 wheelBack(w);
                 return true;
@@ -1026,6 +1258,8 @@ void openTalk(Ctx& c, Screens& s, long long target, bool trade) {
         // left unanswered is a no
         w->onClose = [](Ctx& c, Win& w) {
             const Json& d = w.data.value("d", Json::object());
+            // LR-266: the window closed is leaving the talk circle (a goodbye aloud)
+            c.cmd({{"op", "cmd"}, {"type", "circle_leave"}, {"args", {{"id", c.meId()}}}});
             if (jflag(d, "led")) c.cmd({{"op", "cmd"}, {"type", "end_talk"}, {"args", {{"id", c.meId()}}}});
             else if (d.contains("ask") && d["ask"].is_object())
                 c.cmd({{"op", "cmd"}, {"type", "answer_social"}, {"args", {{"id", c.meId()}, {"accept", false}}}});
