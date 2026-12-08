@@ -88,6 +88,7 @@ struct Style {
     double lineGapM = 0.06;         // inner line where a neighbour is this much nearer
     double aoRadiusM = 0.05, aoGapM = 0.03, aoK = 0.55;
     int pad = 2;                     // empty pixels round the picture (the outline needs one)
+    bool smoothBands = false;        // LR-265: 3x3 majority of the light bands (no lone pixels on textured decor)
 };
 Style loadStyle(const nlohmann::json& j);
 
@@ -116,7 +117,13 @@ struct GBuffer {
     std::vector<float> nx, ny, nz, depth, ao; // view normal, depth (metres, nearer larger)
     std::vector<std::int16_t> mat;            // material index, -1 empty
 };
-GBuffer rasterise(const Model& m, const Pose& pose, const Camera& cam, const Style& st);
+// LR-265: a colour per pixel from the model point and normal (model axes, metres), for procedural materials
+// (noise, moss on top, leaf cells) instead of the nearest vertex's colour. Must return an opaque colour.
+struct Shader {
+    virtual ~Shader() = default;
+    virtual Rgba colour(int material, const float p[3], const float n[3]) const = 0;
+};
+GBuffer rasterise(const Model& m, const Pose& pose, const Camera& cam, const Style& st, const Shader* shader = nullptr);
 Image pixelize(const GBuffer& g, const Style& st);
 // the whole way: rasterise, pixelize, stamp the face (faces == nullptr: none)
 Image bake(const Model& m, const Pose& pose, const Camera& cam, const Style& st, const FaceKit* faces);

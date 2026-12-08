@@ -236,6 +236,28 @@ TEST(lr_sim_nature_source_places_the_land) {
     CHECK_EQ(d1.size(), d2.size());
 }
 
+// LR-265: the stones and scatters built in code (decor3d.json, "p3:<kind>") are placed by the server too, and
+// every one of them is a thing of the sim (a boulder, loose stones) when someone turns to it.
+TEST(lr_sim_nature_source_places_code_built_stones) {
+    World w = natureWorld();
+    c2::NatureLandSource src(std::string(LR_SIM_SOURCE_DIR) + "/content/sprites_2d");
+    Vec2 c{};
+    for (const auto& [id, s] : w.settlements())
+        if (s.full()) c = s.center;
+    const NatureConfig& cfg = natureConfig(w);
+    std::map<std::string, int> p3;
+    for (const auto& sp : src.spots(w, c.x, c.y, 250))
+        if (sp.art.rfind("p3:", 0) == 0) {
+            ++p3[sp.art];
+            const NatureRule* r = cfg.ruleOf(sp.art);
+            CHECK(r != nullptr && (r->object == "boulder" || r->object == "loose_stones"));
+        }
+    std::printf("  p3:");
+    for (const auto& [a, n] : p3) std::printf(" %s %d", a.c_str(), n);
+    std::printf("\n");
+    CHECK(!p3.empty());
+}
+
 // LR-201: each settlement claims the nearest places of each nature type once a day and its
 // people know them (wherever they are); a second day adds nothing while they stand.
 TEST(lr_sim_nature_settlements_claim_their_land) {

@@ -68,7 +68,7 @@
     "pick": [
      "na_forest_stump",
      "na_forest_log",
-     "na_forest_boulder"
+     "p3:boulder"
     ],
     "n": 7,
     "clump": 0.3,
@@ -144,9 +144,9 @@
   "sand": [
    {
     "pick": [
-     "up_pebbles1",
-     "up_pebbles2",
-     "up_rock1"
+     "p3:pebbles",
+     "p3:scree",
+     "p3:rock"
     ],
     "n": 12,
     "clump": 0.4,
@@ -204,8 +204,8 @@
   "dirt": [
    {
     "pick": [
-     "up_pebbles1",
-     "up_pebbles2"
+     "p3:pebbles",
+     "p3:scree"
     ],
     "n": 10,
     "clump": 0.3,
@@ -223,11 +223,11 @@
   "rock": [
    {
     "pick": [
-     "up_rock1",
-     "up_rock2",
-     "up_rock3",
-     "up_pebbles1",
-     "up_pebbles2"
+     "p3:rock",
+     "p3:boulder",
+     "p3:rock_flat",
+     "p3:pebbles",
+     "p3:scree"
     ],
     "n": 30,
     "clump": 0.5,
@@ -560,12 +560,12 @@
    ],
    "rim": [
     "na_mountain_rock_pile",
-    "na_mountain_boulder",
+    "p3:boulder",
     "na_mountain_scree",
-    "na_mountain_boulder",
-    "up_rock1",
-    "up_rock2",
-    "up_pebbles1"
+    "p3:boulder",
+    "p3:rock",
+    "p3:boulder",
+    "p3:pebbles"
    ],
    "shadow": true,
    "sets": {
@@ -578,12 +578,12 @@
      ],
      "rim": [
       "na_mountain_rock_pile",
-      "na_mountain_boulder",
+      "p3:boulder",
       "na_mountain_scree",
-      "na_mountain_boulder",
-      "up_rock1",
-      "up_rock2",
-      "up_pebbles1"
+      "p3:boulder",
+      "p3:rock",
+      "p3:boulder",
+      "p3:pebbles"
      ]
     },
     "nilotic": {
@@ -595,12 +595,12 @@
      ],
      "rim": [
       "na_mountain_rock_pile",
-      "na_mountain_boulder",
+      "p3:boulder",
       "na_mountain_scree",
-      "na_mountain_boulder",
-      "up_rock1",
-      "up_rock2",
-      "up_pebbles1"
+      "p3:boulder",
+      "p3:rock",
+      "p3:boulder",
+      "p3:pebbles"
      ]
     },
     "mesopotamian": {
@@ -612,12 +612,12 @@
      ],
      "rim": [
       "na_mountain_rock_pile",
-      "na_mountain_boulder",
+      "p3:boulder",
       "na_mountain_scree",
-      "na_mountain_boulder",
-      "up_rock1",
-      "up_rock2",
-      "up_pebbles1"
+      "p3:boulder",
+      "p3:rock",
+      "p3:boulder",
+      "p3:pebbles"
      ]
     },
     "forest": {
@@ -629,12 +629,12 @@
      ],
      "rim": [
       "na_mountain_rock_pile",
-      "na_mountain_boulder",
+      "p3:boulder",
       "na_mountain_scree",
-      "na_mountain_boulder",
-      "up_rock1",
-      "up_rock2",
-      "up_pebbles1"
+      "p3:boulder",
+      "p3:rock",
+      "p3:boulder",
+      "p3:pebbles"
      ]
     },
     "norse": {
@@ -646,12 +646,12 @@
      ],
      "rim": [
       "na_mountain_rock_pile",
-      "na_mountain_boulder",
+      "p3:boulder",
       "na_mountain_scree",
-      "na_mountain_boulder",
-      "up_rock1",
-      "up_rock2",
-      "up_pebbles1"
+      "p3:boulder",
+      "p3:rock",
+      "p3:boulder",
+      "p3:pebbles"
      ]
     },
     "steppe": {
@@ -663,12 +663,12 @@
      ],
      "rim": [
       "na_mountain_rock_pile",
-      "na_mountain_boulder",
+      "p3:boulder",
       "na_mountain_scree",
-      "na_mountain_boulder",
-      "up_rock1",
-      "up_rock2",
-      "up_pebbles1"
+      "p3:boulder",
+      "p3:rock",
+      "p3:boulder",
+      "p3:pebbles"
      ]
     }
    }
@@ -718,10 +718,10 @@
     "na_mountain_boulder_emb0",
     "na_mountain_boulder_emb1",
     "na_mountain_scree",
-    "up_rock1",
-    "up_rock2",
-    "up_pebbles1",
-    "up_pebbles2"
+    "p3:rock",
+    "p3:boulder",
+    "p3:pebbles",
+    "p3:scree"
    ]
   },
   {
@@ -817,8 +817,8 @@
    "rim": [
     "na_mountain_boulder_emb0",
     "na_mountain_boulder_emb1",
-    "up_rock1",
-    "up_pebbles1"
+    "p3:rock",
+    "p3:pebbles"
    ]
   },
   {
@@ -839,7 +839,7 @@
     "na_mountain_crag_big"
    ],
    "rim": [
-    "na_mountain_boulder",
+    "p3:boulder",
     "na_mountain_crag_small"
    ],
    "shadow": true
@@ -940,24 +940,24 @@
     4
    ],
    "core": [
-    "rk_flat_0",
-    "rk_flat_1",
-    "rk_flat_2",
-    "rk_flat_3",
-    "rk_flat_4",
-    "rk_flat_5",
-    "rk_flat_6",
-    "rk_flat_7",
-    "rk_flat_8",
-    "rk_flat_9",
-    "rk_flat_10",
-    "rk_flat_11"
+    "p3:rock_flat",
+    "p3:boulder",
+    "p3:rock_flat",
+    "p3:boulder",
+    "p3:rock_flat",
+    "p3:boulder",
+    "p3:rock_flat",
+    "p3:boulder",
+    "p3:rock_flat",
+    "p3:boulder",
+    "p3:rock_flat",
+    "p3:boulder"
    ],
    "rim": [
-    "na_forest_boulder",
-    "up_rock1",
-    "up_pebbles1",
-    "up_pebbles2"
+    "p3:boulder",
+    "p3:rock",
+    "p3:pebbles",
+    "p3:scree"
    ],
    "sets": {
     "hellenic": {
@@ -969,8 +969,8 @@
      ],
      "rim": [
       "na_mediterranean_boulder",
-      "up_rock1",
-      "up_pebbles1",
+      "p3:rock",
+      "p3:pebbles",
       "na_mediterranean_thyme"
      ]
     },
@@ -984,8 +984,8 @@
      "rim": [
       "na_nile_boulder",
       "na_nile_mound",
-      "up_pebbles1",
-      "up_pebbles2"
+      "p3:pebbles",
+      "p3:scree"
      ]
     },
     "mesopotamian": {
@@ -998,8 +998,8 @@
      "rim": [
       "na_nile_boulder",
       "na_nile_mound",
-      "up_pebbles1",
-      "up_pebbles2"
+      "p3:pebbles",
+      "p3:scree"
      ]
     },
     "norse": {
@@ -1014,7 +1014,7 @@
       "na_north_moss_stones",
       "na_north_moss_stones",
       "na_north_lingon",
-      "up_rock1"
+      "p3:rock"
      ]
     },
     "steppe": {
@@ -1026,8 +1026,8 @@
      ],
      "rim": [
       "na_steppe_kurgan_stone",
-      "up_rock1",
-      "up_pebbles1",
+      "p3:rock",
+      "p3:pebbles",
       "na_steppe_feather_small"
      ]
     }
@@ -1048,13 +1048,13 @@
     5
    ],
    "core": [
-    "up_pebbles1",
-    "up_pebbles2"
+    "p3:pebbles",
+    "p3:scree"
    ],
    "rim": [
-    "up_pebbles1",
-    "up_pebbles2",
-    "up_rock1"
+    "p3:pebbles",
+    "p3:scree",
+    "p3:rock"
    ]
   }
  ],

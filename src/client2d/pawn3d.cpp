@@ -335,6 +335,7 @@ Style loadStyle(const Json& j) {
     s.rimCut = j.value("rim_cut", s.rimCut), s.rimMaxZ = j.value("rim_max_z", s.rimMaxZ), s.lineGapM = j.value("line_gap_m", s.lineGapM);
     s.aoRadiusM = j.value("ao_radius_m", s.aoRadiusM), s.aoGapM = j.value("ao_gap_m", s.aoGapM), s.aoK = j.value("ao_k", s.aoK);
     s.pad = std::clamp(j.value("pad", s.pad), 1, 8);
+    s.smoothBands = j.value("smooth_bands", s.smoothBands);
     return s;
 }
 
@@ -418,11 +419,11 @@ std::array<Rgba, 5> rampOf(Rgba key, const Style& st) {
             pack(mix(scale(c, 1.08), st.warm, 0.22)), pack(mix(scale(c, 0.32), scale(st.cool, 0.5), 0.3))};
 }
 
-GBuffer rasterise(const Model& m, const Pose& p, const Camera& cam, const Style& st) {
+GBuffer rasterise(const Model& m, const Pose& p, const Camera& cam, const Style& st, const Shader* shader) {
     const Posed P = pose(m, p);
     const Proj pr(cam);
     // every drawn primitive's vertices on the screen (pixels from the foot), depth, view normal, colour
-    struct V { float x, y, d, n[3]; Rgba col; };
+    struct V { float x, y, d, n[3]; Rgba col; float w[3], wn[3]; };
     struct Part { const Prim* pm; std::size_t first; };
     std::vector<V> vs;
     std::vector<Part> parts;
@@ -440,8 +441,10 @@ GBuffer rasterise(const Model& m, const Pose& p, const Camera& cam, const Style&
                 double x, y, d;
                 pr.point(w, x, y, d);
                 const auto u = unit(pr.dir(nn));
-                vs.push_back({float(x), float(y), float(d), {float(u[0]), float(u[1]), float(u[2])},
-                              0xff000000u | (std::uint32_t(pm.col[v * 3]) << 16) | (std::uint32_t(pm.col[v * 3 + 1]) << 8) | pm.col[v * 3 + 2]});
+                const Rgba col = pm.col.size() >= v * 3 + 3
+                                     ? 0xff000000u | (std::uint32_t(pm.col[v * 3]) << 16) | (std::uint32_t(pm.col[v * 3 + 1]) << 8) | pm.col[v * 3 + 2]
+                                     : 0xff808080u;
+                vs.push_back({float(x), float(y), float(d), {float(u[0]), float(u[1]), float(u[2])}, col, {w[0], w[1], w[2]}, {nn[0], nn[1], nn[2]}});
                 x0 = std::min(x0, x), x1 = std::max(x1, x), y0 = std::min(y0, y), y1 = std::max(y1, y);
             }
         }
@@ -480,7 +483,12 @@ GBuffer rasterise(const Model& m, const Pose& p, const Camera& cam, const Style&
                     const std::size_t i = std::size_t(y) * std::size_t(g.w) + std::size_t(x);
                     if (d <= g.depth[i]) continue;
                     g.depth[i] = d;
-                    g.albedo[i] = w0 >= w1 && w0 >= w2 ? A.col : w1 >= w2 ? B.col : C.col;   // the nearest corner's colour: no blends
+                    if (shader) {   // LR-265: the material's own colour at this point of the model
+                        const float wp[3] = {w0 * A.w[0] + w1 * B.w[0] + w2 * C.w[0], w0 * A.w[1] + w1 * B.w[1] + w2 * C.w[1], w0 * A.w[2] + w1 * B.w[2] + w2 * C.w[2]};
+                        const float wn[3] = {w0 * A.wn[0] + w1 * B.wn[0] + w2 * C.wn[0], w0 * A.wn[1] + w1 * B.wn[1] + w2 * C.wn[1],
+                                             w0 * A.wn[2] + w1 * B.wn[2] + w2 * C.wn[2]};
+                        g.albedo[i] = shader->colour(pm.material, wp, wn) | 0xff000000u;
+                    } else g.albedo[i] = w0 >= w1 && w0 >= w2 ? A.col : w1 >= w2 ? B.col : C.col;   // the nearest corner's colour: no blends
                     g.mat[i] = std::int16_t(pm.material);
                     const auto n = unit({double(w0 * A.n[0] + w1 * B.n[0] + w2 * C.n[0]), double(w0 * A.n[1] + w1 * B.n[1] + w2 * C.n[1]),
                                          double(w0 * A.n[2] + w1 * B.n[2] + w2 * C.n[2])});
@@ -520,6 +528,7 @@ Image pixelize(const GBuffer& g, const Style& st) {
     for (std::size_t i = 0; i < N; ++i)
         if (g.albedo[i] && !ramps.count(g.albedo[i])) ramps[g.albedo[i]] = rampOf(g.albedo[i], st);
     const auto L = unit(st.light), R = unit(st.rim);
+    std::vector<std::int8_t> bands(N, -1);
     for (std::size_t i = 0; i < N; ++i) {
         if (!g.albedo[i]) continue;
         const double lam = std::clamp(g.nx[i] * L[0] + g.ny[i] * L[1] + g.nz[i] * L[2], 0.0, 1.0);
@@ -528,8 +537,33 @@ Image pixelize(const GBuffer& g, const Style& st) {
         for (double c : st.cuts) band += light >= c ? 1 : 0;
         const bool rim = std::clamp(g.nx[i] * R[0] + g.ny[i] * R[1] + g.nz[i] * R[2], 0.0, 1.0) > st.rimCut && g.nz[i] < st.rimMaxZ;
         if (rim && band < 3) ++band;
-        out.px[i] = ramps[g.albedo[i]][std::size_t(band)];
+        bands[i] = std::int8_t(band);
     }
+    if (st.smoothBands) {   // LR-265: a lone band pixel takes the band most of its 3x3 neighbours share
+        std::vector<std::int8_t> sm = bands;
+        for (int y = 0; y < g.h; ++y)
+            for (int x = 0; x < g.w; ++x) {
+                const std::size_t i = std::size_t(y) * std::size_t(g.w) + std::size_t(x);
+                if (bands[i] < 0) continue;
+                int cnt[4] = {0, 0, 0, 0}, all = 0;
+                for (int dy = -1; dy <= 1; ++dy)
+                    for (int dx = -1; dx <= 1; ++dx) {
+                        const int xx = x + dx, yy = y + dy;
+                        if (xx < 0 || yy < 0 || xx >= g.w || yy >= g.h) continue;
+                        const std::int8_t b = bands[std::size_t(yy) * std::size_t(g.w) + std::size_t(xx)];
+                        if (b >= 0) ++cnt[b], ++all;
+                    }
+                int acc = 0;
+                for (int b = 0; b < 4; ++b)
+                    if ((acc += cnt[b]) * 2 > all) {
+                        sm[i] = std::int8_t(b);   // the median band
+                        break;
+                    }
+            }
+        bands = std::move(sm);
+    }
+    for (std::size_t i = 0; i < N; ++i)
+        if (bands[i] >= 0) out.px[i] = ramps[g.albedo[i]][std::size_t(bands[i])];
     // inner lines at depth gaps: on the farther pixel next to a nearer one
     for (int y = 0; y < g.h; ++y)
         for (int x = 0; x < g.w; ++x) {
