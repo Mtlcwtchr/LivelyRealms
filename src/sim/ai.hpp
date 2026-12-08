@@ -20,6 +20,11 @@ struct EvalCtx {
 };
 double evalSubject(const EvalCtx& ctx, const Condition& k);
 bool evalCondition(const EvalCtx& ctx, const Condition& k);
+// Whose a thing (or a beast, by its herd) is to `c`: "family" (own household or the
+// settlement's common), "other" or "none".
+std::string ownerRelation(const Character& c, const WorldObject* o, const Character* beast = nullptr);
+// LR-126: blood kin up to two steps (parents, children, siblings, grandparents, half-siblings).
+bool bloodKin(const World& w, const Character& a, const Character& b);
 // Conditions of these subjects are tracked by GOAP, everything else is static.
 bool goapFact(const Condition& k);
 
