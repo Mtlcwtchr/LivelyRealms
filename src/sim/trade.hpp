@@ -45,6 +45,8 @@ struct TradeRole {
     std::vector<std::string> restockTags; // daily from the household's store
     int restockMax = 0;
     int autoCount = 0;         // auto_assign: how many per settlement
+    std::string pickSkill;     // LR-274: given to one with this skill (>= pick_skill_min)
+    double pickSkillMin = 0.0;
 };
 
 struct TasteCategory {

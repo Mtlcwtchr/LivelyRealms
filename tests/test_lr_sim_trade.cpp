@@ -529,3 +529,34 @@ TEST(lr_sim_player_asks_favor_help_and_consent) {
     w2.loadJson(w.toJson());
     CHECK(pendingAsk(w2, *w2.character(me.id)) != nullptr);
 }
+
+// LR-274: one whose work stopped for want of a thing buys it from whoever sells
+// it, the player's person too (the player answers the offer).
+TEST(lr_sim_trade_npc_buys_what_its_work_lacks_from_player) {
+    World w = realWorld();
+    auto p = adults(w, 2);
+    Character& me = *p[0];
+    Character& npc = *p[1];
+    npc.status.settlement = me.status.settlement;
+    CHECK_EQ(w.applyNow(cmdOf("take_control", {{"id", me.id}})).result, std::string("ok"));
+    CHECK_EQ(w.applyNow(cmdOf("set_occupation", {{"id", me.id}, {"role", "smith"}})).result, std::string("ok"));
+    me.inventory["axe"] = 2;
+    npc.inventory["coin"] = 40;
+    npc.inventory.erase("axe");
+    npc.ai.lastFailReason = "goap.no_chain:has:axe>=1";
+    for (int i = 0; i < 80 && !pendingAsk(w, me, npc.id); ++i) {
+        npc.inventory.erase("axe");
+        w.step();
+    }
+    CHECK(traced(npc, "trade.want"));
+    const Json* a = pendingAsk(w, me, npc.id);
+    CHECK(a != nullptr);
+    if (!a) return;
+    CHECK_EQ(a->value("kind", std::string()), std::string("trade"));
+    const int coins0 = me.has("coin");
+    me.pos = npc.pos;
+    CHECK_EQ(w.applyNow(cmdOf("answer_ask", {{"id", me.id}, {"accept", true}, {"from", npc.id}})).result, std::string("ok"));
+    CHECK_EQ(npc.has("axe"), 1);
+    CHECK_EQ(me.has("axe"), 1);
+    CHECK(me.has("coin") > coins0);
+}

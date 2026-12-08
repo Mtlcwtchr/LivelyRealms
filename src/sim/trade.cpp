@@ -87,6 +87,8 @@ TradeRules parse(const Json& j) {
         role.restockTags = strs(rj.value("restock_tags", Json::array()));
         role.restockMax = rj.value("restock_max", 0);
         role.autoCount = rj.value("auto", 0);
+        role.pickSkill = rj.value("pick_skill", std::string());
+        role.pickSkillMin = rj.value("pick_skill_min", 0.0);
         r.roles[id] = role;
     }
     const Json actsJ = j.value("acts", Json::object());
@@ -1005,6 +1007,13 @@ void autoAssign(World& w, const TradeRules& R) {
                 for (Character* c : people) {
                     if (!c->occupation.empty() || c->controller.isPlayer()) continue;
                     double sc = 0.0;
+                    // LR-274: a craft's role goes to one who has the craft's skill (a smith: smithing)
+                    if (!role.pickSkill.empty()) {
+                        auto sk = c->skills.find(role.pickSkill);
+                        const double v = sk == c->skills.end() ? 0.0 : sk->second;
+                        if (v < role.pickSkillMin) continue;
+                        sc += 4.0 * v;
+                    }
                     for (const auto& t : role.pickTraits) sc += c->hasTrait(t) ? 1.0 : 0.0;
                     sc += 0.5 * agentRng(w.seed(), c->id, 0, "trade.role." + rid).uniform();
                     if (sc > bs) {
@@ -1049,6 +1058,70 @@ void restock(World& w, Character& c, const TradeRole& role) {
     if (moved > 0) trace(w, c, 'E', "trade.restock", {{"n", moved}, {"object", store->id}});
 }
 
+// A role sells the item: its sells_tags, or anything when it names none.
+bool roleSells(const Content& C, const TradeRole& role, const std::string& item) {
+    return role.sellsTags.empty() || anyTag(C, item, role.sellsTags);
+}
+bool sellsAny(const Content& C, const TradeRole& role, const std::vector<std::string>& tags) {
+    if (role.sellsTags.empty()) return true;
+    for (const auto& t : tags)
+        if (std::find(role.sellsTags.begin(), role.sellsTags.end(), t) != role.sellsTags.end()) return true;
+    return false;
+}
+
+// LR-274: what a person's last plan lacked ("goap.no_chain:has:axe>=1" -> axe), "" if none.
+std::string lackedItem(const Content& C, const Character& c) {
+    const std::string& r = c.ai.lastFailReason;
+    const std::string pre = "goap.no_chain:has:";
+    if (r.rfind(pre, 0) != 0) return "";
+    std::string item = r.substr(pre.size());
+    item = item.substr(0, item.find_first_of("<>=! ("));
+    return C.items.count(item) ? item : "";
+}
+
+// LR-274: one whose work stopped for want of a thing buys it from whoever sells it
+// (a trader, a smith, the player's person) when it has the coin; once a day per thing.
+void buyWanted(World& w, const TradeRules& R, const std::vector<Character*>& sellers) {
+    if (sellers.empty()) return;
+    const Content& C = w.content();
+    const std::string coin = coinItem(C);
+    const Tick now = w.now();
+    const Tick again = static_cast<Tick>(R.c("want_again_ticks", kTicksPerDay));
+    for (auto& [id, c] : w.characters()) {
+        if (!person(&c) || c.controller.isPlayer() || c.body.stage() == "child") continue;
+        const std::string item = lackedItem(C, c);
+        if (item.empty() || c.has(item) > 0 || spare(c, coin) <= 0) continue;
+        if (c.ai.social.active() || queuedTrade(w, c) || c.captivity.held() || c.body.downUntil > now) continue;
+        Json& tried = c.deal["wanted"];
+        if (!tried.is_object()) tried = Json::object();
+        if (tried.contains(item) && now - tried[item].get<Tick>() < again) continue;
+        Character* best = nullptr;
+        double bd = 1e18;
+        int price = 0;
+        for (Character* k : sellers) {
+            const TradeRole* role = roleOf(w, *k);
+            if (k->id == c.id || !role || k->status.settlement != c.status.settlement) continue;
+            if (spare(*k, item) <= 0 || !roleSells(C, *role, item)) continue;
+            const double d = dist(k->pos, c.pos);
+            if (d >= bd || d > C.config.trackRadiusM) continue;
+            const int p = std::max(1, static_cast<int>(std::ceil(worthTo(w, *k, item, *k) * keepOf(R, w, *k, c))));
+            if (p > spare(c, coin)) continue;
+            bd = d;
+            best = k;
+            price = p;
+        }
+        tried[item] = now;
+        if (!best) continue;
+        Offer o;
+        o.mode = "buy";
+        o.give[coin] = price;
+        o.take[item] = 1;
+        std::string why;
+        if (startTrade(w, c, *best, o, false, why))
+            trace(w, c, 'E', "trade.want", {{"item", item}, {"target", best->id}, {"price", price}});
+    }
+}
+
 } // namespace
 
 void tradeTick(World& w) {
@@ -1065,6 +1138,11 @@ void tradeTick(World& w) {
     std::vector<Character*> keepers;
     for (auto& [id, c] : w.characters())
         if (person(&c) && c.occupation == "tavernkeeper") keepers.push_back(&c);
+    // LR-274: whoever keeps a trade role sells, the player's person as anyone
+    std::vector<Character*> sellers;
+    for (auto& [id, c] : w.characters())
+        if (person(&c) && !c.occupation.empty() && roleOf(w, c) && c.body.stage() != "child") sellers.push_back(&c);
+    buyWanted(w, *R, sellers);
     for (Character* k : keepers) {
         const TradeRole* role = roleOf(w, *k);
         if (!role) continue;
@@ -1086,15 +1164,19 @@ void tradeTick(World& w) {
         std::string why;
         if (!o.give.empty()) startTrade(w, *k, *friendP, o, false, why);
     }
-    if (keepers.empty()) return;
-    // the hungry with coin and nothing to eat go to the tavern
+    // the hungry with coin and nothing to eat go to the tavern (LR-274: or to anyone
+    // whose trade sells food, the player's person too)
+    std::vector<Character*> food;
+    for (Character* k : sellers)
+        if (const TradeRole* role = roleOf(w, *k); role && sellsAny(C, *role, {"food", "drink"})) food.push_back(k);
+    if (food.empty()) return;
     for (auto& [id, c] : w.characters()) {
         if (!person(&c) || c.controller.isPlayer() || c.occupation == "tavernkeeper" || c.body.stage() == "child") continue;
         if (c.need("hunger") >= R->c("npc_hungry_below", 0.45) || spare(c, coin) <= 0 || hasFood(C, c)) continue;
         if (c.ai.social.active() || queuedTrade(w, c) || c.captivity.held() || c.body.downUntil > now) continue;
         Character* best = nullptr;
         double bd = 1e18;
-        for (Character* k : keepers) {
+        for (Character* k : food) {
             if (k->id == c.id || k->status.settlement != c.status.settlement || !hasFood(C, *k)) continue;
             const double d = dist(k->pos, c.pos);
             if (d < bd) {
