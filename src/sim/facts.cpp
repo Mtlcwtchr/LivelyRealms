@@ -12,6 +12,7 @@
 #include "sim/ai.hpp"
 #include "sim/consequences.hpp"
 #include "sim/justice.hpp"
+#include "sim/rumors.hpp"
 #include "sim/world.hpp"
 
 namespace fs = std::filesystem;
@@ -75,6 +76,7 @@ void refute(World& w, Character& listener, size_t idx, const TruthCheck& t, Enti
     MemoryEntry& m = listener.memory[idx];
     const EntityId blamed = m.who[0];
     const EntityId object = m.object;
+    if (m.fact != kNone) rumorRefuted(w, m.fact); // LR-262: the rumour of it starts to die out
     const EntityId spreader = !m.chain.empty() ? m.chain.front() : (m.who.size() > 1 && m.type == "told_crime" ? m.who[1] : kNone);
     m.confidence *= R.refuteMult;
     m.source = "refuted"; // kept as a doubt, not refuted again
