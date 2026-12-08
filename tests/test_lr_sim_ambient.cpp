@@ -449,3 +449,67 @@ TEST(lr_ambient_event_is_a_rumour) {
         if (m.type == "obs.stores_low" && m.source == "heard") heardKeepsFact = m.fact == fact;
     CHECK(heardKeepsFact);
 }
+
+// The player's person in small talk: an NPC brings something up and waits; the player answers
+// from the topics (agree, feel for them, ask more, answer with his own, shrug), and tells his own.
+TEST(lr_ambient_with_the_player) {
+    World w = quietWorld();
+    auto p = strangers(w, 2);
+    CHECK(p.size() >= 2);
+    if (p.size() < 2) return;
+    Character& me = *p[0];
+    Character& npc = *p[1];
+    me.controller.kind = Controller::Kind::Player;
+    clearObs(me);
+    clearObs(npc);
+    observed(w, npc, "stores_low", 0.6);
+    observed(w, me, "full_house", 0.3); // home, as their stores: he can answer with it
+    observed(w, me, "rain_spell", 0.4);
+    CHECK(openSmallTalk(w, npc, me));
+    auto said = linesOf(w, me);
+    CHECK_EQ(said.size(), size_t(1)); // only his line: the player answers himself
+    auto topics = ambientTopics(w, me, npc);
+    auto has = [&](const char* act) {
+        return std::find_if(topics.begin(), topics.end(), [&](const MenuTopic& t) { return t.act == act; }) != topics.end();
+    };
+    CHECK(has("amb_sympathy"));
+    CHECK(has("amb_ask_more"));
+    CHECK(has("amb_echo"));
+    CHECK(has("amb_shrug"));
+    CHECK(has("small_talk"));      // his own to tell
+    CHECK(!has("amb_agree"));      // he did not see their stores
+    CHECK(!has("amb_glad"));
+    for (const auto& t : topics) {
+        const std::string label = menuLabel(realLoc(), "ru", w, me, npc, t);
+        CHECK(clean(label));
+        CHECK(clean(menuLabel(realLoc(), "en", w, me, npc, t)));
+        if (std::getenv("LR_DUMP_AMBIENT")) std::printf("  topic %s: %s\n", t.act.c_str(), label.c_str());
+    }
+    // ask more: they tell more; then the answers are gone (answered)
+    auto ask = std::find_if(topics.begin(), topics.end(), [](const MenuTopic& t) { return t.act == "amb_ask_more"; });
+    if (ask == topics.end()) return;
+    const MenuTopic askMore = *ask;
+    CHECK(sayAmbientTopic(w, me, npc, askMore) >= 2);
+    said = linesOf(w, me);
+    dump(said);
+    CHECK(said.back().act == "small_talk_more");
+    for (const auto& s : said) CHECK(clean(s.text));
+    topics = ambientTopics(w, me, npc);
+    CHECK(has("amb_sympathy")); // small_talk_more is still theirs to answer
+    auto sym = std::find_if(topics.begin(), topics.end(), [](const MenuTopic& t) { return t.act == "amb_sympathy"; });
+    const double trust0 = npc.relations[me.id].trust;
+    CHECK(sayAmbientTopic(w, me, npc, *sym) >= 2);
+    CHECK(npc.relations[me.id].trust > trust0);
+    topics = ambientTopics(w, me, npc);
+    CHECK(!has("amb_sympathy")); // answered
+    // the player tells his own: they answer it themselves
+    auto tell = std::find_if(topics.begin(), topics.end(), [](const MenuTopic& t) { return t.act == "small_talk"; });
+    CHECK(tell != topics.end());
+    if (tell == topics.end()) return;
+    const size_t n0 = linesOf(w, me).size();
+    CHECK(sayAmbientTopic(w, me, npc, *tell) >= 2);
+    said = linesOf(w, me);
+    dump(said);
+    CHECK(said.size() >= n0 + 2);
+    CHECK(said.back().speaker == npc.id);
+}

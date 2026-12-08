@@ -371,6 +371,77 @@
  "bark.amb.hurt": "It aches, curse it…",
  "bark.amb.spouse_quarrel": "What are we fighting about now…",
  "bark.amb.old_bones": "My bones ache with the damp.",
+ "say.ambient.pleased": [
+  "That's what I say.",
+  "That's just it, {listener}.",
+  "Glad we see it the same way."
+ ],
+ "say.ambient.thanks": [
+  "Thank you for the kind word, {listener}.",
+  "You're a good soul, {listener}.",
+  "Thank you. That eases it."
+ ],
+ "say.ambient.thanks.glad": [
+  "Thank you! May it be so for you too.",
+  "Thank you, {listener}. Joy shared is joy doubled."
+ ],
+ "say.ambient.ask_more": [
+  "What's that? Tell me.",
+  "Really? How did that happen?",
+  "Tell me more, {listener}."
+ ],
+ "say.ambient.more": [
+  "What's there to tell… {obs_up}, that's all.",
+  "That's how it is: {obs}. I don't know what comes next."
+ ],
+ "say.ambient.more.weather": [
+  "{obs_up}. The old folk say it means a change. We'll see.",
+  "{obs_up}. The signs said as much: birds flying low, smoke hugging the ground."
+ ],
+ "say.ambient.more.field": [
+  "A field's like a child: look away and it's lost. {obs_up}.",
+  "The whole year rests on that field. {obs_up}, so you can imagine."
+ ],
+ "say.ambient.more.home": [
+  "A home's a home. {obs_up}, and I never get round to it.",
+  "Your own household, {listener}, is always a worry. {obs_up}."
+ ],
+ "say.ambient.more.health": [
+  "You can't buy health. {obs_up}, and there's work to do.",
+  "{obs_up}. The herbwife promised a brew, but there's never time."
+ ],
+ "say.ambient.more.kin": [
+  "Family is a joy and a worry both. {obs_up}.",
+  "You don't choose your own, {listener}. {obs_up}."
+ ],
+ "say.ambient.more.work": [
+  "Work won't do itself. {obs_up}.",
+  "{obs_up}. On my feet from dawn till dusk."
+ ],
+ "say.ambient.shrug": [
+  "So what?",
+  "Big deal.",
+  "What's it to me."
+ ],
+ "say.ambient.hurt": [
+  "Well, suit yourself.",
+  "I was only saying…",
+  "Fine, I won't bother you."
+ ],
+ "dialogue.menu.small_talk": "tell: {obs}",
+ "hud.talk.act.small_talk": "tell",
+ "dialogue.menu.amb_agree": "agree",
+ "hud.talk.act.amb_agree": "agree",
+ "dialogue.menu.amb_sympathy": "sympathise",
+ "hud.talk.act.amb_sympathy": "sympathise",
+ "dialogue.menu.amb_glad": "be glad for them",
+ "hud.talk.act.amb_glad": "be glad",
+ "dialogue.menu.amb_ask_more": "ask for more",
+ "hud.talk.act.amb_ask_more": "ask",
+ "dialogue.menu.amb_echo": "answer with your own: {obs}",
+ "hud.talk.act.amb_echo": "answer",
+ "dialogue.menu.amb_shrug": "shrug it off",
+ "hud.talk.act.amb_shrug": "shrug",
  "dialogue.menu.ask_life": "how life is treating them",
  "hud.talk.act.ask_life": "ask",
  "moodlet.amb_gloomy.name": "Gloomy weather",

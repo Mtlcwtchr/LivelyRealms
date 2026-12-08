@@ -479,6 +479,7 @@
     "act=small_talk_reply",
     "ambient",
     "ambient.listeners",
+    "ambient.scope!=settlement",
     "ambient.mood=sad|alarm"
    ],
    "say": "say.ambient.reply.sympathy"
@@ -489,6 +490,7 @@
     "act=small_talk_reply",
     "ambient",
     "ambient.listeners",
+    "ambient.scope!=settlement",
     "ambient.mood=glad"
    ],
    "say": "say.ambient.reply.glad_for"
@@ -499,6 +501,7 @@
     "act=small_talk_reply",
     "ambient",
     "ambient.listeners",
+    "ambient.scope!=settlement",
     "ambient.mood=grumble"
    ],
    "say": "say.ambient.reply.grumble"
@@ -761,6 +764,111 @@
    ],
    "say": "bark.amb.old_bones",
    "weight": 2.0
+  },
+  {
+   "id": "ambient.pleased",
+   "when": [
+    "act=small_talk_pleased"
+   ],
+   "say": "say.ambient.pleased"
+  },
+  {
+   "id": "ambient.thanks",
+   "when": [
+    "act=small_talk_thanks"
+   ],
+   "say": "say.ambient.thanks"
+  },
+  {
+   "id": "ambient.thanks.glad",
+   "when": [
+    "act=small_talk_thanks",
+    "ambient",
+    "ambient.mood=glad"
+   ],
+   "say": "say.ambient.thanks.glad"
+  },
+  {
+   "id": "ambient.ask_more",
+   "when": [
+    "act=small_talk_ask_more"
+   ],
+   "say": "say.ambient.ask_more"
+  },
+  {
+   "id": "ambient.more",
+   "when": [
+    "act=small_talk_more"
+   ],
+   "say": "say.ambient.more"
+  },
+  {
+   "id": "ambient.more.weather",
+   "when": [
+    "act=small_talk_more",
+    "ambient",
+    "ambient.topic=weather"
+   ],
+   "say": "say.ambient.more.weather"
+  },
+  {
+   "id": "ambient.more.field",
+   "when": [
+    "act=small_talk_more",
+    "ambient",
+    "ambient.topic=field"
+   ],
+   "say": "say.ambient.more.field"
+  },
+  {
+   "id": "ambient.more.home",
+   "when": [
+    "act=small_talk_more",
+    "ambient",
+    "ambient.topic=home"
+   ],
+   "say": "say.ambient.more.home"
+  },
+  {
+   "id": "ambient.more.health",
+   "when": [
+    "act=small_talk_more",
+    "ambient",
+    "ambient.topic=health"
+   ],
+   "say": "say.ambient.more.health"
+  },
+  {
+   "id": "ambient.more.kin",
+   "when": [
+    "act=small_talk_more",
+    "ambient",
+    "ambient.topic=kin"
+   ],
+   "say": "say.ambient.more.kin"
+  },
+  {
+   "id": "ambient.more.work",
+   "when": [
+    "act=small_talk_more",
+    "ambient",
+    "ambient.topic=work"
+   ],
+   "say": "say.ambient.more.work"
+  },
+  {
+   "id": "ambient.shrug",
+   "when": [
+    "act=small_talk_shrug"
+   ],
+   "say": "say.ambient.shrug"
+  },
+  {
+   "id": "ambient.hurt",
+   "when": [
+    "act=small_talk_hurt"
+   ],
+   "say": "say.ambient.hurt"
   }
  ]
 }

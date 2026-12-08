@@ -371,6 +371,77 @@
  "bark.amb.hurt": "Ноет, проклятая…",
  "bark.amb.spouse_quarrel": "И чего опять не поделили…",
  "bark.amb.old_bones": "Кости ломит к сырости.",
+ "say.ambient.pleased": [
+  "Вот и я говорю.",
+  "То-то и оно, {listener}.",
+  "Рад{self:g||а}, что мы одного мнения."
+ ],
+ "say.ambient.thanks": [
+  "Спасибо на добром слове, {listener}.",
+  "Добрый ты человек, {listener}.",
+  "Спасибо. Легче стало."
+ ],
+ "say.ambient.thanks.glad": [
+  "Спасибо! Пусть и у тебя так будет.",
+  "Благодарствую, {listener}. Радость пополам — двойная радость."
+ ],
+ "say.ambient.ask_more": [
+  "А что такое? Расскажи.",
+  "Да ну? И как же так вышло?",
+  "Расскажи-ка подробней, {listener}."
+ ],
+ "say.ambient.more": [
+  "Да что рассказывать… {obs_up}, вот и всё.",
+  "Так и есть: {obs}. Сам{self:g||а} не знаю, что дальше будет."
+ ],
+ "say.ambient.more.weather": [
+  "{obs_up}. Говорят старики, к перемене это. Поглядим.",
+  "{obs_up}. По приметам так и выходило: и птица низко летала, и дым к земле стлался."
+ ],
+ "say.ambient.more.field": [
+  "Поле — оно как дитя: недоглядишь, и всё. {obs_up}.",
+  "Весь год на этом поле стоит. {obs_up}, вот и думай."
+ ],
+ "say.ambient.more.home": [
+  "Дом — он и есть дом. {obs_up}, а руки не доходят.",
+  "Своё хозяйство, {listener}, — всегда забота. {obs_up}."
+ ],
+ "say.ambient.more.health": [
+  "Здоровье не купишь. {obs_up}, а работать надо.",
+  "{obs_up}. Травница обещала отвар, да всё некогда."
+ ],
+ "say.ambient.more.kin": [
+  "Семья — и радость, и забота. {obs_up}.",
+  "Своих не выбирают, {listener}. {obs_up}."
+ ],
+ "say.ambient.more.work": [
+  "Работа сама себя не сделает. {obs_up}.",
+  "{obs_up}. С утра до ночи на ногах."
+ ],
+ "say.ambient.shrug": [
+  "Ну и что с того?",
+  "Эка невидаль.",
+  "Мне-то что."
+ ],
+ "say.ambient.hurt": [
+  "Ну, как знаешь.",
+  "Я ж просто так сказал{self:g||а}…",
+  "Ладно, не буду тебе докучать."
+ ],
+ "dialogue.menu.small_talk": "рассказать: {obs}",
+ "hud.talk.act.small_talk": "рассказать",
+ "dialogue.menu.amb_agree": "согласиться",
+ "hud.talk.act.amb_agree": "согласиться",
+ "dialogue.menu.amb_sympathy": "посочувствовать",
+ "hud.talk.act.amb_sympathy": "посочувствовать",
+ "dialogue.menu.amb_glad": "порадоваться за {listener:acc}",
+ "hud.talk.act.amb_glad": "порадоваться",
+ "dialogue.menu.amb_ask_more": "расспросить подробнее",
+ "hud.talk.act.amb_ask_more": "расспросить",
+ "dialogue.menu.amb_echo": "ответить своим: {obs}",
+ "hud.talk.act.amb_echo": "ответить",
+ "dialogue.menu.amb_shrug": "отмахнуться",
+ "hud.talk.act.amb_shrug": "отмахнуться",
  "dialogue.menu.ask_life": "как {listener:g|ему|ей} живётся",
  "hud.talk.act.ask_life": "спросить",
  "moodlet.amb_gloomy.name": "Хмурая погода",

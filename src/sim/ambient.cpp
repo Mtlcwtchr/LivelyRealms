@@ -705,8 +705,11 @@ bool tellObs(World& w, Character& teller, Character& hearer, const Observation& 
     w.said().record("ambient", teller.id, hearer.id, topic, w.now());
     // the hearer's answer: agrees when he saw it too, else his own of the same topic, else takes it in
     const auto his = observationsToTell(w, hearer, &teller);
-    const Observation* echo = o.shared ? nullptr : echoOf(his, o);
-    if (o.shared) {
+    const bool playerAnswers = hearer.controller.isPlayer() && !teller.controller.isPlayer(); // the talk window answers
+    const Observation* echo = o.shared || playerAnswers ? nullptr : echoOf(his, o);
+    if (playerAnswers) {
+        // the player answers it himself (ambientTopics)
+    } else if (o.shared) {
         say(w, hearer, teller, "small_talk_agree", std::nullopt, Epistemic{}, "", intent, args);
         w.said().record("ambient", hearer.id, teller.id, topic, w.now());
     } else if (echo) {
@@ -741,6 +744,10 @@ bool tellObs(World& w, Character& teller, Character& hearer, const Observation& 
         recordRetelling(w, told.fact, teller.id, hearer.id, told.confidence, static_cast<int>(told.chain.size()) + 1);
     applyDeltas(hearer, teller.id, R.afterTold);
     applyDeltas(teller, hearer.id, R.afterTold);
+    if (playerAnswers) {
+        trace(w, teller, 'D', "ambient.told", {{"type", obsId(told)}, {"to", hearer.id}, {"player", true}});
+        return true;
+    }
     if (o.shared || echo) {
         applyDeltas(hearer, teller.id, R.afterShared);
         applyDeltas(teller, hearer.id, R.afterShared);
@@ -783,6 +790,137 @@ int answerLife(World& w, Character& answerer, Character& asker) {
     for (size_t i = before; i < answerer.ai.trace.size(); ++i)
         n += answerer.ai.trace[i].code == "say.line" && answerer.ai.trace[i].params.value("speaker", kNone) == answerer.id;
     return std::max(1, n);
+}
+
+// --- small talk with the player -------------------------------------------------------------
+
+bool openSmallTalk(World& w, Character& npc, Character& player, const std::string& talk) {
+    if (npc.controller.isPlayer() || !player.controller.isPlayer()) return false;
+    return smallTalk(w, npc, player, talk, 0);
+}
+
+namespace {
+
+constexpr Tick kAnswerWithin = kTicksPerDay / 6; // a small talk left unanswered this long is let go
+
+// The newest line between the two, if it is their small talk to me not answered yet: its ambient ref.
+std::optional<Ref> pendingSmallTalk(const World& w, const Character& me, const Character& them) {
+    for (auto it = me.ai.trace.rbegin(); it != me.ai.trace.rend(); ++it) {
+        if (it->code != "say.line") continue;
+        const EntityId sp = it->params.value("speaker", kNone), li = it->params.value("listener", kNone);
+        if (!((sp == me.id && li == them.id) || (sp == them.id && li == me.id))) continue;
+        if (sp != them.id || w.now() - it->tick > kAnswerWithin) return std::nullopt;
+        const std::string act = it->params.value("act", std::string());
+        if (act != "small_talk" && act != "small_talk_more") return std::nullopt;
+        Utterance u;
+        if (!it->params.contains("utt") || !fromJson(it->params["utt"], u)) return std::nullopt;
+        auto a = u.args.find("ambient");
+        if (a == u.args.end() || a->second.kind != "event") return std::nullopt;
+        return a->second;
+    }
+    return std::nullopt;
+}
+
+MenuTopic ambientMenu(const std::string& act, const Ref& r) {
+    MenuTopic t;
+    t.act = act;
+    t.topic = act + ":" + r.key + ":" + std::to_string(r.id);
+    t.args["ambient"] = r;
+    return t;
+}
+
+} // namespace
+
+bool isAmbientTopic(const std::string& act) { return act.rfind("amb_", 0) == 0 || act == "small_talk"; }
+
+std::vector<MenuTopic> ambientTopics(const World& w, const Character& me, const Character& them, size_t maxTell) {
+    std::vector<MenuTopic> out;
+    if (me.id == them.id || them.isAnimal() || !them.body.alive) return out;
+    const AmbientRules& R = ambientRules(w.content());
+    if (R.types.empty()) return out;
+    if (const auto r = pendingSmallTalk(w, me, them)) {
+        const AmbientType* t = R.of(r->key.substr(4));
+        const std::string mood = t ? t->mood : "neutral";
+        const bool theirs = r->id == them.id;
+        const MemoryEntry* mine = findObs(me, r->key, true);
+        if (mine && t && t->scope == "settlement") out.push_back(ambientMenu("amb_agree", *r));
+        if (theirs && (mood == "sad" || mood == "alarm" || mood == "grumble")) out.push_back(ambientMenu("amb_sympathy", *r));
+        if (theirs && mood == "glad") out.push_back(ambientMenu("amb_glad", *r));
+        out.push_back(ambientMenu("amb_ask_more", *r));
+        // his own of the same topic
+        if (t)
+            for (const auto& o : observationsToTell(w, me, &them))
+                if (!o.heard && o.type->topic == t->topic && o.memory->type != r->key) {
+                    MenuTopic e = ambientMenu("amb_echo", obsRef(*o.memory));
+                    e.args["answer_to"] = *r;
+                    out.push_back(std::move(e));
+                    break;
+                }
+        out.push_back(ambientMenu("amb_shrug", *r));
+    }
+    size_t told = 0;
+    for (const auto& o : observationsToTell(w, me, &them)) {
+        if (told >= maxTell) break;
+        MenuTopic t = ambientMenu("small_talk", obsRef(*o.memory));
+        t.weight = o.weight;
+        t.epi.source = o.heard ? o.memory->source : "seen";
+        t.epi.confidence = o.memory->confidence;
+        t.epi.chain = o.memory->chain;
+        out.push_back(std::move(t));
+        ++told;
+    }
+    return out;
+}
+
+int sayAmbientTopic(World& w, Character& me, Character& them, const MenuTopic& tp) {
+    const AmbientRules& R = ambientRules(w.content());
+    auto lines = [&](size_t from) {
+        int n = 0;
+        for (size_t i = from; i < me.ai.trace.size(); ++i) n += me.ai.trace[i].code == "say.line";
+        return n;
+    };
+    const size_t before = me.ai.trace.size();
+    if (tp.act == "small_talk") { // tell one's own: they answer it as anybody would
+        for (const auto& o : observationsToTell(w, me, &them))
+            if (tp.args.count("ambient") && obsRef(*o.memory) == tp.args.at("ambient")) {
+                tellObs(w, me, them, o, "chat");
+                break;
+            }
+        return lines(before);
+    }
+    auto ai = tp.args.find("ambient");
+    if (ai == tp.args.end()) return 0;
+    const Ref r = ai->second;
+    std::map<std::string, Ref> args;
+    args["ambient"] = r;
+    const std::string topic = "obs:" + r.key.substr(4) + ":" + std::to_string(static_cast<long long>(r.num)) + ":" + std::to_string(r.id);
+    if (tp.act == "amb_agree") {
+        say(w, me, them, "small_talk_agree", std::nullopt, Epistemic{}, "", "chat", args);
+        applyDeltas(them, me.id, R.afterShared);
+        applyDeltas(me, them.id, R.afterShared);
+        // they go on: the next thing on their mind, else a word that they are of one mind
+        if (!smallTalk(w, them, me, "chat", 1)) say(w, them, me, "small_talk_pleased", std::nullopt, Epistemic{}, "", "chat", args);
+    } else if (tp.act == "amb_sympathy" || tp.act == "amb_glad") {
+        say(w, me, them, "small_talk_reply", std::nullopt, Epistemic{}, "", "chat", args);
+        say(w, them, me, "small_talk_thanks", std::nullopt, Epistemic{}, "", "chat", args);
+        applyDeltas(them, me.id, R.afterSympathy);
+    } else if (tp.act == "amb_ask_more") {
+        say(w, me, them, "small_talk_ask_more", std::nullopt, Epistemic{}, "", "chat", args);
+        say(w, them, me, "small_talk_more", std::nullopt, Epistemic{}, "", "chat", args);
+        applyDeltas(them, me.id, R.afterTold);
+    } else if (tp.act == "amb_echo") {
+        say(w, me, them, "small_talk_echo", std::nullopt, Epistemic{}, "", "chat", args);
+        w.said().record("ambient", me.id, them.id, topic, w.now());
+        say(w, them, me, "small_talk_reply", std::nullopt, Epistemic{}, "", "chat", args);
+        applyDeltas(them, me.id, R.afterShared);
+        applyDeltas(me, them.id, R.afterShared);
+    } else if (tp.act == "amb_shrug") {
+        say(w, me, them, "small_talk_shrug", std::nullopt, Epistemic{}, "", "chat", args);
+        say(w, them, me, "small_talk_hurt", std::nullopt, Epistemic{}, "", "chat", args);
+        applyDeltas(them, me.id, {{"affinity", -0.01}});
+    } else return 0;
+    trace(w, me, 'D', "ambient.answered", {{"act", tp.act}, {"to", them.id}, {"type", r.key}});
+    return lines(before);
 }
 
 // --- lines ------------------------------------------------------------------------------
@@ -878,7 +1016,9 @@ namespace {
 bool ambientFactKey(const std::string& k) { return k == "ambient" || k.rfind("ambient.", 0) == 0; }
 
 void sampleAmbientFacts(const std::string& act, const DialogueRuleDef* target, ContextFacts& f) {
-    static const std::set<std::string> acts = {"small_talk", "small_talk_reply", "small_talk_agree", "small_talk_echo"};
+    static const std::set<std::string> acts = {"small_talk",        "small_talk_reply",  "small_talk_agree", "small_talk_echo",
+                                               "small_talk_pleased", "small_talk_thanks", "small_talk_ask_more",
+                                               "small_talk_more",    "small_talk_shrug",  "small_talk_hurt"};
     if (acts.count(act)) {
         f.set("ambient", 1.0);
         f.set("ambient.id", "rain_spell");

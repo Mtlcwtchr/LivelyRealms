@@ -318,6 +318,7 @@ void decide(World& w, Character& a, Character& t, const SocialRules& R, const So
         show(a, "Talk", sc.id, t.id, "talk", R.playerTalkTicks, w.now());
         show(t, "Talk", sc.id, a.id, "talk", R.playerTalkTicks, w.now());
         trace(w, a, 'C', "social.led_by_player", {{"action", sc.id}, {"who", t.id}});
+        openSmallTalk(w, a, t, sc.talk.empty() ? "chat" : sc.talk); // LR-259: he opens on the world around; the player answers
         return;
     }
     startStage(w, a, t, R, sc, d, 0);

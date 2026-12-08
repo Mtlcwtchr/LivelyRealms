@@ -122,6 +122,18 @@ bool smallTalk(World& w, Character& teller, Character& hearer, const std::string
 // `answerer` answers the player's ask_life (how are things). Returns the lines said.
 int answerLife(World& w, Character& answerer, Character& asker);
 
+// --- small talk with the player (the talk window) ---
+// An NPC opens a talk he began with the player's person on the world around: only his line;
+// the player answers from the topics below. False: nothing to bring up.
+bool openSmallTalk(World& w, Character& npc, Character& player, const std::string& talk = "chat");
+// What `me` (the player's person) can say on the world around to `them`: the answers to the
+// small talk they just brought up (agree, feel for them, be glad, ask more, answer with his own,
+// shrug it off), then his own observations to tell (act small_talk, args.ambient).
+std::vector<MenuTopic> ambientTopics(const World& w, const Character& me, const Character& them, size_t maxTell = 3);
+bool isAmbientTopic(const std::string& act);
+// Says such a topic and lets `them` answer it. Returns the lines said.
+int sayAmbientTopic(World& w, Character& me, Character& them, const MenuTopic& t);
+
 // utteranceArgs(): {obs}, {obs_up}, {obs_heard}, {whose}, {days}.
 void addAmbientArgs(const Loc& loc, const std::string& lang, const World& w, const Utterance& u, Json& args);
 void installAmbientFacts();
