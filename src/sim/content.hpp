@@ -3,6 +3,7 @@
 // the interpreter; everything that shapes behaviour is loaded from here.
 
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -13,6 +14,8 @@
 #include "sim/formulas.hpp"
 
 namespace lr::sim {
+
+struct InfluenceGraph;
 
 struct ItemDef {
     std::string id;
@@ -271,6 +274,7 @@ struct TraitDef {
     double hysteresisMult = 1.0;
     double inherit = 0.0;      // chance a carrier parent passes it on (history generator)
     double weightInPool = 1.0; // world generator draw weight
+    std::vector<std::string> influences; // LR-269: influence nodes the trait carries (modifiers...)
 };
 
 // knowledge.json: what can be known (knows:/skill: keys) and the start rules.
@@ -472,6 +476,7 @@ struct TermsDef {
 
 struct InteractionDef {
     std::string id;
+    std::vector<std::string> influences; // LR-269: influence nodes the act brings about (influences.hpp)
     std::string baseId; // "<base>@foreign" variants (consequences.hpp): the act they are made from
     std::string category;
     std::string target = "self"; // self | object:<type> | character
@@ -734,6 +739,8 @@ struct Content {
     AiConfig config;
     std::vector<std::string> warnings;
     std::string dir; // directory load() read (content/ai); empty for fromJson
+    // LR-269: influence nodes (modifiers, reactions, the template catalog), influences.hpp
+    std::shared_ptr<const InfluenceGraph> influences;
 
     const NeedDef* need(const std::string& id) const;
     const GoalDef* goal(const std::string& id) const;
