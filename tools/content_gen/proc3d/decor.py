@@ -533,59 +533,93 @@ def limb(M, name, a, direction, length, r, depth, rnd, ends, wobble=0.12, rise=0
         limb(M, f"{name}_{j}", start, nd, length * rnd.uniform(0.55, 0.75), r * 0.55, depth - 1, rnd, ends, wobble, rise)
 
 
+def shell_crown(name, center, radii, m, rnd, n=40, rr=(0.45, 0.7), zcut=-0.45, lumps=0.07, fill=0.82, squash=(0.8, 1.0)):
+    """cohesive crown: one solid core + round leaf lobes spread evenly (Fibonacci) over an ellipsoid shell.
+    Gives the scalloped silhouette of a hand-drawn pixel tree instead of random blobs."""
+    c = Vector(center); R = Vector(radii)
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=4, radius=1, location=tuple(c))
+    core = bpy.context.active_object; core.name = name + "_core"
+    core.scale = tuple(R * fill)
+    apply_all(core); displace(core, "CLOUDS", 0.5 * min(radii), 0.06 * min(radii), noise_depth=0); apply_all(core)
+    finish(core, m, True)
+    ga = math.pi * (3 - math.sqrt(5))
+    k = 0
+    for i in range(n):
+        z = 1 - 2 * (i + 0.5) / n
+        if z < zcut:
+            continue
+        r = math.sqrt(1 - z * z); th = ga * i + rnd.uniform(-0.15, 0.15)
+        p = Vector((math.cos(th) * r, math.sin(th) * r, z))
+        pos = c + Vector((p.x * R.x, p.y * R.y, p.z * R.z)) * rnd.uniform(0.8, 0.9)
+        size = min(radii) * rnd.uniform(*rr)
+        clump(f"{name}_{k}", tuple(pos), size, m, rnd.uniform(*squash), lumps,
+              rot=(0, 0, rnd.uniform(0, 6.28)), stretch=(rnd.uniform(0.95, 1.12), rnd.uniform(0.95, 1.12), 1), subdiv=3)
+        k += 1
+
+
+def trunk_path(base, top, bend, rnd):
+    pts = []
+    for k in range(6):
+        t = k / 5
+        pts.append(Vector(base).lerp(Vector(top), t) + Vector((math.sin(t * 3.1) * bend[0], math.sin(t * 2.3) * bend[1], 0)))
+    return pts
+
+
 def tree(M, kind="oak", seed=61):
     rnd = random.Random(seed)
+    bark = M["bark"]
     if kind == "cypress":
-        cyl("trunk", (0, 0, 0), (0, 0, 1.2), 0.14, 0.1, M["bark"], 8)
-        H = 6.2
-        for i in range(26):
-            t = (i / 25) ** 0.9
-            z = 0.9 + t * (H - 1.1)
-            w = 0.6 * (1 - t) ** 0.75 + 0.1
-            a = rnd.uniform(0, 6.28); d = w * rnd.uniform(0.15, 0.55)
-            clump(f"cy{i}", (math.cos(a) * d, math.sin(a) * d * 0.8, z), w * rnd.uniform(0.55, 0.8), M["leaf_dark"], squash=rnd.uniform(1.5, 2.2),
-                  lumps=0.16, rot=(rnd.uniform(-0.15, 0.15), rnd.uniform(-0.15, 0.15), a), subdiv=3)
+        tube("trunk", [(0, 0, 0), (0, 0, 1.0)], 0.14, bark, [1.2, 1])
+        # flame: lobes over a tall ellipsoid that narrows to the tip
+        for i, (z, r) in enumerate(((1.4, 0.55), (2.3, 0.62), (3.2, 0.58), (4.1, 0.48), (4.9, 0.34), (5.6, 0.2))):
+            shell_crown(f"cy{i}", (0, 0, z), (r, r * 0.92, 0.62), M["leaf_dark"], rnd, n=18, rr=(0.42, 0.6), zcut=-0.6, fill=0.85,
+                        squash=(1.0, 1.25))
         return 0.7, 0.6
-    if kind == "pine":
-        cyl("trunk", (0, 0, 0), (0, 0, 5.2), 0.2, 0.05, M["bark"], 10)
-        for i in range(7):
-            t = i / 6
-            z = 1.6 + t * 3.7
-            r = 1.55 * (1 - t) ** 0.9 + 0.25
-            k = max(3, int(9 * (1 - t)) + 3)
-            for j in range(k):
-                a = j / k * 6.28 + rnd.uniform(-0.25, 0.25) + i
-                L = r * rnd.uniform(0.75, 1.05)
-                p = (math.cos(a) * L * 0.55, math.sin(a) * L * 0.55, z - L * 0.18)
-                clump(f"spray{i}_{j}", p, L * 0.5, M["leaf_dark"], squash=rnd.uniform(0.3, 0.45), lumps=0.18,
-                      rot=(0, rnd.uniform(0.15, 0.35), a), stretch=(1.35, 0.8, 1), subdiv=3)
-            clump(f"core{i}", (0, 0, z + 0.1), r * 0.35, M["leaf_dark"], squash=0.9, subdiv=3)
+    if kind == "spruce":
+        tube("trunk", [(0, 0, 0), (0, 0, 5.8)], 0.18, bark, [1, 0.2])
+        for i in range(6):
+            t = i / 5
+            z = 1.2 + t * 4.0; r = 1.6 * (1 - t) ** 0.95 + 0.25
+            k = max(5, int(14 * (1 - t)) + 5)
+            for j in range(k):  # drooping skirt of lobes
+                a = j / k * 6.28 + i * 0.5
+                p = (math.cos(a) * r * 0.8, math.sin(a) * r * 0.8, z - 0.15 * r)
+                clump(f"sk{i}_{j}", p, 0.42 * (0.6 + 0.6 * (1 - t)), M["leaf_dark"], 0.7, 0.07, rot=(0, 0, a), stretch=(1.25, 1, 1), subdiv=3)
+            cyl(f"cone{i}", (0, 0, z - 0.3 * r), (0, 0, z + 0.9), r * 0.85, 0.1, M["leaf_dark"], 16)
         return 1.4, 1.2
+    if kind == "pine":  # Mediterranean stone pine: tall bare bent trunk, flat umbrella crown
+        pts = trunk_path((0, 0, 0), (0.6, 0.2, 4.4), (0.35, 0.15), rnd)
+        tube("trunk", [tuple(p) for p in pts], 0.24, bark, [1.2, 1, 0.9, 0.8, 0.7, 0.6])
+        top = pts[-1]
+        for j in range(4):
+            a = j / 4 * 6.28 + 0.5
+            tube(f"limb{j}", [tuple(top + Vector((0, 0, -0.4))), tuple(top + Vector((math.cos(a) * 1.3, math.sin(a) * 1.1, 0.35)))], 0.09, bark, [1, 0.5])
+        shell_crown("umb", tuple(top + Vector((0, 0, 0.75))), (2.4, 2.1, 0.75), M["leaf_dark"], rnd, n=46, rr=(0.55, 0.8), zcut=-0.35, fill=0.85,
+                    squash=(0.75, 0.95))
+        return 1.6, 1.3
     olive = kind == "olive"
-    H = 1.3 if olive else 2.1
-    pts = [(0, 0, 0)]
-    for k in range(1, 5):
-        t = k / 4
-        pts.append((math.sin(t * 3 + seed) * (0.22 if olive else 0.08), math.cos(t * 2 + seed) * (0.15 if olive else 0.05), H * t))
-    tube("trunk", pts, 0.3 if olive else 0.26, M["bark"], [1.3, 1.0, 0.9, 0.85, 0.8])
+    if olive:  # gnarled short trunk splitting in two leaders, two-three silver cloud masses
+        pts = trunk_path((0, 0, 0), (0.15, 0.0, 1.1), (0.25, 0.18), rnd)
+        tube("trunk", [tuple(p) for p in pts], 0.3, bark, [1.4, 1.1, 1, 0.95, 0.9, 0.85])
+        top = pts[-1]
+        masses = [((-0.9, 0.1, 2.5), (1.25, 1.1, 0.8)), ((0.9, 0.2, 2.8), (1.3, 1.15, 0.85)), ((0.0, 0.5, 3.3), (1.1, 1.0, 0.7))]
+        for j, (cpos, rad) in enumerate(masses):
+            tube(f"lead{j}", [tuple(top), tuple(top.lerp(Vector(cpos), 0.5) + Vector((0, 0, 0.2))), tuple(Vector(cpos) - Vector((0, 0, 0.4)))],
+                 0.14, bark, [1, 0.8, 0.5])
+            shell_crown(f"ol{j}", cpos, rad, M["leaf_olive"], rnd, n=20, rr=(0.38, 0.75), zcut=-0.5, fill=0.8, squash=(0.75, 0.9))
+        return 1.6, 1.3
+    # oak: straight trunk, a few limbs into one big rounded crown with a slightly flat bottom
+    pts = trunk_path((0, 0, 0), (0.1, 0.05, 2.6), (0.1, 0.06), rnd)
+    tube("trunk", [tuple(p) for p in pts], 0.3, bark, [1.35, 1.05, 1, 0.95, 0.9, 0.85])
     for i in range(4):  # root flare
         a = i / 4 * 6.28 + 0.4
-        tube(f"root{i}", [(math.cos(a) * 0.1, math.sin(a) * 0.1, 0.35), (math.cos(a) * 0.38, math.sin(a) * 0.38, 0.0)], 0.13, M["bark"], [1, 0.4])
-    ends = []
-    top = Vector(pts[-1])
-    nl = 4 if olive else 3
-    for j in range(nl):
-        ang = j / nl * 6.28 + rnd.uniform(-0.3, 0.3)
-        dvec = (math.cos(ang) * (0.9 if olive else 0.55), math.sin(ang) * (0.9 if olive else 0.55), 0.6 if olive else 0.9)
-        limb(M, f"limb{j}", top, dvec, 1.5 if olive else 1.8, 0.16, 2 if not olive else 1, rnd, ends, 0.15, 0.2 if olive else 0.4)
-    m = M["leaf_olive"] if olive else M["leaf"]
-    for i, (e, L) in enumerate(ends):
-        R = (0.75 if olive else 1.0) * (0.55 + L * 0.35)
-        crown(f"crown{i}", tuple(e + Vector((0, 0, 0.15))), R, m, rnd, n=rnd.randint(6, 8) if olive else rnd.randint(5, 8),
-              squash=(0.45, 0.75) if olive else (0.65, 1.0), size=(0.42, 0.7) if olive else (0.35, 0.65))
-    crown("crown_c", tuple(top + Vector((0, 0, 1.6 if not olive else 0.9))), 1.3 if not olive else 1.2, m, rnd, n=9 if not olive else 8,
-          squash=(0.6, 0.9) if not olive else (0.45, 0.7), fringe=False)
-    return (1.6, 1.3) if not olive else (1.5, 1.2)
+        tube(f"root{i}", [(math.cos(a) * 0.12, math.sin(a) * 0.12, 0.4), (math.cos(a) * 0.45, math.sin(a) * 0.45, 0.0)], 0.14, bark, [1, 0.4])
+    top = pts[-1]
+    for j in range(4):
+        a = j / 4 * 6.28 + 0.3
+        tube(f"limb{j}", [tuple(top - Vector((0, 0, 0.5))), tuple(top + Vector((math.cos(a) * 1.0, math.sin(a) * 0.9, 0.9)))], 0.13, bark, [1, 0.5])
+    shell_crown("oak", tuple(top + Vector((0, 0, 1.55))), (2.0, 1.85, 1.65), M["leaf"], rnd, n=42, rr=(0.5, 0.72), zcut=-0.55, fill=0.76)
+    return 1.6, 1.3
 
 
 # ------------------------------------------------------------------ stations
@@ -802,7 +836,8 @@ CATALOG = [
     ("oak", "Дуб", tree, {"kind": "oak"}, "trees"),
     ("olive", "Олива", tree, {"kind": "olive", "seed": 63}, "trees"),
     ("cypress", "Кипарис", tree, {"kind": "cypress", "seed": 65}, "trees"),
-    ("pine", "Сосна", tree, {"kind": "pine", "seed": 67}, "trees"),
+    ("pine", "Пиния", tree, {"kind": "pine", "seed": 67}, "trees"),
+    ("spruce", "Ель", tree, {"kind": "spruce", "seed": 69}, "trees"),
     ("bush", "Куст", bush, {}, "plants"),
     ("bush_berry", "Ягодный куст", bush, {"berries": True, "seed": 12}, "plants"),
     ("bush_olive", "Маквис (олив.)", bush, {"olive": True, "seed": 14, "size": 0.8}, "plants"),
@@ -1082,7 +1117,7 @@ def glade(out, ppm=32):
     P(bush, 6.6, -3.2, 0, seed=37, olive=True, size=0.8); P(fern, -6.4, -0.6, 0); P(fern, -5.6, -1.4, 40, seed=39)
     P(fallen_log, -1.0, 3.8, 8); P(stump, 1.6, 4.2, 0); P(mushrooms, 2.1, 3.7, 0, seed=41)
     P(column_ruin, -5.4, -3.6, 15)
-    P(tree, -6.9, 2.0, 0, kind="cypress", seed=65); P(tree, -3.4, 5.4, 0, kind="olive", seed=63); P(tree, 6.6, 5.6, 0, kind="oak", seed=61); P(tree, 0.6, 6.2, 0, kind="pine", seed=67)
+    P(tree, -6.9, 2.0, 0, kind="cypress", seed=65); P(tree, -3.4, 5.4, 0, kind="olive", seed=63); P(tree, 6.6, 5.6, 0, kind="oak", seed=61); P(tree, 0.6, 6.2, 0, kind="spruce", seed=69); P(tree, -1.8, 7.4, 0, kind="pine", seed=67)
     # path-side clutter
     P(loose_stones, -2.2, -0.4, 0, seed=43); P(fallen_branch, 0.6, -3.4, 25); P(brushwood, -3.4, -3.8, 10)
     P(boulder_split, 4.8, -3.8, 0); P(loose_stones, 2.6, -4.0, 0, seed=45)
