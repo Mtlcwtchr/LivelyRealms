@@ -1,0 +1,62 @@
+{
+  "_doc": "LR-273: личные вкусы. В данных только абстрактные шаблоны: домены вещей, оси вкуса и как ось читается из профиля вещи. Конкретный вкус персонажа собирается в рантайме (src/sim/taste.cpp): родина (средний профиль вещей культуры и её пояса) x home_k + смещения черт (taste_bias у нод-модификаторов, content/ai/modifiers.json) + смещения возраста + личный шум от семени (sigma). Признаки вещи (features): tag:<тег>, eff:<эффект материала или сделанной вещи>, p:<свойство материала>, w:reach/w:weight/w:<тип урона> (боевое оружие, content/combat), a:heavy/a:cover (броня), warmth, value, quality, native (+1 вещь своего пояса/культуры, -1 чужого, 0 ничья). norm: [lo, hi] переводит сырой признак в -1..1. Ось: domain (id домена или * для всех), read {признак: вес}, значение оси у вещи = clamp(сумма, -1, 1). Нравится = сумма (вкус по оси x ось вещи x weight) / max(сумма |ось вещи| x weight, norm_floor) + picky x quality_k x (качество - 0.5).",
+  "config": {
+    "home_k": 0.8,
+    "sigma": 0.45,
+    "norm_floor": 0.6,
+    "quality_k": 0.6,
+    "picky_mid": 0.5,
+    "picky_sigma": 0.2,
+    "novelty_mid": 0.5,
+    "novelty_sigma": 0.2,
+    "show_at": 0.35,
+    "native_base": 0.25
+  },
+  "legacy_categories": ["tool", "toy", "faith", "medicine"],
+  "norm": {
+    "w:reach": [0, 3],
+    "w:weight": [0.3, 2.4],
+    "a:heavy": [0, 1.2],
+    "a:cover": [0, 1],
+    "warmth": [0, 0.4],
+    "value": [0, 30],
+    "quality": [0, 1]
+  },
+  "domains": [
+    {"id": "food", "tags": ["food", "dish"]},
+    {"id": "drink", "tags": ["drink"]},
+    {"id": "weapon", "tags": ["weapon"]},
+    {"id": "armour", "tags": ["armour"]},
+    {"id": "clothing", "tags": ["clothing"]}
+  ],
+  "axes": [
+    {"id": "sweet", "domain": "food", "read": {"eff:sweet": 1.2, "tag:sweet": 0.6}},
+    {"id": "salty", "domain": "food", "read": {"eff:salty": 1.2, "tag:preserved": 0.3}},
+    {"id": "sour", "domain": "food", "read": {"eff:sour": 1.3}},
+    {"id": "bitter", "domain": "food", "read": {"eff:bitter": 1.2, "tag:herbal": 0.4}},
+    {"id": "rich", "domain": "food", "read": {"eff:rich": 1.2, "tag:dairy": 0.4, "tag:meat": 0.2, "tag:nut": 0.3}},
+    {"id": "meaty", "domain": "food", "read": {"tag:meat": 0.9, "tag:fish": 0.6, "eff:umami": 0.6, "tag:egg": 0.3, "tag:veg": -0.6, "tag:fruit": -0.5, "tag:grain": -0.4, "tag:mushroom": -0.2}},
+    {"id": "fresh", "domain": "food", "read": {"eff:fresh": 0.8, "tag:raw": 0.3, "tag:fruit": 0.3, "tag:preserved": -0.8}},
+    {"id": "hot_food", "domain": "food", "read": {"tag:hot": 0.6, "tag:cooked": 0.4, "tag:baked": 0.3, "tag:raw": -0.6}},
+    {"id": "fancy_food", "domain": "food", "read": {"tag:dish": 0.3, "tag:festive": 0.5, "tag:luxury": 0.5, "tag:raw": -0.5, "tag:staple": -0.4}},
+    {"id": "strong", "domain": "drink", "read": {"tag:alcohol": 0.8, "eff:warm": 0.8}},
+    {"id": "sweet_drink", "domain": "drink", "read": {"eff:sweet": 1.2, "tag:sweet": 0.6}},
+    {"id": "sour_drink", "domain": "drink", "read": {"eff:sour": 1.3, "tag:fruit": 0.2}},
+    {"id": "herbal_drink", "domain": "drink", "read": {"tag:herbal": 0.7, "eff:bitter": 0.8, "eff:fresh": 0.4}},
+    {"id": "hot_drink", "domain": "drink", "read": {"tag:hot": 0.9}},
+    {"id": "long_weapon", "domain": "weapon", "read": {"w:reach": 1.0, "tag:ranged": 0.5}},
+    {"id": "heavy_weapon", "domain": "weapon", "read": {"w:weight": 1.0}},
+    {"id": "blade", "domain": "weapon", "read": {"w:slash": 0.9, "w:thrust": 0.3, "w:blunt": -1.0}},
+    {"id": "point", "domain": "weapon", "read": {"w:thrust": 1.0, "w:slash": -0.5}},
+    {"id": "ranged", "domain": "weapon", "read": {"tag:ranged": 1.0, "w:reach": -0.3}},
+    {"id": "heavy_armour", "domain": "armour", "read": {"a:heavy": 1.0}},
+    {"id": "full_cover", "domain": "armour", "read": {"a:cover": 1.0}},
+    {"id": "warm_clothes", "domain": "clothing", "read": {"warmth": 1.0}},
+    {"id": "showy", "domain": "*", "weight": 0.7, "read": {"tag:luxury": 0.6, "tag:festive": 0.4, "tag:valuable": 0.5, "tag:jewelry": 0.4, "value": 0.3, "quality": 0.3}},
+    {"id": "native", "domain": "*", "weight": 0.8, "read": {"native": 1.0}}
+  ],
+  "age": {
+    "child": {"sweet": 0.5, "sweet_drink": 0.4, "bitter": -0.5, "sour": -0.2, "strong": -0.8, "herbal_drink": -0.3},
+    "elder": {"hot_food": 0.2, "hot_drink": 0.2, "heavy_weapon": -0.2, "heavy_armour": -0.3, "warm_clothes": 0.3}
+  }
+}

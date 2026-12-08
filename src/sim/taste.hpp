@@ -1,0 +1,101 @@
+#pragma once
+// LR-273: personal taste (content/ai/taste/taste.json).
+//
+// A taste is a set of axes -1..1 (sweet, salty, meaty, strong drink, long weapon, heavy
+// armour, showy, one's own vs foreign ...) plus two general traits: novelty (the pull to
+// the unfamiliar) and picky (how much taste and quality weigh at all). The data holds only
+// abstract templates: the domains of things, the axes and how an axis is read from a
+// thing's profile (tags, the effects and properties of its material or of the made thing,
+// its fighting data, warmth, worth, quality). No "likes roast lamb" anywhere: that falls
+// out of the axes.
+//
+// A person's taste is put together at run time and is fixed by the world's seed and the
+// person, not by the tick:
+//   home   - the mean profile of what the person's culture eats and its belt makes and wears
+//            (culture food.likes, regions.json belts.<belt>.native and clothes) x home_k
+//   traits - taste_bias of the active modifier nodes (content/ai/modifiers.json, LR-269)
+//   age    - taste.json age.<stage> (children like sweet, elders warmth)
+//   own    - noise per axis from the seed (sigma): what makes two neighbours differ
+//
+// liking(person, thing) -1..1 is read by trade (worth, gifts, treats) now; food choice,
+// the tavern, gear choice and orders come in the next stages (design doc LR-273).
+
+#include <map>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace lr::sim {
+
+class World;
+struct Character;
+struct Content;
+struct ValidationReport;
+namespace craft {
+struct Item;
+}
+
+struct TasteAxis {
+    std::string id;
+    std::string domain;                   // a domain id, or "*" for every thing
+    double weight = 1.0;
+    std::map<std::string, double> read;   // feature -> weight
+};
+
+struct TasteDomain {
+    std::string id;
+    std::vector<std::string> tags;        // a thing with any of these tags is in the domain
+};
+
+struct TasteRules {
+    std::map<std::string, double> cfg;
+    std::map<std::string, std::pair<double, double>> norm; // feature -> [lo, hi] -> -1..1
+    std::vector<TasteDomain> domains;
+    std::vector<TasteAxis> axes;
+    std::map<std::string, std::map<std::string, double>> age; // life stage -> axis -> bias
+    std::vector<std::string> legacyCategories; // trade.json categories still shown/used where no axis applies
+    // from the world's data (not taste.json): what is home to whom
+    std::map<std::string, std::vector<std::string>> beltHome;    // belt -> native things and clothes
+    std::map<std::string, std::vector<std::string>> cultureHome; // culture -> food likes
+    std::map<std::string, std::vector<std::string>> itemBelts;   // thing -> belts it belongs to
+    double c(const std::string& k, double def = 0.0) const {
+        auto it = cfg.find(k);
+        return it == cfg.end() ? def : it->second;
+    }
+    const TasteAxis* axis(const std::string& id) const;
+};
+
+// nullptr without content/ai/taste/taste.json.
+const TasteRules* tasteRules(const Content& c);
+
+// The raw features of a thing (tag:, eff:, p:, w:, a:, warmth, value, quality), normalised
+// by taste.json norm; `made` = a made instance (its own effects, properties, quality).
+std::map<std::string, double> itemFeatures(const Content& c, const std::string& item, const craft::Item* made = nullptr);
+// The domains a thing is in.
+std::vector<std::string> itemDomains(const Content& c, const std::string& item);
+// The thing's value on each axis that applies to it (its domains and "*"), -1..1.
+// The person-relative "native" feature is not in it (liking adds it).
+std::map<std::string, double> itemAxes(const Content& c, const std::string& item, const craft::Item* made = nullptr);
+
+struct Taste {
+    std::map<std::string, double> axes; // axis -> -1..1
+    double novelty = 0.5, picky = 0.5;  // 0..1
+};
+
+// The person's taste now (empty for beasts or without taste.json).
+Taste tasteFor(const World& w, const Character& c);
+// The home profile of a culture: mean axis values over its home things (cached).
+std::map<std::string, double> homeTaste(const Content& c, const std::string& culture);
+// +1 the thing is of the person's belt or culture, -1 of another belt, 0 nobody's.
+double nativeness(const World& w, const Character& c, const std::string& item);
+// How much the person likes the thing, -1..1; `has` = false when no axis applies to it
+// (the caller falls back to its own categories).
+double liking(const World& w, const Character& c, const std::string& item, const craft::Item* made = nullptr,
+              bool* has = nullptr);
+// The strongest axes of the person's taste, by |value|, at least show_at, at most n.
+std::vector<std::pair<std::string, double>> tasteTop(const World& w, const Character& c, int n = 4);
+
+// Unknown axes in age/taste_bias, unknown domains, empty reads.
+void validateTaste(const Content& c, ValidationReport& r);
+
+} // namespace lr::sim

@@ -4,6 +4,7 @@
 #include <functional>
 #include <set>
 
+#include "sim/reactions.hpp"
 #include "sim/bestiary.hpp"
 #include "sim/worldmap.hpp"
 #include "sim/charcreate.hpp"
@@ -16,6 +17,7 @@
 #include "sim/factors.hpp"
 #include "sim/influences.hpp"
 #include "sim/bt.hpp"
+#include "sim/taste.hpp"
 #include "sim/craft/craft_validate.hpp"
 
 namespace lr::sim {
@@ -318,6 +320,8 @@ ValidationReport validate(const Content& c) {
     validateActChecks(c, r);
     validateInfluences(c, r); // LR-269
     validateBt(c, r);         // LR-269
+    validateReactions(c, r);  // LR-261
+    validateTaste(c, r);      // LR-273
 
     // Needs / traits.
     for (const auto& n : c.needs) {
