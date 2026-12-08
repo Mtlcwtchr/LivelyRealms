@@ -45,6 +45,8 @@ struct TradeRole {
     std::vector<std::string> restockTags; // daily from the household's store
     int restockMax = 0;
     int autoCount = 0;         // auto_assign: how many per settlement
+    std::string pickSkill;     // LR-274: given to one with this skill (>= pick_skill_min)
+    double pickSkillMin = 0.0;
 };
 
 struct TasteCategory {
@@ -146,6 +148,10 @@ bool acceptCounter(World& w, Character& offerer, Character& responder, std::stri
 
 // The pending counter `responder` made to `offerer` (nullptr = none, or expired).
 const Json* pendingCounter(const World& w, const Character& responder, EntityId offerer);
+
+// LR-274: the player's answer to an NPC's offer (player_asks.cpp, kind trade):
+// a yes carries the deal out (both still have the goods, within twice range_m).
+bool tradeAskAnswered(World& w, Character& player, Character& offerer, const Json& ask, bool accept, std::string& why);
 
 // --- roles ------------------------------------------------------------------------
 const TradeRole* roleOf(const World& w, const Character& c);

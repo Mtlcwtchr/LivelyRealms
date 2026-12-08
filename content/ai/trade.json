@@ -106,6 +106,12 @@
    "pick_traits": ["sociable", "generous", "gluttonous", "family_minded"],
    "stock": {"coin": 10, "meal": 6, "ale": 6, "bread": 3},
    "restock_tags": ["cooked", "drink", "preserved"], "restock_max": 8
+  },
+  "smith": {
+   "_doc": "LR-274: кузнец продаёт орудия, оружие, броню; роль получает тот, у кого навык smithing >= pick_skill_min (или игрок командой set_occupation)",
+   "keep": 1.25, "taste": 0.2, "ignores_need": true, "sells_tags": ["tool", "weapon", "armor"], "auto": 1,
+   "pick_skill": "smithing", "pick_skill_min": 0.2, "pick_traits": ["diligent", "patient"],
+   "stock": {"coin": 10}
   }
  },
  "auto_assign": true,

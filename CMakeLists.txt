@@ -305,6 +305,7 @@ add_library(lr_sim STATIC
         src/sim/backstory.cpp
         src/sim/charcreate.cpp
         src/sim/trade.cpp
+        src/sim/player_asks.cpp
         src/sim/transport.cpp
         src/sim/collide.cpp
         src/sim/act_info.cpp

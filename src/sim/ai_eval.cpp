@@ -11,6 +11,7 @@
 #include "sim/dialogue_say.hpp"
 #include "sim/ai.hpp"
 #include "sim/factors.hpp"
+#include "sim/player_asks.hpp"
 #include "sim/influences.hpp"
 #include "sim/alchemy.hpp"
 #include "sim/building.hpp"
@@ -229,7 +230,9 @@ void runConversation(World& w, Character& c, Character& other, const Json& param
         social.text = "t.need:social+0.2";
         applyEffectList(w, c, {social}, nullptr, &other, nullptr);
     }
-    if (intent == "ask_favor" && params.value("want", std::string()) == "meal") {
+    if (intent == "ask_favor" && params.value("want", std::string()) == "meal" && asksPlayer(c, other)) {
+        postAsk(w, other, c, "favor", {{"want", "meal"}, {"act", "give_food"}}); // LR-274: the player answers, not the person's mind
+    } else if (intent == "ask_favor" && params.value("want", std::string()) == "meal") {
         // The listener's mind decides; a yes is a promise to bring food.
         InteractionDef ask;
         ask.id = "ask_favor";
@@ -740,6 +743,11 @@ void applyEffectList(World& w, Character& actor, const std::vector<Effect>& list
                 std::string task = actor.ai.goal.valid() && ct.task(actor.ai.goal.task) ? actor.ai.goal.task : "";
                 EntityId at = task.empty() ? actor.id : actor.ai.goal.target;
                 if (task.empty() && ct.task("help_neighbours_task")) task = "help_neighbours_task";
+                // LR-274: the player's person is asked; the player says whether it helps
+                if (asksPlayer(actor, c)) {
+                    if (!task.empty()) postAsk(w, c, actor, "help", {{"task", task}, {"at", at}});
+                    continue;
+                }
                 auto& q = c.ai.queue;
                 if (!task.empty() && std::none_of(q.begin(), q.end(), [&](const QueuedTask& t) {
                         return t.task == task && t.reason == "asked_help";

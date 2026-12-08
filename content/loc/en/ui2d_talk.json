@@ -65,5 +65,11 @@
  "ui2d.talk.wheel.q2": "Which one?",
  "ui2d.talk.wheel.q3": "How to say it?",
  "ui2d.talk.wheel.back": "ESC — BACK",
- "ui2d.talk.wheel.close": "ESC — CLOSE"
+ "ui2d.talk.wheel.close": "ESC — CLOSE",
+ "ui2d.talk.ask.yes": "Agree",
+ "ui2d.talk.ask.no": "Refuse",
+ "ui2d.talk.ask.trade": "Offers a deal",
+ "ui2d.talk.ask.apology": "Asks forgiveness",
+ "ui2d.talk.ask.favor": "Asks for",
+ "ui2d.talk.ask.help": "Asks for help"
 }

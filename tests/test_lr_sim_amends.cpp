@@ -18,6 +18,7 @@
 #include "sim/dialogue_memory.hpp"
 #include "sim/dialogue_say.hpp"
 #include "sim/trade.hpp"
+#include "sim/player_asks.hpp"
 #include "sim/worldgen.hpp"
 
 using namespace lr::sim;
@@ -418,4 +419,26 @@ TEST(lr_sim_amends_corpus_dump) {
         for (const auto& id : r.rulesNever) if (n++ < 400) std::printf("  never %s\n", id.c_str());
         for (const auto& id : r.rulesShadowed) std::printf("  shadow %s\n", id.c_str());
     }
+}
+
+// LR-274: an apology to the player's person is answered by the player, not rolled
+// by the person's own mind; a yes forgives as an NPC forgives.
+TEST(lr_sim_amends_apology_to_player_waits_for_answer) {
+    Theft t;
+    CHECK(t.ok);
+    if (!t.ok) return;
+    CHECK_EQ(t.w.applyNow(cmdOf("take_control", {{"id", t.them}})).result, std::string("ok"));
+    const Grievance g0 = grievanceOf(t.w, t.T(), t.me);
+    CHECK(g0.any());
+    const Tick at = t.w.now();
+    amendsAfterAct(t.w, t.M(), *t.w.content().interaction("apologize"), &t.T(), true);
+    CHECK(!anyStarts(keysSaid(t.T(), t.me, at), "say.amends.apology_"));   // no answer of its own
+    const Json* a = pendingAsk(t.w, t.T(), t.me);
+    CHECK(a != nullptr);
+    if (!a) return;
+    CHECK_EQ(a->value("kind", std::string()), std::string("apology"));
+    CHECK_EQ(t.w.applyNow(cmdOf("answer_ask", {{"id", t.them}, {"accept", true}, {"from", t.me}})).result, std::string("ok"));
+    CHECK(anyStarts(keysSaid(t.T(), t.me, at), "say.amends.apology_taken"));
+    CHECK(pendingAsk(t.w, t.T(), t.me) == nullptr);
+    CHECK(grievanceOf(t.w, t.T(), t.me).weight < g0.weight || !grievanceOf(t.w, t.T(), t.me).any());
 }

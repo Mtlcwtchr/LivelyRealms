@@ -17,6 +17,7 @@
 #include "sim/justice.hpp"
 #include "sim/trade.hpp"
 #include "sim/world.hpp"
+#include "sim/player_asks.hpp"
 
 namespace lr::sim {
 
@@ -268,10 +269,11 @@ double apologyChance(const World& w, const Character& self, const Character& doe
     return std::clamp(p, R.minChance, R.maxChance);
 }
 
+static void amendsGiven(World& w, Character& doer, const InteractionDef& d, Character* target, bool success);
+
 void amendsAfterAct(World& w, Character& doer, const InteractionDef& d, Character* target, bool success) {
     if (!target || target->isAnimal() || target->id == doer.id || !target->body.alive) return;
-    const AmendsRules& R = amendsRules(w.content());
-    if (isApology(R, d)) {
+    if (isApology(amendsRules(w.content()), d)) {
         if (!success) return; // fell flat: the act's own fail reaction is said
         const Grievance g = grievanceOf(w, *target, doer.id);
         if (!g.any()) {
@@ -279,8 +281,24 @@ void amendsAfterAct(World& w, Character& doer, const InteractionDef& d, Characte
             return;
         }
         const double p = apologyChance(w, *target, doer, g);
+        // LR-274: the player's person forgives or not by the player's own answer
+        if (asksPlayer(doer, *target)) {
+            postAsk(w, *target, doer, "apology", {{"chance", std::round(p * 100.0) / 100.0}});
+            return;
+        }
         Rng rng = w.rng(target->id, "amends:" + std::to_string(doer.id));
-        const bool take = rng.uniform() < p;
+        apologyAnswered(w, *target, doer, rng.uniform() < p, p);
+        return;
+    }
+    // a thing given (give#item=...): what it is worth counts toward the loss
+    amendsGiven(w, doer, d, target, success);
+}
+
+void apologyAnswered(World& w, Character& wronged, Character& doer, bool take, double p) {
+    Character* target = &wronged;
+    const AmendsRules& R = amendsRules(w.content());
+    const Grievance g = grievanceOf(w, *target, doer.id);
+    {
         MemoryEntry heard;
         heard.type = kAsked;
         heard.who = {doer.id};
@@ -310,9 +328,10 @@ void amendsAfterAct(World& w, Character& doer, const InteractionDef& d, Characte
         Grievance after = g;
         after.debt = debtAfter;
         verdict(w, *target, doer, debtAfter > 0 ? "apology_taken_pay" : "apology_taken", after);
-        return;
     }
-    // a thing given (give#item=...): what it is worth counts toward the loss
+}
+
+static void amendsGiven(World& w, Character& doer, const InteractionDef& d, Character* target, bool success) {
     if (!success) return;
     int value = 0;
     for (const auto& e : d.eff)

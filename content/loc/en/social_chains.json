@@ -45,5 +45,8 @@
  "reason.stopped_following": "left on their own",
  "reason.player_order": "a new player order",
  "reason.target_interrupted": "the other was distracted",
- "reason.steered_by_player": "the player walked away"
+ "reason.steered_by_player": "the player walked away",
+ "trace.ask.posted": "{who} asks and waits for an answer",
+ "trace.ask.answered": "An answer to {who}",
+ "trace.ask.unanswered": "{who} did not answer, {self} goes"
 }

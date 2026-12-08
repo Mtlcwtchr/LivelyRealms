@@ -7,6 +7,7 @@
 #include "sim/ambient.hpp"
 #include "sim/dialogue_say.hpp"
 #include "sim/news.hpp"
+#include "sim/player_asks.hpp"
 #include "sim/social_chain.hpp"
 #include "sim/talk_circle.hpp"
 #include "sim/tones.hpp"
@@ -278,6 +279,25 @@ Json talkJson(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, E
                     {"name", t.name("interaction", l.chain)},
                     {"tone", l.tone.empty() ? "" : t.name("tone", l.tone)},
                     {"left", std::max<Tick>(0, l.until - w.now())}};
+    // LR-274: what they ask of the player's person waits for the player's answer (answer_ask)
+    if (const Json* pa = pendingAsk(w, *me, them->id)) {
+        auto goods = [&](const Json& g) {
+            Json a = Json::array();
+            if (g.is_object())
+                for (const auto& [it, n] : g.items()) a.push_back({{"item", it}, {"name", t.name("item", it)}, {"n", n}});
+            return a;
+        };
+        const std::string kind = pa->value("kind", std::string());
+        Json pj = {{"kind", kind}, {"text", text(t, "ui2d.talk.ask." + kind)}};
+        if (kind == "trade") {
+            pj["mode"] = pa->value("mode", std::string());
+            pj["give"] = goods(pa->value("give", Json::object()));
+            pj["take"] = goods(pa->value("take", Json::object()));
+        }
+        if (pa->contains("want")) pj["what"] = t.name("item", pa->value("want", std::string()));
+        if (pa->contains("task")) pj["what"] = t.name("task", pa->value("task", std::string()));
+        j["pending"] = pj;
+    }
     // LR-157: a talk they opened and the player took up: the player leads it from here
     j["led"] = ledTalkWith(*me) == them->id;
     j["trade"] = tradeRules(w.content()) != nullptr;

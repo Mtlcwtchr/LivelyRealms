@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "sim/player_asks.hpp"
 #include "sim/nature.hpp"
 #include "sim/dialogue_say.hpp"
 #include "sim/rumors.hpp"
@@ -446,7 +447,9 @@ Start startAction(World& w, Character& c, std::string& why) {
         creature = w.character(a.target); // the other person (same slot as a creature target)
         // AL-40: an act with a social chain asks the other, who answers with
         // an act of their own; the pair plays it out (social_chain.cpp).
-        if (creature && !creature->isAnimal() && socialChain(w.content(), d->id)) {
+        const SocialChainDef* chain = creature && !creature->isAnimal() ? socialChain(w.content(), d->id) : nullptr;
+        if (chain && chain->playerOnly && !(creature->controller.isPlayer() && !c.controller.isPlayer())) chain = nullptr;
+        if (chain) {
             if (!canPerform(w, c, *d, nullptr, &why, true, creature)) return Start::Failed;
             return beginSocial(w, c, *creature, *d, why) ? Start::Started : Start::Failed;
         }
@@ -793,7 +796,8 @@ void installAi(World& w) {
         { StepProf::Scope ps(world.prof, "ritesTick"); ritesTick(world); }
         { StepProf::Scope ps(world.prof, "pantheonTick"); pantheonTick(world); } // LR-208: answers to prayers over the day     // LR-171: the rites going on lead their steps
         { StepProf::Scope ps(world.prof, "undeadTick"); undeadTick(world); }    // AL-118: mindless undead follow their master, the unbound go for the living
-        { StepProf::Scope ps(world.prof, "tradeTick"); tradeTick(world); }     // AL-75: roles, the tavern's hungry customers, treats among friends
+        { StepProf::Scope ps(world.prof, "tradeTick"); tradeTick(world); }
+        asksTick(world);   // LR-274: asks of the player's person the player left unanswered lapse     // AL-75: roles, the tavern's hungry customers, treats among friends
         { StepProf::Scope ps(world.prof, "dressTick"); dressTick(world); }     // AL-109: people put on what they carry and can wear
         { StepProf::Scope ps(world.prof, "staminaTick"); staminaTick(world); }   // LR-152: every act spends stamina, it comes back fast; the cap falls with fatigue
         AnimalTick tick;
@@ -848,6 +852,7 @@ void installAi(World& w) {
     installCrafting(w);
     installGear(w);
     installTrade(w);
+    installPlayerAsks(w);
     installRealm(w);
     installWorldMap(w);   // LR-153: the world map (fealty at the start, battlefields)
     installCaravans(w); // LR-154: caravans, peddlers, supply trains

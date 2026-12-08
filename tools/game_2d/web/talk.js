@@ -111,6 +111,12 @@
       h += `<div class="ask leather"><span>${esc(L(d.ask.tone ? 'ui2d.talk.asks_tone' : 'ui2d.talk.asks', { who: themName, act: d.ask.name, tone: d.ask.tone }))}</span>` +
         `<button class="btn" data-ans="1">${esc(L('ui2d.talk.yes'))}</button><button class="btn" data-ans="0">${esc(L('ui2d.talk.no'))}</button></div>`;
     }
+    if (d.pending) {   // LR-274: what they ask of the player's person waits for the player's answer
+      const p = d.pending, ls = a => (a || []).map(g => `${g.name} ×${g.n}`).join(', ');
+      const what = p.kind === 'trade' ? (p.take.length ? `${ls(p.give)} ⇄ ${ls(p.take)}` : ls(p.give)) : (p.what || '');
+      h += `<div class="ask leather"><span>${esc(p.text + (what ? ': ' + what : ''))}</span>` +
+        `<button class="btn" data-pend="1">${esc(L('ui2d.talk.ask.yes'))}</button><button class="btn" data-pend="0">${esc(L('ui2d.talk.ask.no'))}</button></div>`;
+    }
     // topics | acts
     h += `<div class="talkgrid"><div class="topics leather"><h3>${esc(L('ui2d.talk.topics'))}</h3>`;
     if (!d.topics.length) h += `<div class="sub">${esc(L('ui2d.talk.no_topics'))}</div>`;
@@ -157,6 +163,8 @@
     };
     for (const b of body.querySelectorAll('[data-ans]')) b.onclick = () =>
       G.cmd({ op: 'cmd', type: 'answer_social', args: { id: G.me, accept: b.dataset.ans === '1' } }).then(r => { if (r.result) G.toast(r.text || r.result); loadTalk(w); });
+    for (const b of body.querySelectorAll('[data-pend]')) b.onclick = () =>
+      G.cmd({ op: 'cmd', type: 'answer_ask', args: { id: G.me, accept: b.dataset.pend === '1', from: talk.id } }).then(r => { if (r.result) G.toast(r.text || r.result); loadTalk(w); });
     const go = body.querySelector('[data-go="trade"]'); if (go) go.onclick = () => G.screens.trade(talk.id);
     body.querySelector('[data-go="leave"]').onclick = () => w.close();
   }
@@ -189,6 +197,16 @@
     if (key === lastInvite) return;
     lastInvite = key;
     G.screens.talk(inv.who);
+  });
+  // LR-274: what an NPC asks of the player's person: the talk window opens with them
+  let lastOffer = '';
+  G.hooks.poll.push(s => {
+    const o = s && s.player_ask;
+    if (!o) return;
+    const key = o.who + ':' + o.tick;
+    if (key === lastOffer) return;
+    lastOffer = key;
+    G.screens.talk(o.who);
   });
 
   // --- the trade window ---------------------------------------------------------------------
