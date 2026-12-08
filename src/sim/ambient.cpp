@@ -759,7 +759,7 @@ void addAmbientArgs(const Loc& loc, const std::string& lang, const World& w, con
         args["obs_heard_up"] = upperFirst(str(args["obs_heard"]));
     };
     if (!r || r->kind != "event" || r->key.rfind(kPrefix, 0) != 0) {
-        if (args.contains("obs") || u.act.rfind("small_talk", 0) == 0 || u.act == "life_fine") fallback();
+        fallback(); // a line that may ask for these without an observation: nothing raw is left
         return;
     }
     const std::string id = r->key.substr(4);
