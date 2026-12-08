@@ -8,6 +8,7 @@
 #include "sim/dialogue_say.hpp"
 #include "sim/news.hpp"
 #include "sim/social_chain.hpp"
+#include "sim/talk_circle.hpp"
 #include "sim/tones.hpp"
 #include "sim/trade.hpp"
 
@@ -92,19 +93,92 @@ Json talkJson(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, E
     j["rel_names"] = Json::object();
     for (const auto& [axis, v] : rel.items()) j["rel_names"][axis] = text(t, "hud.axis." + axis);
 
+    // LR-266: in a talk circle of three and more: its members, and every line said in it
+    const EntityId host = me->ai.circle.active() ? me->ai.circle.host : kNone;
+    const auto members = host != kNone ? circleMembers(static_cast<const World&>(w), host) : std::vector<const Character*>{};
+    const bool group = members.size() >= 3 && them->ai.circle.host == host;
+    auto nameOf = [&](EntityId id) {
+        const Character* c = w.character(id);
+        return c ? sideJson(w, t, *c, *me).value("name", c->name) : std::string();
+    };
+    if (group) {
+        const Character* H = w.character(host);
+        const bool awaiting = H && H->ai.circle.awaiting == me->id;
+        Json ms = Json::array();
+        for (const Character* m : members) {
+            if (m == me) continue;
+            Json s = sideJson(w, t, *m, *me);
+            const auto r = m->relations.find(me->id);
+            s["affinity"] = r == m->relations.end() ? 0.0 : r2(r->second.affinity);
+            const double mood = m->mood(w.now());
+            s["mood"] = r2(mood);
+            s["mood_word"] = text(t, mood > 0.3 ? "ui2d.talk.mood.good" : mood < -0.2 ? "ui2d.talk.mood.bad" : "ui2d.talk.mood.ok");
+            s["waits"] = awaiting && H->ai.circle.lastSpeaker == m->id;
+            s["player"] = m->controller.isPlayer();
+            s["react_me"] = circleReaction(w, *m, *me);   // how my words go down with them
+            ms.push_back(std::move(s));
+        }
+        Json near = Json::array();
+        if (const CircleRules* CR = circleRules(w)) {
+            const Vec2 mid = circleMiddle(w, host);
+            std::vector<std::pair<double, const Character*>> by;
+            for (const auto& [id, c] : w.characters())
+                if (!c.controller.isPlayer() && !c.isAnimal() && c.body.alive && !c.ai.circle.active() &&
+                    !c.ai.social.active() && dist(c.pos, mid) <= std::max(CR->joinRadiusM, w.content().config.talkRangeM))
+                    by.push_back({dist(c.pos, mid), &c});
+            std::sort(by.begin(), by.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+            for (size_t k = 0; k < by.size() && k < 3; ++k) {
+                Json n = sideJson(w, t, *by[k].second, *me);
+                n["m"] = int(std::lround(by[k].first));
+                n["chance"] = r2(joinChance(w, *by[k].second, host, true));
+                near.push_back(std::move(n));
+            }
+        }
+        j["circle"] = {{"host", host}, {"members", ms}, {"awaiting", awaiting}, {"near", near},
+                       {"last_to", H ? H->ai.circle.lastTo : kNone}};
+    }
+    auto inCircle = [&](EntityId id) {
+        for (const Character* m : members)
+            if (m->id == id) return true;
+        return false;
+    };
     // the lines of the two, oldest first (each is in my trace once: mine as the speaker's copy, theirs as the listener's)
     std::vector<Json> lines;
     for (auto it = me->ai.trace.rbegin(); it != me->ai.trace.rend() && lines.size() < 14; ++it) {
+        if (group && it->tick < me->ai.circle.joined) break;
+        if (group && (it->code == "circle.join" || it->code == "circle.leave")) {
+            const EntityId who = it->params.value("who", kNone);
+            if (who == me->id) continue;
+            lines.push_back({{"t", clockOf(it->tick)}, {"tick", it->tick}, {"sys", true},
+                             {"text", text(t, it->code == "circle.join" ? "ui2d.talk.circle.came" : "ui2d.talk.circle.went",
+                                           {{"who", nameOf(who)}})}});
+            continue;
+        }
         if (it->code != "say.line") continue;
         const EntityId sp = it->params.value("speaker", kNone), li = it->params.value("listener", kNone);
-        if (!((sp == me->id && li == them->id) || (sp == them->id && li == me->id))) continue;
+        if (group) {
+            if (!inCircle(sp) || !inCircle(li)) continue;
+        } else if (!((sp == me->id && li == them->id) || (sp == them->id && li == me->id))) continue;
         std::string line;
         Utterance u;
         if (it->params.contains("utt") && fromJson(it->params["utt"], u))
             line = utteranceText(*t.loc, t.lang, w, u, it->params.value("key", std::string()));
         if (line.empty()) line = lineText(*t.loc, t.lang, w, it->params);
         if (line.empty()) continue;
-        lines.push_back({{"t", clockOf(it->tick)}, {"tick", it->tick}, {"who", sp}, {"text", line}});
+        Json ln = {{"t", clockOf(it->tick)}, {"tick", it->tick}, {"who", sp}, {"text", line}};
+        if (group) { // LR-266: to whom, and how the others took it
+            const bool all = it->params.value("to_all", false);
+            ln["to"] = all ? kNone : li;
+            ln["who_name"] = nameOf(sp);
+            ln["to_name"] = all ? text(t, "ui2d.talk.circle.to_all") : li == me->id ? text(t, "ui2d.talk.circle.to_me") : nameOf(li);
+            Json rs = Json::array();
+            for (const auto& r : it->params.value("reacts", Json::array()))
+                rs.push_back({{"who", r.value("who", kNone)}, {"kind", r.value("kind", std::string())},
+                              {"text", text(t, "ui2d.talk.circle.react." + r.value("kind", std::string()),
+                                            {{"who", nameOf(r.value("who", kNone))}})}});
+            if (!rs.empty()) ln["reacts"] = rs;
+        }
+        lines.push_back(std::move(ln));
     }
     std::reverse(lines.begin(), lines.end());
     j["lines"] = lines;
@@ -302,7 +376,7 @@ Json tradeJson(const World& w, const ViewText& t, EntityId meId, EntityId target
     return j;
 }
 
-std::string sayTopic(World& w, EntityId meId, EntityId targetId, int index) {
+std::string sayTopic(World& w, EntityId meId, EntityId targetId, int index, bool toAll) {
     Character* me = w.character(meId);
     Character* them = w.character(targetId);
     if (!me || !them || me == them) return "no_person";
@@ -321,11 +395,13 @@ std::string sayTopic(World& w, EntityId meId, EntityId targetId, int index) {
     }
     if (tp.act.rfind("ask_", 0) == 0) { // AL-111: they answer from what they know
         askAndAnswer(w, *me, *them, tp);
-        return "";
+    } else {
+        std::optional<Prop> content;
+        if (!tp.prop.pred.empty()) content = tp.prop;
+        say(w, *me, *them, tp.act, content, tp.epi, "", "", tp.args);
     }
-    std::optional<Prop> content;
-    if (!tp.prop.pred.empty()) content = tp.prop;
-    say(w, *me, *them, tp.act, content, tp.epi, "", "", tp.args);
+    // LR-266: said in a talk circle (or one begins): all of it hears, the one spoken to answers
+    if (!them->isAnimal() && them->body.alive) circleAfterPlayerLine(w, *me, *them, toAll);
     return "";
 }
 

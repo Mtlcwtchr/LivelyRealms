@@ -20,6 +20,7 @@
 #include "sim/gear.hpp"
 #include "sim/stamina.hpp"
 #include "sim/social_chain.hpp"
+#include "sim/talk_circle.hpp"
 #include "sim/trade.hpp"
 #include "sim/village_life.hpp"
 #include "sim/realm.hpp"
@@ -660,6 +661,8 @@ void thinkCharacter(World& w, Character& c) {
                    ai.queue.end());
     // AL-40: a social chain holds the body (the actor drives the pair, the
     // target and a follower wait on it); its end hands the act back to the plan.
+    // LR-266: a talk circle holds the body of an NPC in it (its host drives it, also from a chain)
+    const bool inCircle = tickCircle(w, c);
     if (c.ai.social.active()) {
         std::string why;
         const bool actor = c.ai.social.role == "actor";
@@ -674,6 +677,7 @@ void thinkCharacter(World& w, Character& c) {
         }
         if (actor) return; // the next act starts at the next tick
     }
+    if (inCircle) return;
     if (c.controller.isPlayer()) playerThink(w, c);
     else aiThink(w, c);
     // Statistics for the report (what this tick was spent on).
@@ -839,6 +843,7 @@ void installAi(World& w) {
     installTransport(w); // LR-159: before control, it takes the transport.* performs
     installControl(w);
     installSocial(w);
+    installCircle(w);
     installBuilding(w);
     installCrafting(w);
     installGear(w);

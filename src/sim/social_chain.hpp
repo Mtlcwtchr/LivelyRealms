@@ -61,6 +61,40 @@ struct SocialChainDef {
     bool byDefault = false;
 };
 
+// LR-266: the talk circle (social_chains.json "circle"): several people talking
+// together, see talk_circle.hpp.
+struct CircleRules {
+    bool on = false;            // the block is there
+    Tick joinEvery = 1;         // how often the host looks for passers-by
+    double joinRadiusM = 8.0;   // how near a passer-by must be to join
+    double ringM = 1.6;         // how far from the middle the members stand
+    double leaveM = 12.0;       // a member this far from the middle has left
+    int maxMembers = 6;
+    // the chance a passer-by joins: base + familiarity/affinity (mean over the members) +
+    // idle (has nothing to do) + mood + traits, clamped to max
+    double joinBase = 0.05, joinFamiliarity = 0.3, joinAffinity = 0.2, joinIdle = 0.15, joinMood = 0.05,
+           joinMax = 0.6;
+    std::map<std::string, double> joinTraits;
+    // a member goes after its patience (+ traits) with this chance a beat, at once on a critical need
+    Tick patience = 6;
+    std::map<std::string, double> patienceTraits; // ticks more / fewer
+    double leaveChance = 0.25;
+    // who speaks next: base + traits, x justSpoke for the one who spoke last; the player's
+    // person is spoken to with weight toPlayer
+    double speakBase = 1.0, justSpoke = 0.3, toPlayer = 0.6;
+    std::map<std::string, double> speakTraits;
+    // whom: familiarity + affinity of the speaker toward each, a thing to tell them; all of them with toAll
+    double toAll = 0.2, addrFamiliarity = 1.0, addrAffinity = 0.5, addrTopic = 1.0, addrBase = 0.2;
+    // what the others do when a line is said: react with this chance; agree when they like the
+    // speaker this much, frown when they dislike them (affinity) or hold enmity; the relation moves by shift
+    double reactChance = 0.6, agreeAffinity = 0.15, frownAffinity = -0.1, frownEnmity = 0.2;
+    std::map<std::string, double> reactShift; // agree | frown -> affinity toward the speaker
+    // after the player's line to one in the circle: the chance another speaks up too
+    double playerFollowUp = 0.5;
+    Tick playerAnswerTicks = 6; // the circle waits that long for the player's answer, then talks on
+    std::string chain = "chat"; // the talk whose lines the circle says (social_chains / talk.default)
+};
+
 struct SocialRules {
     Tick askTicks = 1, refuseTicks = 1, answerTicks = 6, approachMaxTicks = 12, refusedCooldown = 36;
     // LR-157: an NPC's ask of the player's person waits for the player (no answer by
@@ -76,6 +110,7 @@ struct SocialRules {
     std::map<std::string, SocialChainDef> chains;
     std::map<std::string, std::string> talkGroups; // meaning -> line group (talk.groups)
     std::vector<std::string> asideStates;          // a target in these talks over its work
+    CircleRules circle;                            // LR-266
 };
 
 // Loaded once per content directory; nullptr without the file. Throws on a
