@@ -133,3 +133,24 @@ TEST(lr_decor3d_bakes_fast_enough_for_a_thread) {
         }
     }
 }
+
+// LR-268: the snowy picture of a kind: the same shape (the same pixels drawn), snow lying on what faces up (the
+// lightest pixels of the picture are many more), stones and trees alike; bushes and trees sway, stones do not.
+TEST(lr_decor3d_snowy_pictures_and_sway) {
+    CHECK(!kit().snow.empty());
+    auto light = [](const d3::Picture& p) {
+        std::size_t n = 0;
+        for (auto c : p.px)
+            if ((c >> 24) && ((c >> 16) & 0xff) + ((c >> 8) & 0xff) + (c & 0xff) > 3 * 200) ++n;
+        return n;
+    };
+    for (const char* kind : {"boulder", "rock", "bush", "oak", "spruce"}) {
+        const d3::Picture a = d3::bake(kit(), kind, 77, cam()), s = d3::bake(kit(), kind, 77, cam(), true);
+        CHECK_EQ(a.size, s.size);
+        CHECK_EQ(opaque(a), opaque(s));
+        std::printf("  %s: light %zu -> %zu of %zu\n", kind, light(a), light(s), opaque(s));
+        CHECK(light(s) > light(a) + opaque(s) / 10);
+    }
+    CHECK(d3::sways(kit(), "oak") && d3::sways(kit(), "bush_myrtle") && d3::sways(kit(), "spruce"));
+    CHECK(!d3::sways(kit(), "boulder") && !d3::sways(kit(), "pebbles") && !d3::sways(kit(), "nothing"));
+}

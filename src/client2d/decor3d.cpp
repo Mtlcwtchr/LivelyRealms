@@ -420,6 +420,7 @@ void buildTree(Builder& B, const Json& p, Rng& r, std::uint32_t seed) {
 struct MatShader : pawn3d::Shader {
     const std::vector<const Material*>* mats = nullptr;
     V3 off;   // the instance's own shift of the patterns
+    const Kit* snowKit = nullptr;   // set: the snowy picture
     Rgba colour(int material, const float p[3], const float n[3]) const override {
         const Material& m = *(*mats)[std::size_t(std::clamp(material, 0, int(mats->size()) - 1))];
         if (m.tones.empty()) return 0xff808080u;
@@ -431,6 +432,13 @@ struct MatShader : pawn3d::Shader {
         double v = fbm(sp, sd);
         if (m.cells > 0) v = v * 0.4 + (1 - 1.25 * voronoi(q * m.cells, sd + 3)) * 0.62;
         const double t = std::clamp((v - 0.5) * m.contrast + 0.5, 0.0, 0.9999);
+        if (snowKit && !snowKit->snow.empty()) {
+            const double n3 = fbm(q * 5.0, sd + 57);
+            if (nz + (n3 - 0.5) * 0.9 > snowKit->snowThr) {
+                const double u = (nz - snowKit->snowThr) / std::max(0.05, 1.0 - snowKit->snowThr) + (n3 - 0.5) * 0.4;
+                return snowKit->snow[std::size_t(std::clamp(u, 0.0, 0.9999) * double(snowKit->snow.size()))];
+            }
+        }
         if (m.altKind == "up" && !m.alt.empty()) {
             const double n2 = fbm(q * (m.scale * 1.3), sd + 31);
             if (nz + (n2 - 0.5) * 1.2 > m.thr) return m.alt[std::size_t(t * double(m.alt.size()))];
@@ -462,6 +470,9 @@ Kit loadKit(const Json& j) {
     k.pitchDeg = num(j, "pitch_deg", k.pitchDeg);
     k.variants = std::clamp(int(num(j, "variants", k.variants)), 1, 1024);
     k.style = pawn3d::loadStyle(j.value("style", Json::object()));
+    const Json snow = j.value("snow", Json::object());
+    k.snow = hexes(snow.value("tones", Json::array()));
+    k.snowThr = num(snow, "thr", k.snowThr);
     const Json mats = j.value("materials", Json::object()), kinds = j.value("kinds", Json::object());   // locals: items() of a temporary dangles
     for (const auto& [name, m] : mats.items()) {
         if (!m.is_object()) continue;
@@ -480,6 +491,7 @@ Kit loadKit(const Json& j) {
         Kind kd;
         kd.type = str(v, "type", "");
         kd.p = v;
+        kd.variants = std::clamp(int(num(v, "variants", 0)), 0, 1024);
         if (kd.type == "rock" || kd.type == "scatter" || kd.type == "bush" || kd.type == "tree") k.kinds[name] = std::move(kd);
     }
     return k;
@@ -518,7 +530,12 @@ bool build(const Kit& kit, const std::string& kind, std::uint32_t seed, Built& o
     return !m.meshes[0].empty();
 }
 
-Picture bake(const Kit& kit, const std::string& kind, std::uint32_t seed, pawn3d::Camera cam) {
+bool sways(const Kit& kit, const std::string& kind) {
+    const auto it = kit.kinds.find(kind);
+    return it != kit.kinds.end() && (it->second.type == "bush" || it->second.type == "tree");
+}
+
+Picture bake(const Kit& kit, const std::string& kind, std::uint32_t seed, pawn3d::Camera cam, bool snow) {
     const auto t0 = std::chrono::steady_clock::now();
     Picture pic;
     Built b;
@@ -526,6 +543,7 @@ Picture bake(const Kit& kit, const std::string& kind, std::uint32_t seed, pawn3d
     cam.ppm = kit.ppm, cam.turn = b.turn;
     MatShader sh;
     sh.mats = &b.mats;
+    if (snow) sh.snowKit = &kit;
     Rng r(seed ^ 0xabcdefull);
     sh.off = {r.u(0, 50), r.u(0, 50), r.u(0, 50)};
     const pawn3d::GBuffer g = pawn3d::rasterise(b.model, pawn3d::Pose{}, cam, kit.style, &sh);

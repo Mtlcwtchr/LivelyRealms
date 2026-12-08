@@ -16,7 +16,7 @@
     "sets": {
      "hellenic": [
       "na_mediterranean_thyme",
-      "na_mediterranean_myrtle",
+      "p3:bush_myrtle",
       "na_mediterranean_oleander"
      ],
      "nilotic": [
@@ -50,7 +50,7 @@
     "sets": {
      "hellenic": [
       "na_mediterranean_thyme",
-      "na_mediterranean_myrtle",
+      "p3:bush_myrtle",
       "up_tuft_dark"
      ],
      "nilotic": [
@@ -129,13 +129,13 @@
    },
    {
     "pick": [
-     "up_bush2"
+     "p3:bush"
     ],
     "n": 5,
     "clump": 0.6,
     "sets": {
      "nilotic": [
-      "kit:bush"
+      "p3:bush"
      ]
     },
     "slope_max": 0.6
@@ -246,7 +246,7 @@
   "snow": [
    {
     "pick": [
-     "up_rock_snow"
+     "p3:rock"
     ],
     "n": 8,
     "clump": 0.7,
@@ -862,7 +862,7 @@
     "kit:pine"
    ],
    "rim": [
-    "kit:bush",
+    "p3:bush",
     "kit:acacia_dead",
     "na_mountain_edelweiss"
    ],
@@ -897,7 +897,7 @@
     "na_mountain_crag_snow"
    ],
    "rim": [
-    "up_rock_snow",
+    "p3:rock",
     "na_north_snowdrift"
    ],
    "shadow": true
@@ -920,7 +920,7 @@
     "na_north_boulder"
    ],
    "rim": [
-    "up_rock_snow",
+    "p3:rock",
     "na_north_ice"
    ]
   },
@@ -1162,7 +1162,7 @@
   "sets": {
    "default": {
     "low": [
-     "kit:oak",
+     "p3:oak",
      "kit:linden",
      "kit:birch",
      "kit:fruit"
@@ -1170,49 +1170,49 @@
     "mid": [
      "kit:birch",
      "kit:pine",
-     "kit:spruce",
-     "kit:oak"
+     "p3:spruce",
+     "p3:oak"
     ],
     "high": [
-     "kit:spruce",
+     "p3:spruce",
      "kit:pine"
     ],
     "krumm": [
-     "kit:bush",
-     "kit:bush",
+     "p3:bush",
+     "p3:bush",
      "kit:pine"
     ],
     "shrubs": [
-     "kit:bush",
+     "p3:bush",
      "na_forest_raspberry"
     ]
    },
    "hellenic": {
     "low": [
-     "kit:olive",
-     "kit:cypress",
-     "kit:bush",
-     "kit:olive",
-     "kit:oak"
+     "p3:olive",
+     "p3:cypress",
+     "p3:bush",
+     "p3:olive",
+     "p3:oak"
     ],
     "mid": [
-     "kit:pine",
-     "kit:cypress",
-     "kit:pine",
-     "kit:oak"
+     "p3:pine",
+     "p3:cypress",
+     "p3:pine",
+     "p3:oak"
     ],
     "high": [
-     "kit:pine",
-     "kit:spruce"
+     "p3:pine",
+     "p3:spruce"
     ],
     "krumm": [
-     "kit:bush",
-     "kit:pine"
+     "p3:bush",
+     "p3:pine"
     ],
     "shrubs": [
-     "na_mediterranean_myrtle",
+     "p3:bush_myrtle",
      "na_mediterranean_oleander",
-     "kit:bush"
+     "p3:bush"
     ]
    },
    "nilotic": {
@@ -1224,15 +1224,15 @@
     ],
     "mid": [
      "kit:acacia",
-     "kit:bush",
+     "p3:bush",
      "kit:linden"
     ],
     "high": [
-     "kit:bush",
+     "p3:bush",
      "kit:acacia"
     ],
     "krumm": [
-     "kit:bush"
+     "p3:bush"
     ],
     "shrubs": [
      "na_nile_henna",
@@ -1242,18 +1242,18 @@
    "mesopotamian": {
     "low": [
      "kit:palm",
-     "kit:bush",
+     "p3:bush",
      "kit:linden"
     ],
     "mid": [
-     "kit:bush",
+     "p3:bush",
      "kit:acacia"
     ],
     "high": [
      "kit:acacia"
     ],
     "krumm": [
-     "kit:bush"
+     "p3:bush"
     ],
     "shrubs": [
      "na_nile_henna",
@@ -1263,44 +1263,44 @@
    "norse": {
     "low": [
      "kit:birch",
-     "kit:spruce",
+     "p3:spruce",
      "kit:pine"
     ],
     "mid": [
-     "kit:spruce",
+     "p3:spruce",
      "kit:pine",
      "kit:pine"
     ],
     "high": [
-     "kit:spruce",
+     "p3:spruce",
      "kit:pine"
     ],
     "krumm": [
-     "kit:bush",
-     "kit:bush"
+     "p3:bush",
+     "p3:bush"
     ],
     "shrubs": [
-     "kit:bush",
+     "p3:bush",
      "na_north_heather",
      "na_north_lingon"
     ]
    },
    "steppe": {
     "low": [
-     "kit:oak",
+     "p3:oak",
      "kit:birch",
-     "kit:oak"
+     "p3:oak"
     ],
     "mid": [
      "kit:birch",
      "kit:pine",
-     "kit:oak"
+     "p3:oak"
     ],
     "high": [
      "kit:pine"
     ],
     "krumm": [
-     "kit:bush"
+     "p3:bush"
     ],
     "shrubs": [
      "na_steppe_rosehip",

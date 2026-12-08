@@ -45,6 +45,7 @@ struct Material {
 struct Kind {
     std::string type;               // rock | scatter | bush | tree
     Json p;                         // its numbers (see decor3d.json)
+    int variants = 0;               // > 0: its own count of pictures (big trees fewer: the atlas)
 };
 
 struct Kit {
@@ -54,7 +55,13 @@ struct Kit {
     double ppm = 32;                // pixels per metre of the pictures (the art's scale)
     double pitchDeg = 38;           // the camera when the client has no 3D view of its own
     int variants = 32;              // pictures per kind (a place picks one by its hash)
+    std::vector<Rgba> snow;         // the snowy pictures: these tones lie where the surface faces up (+ noise)
+    double snowThr = 0.3;
     bool has(const std::string& kind) const { return kinds.count(kind) != 0; }
+    int variantsOf(const std::string& kind) const {
+        const auto it = kinds.find(kind);
+        return it != kinds.end() && it->second.variants > 0 ? it->second.variants : variants;
+    }
 };
 Kit loadKit(const Json& j);
 
@@ -75,7 +82,9 @@ struct Picture {
     double ms = 0;
 };
 // build + rasterise with the materials + pixelize; cam.ppm and cam.turn are set from the kit and the seed
-Picture bake(const Kit& kit, const std::string& kind, std::uint32_t seed, pawn3d::Camera cam);
+Picture bake(const Kit& kit, const std::string& kind, std::uint32_t seed, pawn3d::Camera cam, bool snow = false);
+// the kinds that sway in the wind (bushes and trees; not stones)
+bool sways(const Kit& kit, const std::string& kind);
 
 // "p3:<kind>" placed at (x, y) -> "p3:<kind>#<variant>"; and back. A name without '#' is variant 0.
 std::string variantName(const std::string& base, double x, double y, int variants);

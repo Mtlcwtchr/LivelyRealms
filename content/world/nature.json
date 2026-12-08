@@ -222,6 +222,7 @@
   {
    "match": [
     "kit:bush",
+    "p3:bush",
     "up_bush",
     "shrub",
     "oleander",
