@@ -121,3 +121,4 @@ assets/lr_game/people/people_sky_anim.json
 # --- LR-175: LPC sheets (tools/game_2d/lpc_fetch.py); LR-203: assets_local/lpc is in git (plain files, ~5 MB, not LFS) ---
 /assets_local/*
 !/assets_local/lpc/
+!/assets_local/pawns3d/

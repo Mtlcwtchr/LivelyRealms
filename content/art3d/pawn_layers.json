@@ -1,0 +1,878 @@
+{
+ "_doc": "LR-251: 3D pawn layers (glTF .glb, built by tools/content_gen/proc3d/export_layers.py from outfits.py). A pawn = its layers stacked in rest pose; attach = the body node a layer follows; tint = material retinted per pawn (skin/hair dye from pawns[].tints, colours in dyes). slot: body/hair/beard/hat/garment/cape/jewel.",
+ "dyes": {
+  "linen": [
+   222,
+   210,
+   182
+  ],
+  "bleached": [
+   238,
+   234,
+   222
+  ],
+  "madder": [
+   164,
+   52,
+   40
+  ],
+  "madder_pale": [
+   196,
+   112,
+   92
+  ],
+  "kermes": [
+   140,
+   30,
+   44
+  ],
+  "woad": [
+   58,
+   82,
+   132
+  ],
+  "woad_pale": [
+   116,
+   140,
+   170
+  ],
+  "weld": [
+   212,
+   182,
+   80
+  ],
+  "saffron": [
+   224,
+   158,
+   54
+  ],
+  "walnut": [
+   104,
+   76,
+   52
+  ],
+  "oak_grey": [
+   118,
+   112,
+   100
+  ],
+  "undyed_wool": [
+   196,
+   182,
+   156
+  ],
+  "black_wool": [
+   52,
+   46,
+   44
+  ],
+  "green": [
+   86,
+   112,
+   64
+  ],
+  "felt": [
+   176,
+   150,
+   112
+  ],
+  "felt_red": [
+   150,
+   50,
+   40
+  ],
+  "fur": [
+   128,
+   96,
+   64
+  ],
+  "fur_light": [
+   210,
+   196,
+   170
+  ],
+  "gold": [
+   226,
+   180,
+   72
+  ],
+  "bronze": [
+   176,
+   118,
+   58
+  ],
+  "carnelian": [
+   182,
+   64,
+   40
+  ],
+  "lapis": [
+   42,
+   70,
+   150
+  ],
+  "turquoise": [
+   64,
+   160,
+   150
+  ],
+  "amber": [
+   212,
+   132,
+   40
+  ],
+  "hair_black": [
+   36,
+   30,
+   30
+  ],
+  "hair_dark": [
+   62,
+   42,
+   30
+  ],
+  "hair_brown": [
+   102,
+   68,
+   40
+  ],
+  "hair_red": [
+   150,
+   76,
+   36
+  ],
+  "hair_blond": [
+   206,
+   168,
+   98
+  ],
+  "hair_ash": [
+   170,
+   150,
+   112
+  ],
+  "olive": [
+   226,
+   168,
+   128
+  ],
+  "nile": [
+   178,
+   116,
+   80
+  ],
+  "fair": [
+   238,
+   192,
+   160
+  ],
+  "tan": [
+   208,
+   150,
+   108
+  ],
+  "ruddy": [
+   232,
+   176,
+   146
+  ]
+ },
+ "layers": {
+  "body_fem": {
+   "file": "assets_local/pawns3d/body_fem.glb",
+   "slot": "body",
+   "sex": "female",
+   "belt": null,
+   "culture": null,
+   "attach": "root",
+   "dyes": [
+    "olive"
+   ],
+   "tint": "skin"
+  },
+  "hair_parted_bun_fem": {
+   "file": "assets_local/pawns3d/hair_parted_bun_fem.glb",
+   "slot": "hair",
+   "sex": "female",
+   "belt": null,
+   "culture": null,
+   "attach": "head",
+   "dyes": [
+    "hair_dark"
+   ],
+   "tint": "hair"
+  },
+  "garment_hellas_f": {
+   "file": "assets_local/pawns3d/garment_hellas_f.glb",
+   "slot": "garment",
+   "sex": "female",
+   "belt": "mediterranean",
+   "culture": "hellas",
+   "attach": "body",
+   "dyes": [
+    "bleached",
+    "bronze",
+    "kermes",
+    "madder"
+   ],
+   "tint": null
+  },
+  "cape_hellas_f": {
+   "file": "assets_local/pawns3d/cape_hellas_f.glb",
+   "slot": "cape",
+   "sex": "female",
+   "belt": "mediterranean",
+   "culture": "hellas",
+   "attach": "body",
+   "dyes": [
+    "kermes",
+    "saffron"
+   ],
+   "tint": null
+  },
+  "jewel_hellas_f": {
+   "file": "assets_local/pawns3d/jewel_hellas_f.glb",
+   "slot": "jewel",
+   "sex": "female",
+   "belt": "mediterranean",
+   "culture": "hellas",
+   "attach": "body",
+   "dyes": [
+    "madder"
+   ],
+   "tint": null
+  },
+  "body_male": {
+   "file": "assets_local/pawns3d/body_male.glb",
+   "slot": "body",
+   "sex": "male",
+   "belt": null,
+   "culture": null,
+   "attach": "root",
+   "dyes": [
+    "tan"
+   ],
+   "tint": "skin"
+  },
+  "hair_crop_male": {
+   "file": "assets_local/pawns3d/hair_crop_male.glb",
+   "slot": "hair",
+   "sex": "male",
+   "belt": null,
+   "culture": null,
+   "attach": "head",
+   "dyes": [
+    "hair_dark"
+   ],
+   "tint": "hair"
+  },
+  "beard_short": {
+   "file": "assets_local/pawns3d/beard_short.glb",
+   "slot": "beard",
+   "sex": "male",
+   "belt": null,
+   "culture": null,
+   "attach": "head",
+   "dyes": [
+    "hair_dark"
+   ],
+   "tint": "hair"
+  },
+  "garment_hellas_m": {
+   "file": "assets_local/pawns3d/garment_hellas_m.glb",
+   "slot": "garment",
+   "sex": "male",
+   "belt": "mediterranean",
+   "culture": "hellas",
+   "attach": "body",
+   "dyes": [
+    "bronze",
+    "linen",
+    "walnut",
+    "woad"
+   ],
+   "tint": null
+  },
+  "hair_bob_wig_fem": {
+   "file": "assets_local/pawns3d/hair_bob_wig_fem.glb",
+   "slot": "hair",
+   "sex": "female",
+   "belt": null,
+   "culture": null,
+   "attach": "head",
+   "dyes": [
+    "hair_black"
+   ],
+   "tint": "hair"
+  },
+  "garment_nile_f": {
+   "file": "assets_local/pawns3d/garment_nile_f.glb",
+   "slot": "garment",
+   "sex": "female",
+   "belt": "nile",
+   "culture": "nile",
+   "attach": "body",
+   "dyes": [
+    "bleached"
+   ],
+   "tint": null
+  },
+  "jewel_nile_f": {
+   "file": "assets_local/pawns3d/jewel_nile_f.glb",
+   "slot": "jewel",
+   "sex": "female",
+   "belt": "nile",
+   "culture": "nile",
+   "attach": "body",
+   "dyes": [
+    "carnelian",
+    "gold",
+    "lapis",
+    "turquoise"
+   ],
+   "tint": null
+  },
+  "hair_short_wig_male": {
+   "file": "assets_local/pawns3d/hair_short_wig_male.glb",
+   "slot": "hair",
+   "sex": "male",
+   "belt": null,
+   "culture": null,
+   "attach": "head",
+   "dyes": [
+    "hair_black"
+   ],
+   "tint": "hair"
+  },
+  "garment_nile_m": {
+   "file": "assets_local/pawns3d/garment_nile_m.glb",
+   "slot": "garment",
+   "sex": "male",
+   "belt": "nile",
+   "culture": "nile",
+   "attach": "body",
+   "dyes": [
+    "bleached",
+    "linen"
+   ],
+   "tint": null
+  },
+  "jewel_nile_m": {
+   "file": "assets_local/pawns3d/jewel_nile_m.glb",
+   "slot": "jewel",
+   "sex": "male",
+   "belt": "nile",
+   "culture": "nile",
+   "attach": "body",
+   "dyes": [
+    "gold",
+    "lapis",
+    "turquoise"
+   ],
+   "tint": null
+  },
+  "garment_twin_rivers_f": {
+   "file": "assets_local/pawns3d/garment_twin_rivers_f.glb",
+   "slot": "garment",
+   "sex": "female",
+   "belt": "twin_rivers",
+   "culture": "twin_rivers",
+   "attach": "body",
+   "dyes": [
+    "madder",
+    "woad",
+    "woad_pale"
+   ],
+   "tint": null
+  },
+  "jewel_twin_rivers_f": {
+   "file": "assets_local/pawns3d/jewel_twin_rivers_f.glb",
+   "slot": "jewel",
+   "sex": "female",
+   "belt": "twin_rivers",
+   "culture": "twin_rivers",
+   "attach": "body",
+   "dyes": [
+    "gold"
+   ],
+   "tint": null
+  },
+  "hair_long_male": {
+   "file": "assets_local/pawns3d/hair_long_male.glb",
+   "slot": "hair",
+   "sex": "male",
+   "belt": null,
+   "culture": null,
+   "attach": "head",
+   "dyes": [
+    "hair_black"
+   ],
+   "tint": "hair"
+  },
+  "beard_long_ribbed": {
+   "file": "assets_local/pawns3d/beard_long_ribbed.glb",
+   "slot": "beard",
+   "sex": "male",
+   "belt": null,
+   "culture": null,
+   "attach": "head",
+   "dyes": [
+    "hair_black"
+   ],
+   "tint": "hair"
+  },
+  "garment_twin_rivers_m": {
+   "file": "assets_local/pawns3d/garment_twin_rivers_m.glb",
+   "slot": "garment",
+   "sex": "male",
+   "belt": "twin_rivers",
+   "culture": "twin_rivers",
+   "attach": "body",
+   "dyes": [
+    "madder",
+    "madder_pale"
+   ],
+   "tint": null
+  },
+  "jewel_twin_rivers_m": {
+   "file": "assets_local/pawns3d/jewel_twin_rivers_m.glb",
+   "slot": "jewel",
+   "sex": "male",
+   "belt": "twin_rivers",
+   "culture": "twin_rivers",
+   "attach": "body",
+   "dyes": [
+    "madder"
+   ],
+   "tint": null
+  },
+  "hair_braid_front_fem": {
+   "file": "assets_local/pawns3d/hair_braid_front_fem.glb",
+   "slot": "hair",
+   "sex": "female",
+   "belt": null,
+   "culture": null,
+   "attach": "head",
+   "dyes": [
+    "hair_brown"
+   ],
+   "tint": "hair"
+  },
+  "garment_forest_f": {
+   "file": "assets_local/pawns3d/garment_forest_f.glb",
+   "slot": "garment",
+   "sex": "female",
+   "belt": "forest",
+   "culture": "forest",
+   "attach": "body",
+   "dyes": [
+    "linen",
+    "madder"
+   ],
+   "tint": null
+  },
+  "jewel_forest_f": {
+   "file": "assets_local/pawns3d/jewel_forest_f.glb",
+   "slot": "jewel",
+   "sex": "female",
+   "belt": "forest",
+   "culture": "forest",
+   "attach": "body",
+   "dyes": [
+    "madder"
+   ],
+   "tint": null
+  },
+  "beard_moustache": {
+   "file": "assets_local/pawns3d/beard_moustache.glb",
+   "slot": "beard",
+   "sex": "male",
+   "belt": null,
+   "culture": null,
+   "attach": "head",
+   "dyes": [
+    "hair_red"
+   ],
+   "tint": "hair"
+  },
+  "garment_forest_m": {
+   "file": "assets_local/pawns3d/garment_forest_m.glb",
+   "slot": "garment",
+   "sex": "male",
+   "belt": "forest",
+   "culture": "forest",
+   "attach": "body",
+   "dyes": [
+    "green",
+    "madder",
+    "walnut"
+   ],
+   "tint": null
+  },
+  "cape_forest_m": {
+   "file": "assets_local/pawns3d/cape_forest_m.glb",
+   "slot": "cape",
+   "sex": "male",
+   "belt": "forest",
+   "culture": "forest",
+   "attach": "body",
+   "dyes": [
+    "bronze",
+    "woad"
+   ],
+   "tint": null
+  },
+  "jewel_forest_m": {
+   "file": "assets_local/pawns3d/jewel_forest_m.glb",
+   "slot": "jewel",
+   "sex": "male",
+   "belt": "forest",
+   "culture": "forest",
+   "attach": "body",
+   "dyes": [
+    "gold"
+   ],
+   "tint": null
+  },
+  "hair_braid_back_fem": {
+   "file": "assets_local/pawns3d/hair_braid_back_fem.glb",
+   "slot": "hair",
+   "sex": "female",
+   "belt": null,
+   "culture": null,
+   "attach": "head",
+   "dyes": [
+    "hair_blond"
+   ],
+   "tint": "hair"
+  },
+  "garment_north_f": {
+   "file": "assets_local/pawns3d/garment_north_f.glb",
+   "slot": "garment",
+   "sex": "female",
+   "belt": "north",
+   "culture": "north",
+   "attach": "body",
+   "dyes": [
+    "madder",
+    "undyed_wool",
+    "walnut",
+    "woad"
+   ],
+   "tint": null
+  },
+  "jewel_north_f": {
+   "file": "assets_local/pawns3d/jewel_north_f.glb",
+   "slot": "jewel",
+   "sex": "female",
+   "belt": "north",
+   "culture": "north",
+   "attach": "body",
+   "dyes": [
+    "amber",
+    "bronze",
+    "carnelian",
+    "turquoise"
+   ],
+   "tint": null
+  },
+  "beard_braided": {
+   "file": "assets_local/pawns3d/beard_braided.glb",
+   "slot": "beard",
+   "sex": "male",
+   "belt": null,
+   "culture": null,
+   "attach": "head",
+   "dyes": [
+    "hair_ash"
+   ],
+   "tint": "hair"
+  },
+  "hat_north_m": {
+   "file": "assets_local/pawns3d/hat_north_m.glb",
+   "slot": "hat",
+   "sex": "male",
+   "belt": "north",
+   "culture": "north",
+   "attach": "head",
+   "dyes": [
+    "black_wool",
+    "fur"
+   ],
+   "tint": null
+  },
+  "garment_north_m": {
+   "file": "assets_local/pawns3d/garment_north_m.glb",
+   "slot": "garment",
+   "sex": "male",
+   "belt": "north",
+   "culture": "north",
+   "attach": "body",
+   "dyes": [
+    "madder",
+    "walnut",
+    "weld"
+   ],
+   "tint": null
+  },
+  "cape_north_m": {
+   "file": "assets_local/pawns3d/cape_north_m.glb",
+   "slot": "cape",
+   "sex": "male",
+   "belt": "north",
+   "culture": "north",
+   "attach": "body",
+   "dyes": [
+    "bronze",
+    "fur",
+    "oak_grey"
+   ],
+   "tint": null
+  },
+  "hat_steppe_f": {
+   "file": "assets_local/pawns3d/hat_steppe_f.glb",
+   "slot": "hat",
+   "sex": "female",
+   "belt": "steppe",
+   "culture": "steppe",
+   "attach": "head",
+   "dyes": [
+    "felt_red"
+   ],
+   "tint": null
+  },
+  "garment_steppe_f": {
+   "file": "assets_local/pawns3d/garment_steppe_f.glb",
+   "slot": "garment",
+   "sex": "female",
+   "belt": "steppe",
+   "culture": "steppe",
+   "attach": "body",
+   "dyes": [
+    "felt",
+    "fur_light",
+    "gold",
+    "kermes",
+    "walnut"
+   ],
+   "tint": null
+  },
+  "hat_steppe_m": {
+   "file": "assets_local/pawns3d/hat_steppe_m.glb",
+   "slot": "hat",
+   "sex": "male",
+   "belt": "steppe",
+   "culture": "steppe",
+   "attach": "head",
+   "dyes": [
+    "felt"
+   ],
+   "tint": null
+  },
+  "garment_steppe_m": {
+   "file": "assets_local/pawns3d/garment_steppe_m.glb",
+   "slot": "garment",
+   "sex": "male",
+   "belt": "steppe",
+   "culture": "steppe",
+   "attach": "body",
+   "dyes": [
+    "black_wool",
+    "fur",
+    "gold",
+    "madder",
+    "walnut"
+   ],
+   "tint": null
+  }
+ },
+ "pawns": [
+  {
+   "id": "hellas_f",
+   "belt": "mediterranean",
+   "sex": "female",
+   "layers": [
+    "body_fem",
+    "hair_parted_bun_fem",
+    "garment_hellas_f",
+    "cape_hellas_f",
+    "jewel_hellas_f"
+   ],
+   "tints": {
+    "skin": "olive",
+    "hair": "hair_dark"
+   }
+  },
+  {
+   "id": "hellas_m",
+   "belt": "mediterranean",
+   "sex": "male",
+   "layers": [
+    "body_male",
+    "hair_crop_male",
+    "beard_short",
+    "garment_hellas_m"
+   ],
+   "tints": {
+    "skin": "tan",
+    "hair": "hair_dark"
+   }
+  },
+  {
+   "id": "nile_f",
+   "belt": "nile",
+   "sex": "female",
+   "layers": [
+    "body_fem",
+    "hair_bob_wig_fem",
+    "garment_nile_f",
+    "jewel_nile_f"
+   ],
+   "tints": {
+    "skin": "nile",
+    "hair": "hair_black"
+   }
+  },
+  {
+   "id": "nile_m",
+   "belt": "nile",
+   "sex": "male",
+   "layers": [
+    "body_male",
+    "hair_short_wig_male",
+    "garment_nile_m",
+    "jewel_nile_m"
+   ],
+   "tints": {
+    "skin": "nile",
+    "hair": "hair_black"
+   }
+  },
+  {
+   "id": "twin_rivers_f",
+   "belt": "twin_rivers",
+   "sex": "female",
+   "layers": [
+    "body_fem",
+    "hair_parted_bun_fem",
+    "garment_twin_rivers_f",
+    "jewel_twin_rivers_f"
+   ],
+   "tints": {
+    "skin": "tan",
+    "hair": "hair_black"
+   }
+  },
+  {
+   "id": "twin_rivers_m",
+   "belt": "twin_rivers",
+   "sex": "male",
+   "layers": [
+    "body_male",
+    "hair_long_male",
+    "beard_long_ribbed",
+    "garment_twin_rivers_m",
+    "jewel_twin_rivers_m"
+   ],
+   "tints": {
+    "skin": "tan",
+    "hair": "hair_black"
+   }
+  },
+  {
+   "id": "forest_f",
+   "belt": "forest",
+   "sex": "female",
+   "layers": [
+    "body_fem",
+    "hair_braid_front_fem",
+    "garment_forest_f",
+    "jewel_forest_f"
+   ],
+   "tints": {
+    "skin": "fair",
+    "hair": "hair_brown"
+   }
+  },
+  {
+   "id": "forest_m",
+   "belt": "forest",
+   "sex": "male",
+   "layers": [
+    "body_male",
+    "hair_long_male",
+    "beard_moustache",
+    "garment_forest_m",
+    "cape_forest_m",
+    "jewel_forest_m"
+   ],
+   "tints": {
+    "skin": "ruddy",
+    "hair": "hair_red"
+   }
+  },
+  {
+   "id": "north_f",
+   "belt": "north",
+   "sex": "female",
+   "layers": [
+    "body_fem",
+    "hair_braid_back_fem",
+    "garment_north_f",
+    "jewel_north_f"
+   ],
+   "tints": {
+    "skin": "fair",
+    "hair": "hair_blond"
+   }
+  },
+  {
+   "id": "north_m",
+   "belt": "north",
+   "sex": "male",
+   "layers": [
+    "body_male",
+    "hair_crop_male",
+    "beard_braided",
+    "hat_north_m",
+    "garment_north_m",
+    "cape_north_m"
+   ],
+   "tints": {
+    "skin": "ruddy",
+    "hair": "hair_ash"
+   }
+  },
+  {
+   "id": "steppe_f",
+   "belt": "steppe",
+   "sex": "female",
+   "layers": [
+    "body_fem",
+    "hair_braid_back_fem",
+    "hat_steppe_f",
+    "garment_steppe_f"
+   ],
+   "tints": {
+    "skin": "tan",
+    "hair": "hair_black"
+   }
+  },
+  {
+   "id": "steppe_m",
+   "belt": "steppe",
+   "sex": "male",
+   "layers": [
+    "body_male",
+    "hair_crop_male",
+    "beard_short",
+    "hat_steppe_m",
+    "garment_steppe_m"
+   ],
+   "tints": {
+    "skin": "tan",
+    "hair": "hair_black"
+   }
+  }
+ ]
+}

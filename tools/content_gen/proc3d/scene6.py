@@ -42,6 +42,16 @@ def load():
     return P
 
 
+def skin_rgb():
+    """sRGB of the skin material (outfits.py recolours it per people): faces.py lights the face with it"""
+    m = bpy.data.materials.get("skin")
+    e = next((n for n in m.node_tree.nodes if n.type == "EMISSION"), None) if m else None
+    if not e:
+        return [226, 168, 128]
+    c = e.inputs["Color"].default_value
+    return [round(255 * (12.92 * v if v <= 0.0031308 else 1.055 * v ** (1 / 2.4) - 0.055)) for v in c[:3]]
+
+
 def walk(P, t):
     """a calm walk: two steps per cycle -> the body bobs twice, a slight lean-free sway, head steady
     (counter-rotates the sway), hands swing opposite each other; no drunken roll"""
@@ -72,8 +82,10 @@ def main(frames=int(os.environ.get("LR_FRAMES", "8")), size_m=2.0, target_z=0.9)
             walk(P, f / frames)
             base = os.path.join(OUT, f"{name}_{d}_{f}")
             S3.render_passes(base)
+            fd = S5.face_data(P, cam)
+            fd["skin"] = skin_rgb()
             with open(base + "_face.json", "w") as fh:
-                json.dump(S5.face_data(P, cam), fh)
+                json.dump(fd, fh)
 
 
 if __name__ == "__main__":

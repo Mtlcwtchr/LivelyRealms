@@ -23,7 +23,8 @@ def load_codex(path, size):
 
 
 def font(sz):
-    for f in ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "DejaVuSans.ttf"):
+    for f in ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "DejaVuSans.ttf",
+              "C:/Windows/Fonts/arial.ttf", "C:/Windows/Fonts/segoeui.ttf"):   # Cyrillic on Windows too
         try:
             return ImageFont.truetype(f, sz)
         except OSError:
