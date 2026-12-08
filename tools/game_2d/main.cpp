@@ -80,6 +80,7 @@ using socket_t = int;
 #include "sim/building.hpp"
 #include "sim/loc.hpp"
 #include "sim/social_chain.hpp"
+#include "sim/player_asks.hpp"
 #include "sim/talk_circle.hpp"
 #include "sim/speech_feed.hpp"
 #include "sim/combat_show.hpp"
@@ -204,6 +205,10 @@ long long talkKey(const World& w, int player) {
     // LR-266: a talk circle of three and more the player's person stands in holds the world too
     if (with == kNone && me->ai.circle.active() && lr::sim::circleMembers(w, me->ai.circle.host).size() >= 3)
         return (long long)(me->ai.circle.host) * 1000003LL + (long long)me->ai.circle.joined + 7;
+    // LR-274: what an NPC asks (a deal, forgiveness, a favour, help) holds the world as an ask does
+    if (with == kNone)
+        if (const Json* pa = lr::sim::pendingAsk(w, *me))
+            return pa->value("from", kNone) * 1000003LL + (long long)pa->value("tick", 0LL) + 3;
     return with == kNone ? 0 : (long long)(with) * 1000003LL + (long long)me->ai.social.since + 1;
 }
 
@@ -331,6 +336,9 @@ Json stateJson(App& a, EntityId sel, const Vec2* near, double r, std::uint64_t f
             j["invite"] = {{"who", who}, {"act", l.chain}, {"since", l.since}};
         }
         if (const EntityId with = lr::sim::ledTalkWith(*mc); with != kNone) j["talk_with"] = with;
+        // LR-274: what an NPC asks of the player's person: the window opens the talk with them
+        if (const Json* pa = lr::sim::pendingAsk(*a.world, *mc))
+            j["player_ask"] = {{"who", pa->value("from", kNone)}, {"kind", pa->value("kind", std::string())}, {"tick", pa->value("tick", 0LL)}};
     }
     // AL-115: fire, smoke and magic as point lights / fx for the 2D renderer (src/sim/world_fields.hpp)
     j["world_fx"] = lr::sim::fieldsViewJson(*a.world, near, r);

@@ -137,6 +137,9 @@
   "trade": {
    "offer": "Offered to {target}: {give} ×{gn} for {get} ×{tn}",
    "offer_gift": "Offered to {target}: {give} ×{gn}",
+   "offer_pending": "{target} is to answer: {give} ×{gn} for {get} ×{tn}",
+   "player_declined": "The offer is turned down",
+   "unanswered": "{target} did not answer the offer",
    "offered": "{target} offers: {give} ×{gn} for {get} ×{tn}",
    "offered_gift": "{target} offers: {give} ×{gn}",
    "weigh": "{who} weighs it: gets {gain} coins of worth, gives {loss} (margin ×{keep})",

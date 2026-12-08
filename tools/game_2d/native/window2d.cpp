@@ -1191,6 +1191,7 @@ struct Window::Impl : Ctx {
     std::string roofMode = "auto";
     double lastFrame = 0, lastPoll = -1e9, lastBar = -1e9, lastPollAsk = -1e9;
     long long lastInvite = 0;   // LR-157: the NPC's ask the talk window was opened for
+    long long lastOffer = 0;    // LR-274: the NPC's ask (deal, favour, help) the talk window was opened for
     long long worldGen = -1;     // LR-160: the server's world (a new game or a load changes it)
     long long eventSeq = -1;     // LR-160: the shared acts seen
     std::uint64_t dataGen = 0;   // LR-142: the data generation the sprites and the map rules were read at
@@ -5254,6 +5255,18 @@ struct Window::Impl : Ctx {
                 screens->open("talk", Json(who));
                 if (Win* t = screens->top(); t && t->id == "talk") t->data["invite"] = true;
                 else cmd({{"op", "cmd"}, {"type", "answer_social"}, {"args", {{"id", me}, {"accept", false}}}});   // no window: a no
+            }
+        }
+        // LR-274: what an NPC asks of the player's person: the talk window opens with them to answer it
+        if (screens && s.contains("player_ask") && s["player_ask"].is_object()) {
+            const Json& to = s["player_ask"];
+            const long long who = jid(to, "who");
+            const long long key = who * 1000003LL + (long long)jnum(to, "tick", 0) + 3;
+            if (who >= 0 && key != lastOffer) {
+                lastOffer = key;
+                screens->open("talk", Json(who));
+                if (!screens->top() || screens->top()->id != "talk")
+                    cmd({{"op", "cmd"}, {"type", "answer_ask"}, {"args", {{"id", me}, {"accept", false}, {"from", who}}}});   // no window: a no
             }
         }
         if (selId >= 0 && !byId.count(selId)) selId = -1;

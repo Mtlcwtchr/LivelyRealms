@@ -137,6 +137,9 @@
   "trade": {
    "offer": "Предложено {target}: {give} ×{gn} за {get} ×{tn}",
    "offer_gift": "Предложено {target}: {give} ×{gn}",
+   "offer_pending": "{target} ждёт ответа: {give} ×{gn} за {get} ×{tn}",
+   "player_declined": "Отказ от предложения",
+   "unanswered": "{target} не ответил на предложение",
    "offered": "{target} предлагает: {give} ×{gn} за {get} ×{tn}",
    "offered_gift": "{target} предлагает: {give} ×{gn}",
    "weigh": "{who} прикидывает: получит на {gain} мон., отдаст на {loss} мон. (наценка ×{keep})",

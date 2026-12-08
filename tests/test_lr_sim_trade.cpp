@@ -11,6 +11,8 @@
 #include "sim/ai.hpp"
 #include "sim/loc.hpp"
 #include "sim/trade.hpp"
+#include "sim/player_asks.hpp"
+#include "sim/social_chain.hpp"
 #include "sim/worldgen.hpp"
 
 using namespace lr::sim;
@@ -447,4 +449,83 @@ TEST(lr_sim_trade_player_order_walks_and_offers) {
     World w2(realContent());
     w2.loadJson(saved);
     CHECK_EQ(w2.character(other.id)->occupation, std::string("trader"));
+}
+
+// LR-274: an NPC's offer to the player's person waits for the player's answer;
+// the person's own mind does not answer for the player. Accept carries it out,
+// refuse lets it go, no answer lapses.
+TEST(lr_sim_trade_npc_offer_to_player_waits_for_answer) {
+    World w = realWorld();
+    auto p = adults(w, 2);
+    Character& me = *p[0];
+    Character& npc = *p[1];
+    CHECK_EQ(w.applyNow(cmdOf("take_control", {{"id", me.id}})).result, std::string("ok"));
+    // a guest buys a meal from the player's tavernkeeper
+    me.inventory["meal"] = 2;
+    npc.inventory["coin"] = 10;
+    DealResult r = makeOffer(w, npc, me, {"buy", {{"coin", 3}}, {{"meal", 1}}});
+    CHECK(!r.done);
+    CHECK_EQ(me.has("meal"), 2);   // nothing moved before the player answers
+    CHECK(pendingAsk(w, me) != nullptr);
+    CHECK(traced(npc, "trade.offer_pending"));
+    CHECK_EQ(w.applyNow(cmdOf("answer_ask", {{"id", me.id}, {"accept", true}})).result, std::string("ok"));
+    CHECK_EQ(me.has("meal"), 1);
+    CHECK_EQ(me.has("coin"), 3);
+    CHECK_EQ(npc.has("coin"), 7);
+    CHECK(pendingAsk(w, me) == nullptr);
+    // a refused offer: nothing moves
+    makeOffer(w, npc, me, {"buy", {{"coin", 3}}, {{"meal", 1}}});
+    CHECK_EQ(w.applyNow(cmdOf("answer_ask", {{"id", me.id}, {"accept", false}})).result, std::string("ok"));
+    CHECK_EQ(me.has("meal"), 1);
+    CHECK(traced(npc, "trade.player_declined"));
+    // no offer: rejected
+    CHECK_EQ(w.applyNow(cmdOf("answer_ask", {{"id", me.id}, {"accept", true}})).result, std::string("rejected:no_ask"));
+    // unanswered: lapses after player_offer_ttl_ticks
+    makeOffer(w, npc, me, {"buy", {{"coin", 3}}, {{"meal", 1}}});
+    const Tick ttl = socialRules(w.content())->playerAnswerTicks;
+    for (Tick i = 0; i <= ttl + 8; ++i) w.step();
+    CHECK(pendingAsk(w, me) == nullptr);
+    CHECK(traced(npc, "ask.unanswered"));
+}
+
+// LR-274: favours and help asked of the player's person wait for the player's
+// answer; a consent act with no chain of its own asks the player, NPCs roll it.
+TEST(lr_sim_player_asks_favor_help_and_consent) {
+    World w = realWorld();
+    auto p = adults(w, 2);
+    Character& me = *p[0];
+    Character& npc = *p[1];
+    CHECK_EQ(w.applyNow(cmdOf("take_control", {{"id", me.id}})).result, std::string("ok"));
+    CHECK(asksPlayer(npc, me));
+    CHECK(!asksPlayer(me, npc));
+    // a favour: a yes hands the meal over by the catalog's give_food
+    postAsk(w, me, npc, "favor", {{"want", "meal"}, {"act", "give_food"}});
+    CHECK_EQ(w.applyNow(cmdOf("answer_ask", {{"id", me.id}, {"accept", true}})).result, std::string("rejected:ask_no_meal"));
+    CHECK(pendingAsk(w, me) != nullptr);   // a yes that cannot be done keeps the ask
+    me.inventory["meal"] = 1;
+    CHECK_EQ(w.applyNow(cmdOf("answer_ask", {{"id", me.id}, {"accept", true}})).result, std::string("ok"));
+    CHECK_EQ(me.has("meal"), 0);
+    CHECK_EQ(npc.has("meal"), 1);
+    // help: a yes puts the task into the player's own orders; a no is remembered
+    const std::string task = w.content().task("help_neighbours_task") ? "help_neighbours_task" : "";
+    if (!task.empty()) {
+        postAsk(w, me, npc, "help", {{"task", task}, {"at", npc.id}});
+        CHECK_EQ(w.applyNow(cmdOf("answer_ask", {{"id", me.id}, {"accept", true}})).result, std::string("ok"));
+        CHECK(std::any_of(me.ai.queue.begin(), me.ai.queue.end(),
+                          [&](const QueuedTask& q) { return q.task == task && q.source == "player"; }));
+        postAsk(w, me, npc, "help", {{"task", task}, {"at", npc.id}});
+        CHECK_EQ(w.applyNow(cmdOf("answer_ask", {{"id", me.id}, {"accept", false}})).result, std::string("ok"));
+        CHECK(std::any_of(npc.memory.begin(), npc.memory.end(), [&](const MemoryEntry& m) {
+            return m.type == "was_refused" && !m.who.empty() && m.who[0] == me.id;
+        }));
+    }
+    // every consent act has a chain: give_food asks the player only
+    const SocialChainDef* sc = socialChain(w.content(), "give_food");
+    CHECK(sc != nullptr);
+    if (sc) CHECK(sc->playerOnly);
+    // the asks survive a save
+    postAsk(w, me, npc, "favor", {{"want", "meal"}, {"act", "give_food"}});
+    World w2(realContent());
+    w2.loadJson(w.toJson());
+    CHECK(pendingAsk(w2, *w2.character(me.id)) != nullptr);
 }

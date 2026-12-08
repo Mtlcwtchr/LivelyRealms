@@ -1,4 +1,5 @@
 #include "sim/trade.hpp"
+#include "sim/player_asks.hpp"
 #include "sim/amends.hpp"
 #include "sim/data_fs.hpp"
 
@@ -758,6 +759,15 @@ DealResult makeOffer(World& w, Character& A, Character& Rp, const Offer& o) {
     p["target"] = A.id;
     p["from"] = A.id;
     trace(w, Rp, 'E', get.empty() ? "trade.offered_gift" : "trade.offered", p);
+    // LR-274: an NPC's offer to the player waits for the player's answer
+    // (trade_answer); the person's own mind does not answer for the player.
+    if (Rp.controller.isPlayer() && !A.controller.isPlayer()) {
+        postAsk(w, Rp, A, "trade", {{"mode", o.mode}, {"give", goodsJson(o.give)}, {"take", goodsJson(o.take)}});
+        Json pj = offered;
+        pj["target"] = Rp.id;
+        trace(w, A, 'E', "trade.offer_pending", pj);
+        return out;
+    }
     out.eval = weighDeal(w, A, Rp, o);
     DealEval& e = out.eval;
     if (trades(o.mode)) {
@@ -821,6 +831,32 @@ const Json* pendingCounter(const World& w, const Character& Rp, EntityId offerer
     if (c.value("from", kNone) != offerer) return nullptr;
     if (w.now() - c.value("tick", Tick{0}) > ttl) return nullptr;
     return &c;
+}
+
+bool tradeAskAnswered(World& w, Character& player, Character& A, const Json& ask, bool accept, std::string& why) {
+    Offer o;
+    o.mode = ask.value("mode", std::string("barter"));
+    o.give = goodsFrom(w.content(), ask.value("give", Json::object()));
+    o.take = goodsFrom(w.content(), ask.value("take", Json::object()));
+    const TradeRules* R = tradeRules(w.content());
+    const Json pj = {{"who", player.id}, {"target", player.id}, {"from", A.id}, {"mode", o.mode}};
+    if (!accept) {
+        trace(w, A, 'E', "trade.player_declined", pj);
+        trace(w, player, 'E', "trade.player_declined", pj);
+        return true;
+    }
+    if (R && dist(A.pos, player.pos) > R->c("range_m", 6.0) * 2.0) return why = "out_of_range", false;
+    for (const auto& [it, n] : o.give)
+        if (spare(A, it) < n) return why = "trade_no_goods", false;
+    for (const auto& [it, n] : o.take)
+        if (spare(player, it) < n) return why = "trade_no_means", false;
+    // the player's own choice: the deal goes ahead; the worth is still the
+    // player's person's (a gift warms or cools the relation by its taste)
+    DealEval e = weighDeal(w, A, player, o);
+    e.verdict = "accept";
+    carryOut(w, A, player, o, e, false);
+    if (player.deal.contains("rounds")) player.deal["rounds"].erase(std::to_string(A.id));
+    return true;
 }
 
 bool acceptCounter(World& w, Character& A, Character& Rp, std::string& why) {
@@ -1108,7 +1144,8 @@ Offer offerOf(const World& w, const Json& a) {
 
 bool handle(World& w, Command& cmd) {
     const std::string& t = cmd.type;
-    if (t != "trade" && t != "trade_accept" && t != "trade_quote" && t != "set_occupation") return false;
+    if (t != "trade" && t != "trade_accept" && t != "trade_quote" && t != "set_occupation")
+        return false;
     Character* c = w.character(cmd.args.at("id").get<EntityId>());
     if (!c) throw std::runtime_error("no such character");
     if (t == "set_occupation") {

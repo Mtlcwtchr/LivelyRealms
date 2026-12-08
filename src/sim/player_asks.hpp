@@ -1,0 +1,42 @@
+#pragma once
+// LR-274: the player's person never answers for the player. What an NPC asks of
+// the player's person (a deal, forgiveness, a favour, help) waits here for the
+// player's own answer (answer_ask), shown in the talk window; unanswered for
+// social_chains.json player_answer_ticks, it lapses and the asker goes.
+//
+// Kinds and what a yes does:
+//   trade    {mode, give, take}  the deal is carried out (trade.cpp)
+//   apology  {}                  the wrong is forgiven as an NPC forgives (amends.cpp)
+//   favor    {want}              the player's person hands the thing over now
+//   help     {task, at}          the task goes into the player's own orders
+// The asks live in Character.deal["asks"] (an array, saved with the person).
+
+#include <string>
+
+#include "sim/core.hpp"
+
+namespace lr::sim {
+
+class World;
+struct Character;
+
+// True when `to` is led by a player and `from` is not: `from` asks, the player answers.
+bool asksPlayer(const Character& from, const Character& to);
+
+// Puts the ask on the player's person (one per asker and kind: a new one replaces it).
+void postAsk(World& w, Character& player, const Character& from, const std::string& kind, Json payload);
+
+// The first live ask (from `from` when given); nullptr = none. {from, kind, tick, ...payload}
+const Json* pendingAsk(const World& w, const Character& player, EntityId from = kNone);
+
+// The player's answer to the first live ask (from `from` when given). False + why
+// when there is none or a yes cannot be carried out (the ask stays then).
+bool answerAsk(World& w, Character& player, bool accept, std::string& why, EntityId from = kNone);
+
+// Every tick (cheap): lapsed asks leave, the asker notes the silence.
+void asksTick(World& w);
+
+// Command: answer_ask {id, accept, from?}
+void installPlayerAsks(World& w);
+
+} // namespace lr::sim

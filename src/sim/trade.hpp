@@ -147,6 +147,10 @@ bool acceptCounter(World& w, Character& offerer, Character& responder, std::stri
 // The pending counter `responder` made to `offerer` (nullptr = none, or expired).
 const Json* pendingCounter(const World& w, const Character& responder, EntityId offerer);
 
+// LR-274: the player's answer to an NPC's offer (player_asks.cpp, kind trade):
+// a yes carries the deal out (both still have the goods, within twice range_m).
+bool tradeAskAnswered(World& w, Character& player, Character& offerer, const Json& ask, bool accept, std::string& why);
+
 // --- roles ------------------------------------------------------------------------
 const TradeRole* roleOf(const World& w, const Character& c);
 // Gives the role (and its stock, said in the trace); "" role clears it.

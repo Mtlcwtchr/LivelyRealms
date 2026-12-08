@@ -770,6 +770,27 @@ void renderTalk(Ctx& c, Screens& s, Win& w, const ui::Rect& screen) {
                             }});
         }
     }
+    // LR-274: what they ask of the player's person waits for the player's answer
+    if (d.contains("pending") && d["pending"].is_object()) {
+        const Json& pq = d["pending"];
+        auto list = [&](const char* k) {
+            std::string out;
+            for (const auto& g : jarr(pq, k)) out += (out.empty() ? "" : ", ") + jstr(g, "name") + " x" + std::to_string((long long)jnum(g, "n"));
+            return out;
+        };
+        std::string what = jstr(pq, "what");
+        if (jstr(pq, "kind") == "trade") what = jarr(pq, "take").empty() ? list("give") : list("give") + " <-> " + list("take");
+        const std::string head = jstr(pq, "text") + (what.empty() ? "" : ": " + what);
+        const long long from = w.data["id"].get<long long>();
+        for (int k = 0; k < 2; ++k) {
+            Ctx* cp = &c;
+            Win* wp = &w;
+            opts.push_back({c.L(k == 0 ? "ui2d.talk.ask.yes" : "ui2d.talk.ask.no"), k == 0 ? head : "", pal::dim, [cp, wp, k, from]() {
+                                cp->cmdToast({{"op", "cmd"}, {"type", "answer_ask"}, {"args", {{"id", cp->meId()}, {"accept", k == 0}, {"from", from}}}});
+                                loadTalk(*cp, *wp);
+                            }});
+        }
+    }
     for (const auto& t : jarr(d, "topics")) {
         const std::string label = jstr(t, "verb") + " " + jstr(t, "label");
         const long long idx = (long long)jnum(t, "i");
