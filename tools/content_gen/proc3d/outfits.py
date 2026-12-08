@@ -26,6 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import pawn_kit as K  # noqa: E402
 import scene as S  # noqa: E402
+import sculpt as SC  # noqa: E402
 
 BASES = {"fem": "models/pawn_base.blend", "male": "models/pawn_male.blend"}
 KEEP = {"root", "body", "head", "hand_l", "hand_r", "thumb_l", "thumb_r", "nose", "ear_l", "ear_r"}
@@ -368,7 +369,7 @@ def fur_collar(rgb, wear):
         a = 2 * math.pi * k / 40
         x, y = 0.172 * math.sin(a), 0.122 * math.cos(a) + 0.008
         p = surface(bvh, Vector((x, y, 1.5)), Vector((0, 0, -1)), Vector((x, y, 0.92)))
-        pts.append(Vector((x * 1.04, y * 1.04, min(p.z + 0.03, 0.93 if y < 0 else 1.0))))
+        pts.append(Vector((x * 1.04, y * 1.04, min(p.z + 0.03, 0.91 if y < 0 else 1.0))))
     o = K.tube("fur_collar", pts, 0.05, flat_mat("fur_collar", rgb), nv=10)
     sd = o.modifiers.new("sub", "SUBSURF")
     sd.levels = sd.render_levels = 1
@@ -484,14 +485,17 @@ def brooches(spec, wear):
 
 
 # ------------------------------------------------------------------ hair, beards, hats
-def hair_shell(name, tab, thick, mat, flare=0.0, part=False):
+def hair_shell(name, tab, thick, mat, flare=0.0, part=False, jag=0.0, jag_n=18):
     """hair as a shell over the head: tab = hairline elevation (deg) by |azimuth| (0 front, 180 back);
-    flare pushes the lower rim out (a wig's straight cut); part adds a centre parting groove"""
+    flare pushes the lower rim out (a wig's straight cut); part adds a centre parting groove;
+    jag (deg) makes the fringe and the lower edge uneven: locks end at different lengths"""
     head = bpy.data.objects["head"]
 
     def mask(p):
         az, el = K._sph(p)
-        return K.smooth((el - K._tab(abs(az), tab)) / 5.0)
+        a = math.radians(az)
+        j = jag * (0.5 + 0.5 * math.cos(jag_n * a)) * (0.6 + 0.4 * math.sin(3 * a + 0.7))
+        return K.smooth((el - K._tab(abs(az), tab) + j) / 5.0)
 
     def extra(v, m):
         az, el = K._sph(v.co)
@@ -510,10 +514,19 @@ def hair_shell(name, tab, thick, mat, flare=0.0, part=False):
 def braid(name, pts, r0, r1, mat, parent):
     """a braid as a chain of overlapping beads (reads as plaits at pixel size), tapering, with a tie"""
     n = len(pts)
-    for k, p in enumerate(pts):
+    for k, p in enumerate(pts):     # plait: the strands cross left/right, each bead tilted the other way
         t = k / max(1, n - 1)
         r = r0 + (r1 - r0) * t
-        K.parent_keep(K.ellip(name, tuple(p), (r, r * 0.85, r * 1.25), mat, segs=(10, 6)), parent)
+        T = (pts[min(k + 1, n - 1)] - pts[max(k - 1, 0)]).normalized()
+        side = T.cross(Vector((0, -1, 0)))
+        side = side.normalized() if side.length > 1e-3 else Vector((1, 0, 0))
+        sgn = 1 if k % 2 else -1
+        q = p + side * (sgn * r * 0.35)
+        o = K.ellip(name, (0, 0, 0), (r * 0.9, r * 0.8, r * 1.3), mat, segs=(10, 6))
+        o.rotation_euler = T.to_track_quat("Z", "Y").to_euler()
+        o.rotation_euler.rotate_axis("Y", math.radians(28 * sgn))
+        o.location = q
+        K.parent_keep(o, parent)
 
 
 def path(a, b, c, n):
@@ -559,28 +572,33 @@ def hair(h, base, names):
     if style == "parted_bun" and base == "fem":
         return [bpy.data.objects[n] for n in orig if n in names]
     if style == "crop" and base == "male":
+        SC.strands(bpy.data.objects["hair"], n=40, depth=0.0035)
         return [bpy.data.objects["hair"]]
     drop(orig + ("band",))
     out = []
     if style == "crop":
         out.append(K.crop_hair(head))
-    elif style == "bob_wig":     # Nile wig: blunt fringe, straight cut at the jaw, flared rim
-        out.append(hair_shell("hair", [(0, 14), (36, 14), (52, -40), (180, -50)], 0.036, "hair", flare=0.03))
+    elif style == "bob_wig":     # Nile wig: blunt fringe, straight cut at the jaw, flared rim, thin braids
+        out.append(hair_shell("hair", [(0, 14), (36, 14), (52, -40), (180, -50)], 0.036, "hair", flare=0.03, jag=2.5, jag_n=28))
+        SC.strands(out[-1], n=56, depth=0.006, ridged=True, rib=0.0008)
     elif style == "short_wig":
-        out.append(hair_shell("hair", [(0, 20), (40, 18), (70, -14), (100, -24), (180, -32)], 0.03, "hair"))
+        out.append(hair_shell("hair", [(0, 20), (40, 18), (70, -14), (100, -24), (180, -32)], 0.03, "hair", jag=2.0, jag_n=24))
+        SC.strands(out[-1], n=48, depth=0.005, ridged=True, rib=0.0012)
     elif style == "long":
-        out.append(hair_shell("hair", FEM_LINE, 0.024, "hair", part=True))
+        out.append(hair_shell("hair", FEM_LINE, 0.024, "hair", part=True, jag=6.0))
+        SC.strands(out[-1], n=34, depth=0.0045, seed=1.0)
         out.append(hang_locks("locks", hm, head))
     elif style in ("braid_back", "braid_front"):
-        out.append(hair_shell("hair", FEM_LINE, 0.022, "hair", part=True))
+        out.append(hair_shell("hair", FEM_LINE, 0.022, "hair", part=True, jag=3.0))
+        SC.strands(out[-1], n=40, depth=0.0035, seed=2.0)
         if style == "braid_back":
             a = HC + Vector((0, 0.17, -0.08))
-            pts = path(a, a + Vector((0, 0.09, -0.12)), Vector((0, 0.17, 0.62)), 12)
+            pts = path(a, a + Vector((0, 0.09, -0.12)), Vector((0, 0.17, 0.62)), 17)
             braid("braid", pts, 0.032, 0.022, hm, head)
         else:
             for sx in (1, -1):
                 a = HC + Vector((sx * 0.15, 0.06, -0.10))
-                pts = path(a, Vector((sx * 0.2, -0.02, 0.98)), Vector((sx * 0.13, -0.16, 0.66)), 11)
+                pts = path(a, Vector((sx * 0.2, -0.02, 0.98)), Vector((sx * 0.13, -0.16, 0.66)), 16)
                 braid("braid", pts, 0.028, 0.02, hm, head)
     return out
 
@@ -594,6 +612,9 @@ def beard(b):
     head = bpy.data.objects["head"]
     hm = bpy.data.materials["hair"]
     mo = anchor("mouth")
+    if bo:     # locks and curls on the beard shell; the long beards get volume below the chin
+        SC.strands(bo, n=30, depth=0.004, curls=0.0025 if style in ("short", "long_ribbed") else 0.0,
+                   bulk={"braided": 0.016, "long_ribbed": 0.008}.get(style, 0.004), seed=0.5)
     if style == "moustache" and mo:
         for sx in (1, -1):
             pts = [mo + Vector((sx * 0.006, -0.012, 0.022)), mo + Vector((sx * 0.04, -0.008, 0.008)),
@@ -609,12 +630,13 @@ def beard(b):
                 t = k / 5
                 p = c + Vector((0, -0.01 + 0.025 * t, 0.01 - 0.042 * k))
                 w = 0.085 - 0.02 * t
-                for sx in (-1, 0, 1):
-                    K.parent_keep(K.ellip("beard_curl", (p.x + sx * w * 0.6, p.y, p.z), (w * 0.42, 0.04, 0.026), hm,
-                                          segs=(10, 6)), head)
+                for sx in (-2, -1, 0, 1, 2):    # a row of touching ringlets
+                    K.parent_keep(K.ellip("beard_curl", (p.x + sx * w * 0.36, p.y - 0.004 * (2 - abs(sx)), p.z),
+                                          (w * 0.24, 0.038, 0.028), hm, segs=(10, 6)), head)
         else:                         # North: a single braid under the chin
-            pts = path(c + Vector((0, 0, 0.0)), c + Vector((0, -0.03, -0.07)), c + Vector((0, -0.02, -0.16)), 7)
-            braid("beard_braid", pts, 0.024, 0.016, hm, head)
+            c = c + Vector((0, -0.03, 0.02))     # from the front of the chin, hanging over the fur collar
+            pts = path(c, c + Vector((0, -0.08, -0.06)), c + Vector((0, -0.1, -0.19)), 11)
+            braid("beard_braid", pts, 0.03, 0.02, hm, head)
 
 
 def headband(spec, worn):
@@ -655,8 +677,8 @@ def bent_tip(name, base, mat, parent, n=16, nv=12):
     """the soft point of a bashlyk: a felt wedge, flat side to side, rising from the crown and folding
     back over the nape, rounded at the tip (not a stiff cone)"""
     A = base
-    B = base + Vector((0, 0.02, 0.13))     # low rise, folded back early: a soft hump from the front
-    C = base + Vector((0, 0.21, 0.07))
+    B = base + Vector((0, 0.03, 0.12))     # low rise, flops back and down like an empty felt sock
+    C = base + Vector((0, 0.19, 0.0))
     bm = bmesh.new()
     rings = []
     X = Vector((1, 0, 0))
@@ -666,15 +688,15 @@ def bent_tip(name, base, mat, parent, n=16, nv=12):
         T = (K._qbez(A, B, C, min(1, t + 0.02)) - K._qbez(A, B, C, max(0, t - 0.02))).normalized()
         N = T.cross(X).normalized()
         f = (1 - t) ** 0.85
-        wx = 0.016 + 0.07 * f            # side to side: a soft wedge, not a spike from the front
-        wn = 0.016 + 0.095 * f           # front to back: broad at the crown
+        wx = 0.03 + 0.055 * f            # side to side: a soft wedge, not a spike from the front
+        wn = 0.032 + 0.08 * f            # front to back: broad at the crown, a blunt round end
         rings.append([bm.verts.new(p + X * wx * math.cos(2 * math.pi * i / nv) + N * wn * math.sin(2 * math.pi * i / nv))
                       for i in range(nv)])
     for k in range(n - 1):
         for i in range(nv):
             bm.faces.new((rings[k][i], rings[k][(i + 1) % nv], rings[k + 1][(i + 1) % nv], rings[k + 1][i]))
     bm.faces.new(list(reversed(rings[0])))
-    tip = bm.verts.new(K._qbez(A, B, C, 1.0) + (C - B).normalized() * 0.012)
+    tip = bm.verts.new(K._qbez(A, B, C, 1.0) + (C - B).normalized() * 0.025)
     for i in range(nv):
         bm.faces.new((rings[-1][i], rings[-1][(i + 1) % nv], tip))
     o = link_new(name, bm, mat, parent)
@@ -708,11 +730,13 @@ def hat(spec):
 
 
 # ------------------------------------------------------------------ main
-def build(o, cuts, out_dir, shapes):
+def build(o, cuts, out_dir, shapes, heads=None):
     names = load(o["base"])
     faces = {n for n in names if n.startswith("face_")}
     keep = KEEP | faces | {"hair", "locks", "bun", "beard"} | ({"band"} if o.get("headband") else set())
     drop(names - keep)
+    if heads and heads.get(o["base"]):
+        SC.sculpt(heads[o["base"]])
     recolor("skin", DYES.get(o["skin"]) or o["skin"])
     worn_hair = hair(o["hair"], o["base"], names)
     if o["base"] == "male":
@@ -750,7 +774,7 @@ def main():
         if ids and o["id"] not in ids:
             continue
         random.seed(o["id"])
-        print("LR251 built", build(o, R["cuts"], out, R.get("capes", {})), flush=True)
+        print("LR251 built", build(o, R["cuts"], out, R.get("capes", {}), R.get("heads")), flush=True)
 
 
 if __name__ == "__main__":

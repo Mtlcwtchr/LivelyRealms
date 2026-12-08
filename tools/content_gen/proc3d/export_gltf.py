@@ -92,7 +92,7 @@ def principled(name, rgb=None, vcol=None):
     return m
 
 
-MAX_FACES = 2500   # per object: a game pawn is ~40-100 px tall, the layers stay a few MB in all
+MAX_FACES = 4000   # per object: a game pawn is ~40-100 px tall, the layers stay a few MB in all
 
 
 def apply_modifiers(objs):

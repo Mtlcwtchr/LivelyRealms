@@ -79,6 +79,11 @@
       "garment": {"cut": "kaftan", "base": "walnut", "edge": {"color": "madder"}, "fur_hem": "fur", "belt": "black_wool", "plaques": "gold"}
     }
   ],
+  "heads": {
+    "_doc": "sculpt.py: soft head shape over the sphere, radial offsets in m (1 cm = 1 px at 96 px/m)",
+    "fem": {"brow": 0.008, "socket": 0.004, "bridge": 0.01, "cheekbone": 0.01, "cheek": 0.012, "chin": 0.012, "jaw": 0.002, "temple": 0.008, "occiput": 0.018, "nape": 0.014},
+    "male": {"brow": 0.016, "socket": 0.005, "bridge": 0.013, "cheekbone": 0.013, "cheek": 0.004, "chin": 0.02, "jaw": 0.02, "temple": 0.01, "occiput": 0.02, "nape": 0.016}
+  },
   "capes": {
     "_doc": "outfits.cape: a panel hung from an arc over the shoulders (a0 = half span in deg, 0 = back), falls length m, pushed out of body+garment by clear m, hem flare widen (side_widen = share at the sides), outward folds",
     "cloak": {"a0": 128, "length": 0.6, "widen": 0.2, "folds": 7, "fold_amp": 0.022},
