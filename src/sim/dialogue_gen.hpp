@@ -93,6 +93,11 @@ struct Utterance {
     // The moment's own arguments the content has no role for (LOC v0.1 lines): action
     // (text: interaction.<id>.name), give / get (item), person (char), need, deadline (text).
     std::map<std::string, Ref> args;
+    // LR-258: why the line is said (the chain event -> memory -> line -> reaction). `cause` is
+    // the fact, news, moment or ambient event that made the speaker speak; `topics` are the
+    // things in the line a listener may ask about (the client underlines them).
+    std::optional<Ref> cause;
+    std::vector<Ref> topics;
     bool operator==(const Utterance&) const;
 };
 

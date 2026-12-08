@@ -100,6 +100,31 @@ TEST(lr_dialogue_gen_utterance_roundtrip) {
     CHECK(checkProp(dialogueGenData(realContent()), *back.content, &err));
 }
 
+TEST(lr_dialogue_gen_utterance_cause_topics) {
+    // LR-258: the cause and the topics of a line survive a save and stay out of the JSON when empty
+    Utterance u;
+    u.speaker = 1;
+    u.listener = 2;
+    u.act = "inform";
+    CHECK(!toJson(u).contains("cause"));
+    CHECK(!toJson(u).contains("topics"));
+    Ref ev;
+    ev.kind = "event";
+    ev.key = "weather.rain_long";
+    ev.id = 12;
+    u.cause = ev;
+    u.topics.push_back(ch(7));
+    Utterance back;
+    std::string err;
+    CHECK(fromJson(toJson(u), back, &err));
+    CHECK(back == u);
+    CHECK(back.cause && back.cause->kind == "event");
+    CHECK_EQ(back.topics.size(), 1u);
+    Json bad = toJson(u);
+    bad["topics"] = 5;
+    CHECK(!fromJson(bad, back, &err));
+}
+
 TEST(lr_dialogue_gen_bad_json_does_not_throw) {
     Prop p;
     std::string err;

@@ -17,7 +17,7 @@ namespace lr::sim {
 
 namespace {
 
-const std::set<std::string> kRefKinds = {"char", "item", "object", "family", "place", "text", "num", "prop", "news", "moment"};
+const std::set<std::string> kRefKinds = {"char", "item", "object", "family", "place", "text", "num", "prop", "news", "moment", "event"};
 const std::set<std::string> kSources = {"seen", "heard", "rumor", "told", "inferred", "invented"};
 const std::set<std::string> kModalities = {"fact", "plan", "wish", "must", "can", "guess"};
 const std::set<std::string> kTenses = {"past", "present", "future"};
@@ -84,7 +84,7 @@ bool Stance::operator==(const Stance& o) const {
 bool Utterance::operator==(const Utterance& o) const {
     return speaker == o.speaker && listener == o.listener && act == o.act && tone == o.tone &&
            intent == o.intent && content == o.content && epi == o.epi && stance == o.stance && seed == o.seed &&
-           args == o.args;
+           args == o.args && cause == o.cause && topics == o.topics;
 }
 
 const Ref* Prop::role(const std::string& r) const {
@@ -140,6 +140,12 @@ Json toJson(const Utterance& u) {
         Json a = Json::object();
         for (const auto& [k, r] : u.args) a[k] = toJson(r);
         j["args"] = a;
+    }
+    if (u.cause) j["cause"] = toJson(*u.cause);
+    if (!u.topics.empty()) {
+        Json t = Json::array();
+        for (const Ref& r : u.topics) t.push_back(toJson(r));
+        j["topics"] = t;
     }
     return j;
 }
@@ -254,6 +260,19 @@ bool fromJson(const Json& j, Utterance& out, std::string* e) {
             Ref r;
             if (!fromJson(*it, r, e)) return false;
             out.args[it.key()] = std::move(r);
+        }
+    }
+    if (j.contains("cause")) {
+        Ref r;
+        if (!fromJson(j["cause"], r, e)) return false;
+        out.cause = std::move(r);
+    }
+    if (j.contains("topics")) {
+        if (!j["topics"].is_array()) return fail(e, "utterance: topics is not an array");
+        for (const Json& tj : j["topics"]) {
+            Ref r;
+            if (!fromJson(tj, r, e)) return false;
+            out.topics.push_back(std::move(r));
         }
     }
     return true;
