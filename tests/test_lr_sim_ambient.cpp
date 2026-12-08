@@ -14,6 +14,7 @@
 #include "sim/dialogue_say.hpp"
 #include "sim/loc.hpp"
 #include "sim/news.hpp"
+#include "sim/rumors.hpp"
 #include "sim/social_chain.hpp"
 #include "sim/worldgen.hpp"
 
@@ -412,4 +413,39 @@ TEST(lr_ambient_barks) {
         }
     }
     CHECK(amb > 0);
+}
+
+// LR-262: an event with a pred (empty stores) is a fact of the registry; telling it is a
+// retelling of its rumour, and the hearer's word of it keeps the fact.
+TEST(lr_ambient_event_is_a_rumour) {
+    World w = quietWorld();
+    auto p = strangers(w, 2);
+    CHECK(p.size() >= 2);
+    if (p.size() < 2) return;
+    Character& a = *p[0];
+    Character& b = *p[1];
+    clearObs(a);
+    clearObs(b);
+    const Family* fam = w.familyOf(a);
+    CHECK(fam && fam->storage != kNone);
+    if (!fam || fam->storage == kNone) return;
+    w.object(fam->storage)->stock.clear();
+    const auto got = noticeAmbient(w, a);
+    CHECK(std::find(got.begin(), got.end(), "stores_low") != got.end());
+    EntityId fact = kNone;
+    for (const auto& m : a.memory)
+        if (m.type == "obs.stores_low") fact = m.fact;
+    CHECK(fact != kNone);
+    if (fact == kNone) return;
+    const size_t nFacts = w.facts().size();
+    noticeAmbient(w, a); // still holds: no second fact
+    CHECK_EQ(w.facts().size(), nFacts);
+    CHECK(smallTalk(w, a, b, "chat", 0));
+    const RumorBook book = loadRumors(w);
+    const Rumor* r = book.byFact(fact);
+    CHECK(r != nullptr);
+    bool heardKeepsFact = false;
+    for (const auto& m : b.memory)
+        if (m.type == "obs.stores_low" && m.source == "heard") heardKeepsFact = m.fact == fact;
+    CHECK(heardKeepsFact);
 }

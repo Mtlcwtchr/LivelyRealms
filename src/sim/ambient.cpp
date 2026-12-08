@@ -11,6 +11,7 @@
 #include "sim/ai.hpp"
 #include "sim/data_fs.hpp"
 #include "sim/loc.hpp"
+#include "sim/rumors.hpp"
 #include "sim/world.hpp"
 #include "sim/world_fields.hpp"
 
@@ -453,6 +454,7 @@ AmbientRules AmbientRules::fromJson(const Json& j) {
             t.careTraits = numMap(c.value("traits", Json::object()));
         }
         t.gossip = it->value("gossip", false);
+        t.fact = it->value("fact", "");
         if (const Json m = it->value("moodlet", Json()); m.is_object()) {
             t.moodlet = m.value("id", "");
             t.moodletValue = m.value("value", 0.0);
@@ -494,6 +496,35 @@ ContextFacts ambientSensors(const World& w, const Character& c) {
 // --- noticing ---------------------------------------------------------------------------
 
 namespace {
+
+// LR-262: the event of a type with a pred as a fact of the registry of truth: one for the
+// settlement (household, person) and the day it began; who notices it is its witness.
+EntityId ambientFact(World& w, const Character& c, const AmbientType& t) {
+    const EntityId s = settlementOf(w, c);
+    const char* role = t.scope == "settlement" ? "settlement" : (t.scope == "family" ? "family" : "person");
+    const EntityId who = t.scope == "settlement" ? s : (t.scope == "family" ? c.status.family : c.id);
+    if (who == kNone) return kNone;
+    const std::string tag = "ambient:" + t.id;
+    auto& facts = w.facts();
+    const Tick since = (static_cast<Tick>(w.day()) - std::max(1, t.onceDays)) * kTicksPerDay;
+    for (size_t k = facts.size(), n = 0; k-- > 0 && n < 400; ++n) {
+        Fact& f = facts[k];
+        if (f.tick < since) break;
+        if (f.pred != t.fact || f.role(role) != who || std::find(f.tags.begin(), f.tags.end(), tag) == f.tags.end()) continue;
+        if (std::find(f.witnesses.begin(), f.witnesses.end(), c.id) == f.witnesses.end()) f.witnesses.push_back(c.id);
+        return f.id;
+    }
+    Fact f;
+    f.pred = t.fact;
+    f.roles[role] = who;
+    if (t.scope != "settlement" && s != kNone) f.roles["settlement"] = s;
+    if (t.scope == "family" && c.home != kNone) f.roles["object"] = c.home;
+    f.place = c.pos;
+    f.witnesses = {c.id};
+    f.tags = {"ambient", tag};
+    f.outcome = "event";
+    return w.addFact(std::move(f)).id;
+}
 
 std::vector<std::string> noticeWith(World& w, Character& c, const ContextFacts& f) {
     const AmbientRules& R = ambientRules(w.content());
@@ -539,7 +570,12 @@ std::vector<std::string> noticeWith(World& w, Character& c, const ContextFacts& 
         m->goods["last"] = today;
         m->goods["n"] = n;
         m->goods["i"] = static_cast<int>(std::lround(inten * 1000.0));
-        if (!t.moodlet.empty() && t.moodletValue != 0.0) {
+        if (!t.fact.empty()) {
+            const EntityId fid = ambientFact(w, c, t);
+            m = findObs(c, memType, "seen"); // the registry may not move memories, but stay safe
+            if (m) m->fact = fid;
+        }
+        if (m && !t.moodlet.empty() && t.moodletValue != 0.0) {
             const Tick until = w.now() + static_cast<Tick>(t.moodletDays * kTicksPerDay);
             bool had = false;
             for (auto& md : c.moodlets)
@@ -701,6 +737,8 @@ bool tellObs(World& w, Character& teller, Character& hearer, const Observation& 
             }
         if (!replaced) hearer.memory.push_back(std::move(h));
     }
+    if (told.fact != kNone) // LR-262: the rumour of the event gets this retelling on its route
+        recordRetelling(w, told.fact, teller.id, hearer.id, told.confidence, static_cast<int>(told.chain.size()) + 1);
     applyDeltas(hearer, teller.id, R.afterTold);
     applyDeltas(teller, hearer.id, R.afterTold);
     if (o.shared || echo) {

@@ -64,6 +64,7 @@ struct AmbientType {
     std::map<std::string, double> noticeWork, noticeTraits, noticeStage;
     // how much the person cares to talk of it (x weight)
     std::map<std::string, double> careWork, careTraits;
+    std::string fact;                // LR-262: a pred: the event is written to World::facts (one per place and day), so it goes round as a rumour
     bool gossip = false;             // heard, it is told on ("у Мирона, говорят, амбар пуст")
     std::string moodlet;             // left on the one who notices (id, value, days)
     double moodletValue = 0.0, moodletDays = 1.0;
