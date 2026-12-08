@@ -1,0 +1,132 @@
+{
+ "_doc": "LR-261: ноды реакций (kind: reaction) слушателя на реплику, формат в src/sim/reactions.hpp. Обобщённые шаблоны, не истории: on_heard — на какие акты и предикаты, applies — условия на факторах слушателя (t.* читает говорящего), score — насколько подходит сейчас, eff — эффекты на слушателя (t.* на говорящего), answer — акт ответа, influences — следующие кандидаты. Лучшая подходящая нода выше порога срабатывает, кулдаун на пару.",
+ "reactions": [
+  {
+   "id": "react_accused_resents",
+   "kind": "reaction",
+   "on_heard": {
+    "acts": [
+     "accuse"
+    ]
+   },
+   "score": {
+    "base": 0.45,
+    "enmity": 0.3,
+    "traits": {
+     "proud": 0.2,
+     "honest": -0.1
+    }
+   },
+   "eff": [
+    "rel:affinity-0.06",
+    "moodlet:embarrassed"
+   ],
+   "answer": "refuse",
+   "influences": [
+    "react_refused_miffed"
+   ]
+  },
+  {
+   "id": "react_refused_miffed",
+   "kind": "reaction",
+   "on_heard": {
+    "acts": [
+     "refuse"
+    ]
+   },
+   "score": {
+    "base": 0.35,
+    "enmity": 0.2,
+    "traits": {
+     "stubborn": 0.15
+    }
+   },
+   "eff": [
+    "rel:affinity-0.03"
+   ],
+   "cooldown_ticks": 288
+  },
+  {
+   "id": "react_insulted_hurt",
+   "kind": "reaction",
+   "on_heard": {
+    "acts": [
+     "insult"
+    ]
+   },
+   "score": {
+    "base": 0.5,
+    "enmity": 0.3,
+    "affinity": -0.1,
+    "traits": {
+     "proud": 0.2
+    }
+   },
+   "eff": [
+    "rel:affinity-0.1",
+    "rel:enmity+0.05",
+    "moodlet:embarrassed"
+   ]
+  },
+  {
+   "id": "react_praised_warm",
+   "kind": "reaction",
+   "on_heard": {
+    "acts": [
+     "praise"
+    ]
+   },
+   "score": {
+    "base": 0.45,
+    "affinity": 0.2,
+    "traits": {
+     "sociable": 0.1
+    }
+   },
+   "eff": [
+    "rel:affinity+0.04",
+    "moodlet:good_chat"
+   ]
+  },
+  {
+   "id": "react_thanked_glad",
+   "kind": "reaction",
+   "on_heard": {
+    "acts": [
+     "thank"
+    ]
+   },
+   "score": {
+    "base": 0.4,
+    "affinity": 0.2
+   },
+   "eff": [
+    "rel:affinity+0.02",
+    "moodlet:good_chat"
+   ]
+  },
+  {
+   "id": "react_apology_heard",
+   "kind": "reaction",
+   "on_heard": {
+    "acts": [
+     "apologize"
+    ]
+   },
+   "score": {
+    "base": 0.4,
+    "affinity": 0.2,
+    "enmity": -0.3,
+    "traits": {
+     "stubborn": -0.2,
+     "generous": 0.15
+    }
+   },
+   "eff": [
+    "rel:affinity+0.03",
+    "rel:enmity-0.03"
+   ],
+   "answer": "accept"
+  }
+ ]
+}
