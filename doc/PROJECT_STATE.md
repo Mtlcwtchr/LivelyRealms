@@ -7,7 +7,7 @@
 | Слой | Где | Заметки |
 |---|---|---|
 | Симуляция (headless, детерминированная) | `src/sim`, тесты `tests/test_lr_*` | только stdlib и nlohmann/json, собирается на Linux. Игрок = обычный Character с PlayerController |
-| Контент (data-driven) | `content/` | ИИ, виды, культуры, крафт, магия, бой; проверка `tools/validate_content.py` |
+| Контент (data-driven) | `content/` | ИИ, виды, культуры, крафт, магия, бой; проверка `tools/validate_content.py`; 3D-граф и правка записей/связей `tools\content_graph.bat` (LR-264) |
 | 2D-клиент (основной) | `src/client2d`, `tools/game_2d`, цель `lr_game_2d` | спрайты LPC, UI из Claude Design (handoff в `gdd/ui/client_2d/`), рендер на SDL_GPU |
 | 3D-слой | рельеф с высотами, процедурные строения (E9, LR-231) | в разработке, дизайн сначала макетом, апрув пользователя |
 | Движок | `src/engine`, `src/game` | RealSimEngine, меняется редко |
