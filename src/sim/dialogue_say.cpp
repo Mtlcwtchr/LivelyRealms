@@ -84,6 +84,35 @@ std::uint64_t varySeed(const World& w, const Character& speaker, const std::stri
     return seed;
 }
 
+// LR-258: why the line is said and what in it can be asked about. The cause is the news entry
+// the line tells, else the fact its content stands on; the topics are the persons, places and
+// things it names besides the two talking.
+void noteCauseTopics(Utterance& u) {
+    auto it = u.args.find("news");
+    auto am = u.args.find("ambient"); // LR-259: an ambient observation (kind event)
+    if (it != u.args.end() && it->second.kind == "news") u.cause = it->second;
+    else if (am != u.args.end() && am->second.kind == "event") u.cause = am->second;
+    else if (u.content && u.content->fact != kNone) {
+        Ref r;
+        r.kind = "prop";
+        r.id = u.content->fact;
+        u.cause = r;
+    }
+    auto add = [&](const Ref& r) {
+        if (r.kind != "char" && r.kind != "place" && r.kind != "object" && r.kind != "item" && r.kind != "family") return;
+        if (r.kind == "char" && (r.id == u.speaker || r.id == u.listener)) return;
+        for (const Ref& t : u.topics)
+            if (t == r) return;
+        u.topics.push_back(r);
+    };
+    if (u.content)
+        for (const auto& [role, r] : u.content->roles) add(r);
+    for (const char* k : {"person", "place"}) {
+        auto a = u.args.find(k);
+        if (a != u.args.end()) add(a->second);
+    }
+}
+
 } // namespace
 
 SaidLine say(World& w, Character& speaker, Character& listener, const std::string& act, std::optional<Prop> content,
@@ -99,6 +128,7 @@ SaidLine say(World& w, Character& speaker, Character& listener, const std::strin
     u.epi = std::move(epi);
     u.args = std::move(args);
     u.seed = w.rng(speaker.id, "say:" + act).next();
+    noteCauseTopics(u);
     const DialogueGenData& D = dialogueGenData(w.content());
     ContextFacts facts;
     const RuleChoice choice = chooseLine(D, w, u, &w.said(), false, &facts);
