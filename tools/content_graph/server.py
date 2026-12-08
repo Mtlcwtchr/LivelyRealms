@@ -119,6 +119,7 @@ class App:
             with open(p, "w", encoding="utf-8", newline="") as f:
                 f.write(old)
         out = self.result(rel, changed=False)
+        out["changed"] = True
         out["validate"] = self.validate() if self.validate_on_write else None
         out["undo"] = len(self.undo)
         return out

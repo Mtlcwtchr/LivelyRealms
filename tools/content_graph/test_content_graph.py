@@ -197,6 +197,32 @@ class IndexTest(unittest.TestCase):
         g = self.make({"a.json": "{oops", "b.json": {"xs": [{"id": "a"}]}})
         self.assertEqual([x["file"] for x in g.errors], ["a.json"])
 
+    def test_root_id_files_and_name_lists(self):
+        g = self.make({
+            "laws/oath.json": {"id": "oath", "watchers": ["fate"]},
+            "pantheon/powers.json": {"powers": [{"id": "fate"}, {"id": "sky"}]},
+            "items/food.json": [{"name": "grain", "label": "Grain"}, {"name": "bread", "inputs": ["grain"]}],
+        })
+        kinds = {(r.id, r.coll.kind) for r in g.recs}
+        self.assertIn(("oath", "laws"), kinds)
+        self.assertIn(("grain", "food"), kinds)
+        e = {(s, k, d) for s, k, d, _f, _a in self.edges(g)}
+        self.assertIn(("oath", "powers", "fate"), e)
+        self.assertIn(("bread", "food", "grain"), e)
+        self.assertNotIn(("grain", "food", "grain"), e)     # name самой записи не ссылка на себя
+
+    def test_systems_catalog(self):
+        g = index.Graph(CONTENT)
+        by = {s["id"]: s for s in g.systems}
+        sys_of = lambda file, kind: g.systems[next(c.system for c in g.colls if c.file == file and c.kind == kind)]["id"]
+        self.assertEqual(sys_of("ai/interactions.json", "interactions"), "actions")
+        self.assertEqual(sys_of("ai/dialogue_rules/talk.json", "rules"), "dialogue")
+        self.assertEqual(sys_of("laws/oath.json", "laws"), "laws")
+        self.assertEqual(sys_of("ai/expansion/traits.json", "traits"), "traits")
+        self.assertTrue(by["tech"]["hidden"])
+        self.assertLess(by["other"]["count"], 50)               # почти всё разложено по системам
+        self.assertEqual(sum(s["count"] for s in g.systems), len(g.recs))
+
     def test_real_content_builds(self):
         g = index.Graph(CONTENT)
         self.assertGreater(len(g.recs), 1000)
