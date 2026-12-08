@@ -26,7 +26,8 @@ Json readJson(const std::filesystem::path& p) {
 long long chunkKey(int cx, int cy) { return (long long)cx * 65536 + cy; }
 
 const char* kFiles[] = {"nature2d.json", "nature_art.json", "terrain_paint.json", "build_mats.json", "map2d.json",
-                        "crops2d.json",  "cliffs2d.json",   "sprites.json",       "craft2d.json",    "transport2d.json"};
+                        "crops2d.json",  "cliffs2d.json",   "sprites.json",       "craft2d.json",    "transport2d.json",
+                        "decor3d.json"};
 
 } // namespace
 
@@ -56,6 +57,10 @@ void NatureLandSource::reloadIfChanged() {
     const bool art = !artSprites.empty() && std::filesystem::exists(d / "nature_art.png", ec);
     if (art && nart.contains("kits") && nart["kits"].is_object())
         for (const auto& [k, v] : nart["kits"].items()) have.insert("kit:" + k);
+    // LR-265: the land's things built in code (decor3d.json kinds, "p3:<kind>"; the window draws a variant a place)
+    const Json d3 = readJson(d / "decor3d.json").value("kinds", Json::object());
+    for (const auto& [k, v] : d3.items())
+        if (v.is_object()) have.insert("p3:" + k);
     placer_ = NaturePlacer{};
     placer_.load(nature, nart, art, [&](const std::string& n) { return have.count(n) != 0; }, paint);
     // the grids as the server cuts them

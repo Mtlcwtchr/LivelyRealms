@@ -248,7 +248,8 @@
     "rk_foot",
     "rk_flat",
     "rock_moss",
-    "rock_snow"
+    "rock_snow",
+    "p3:rock_flat"
    ],
    "object": "boulder",
    "spent": [
@@ -260,7 +261,8 @@
     "up_rock",
     "pebble",
     "scree",
-    "moss_stones"
+    "moss_stones",
+    "p3:rock"
    ],
    "object": "loose_stones",
    "spent": [

@@ -58,6 +58,7 @@
 #include "native/figure2d.hpp"
 #include "native/lpc2d.hpp"
 #include "client2d/pawn3d.hpp"
+#include "client2d/decor3d.hpp"
 #include "native/pixels2d.hpp"
 #include "native/view3d.hpp"
 #include "native/gpu2d_shaders.h"   // LR-194: the GPU programs of the map (the grass)
@@ -169,6 +170,8 @@ public:
         map_.clear();
         next_ = 0;
     }
+    bool owns(const SDL_Texture* t) const { return t && std::find(pages_.begin(), pages_.end(), t) != pages_.end(); }
+    std::size_t count() const { return map_.size(); }
     const Sprite* find(const std::string& key) const {
         const auto it = map_.find(key);
         return it == map_.end() ? nullptr : &it->second;
@@ -278,6 +281,73 @@ std::string utf8Cut(const std::string& s, std::size_t maxCodepoints) {
     }
     return at >= s.size() ? s : s.substr(0, at) + "…";
 }
+
+// LR-265: the land's stones, scatters, bushes and trees are built in code and baked to pixels here, each place its
+// own variant (decor3d.json); on a thread like the pawns (LR_2D_SYNC_DECOR3D=1: in the frame).
+class Decor3dWorker {
+public:
+    struct Job {
+        std::string name, kind;
+        int gen = 0;
+        std::uint32_t seed = 0;
+        std::shared_ptr<const lr::decor3d::Kit> kit;
+        lr::pawn3d::Camera cam;
+    };
+    struct Done {
+        std::string name;
+        int gen = 0;
+        lr::decor3d::Picture pic;
+    };
+    ~Decor3dWorker() {
+        {
+            std::lock_guard<std::mutex> l(mu_);
+            stop_ = true;
+        }
+        cv_.notify_all();
+        if (th_.joinable()) th_.join();
+    }
+    void post(Job j) {
+        if (SDL_getenv("LR_2D_SYNC_DECOR3D")) {
+            Done d{j.name, j.gen, lr::decor3d::bake(*j.kit, j.kind, j.seed, j.cam)};
+            std::lock_guard<std::mutex> l(mu_);
+            done_.push_back(std::move(d));
+            return;
+        }
+        std::lock_guard<std::mutex> l(mu_);
+        jobs_.push_back(std::move(j));
+        if (!th_.joinable()) th_ = std::thread([this] { run(); });
+        cv_.notify_one();
+    }
+    std::vector<Done> take() {
+        std::lock_guard<std::mutex> l(mu_);
+        std::vector<Done> out = std::move(done_);
+        done_.clear();
+        return out;
+    }
+
+private:
+    void run() {
+        for (;;) {
+            Job j;
+            {
+                std::unique_lock<std::mutex> l(mu_);
+                cv_.wait(l, [this] { return stop_ || !jobs_.empty(); });
+                if (stop_) return;
+                j = std::move(jobs_.front());
+                jobs_.pop_front();
+            }
+            Done d{j.name, j.gen, lr::decor3d::bake(*j.kit, j.kind, j.seed, j.cam)};
+            std::lock_guard<std::mutex> l(mu_);
+            done_.push_back(std::move(d));
+        }
+    }
+    std::mutex mu_;
+    std::condition_variable cv_;
+    std::deque<Job> jobs_;
+    std::vector<Done> done_;
+    std::thread th_;
+    bool stop_ = false;
+};
 
 // LR-250: the 3D pawns are baked to pixels on a thread of their own (a few ms a picture): the frame posts what
 // it wants and takes the finished pictures. LR_2D_SYNC_PAWN3D=1: baked in the frame itself.
@@ -449,6 +519,7 @@ struct Window::Impl : Ctx {
     Atlas atlas;
     Atlas bigAtlas{102};   // LR-165: the 96x96 figures
     Atlas p3Atlas{130};    // LR-250: the 3D pawns baked to pixels (up to 128 px)
+    Atlas d3Atlas{130}, d3BigAtlas{258};   // LR-265: the land's stones, bushes, trees built in code (decor3d.json)
     Atmos atmos;             // AL-110: light, shadows, weather
     Host* host = nullptr;
     float U = 1.0f;          // the interface's scale (the display's)
@@ -1064,9 +1135,14 @@ struct Window::Impl : Ctx {
         }
     }
     static std::uint32_t seedAt(double x, double y) { return hash2(int(std::floor(x * 8)), int(std::floor(y * 8)), 1855u); }
-    bool hasSprite(const std::string& n) const { return kitOf(n) || artSprites.count(n) || sprites.has(n); }
+    bool hasSprite(const std::string& n) const { return kitOf(n) || artSprites.count(n) || sprites.has(n) || d3Has(n); }
     // art pixels of the 16 px/m grid in one pixel of the sprite
-    float spK(const Sprite& sp) const { return sp.tex && (sp.tex == artTex || sp.tex == artSnowTex) ? float(T / artPpm) : 1.0f; }
+    float spK(const Sprite& sp) const {
+        if (!sp.tex) return 1.0f;
+        if (sp.tex == artTex || sp.tex == artSnowTex) return float(T / artPpm);
+        if (d3Atlas.owns(sp.tex) || d3BigAtlas.owns(sp.tex)) return float(T / d3Kit->ppm);
+        return 1.0f;
+    }
     // LR-185: the painted land at a point is snow
     bool snowyAt(double x, double y) const {
         const int gx = int(std::floor(x)), gy = int(std::floor(y)), cx = int(std::floor(double(gx) / CH)), cy = int(std::floor(double(gy) / CH));
@@ -1688,6 +1764,7 @@ struct Window::Impl : Ctx {
     Sprite sprite(const std::string& name, const Json& recolour = Json()) {
         if (const TreeKit* k = kitOf(name)) return Sprite{artTex, k->mass()};   // its size and shadow: the crown's mass
         if (const auto a = artSprites.find(name); a != artSprites.end()) return Sprite{artTex, a->second};
+        if (name.rfind("p3:", 0) == 0) return d3Sprite(name);   // LR-265
         std::string k = "s:" + name;
         std::map<char, char> rc;
         if (recolour.is_object())
@@ -2198,6 +2275,71 @@ struct Window::Impl : Ctx {
         const std::string mid = pick.value(f.fem ? "f" : "m", std::string());
         return P3.contains("models") && P3["models"].contains(mid) ? mid : "";
     }
+    // LR-265: decor3d.json - the land's things built in code, a picture per kind and variant ("p3:boulder#7"),
+    // baked on the Decor3dWorker thread on first sight; until then the place shows nothing
+    std::shared_ptr<const lr::decor3d::Kit> d3Kit = std::make_shared<lr::decor3d::Kit>();
+    Decor3dWorker d3Worker;
+    std::unordered_set<std::string> d3Pending;
+    std::set<std::string> d3Names;   // the variant names the chunks point to (kept for the session)
+    int d3Gen = 0;
+    std::uint64_t d3Done = 0;   // pictures taken so far: the GPU batches of the scatter are rebuilt when it grows
+    std::uint64_t d3CamKey = 0;
+    void loadDecor3d(const std::filesystem::path& dir) {
+        auto k = std::make_shared<lr::decor3d::Kit>(lr::decor3d::loadKit(parseOr(readText(dir / "decor3d.json"), Json::object())));
+        if (SDL_getenv("LR_2D_NO_DECOR3D")) k->kinds.clear();
+        d3Kit = k;
+        d3Clear();
+    }
+    void d3Clear() {
+        d3Atlas.clear(), d3BigAtlas.clear();
+        d3Pending.clear();
+        ++d3Gen, ++d3Done;   // pictures still being baked for the old data are dropped
+    }
+    bool d3Has(const std::string& n) const {
+        std::string kind;
+        int v = 0;
+        return lr::decor3d::parseName(n, kind, v) && d3Kit->has(kind);
+    }
+    // the stable name of a variant of a "p3:" picture placed at (x, y)
+    const std::string* d3Variant(const std::string& base, double x, double y) {
+        if (base.find('#') != std::string::npos) return &*d3Names.insert(base).first;
+        return &*d3Names.insert(lr::decor3d::variantName(base, x, y, d3Kit->variants)).first;
+    }
+    lr::pawn3d::Camera d3Camera() const {
+        lr::pawn3d::Camera cam = lr::pawn3d::Camera::pitch(d3Kit->pitchDeg, d3Kit->ppm);
+        if (use3d()) cam.pR = v3.pR, cam.pH = v3.pH, cam.dR = v3.dR, cam.dH = v3.dH;   // the 3D view's own projection
+        return cam;
+    }
+    Sprite d3Sprite(const std::string& name) {
+        if (const Sprite* s = d3Atlas.find(name)) return *s;
+        if (const Sprite* s = d3BigAtlas.find(name)) return *s;
+        std::string kind;
+        int v = 0;
+        if (!lr::decor3d::parseName(name, kind, v) || !d3Kit->has(kind) || d3Pending.count(name)) return {};
+        d3Pending.insert(name);
+        d3Worker.post({name, kind, d3Gen, lr::decor3d::variantSeed(kind, v), d3Kit, d3Camera()});
+        return {};
+    }
+    void d3Take() {
+        // the view's pitch changed: every picture is baked again for it
+        KeyMix ck;
+        const lr::pawn3d::Camera cam = d3Camera();
+        ck.d(cam.pR).d(cam.pH).d(cam.dR).d(cam.dH);
+        if (ck.k != d3CamKey) {
+            if (d3CamKey) d3Clear();
+            d3CamKey = ck.k;
+        }
+        for (auto& d : d3Worker.take()) {
+            if (d.gen != d3Gen) continue;
+            d3Pending.erase(d.name);
+            Pixels px;
+            px.size = d.pic.size, px.px = std::move(d.pic.px);
+            if (px.size > 128) d3BigAtlas.put(d.name, px);
+            else d3Atlas.put(d.name, px);
+            if (prof.on) prof.ms["d3.bake"] += d.pic.ms, ++prof.n["d3.bake"];
+            ++d3Done;
+        }
+    }
     // the finished pictures into the atlas (once a frame)
     void p3Take() {
         for (auto& d : p3Worker.take()) {
@@ -2343,6 +2485,7 @@ struct Window::Impl : Ctx {
         atlas.attach(ren);
         bigAtlas.attach(ren);
         p3Atlas.attach(ren);
+        d3Atlas.attach(ren), d3BigAtlas.attach(ren);
         atmos.attach(ren);
         ui.init(ren);
         // LR-199: the body face (hud_v2.json ui.body_font, Noto Sans: OFL, full Cyrillic, dense and
@@ -3090,6 +3233,7 @@ struct Window::Impl : Ctx {
         NATURE = parseOr(readText(dir / "nature2d.json"), Json::object());   // LR-179: upright nature, scatter
         loadNatureRules(parseOr(readText(dir / ".." / "world" / "nature.json"), Json::object()));   // LR-200: what of it is a thing of the sim
         sprites.merge(NATURE);
+        loadDecor3d(dir);   // LR-265: before the rules, which keep only the pictures there are
         loadNatureArt(dir);
         loadNature();
         sprites.merge(CLIFFS);
@@ -4496,6 +4640,7 @@ struct Window::Impl : Ctx {
         for (const auto& d : placed) {
             Chunk::Decor o;
             o.x = d.x, o.y = d.y, o.sprite = d.art, o.shadow = d.shadow, o.snow = d.snow, o.flip = d.flip, o.scale = d.scale;
+            if (o.sprite && o.sprite->rfind("p3:", 0) == 0) o.sprite = d3Variant(*o.sprite, d.x, d.y);   // LR-265: each place its own
             c.decor.push_back(o);
         }
         for (const auto& k : crs) c.critters.push_back(Chunk::Critter{k.hx, k.hy, k.range, k.kind, k.seed});
@@ -6178,7 +6323,7 @@ struct Window::Impl : Ctx {
         std::uint64_t k = 1469598103934665603ull;
         auto mix = [&](std::uint64_t v) { k = (k ^ v) * 1099511628211ull; };
         auto mixd = [&](double d) { std::uint64_t v; std::memcpy(&v, &d, sizeof v); mix(v); };
-        mix(std::uint64_t(reinterpret_cast<std::uintptr_t>(ch.decor.data()))), mix(ch.decor.size()), mix(ch.decorGen), mix(hp.ver), mix(dataGen);
+        mix(std::uint64_t(reinterpret_cast<std::uintptr_t>(ch.decor.data()))), mix(ch.decor.size()), mix(ch.decorGen), mix(hp.ver), mix(dataGen), mix(d3Done);
         mix(std::uint64_t(reinterpret_cast<std::uintptr_t>(treeTex))), mix(std::uint64_t(reinterpret_cast<std::uintptr_t>(treeSnowTex)));
         mix(std::uint64_t(reinterpret_cast<std::uintptr_t>(artTex))), mix(std::uint64_t(reinterpret_cast<std::uintptr_t>(artSnowTex)));
         mixd(v3.tp), mixd(v3.c), mixd(v3.s), mixd(v3.pR), mixd(v3.pH), mixd(v3.dR), mixd(v3.dH), mix(treeWind.on), mix(seasonSnow);
@@ -6323,7 +6468,7 @@ struct Window::Impl : Ctx {
         u.off[0] = ox, u.off[1] = oy, u.off[2] = float(v3.tp), u.off[3] = float(v3.tp / T);
         u.sun[0] = float(shX), u.sun[1] = float(shY);
         KeyMix vk;
-        vk.d(v3.tp).d(v3.c).d(v3.s).d(v3.pR).d(v3.pH) << dataGen << std::uint64_t(reinterpret_cast<std::uintptr_t>(artTex));
+        vk.d(v3.tp).d(v3.c).d(v3.s).d(v3.pR).d(v3.pH) << dataGen << d3Done << std::uint64_t(reinterpret_cast<std::uintptr_t>(artTex));
         for (const auto& [cx, cy] : *frameVc) {
             const long long key = (long long)cx * 65536 + cy;
             const auto ci = chunks.find(std::to_string(cx) + "," + std::to_string(cy));
@@ -10033,6 +10178,7 @@ struct Window::Impl : Ctx {
     bool events() {
         watchPawnParts();
         p3Take();   // LR-250: the 3D pawn pictures baked since the last frame
+        d3Take();   // LR-265: the land's things baked since the last frame
         in.pressed = in.released = in.rightPressed = in.doubleClick = false;
         in.wheel = 0;
         in.text.clear();
