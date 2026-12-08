@@ -1,0 +1,383 @@
+{
+ "_doc": "LR-276: крафт из частей (ai/craft/parts.json): виды частей, роли, поверхности, точки крепления, зоны тела, слои, узоры, метрики, операции (name + hint для окна верстака), преобразования (name + done — пометка на вещи), выкройки, шаблоны сборки, модификаторы имени (прилагательное по роду {form}), обработка смесей, причины отказа.",
+ "part_kind.disc.name": {
+  "nom": "диск",
+  "g": "m"
+ },
+ "part_kind.plate.name": {
+  "nom": "пластина",
+  "g": "f"
+ },
+ "part_kind.rod.name": {
+  "nom": "стержень",
+  "g": "m"
+ },
+ "part_kind.shell.name": {
+  "nom": "оболочка",
+  "g": "f"
+ },
+ "part_kind.band.name": {
+  "nom": "полоса",
+  "g": "f"
+ },
+ "part_kind.block.name": {
+  "nom": "брусок",
+  "g": "m"
+ },
+ "part_kind.bead.name": {
+  "nom": "бусина",
+  "g": "f"
+ },
+ "part_kind.spike.name": {
+  "nom": "шип",
+  "g": "m"
+ },
+ "part_kind.ring.name": {
+  "nom": "кольцо",
+  "g": "n"
+ },
+ "part_kind.sheet.name": {
+  "nom": "лист",
+  "g": "m"
+ },
+ "part_kind.cord.name": {
+  "nom": "шнур",
+  "g": "m"
+ },
+ "part_kind.vessel.name": {
+  "nom": "сосуд",
+  "g": "m"
+ },
+ "part_kind.lump.name": {
+  "nom": "ком",
+  "g": "m"
+ },
+ "part_kind.loose.name": {
+  "nom": "россыпь",
+  "g": "f"
+ },
+ "part_role.body.name": {
+  "nom": "основа",
+  "g": "f"
+ },
+ "part_role.head.name": {
+  "nom": "навершие",
+  "g": "n"
+ },
+ "part_role.shaft.name": {
+  "nom": "древко",
+  "g": "n"
+ },
+ "part_role.blade.name": {
+  "nom": "клинок",
+  "g": "m"
+ },
+ "part_role.stave.name": {
+  "nom": "кибить",
+  "g": "f"
+ },
+ "part_role.face.name": {
+  "nom": "лицо",
+  "g": "n"
+ },
+ "part_role.rim.name": {
+  "nom": "обод",
+  "g": "m"
+ },
+ "part_role.backing.name": {
+  "nom": "подложка",
+  "g": "f"
+ },
+ "part_role.covering.name": {
+  "nom": "обтяжка",
+  "g": "f"
+ },
+ "part_role.plating.name": {
+  "nom": "обшивка",
+  "g": "f"
+ },
+ "part_role.fill.name": {
+  "nom": "набивка",
+  "g": "f"
+ },
+ "part_role.trim.name": {
+  "nom": "накладка",
+  "g": "f"
+ },
+ "part_role.fastener.name": {
+  "nom": "застёжка",
+  "g": "f"
+ },
+ "part_role.grip.name": {
+  "nom": "хват",
+  "g": "m"
+ },
+ "part_role.handle.name": {
+  "nom": "рукоять",
+  "g": "f"
+ },
+ "part_role.strap.name": {
+  "nom": "ремень",
+  "g": "m"
+ },
+ "part_role.binder.name": {
+  "nom": "обвязка",
+  "g": "f"
+ },
+ "part_role.string.name": {
+  "nom": "тетива",
+  "g": "f"
+ },
+ "part_role.edge.name": {
+  "nom": "кромка",
+  "g": "f"
+ },
+ "surface.front.name": {
+  "nom": "лицевая сторона",
+  "g": "f"
+ },
+ "surface.back.name": {
+  "nom": "тыльная сторона",
+  "g": "f"
+ },
+ "surface.rim.name": {
+  "nom": "край",
+  "g": "m"
+ },
+ "surface.inner.name": {
+  "nom": "внутренняя сторона",
+  "g": "f"
+ },
+ "surface.outer.name": {
+  "nom": "внешняя сторона",
+  "g": "f"
+ },
+ "surface.side.name": {
+  "nom": "бок",
+  "g": "m"
+ },
+ "surface.tip.name": {
+  "nom": "конец",
+  "g": "m"
+ },
+ "surface.butt.name": {
+  "nom": "торец",
+  "g": "m"
+ },
+ "surface.edge.name": {
+  "nom": "кромка",
+  "g": "f"
+ },
+ "surface.top.name": {
+  "nom": "верх",
+  "g": "m"
+ },
+ "surface.bottom.name": {
+  "nom": "дно",
+  "g": "n"
+ },
+ "attach_point.center.name": {
+  "nom": "центр",
+  "g": "m"
+ },
+ "attach_point.tip.name": {
+  "nom": "конец",
+  "g": "m"
+ },
+ "attach_point.butt.name": {
+  "nom": "торец",
+  "g": "m"
+ },
+ "attach_point.mid.name": {
+  "nom": "середина",
+  "g": "f"
+ },
+ "attach_point.rim.name": {
+  "nom": "край",
+  "g": "m"
+ },
+ "attach_point.shoulder_l.name": {
+  "nom": "левое плечо",
+  "g": "n"
+ },
+ "attach_point.shoulder_r.name": {
+  "nom": "правое плечо",
+  "g": "n"
+ },
+ "attach_point.neck.name": {
+  "nom": "ворот",
+  "g": "m"
+ },
+ "attach_point.waist.name": {
+  "nom": "пояс",
+  "g": "m"
+ },
+ "zone.head.name": {
+  "nom": "голова",
+  "g": "f"
+ },
+ "zone.neck.name": {
+  "nom": "шея",
+  "g": "f"
+ },
+ "zone.torso.name": {
+  "nom": "торс",
+  "g": "m"
+ },
+ "zone.arm_l.name": {
+  "nom": "левая рука",
+  "g": "f"
+ },
+ "zone.arm_r.name": {
+  "nom": "правая рука",
+  "g": "f"
+ },
+ "zone.hands.name": {
+  "nom": "кисти",
+  "g": "pl"
+ },
+ "zone.leg_l.name": {
+  "nom": "левая нога",
+  "g": "f"
+ },
+ "zone.leg_r.name": {
+  "nom": "правая нога",
+  "g": "f"
+ },
+ "zone.feet.name": {
+  "nom": "ступни",
+  "g": "pl"
+ },
+ "layer.cover.name": {
+  "nom": "обтяжка",
+  "g": "f"
+ },
+ "layer.plate.name": {
+  "nom": "обшивка",
+  "g": "f"
+ },
+ "layer.coat.name": {
+  "nom": "покрытие",
+  "g": "n"
+ },
+ "layer.inlay.name": {
+  "nom": "инкрустация",
+  "g": "f"
+ },
+ "layer.fill.name": {
+  "nom": "набивка",
+  "g": "f"
+ },
+ "pattern.center.name": "в центр",
+ "pattern.ring.name": "по кругу",
+ "pattern.line.name": "в ряд",
+ "pattern.grid.name": "сеткой",
+ "pattern.edge.name": "по краю",
+ "pattern.scatter.name": "вразброс",
+ "metric.mass.name": "масса",
+ "metric.length.name": "длина",
+ "metric.width.name": "ширина",
+ "metric.thick.name": "толщина",
+ "metric.com.name": "центр тяжести",
+ "metric.area.name": "площадь",
+ "metric.flatness.name": "плоскость",
+ "metric.curvature.name": "изгиб",
+ "metric.edge_sharp.name": "острота кромки",
+ "metric.point.name": "острия",
+ "metric.hollow_volume.name": "объём полости",
+ "metric.coverage.name": "покрытие",
+ "metric.gap.name": "зазоры",
+ "metric.wrap.name": "обхват",
+ "metric.graspable.name": "есть хват",
+ "metric.strap_fit.name": "ремень к телу",
+ "metric.layer_strength.name": "прочность слоёв",
+ "metric.joint.name": "прочность соединения",
+ "metric.trophy.name": "трофеи",
+ "craft_op.cover.name": "обтянуть",
+ "craft_op.cover.hint": "натянуть шкуру, кожу или ткань на поверхность; мокрая шкура, высохнув, стягивается и твердеет",
+ "craft_op.plate.name": "обшить",
+ "craft_op.plate.hint": "нашить или наклепать пластины; чем плотнее ряд, тем меньше зазоров",
+ "craft_op.attach.name": "приладить",
+ "craft_op.attach.hint": "посадить шипы, кости, кольца или ремень на поверхность по узору",
+ "craft_op.wrap.name": "обмотать",
+ "craft_op.wrap.hint": "обмотать нитью или полоской: рукоять держится лучше",
+ "craft_op.fill.name": "набить",
+ "craft_op.fill.hint": "наполнить полость пухом, шерстью или мхом: теплее и мягче удар",
+ "craft_op.inlay.name": "инкрустировать",
+ "craft_op.inlay.hint": "украсить вставками: дороже и заметнее",
+ "craft_op.paint.name": "покрасить",
+ "craft_op.paint.hint": "покрасить или пропитать поверхность",
+ "craft_op.bind.name": "связать",
+ "craft_op.bind.hint": "соединить две части в точке крепления",
+ "transform.trim_down.name": "стесать",
+ "transform.trim_down.done": "стёсано",
+ "transform.taper.name": "заострить",
+ "transform.taper.done": "заострено",
+ "transform.sharpen.name": "наточить",
+ "transform.sharpen.done": "наточено",
+ "transform.polish.name": "отполировать",
+ "transform.polish.done": "отполировано",
+ "transform.hollow_out.name": "выдолбить",
+ "transform.hollow_out.done": "выдолблено",
+ "transform.harden.name": "закалить",
+ "transform.harden.done": "закалено",
+ "transform.temper.name": "отпустить",
+ "transform.temper.done": "отпущено",
+ "transform.fire_harden.name": "обжечь острие",
+ "transform.fire_harden.done": "острие обожжено",
+ "transform.cure_hide.name": "высушить на основе",
+ "transform.cure_hide.done": "шкура стянута",
+ "transform.smoke_cure.name": "закоптить",
+ "transform.smoke_cure.done": "закопчено",
+ "transform.fire_clay.name": "обжечь",
+ "transform.fire_clay.done": "обожжено",
+ "transform.spin.name": "спрясть",
+ "transform.spin.done": "спрядено",
+ "transform.weave_cloth.name": "соткать",
+ "transform.weave_cloth.done": "соткано",
+ "transform.felt.name": "свалять",
+ "transform.felt.done": "свалено",
+ "transform.cut_pattern.name": "раскроить",
+ "transform.cut_pattern.done": "раскроено",
+ "transform.saw_up.name": "распилить",
+ "transform.saw_up.done": "распилено",
+ "transform.butcher.name": "разделать",
+ "transform.butcher.done": "разделано",
+ "cut_pattern.torso_wrap.name": "выкройка на торс",
+ "cut_pattern.sleeve_pair.name": "пара рукавов",
+ "cut_pattern.head_cap.name": "выкройка шапки",
+ "cut_pattern.foot_pair.name": "пара обуви",
+ "cut_pattern.strips.name": "полосы",
+ "assembly_pattern.plate_with_grip.name": "плита с хватом",
+ "assembly_pattern.shell_with_fastener.name": "оболочка с застёжкой",
+ "assembly_pattern.head_on_shaft.name": "навершие на древке",
+ "assembly_pattern.hollow_body.name": "полое тело",
+ "name_mod.spiked": "шипаст{form:g|ый|ая|ое|ые}",
+ "name_mod.covered": "обтянут{form:g|ый|ая|ое|ые} {mat:ins}",
+ "name_mod.plated": "обшит{form:g|ый|ая|ое|ые} {mat:ins}",
+ "name_mod.trophy": "трофейн{form:g|ый|ая|ое|ые}",
+ "name_mod.inlaid": "инкрустированн{form:g|ый|ая|ое|ые}",
+ "name_mod.makeshift": "самодельн{form:g|ый|ая|ое|ые}",
+ "mixture_op.cut.name": "нарезать",
+ "mixture_op.grind.name": "растереть",
+ "mixture_op.heat.name": "варить",
+ "mixture_op.soak.name": "замочить",
+ "mixture_op.infuse.name": "настоять",
+ "mixture_op.distill.name": "перегнать",
+ "mixture_op.combine.name": "смешать",
+ "mixture_op.ferment.name": "заквасить",
+ "mixture_op.dry.name": "высушить",
+ "mixture_op.calcine.name": "прокалить",
+ "craft.parts.reason.no_binder": "нечем привязать",
+ "craft.parts.reason.too_soft": "слишком мягко",
+ "craft.parts.reason.no_surface": "сюда не приладить",
+ "craft.parts.reason.no_hollow": "нет полости",
+ "craft.parts.reason.too_many_parts": "слишком много частей",
+ "craft.parts.reason.too_deep": "слишком глубоко вложено",
+ "craft.parts.reason.wrong_kind": "не та форма",
+ "craft.parts.reason.wrong_tag": "не тот материал",
+ "craft.parts.reason.pattern_count": "столько не поместится",
+ "craft.parts.reason.no_tool": "нужен инструмент",
+ "craft.parts.reason.not_fixed": "не закреплено",
+ "craft.parts.reason.no_pattern_match": "ничего не вышло"
+}

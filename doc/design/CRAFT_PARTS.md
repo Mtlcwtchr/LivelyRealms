@@ -1,0 +1,82 @@
+# Крафт из частей: схема шаблонов и аудит (LR-276, F0 эпика LR-275)
+
+Дизайн (одобрен 08.12, LR-271): https://claude.ai/artifact/2eznLtk7VpsKn2ZqPG33PM. Этот файл — контракт данных
+для следующих этапов и итог сверки с кодом. Данные: `content/ai/craft/parts.json`. Проверка:
+`python tools/validate_content.py parts`, тесты проверки: `python tools/test_craft_parts.py`.
+Каталог шаблонов: `content/ai/catalog/tpl_craft.json` (tpl_craft_part_kind … tpl_craft_look).
+
+## 1. Принцип
+
+Вещь = дерево частей. Часть = `part_kind` + материал + роль + слои на поверхностях. В `parts.json` только
+абстрактные шаблоны: фильтры по **тегам** материалов, видам частей, ролям, метрикам. Id материалов, существ и
+архетипов в фильтрах запрещены (валидатор ловит). «Бочка», «кабан», «щит» появляются только в рантайме:
+origin/owner партии, распознанный архетип, ключи локализации.
+
+## 2. Разделы parts.json
+
+| Раздел | Что | Кто читает |
+|---|---|---|
+| `limits` | max_parts 24, max_depth 3, max_layers_per_surface 4, max_pattern_count 32, max_surfaces 6 | F1 |
+| `surfaces` (`facing` out/in/side/end), `attach_points`, `body_zones` (`combat` = зона брони боя) | словари мест | F1, F2, F3, F4 |
+| `roles` (`group` structure/layer/attached/joint) | назначение части; функции читают части по роли | F1 |
+| `part_kinds` | `shape`, `size` {параметр: [min, max, default] в м}, `surfaces`, `points`, `roles`, `mesh` (генератор вида), флаги `flexible`, `hollow`, `fit: owner.measure` | F1, F3 |
+| `layer_kinds` | cover / plate / coat / inlay / fill: `role`, `tags`, `thick`, `gaps`, `shrinks_on`, `needs_hollow`, `cosmetic` | F1, F3 |
+| `patterns` | center / ring / line / grid / edge / scatter: `count` [min, max], `on` поверхности | F1, F3, F4 |
+| `metrics` | id, `scope` item/part/surface/zone, `unit`. Считает КОД общей формулой; данные только объявляют | F1 |
+| `operations` (`class: assemble`) | cover, plate, attach, wrap, fill, inlay, paint, bind: `target` surface/part/pattern/point, `layer`, `inputs` [{slot, kinds, tags, count, optional}], `tools`, `skill`/`skill_by`, `time`, `diff`, `flaws`, `process` (старый процесс, если есть) | F1, F4 |
+| `transforms` | reshape (`axis`, `dir`, инструмент, поверхность), condition (`pattern` событий, `requires_tags`, `delta` свойств, `after`), convert (`from_kinds` → `to_kind`, `derive`, `params`), divide (`pattern_from`, `pieces`, `waste`) | F1 |
+| `condition_events` | heat, cool, wet, dry, smoke, hammer, soak, time — журнал событий части | F1 |
+| `cut_patterns` | выкройки: куски с ролью, зоной и долей (сумма 1), по мерке | F1, F7 |
+| `assembly_patterns` | «рецепт» без конкретики: слоты {id, role, kinds, tags, metric, count, optional, on: [слот, поверхность/точка, (узор)], op}. Первый слот — корень. Названы по строению, не по вещи | F1 (эталоны), F5 |
+| `name_mods` | модификаторы имени по функциям/слоям (`when`, `with`, `order`) → ключ `name_mod.<id>` | F1 |
+| `mixture_ops` | обработка ингредиента в смеси: `param`, `range`, `process`, `continuous`, `stages`, `by`, `gesture` | F6 |
+| `looks`, `look_ramps`, `look_patterns`, `look_aging` | вид материала по тегам; `ramp: origin` — цвет из origin партии; ровно один вид без тегов | F3 |
+| `reasons` | коды отказа операции → `craft.parts.reason.<код>` | F1, F4 |
+| `legacy_shapes` | каждая форма shapes.json → part_kind: мост, чтобы старые вещи поднимались в дерево частей | F1 |
+
+Ключи локализации (ru и en обязательны, `content/loc/*/craft_parts.json`): `part_kind.<id>.name`,
+`part_role.<id>.name`, `surface.<id>.name`, `attach_point.<id>.name`, `zone.<id>.name`, `layer.<id>.name`,
+`pattern.<id>.name`, `metric.<id>.name`, `craft_op.<id>.name|hint`, `transform.<id>.name|done`,
+`cut_pattern.<id>.name`, `assembly_pattern.<id>.name`, `name_mod.<id>` (прилагательное по роду `{form}`,
+материал `{mat:ins}`), `mixture_op.<id>.name`, `craft.parts.reason.<код>`. Список строит `parts_loc_keys()`.
+
+## 3. Аудит src/sim/craft/* и alchemy.* против дизайна
+
+| Есть в коде | Расхождение с дизайном | Этап |
+|---|---|---|
+| `Item` — один кусок или плоский список `parts` {role, item}; `len`/`thick` целые 1..5 | Нет геометрии в метрах, поверхностей, точек крепления, слоёв, узоров. `Item::part(role)` берёт первую часть роли: несколько шипов одной роли не различаются | F1: `Part` с `kind`, `size`, `surfaces→layers`, `on` (родитель, поверхность, узор) |
+| `ProcOp::Join` раскрывает вложенную сборку в части нового целого | Вещь-как-часть (крышка бочки, чужой щит) теряет свои метрики и границу; глубина вложения не считается | F1 (вложение ≤ 3), F7 (разборка) |
+| `cfg.maxPartsPerItem = 8` (crafting_config.limits) | Решение пользователя: 24 части | F1 переключает на `parts.json limits.max_parts` |
+| Функции (`functions.json`) — формулы по ролям (`blade.edge`, `has(handle)`), `shape.v` (cover, capacity, grip) | Нет метрик из геометрии: area, flatness, coverage[zone], gap, point, com, wrap. `cover` — число формы, не проекция на зоны тела | F1: метрики → функции (block, cover[zone], gap, point, intimidate) |
+| Архетипы `forms.json`: `needs` + `derive`, `improvised_*` по главной функции; `form_match.tau` | Совпадает с §6 (предикат, самоделка). Нужны новые архетипы shield, body_armor по метрикам; модификаторы имени — `name_mods` | F1 |
+| `shapes.json` — 69 форм, многие конкретны (`spoon_raw`, `doll_raw`) | Сведены к 14 part_kind в `legacy_shapes`; новые вещи форм не добавляют | F1 |
+| Изъяны — на вещи целиком (`Item.flaws`) | Нужны локальные изъяны части/слоя (оторвалась обтяжка) | F1, F2 |
+| Состояния материала (`MatStateDef.when`), `HeatReactDef` по уровню жара | Нет журнала событий части; закалка = процесс `quench`, не узор heat→cool | F1: журнал + `transforms` class condition |
+| `ProcessDef.shapeMap`, `assemble` | reshape/convert/divide как общие классы с осями | F1 |
+| `wear` одно число на вещь | Износ по частям/слоям | F2 |
+| Боёвка читает `derive` архетипа (`weapon_id`, `damage_mult`, `pen`) | Профиль из функций (combat_map), зоны брони = `body_zones.combat` | F2 |
+| Нет origin/owner у партии и части | Трофеи, расцветка, «чужое» | F1 (поле), F3 (цвет), F7 |
+| `blendItems` сливает входы в один кусок: свойства по массе, эффекты stack/dominant/cancel, `extracted` | История обработки каждого ингредиента теряется; жар — уровни 0..4, не непрерывный; перегонка без летучести | F6: ингредиенты в смеси с журналом `mixture_ops` |
+| Алхимия (craft_magic, alchemy.cpp): аспекты, концентрация, руны, нестабильность, `drinkPotion` | Совместимо: профиль смеси = эффекты + аспекты; F6 добавляет оси вкуса, cook-стадии, вид сосуда | F6 |
+| `craftLocKeys` (C++) проверяет ключи старого крафта | Ключи частей проверяет `craft_parts_check.parts_loc_keys`; при загрузке parts.json в C++ (F1) добавить их в `craftLocKeys` | F1 |
+| Вид вещей — иконки `craft2d.json` | Процедурный вид из дерева частей | F3 |
+
+## 4. Что знать следующим этапам
+
+- **F1 (ядро, LR-277)**: загрузчик `parts.json` в `CraftData` (новые структуры рядом с `ShapeDef`, без
+  ломки старого API); `legacy_shapes` поднимает старые `Item` в дерево частей. Метрики из раздела `metrics`
+  реализуются кодом по id, неизвестный id — ошибка загрузки. Операции и преобразования проходят тем же
+  резолвером шага (`checkStep/runStep/previewStep`): допустимость → сложность → исход; отказ — код из `reasons`.
+  Эталоны тестов: 4 `assembly_patterns` (+ щит и доспех из дизайна §5). Условия `transforms` читают журнал
+  событий части по `condition_events`; сравнения `at`/`rate` — строки `>=3`, `1..2`, `<0.5`. Имя:
+  `name_mods` по порядку `order`, материал слоя в `{mat:ins}` (у материалов пока только `nom`: добавить `ins`
+  или выбрать форму без падежа). Подключить `parts.json limits` вместо `max_parts_per_item`.
+- **F3 (вид, LR-279)**: `part_kinds[].mesh` — id генератора меша (disc, box, rod, shell, band, sphere, cone,
+  torus, sheet, tube, lathe, blob, none); размеры — `size` части; слои по `layer_kinds`, накладки по
+  `patterns` (count). Цвет: `looks` по тегам материала, `ramp: origin` — из origin партии (вид существа).
+  Ключ кэша = хэш дерева частей + look + origin.
+- **F6 (смеси, LR-282)**: `mixture_ops` с параметром и диапазоном; `heat` непрерывный со стадиями
+  raw/done/over/burnt; `distill` по летучести (свойства `volatility` у материалов ещё нет: добавить в
+  materials.json и `propNames`). Каждая операция ссылается на существующий процесс (`process`), чтобы старые
+  рецепты и проверки не ломались.
+- Валидатор: новые разделы и поля добавлять в `tools/craft_parts_check.py` и тест `tools/test_craft_parts.py`.

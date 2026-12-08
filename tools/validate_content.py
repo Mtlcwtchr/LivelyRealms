@@ -18,6 +18,8 @@
   templates  extends / use в списках ai/*.json и ai/templates (LR-142): известные id, нет циклов
   icons      2D-клиент (LR-161): у каждого предмета, объекта, действия/цели, мысли, нужды, процесса и станции
              мастерской, экрана есть картинка в sprites_2d, спрайты нарисованы (размер, палитра, перекраска)
+  parts      ai/craft/parts.json (LR-276): абстрактные шаблоны крафта из частей (виды частей, роли, слои, операции,
+             преобразования, метрики, шаблоны сборки, смеси, вид материалов), ссылки, абстрактность, мост shapes → part_kind, loc
   mods       папки модов (--mods, по умолчанию ../mods рядом с content/): JSON парсится, "_merge" ложится
              на существующий файл базы, id новых записей не пустые
 
@@ -983,6 +985,24 @@ def check_nature(L):
 
 
 CHECKS["nature"] = check_nature  # LR-200
+
+
+# ---------------------------------------------------------------- parts (LR-276)
+def check_parts(L):
+    """LR-276: абстрактные шаблоны крафта из частей (ai/craft/parts.json), см. tools/craft_parts_check.py."""
+    r = Report("parts")
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        import craft_parts_check
+    finally:
+        sys.path.pop(0)
+    if not L.get("ai"):
+        r.warn("нет ai, пропуск"); return r
+    r.errs, r.warns, r.info = craft_parts_check.check(L["root"])
+    return r
+
+
+CHECKS["parts"] = check_parts  # LR-276
 
 
 def main():
