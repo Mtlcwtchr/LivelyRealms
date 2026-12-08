@@ -1,7 +1,10 @@
-// Граф контента LivelyRealms (LR-264): 3D «планетарная система».
-// Скопления = верхние папки content/, звёзды = папки, планеты = коллекции (файл › ключ), спутники = записи с id.
+// Граф контента LivelyRealms (LR-264, LR-267): 3D силовой граф систем в стиле graphify, космос.
+// Ноды = записи с id, цвет = система (systems.json), размер = число связей; кластеры систем
+// и коллекций держатся своими якорями, связи тянут записи друг к другу (d3-force-3d).
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
+import { EffectComposer, RenderPass, UnrealBloomPass, OutputPass } from './vendor/fx.js';
+import { forceSimulation, forceLink, forceManyBody, forceX, forceY, forceZ } from './vendor/d3-force-3d.js';
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, attrs = {}, ...kids) => {
@@ -11,24 +14,24 @@ const el = (tag, attrs = {}, ...kids) => {
     else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
     else if (v !== undefined && v !== null && v !== false) e.setAttribute(k, v === true ? '' : v);
   }
-  for (const k of kids.flat()) if (k !== null && k !== undefined) e.append(k.nodeType ? k : document.createTextNode(String(k)));
+  for (const k of kids.flat()) if (k !== null && k !== undefined && k !== false) e.append(k.nodeType ? k : document.createTextNode(String(k)));
   return e;
 };
-const esc = (s) => String(s);
 
 // ------------------------------------------------------------------ данные
 let G = null;           // ответ /api/graph
-let N = [];             // записи: {i, id, c, path}
+let N = [];             // записи: {i, id, c, path, tags, deg}
 let C = [];             // коллекции + recs
-let clusters = [];      // [{name, systems:[{dir, colls:[]}]}]
+let S = [];             // системы
 let outE = [], inE = [];
 let byId = new Map();
-const hidden = new Set();     // скрытые скопления (верхние папки)
-const expand = new Map();     // коллекция -> множитель разлёта спутников
-let sel = null;               // {t:'rec', n} | {t:'coll', c}
+const sysOn = new Set();      // включённые системы
+const tagOn = new Set();      // фильтр тегов записей
+let sel = null;               // {t:'rec', n} | {t:'coll', c} | {t:'sys', s}
 let nb = null;                // Set записей окрестности
 let cur = null;               // данные выбранной записи с сервера
 let tab = 'fields';
+let firstLoad = true;
 
 async function api(path, body) {
   const r = await fetch(path, body === undefined ? {} : {
@@ -38,279 +41,297 @@ async function api(path, body) {
   return j;
 }
 
-function topOf(file) { const p = file.split('/'); return p.length > 1 ? p[0] : '(корень)'; }
-
 function ingest(g) {
   G = g;
+  S = g.systems.map((s) => ({ ...s, colls: [], color3: new THREE.Color(s.color) }));
+  if (firstLoad) { for (const s of S) if (!s.hidden) sysOn.add(s.id); firstLoad = false; }
   C = g.colls.map((c) => ({ ...c, recs: [] }));
-  N = g.nodes.map(([id, c, path], i) => { C[c].recs.push(i); return { i, id, c, path }; });
+  for (const c of C) S[c.sys].colls.push(c);
+  N = g.nodes.map(([id, c, path, tags], i) => { C[c].recs.push(i); return { i, id, c, path, tags: tags || [], deg: 0 }; });
   outE = N.map(() => []); inE = N.map(() => []);
-  g.edges.forEach((e, k) => { outE[e[0]].push(k); inE[e[1]].push(k); });
+  g.edges.forEach((e, k) => { outE[e[0]].push(k); inE[e[1]].push(k); if (!e[3]) { N[e[0]].deg++; N[e[1]].deg++; } });
   byId = new Map();
   for (const n of N) { if (!byId.has(n.id)) byId.set(n.id, []); byId.get(n.id).push(n.i); }
-  const cl = new Map();
-  for (const c of C) {
-    const top = topOf(c.file);
-    if (!cl.has(top)) cl.set(top, new Map());
-    const sys = cl.get(top);
-    if (!sys.has(c.dir)) sys.set(c.dir, []);
-    sys.get(c.dir).push(c);
-  }
-  clusters = [...cl.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([name, sys], k) => ({
-    name, k, hue: (k * 0.61803398875) % 1,
-    systems: [...sys.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([dir, colls]) => ({
-      dir, colls: colls.sort((a, b) => a.count - b.count || a.label.localeCompare(b.label)) })),
-  }));
-  for (const cu of clusters) for (const s of cu.systems) { s.cluster = cu; for (const c of s.colls) { c.cluster = cu; c.sys = s; } }
   const dl = $('#ids'); dl.innerHTML = '';
   const seen = new Set();
   for (const n of N) { if (seen.has(n.id)) continue; seen.add(n.id); dl.append(el('option', { value: n.id })); }
   for (const c of C) if (c.kind !== 'file') dl.append(el('option', { value: '@' + c.label }));
-  $('#stats').textContent = `записей ${N.length} · коллекций ${C.length} · связей ${g.edges.length}` +
-    (g.errors.length ? ` · битых файлов ${g.errors.length}` : '');
+  const tl = $('#tagids'); tl.innerHTML = '';
+  const tags = new Map();
+  for (const n of N) for (const t of n.tags) tags.set(t, (tags.get(t) || 0) + 1);
+  for (const [t, k] of [...tags].sort((a, b) => b[1] - a[1])) tl.append(el('option', { value: t, label: `${t} (${k})` }));
 }
 
-// ------------------------------------------------------------------ раскладка
-const GOLD = 2.399963;
-function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0) / 4294967296; }
+const sysOf = (i) => S[C[N[i].c].sys];
+function visibleRec(i) {
+  if (!sysOn.has(sysOf(i).id)) return false;
+  if ($('#linked').checked && !N[i].deg) return false;
+  if (tagOn.size && !N[i].tags.some((t) => tagOn.has(t))) return false;
+  return true;
+}
 
-let P = null;             // позиции записей Float32Array
-let bodies = [];          // {t:'coll'|'sys'|'clu', ref, pos:Vector3, r (радиус спутников/системы), size}
+// ------------------------------------------------------------------ силовая раскладка
+let VIS = [];             // индексы видимых записей
+let P = null;             // позиции всех записей (N*3), невидимые = NaN
+let sim = null, simNodes = [];
+const keep = new Map();   // "файл#id" -> [x,y,z] для тёплого старта после правок
+const keyOf = (i) => C[N[i].c].file + '#' + N[i].id;
 
-function layout() {
+function fib(k, n, r) {
+  const y = n === 1 ? 0 : 1 - (k / (n - 1)) * 2, rr = Math.sqrt(Math.max(0, 1 - y * y)), t = k * 2.399963;
+  return [Math.cos(t) * rr * r, y * r, Math.sin(t) * rr * r];
+}
+
+function startSim(reheat = 1) {
   const spread = +$('#spread').value;
-  P = new Float32Array(N.length * 3);
-  bodies = [];
-  const moonR = (c) => c.kind === 'file' && c.count === 1 ? 0 : (2 + 1.3 * Math.sqrt(c.count)) * spread * (expand.get(c.i) || 1);
-  // системы: планеты по орбитам
-  for (const cu of clusters) {
-    for (const s of cu.systems) {
-      const total = s.colls.reduce((a, c) => a + c.count, 0);
-      s.sun = 3 + Math.sqrt(total) * 0.25;
-      let o = s.sun * 2, prev = 0;
-      s.orbits = [];
-      s.colls.forEach((c, k) => {
-        const r = moonR(c);
-        o += prev + r + 3 * spread;
-        prev = r;
-        const a = k * GOLD + hash(c.label) * 6.28;
-        const tilt = (hash(c.file + k) - 0.5) * 0.5;
-        c.local = new THREE.Vector3(Math.cos(a) * o, Math.sin(a) * o * Math.sin(tilt), Math.sin(a) * o * Math.cos(tilt));
-        c.orbit = o; c.tilt = tilt; c.moonR = r;
-        s.orbits.push(c);
-      });
-      s.ext = o + prev + 4;
-    }
-    // скопление: системы по кольцу
-    const S = cu.systems;
-    if (S.length === 1) { S[0].local = new THREE.Vector3(); cu.ext = S[0].ext; }
-    else {
-      const circ = S.reduce((a, s) => a + 2 * s.ext + 10, 0);
-      const R = Math.max(circ / (2 * Math.PI), Math.max(...S.map((s) => s.ext)) * 1.1);
-      let ang = 0;
-      S.forEach((s, k) => {
-        ang += (s.ext + 5) / R;
-        s.local = new THREE.Vector3(Math.cos(ang) * R, (hash(s.dir) - 0.5) * R * 0.3, Math.sin(ang) * R);
-        ang += (s.ext + 5) / R;
-      });
-      cu.ext = R + Math.max(...S.map((s) => s.ext));
-    }
-  }
-  // галактика: скопления по спирали
-  const CL = clusters;
-  const circ = CL.reduce((a, cu) => a + 2 * cu.ext + 40, 0);
-  const R = Math.max(circ / (2 * Math.PI), 50);
-  let ang = 0;
-  CL.forEach((cu) => {
-    ang += (cu.ext + 20) / R;
-    cu.pos = new THREE.Vector3(Math.cos(ang) * R, (hash(cu.name) - 0.5) * R * 0.25, Math.sin(ang) * R);
-    ang += (cu.ext + 20) / R;
-    bodies.push({ t: 'clu', ref: cu, pos: cu.pos, r: cu.ext, size: 0 });
-    for (const s of cu.systems) {
-      s.pos = cu.pos.clone().add(s.local);
-      bodies.push({ t: 'sys', ref: s, pos: s.pos, r: s.ext, size: s.sun * 1.6 });
-      for (const c of s.colls) {
-        c.pos = s.pos.clone().add(c.local);
-        bodies.push({ t: 'coll', ref: c, pos: c.pos, r: c.moonR, size: 1.2 + Math.cbrt(c.count) * 0.9 });
-        const n = c.recs.length;
-        c.recs.forEach((ri, k) => {
-          let x = 0, y = 0, z = 0;
-          if (c.moonR > 0) {
-            const yy = n === 1 ? 0 : 1 - (k / (n - 1)) * 2;
-            const rr = Math.sqrt(1 - yy * yy);
-            const t = k * GOLD;
-            x = Math.cos(t) * rr * c.moonR; y = yy * c.moonR; z = Math.sin(t) * rr * c.moonR;
-          }
-          P[ri * 3] = c.pos.x + x; P[ri * 3 + 1] = c.pos.y + y; P[ri * 3 + 2] = c.pos.z + z;
-        });
-      }
-    }
+  VIS = N.map((n) => n.i).filter(visibleRec);
+  const shown = new Set(VIS);
+  // якоря: системы на сфере, коллекции вокруг своей системы
+  const sysVis = S.filter((s) => s.colls.some((c) => c.recs.some((i) => shown.has(i))));
+  const RS = (160 + 55 * Math.sqrt(sysVis.length)) * spread;
+  sysVis.forEach((s, k) => {
+    const [x, y, z] = fib(k, sysVis.length, sysVis.length === 1 ? 0 : RS);
+    s.anchor = new THREE.Vector3(x, y, z);
+    const cs = s.colls.filter((c) => c.recs.some((i) => shown.has(i))).sort((a, b) => b.count - a.count);
+    const rc = (25 + 9 * Math.sqrt(cs.length)) * spread;
+    cs.forEach((c, j) => { const [a, b, d] = fib(j, cs.length, cs.length === 1 ? 0 : rc); c.anchor = new THREE.Vector3(x + a, y + b, z + d); });
   });
-  galaxyR = R;
+  const prev = new Map(simNodes.map((n) => [n.key, n]));
+  simNodes = VIS.map((i) => {
+    const c = C[N[i].c], old = prev.get(keyOf(i)) || keep.get(keyOf(i));
+    const j = (Math.random() - 0.5) * 20;
+    const key = keyOf(i);
+    return old ? { i, key, x: old.x ?? old[0], y: old.y ?? old[1], z: old.z ?? old[2], ax: c.anchor.x, ay: c.anchor.y, az: c.anchor.z }
+      : { i, key, x: c.anchor.x + j, y: c.anchor.y + (Math.random() - 0.5) * 20, z: c.anchor.z + (Math.random() - 0.5) * 20, ax: c.anchor.x, ay: c.anchor.y, az: c.anchor.z };
+  });
+  const idx = new Map(simNodes.map((n, k) => [n.i, k]));
+  const links = [];
+  for (const e of G.edges) {
+    if (e[3]) continue;
+    const a = idx.get(e[0]), b = idx.get(e[1]);
+    if (a === undefined || b === undefined) continue;
+    links.push({ source: a, target: b, same: C[N[e[0]].c].sys === C[N[e[1]].c].sys });
+  }
+  if (sim) sim.stop();
+  sim = forceSimulation(simNodes, 3)
+    .force('link', forceLink(links).distance((l) => (l.same ? 14 : 40) * spread).strength((l) => (l.same ? 0.12 : 0.015)))
+    .force('charge', forceManyBody().strength(-9 * spread).theta(0.95).distanceMax(120 * spread))
+    .force('x', forceX((n) => n.ax).strength(0.06)).force('y', forceY((n) => n.ay).strength(0.06)).force('z', forceZ((n) => n.az).strength(0.06))
+    .alpha(reheat).alphaDecay(0.04).velocityDecay(0.45)
+    .stop();
+  P = new Float32Array(N.length * 3).fill(NaN);
+  syncPositions();
+  buildScene();
 }
-let galaxyR = 100;
+
+function syncPositions() {
+  for (const n of simNodes) { P[n.i * 3] = n.x; P[n.i * 3 + 1] = n.y; P[n.i * 3 + 2] = n.z; }
+  for (const s of S) {
+    let x = 0, y = 0, z = 0, k = 0;
+    for (const c of s.colls) for (const i of c.recs) if (!Number.isNaN(P[i * 3])) { x += P[i * 3]; y += P[i * 3 + 1]; z += P[i * 3 + 2]; k++; }
+    s.center = k ? new THREE.Vector3(x / k, y / k, z / k) : null;
+    s.shown = k;
+  }
+  for (const c of C) {
+    let x = 0, y = 0, z = 0, k = 0;
+    for (const i of c.recs) if (!Number.isNaN(P[i * 3])) { x += P[i * 3]; y += P[i * 3 + 1]; z += P[i * 3 + 2]; k++; }
+    c.center = k ? new THREE.Vector3(x / k, y / k, z / k) : null;
+  }
+}
+
+function tickSim() {
+  if (!sim || sim.alpha() < sim.alphaMin()) return false;
+  const t0 = performance.now();
+  do sim.tick(); while (performance.now() - t0 < 22 && sim.alpha() >= sim.alphaMin());
+  syncPositions();
+  for (const n of simNodes) keep.set(n.key, [n.x, n.y, n.z]);
+  updateGeometry();
+  return true;
+}
 
 // ------------------------------------------------------------------ сцена
 const view = $('#view');
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 view.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x05060b);
-const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 1e6);
+scene.background = new THREE.Color(0x03040a);
+scene.fog = new THREE.FogExp2(0x03040a, 0.00022);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.5, 60000);
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true; controls.dampingFactor = 0.12; controls.zoomSpeed = 1.4; controls.screenSpacePanning = true;
+controls.enableDamping = true; controls.dampingFactor = 0.1; controls.zoomSpeed = 1.3; controls.screenSpacePanning = true;
+controls.autoRotateSpeed = 0.35;
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 1.0, 0.55, 0.0);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
 
 const pointVS = `
   attribute float size; attribute float alpha; attribute vec3 color;
   uniform float uScale; varying vec3 vColor; varying float vAlpha;
   void main() {
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
-    gl_PointSize = clamp(size * uScale / -mv.z, 2.0, 90.0);
+    gl_PointSize = clamp(size * uScale / -mv.z, 1.5, 120.0);
     vColor = color; vAlpha = alpha;
     gl_Position = projectionMatrix * mv;
   }`;
 const pointFS = `
-  uniform float uGlow; varying vec3 vColor; varying float vAlpha;
+  varying vec3 vColor; varying float vAlpha;
   void main() {
     vec2 d = gl_PointCoord - 0.5; float r = length(d) * 2.0;
     if (r > 1.0) discard;
-    float core = smoothstep(1.0, 0.75, r);
-    float glow = uGlow * (1.0 - r) * (1.0 - r);
-    float a = max(core, glow) * vAlpha;
+    float core = smoothstep(0.55, 0.35, r);
+    float halo = pow(1.0 - r, 2.2) * 0.55;
+    float a = (core + halo) * vAlpha;
     if (a < 0.01) discard;
-    gl_FragColor = vec4(vColor * (0.75 + 0.5 * (1.0 - r)), a);
+    vec3 c = mix(vColor, vec3(1.0), core * 0.45);
+    gl_FragColor = vec4(c * a, a);
   }`;
-function pointsMat(glow) {
-  return new THREE.ShaderMaterial({ uniforms: { uScale: { value: 400 }, uGlow: { value: glow } },
-    vertexShader: pointVS, fragmentShader: pointFS, transparent: true, depthWrite: false });
-}
+const pointsMat = () => new THREE.ShaderMaterial({ uniforms: { uScale: { value: 400 } }, vertexShader: pointVS, fragmentShader: pointFS,
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
 const lineMat = new THREE.ShaderMaterial({
   vertexShader: `attribute float alpha; attribute vec3 color; varying vec3 vC; varying float vA;
     void main(){ vC = color; vA = alpha; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-  fragmentShader: `varying vec3 vC; varying float vA; void main(){ if (vA < 0.005) discard; gl_FragColor = vec4(vC, vA); }`,
+  fragmentShader: `varying vec3 vC; varying float vA; void main(){ if (vA < 0.004) discard; gl_FragColor = vec4(vC * vA, vA); }`,
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
 
-let recObj = null, bodyObj = null, edgeObj = null, orbitObj = null;
+// звёздное небо
+{
+  const n = 5000, p = new Float32Array(n * 3), c = new Float32Array(n * 3), s = new Float32Array(n), a = new Float32Array(n);
+  for (let k = 0; k < n; k++) {
+    const [x, y, z] = fib(k, n, 14000 + Math.random() * 12000);
+    p.set([x, y, z], k * 3);
+    const t = Math.random(), col = new THREE.Color().setHSL(0.55 + t * 0.15, 0.4, 0.75);
+    c.set([col.r, col.g, col.b], k * 3); s[k] = 18 + Math.random() * 40; a[k] = 0.25 + Math.random() * 0.6;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(p, 3)); geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  geo.setAttribute('size', new THREE.BufferAttribute(s, 1)); geo.setAttribute('alpha', new THREE.BufferAttribute(a, 1));
+  const stars = new THREE.Points(geo, pointsMat()); stars.frustumCulled = false; stars.userData.stars = true;
+  stars.material.fog = false;
+  scene.add(stars);
+  var starObj = stars;
+}
+
+let nodeObj = null, edgeObj = null, partObj = null;
+let edgeList = [];        // индексы рёбер G.edges, показанных на сцене
+let hiEdges = [];         // подсвеченные рёбра для частиц
 
 function attr(geo, name, arr, n) { geo.setAttribute(name, new THREE.BufferAttribute(arr, n)); return geo.getAttribute(name); }
-
-function clusterColor(cu, l = 0.62, s = 0.65) { return new THREE.Color().setHSL(cu.hue, s, l); }
+const nodeSize = (i) => 3 + 2.2 * Math.sqrt(N[i].deg);
 
 function buildScene() {
-  for (const o of [recObj, bodyObj, edgeObj, orbitObj]) if (o) { scene.remove(o); o.geometry.dispose(); }
-  // записи
+  for (const o of [nodeObj, edgeObj, partObj]) if (o) { scene.remove(o); o.geometry.dispose(); }
   let geo = new THREE.BufferGeometry();
-  attr(geo, 'position', P, 3);
-  const col = new Float32Array(N.length * 3), size = new Float32Array(N.length), al = new Float32Array(N.length);
-  N.forEach((n, i) => {
-    const c = C[n.c], k = clusterColor(c.cluster, 0.68 + 0.12 * hash(c.label), 0.55);
-    col.set([k.r, k.g, k.b], i * 3); size[i] = c.kind === 'file' && c.count === 1 ? 2.2 : 0.9;
-  });
-  attr(geo, 'color', col, 3); attr(geo, 'size', size, 1); attr(geo, 'alpha', al, 1);
-  recObj = new THREE.Points(geo, pointsMat(0.0)); recObj.frustumCulled = false; scene.add(recObj);
-  // тела: звёзды-папки и планеты-коллекции
-  const B = bodies.filter((b) => b.t !== 'clu');
+  const pos = new Float32Array(VIS.length * 3), col = new Float32Array(VIS.length * 3), sz = new Float32Array(VIS.length), al = new Float32Array(VIS.length);
+  VIS.forEach((i, k) => { const c = sysOf(i).color3; col.set([c.r, c.g, c.b], k * 3); sz[k] = nodeSize(i); al[k] = 1; });
+  attr(geo, 'position', pos, 3); attr(geo, 'color', col, 3); attr(geo, 'size', sz, 1); attr(geo, 'alpha', al, 1);
+  nodeObj = new THREE.Points(geo, pointsMat()); nodeObj.frustumCulled = false; scene.add(nodeObj);
+  const shown = new Set(VIS);
+  edgeList = [];
+  G.edges.forEach((e, k) => { if (shown.has(e[0]) && shown.has(e[1])) edgeList.push(k); });
   geo = new THREE.BufferGeometry();
-  const bp = new Float32Array(B.length * 3), bc = new Float32Array(B.length * 3), bs = new Float32Array(B.length), ba = new Float32Array(B.length);
-  B.forEach((b, i) => {
-    bp.set([b.pos.x, b.pos.y, b.pos.z], i * 3);
-    const cu = b.t === 'sys' ? b.ref.cluster : b.ref.cluster;
-    const k = b.t === 'sys' ? new THREE.Color().setHSL(cu.hue, 0.9, 0.75) : clusterColor(cu, 0.55, 0.8);
-    bc.set([k.r, k.g, k.b], i * 3); bs[i] = b.size * (b.t === 'sys' ? 2.2 : 1.6); ba[i] = 1;
-  });
-  attr(geo, 'position', bp, 3); attr(geo, 'color', bc, 3); attr(geo, 'size', bs, 1); attr(geo, 'alpha', ba, 1);
-  bodyObj = new THREE.Points(geo, pointsMat(0.9)); bodyObj.frustumCulled = false; bodyObj.userData.B = B; scene.add(bodyObj);
-  // орбиты
-  const orb = [];
-  for (const cu of clusters) for (const s of cu.systems) for (const c of s.colls) {
-    const seg = 48;
-    for (let k = 0; k < seg; k++) {
-      for (const kk of [k, k + 1]) {
-        const a = (kk / seg) * Math.PI * 2;
-        orb.push(s.pos.x + Math.cos(a) * c.orbit, s.pos.y + Math.sin(a) * c.orbit * Math.sin(c.tilt), s.pos.z + Math.sin(a) * c.orbit * Math.cos(c.tilt));
-      }
-    }
-  }
-  geo = new THREE.BufferGeometry();
-  const op = new Float32Array(orb);
-  attr(geo, 'position', op, 3);
-  const oc = new Float32Array(op.length).fill(0.35), oa = new Float32Array(op.length / 3).fill(0.12);
-  attr(geo, 'color', oc, 3); attr(geo, 'alpha', oa, 1);
-  orbitObj = new THREE.LineSegments(geo, lineMat); orbitObj.frustumCulled = false; scene.add(orbitObj);
-  // рёбра
-  const E = G.edges;
-  geo = new THREE.BufferGeometry();
-  const ep = new Float32Array(E.length * 6), ec = new Float32Array(E.length * 6), ea = new Float32Array(E.length * 2);
-  E.forEach((e, k) => {
-    ep.set([P[e[0] * 3], P[e[0] * 3 + 1], P[e[0] * 3 + 2], P[e[1] * 3], P[e[1] * 3 + 1], P[e[1] * 3 + 2]], k * 6);
-  });
-  attr(geo, 'position', ep, 3); attr(geo, 'color', ec, 3); attr(geo, 'alpha', ea, 1);
+  attr(geo, 'position', new Float32Array(edgeList.length * 6), 3);
+  attr(geo, 'color', new Float32Array(edgeList.length * 6), 3);
+  attr(geo, 'alpha', new Float32Array(edgeList.length * 2), 1);
   edgeObj = new THREE.LineSegments(geo, lineMat); edgeObj.frustumCulled = false; scene.add(edgeObj);
+  // частицы по подсвеченным связям
+  const PN = 900;
+  geo = new THREE.BufferGeometry();
+  attr(geo, 'position', new Float32Array(PN * 3), 3); attr(geo, 'color', new Float32Array(PN * 3), 3);
+  attr(geo, 'size', new Float32Array(PN).fill(2.6), 1); attr(geo, 'alpha', new Float32Array(PN), 1);
+  partObj = new THREE.Points(geo, pointsMat()); partObj.frustumCulled = false; scene.add(partObj);
+  resizeScale();
+  updateGeometry();
   restyle();
 }
 
-// окрестность выбранного
+function updateGeometry() {
+  if (!nodeObj) return;
+  const pa = nodeObj.geometry.getAttribute('position');
+  VIS.forEach((i, k) => { pa.array[k * 3] = P[i * 3]; pa.array[k * 3 + 1] = P[i * 3 + 1]; pa.array[k * 3 + 2] = P[i * 3 + 2]; });
+  pa.needsUpdate = true;
+  const ea = edgeObj.geometry.getAttribute('position');
+  edgeList.forEach((k, j) => {
+    const [s, d] = G.edges[k];
+    ea.array.set([P[s * 3], P[s * 3 + 1], P[s * 3 + 2], P[d * 3], P[d * 3 + 1], P[d * 3 + 2]], j * 6);
+  });
+  ea.needsUpdate = true;
+  labelsDirty = true;
+}
+
 function neighborhood() {
   if (!sel) return null;
   const amb = $('#amb').checked, depth = +$('#depth').value;
-  const seen = new Set(sel.t === 'rec' ? [sel.n] : C[sel.c].recs);
+  let start;
+  if (sel.t === 'rec') start = [sel.n];
+  else if (sel.t === 'coll') start = C[sel.c].recs;
+  else start = S[sel.s].colls.flatMap((c) => c.recs);
+  const seen = new Set(start.filter(visibleRec));
+  if (sel.t === 'rec') seen.add(sel.n);
   let front = [...seen];
-  const D = sel.t === 'rec' ? depth : 1;
+  const D = sel.t === 'rec' ? depth : (sel.t === 'coll' ? 1 : 0);
   for (let d = 0; d < D; d++) {
     const next = [];
     for (const i of front) for (const k of [...outE[i], ...inE[i]]) {
       const e = G.edges[k]; if (e[3] && !amb) continue;
       const j = e[0] === i ? e[1] : e[0];
-      if (!seen.has(j) && !hidden.has(topOf(C[N[j].c].file))) { seen.add(j); next.push(j); }
+      if (!seen.has(j) && visibleRec(j)) { seen.add(j); next.push(j); }
     }
     front = next;
   }
   return seen;
 }
 
+const WHITE = new THREE.Color(1, 1, 1), OUTC = new THREE.Color(0xffb347), INC = new THREE.Color(0x5fd7ff);
 function restyle() {
-  if (!recObj) return;
+  if (!nodeObj) return;
   nb = neighborhood();
   const iso = $('#isolate').checked && nb, amb = $('#amb').checked, all = $('#alledges').checked;
-  const hid = (i) => hidden.has(C[N[i].c].cluster.name);
-  const al = recObj.geometry.getAttribute('alpha'), sz = recObj.geometry.getAttribute('size');
-  for (let i = 0; i < N.length; i++) {
-    const c = C[N[i].c];
-    sz.array[i] = c.kind === 'file' && c.count === 1 ? 2.2 : 0.9;
-    if (hid(i)) al.array[i] = 0;
-    else if (!nb) al.array[i] = 0.95;
-    else al.array[i] = nb.has(i) ? 1 : (iso ? 0 : 0.22);
-  }
-  if (sel && sel.t === 'rec') sz.array[sel.n] = 3;
+  const al = nodeObj.geometry.getAttribute('alpha'), sz = nodeObj.geometry.getAttribute('size');
+  VIS.forEach((i, k) => {
+    al.array[k] = !nb ? 0.95 : nb.has(i) ? 1 : (iso ? 0 : 0.12);
+    sz.array[k] = nodeSize(i) * (sel && sel.t === 'rec' && sel.n === i ? 2.2 : 1);
+  });
   al.needsUpdate = true; sz.needsUpdate = true;
-  const B = bodyObj.userData.B, ba = bodyObj.geometry.getAttribute('alpha');
-  const nbColls = nb ? new Set([...nb].map((i) => N[i].c)) : null;
-  B.forEach((b, i) => {
-    const cu = b.t === 'sys' ? b.ref.cluster : b.ref.cluster;
-    let a = hidden.has(cu.name) ? 0 : 1;
-    if (a && iso) a = b.t === 'coll' ? (nbColls.has(b.ref.i) ? 0.8 : 0.05) : 0.15;
-    if (b.t === 'coll' && sel && sel.t === 'coll' && sel.c === b.ref.i) a = 1;
-    ba.array[i] = a;
-  });
-  ba.needsUpdate = true;
   const ea = edgeObj.geometry.getAttribute('alpha'), ec = edgeObj.geometry.getAttribute('color');
-  const hiOut = new THREE.Color(0xffb347), hiIn = new THREE.Color(0x5fd7ff);
-  const focus = sel ? (sel.t === 'rec' ? new Set([sel.n]) : new Set(C[sel.c].recs)) : null;
-  G.edges.forEach((e, k) => {
-    let a, colr;
-    const [s, d, , am] = e;
-    if ((am && !amb) || hid(s) || hid(d)) a = 0;
+  const focus = sel ? (sel.t === 'rec' ? new Set([sel.n]) : null) : null;
+  hiEdges = [];
+  edgeList.forEach((k, j) => {
+    const [s, d, , am] = G.edges[k];
+    let a, c1 = sysOf(s).color3, c2 = sysOf(d).color3;
+    if (am && !amb) a = 0;
     else if (nb && nb.has(s) && nb.has(d)) {
-      a = am ? 0.35 : 0.85;
-      colr = focus.has(s) ? hiOut : focus.has(d) ? hiIn : new THREE.Color(0x9aa7d6);
-    } else a = (!all || iso) ? 0 : (am ? 0.025 : 0.06) * (nb ? 0.5 : 1);
-    if (!colr) colr = clusterColor(C[N[s].c].cluster, 0.6, 0.7);
-    ea.array[k * 2] = ea.array[k * 2 + 1] = a;
-    ec.array.set([colr.r, colr.g, colr.b, colr.r, colr.g, colr.b], k * 6);
+      a = am ? 0.3 : 0.75;
+      if (focus && focus.has(s)) { c1 = c2 = OUTC; hiEdges.push(k); } else if (focus && focus.has(d)) { c1 = c2 = INC; hiEdges.push(k); }
+      else if (!focus) hiEdges.push(k);
+    } else a = (!all || iso) ? 0 : (am ? 0.03 : 0.11) * (nb ? 0.35 : 1);
+    ea.array[j * 2] = ea.array[j * 2 + 1] = a;
+    ec.array.set([c1.r, c1.g, c1.b, c2.r, c2.g, c2.b], j * 6);
   });
+  if (hiEdges.length > 1500) hiEdges = hiEdges.slice(0, 1500);
   ea.needsUpdate = true; ec.needsUpdate = true;
+  $('#stats').textContent = `показано ${VIS.length} из ${N.length} записей · связей ${edgeList.length}` +
+    (G.errors.length ? ` · ошибок ${G.errors.length}` : '');
   labelsDirty = true;
+}
+
+function updateParticles(t) {
+  if (!partObj) return;
+  const pa = partObj.geometry.getAttribute('position'), pc = partObj.geometry.getAttribute('color'), pl = partObj.geometry.getAttribute('alpha');
+  const n = pl.count, E = hiEdges.length;
+  for (let k = 0; k < n; k++) {
+    if (!E || k >= E * 2) { pl.array[k] = 0; continue; }
+    const e = G.edges[hiEdges[k % E]], ph = ((t * 0.00045) + (k / E) * 0.5 + (k % E) * 0.137) % 1;
+    const s = e[0], d = e[1];
+    pa.array[k * 3] = P[s * 3] + (P[d * 3] - P[s * 3]) * ph;
+    pa.array[k * 3 + 1] = P[s * 3 + 1] + (P[d * 3 + 1] - P[s * 3 + 1]) * ph;
+    pa.array[k * 3 + 2] = P[s * 3 + 2] + (P[d * 3 + 2] - P[s * 3 + 2]) * ph;
+    const c = sel && sel.t === 'rec' ? (s === sel.n ? OUTC : INC) : sysOf(s).color3;
+    pc.array.set([c.r, c.g, c.b], k * 3); pl.array[k] = 0.9;
+  }
+  pa.needsUpdate = true; pc.needsUpdate = true; pl.needsUpdate = true;
 }
 
 // ------------------------------------------------------------------ подписи, наведение, выбор
@@ -321,90 +342,84 @@ const tmpV = new THREE.Vector3();
 function toScreen(x, y, z) {
   tmpV.set(x, y, z).project(camera);
   if (tmpV.z > 1 || tmpV.z < -1) return null;
-  const w = view.clientWidth, h = view.clientHeight;
-  return [(tmpV.x + 1) / 2 * w, (1 - tmpV.y) / 2 * h];
+  return [(tmpV.x + 1) / 2 * view.clientWidth, (1 - tmpV.y) / 2 * view.clientHeight];
 }
 
 function updateLabels() {
   const cam = camera.position, out = [];
   const iso = $('#isolate').checked && nb;
-  for (const b of bodies) {
-    const cu = b.t === 'clu' ? b.ref : b.t === 'sys' ? b.ref.cluster : b.ref.cluster;
-    if (hidden.has(cu.name)) continue;
-    const d = cam.distanceTo(b.pos);
-    let pri;
-    if (b.t === 'clu') pri = 0;
-    else if (b.t === 'sys') { if (cu.systems.length === 1 || d > b.r * 7) continue; pri = 1; }
-    else {
-      if (iso && !(sel && sel.t === 'coll' && sel.c === b.ref.i) && ![...b.ref.recs].some((i) => nb.has(i))) continue;
-      if (d > (b.r + 8) * 9) continue; pri = 2;
-    }
-    const s = toScreen(b.pos.x, b.pos.y, b.pos.z); if (!s) continue;
-    const name = b.t === 'clu' ? b.ref.name : b.t === 'sys' ? b.ref.dir : (b.ref.kind === 'file' ? b.ref.file.split('/').pop() : b.ref.kind);
-    out.push({ s, d, pri, name, cls: 'c' + pri });
+  for (const s of S) {
+    if (!s.center || !sysOn.has(s.id)) continue;
+    if (iso && !(sel && sel.t === 'sys' && S[sel.s] === s)) continue;
+    const p = toScreen(s.center.x, s.center.y, s.center.z); if (!p) continue;
+    out.push({ s: p, d: 0, pri: 0, name: s.label, color: s.color });
   }
-  const recLimit = 220;
+  const camD = cam.distanceTo(controls.target);
+  for (const c of C) {
+    if (!c.center || !sysOn.has(S[c.sys].id) || c.kind === 'file' || c.recs.length < 3) continue;
+    const d = cam.distanceTo(c.center);
+    if (d > 650 || (iso && !c.recs.some((i) => nb.has(i)))) continue;
+    const p = toScreen(c.center.x, c.center.y, c.center.z); if (!p) continue;
+    out.push({ s: p, d, pri: 1, name: c.kind, color: S[c.sys].color });
+  }
   const cand = [];
-  for (let i = 0; i < N.length; i++) {
-    const c = C[N[i].c];
-    if (hidden.has(c.cluster.name)) continue;
+  for (const i of VIS) {
     const inNb = nb && nb.has(i);
     if (iso && !inNb) continue;
     const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
-    const dx = x - cam.x, dy = y - cam.y, dz = z - cam.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
-    if (!inNb && d > Math.max(25, c.moonR * 4)) continue;
-    if (inNb && d > 2500) continue;
-    cand.push([inNb ? d * 0.2 : d, i]);
+    const d = Math.hypot(x - cam.x, y - cam.y, z - cam.z);
+    const reach = 90 + 30 * Math.sqrt(N[i].deg);
+    if (!inNb && d > reach) continue;
+    cand.push([(inNb ? 0.3 : 1) * d / (1 + Math.sqrt(N[i].deg)), i, d]);
   }
   cand.sort((a, b) => a[0] - b[0]);
-  for (const [d, i] of cand.slice(0, recLimit)) {
-    const s = toScreen(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); if (!s) continue;
-    out.push({ s, d, pri: 3, name: N[i].id, cls: sel && sel.t === 'rec' && sel.n === i ? 'sel' : '' });
+  for (const [, i, d] of cand.slice(0, 260)) {
+    const p = toScreen(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); if (!p) continue;
+    out.push({ s: p, d, pri: 2, name: N[i].id, cls: sel && sel.t === 'rec' && sel.n === i ? 'sel' : '' });
   }
   out.sort((a, b) => a.pri - b.pri || a.d - b.d);
-  const placed = [];
-  const w = view.clientWidth, h = view.clientHeight;
+  const placed = [], w = view.clientWidth, h = view.clientHeight;
   labelsEl.textContent = '';
   for (const o of out) {
     const [x, y] = o.s;
     if (x < 0 || y < 0 || x > w || y > h) continue;
-    const bw = o.name.length * (o.pri === 0 ? 9 : 6.5) / 2, bh = o.pri === 0 ? 11 : 8;
+    const bw = o.name.length * (o.pri === 0 ? 9.5 : 6.5) / 2 + 4, bh = o.pri === 0 ? 12 : 8;
     if (o.cls !== 'sel' && placed.some((p) => Math.abs(p[0] - x) < p[2] + bw && Math.abs(p[1] - y) < p[3] + bh)) continue;
     placed.push([x, y, bw, bh]);
-    const e = el('div', { class: 'lbl ' + o.cls }, o.name);
+    const e = el('div', { class: `lbl c${o.pri} ${o.cls || ''}` }, o.name);
+    if (o.color && o.pri < 2) e.style.color = o.color;
     e.style.left = x + 'px'; e.style.top = y + 'px';
     labelsEl.append(e);
-    if (placed.length > 320) break;
+    if (placed.length > 300) break;
   }
+  void camD;
 }
 
+let pxScale = 400;
 function pick(mx, my) {
-  const w = view.clientWidth, h = view.clientHeight;
-  const scale = h / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+  if (!nodeObj) return null;
   let best = null, bd = 1e9;
-  const al = recObj.geometry.getAttribute('alpha').array;
+  const al = nodeObj.geometry.getAttribute('alpha').array, sz = nodeObj.geometry.getAttribute('size').array;
   const camv = new THREE.Vector3();
-  const test = (x, y, z, sizeW, a, hit) => {
-    if (a < 0.05) return;
-    const s = toScreen(x, y, z); if (!s) return;
-    camv.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
-    const px = Math.min(90, Math.max(2, sizeW * scale / -camv.z));
+  VIS.forEach((i, k) => {
+    if (al[k] < 0.05) return;
+    const s = toScreen(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); if (!s) return;
+    camv.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).applyMatrix4(camera.matrixWorldInverse);
+    const px = Math.min(120, Math.max(1.5, sz[k] * pxScale / -camv.z)) * 0.35;
     const d = Math.hypot(s[0] - mx, s[1] - my);
-    if (d < px / 2 + 4 && d < bd) { bd = d; best = hit; }
-  };
-  for (let i = 0; i < N.length; i++) test(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], recObj.geometry.getAttribute('size').array[i], al[i], { t: 'rec', n: i });
-  const B = bodyObj.userData.B, ba = bodyObj.geometry.getAttribute('alpha').array, bs = bodyObj.geometry.getAttribute('size').array;
-  B.forEach((b, i) => { if (b.t === 'coll') test(b.pos.x, b.pos.y, b.pos.z, bs[i] * 0.6, ba[i], { t: 'coll', c: b.ref.i }); });
+    if (d < px + 4 && d < bd) { bd = d; best = { t: 'rec', n: i }; }
+  });
   return best;
 }
 
 let down = null;
-renderer.domElement.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; stopRotate(); });
+renderer.domElement.addEventListener('wheel', stopRotate);
 renderer.domElement.addEventListener('pointerup', (e) => {
   if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4 || e.button !== 0) return;
   const r = renderer.domElement.getBoundingClientRect();
   const hit = pick(e.clientX - r.left, e.clientY - r.top);
-  if (hit) select(hit, false); else { sel = null; cur = null; restyle(); renderPanel(); }
+  if (hit) select(hit, false); else { sel = null; cur = null; restyle(); renderPanel(); renderLegend(); }
 });
 renderer.domElement.addEventListener('dblclick', (e) => {
   const r = renderer.domElement.getBoundingClientRect();
@@ -414,67 +429,103 @@ renderer.domElement.addEventListener('dblclick', (e) => {
 const hoverEl = $('#hover');
 let hoverT = 0;
 renderer.domElement.addEventListener('pointermove', (e) => {
-  const now = performance.now(); if (now - hoverT < 50 || !recObj) return; hoverT = now;
+  const now = performance.now(); if (now - hoverT < 60 || !nodeObj) return; hoverT = now;
   const r = renderer.domElement.getBoundingClientRect();
   const hit = pick(e.clientX - r.left, e.clientY - r.top);
   if (!hit) { hoverEl.style.display = 'none'; return; }
-  hoverEl.textContent = hit.t === 'rec' ? `${N[hit.n].id}  ·  ${C[N[hit.n].c].label}` : `${C[hit.c].label}  (${C[hit.c].count})`;
+  const n = N[hit.n];
+  hoverEl.textContent = `${n.id} · ${C[n.c].label} · связей ${outE[n.i].length + inE[n.i].length}`;
+  hoverEl.style.borderColor = sysOf(n.i).color;
   hoverEl.style.display = 'block';
   hoverEl.style.left = (e.clientX - r.left + 14) + 'px'; hoverEl.style.top = (e.clientY - r.top + 10) + 'px';
 });
 
-// полёт камеры
 let fly = null;
 function flyTo(pos, dist) {
+  if (!pos) return;
+  stopRotate();
   const dir = camera.position.clone().sub(controls.target).normalize();
-  fly = { t0: performance.now(), dur: 700, fromT: controls.target.clone(), fromP: camera.position.clone(),
-    toT: pos.clone(), toP: pos.clone().add(dir.multiplyScalar(Math.max(dist, 6))) };
+  fly = { t0: performance.now(), dur: 900, fromT: controls.target.clone(), fromP: camera.position.clone(),
+    toT: pos.clone(), toP: pos.clone().add(dir.multiplyScalar(Math.max(dist, 20))) };
 }
-function recPos(i) { return new THREE.Vector3(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); }
+function recPos(i) { return Number.isNaN(P[i * 3]) ? null : new THREE.Vector3(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); }
+function spanOf(recs) {
+  let c = new THREE.Vector3(), k = 0;
+  for (const i of recs) { const p = recPos(i); if (p) { c.add(p); k++; } }
+  if (!k) return null;
+  c.divideScalar(k);
+  let r = 0; for (const i of recs) { const p = recPos(i); if (p) r = Math.max(r, p.distanceTo(c)); }
+  return [c, r];
+}
 
 function select(hit, go) {
   sel = hit;
   if (hit.t === 'rec') {
-    const c = C[N[hit.n].c];
-    if (go) flyTo(recPos(hit.n), Math.max(18, c.moonR * 1.6));
+    if (!visibleRec(hit.n)) { sysOn.add(sysOf(hit.n).id); tagOn.clear(); renderTags(); startSim(0.3); }
+    if (go) flyTo(recPos(hit.n), 110);
     loadRecord(hit.n);
   } else {
     cur = null;
-    if (go) flyTo(C[hit.c].pos, C[hit.c].moonR * 3 + 20);
+    const recs = hit.t === 'coll' ? C[hit.c].recs : S[hit.s].colls.flatMap((c) => c.recs);
+    const sp = spanOf(recs);
+    if (go && sp) flyTo(sp[0], sp[1] * 2.4 + 60);
     renderPanel();
   }
-  restyle();
+  restyle(); renderLegend();
 }
 
-// ------------------------------------------------------------------ дерево слева
-function renderTree() {
-  const t = $('#tree'); t.textContent = '';
-  for (const cu of clusters) {
-    const k = clusterColor(cu, 0.62, 0.7);
-    const total = cu.systems.reduce((a, s) => a + s.colls.reduce((b, c) => b + c.count, 0), 0);
-    const kids = el('div', { class: 'tree-kids', style: 'display:none' });
-    const cb = el('input', { type: 'checkbox', title: 'показать/скрыть', onclick: (e) => e.stopPropagation(),
-      onchange: (e) => { e.target.checked ? hidden.delete(cu.name) : hidden.add(cu.name); restyle(); } });
-    cb.checked = !hidden.has(cu.name);
-    t.append(el('div', { class: 'tree-row', ondblclick: () => flyTo(cu.pos, cu.ext * 2.2),
-      onclick: () => { kids.style.display = kids.style.display === 'none' ? '' : 'none'; } },
-    cb, el('span', { class: 'dot', style: `background:#${k.getHexString()}` }), el('b', {}, cu.name), el('span', { class: 'cnt' }, total)), kids);
-    for (const s of cu.systems) {
-      const sk = el('div', { class: 'tree-kids', style: cu.systems.length > 1 ? 'display:none' : '' });
-      if (cu.systems.length > 1) {
-        kids.append(el('div', { class: 'tree-row', ondblclick: () => flyTo(s.pos, s.ext * 2.2),
-          onclick: () => { sk.style.display = sk.style.display === 'none' ? '' : 'none'; flyTo(s.pos, s.ext * 2.2); } },
-        '▸ ', s.dir, el('span', { class: 'cnt' }, s.colls.reduce((b, c) => b + c.count, 0))));
-      }
-      kids.append(sk);
-      for (const c of [...s.colls].sort((a, b) => a.label.localeCompare(b.label))) {
-        sk.append(el('div', { class: 'tree-row', title: c.label, onclick: () => select({ t: 'coll', c: c.i }, true) },
-          c.kind === 'file' ? c.file.split('/').pop() : c.label.split('/').pop(), el('span', { class: 'cnt' }, c.count)));
+// ------------------------------------------------------------------ легенда систем и теги
+function renderLegend() {
+  const box = $('#legend'); box.textContent = '';
+  const all = el('input', { type: 'checkbox' });
+  all.checked = S.every((s) => sysOn.has(s.id) || !s.count);
+  all.onchange = () => { for (const s of S) all.checked ? sysOn.add(s.id) : sysOn.delete(s.id); afterFilter(); };
+  box.append(el('div', { class: 'legend-head' }, el('label', {}, all, ' все системы'), el('span', { class: 'mut' }, 'клик — показать, ▸ — коллекции')));
+  for (const s of S) {
+    if (!s.count) continue;
+    const cb = el('input', { type: 'checkbox', onclick: (e) => e.stopPropagation() });
+    cb.checked = sysOn.has(s.id);
+    cb.onchange = () => { cb.checked ? sysOn.add(s.id) : sysOn.delete(s.id); afterFilter(); };
+    const kids = el('div', { class: 'tree-kids', style: s.open ? '' : 'display:none' });
+    const isSel = sel && sel.t === 'sys' && S[sel.s] === s;
+    box.append(el('div', { class: 'legend-item' + (sysOn.has(s.id) ? '' : ' dimmed') + (isSel ? ' on' : '') },
+      cb, el('span', { class: 'legend-dot', style: `background:${s.color};box-shadow:0 0 8px ${s.color}` }),
+      el('span', { class: 'legend-label', onclick: () => { if (!sysOn.has(s.id)) { sysOn.add(s.id); afterFilter(); } select({ t: 'sys', s: s.i }, true); } }, s.label),
+      el('span', { class: 'legend-count' }, s.count),
+      el('span', { class: 'legend-open', onclick: () => { s.open = !s.open; renderLegend(); } }, s.open ? '▾' : '▸')), kids);
+    if (s.open) {
+      for (const c of [...s.colls].sort((a, b) => b.count - a.count)) {
+        kids.append(el('div', { class: 'tree-row' + (sel && sel.t === 'coll' && sel.c === c.i ? ' on' : ''), title: c.label,
+          onclick: () => select({ t: 'coll', c: c.i }, true) },
+        c.kind === 'file' ? c.file.split('/').pop() : c.kind, el('span', { class: 'mut' }, ' ' + c.file.replace(/\.json$/, '')), el('span', { class: 'cnt' }, c.count)));
       }
     }
   }
 }
 
+function renderTags() {
+  const box = $('#tagchips'); box.textContent = '';
+  for (const t of tagOn) box.append(el('span', { class: 'chip on', title: 'убрать', onclick: () => { tagOn.delete(t); renderTags(); afterFilter(); } }, '#' + t, ' ×'));
+}
+$('#tagin').addEventListener('change', (e) => {
+  const t = e.target.value.trim(); e.target.value = '';
+  if (t) { tagOn.add(t); renderTags(); afterFilter(); }
+});
+
+function afterFilter() { startSim(0.5); renderLegend(); }
+
+function sysPanel(s) {
+  const box = el('div', {},
+    el('h3', {}, el('span', { class: 'legend-dot', style: `display:inline-block;background:${s.color}` }), ' ', s.label, ' ', el('small', {}, `${s.count} записей`)),
+    el('div', { class: 'path' }, 'Каталог систем: tools/content_graph/systems.json (регэкспы по «файл#вид»)'));
+  for (const c of [...s.colls].sort((a, b) => b.count - a.count)) {
+    box.append(el('div', { class: 'link', style: 'cursor:pointer', onclick: () => select({ t: 'coll', c: c.i }, true) },
+      el('span', { class: 'f' }, c.count), c.kind === 'file' ? c.file : c.label));
+  }
+  return box;
+}
+
+// ------------------------------------------------------------------ панель справа
 // ------------------------------------------------------------------ панель справа
 for (const b of document.querySelectorAll('#tabs button')) {
   b.onclick = () => { tab = b.dataset.tab; for (const x of document.querySelectorAll('#tabs button')) x.classList.toggle('on', x === b); renderPanel(); };
@@ -495,10 +546,10 @@ function header() {
   if (!cur || cur.error) return el('div', { class: 'err' }, cur ? cur.error : '');
   const c = C[cur.coll];
   return el('div', {},
-    el('h3', {}, cur.id, ' ', el('small', {}, c.kind)),
+    el('h3', {}, el('span', { class: 'dot', style: `background:${S[c.sys].color}` }), ' ', cur.id, ' ', el('small', {}, `${c.kind} · ${S[c.sys].label} · связей ${outE[cur.n].length + inE[cur.n].length}`)),
     el('div', { class: 'path' }, cur.file, ' › ', JSON.stringify(cur.path)),
     el('div', { class: 'row' },
-      el('button', { onclick: () => flyTo(recPos(cur.n), Math.max(18, c.moonR * 1.6)) }, 'лететь'),
+      el('button', { onclick: () => flyTo(recPos(cur.n), 70) }, 'лететь'),
       c.kind !== 'file' && el('button', { onclick: () => newRecord(c, cur.value) }, 'дублировать'),
       c.kind !== 'file' && el('button', { class: 'danger', onclick: deleteRecord }, 'удалить запись')));
 }
@@ -506,6 +557,7 @@ function header() {
 function renderPanel() {
   const p = $('#panel'); p.textContent = '';
   if (sel && sel.t === 'coll' && !cur) return p.append(collPanel(C[sel.c]));
+  if (sel && sel.t === 'sys' && !cur) return p.append(sysPanel(S[sel.s]));
   if (!cur) return p.append(el('div', { class: 'hint' }, 'Выбери запись или коллекцию.'));
   if (tab === 'file') return p.append(filePanel(cur.file));
   p.append(header());
@@ -518,12 +570,10 @@ function renderPanel() {
 
 function collPanel(c) {
   const box = el('div', {},
-    el('h3', {}, c.kind === 'file' ? c.file.split('/').pop() : c.kind, ' ', el('small', {}, `${c.count} записей`)),
+    el('h3', {}, c.kind === 'file' ? c.file.split('/').pop() : c.kind, ' ', el('small', {}, `${c.count} записей · ${S[c.sys].label}`)),
     el('div', { class: 'path' }, c.file, c.path.length ? ' › ' + JSON.stringify(c.path) : '', c.map ? '  (карта id → объект)' : ''),
     el('div', { class: 'row' },
       c.kind !== 'file' && el('button', { class: 'primary', onclick: () => newRecord(c, null) }, '+ новая запись'),
-      el('button', { onclick: () => { expand.set(c.i, (expand.get(c.i) || 1) >= 3 ? 1 : 3); relayout(); } },
-        (expand.get(c.i) || 1) >= 3 ? 'собрать спутники' : 'разобрать (разлёт ×3)'),
       el('button', { onclick: () => { cur = null; tab = 'file'; renderFileOnly(c.file); } }, 'файл целиком')));
   const list = el('div', {});
   for (const i of c.recs.slice(0, 1500)) list.append(chipFor(i));
@@ -657,7 +707,7 @@ async function write(url, body) {
   $('#undoN').textContent = r.undo ? `(${r.undo})` : '';
   if (r.validate) {
     const last = r.validate.out.split('\n').filter((l) => l.includes('ИТОГ')).pop() || '';
-    status(r.validate.code === 0, (r.changed === false ? 'без изменений · ' : 'записано ' + body.file + ' · ') + 'валидатор: ' + (last || ('код ' + r.validate.code)), r.validate.out);
+    status(r.validate.code === 0, (r.changed === false ? 'без изменений · ' : 'записано ' + (r.file || '') + ' · ') + 'валидатор: ' + (last || ('код ' + r.validate.code)), r.validate.out);
   } else status(true, r.changed === false ? 'без изменений' : 'записано ' + (body.file || ''));
   await reload();
   return r;
@@ -673,7 +723,11 @@ function newRecord(c, template) {
   if (!id) return;
   let v;
   if (c.map) v = base ? JSON.parse(JSON.stringify(base)) : {};
-  else { v = base ? JSON.parse(JSON.stringify(base)) : {}; v = { id, ...Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'id')) }; }
+  else {
+    const key = c.id_key || 'id';
+    v = base ? JSON.parse(JSON.stringify(base)) : {};
+    v = { [key]: id, ...Object.fromEntries(Object.entries(v).filter(([k]) => k !== key)) };
+  }
   pendingSelect = { file: c.file, id };
   write('/api/set', { file: c.file, path: c.map ? [...c.path, id] : [...c.path, '-'], value: v });
 }
@@ -720,25 +774,27 @@ function removeLink(id) {
 
 $('#undo').onclick = async () => { await write('/api/undo', {}); };
 
+
 // ------------------------------------------------------------------ перезагрузка и поиск
 let pendingSelect = null;
 async function reload() {
-  const keep = pendingSelect || (cur ? { file: cur.file, id: cur.id } : null);
+  const keepSel = pendingSelect || (cur ? { file: cur.file, id: cur.id } : null);
   const keepColl = sel && sel.t === 'coll' ? C[sel.c].label : null;
+  const keepSys = sel && sel.t === 'sys' ? S[sel.s].id : null;
   pendingSelect = null;
   ingest(await api('/api/graph'));
-  layout(); buildScene(); renderTree();
   sel = null; cur = null;
-  if (keep) {
-    const i = (byId.get(keep.id) || []).find((j) => C[N[j].c].file === keep.file);
+  startSim(0.25);
+  if (keepSel) {
+    const i = (byId.get(keepSel.id) || []).find((j) => C[N[j].c].file === keepSel.file);
     if (i !== undefined) { sel = { t: 'rec', n: i }; await loadRecord(i); }
   } else if (keepColl) {
     const c = C.find((x) => x.label === keepColl); if (c) sel = { t: 'coll', c: c.i };
+  } else if (keepSys) {
+    const s = S.find((x) => x.id === keepSys); if (s) sel = { t: 'sys', s: s.i };
   }
-  restyle(); renderPanel();
+  restyle(); renderPanel(); renderLegend();
 }
-
-function relayout() { layout(); buildScene(); }
 
 $('#search').addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
@@ -746,31 +802,45 @@ $('#search').addEventListener('keydown', (e) => {
   if (q.startsWith('@')) { const c = C.find((x) => x.label === q.slice(1)); if (c) select({ t: 'coll', c: c.i }, true); return; }
   let hits = byId.get(q);
   if (!hits) hits = N.filter((n) => n.id.includes(q)).map((n) => n.i);
-  // сначала записи из списков с id (а не из карт), затем самые упоминаемые
-  if (hits) hits = [...hits].sort((a, b) => (C[N[a].c].map - C[N[b].c].map) || (inE[b].length - inE[a].length));
+  if (hits) hits = [...hits].sort((a, b) => (visibleRec(b) - visibleRec(a)) || (C[N[a].c].map - C[N[b].c].map) || (N[b].deg - N[a].deg));
   if (hits && hits.length) select({ t: 'rec', n: hits[0] }, true);
   else { const c = C.find((x) => x.label.includes(q)); if (c) select({ t: 'coll', c: c.i }, true); else status(false, 'не найдено: ' + q); }
 });
 for (const id of ['#amb', '#alledges', '#isolate', '#depth']) $(id).addEventListener('change', restyle);
-$('#spread').addEventListener('change', relayout);
-$('#home').onclick = () => flyTo(new THREE.Vector3(), galaxyR * 2.6);
+$('#linked').addEventListener('change', afterFilter);
+$('#spread').addEventListener('change', () => startSim(0.6));
+$('#home').onclick = () => { sel = null; cur = null; restyle(); renderPanel(); renderLegend(); fitAll(); };
+$('#rotate').addEventListener('change', (e) => { controls.autoRotate = e.target.checked; });
+function stopRotate() { controls.autoRotate = false; $('#rotate').checked = false; }
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && document.activeElement.tagName !== 'TEXTAREA') { sel = null; cur = null; restyle(); renderPanel(); }
+  if (e.key === 'Escape' && !['TEXTAREA', 'INPUT'].includes(document.activeElement.tagName)) { sel = null; cur = null; restyle(); renderPanel(); renderLegend(); }
 });
 
+function fitAll() {
+  const sp = spanOf(VIS);
+  if (sp) flyTo(sp[0], sp[1] * 2.1 + 100);
+}
+
 // ------------------------------------------------------------------ цикл
+function resizeScale() {
+  const h = view.clientHeight;
+  pxScale = h / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+  for (const o of [nodeObj, partObj, starObj]) if (o) o.material.uniforms.uScale.value = pxScale;
+}
 function resize() {
   const w = view.clientWidth, h = view.clientHeight;
-  renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
-  const scale = h / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
-  for (const o of [recObj, bodyObj]) if (o) o.material.uniforms.uScale.value = scale;
-  labelsDirty = true;
+  renderer.setSize(w, h); composer.setSize(w, h); bloom.setSize(w, h);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  resizeScale(); labelsDirty = true;
 }
 window.addEventListener('resize', resize);
 controls.addEventListener('change', () => { labelsDirty = true; });
 
+let settledFit = false;
 function frame(t) {
   requestAnimationFrame(frame);
+  const moving = tickSim();
+  if (!moving && !settledFit) { settledFit = true; fitAll(); }
   if (fly) {
     const k = Math.min(1, (t - fly.t0) / fly.dur), e = k * k * (3 - 2 * k);
     controls.target.lerpVectors(fly.fromT, fly.toT, e);
@@ -779,15 +849,21 @@ function frame(t) {
     labelsDirty = true;
   }
   controls.update();
-  renderer.render(scene, camera);
-  if (labelsDirty && t - lastLabels > 90) { lastLabels = t; labelsDirty = false; updateLabels(); }
+  if (controls.autoRotate) labelsDirty = true;
+  updateParticles(t);
+  composer.render();
+  if (labelsDirty && t - lastLabels > 100) { lastLabels = t; labelsDirty = false; updateLabels(); }
 }
 
 (async () => {
   ingest(await api('/api/graph'));
-  layout(); buildScene(); renderTree(); resize();
-  camera.position.set(0, galaxyR * 1.4, galaxyR * 2.2); controls.target.set(0, 0, 0);
-  if (G.errors.length) status(false, 'битые JSON: ' + G.errors.map((e) => e.file).join(', '), G.errors.map((e) => e.file + ': ' + e.error).join('\n'));
+  resize();
+  startSim(1);
+  camera.position.set(0, 600, 1700); controls.target.set(0, 0, 0);
+  controls.autoRotate = true;
+  renderLegend();
+  if (G.errors.length) status(false, 'ошибки: ' + G.errors.map((e) => e.file).join(', '), G.errors.map((e) => e.file + ': ' + e.error).join('\n'));
   else status(true, 'загружено ' + G.root);
+  window.__cg = { get N() { return N; }, get VIS() { return VIS; }, get sim() { return sim; }, S: () => S, select, sysOn, tagOn, afterFilter };
   requestAnimationFrame(frame);
 })();

@@ -1,5 +1,5 @@
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: #06070c; color: #d7dbe6; font: 13px/1.35 system-ui, "Segoe UI", sans-serif; overflow: hidden; }
+html, body { margin: 0; height: 100%; background: #03040a; color: #d7dbe6; font: 13px/1.35 system-ui, "Segoe UI", sans-serif; overflow: hidden; }
 #top { position: fixed; left: 0; right: 0; top: 0; height: 40px; display: flex; gap: 12px; align-items: center; padding: 0 10px;
   background: #0d1019; border-bottom: 1px solid #222838; z-index: 5; white-space: nowrap; }
 #top input#search { width: 320px; }
@@ -7,15 +7,12 @@ input, select, textarea, button { background: #151a26; color: #d7dbe6; border: 1
 button { cursor: pointer; } button:hover { background: #202842; }
 button.danger { border-color: #7a2c2c; } button.primary { border-color: #3f6fd8; }
 #stats { color: #7d869c; margin-left: auto; }
-#left { position: fixed; top: 40px; bottom: 26px; left: 0; width: 260px; overflow: auto; background: #0b0d15ee; border-right: 1px solid #222838; z-index: 4; padding: 6px 4px; }
+#left { position: fixed; top: 40px; bottom: 26px; left: 0; width: 280px; overflow: auto; background: #0d0e1ce6; border-right: 1px solid #222838; z-index: 4; padding: 6px 4px; }
 #right { position: fixed; top: 40px; bottom: 26px; right: 0; width: 460px; display: flex; flex-direction: column; background: #0b0d15f2; border-left: 1px solid #222838; z-index: 4; }
-#view { position: fixed; top: 40px; bottom: 26px; left: 260px; right: 460px; }
+#view { position: fixed; top: 40px; bottom: 26px; left: 280px; right: 460px; }
 #view canvas { display: block; }
 #labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .lbl { position: absolute; transform: translate(-50%, -130%); white-space: nowrap; font-size: 11px; color: #c8cfdf; text-shadow: 0 0 3px #000, 0 0 3px #000; }
-.lbl.c0 { font-size: 16px; font-weight: 600; color: #fff; }
-.lbl.c1 { font-size: 13px; color: #e7ebf5; }
-.lbl.c2 { font-size: 12px; color: #b7c3ff; }
 .lbl.sel { color: #ffd76a; font-weight: 600; }
 #hover { position: absolute; pointer-events: none; padding: 3px 6px; background: #000c; border: 1px solid #333c55; border-radius: 4px; display: none; font-size: 12px; }
 #tabs { display: flex; border-bottom: 1px solid #222838; }
@@ -50,3 +47,26 @@ textarea.code { width: 100%; height: calc(100% - 40px); min-height: 300px; font:
 table.loc { width: 100%; border-collapse: collapse; } table.loc td { border-bottom: 1px solid #161b29; padding: 2px; vertical-align: top; }
 table.loc td:first-child { color: #9fb2ff; font-size: 11px; width: 38%; word-break: break-all; }
 table.loc textarea { width: 100%; font: 12px/1.3 Consolas, monospace; min-height: 24px; }
+
+/* LR-267: легенда систем в духе graphify */
+.brand { color: #cfd8ff; letter-spacing: .03em; }
+#top, #status { background: #0f0f1a; border-color: #2a2a4e; }
+#left, #right { border-color: #2a2a4e; background: #12122299; backdrop-filter: blur(6px); }
+.sec { font-size: 12px; color: #8f95b5; text-transform: uppercase; letter-spacing: .06em; margin: 8px 6px 6px; }
+.legend-head { display: flex; justify-content: space-between; font-size: 12px; color: #aaa; margin: 0 6px 4px; }
+.legend-item { display: flex; align-items: center; gap: 7px; padding: 3px 6px; border-radius: 4px; font-size: 12.5px; }
+.legend-item:hover { background: #2a2a4e; }
+.legend-item.on { background: #24244a; }
+.legend-item.dimmed { opacity: .38; }
+.legend-dot { width: 11px; height: 11px; border-radius: 50%; flex: none; }
+.legend-label { flex: 1; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.legend-count { color: #777; font-size: 11px; }
+.legend-open { cursor: pointer; color: #8f95b5; padding: 0 3px; }
+.tree-row.on { background: #24244a; }
+#tagin { width: calc(100% - 12px); margin: 0 6px; }
+#tagchips { margin: 6px; }
+.chip.on { background: #3a3470; }
+.lbl.c0 { font-size: 17px; font-weight: 700; letter-spacing: .02em; text-shadow: 0 0 10px #000, 0 0 4px #000; }
+.lbl.c1 { font-size: 12px; opacity: .9; }
+.lbl.c2 { font-size: 11px; color: #d9def0; }
+h3 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }

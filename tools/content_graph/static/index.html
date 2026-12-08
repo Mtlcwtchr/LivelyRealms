@@ -9,27 +9,36 @@
 </head>
 <body>
 <div id="top">
-  <b>Граф контента</b>
+  <b class="brand">✦ Граф контента</b>
   <input id="search" list="ids" placeholder="поиск id / коллекции  (Enter — лететь)" autocomplete="off">
   <datalist id="ids"></datalist>
-  <label>глубина <select id="depth"><option>1</option><option selected>2</option><option>3</option></select></label>
-  <label>разлёт <input id="spread" type="range" min="0.5" max="4" step="0.1" value="1"></label>
-  <label><input type="checkbox" id="amb"> неоднозначные</label>
+  <label title="на сколько шагов подсвечивать соседей">глубина <select id="depth"><option>1</option><option selected>2</option><option>3</option></select></label>
+  <label title="расстояние между кластерами">разлёт <input id="spread" type="range" min="0.6" max="3" step="0.1" value="1"></label>
+  <label title="связи, где id есть в нескольких коллекциях"><input type="checkbox" id="amb"> неоднозначные</label>
   <label><input type="checkbox" id="alledges" checked> все связи</label>
   <label><input type="checkbox" id="isolate"> только окрестность</label>
-  <button id="home" title="весь контент">⌂</button>
+  <label title="скрыть записи без связей"><input type="checkbox" id="linked"> только связанные</label>
+  <label><input type="checkbox" id="rotate" checked> вращение</label>
+  <button id="home" title="весь граф">⌂</button>
   <button id="undo" title="откатить последнюю запись">↶ откат <span id="undoN"></span></button>
   <span id="stats"></span>
 </div>
-<div id="left"><div id="tree"></div></div>
+<div id="left">
+  <div class="sec">Системы</div>
+  <div id="legend"></div>
+  <div class="sec">Теги записей</div>
+  <input id="tagin" list="tagids" placeholder="тег (food, weapon…) — Enter" autocomplete="off">
+  <datalist id="tagids"></datalist>
+  <div id="tagchips"></div>
+</div>
 <div id="view"><div id="labels"></div><div id="hover"></div></div>
 <div id="right">
   <div id="tabs">
     <button data-tab="fields" class="on">Поля</button><button data-tab="json">JSON</button><button
       data-tab="links">Связи</button><button data-tab="loc">Лок</button><button data-tab="file">Файл</button>
   </div>
-  <div id="panel"><div class="hint">Колесо — зум, ЛКМ — вращать, ПКМ — сдвиг. Клик — выбрать, двойной клик — лететь.
-    Звёзды — папки, планеты — коллекции (файл › ключ), спутники — записи с id.</div></div>
+  <div id="panel"><div class="hint">Колесо — зум, ЛКМ — вращать, ПКМ — сдвиг. Клик — выбрать, двойной клик — лететь, Esc — снять выбор.
+    Цвет — система, размер — число связей. Слева системы-фильтры и теги.</div></div>
 </div>
 <div id="status"><span id="vstate"></span><pre id="vout"></pre></div>
 <script type="module" src="app.js"></script>

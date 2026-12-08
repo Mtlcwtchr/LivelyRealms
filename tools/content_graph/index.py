@@ -44,7 +44,7 @@ def tokens(name):
 
 
 class Collection:
-    __slots__ = ("idx", "file", "path", "kind", "dir", "label", "tok", "is_map", "count")
+    __slots__ = ("idx", "file", "path", "kind", "dir", "label", "tok", "is_map", "count", "id_key", "system")
 
     def __init__(self, idx, file, path, is_map):
         self.idx, self.file, self.path, self.is_map = idx, file, list(path), is_map
@@ -55,10 +55,13 @@ class Collection:
         self.label = file + (" › " + ".".join(str(p) for p in path) if path else "")
         self.tok = tokens(self.kind) | ({singular(stem)} if not named else set())
         self.count = 0
+        self.id_key = "id"
+        self.system = -1
 
     def to_json(self):
         return {"i": self.idx, "file": self.file, "path": self.path, "kind": self.kind, "dir": self.dir,
-                "label": self.label, "map": self.is_map, "count": self.count}
+                "label": self.label, "map": self.is_map, "count": self.count,
+                "id_key": self.id_key, "sys": self.system}
 
 
 class Record:
@@ -68,8 +71,15 @@ class Record:
         self.idx, self.id, self.coll, self.path, self.value = idx, rid, coll, path, value
 
 
-def _is_idlist(v):
-    return isinstance(v, list) and v and all(isinstance(x, dict) and isinstance(x.get("id"), str) for x in v)
+def _id_key(v):
+    """Ключ id у списка записей: "id", иначе "name" (старые файлы items/recipes/traits), иначе None."""
+    if not isinstance(v, list) or not v or not all(isinstance(x, dict) for x in v):
+        return None
+    if all(isinstance(x.get("id"), str) for x in v):
+        return "id"
+    if all(isinstance(x.get("name"), str) and len(x) >= 2 and "id" not in x for x in v):
+        return "name"
+    return None
 
 
 def _is_map(v):
@@ -90,6 +100,16 @@ def _keys_are_refs(d):
     if all(isinstance(x, (int, float)) for x in vals):
         return True
     return all(isinstance(x, (dict, list)) for x in vals) and len(vals) >= 2
+
+
+def _tags(v):
+    """Теги записи для фильтра: строки из поля tags (список или строка)."""
+    t = v.get("tags") if isinstance(v, dict) else None
+    if isinstance(t, str):
+        return [t]
+    if isinstance(t, list):
+        return [x for x in t if isinstance(x, str)][:16]
+    return []
 
 
 class Graph:
@@ -151,6 +171,13 @@ class Graph:
                 self._index_loc(rel, v)
                 continue
             n0 = len(self.recs)
+            if isinstance(v, dict) and isinstance(v.get("id"), str):
+                # файл = одна запись (laws/oath.json, creatures/griffin.json): вид = папка
+                c = self._coll(rel, [], False)
+                c.kind = Path(rel).parent.name or Path(rel).stem
+                c.tok = tokens(c.kind)
+                self._rec(c, v["id"], [], v)
+                continue
             self._scan(rel, v, [], 0)
             if len(self.recs) == n0:                       # файл без записей = нода-файл
                 c = self._coll(rel, [], False)
@@ -167,6 +194,33 @@ class Graph:
         for r in self.recs:
             self._refs(r)
         self._loc_index()
+        self._classify()
+
+    def _classify(self):
+        """Системы (LR-267): systems.json рядом с модулем, первый совпавший регэксп по «файл#вид»."""
+        p = Path(__file__).resolve().parent / "systems.json"
+        try:
+            cat = json.loads(p.read_text(encoding="utf-8"))
+        except Exception as e:
+            cat = {"systems": [], "other": {"id": "other", "label": "Прочее", "color": "#79706E"}, "hidden": []}
+            self.errors.append({"file": "tools/content_graph/systems.json", "error": str(e)})
+        systems = list(cat.get("systems", [])) + [cat.get("other") or {"id": "other", "label": "Прочее"}]
+        pats = []
+        for k, sy in enumerate(systems[:-1]):
+            for rx in sy.get("match", []):
+                try:
+                    pats.append((k, re.compile(rx)))
+                except re.error as e:
+                    self.errors.append({"file": "tools/content_graph/systems.json", "error": "%s: %s" % (rx, e)})
+        counts = [0] * len(systems)
+        for c in self.colls:
+            key = "%s#%s" % (c.file, c.kind)
+            c.system = next((k for k, rx in pats if rx.search(key)), len(systems) - 1)
+            counts[c.system] += c.count
+        hidden = set(cat.get("hidden", []))
+        self.systems = [{"i": k, "id": sy.get("id", str(k)), "label": sy.get("label", sy.get("id")),
+                         "color": sy.get("color", "#888888"), "hidden": sy.get("id") in hidden, "count": counts[k]}
+                        for k, sy in enumerate(systems)]
 
     def _coll(self, rel, path, is_map):
         c = Collection(len(self.colls), rel, path, is_map)
@@ -180,10 +234,12 @@ class Graph:
         return r
 
     def _scan(self, rel, v, path, depth):
-        if _is_idlist(v):
+        key = _id_key(v)
+        if key:
             c = self._coll(rel, path, False)
+            c.id_key = key
             for i, x in enumerate(v):
-                self._rec(c, x["id"], path + [i], x)
+                self._rec(c, x[key], path + [i], x)
             return
         if depth <= MAP_MAX_DEPTH and path and _is_map(v):
             c = self._coll(rel, path, True)
@@ -258,7 +314,7 @@ class Graph:
             elif isinstance(v, dict):
                 keymap = _keys_are_refs(v)
                 for k, x in v.items():
-                    if k == "id" and not sub:
+                    if k == r.coll.id_key and not sub:
                         continue
                     if k.startswith("_"):
                         continue
@@ -319,7 +375,8 @@ class Graph:
         return {
             "root": str(self.root),
             "colls": [c.to_json() for c in self.colls],
-            "nodes": [[r.id, r.coll.idx, r.path] for r in self.recs],
+            "systems": self.systems,
+            "nodes": [[r.id, r.coll.idx, r.path, _tags(r.value)] for r in self.recs],
             "edges": [list(e) for e in self.edges],
             "errors": self.errors,
             "files": self.files,
