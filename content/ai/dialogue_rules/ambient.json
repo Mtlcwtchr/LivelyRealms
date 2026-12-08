@@ -1,0 +1,766 @@
+{
+ "_doc": "LR-259: светская беседа об окружении (src/sim/ambient.hpp). Факты ambient.* (args.ambient = наблюдение obs.<id>): id, topic (weather|season|field|home|work|health|kin|village), mood (glad|sad|alarm|grumble|neutral), scope (self|family|settlement), n (значение сенсора, напр. дней дождя), intensity, days, own (наблюдение говорящего), listeners (собеседника), heard (третьего, услышано), both (видели оба); work / listener_work (ремесло говорящего / слушателя). Акты: small_talk (рассказчик) -> small_talk_agree (видел то же) | small_talk_echo (своё той же темы) | small_talk_reply; ask_life (вопрос игрока) -> small_talk с intent=ask_life | life_fine. Строки: content/loc/<lang>/ambient.json.",
+ "rules": [
+  {
+   "id": "ambient.talk",
+   "when": [
+    "act=small_talk"
+   ],
+   "say": "say.ambient.talk"
+  },
+  {
+   "id": "ambient.talk.glad",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.mood=glad"
+   ],
+   "say": "say.ambient.talk.glad"
+  },
+  {
+   "id": "ambient.talk.sad",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.mood=sad"
+   ],
+   "say": "say.ambient.talk.sad"
+  },
+  {
+   "id": "ambient.talk.alarm",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.mood=alarm"
+   ],
+   "say": "say.ambient.talk.alarm"
+  },
+  {
+   "id": "ambient.talk.grumble",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.mood=grumble"
+   ],
+   "say": "say.ambient.talk.grumble"
+  },
+  {
+   "id": "ambient.talk.neutral",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.mood=neutral"
+   ],
+   "say": "say.ambient.talk.neutral"
+  },
+  {
+   "id": "ambient.talk.heard",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.heard"
+   ],
+   "say": "say.ambient.talk.heard"
+  },
+  {
+   "id": "ambient.talk.heard.sad",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.heard",
+    "ambient.mood=sad|alarm"
+   ],
+   "say": "say.ambient.talk.heard.sad"
+  },
+  {
+   "id": "ambient.talk.heard.glad",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.heard",
+    "ambient.mood=glad"
+   ],
+   "say": "say.ambient.talk.heard.glad"
+  },
+  {
+   "id": "ambient.talk.weather.farmer",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.topic=weather",
+    "ambient.work=farming|gardening"
+   ],
+   "say": "say.ambient.talk.weather.farmer"
+  },
+  {
+   "id": "ambient.talk.weather.pious",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.topic=weather|season",
+    "speaker.trait=pious"
+   ],
+   "say": "say.ambient.talk.weather.pious"
+  },
+  {
+   "id": "ambient.talk.weather.slob",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.topic=weather",
+    "ambient.mood=grumble|alarm",
+    "speaker.trait=lazy"
+   ],
+   "say": "say.ambient.talk.weather.slob"
+  },
+  {
+   "id": "ambient.talk.child",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "speaker.stage=child"
+   ],
+   "say": "say.ambient.talk.child"
+  },
+  {
+   "id": "ambient.talk.elder.grumble",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.mood=grumble",
+    "speaker.stage=elder"
+   ],
+   "say": "say.ambient.talk.elder.grumble"
+  },
+  {
+   "id": "ambient.talk.tender",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "intent=tender"
+   ],
+   "say": "say.ambient.talk.tender"
+  },
+  {
+   "id": "ambient.talk.id.rain_spell",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.id=rain_spell",
+    "!ambient.heard"
+   ],
+   "say": "say.ambient.talk.id.rain_spell"
+  },
+  {
+   "id": "ambient.talk.id.rain_after_drought",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.id=rain_after_drought",
+    "!ambient.heard"
+   ],
+   "say": "say.ambient.talk.id.rain_after_drought"
+  },
+  {
+   "id": "ambient.talk.id.drought",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.id=drought",
+    "!ambient.heard"
+   ],
+   "say": "say.ambient.talk.id.drought"
+  },
+  {
+   "id": "ambient.talk.id.first_snow",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.id=first_snow",
+    "!ambient.heard"
+   ],
+   "say": "say.ambient.talk.id.first_snow"
+  },
+  {
+   "id": "ambient.talk.id.first_frost",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.id=first_frost",
+    "!ambient.heard"
+   ],
+   "say": "say.ambient.talk.id.first_frost"
+  },
+  {
+   "id": "ambient.talk.id.gale",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.id=gale",
+    "!ambient.heard"
+   ],
+   "say": "say.ambient.talk.id.gale"
+  },
+  {
+   "id": "ambient.talk.id.fine_day",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.id=fine_day",
+    "!ambient.heard"
+   ],
+   "say": "say.ambient.talk.id.fine_day"
+  },
+  {
+   "id": "ambient.talk.id.heat",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.id=heat",
+    "!ambient.heard"
+   ],
+   "say": "say.ambient.talk.id.heat"
+  },
+  {
+   "id": "ambient.talk.id.cold_snap",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.id=cold_snap",
+    "!ambient.heard"
+   ],
+   "say": "say.ambient.talk.id.cold_snap"
+  },
+  {
+   "id": "ambient.talk.id.spring_came",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.id=spring_came",
+    "!ambient.heard"
+   ],
+   "say": "say.ambient.talk.id.spring_came"
+  },
+  {
+   "id": "ambient.talk.id.winter_came",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.id=winter_came",
+    "!ambient.heard"
+   ],
+   "say": "say.ambient.talk.id.winter_came"
+  },
+  {
+   "id": "ambient.talk.id.autumn_came",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.id=autumn_came",
+    "!ambient.heard"
+   ],
+   "say": "say.ambient.talk.id.autumn_came"
+  },
+  {
+   "id": "ambient.talk.id.roof_damaged",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.id=roof_damaged",
+    "!ambient.heard"
+   ],
+   "say": "say.ambient.talk.id.roof_damaged"
+  },
+  {
+   "id": "ambient.talk.id.stores_low",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.id=stores_low",
+    "!ambient.heard"
+   ],
+   "say": "say.ambient.talk.id.stores_low"
+  },
+  {
+   "id": "ambient.talk.id.crop_poor",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.id=crop_poor",
+    "!ambient.heard"
+   ],
+   "say": "say.ambient.talk.id.crop_poor"
+  },
+  {
+   "id": "ambient.talk.id.crop_good",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.id=crop_good",
+    "!ambient.heard"
+   ],
+   "say": "say.ambient.talk.id.crop_good"
+  },
+  {
+   "id": "ambient.talk.id.field_ripe",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.id=field_ripe",
+    "!ambient.heard"
+   ],
+   "say": "say.ambient.talk.id.field_ripe"
+  },
+  {
+   "id": "ambient.talk.id.newborn",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.id=newborn",
+    "!ambient.heard"
+   ],
+   "say": "say.ambient.talk.id.newborn"
+  },
+  {
+   "id": "ambient.talk.id.tired",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.id=tired",
+    "!ambient.heard"
+   ],
+   "say": "say.ambient.talk.id.tired"
+  },
+  {
+   "id": "ambient.talk.id.hungry",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.id=hungry",
+    "!ambient.heard"
+   ],
+   "say": "say.ambient.talk.id.hungry"
+  },
+  {
+   "id": "ambient.talk.id.spouse_quarrel",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.id=spouse_quarrel",
+    "!ambient.heard"
+   ],
+   "say": "say.ambient.talk.id.spouse_quarrel"
+  },
+  {
+   "id": "ambient.talk.id.lonely",
+   "when": [
+    "act=small_talk",
+    "ambient",
+    "ambient.id=lonely",
+    "!ambient.heard"
+   ],
+   "say": "say.ambient.talk.id.lonely"
+  },
+  {
+   "id": "ambient.agree",
+   "when": [
+    "act=small_talk_agree"
+   ],
+   "say": "say.ambient.agree"
+  },
+  {
+   "id": "ambient.agree.glad",
+   "when": [
+    "act=small_talk_agree",
+    "ambient",
+    "ambient.mood=glad"
+   ],
+   "say": "say.ambient.agree.glad"
+  },
+  {
+   "id": "ambient.agree.grumble",
+   "when": [
+    "act=small_talk_agree",
+    "ambient",
+    "ambient.mood=grumble"
+   ],
+   "say": "say.ambient.agree.grumble"
+  },
+  {
+   "id": "ambient.agree.alarm",
+   "when": [
+    "act=small_talk_agree",
+    "ambient",
+    "ambient.mood=alarm"
+   ],
+   "say": "say.ambient.agree.alarm"
+  },
+  {
+   "id": "ambient.agree.sad",
+   "when": [
+    "act=small_talk_agree",
+    "ambient",
+    "ambient.mood=sad"
+   ],
+   "say": "say.ambient.agree.sad"
+  },
+  {
+   "id": "ambient.agree.weather.rain",
+   "when": [
+    "act=small_talk_agree",
+    "ambient",
+    "ambient.id=rain_spell|rain_today"
+   ],
+   "say": "say.ambient.agree.weather.rain"
+  },
+  {
+   "id": "ambient.agree.weather.farmer",
+   "when": [
+    "act=small_talk_agree",
+    "ambient",
+    "ambient.topic=weather|season",
+    "ambient.work=farming|gardening"
+   ],
+   "say": "say.ambient.agree.weather.farmer"
+  },
+  {
+   "id": "ambient.echo",
+   "when": [
+    "act=small_talk_echo"
+   ],
+   "say": "say.ambient.echo"
+  },
+  {
+   "id": "ambient.echo.glad",
+   "when": [
+    "act=small_talk_echo",
+    "ambient",
+    "ambient.mood=glad"
+   ],
+   "say": "say.ambient.echo.glad"
+  },
+  {
+   "id": "ambient.echo.sad",
+   "when": [
+    "act=small_talk_echo",
+    "ambient",
+    "ambient.mood=sad"
+   ],
+   "say": "say.ambient.echo.sad"
+  },
+  {
+   "id": "ambient.echo.alarm",
+   "when": [
+    "act=small_talk_echo",
+    "ambient",
+    "ambient.mood=alarm"
+   ],
+   "say": "say.ambient.echo.alarm"
+  },
+  {
+   "id": "ambient.echo.grumble",
+   "when": [
+    "act=small_talk_echo",
+    "ambient",
+    "ambient.mood=grumble"
+   ],
+   "say": "say.ambient.echo.grumble"
+  },
+  {
+   "id": "ambient.reply",
+   "when": [
+    "act=small_talk_reply"
+   ],
+   "say": "say.ambient.reply"
+  },
+  {
+   "id": "ambient.reply.sympathy",
+   "when": [
+    "act=small_talk_reply",
+    "ambient",
+    "ambient.listeners",
+    "ambient.mood=sad|alarm"
+   ],
+   "say": "say.ambient.reply.sympathy"
+  },
+  {
+   "id": "ambient.reply.glad_for",
+   "when": [
+    "act=small_talk_reply",
+    "ambient",
+    "ambient.listeners",
+    "ambient.mood=glad"
+   ],
+   "say": "say.ambient.reply.glad_for"
+  },
+  {
+   "id": "ambient.reply.grumble",
+   "when": [
+    "act=small_talk_reply",
+    "ambient",
+    "ambient.listeners",
+    "ambient.mood=grumble"
+   ],
+   "say": "say.ambient.reply.grumble"
+  },
+  {
+   "id": "ambient.reply.heard",
+   "when": [
+    "act=small_talk_reply",
+    "ambient",
+    "ambient.heard"
+   ],
+   "say": "say.ambient.reply.heard"
+  },
+  {
+   "id": "ambient.reply.unseen",
+   "when": [
+    "act=small_talk_reply",
+    "ambient",
+    "ambient.scope=settlement",
+    "!ambient.both"
+   ],
+   "say": "say.ambient.reply.unseen"
+  },
+  {
+   "id": "ambient.reply.busy",
+   "when": [
+    "act=small_talk_reply",
+    "intent=plain",
+    "speaker.state=tired"
+   ],
+   "say": "say.ambient.reply.busy"
+  },
+  {
+   "id": "ambient.ask_life",
+   "when": [
+    "act=ask_life"
+   ],
+   "say": "say.ambient.ask_life"
+  },
+  {
+   "id": "ambient.life_fine",
+   "when": [
+    "act=life_fine"
+   ],
+   "say": "say.ambient.life_fine"
+  },
+  {
+   "id": "ambient.life.talk",
+   "when": [
+    "act=small_talk",
+    "intent=ask_life"
+   ],
+   "say": "say.ambient.life.talk"
+  },
+  {
+   "id": "ambient.life.talk.glad",
+   "when": [
+    "act=small_talk",
+    "intent=ask_life",
+    "ambient",
+    "ambient.mood=glad"
+   ],
+   "say": "say.ambient.life.talk.glad"
+  },
+  {
+   "id": "ambient.life.talk.sad",
+   "when": [
+    "act=small_talk",
+    "intent=ask_life",
+    "ambient",
+    "ambient.mood=sad|alarm"
+   ],
+   "say": "say.ambient.life.talk.sad"
+  },
+  {
+   "id": "bark.amb.rain_spell",
+   "when": [
+    "act=bark",
+    "ambient.self=rain_spell"
+   ],
+   "say": "bark.amb.rain_spell",
+   "weight": 2.0
+  },
+  {
+   "id": "bark.amb.rain_after_drought",
+   "when": [
+    "act=bark",
+    "ambient.self=rain_after_drought"
+   ],
+   "say": "bark.amb.rain_after_drought",
+   "weight": 2.0
+  },
+  {
+   "id": "bark.amb.drought",
+   "when": [
+    "act=bark",
+    "ambient.self=drought"
+   ],
+   "say": "bark.amb.drought",
+   "weight": 2.0
+  },
+  {
+   "id": "bark.amb.heat",
+   "when": [
+    "act=bark",
+    "ambient.self=heat"
+   ],
+   "say": "bark.amb.heat",
+   "weight": 2.0
+  },
+  {
+   "id": "bark.amb.cold_snap",
+   "when": [
+    "act=bark",
+    "ambient.self=cold_snap"
+   ],
+   "say": "bark.amb.cold_snap",
+   "weight": 2.0
+  },
+  {
+   "id": "bark.amb.first_snow",
+   "when": [
+    "act=bark",
+    "ambient.self=first_snow"
+   ],
+   "say": "bark.amb.first_snow",
+   "weight": 2.0
+  },
+  {
+   "id": "bark.amb.first_frost",
+   "when": [
+    "act=bark",
+    "ambient.self=first_frost"
+   ],
+   "say": "bark.amb.first_frost",
+   "weight": 2.0
+  },
+  {
+   "id": "bark.amb.gale",
+   "when": [
+    "act=bark",
+    "ambient.self=gale"
+   ],
+   "say": "bark.amb.gale",
+   "weight": 2.0
+  },
+  {
+   "id": "bark.amb.fine_day",
+   "when": [
+    "act=bark",
+    "ambient.self=fine_day"
+   ],
+   "say": "bark.amb.fine_day",
+   "weight": 2.0
+  },
+  {
+   "id": "bark.amb.thaw",
+   "when": [
+    "act=bark",
+    "ambient.self=thaw"
+   ],
+   "say": "bark.amb.thaw",
+   "weight": 2.0
+  },
+  {
+   "id": "bark.amb.spring_came",
+   "when": [
+    "act=bark",
+    "ambient.self=spring_came"
+   ],
+   "say": "bark.amb.spring_came",
+   "weight": 2.0
+  },
+  {
+   "id": "bark.amb.stores_low",
+   "when": [
+    "act=bark",
+    "ambient.self=stores_low"
+   ],
+   "say": "bark.amb.stores_low",
+   "weight": 2.0
+  },
+  {
+   "id": "bark.amb.roof_damaged",
+   "when": [
+    "act=bark",
+    "ambient.self=roof_damaged"
+   ],
+   "say": "bark.amb.roof_damaged",
+   "weight": 2.0
+  },
+  {
+   "id": "bark.amb.crop_poor",
+   "when": [
+    "act=bark",
+    "ambient.self=crop_poor"
+   ],
+   "say": "bark.amb.crop_poor",
+   "weight": 2.0
+  },
+  {
+   "id": "bark.amb.field_ripe",
+   "when": [
+    "act=bark",
+    "ambient.self=field_ripe"
+   ],
+   "say": "bark.amb.field_ripe",
+   "weight": 2.0
+  },
+  {
+   "id": "bark.amb.field_dry",
+   "when": [
+    "act=bark",
+    "ambient.self=field_dry"
+   ],
+   "say": "bark.amb.field_dry",
+   "weight": 2.0
+  },
+  {
+   "id": "bark.amb.newborn",
+   "when": [
+    "act=bark",
+    "ambient.self=newborn"
+   ],
+   "say": "bark.amb.newborn",
+   "weight": 2.0
+  },
+  {
+   "id": "bark.amb.kin_sick",
+   "when": [
+    "act=bark",
+    "ambient.self=kin_sick"
+   ],
+   "say": "bark.amb.kin_sick",
+   "weight": 2.0
+  },
+  {
+   "id": "bark.amb.hurt",
+   "when": [
+    "act=bark",
+    "ambient.self=hurt"
+   ],
+   "say": "bark.amb.hurt",
+   "weight": 2.0
+  },
+  {
+   "id": "bark.amb.spouse_quarrel",
+   "when": [
+    "act=bark",
+    "ambient.self=spouse_quarrel"
+   ],
+   "say": "bark.amb.spouse_quarrel",
+   "weight": 2.0
+  },
+  {
+   "id": "bark.amb.old_bones",
+   "when": [
+    "act=bark",
+    "ambient.self=old_bones"
+   ],
+   "say": "bark.amb.old_bones",
+   "weight": 2.0
+  }
+ ]
+}

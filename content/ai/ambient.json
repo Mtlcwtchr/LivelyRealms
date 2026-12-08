@@ -1,0 +1,1048 @@
+{
+ "_doc": "LR-259: окружение как корень разговора. Раз в день каждый на карте замечает то, что держится вокруг (погода, сезон, поля и дом семьи, здоровье, работа, родня), и это становится воспоминанием obs.<id> (source seen, salience = heat x интенсивность). Сенсоры (src/sim/ambient.cpp): weather.temp/rain/wet/wind (+ _y вчера), temp_delta, wet_days, dry_days, dry_before (сухая серия до сегодня), week_temp, warmer; season, season.day/left, year.day; field.count/sown/ripe/dry/waterlogged/frost/weeds/outlook (поля семьи); home.members/children/newborn/sick/hearth/food_days/wear; self.fatigue/health/hurt/hunger/cold/lonely/mood/age_years/stage/sex/work/trait/is_player; rel.spouse/spouse_affinity/spouse_enmity/foe/friend; village.families/chief/no_chief. Тип: when (критерии как в dialogue_rules), reactive (один раз при начале, не чаще once_days; иначе ежедневно пока держится), heat (насколько стоит говорить), scale (интенсивность 0.5..1 по сенсору), half_life_days (остывает, когда перестало держаться), notice (шанс заметить: base x work x traits x stage), care (желание говорить: work, traits), scope self|family|settlement (кто ещё видел), mood (для строк), gossip (услышанное пересказывают дальше), moodlet (настроение у заметившего). Разговор: если нечего лучше (проступков, новостей, моментов) — светская беседа о самом горячем наблюдении; с весом >= talks.<group>.hot_first идёт раньше новостей. after: сдвиги отношений (told — оба, shared — увидели оба или ответили своим, sympathy — рассказавший о своей беде к выслушавшему). Строки: dialogue_rules/ambient.json, loc ambient.json.",
+ "max_age_days": 6,
+ "max_per_person": 12,
+ "min_weight": 0.04,
+ "shared_mult": 1.25,
+ "heard_mult": 0.6,
+ "own_mult": 1.15,
+ "work_min_skill": 0.35,
+ "after": {
+  "told": {
+   "familiarity": 0.01,
+   "affinity": 0.003
+  },
+  "shared": {
+   "affinity": 0.004,
+   "trust": 0.002
+  },
+  "sympathy": {
+   "trust": 0.006,
+   "affinity": 0.004
+  }
+ },
+ "talks": {
+  "plain": {
+   "hot_first": 0.5
+  },
+  "chat": {
+   "hot_first": 0.45
+  },
+  "gossip": {
+   "hot_first": 0.5
+  },
+  "kind": {
+   "hot_first": 0.55
+  },
+  "tender": {
+   "hot_first": 0.6
+  },
+  "joke": {
+   "hot_first": 0.7
+  },
+  "story": {
+   "hot_first": 0.7
+  }
+ },
+ "types": {
+  "rain_today": {
+   "topic": "weather",
+   "scope": "settlement",
+   "mood": "grumble",
+   "when": [
+    "weather.wet",
+    "weather.wet_days<3",
+    "weather.temp>1"
+   ],
+   "heat": 0.16,
+   "half_life_days": 0.5
+  },
+  "rain_spell": {
+   "topic": "weather",
+   "scope": "settlement",
+   "mood": "grumble",
+   "when": [
+    "weather.wet_days>=3",
+    "weather.temp>1"
+   ],
+   "heat": 0.4,
+   "scale": {
+    "key": "weather.wet_days",
+    "from": 3,
+    "to": 7
+   },
+   "half_life_days": 1.5,
+   "moodlet": {
+    "id": "amb_gloomy",
+    "value": -0.03,
+    "days": 1
+   },
+   "care": {
+    "work": {
+     "farming": 1.2
+    },
+    "traits": {
+     "lazy": 0.8
+    }
+   }
+  },
+  "rain_after_drought": {
+   "topic": "weather",
+   "scope": "settlement",
+   "mood": "glad",
+   "when": [
+    "weather.wet",
+    "weather.dry_before>=5"
+   ],
+   "heat": 0.6,
+   "reactive": true,
+   "once_days": 4,
+   "notice": {
+    "base": 0.9,
+    "work": {
+     "farming": 1.4,
+     "gardening": 1.3,
+     "husbandry": 1.2
+    }
+   },
+   "care": {
+    "work": {
+     "farming": 1.5,
+     "gardening": 1.4,
+     "husbandry": 1.2
+    }
+   },
+   "moodlet": {
+    "id": "amb_relief",
+    "value": 0.05,
+    "days": 2
+   },
+   "half_life_days": 2
+  },
+  "drought": {
+   "topic": "weather",
+   "scope": "settlement",
+   "mood": "alarm",
+   "when": [
+    "!weather.wet",
+    "weather.dry_days>=6",
+    "season=spring|summer"
+   ],
+   "heat": 0.45,
+   "scale": {
+    "key": "weather.dry_days",
+    "from": 6,
+    "to": 12
+   },
+   "notice": {
+    "base": 0.75,
+    "work": {
+     "farming": 1.4,
+     "gardening": 1.3,
+     "husbandry": 1.2
+    }
+   },
+   "care": {
+    "work": {
+     "farming": 1.5,
+     "gardening": 1.4,
+     "husbandry": 1.2
+    }
+   },
+   "moodlet": {
+    "id": "amb_worry",
+    "value": -0.03,
+    "days": 1
+   },
+   "half_life_days": 2
+  },
+  "heat": {
+   "topic": "weather",
+   "scope": "settlement",
+   "mood": "grumble",
+   "when": [
+    "weather.temp>=29"
+   ],
+   "heat": 0.3,
+   "scale": {
+    "key": "weather.temp",
+    "from": 29,
+    "to": 37
+   },
+   "half_life_days": 0.7,
+   "moodlet": {
+    "id": "amb_heat",
+    "value": -0.02,
+    "days": 1
+   }
+  },
+  "cold_snap": {
+   "topic": "weather",
+   "scope": "settlement",
+   "mood": "grumble",
+   "when": [
+    "weather.temp<=-7"
+   ],
+   "heat": 0.3,
+   "scale": {
+    "key": "weather.temp",
+    "from": -7,
+    "to": -20
+   },
+   "half_life_days": 0.7,
+   "moodlet": {
+    "id": "amb_chilled",
+    "value": -0.02,
+    "days": 1
+   }
+  },
+  "first_frost": {
+   "topic": "weather",
+   "scope": "settlement",
+   "mood": "alarm",
+   "when": [
+    "weather.temp<0",
+    "weather.temp_y>=0"
+   ],
+   "heat": 0.5,
+   "reactive": true,
+   "once_days": 20,
+   "notice": {
+    "base": 0.85,
+    "work": {
+     "farming": 1.4,
+     "gardening": 1.3,
+     "husbandry": 1.2
+    }
+   },
+   "care": {
+    "work": {
+     "farming": 1.5,
+     "gardening": 1.4,
+     "husbandry": 1.2
+    }
+   },
+   "half_life_days": 2
+  },
+  "first_snow": {
+   "topic": "weather",
+   "scope": "settlement",
+   "mood": "glad",
+   "when": [
+    "weather.wet",
+    "weather.temp<=0",
+    "season=autumn|winter"
+   ],
+   "heat": 0.55,
+   "reactive": true,
+   "once_days": 21,
+   "notice": {
+    "base": 1.0
+   },
+   "care": {
+    "traits": {
+     "curious": 1.3
+    }
+   },
+   "half_life_days": 2,
+   "moodlet": {
+    "id": "amb_first_snow",
+    "value": 0.03,
+    "days": 1
+   }
+  },
+  "thaw": {
+   "topic": "weather",
+   "scope": "settlement",
+   "mood": "glad",
+   "when": [
+    "weather.temp>3",
+    "weather.week_temp<0"
+   ],
+   "heat": 0.45,
+   "reactive": true,
+   "once_days": 10,
+   "half_life_days": 2
+  },
+  "fine_day": {
+   "topic": "weather",
+   "scope": "settlement",
+   "mood": "glad",
+   "when": [
+    "!weather.wet",
+    "weather.temp>=13",
+    "weather.temp<=27",
+    "weather.wind<8"
+   ],
+   "heat": 0.14,
+   "half_life_days": 0.5,
+   "moodlet": {
+    "id": "amb_fine_day",
+    "value": 0.02,
+    "days": 1
+   }
+  },
+  "warm_turn": {
+   "topic": "weather",
+   "scope": "settlement",
+   "mood": "glad",
+   "when": [
+    "weather.warmer>=5",
+    "weather.temp>=8"
+   ],
+   "heat": 0.28,
+   "reactive": true,
+   "once_days": 3,
+   "half_life_days": 1
+  },
+  "cold_turn": {
+   "topic": "weather",
+   "scope": "settlement",
+   "mood": "grumble",
+   "when": [
+    "weather.warmer<=-5"
+   ],
+   "heat": 0.28,
+   "reactive": true,
+   "once_days": 3,
+   "half_life_days": 1
+  },
+  "gale": {
+   "topic": "weather",
+   "scope": "settlement",
+   "mood": "alarm",
+   "when": [
+    "weather.wind>=12"
+   ],
+   "heat": 0.42,
+   "scale": {
+    "key": "weather.wind",
+    "from": 12,
+    "to": 20
+   },
+   "reactive": true,
+   "once_days": 2,
+   "half_life_days": 1
+  },
+  "spring_came": {
+   "topic": "season",
+   "scope": "settlement",
+   "mood": "glad",
+   "when": [
+    "season=spring",
+    "season.day<=1"
+   ],
+   "heat": 0.35,
+   "reactive": true,
+   "once_days": 6,
+   "half_life_days": 2,
+   "care": {
+    "work": {
+     "farming": 1.5,
+     "gardening": 1.4,
+     "husbandry": 1.2
+    }
+   },
+   "moodlet": {
+    "id": "amb_spring",
+    "value": 0.03,
+    "days": 2
+   }
+  },
+  "summer_came": {
+   "topic": "season",
+   "scope": "settlement",
+   "mood": "glad",
+   "when": [
+    "season=summer",
+    "season.day<=1"
+   ],
+   "heat": 0.3,
+   "reactive": true,
+   "once_days": 6,
+   "half_life_days": 2
+  },
+  "autumn_came": {
+   "topic": "season",
+   "scope": "settlement",
+   "mood": "neutral",
+   "when": [
+    "season=autumn",
+    "season.day<=1"
+   ],
+   "heat": 0.3,
+   "reactive": true,
+   "once_days": 6,
+   "half_life_days": 2,
+   "care": {
+    "work": {
+     "farming": 1.5,
+     "gardening": 1.4,
+     "husbandry": 1.2
+    }
+   }
+  },
+  "winter_came": {
+   "topic": "season",
+   "scope": "settlement",
+   "mood": "grumble",
+   "when": [
+    "season=winter",
+    "season.day<=1"
+   ],
+   "heat": 0.33,
+   "reactive": true,
+   "once_days": 6,
+   "half_life_days": 2
+  },
+  "spring_near": {
+   "topic": "season",
+   "scope": "settlement",
+   "mood": "glad",
+   "when": [
+    "season=winter",
+    "season.left<=1"
+   ],
+   "heat": 0.2,
+   "half_life_days": 1
+  },
+  "field_ripe": {
+   "topic": "field",
+   "scope": "family",
+   "mood": "glad",
+   "when": [
+    "field.ripe>=1"
+   ],
+   "heat": 0.4,
+   "notice": {
+    "base": 0.8,
+    "work": {
+     "farming": 1.4,
+     "gardening": 1.3,
+     "husbandry": 1.2
+    }
+   },
+   "care": {
+    "work": {
+     "farming": 1.5,
+     "gardening": 1.4,
+     "husbandry": 1.2
+    }
+   },
+   "half_life_days": 1
+  },
+  "field_dry": {
+   "topic": "field",
+   "scope": "family",
+   "mood": "alarm",
+   "when": [
+    "field.dry>=1",
+    "!weather.wet"
+   ],
+   "heat": 0.45,
+   "notice": {
+    "base": 0.7,
+    "work": {
+     "farming": 1.4,
+     "gardening": 1.3,
+     "husbandry": 1.2
+    }
+   },
+   "care": {
+    "work": {
+     "farming": 1.5,
+     "gardening": 1.4,
+     "husbandry": 1.2
+    }
+   },
+   "half_life_days": 1,
+   "moodlet": {
+    "id": "amb_worry",
+    "value": -0.03,
+    "days": 1
+   }
+  },
+  "field_waterlogged": {
+   "topic": "field",
+   "scope": "family",
+   "mood": "alarm",
+   "when": [
+    "field.waterlogged>=1"
+   ],
+   "heat": 0.4,
+   "notice": {
+    "base": 0.7,
+    "work": {
+     "farming": 1.4,
+     "gardening": 1.3,
+     "husbandry": 1.2
+    }
+   },
+   "care": {
+    "work": {
+     "farming": 1.5,
+     "gardening": 1.4,
+     "husbandry": 1.2
+    }
+   },
+   "half_life_days": 1
+  },
+  "field_frost": {
+   "topic": "field",
+   "scope": "family",
+   "mood": "sad",
+   "when": [
+    "field.frost>=1",
+    "field.sown>=1"
+   ],
+   "heat": 0.45,
+   "reactive": true,
+   "once_days": 10,
+   "notice": {
+    "base": 0.7,
+    "work": {
+     "farming": 1.4,
+     "gardening": 1.3,
+     "husbandry": 1.2
+    }
+   },
+   "care": {
+    "work": {
+     "farming": 1.5,
+     "gardening": 1.4,
+     "husbandry": 1.2
+    }
+   },
+   "half_life_days": 2
+  },
+  "field_weeds": {
+   "topic": "field",
+   "scope": "family",
+   "mood": "grumble",
+   "when": [
+    "field.weeds>=3",
+    "field.sown>=1"
+   ],
+   "heat": 0.25,
+   "notice": {
+    "base": 0.6,
+    "work": {
+     "farming": 1.4,
+     "gardening": 1.3,
+     "husbandry": 1.2
+    }
+   },
+   "care": {
+    "work": {
+     "farming": 1.5,
+     "gardening": 1.4,
+     "husbandry": 1.2
+    },
+    "traits": {
+     "lazy": 0.7,
+     "diligent": 1.3
+    }
+   },
+   "half_life_days": 1
+  },
+  "crop_good": {
+   "topic": "field",
+   "scope": "family",
+   "mood": "glad",
+   "when": [
+    "field.outlook>=0.8"
+   ],
+   "heat": 0.32,
+   "notice": {
+    "base": 0.7,
+    "work": {
+     "farming": 1.4,
+     "gardening": 1.3,
+     "husbandry": 1.2
+    }
+   },
+   "care": {
+    "work": {
+     "farming": 1.5,
+     "gardening": 1.4,
+     "husbandry": 1.2
+    }
+   },
+   "half_life_days": 2,
+   "gossip": true
+  },
+  "crop_poor": {
+   "topic": "field",
+   "scope": "family",
+   "mood": "sad",
+   "when": [
+    "field.outlook<0.5"
+   ],
+   "heat": 0.5,
+   "notice": {
+    "base": 0.8,
+    "work": {
+     "farming": 1.4,
+     "gardening": 1.3,
+     "husbandry": 1.2
+    }
+   },
+   "care": {
+    "work": {
+     "farming": 1.5,
+     "gardening": 1.4,
+     "husbandry": 1.2
+    }
+   },
+   "half_life_days": 2,
+   "gossip": true,
+   "moodlet": {
+    "id": "amb_worry",
+    "value": -0.04,
+    "days": 1
+   }
+  },
+  "sowing_time": {
+   "topic": "field",
+   "scope": "family",
+   "mood": "neutral",
+   "when": [
+    "season=spring",
+    "field.count>=1",
+    "field.sown<1"
+   ],
+   "heat": 0.2,
+   "notice": {
+    "base": 0.6,
+    "work": {
+     "farming": 1.4,
+     "gardening": 1.3,
+     "husbandry": 1.2
+    }
+   },
+   "care": {
+    "work": {
+     "farming": 1.5,
+     "gardening": 1.4,
+     "husbandry": 1.2
+    }
+   },
+   "half_life_days": 1
+  },
+  "stores_low": {
+   "topic": "home",
+   "scope": "family",
+   "mood": "alarm",
+   "when": [
+    "home.food_days<5"
+   ],
+   "heat": 0.55,
+   "scale": {
+    "key": "home.food_days",
+    "from": 5,
+    "to": 1
+   },
+   "half_life_days": 1,
+   "gossip": true,
+   "moodlet": {
+    "id": "amb_worry",
+    "value": -0.05,
+    "days": 1
+   },
+   "care": {
+    "traits": {
+     "family_minded": 1.3,
+     "gluttonous": 1.3
+    }
+   }
+  },
+  "stores_full": {
+   "topic": "home",
+   "scope": "family",
+   "mood": "glad",
+   "when": [
+    "home.food_days>=40"
+   ],
+   "heat": 0.18,
+   "half_life_days": 2,
+   "care": {
+    "traits": {
+     "gluttonous": 1.4,
+     "proud": 1.2
+    }
+   }
+  },
+  "roof_damaged": {
+   "topic": "home",
+   "scope": "family",
+   "mood": "alarm",
+   "when": [
+    "home.wear>=0.3"
+   ],
+   "heat": 0.55,
+   "scale": {
+    "key": "home.wear",
+    "from": 0.3,
+    "to": 0.8
+   },
+   "half_life_days": 2,
+   "gossip": true,
+   "moodlet": {
+    "id": "amb_home_damaged",
+    "value": -0.05,
+    "days": 2
+   },
+   "care": {
+    "traits": {
+     "fastidious": 1.4,
+     "slob": 0.6,
+     "handy": 1.2
+    }
+   }
+  },
+  "no_hearth": {
+   "topic": "home",
+   "scope": "family",
+   "mood": "grumble",
+   "when": [
+    "home.hearth<0.5",
+    "season=autumn|winter"
+   ],
+   "heat": 0.3,
+   "half_life_days": 1,
+   "moodlet": {
+    "id": "amb_chilled",
+    "value": -0.02,
+    "days": 1
+   }
+  },
+  "newborn": {
+   "topic": "kin",
+   "scope": "family",
+   "mood": "glad",
+   "when": [
+    "home.newborn>=1"
+   ],
+   "heat": 0.65,
+   "half_life_days": 2,
+   "care": {
+    "traits": {
+     "family_minded": 1.4
+    }
+   },
+   "moodlet": {
+    "id": "amb_baby",
+    "value": 0.06,
+    "days": 3
+   }
+  },
+  "kin_sick": {
+   "topic": "kin",
+   "scope": "family",
+   "mood": "sad",
+   "when": [
+    "home.sick>=1"
+   ],
+   "heat": 0.45,
+   "half_life_days": 1,
+   "gossip": true,
+   "care": {
+    "traits": {
+     "family_minded": 1.4
+    }
+   },
+   "moodlet": {
+    "id": "amb_worry",
+    "value": -0.03,
+    "days": 1
+   }
+  },
+  "full_house": {
+   "topic": "home",
+   "scope": "family",
+   "mood": "grumble",
+   "when": [
+    "home.members>=8"
+   ],
+   "heat": 0.15,
+   "half_life_days": 3,
+   "care": {
+    "traits": {
+     "loner": 1.6,
+     "sociable": 0.7
+    }
+   }
+  },
+  "lively_kids": {
+   "topic": "kin",
+   "scope": "family",
+   "mood": "neutral",
+   "when": [
+    "home.children>=3"
+   ],
+   "heat": 0.12,
+   "half_life_days": 3,
+   "care": {
+    "traits": {
+     "family_minded": 1.5
+    }
+   }
+  },
+  "tired": {
+   "topic": "work",
+   "scope": "self",
+   "mood": "grumble",
+   "when": [
+    "self.fatigue>=0.7",
+    "self.stage!=child"
+   ],
+   "heat": 0.25,
+   "half_life_days": 0.5,
+   "care": {
+    "traits": {
+     "lazy": 1.5,
+     "diligent": 0.6,
+     "hardy": 0.7
+    }
+   }
+  },
+  "hurt": {
+   "topic": "health",
+   "scope": "self",
+   "mood": "sad",
+   "when": [
+    "self.hurt>=1"
+   ],
+   "heat": 0.4,
+   "half_life_days": 1,
+   "care": {
+    "traits": {
+     "hardy": 0.6,
+     "proud": 0.7
+    }
+   }
+  },
+  "poorly": {
+   "topic": "health",
+   "scope": "self",
+   "mood": "sad",
+   "when": [
+    "self.health<0.6",
+    "self.hurt<1"
+   ],
+   "heat": 0.35,
+   "half_life_days": 1,
+   "care": {
+    "traits": {
+     "hardy": 0.6,
+     "frail": 1.3
+    }
+   }
+  },
+  "hungry": {
+   "topic": "health",
+   "scope": "self",
+   "mood": "grumble",
+   "when": [
+    "self.hunger>=0.6"
+   ],
+   "heat": 0.3,
+   "half_life_days": 0.5,
+   "care": {
+    "traits": {
+     "gluttonous": 1.5,
+     "ascetic": 0.4
+    }
+   }
+  },
+  "chilled": {
+   "topic": "health",
+   "scope": "self",
+   "mood": "grumble",
+   "when": [
+    "self.cold>=0.6"
+   ],
+   "heat": 0.25,
+   "half_life_days": 0.5,
+   "care": {
+    "traits": {
+     "hardy": 0.6,
+     "frail": 1.3
+    }
+   }
+  },
+  "lonely": {
+   "topic": "kin",
+   "scope": "self",
+   "mood": "sad",
+   "when": [
+    "self.lonely>=0.7"
+   ],
+   "heat": 0.2,
+   "half_life_days": 1,
+   "notice": {
+    "base": 1.0,
+    "traits": {
+     "loner": 0.3
+    }
+   },
+   "care": {
+    "traits": {
+     "sociable": 1.4,
+     "loner": 0.3
+    }
+   }
+  },
+  "old_bones": {
+   "topic": "health",
+   "scope": "self",
+   "mood": "grumble",
+   "when": [
+    "self.age_years>=55",
+    "weather.wet"
+   ],
+   "heat": 0.2,
+   "half_life_days": 0.5,
+   "notice": {
+    "base": 0.0,
+    "stage": {
+     "elder": 1.0
+    }
+   }
+  },
+  "work_going_well": {
+   "topic": "work",
+   "scope": "self",
+   "mood": "glad",
+   "when": [
+    "self.work",
+    "self.mood>=0.3",
+    "self.stage=adult|elder"
+   ],
+   "heat": 0.15,
+   "half_life_days": 1,
+   "care": {
+    "traits": {
+     "diligent": 1.4,
+     "proud": 1.3,
+     "lazy": 0.6
+    }
+   }
+  },
+  "work_going_badly": {
+   "topic": "work",
+   "scope": "self",
+   "mood": "grumble",
+   "when": [
+    "self.work",
+    "self.mood<=-0.3",
+    "self.stage=adult|elder"
+   ],
+   "heat": 0.2,
+   "half_life_days": 1,
+   "care": {
+    "traits": {
+     "lazy": 1.3,
+     "stubborn": 1.2
+    }
+   }
+  },
+  "harvest_work": {
+   "topic": "work",
+   "scope": "self",
+   "mood": "neutral",
+   "when": [
+    "season=autumn",
+    "self.work=farming|gardening"
+   ],
+   "heat": 0.2,
+   "half_life_days": 1
+  },
+  "spouse_happy": {
+   "topic": "kin",
+   "scope": "self",
+   "mood": "glad",
+   "when": [
+    "rel.spouse",
+    "rel.spouse_affinity>=0.6"
+   ],
+   "heat": 0.14,
+   "half_life_days": 3,
+   "care": {
+    "traits": {
+     "family_minded": 1.5,
+     "loner": 0.6
+    }
+   }
+  },
+  "spouse_quarrel": {
+   "topic": "kin",
+   "scope": "self",
+   "mood": "sad",
+   "when": [
+    "rel.spouse",
+    "rel.spouse_enmity>=0.3"
+   ],
+   "heat": 0.38,
+   "half_life_days": 1,
+   "gossip": true,
+   "care": {
+    "traits": {
+     "honest": 1.2,
+     "proud": 0.6
+    }
+   }
+  },
+  "foe_trouble": {
+   "topic": "kin",
+   "scope": "self",
+   "mood": "grumble",
+   "when": [
+    "rel.foe>=0.5"
+   ],
+   "heat": 0.3,
+   "half_life_days": 2,
+   "care": {
+    "traits": {
+     "stubborn": 1.3,
+     "proud": 1.2
+    }
+   }
+  },
+  "good_friend": {
+   "topic": "kin",
+   "scope": "self",
+   "mood": "glad",
+   "when": [
+    "rel.friend>=0.6"
+   ],
+   "heat": 0.12,
+   "half_life_days": 3,
+   "care": {
+    "traits": {
+     "sociable": 1.4
+    }
+   }
+  },
+  "no_chief": {
+   "topic": "village",
+   "scope": "settlement",
+   "mood": "alarm",
+   "when": [
+    "village.no_chief"
+   ],
+   "heat": 0.25,
+   "half_life_days": 2
+  },
+  "chief_burden": {
+   "topic": "village",
+   "scope": "self",
+   "mood": "grumble",
+   "when": [
+    "village.chief"
+   ],
+   "heat": 0.15,
+   "half_life_days": 3
+  }
+ }
+}

@@ -1,0 +1,386 @@
+{
+ "_doc": "LR-259: светская беседа об окружении. ambient.what.<id> — наблюдение голосом того, кто видел ({obs}); ambient.heard.<id> — о другом ({obs_heard}, {whose}); say.ambient.* — реплики (dialogue_rules/ambient.json).",
+ "ambient.what.any": "things are as they were",
+ "ambient.what.rain_today": "it's raining again",
+ "ambient.what.rain_spell": "it's been pouring for days on end",
+ "ambient.what.rain_after_drought": "the rain has finally come after the dry spell",
+ "ambient.what.drought": "not a drop from the sky for days, the ground is cracking",
+ "ambient.what.heat": "the heat is something awful, you can't breathe",
+ "ambient.what.cold_snap": "it's so cold the birds freeze in flight",
+ "ambient.what.first_frost": "the first frost has struck",
+ "ambient.what.first_snow": "the first snow has fallen",
+ "ambient.what.thaw": "the thaw has come, the roofs are dripping",
+ "ambient.what.fine_day": "it's a fine day today",
+ "ambient.what.warm_turn": "it's turned warm all at once",
+ "ambient.what.cold_turn": "it's turned cold all at once",
+ "ambient.what.gale": "there's a gale blowing, it'll tear the roofs off",
+ "ambient.what.spring_came": "spring is here",
+ "ambient.what.summer_came": "summer has come",
+ "ambient.what.autumn_came": "autumn is upon us",
+ "ambient.what.winter_came": "winter has come",
+ "ambient.what.spring_near": "spring is just around the corner",
+ "ambient.what.field_ripe": "my field is ripe, it's time to reap",
+ "ambient.what.field_dry": "my field is drying out, the shoots are wilting",
+ "ambient.what.field_waterlogged": "my field is waterlogged, the roots are rotting",
+ "ambient.what.field_frost": "the frost has nipped my shoots",
+ "ambient.what.field_weeds": "the weeds are choking my field",
+ "ambient.what.crop_good": "my crop looks like it'll be a good one",
+ "ambient.what.crop_poor": "my crop looks like it'll be a poor one",
+ "ambient.what.sowing_time": "it's sowing time and I haven't sown yet",
+ "ambient.what.stores_low": "our stores are nearly empty",
+ "ambient.what.stores_full": "our stores are full, thank the gods",
+ "ambient.what.roof_damaged": "our house is falling apart, it needs mending",
+ "ambient.what.no_hearth": "there's no hearth in the house, we're freezing",
+ "ambient.what.newborn": "a baby has been born in our house",
+ "ambient.what.kin_sick": "someone's ill at home",
+ "ambient.what.full_house": "the house is so crowded there's no room to turn around",
+ "ambient.what.lively_kids": "the little ones are noisy at home from dawn to dusk",
+ "ambient.what.tired": "I'm worn out, I can't feel my legs",
+ "ambient.what.hurt": "my wound aches and gives me no peace",
+ "ambient.what.poorly": "I'm feeling poorly",
+ "ambient.what.hungry": "my belly's growling, I could do with a meal",
+ "ambient.what.chilled": "I'm chilled to the bone",
+ "ambient.what.lonely": "I've no one to talk to",
+ "ambient.what.old_bones": "my old bones ache with the damp",
+ "ambient.what.work_going_well": "my work is going well",
+ "ambient.what.work_going_badly": "nothing's going right with my work",
+ "ambient.what.harvest_work": "the harvest is in full swing, I can't straighten my back",
+ "ambient.what.spouse_happy": "my spouse and I live in perfect harmony",
+ "ambient.what.spouse_quarrel": "my spouse and I are quarrelling again",
+ "ambient.what.foe_trouble": "there's someone here who won't leave me be",
+ "ambient.what.good_friend": "I have a true friend, it does my heart good",
+ "ambient.what.no_chief": "we've no chief, there's no one to keep order",
+ "ambient.what.chief_burden": "the chief's lot is heavy, everyone comes to me",
+ "ambient.heard.crop_good": "{whose}'s crop is going to be a good one, they say",
+ "ambient.heard.crop_poor": "{whose}'s crop is a poor one, they say",
+ "ambient.heard.stores_low": "{whose}'s stores are bare",
+ "ambient.heard.roof_damaged": "{whose}'s house is falling apart",
+ "ambient.heard.kin_sick": "someone's ill in {whose}'s house",
+ "ambient.heard.spouse_quarrel": "{whose} and their spouse are quarrelling again",
+ "say.ambient.talk": [
+  "{obs_up}.",
+  "Listen, {listener}, {obs}.",
+  "I'll tell you what, {listener}: {obs}.",
+  "Ah, {obs}."
+ ],
+ "say.ambient.talk.glad": [
+  "What joy, {listener}: {obs}!",
+  "How nice: {obs}.",
+  "Do you know, {obs}. Lovely!"
+ ],
+ "say.ambient.talk.sad": [
+  "Things are bad, {listener}: {obs}.",
+  "It's grim for me: {obs}.",
+  "It's hard, {listener}. {obs_up}."
+ ],
+ "say.ambient.talk.alarm": [
+  "Trouble, {listener}: {obs}!",
+  "This bodes no good: {obs}.",
+  "I'm uneasy, {listener}. {obs_up}."
+ ],
+ "say.ambient.talk.grumble": [
+  "Oh, {obs}. I'm sick of it.",
+  "What a nuisance: {obs}.",
+  "Again, {listener}, {obs}. I'm fed up.",
+  "{obs_up}, curse it."
+ ],
+ "say.ambient.talk.neutral": [
+  "{obs_up}, {listener}.",
+  "That's how it is: {obs}.",
+  "Well, {listener}, {obs}."
+ ],
+ "say.ambient.talk.heard": [
+  "They say {obs_heard}.",
+  "Have you heard? {obs_heard_up}.",
+  "Folk are saying {obs_heard}.",
+  "Someone whispered to me: {obs_heard}."
+ ],
+ "say.ambient.talk.heard.sad": [
+  "Poor souls: they say {obs_heard}.",
+  "Have you heard? {obs_heard_up}. Gods spare us all.",
+  "Folk are in trouble: {obs_heard}."
+ ],
+ "say.ambient.talk.heard.glad": [
+  "Have you heard? {obs_heard_up}. Lucky them!",
+  "They say {obs_heard}. Good for them."
+ ],
+ "say.ambient.talk.weather.farmer": [
+  "{obs_up}. We ploughmen count every kind of weather.",
+  "Look at the sky, {listener}: {obs}. That's no small thing for a field.",
+  "{obs_up}. The soil remembers everything that falls from the sky."
+ ],
+ "say.ambient.talk.weather.pious": [
+  "{obs_up}. All is the will of the gods.",
+  "The gods must have decided it: {obs}.",
+  "{obs_up}. We ought to make an offering so they stay kind."
+ ],
+ "say.ambient.talk.weather.slob": [
+  "{obs_up}. Just the time to lie about under a roof.",
+  "{obs_up}. No sense working in this."
+ ],
+ "say.ambient.talk.child": [
+  "Guess what? {obs_up}!",
+  "{obs_up}! Really, truly!",
+  "Look, {listener}! {obs_up}!"
+ ],
+ "say.ambient.talk.elder.grumble": [
+  "{obs_up}. Never was like this in my day.",
+  "Ah, {listener}, {obs}. Even the weather was kinder once.",
+  "{obs_up}. It's all harder on an old body."
+ ],
+ "say.ambient.talk.tender": [
+  "You know, my dear, {obs}.",
+  "You're the first I'll tell: {obs}.",
+  "{obs_up}. With you even that's no trouble."
+ ],
+ "say.ambient.talk.id.rain_spell": [
+  "It rains and rains, {listener}. The sky has sprung a leak.",
+  "The sky's sprung a leak, no doubt. It's poured for days.",
+  "We'll grow gills soon, with all this rain."
+ ],
+ "say.ambient.talk.id.rain_after_drought": [
+  "Rain, {listener}! At last! The earth can't drink enough.",
+  "The gods heard us! The rain has come after the drought.",
+  "Thank the sky, it's pouring. The shoots will drink their fill."
+ ],
+ "say.ambient.talk.id.drought": [
+  "Such a drought, {listener}. The ground's like stone.",
+  "Not a cloud. If this goes on, we'll be left without bread.",
+  "The wells are getting shallow, the shoots are wilting. If only it would rain."
+ ],
+ "say.ambient.talk.id.first_snow": [
+  "Snow, {listener}! The first! All white.",
+  "Look, the first snow is down. Winter's at the door.",
+  "The first snow has fallen. Lovely, cold as it is."
+ ],
+ "say.ambient.talk.id.first_frost": [
+  "A frost struck in the night. Whatever's not in needs covering.",
+  "Feel that, {listener}? The first frost. The cold's coming."
+ ],
+ "say.ambient.talk.id.gale": [
+  "What a gale, {listener}! Hold on to your hat.",
+  "Such a wind! Let's hope it doesn't take the roof.",
+  "It's blowing so hard the trees might come down."
+ ],
+ "say.ambient.talk.id.fine_day": [
+  "What a day, {listener}! Sunshine.",
+  "It's nice today: warm and still.",
+  "If only it were always like this: sun and a little breeze."
+ ],
+ "say.ambient.talk.id.heat": [
+  "It's scorching, {listener}! I could jump in the river.",
+  "Such heat. The beasts huddle in the shade, and me with them.",
+  "The sun's beating down like a forge."
+ ],
+ "say.ambient.talk.id.cold_snap": [
+  "The frost is cracking, {listener}! Pray the firewood lasts.",
+  "So cold your breath freezes.",
+  "Brr, it's freezing! You can't stick your nose outside."
+ ],
+ "say.ambient.talk.id.spring_came": [
+  "Spring, {listener}! The birds are back.",
+  "Smell that? Spring is here.",
+  "Well, we got through the winter. Spring!"
+ ],
+ "say.ambient.talk.id.winter_came": [
+  "Winter's here, {listener}. Nothing to do now but sit by the hearth.",
+  "So winter has come. Let's hope the stores last."
+ ],
+ "say.ambient.talk.id.autumn_came": [
+  "Autumn, {listener}. Time to bring it all in.",
+  "The leaves are turning. Autumn's here, the harvest soon."
+ ],
+ "say.ambient.talk.id.roof_damaged": [
+  "My house is in a bad way, {listener}. The roof leaks, the walls shift.",
+  "The house needs mending, and I never get round to it.",
+  "It's so run down it might come down on our heads."
+ ],
+ "say.ambient.talk.id.stores_low": [
+  "The stores are running out, {listener}. I don't know how we'll last.",
+  "There's only a few days' food in the house. It frightens me.",
+  "The flour's nearly gone. We'll have to tighten our belts."
+ ],
+ "say.ambient.talk.id.crop_poor": [
+  "It'll be a poor harvest, {listener}. The ears are empty.",
+  "My crop hasn't come up well. Winter will be hard."
+ ],
+ "say.ambient.talk.id.crop_good": [
+  "The ears are full, {listener}! We'll have bread.",
+  "My crop has done well, I can't complain."
+ ],
+ "say.ambient.talk.id.field_ripe": [
+  "My field's ripe, {listener}. Tomorrow I take up the sickle.",
+  "The grain stands golden, it's time to reap."
+ ],
+ "say.ambient.talk.id.newborn": [
+  "We have a new one, {listener}! A baby's been born.",
+  "Did you hear? There's a little one in our house! Never stops crying."
+ ],
+ "say.ambient.talk.id.tired": [
+  "I'm worn out, {listener}. My back aches.",
+  "I'm dead on my feet. I need a rest.",
+  "There's no end of work and I'm out of strength."
+ ],
+ "say.ambient.talk.id.hungry": [
+  "I'm so hungry, {listener}, I'm seeing spots.",
+  "Not a crumb's passed my lips since morning."
+ ],
+ "say.ambient.talk.id.spouse_quarrel": [
+  "Quarrelled with my spouse again. I could run from the house.",
+  "Things aren't right at home, {listener}. We keep fighting."
+ ],
+ "say.ambient.talk.id.lonely": [
+  "Good of you to come over, {listener}. I've no one to talk to.",
+  "I'm lonely, {listener}."
+ ],
+ "say.ambient.agree": [
+  "You can say that again, {listener}.",
+  "True enough.",
+  "Exactly what I was thinking.",
+  "I can see it myself."
+ ],
+ "say.ambient.agree.glad": [
+  "Yes, lovely! It warms the heart.",
+  "Just so, {listener}. Lovely!",
+  "Aye, I'm glad of it too."
+ ],
+ "say.ambient.agree.grumble": [
+  "Don't I know it! I'm worn through.",
+  "Oh, don't remind me, {listener}.",
+  "Aye, a plague of it. We bear it."
+ ],
+ "say.ambient.agree.alarm": [
+  "I fear it too, {listener}.",
+  "Aye, it bodes ill. Let's hope it gets no worse.",
+  "I lie awake thinking about it myself."
+ ],
+ "say.ambient.agree.sad": [
+  "It's hard, no denying.",
+  "Aye, {listener}, we share that grief."
+ ],
+ "say.ambient.agree.weather.rain": [
+  "Don't I know it! Everything's damp.",
+  "It pours and pours. The washing won't dry.",
+  "We'll be building boats soon."
+ ],
+ "say.ambient.agree.weather.farmer": [
+  "Aye, {listener}. I looked at my field this morning: just so.",
+  "I know. You feel it in the soil first."
+ ],
+ "say.ambient.echo": [
+  "That's nothing! {obs_up}.",
+  "I understand. And on top of that, {obs}.",
+  "I know how it is. {obs_up}."
+ ],
+ "say.ambient.echo.glad": [
+  "There's some joy, though: {obs}.",
+  "Here's something cheering: {obs}."
+ ],
+ "say.ambient.echo.sad": [
+  "I'd swap troubles with you. {obs_up}.",
+  "Everyone has their own grief. {obs_up}."
+ ],
+ "say.ambient.echo.alarm": [
+  "Things aren't right here either: {obs}.",
+  "If only that were all! {obs_up}."
+ ],
+ "say.ambient.echo.grumble": [
+  "That's just it. And on top of that, {obs}.",
+  "That's nothing. {obs_up}, that's the real trouble."
+ ],
+ "say.ambient.reply": [
+  "Is that so.",
+  "I see, {listener}.",
+  "Well, it happens.",
+  "Well I never."
+ ],
+ "say.ambient.reply.sympathy": [
+  "I'm sorry, {listener}. If I can help, say so.",
+  "That's bad. Hold on, {listener}.",
+  "Don't grieve, {listener}, it'll come right.",
+  "Oh. The gods are kind, it'll mend."
+ ],
+ "say.ambient.reply.glad_for": [
+  "Good for you, {listener}! I'm glad.",
+  "That's fine news! Long may it last.",
+  "You're lucky, {listener}."
+ ],
+ "say.ambient.reply.grumble": [
+  "What can you do, {listener}. It's hard for everyone.",
+  "Bear it, it'll pass.",
+  "Aye, that's life."
+ ],
+ "say.ambient.reply.heard": [
+  "Really? I didn't know.",
+  "So that's how it is. Fancy that.",
+  "Truly? Poor things.",
+  "Now that's news."
+ ],
+ "say.ambient.reply.unseen": [
+  "Really? I hadn't noticed.",
+  "Oh? I've been too busy to look.",
+  "Fancy that. I'll have to take a look."
+ ],
+ "say.ambient.reply.busy": [
+  "Mm-hm.",
+  "Aye, aye.",
+  "Mm."
+ ],
+ "say.ambient.ask_life": [
+  "How are you keeping, {listener}?",
+  "How's life, {listener}? How are things at home?",
+  "Well, how are you, {listener}? All well?"
+ ],
+ "say.ambient.life_fine": [
+  "Not bad, we get by.",
+  "Can't complain, {listener}. Everything in its turn.",
+  "Thank the gods, all's well.",
+  "Same as ever. Not good, not bad."
+ ],
+ "say.ambient.life.talk": [
+  "How to put it… {obs_up}.",
+  "We get by. Only {obs}.",
+  "Well, since you ask: {obs}."
+ ],
+ "say.ambient.life.talk.glad": [
+  "Well, {listener}! {obs_up}.",
+  "Can't complain: {obs}."
+ ],
+ "say.ambient.life.talk.sad": [
+  "Badly, {listener}. {obs_up}.",
+  "Don't ask. {obs_up}."
+ ],
+ "bark.amb.rain_spell": "Raining again, curse it.",
+ "bark.amb.rain_after_drought": "Rain! At last.",
+ "bark.amb.drought": "If only a drop would fall…",
+ "bark.amb.heat": "What a scorcher.",
+ "bark.amb.cold_snap": "Brr, what a frost.",
+ "bark.amb.first_snow": "Snow… Lovely.",
+ "bark.amb.first_frost": "It froze last night.",
+ "bark.amb.gale": "What a gale.",
+ "bark.amb.fine_day": "A fine day, this.",
+ "bark.amb.thaw": "Dripping eaves… Smells of spring.",
+ "bark.amb.spring_came": "Spring, spring…",
+ "bark.amb.stores_low": "What will I feed the children…",
+ "bark.amb.roof_damaged": "I must patch that roof…",
+ "bark.amb.crop_poor": "Poor ears, poor…",
+ "bark.amb.field_ripe": "It's ripe. Time to whet the sickle.",
+ "bark.amb.field_dry": "The field is drying out…",
+ "bark.amb.newborn": "That little one of ours, eh?",
+ "bark.amb.kin_sick": "If only they'd get better…",
+ "bark.amb.hurt": "It aches, curse it…",
+ "bark.amb.spouse_quarrel": "What are we fighting about now…",
+ "bark.amb.old_bones": "My bones ache with the damp.",
+ "dialogue.menu.ask_life": "how life is treating them",
+ "hud.talk.act.ask_life": "ask",
+ "moodlet.amb_gloomy.name": "Gloomy weather",
+ "moodlet.amb_relief.name": "Rain after drought",
+ "moodlet.amb_worry.name": "Worried for the household",
+ "moodlet.amb_heat.name": "Heat",
+ "moodlet.amb_chilled.name": "Cold",
+ "moodlet.amb_first_snow.name": "First snow",
+ "moodlet.amb_fine_day.name": "A fine day",
+ "moodlet.amb_spring.name": "Spring has come",
+ "moodlet.amb_home_damaged.name": "The house is falling apart",
+ "moodlet.amb_baby.name": "A baby in the house"
+}
