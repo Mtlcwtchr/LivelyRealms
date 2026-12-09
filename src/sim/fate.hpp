@@ -106,6 +106,7 @@ struct Rules {
     bool loaded = false, enabled = true;
     double intensity = 1.0;   // a world setting: the chances of phenomena x this
     double crowdRef = 60.0, defence = 0.25, dreadThreatKm = 6.0;
+    double realmCrowdRef = 250.0;   // crowd_ref of the realm of the game (its settlements are towns)
     std::vector<PressureDef> pressures;
     std::vector<AnchorDef> anchors;
     std::vector<PhenDef> phenomena;
@@ -136,6 +137,7 @@ struct View {
     std::uint64_t seed = 0;
     double now = 0.0, dt = 1.0;   // years
     std::string setting;          // "" any
+    double crowdRef = 0.0;        // people per settlement that count as crowded (0: the rules' crowd_ref)
     std::vector<Site> sites;      // sorted by id
 };
 

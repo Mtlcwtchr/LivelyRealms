@@ -4,6 +4,9 @@
 //                     [--loc DIR] [--lang ru|en]
 //                     [--balance N [--targets FILE] [--balance-out FILE.json] [--balance-md FILE.md]]
 //                     [--start-day DOY360]
+//                     [--speech FILE] [--fate PRESSURE=VALUE ...]
+//   --speech: LR-291, what the people said day by day (key and journal line), as the game shows it;
+//   --fate: LR-291, set a fate pressure (content/ai/fate.json) once the fate is laid out (repeatable)
 //   --balance: LR-237, N seeds from --seed on, --days each, metrics of a healthy colony
 //   (sim/balance.hpp) checked against content/ai/balance_targets.json; exit 2 if a bound fails.
 //   --start-day: the world's start, day of the 360-day year (content's own default otherwise).
@@ -36,6 +39,7 @@
 #include "sim/loc.hpp"
 #include "sim/loc_gen.hpp"
 #include "sim/realm.hpp"
+#include "sim/speech_feed.hpp"
 #include "sim/caravan.hpp"
 #include "sim/balance.hpp"
 #include "sim/worldgen.hpp"
@@ -190,6 +194,8 @@ int main(int argc, char** argv) {
     std::string locDir = root + "/content/loc";
     std::string lang = "ru";
     std::string saveFile, reportFile, traceFile, chronicleFile, chronicleFilter, ledgerFile;
+    std::string speechFile;                       // LR-291: what the people said, day by day
+    std::vector<std::pair<std::string, double>> fateSeed;   // LR-291: fate pressures to set once the fate is laid out
     int ledgerEvery = 5;
     bool realmOnly = false;
     std::uint64_t seed = 0;
@@ -229,6 +235,12 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(argv[i], "--realm-only")) realmOnly = true;          // AL-85: the region's history alone (the village fed, no minds)
         else if (!std::strcmp(argv[i], "--chronicle")) chronicleFile = next();       // AL-85: the chronicle as text
         else if (!std::strcmp(argv[i], "--chronicle-only")) chronicleFilter = next(); // a code prefix, e.g. chronicle.realm.
+        else if (!std::strcmp(argv[i], "--speech")) speechFile = next();            // LR-291
+        else if (!std::strcmp(argv[i], "--fate")) {                                 // LR-291: --fate veil=1.5
+            const std::string kv = next();
+            const auto eq = kv.find('=');
+            if (eq != std::string::npos) fateSeed.push_back({kv.substr(0, eq), std::stod(kv.substr(eq + 1))});
+        }
         else if (!std::strcmp(argv[i], "--validate")) validateOnly = true;
         else if (!std::strcmp(argv[i], "--profile")) profile = true;                 // LR-208: where the steps' time goes
         else if (!std::strcmp(argv[i], "--budget-p99")) budget.p99 = std::stod(next()), profile = true;      // LR-236: exit 3 when over
@@ -357,6 +369,27 @@ int main(int argc, char** argv) {
             for (int d = 0; d < days; ++d) {
                 world.run(kTicksPerDay);
                 if (d % std::max(1, ledgerEvery) == 0 || d + 1 == days) writeLedger(led, world, d == 0);
+            }
+        } else if (!speechFile.empty() || !fateSeed.empty()) {
+            // LR-291: day by day - the people's lines (SpeechFeed, as the game shows them) and the
+            // fate pressures set once the realm has laid the fate out
+            installAi(world);
+            std::ofstream sp(speechFile.empty() ? std::string("/dev/null") : speechFile);
+            SpeechFeed feed;
+            feed.poll(world, loc, lang);
+            bool seeded = fateSeed.empty();
+            for (int d = 0; d < days; ++d) {
+                world.run(kTicksPerDay);
+                if (!seeded && world.moduleState("fate").is_object() && world.moduleState("fate").value("inited", false)) {
+                    for (const auto& [k, v] : fateSeed) world.moduleState("fate")["world"][k] = v;
+                    seeded = true;
+                }
+                if (!speechFile.empty())
+                    for (const auto& e : feed.poll(world, loc, lang)) {
+                        const int day = static_cast<int>(e.tick / kTicksPerDay);
+                        sp << "y" << (day / kDaysPerYear + 1) << " d" << (day % kDaysPerYear + 1) << "\t" << e.key << "\t"
+                           << e.full << "\n";
+                    }
             }
         } else {
             installAi(world);
