@@ -71,5 +71,8 @@
  "ui2d.talk.ask.trade": "Предлагает сделку",
  "ui2d.talk.ask.apology": "Просит прощения",
  "ui2d.talk.ask.favor": "Просит",
- "ui2d.talk.ask.help": "Просит помочь"
+ "ui2d.talk.ask.help": "Просит помочь",
+ "ui2d.talk.ask.order": "Просит сделать на заказ",
+ "ui2d.talk.order.deliver": "Отдать заказ",
+ "ui2d.talk.order.place": "Заказать"
 }

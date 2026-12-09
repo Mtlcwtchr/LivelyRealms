@@ -7,6 +7,7 @@
 #include "sim/ambient.hpp"
 #include "sim/dialogue_say.hpp"
 #include "sim/news.hpp"
+#include "sim/orders.hpp"
 #include "sim/player_asks.hpp"
 #include "sim/social_chain.hpp"
 #include "sim/talk_circle.hpp"
@@ -295,8 +296,48 @@ Json talkJson(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, E
             pj["take"] = goods(pa->value("take", Json::object()));
         }
         if (pa->contains("want")) pj["what"] = t.name("item", pa->value("want", std::string()));
+        if (!pa->value("item", std::string()).empty())
+            pj["what"] = t.name("item", pa->value("item", std::string())) + " x" + std::to_string(pa->value("n", 1)) + ", " +
+                         std::to_string(pa->value("price", 0)) + " " + t.name("item", "coin");
         if (pa->contains("task")) pj["what"] = t.name("task", pa->value("task", std::string()));
         j["pending"] = pj;
+    }
+    // LR-274: orders between the two (open ones), and what they would make to order
+    {
+        Json os = Json::array();
+        for (const Order& o : ordersOf(w, me->id)) {
+            if (o.status != "open" || (o.maker != them->id && o.client != them->id)) continue;
+            os.push_back({{"id", o.id},
+                          {"kind", o.kind},
+                          {"what", o.kind == "make" ? t.name("item", o.item) : t.name("task", o.task)},
+                          {"n", o.n},
+                          {"price", o.price},
+                          {"paid", o.paid},
+                          {"days_left", std::max<Tick>(0, (o.due - w.now() + kTicksPerDay - 1) / kTicksPerDay)},
+                          {"mine", o.maker == me->id},
+                          {"can_deliver", o.maker == me->id && o.kind == "make" && me->has(o.item) >= o.n}});
+        }
+        j["orders"] = os;
+        Json can = Json::array();
+        if (const TradeRole* role = roleOf(w, *them); role && !them->controller.isPlayer() && !role->sellsTags.empty()) {
+            for (const auto& [id, d] : w.content().items) {
+                if (can.size() >= 6) break;
+                bool tagged = false;
+                for (const auto& tg : d.tags)
+                    tagged = tagged || std::find(role->sellsTags.begin(), role->sellsTags.end(), tg) != role->sellsTags.end();
+                if (!tagged || producerOf(w, *them, id).empty()) continue;
+                Order o;
+                o.client = me->id;
+                o.maker = them->id;
+                o.item = id;
+                o.via = "x";
+                o.price = askingPrice(w, *them, *me, id, 1);
+                o.due = w.now() + 3 * kTicksPerDay;
+                can.push_back({{"item", id}, {"name", t.name("item", id)}, {"price", o.price},
+                               {"chance", r2(orderChance(w, *me, *them, o))}});
+            }
+        }
+        j["orderable"] = can;
     }
     // LR-157: a talk they opened and the player took up: the player leads it from here
     j["led"] = ledTalkWith(*me) == them->id;

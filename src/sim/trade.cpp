@@ -1,5 +1,6 @@
 #include "sim/trade.hpp"
 #include "sim/player_asks.hpp"
+#include "sim/orders.hpp"
 #include "sim/amends.hpp"
 #include "sim/data_fs.hpp"
 
@@ -711,6 +712,8 @@ void carryOut(World& w, Character& A, Character& Rp, const Offer& o, const DealE
         amendsAfterGift(w, A, Rp, value);
         return;
     }
+    // LR-274: a made order brought over and paid for
+    for (const auto& [it, n] : o.give) orderDelivered(w, A, Rp, it, n);
     // a trade: fair dealing builds a little trust both ways
     addAxis(Rp, A.id, "trust", R.c("fair_trust", 0.01));
     addAxis(A, Rp.id, "trust", R.c("fair_trust", 0.01));
@@ -836,6 +839,12 @@ DealResult makeOffer(World& w, Character& A, Character& Rp, const Offer& o) {
     trace(w, A, 'E', "trade.refused", rj);
     trace(w, Rp, 'E', "trade.refused", rj);
     return out;
+}
+
+int askingPrice(const World& w, const Character& seller, const Character& buyer, const std::string& item, int n) {
+    const TradeRules* R = tradeRules(w.content());
+    const double keep = R ? keepOf(*R, w, seller, buyer) : 1.1;
+    return std::max(1, static_cast<int>(std::ceil(worthTo(w, seller, item, seller) * keep * std::max(1, n))));
 }
 
 const Json* pendingCounter(const World& w, const Character& Rp, EntityId offerer) {
@@ -1117,14 +1126,31 @@ void buyWanted(World& w, const TradeRules& R, const std::vector<Character*>& sel
             if (spare(*k, item) <= 0 || !roleSells(C, *role, item)) continue;
             const double d = dist(k->pos, c.pos);
             if (d >= bd || d > C.config.trackRadiusM) continue;
-            const int p = std::max(1, static_cast<int>(std::ceil(worthTo(w, *k, item, *k) * keepOf(R, w, *k, c))));
+            const int p = askingPrice(w, *k, c, item, 1);
             if (p > spare(c, coin)) continue;
             bd = d;
             best = k;
             price = p;
         }
         tried[item] = now;
-        if (!best) continue;
+        if (!best) {
+            // LR-274: nobody sells it: order it from one whose craft makes it (a smith)
+            for (Character* k : sellers) {
+                const TradeRole* role = roleOf(w, *k);
+                if (k->id == c.id || !role || k->status.settlement != c.status.settlement || !roleSells(C, *role, item))
+                    continue;
+                if (!k->controller.isPlayer() && producerOf(w, *k, item).empty()) continue;
+                Order od;
+                od.kind = "make";
+                od.item = item;
+                od.price = askingPrice(w, *k, c, item, 1);
+                od.due = now + kTicksPerDay * 3;
+                if (od.price > spare(c, coin)) continue;
+                std::string why;
+                if (placeOrder(w, c, *k, od, why)) break;
+            }
+            continue;
+        }
         Offer o;
         o.mode = "buy";
         o.give[coin] = price;
