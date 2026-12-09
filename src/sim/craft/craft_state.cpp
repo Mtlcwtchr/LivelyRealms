@@ -166,6 +166,9 @@ void from_json(const Json& j, Recipe& r) {
 void to_json(Json& j, const CraftState& s) {
     j = Json{{"items", s.items}, {"recipes", s.book.recipes}, {"knows_material", s.knowsMaterial},
              {"last_breakthrough", s.lastBreakthrough}, {"tried", s.tried}};
+    if (!s.things.empty()) j["things"] = s.things;          // LR-281
+    if (!s.parts.recipes.empty()) j["part_recipes"] = s.parts.recipes;
+    if (!s.mixes.recipes.empty()) j["mix_recipes"] = s.mixes.recipes;
 }
 void from_json(const Json& j, CraftState& s) {
     s = CraftState{};
@@ -174,6 +177,9 @@ void from_json(const Json& j, CraftState& s) {
     s.knowsMaterial = j.value("knows_material", std::map<std::string, double>{});
     s.lastBreakthrough = j.value("last_breakthrough", std::int64_t{-1});
     s.tried = j.value("tried", std::map<std::string, int>{});
+    s.things = j.value("things", std::vector<Assembly>{});
+    s.parts.recipes = j.value("part_recipes", std::vector<PartRecipe>{});
+    s.mixes.recipes = j.value("mix_recipes", std::vector<MixRecipe>{});
 }
 
 } // namespace lr::sim::craft

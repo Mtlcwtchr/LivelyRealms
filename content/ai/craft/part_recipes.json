@@ -1,0 +1,45 @@
+{
+  "_doc": "LR-281 (F5 эпика LR-275): рецепт = шаблон сборки (src/sim/craft/part_recipe.*). Рецепт хранит слоты (роль, виды частей, теги материала any-of, размеры, число) и операцию крепления каждого слота, а не материалы. Ручная сборка учит рецепт обрывками (§17 дизайна крафта), fast-craft игрока открывается после recipe_book.hand_repeats ручных сборок (crafting_config), NPC по мастерству. Здесь только абстрактные правила: без id материалов, вещей и существ.",
+  "size_tolerance": 0.35,
+  "max_recipes": 40,
+  "_vocab_doc": "теги материала, которые выученный слот сохраняет (плюс все теги фильтров parts.json и kind_tags ниже); остальные теги материала отбрасываются, чтобы «тот же щит» собирался из другого дерева",
+  "vocab": ["wood", "hard_wood", "soft_wood", "hide", "leather", "bone", "horn", "metal", "stone", "fiber", "plant_fiber", "animal_fiber", "bast", "clay", "earth", "resin", "wax", "fat", "sap", "adhesive", "precious", "gem", "feather", "withy", "bark", "fabric"],
+  "shape_from_raw": {
+    "_doc": "слот может взять сырой кусок другого вида и придать ему форму слота (до F1b это упрощённое формование: время, множитель качества, сколько штук даёт один кусок). kind_tags: из чего формуется вид части; вида нет в списке — из сырья не формуется",
+    "enabled": true,
+    "time": 20,
+    "q_mult": 0.85,
+    "kind_tags": {
+      "rod": ["wood", "bone", "metal", "withy"],
+      "disc": ["wood", "metal"],
+      "plate": ["wood", "metal", "bone", "horn", "hide", "leather"],
+      "sheet": ["hide", "leather", "fabric", "bark"],
+      "shell": ["hide", "leather", "fabric"],
+      "band": ["hide", "leather", "fabric", "bast"],
+      "cord": ["fiber", "plant_fiber", "animal_fiber", "bast", "hide", "leather"],
+      "spike": ["bone", "horn", "stone", "metal", "wood"],
+      "lump": ["stone", "metal", "wood", "clay"],
+      "block": ["wood", "stone"],
+      "bead": ["bone", "clay", "stone", "precious", "gem", "wood"],
+      "ring": ["metal", "bone", "horn", "withy"],
+      "vessel": ["clay", "wood", "metal"]
+    },
+    "yield": {"spike": 4, "bead": 8, "cord": 4, "band": 2, "ring": 4, "plate": 2}
+  },
+  "npc": {
+    "_doc": "люди сима получают абстрактные шаблоны (assembly_patterns) по навыку ≥ skill_min; мастерство = навык. cost_extra: цена GOAP сверх времени, чтобы авторские дизайны (craft:<design>) оставались дешевле. fn_goals: функции, для которых есть акт parts_fn:<fn> (цель по функции, «нужен block»); fn_min — порог функции вещи",
+    "skill_min": 0.3,
+    "cost_extra": 6.0,
+    "skill_patterns": {
+      "toolmaking": ["head_on_shaft"],
+      "smithing": ["head_on_shaft"],
+      "hunting": ["head_on_shaft"],
+      "carpentry": ["plate_with_grip", "hollow_body"],
+      "tanning": ["shell_with_fastener", "plate_with_grip"],
+      "sewing": ["shell_with_fastener"],
+      "pottery": ["hollow_body"]
+    },
+    "fn_goals": ["block", "pierce", "blunt", "edge"],
+    "fn_min": 0.3
+  }
+}

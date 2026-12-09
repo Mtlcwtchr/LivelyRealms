@@ -24,6 +24,7 @@
 #include "sim/consequences.hpp"
 #include "sim/gear.hpp"
 #include "sim/stamina.hpp"
+#include "sim/amends.hpp"
 #include "sim/social_chain.hpp"
 #include "sim/talk_circle.hpp"
 #include "sim/trade.hpp"
@@ -823,7 +824,7 @@ void fineCharacter(World& w, Character& c) {
 }
 
 // The day's passes, in their order. LR-211: each on a substep of its own.
-static constexpr int kDailyPasses = 13;
+static constexpr int kDailyPasses = 14;
 static void dailyPass(World& world, int k) {
     switch (k) {
     case 0: { StepProf::Scope ps(world.prof, "animalsDaily"); animalsDaily(world); } break;
@@ -839,6 +840,7 @@ static void dailyPass(World& world, int k) {
     case 10: { StepProf::Scope ps(world.prof, "ambientDaily"); ambientDaily(world); } break; // LR-259: the weather, the fields, the home, work, kin noticed as observations
     case 11: { StepProf::Scope ps(world.prof, "budgetDaily"); budgetDaily(world); } break;  // AL-83: each person keeps what his share of the memory budget allows
     case 12: { StepProf::Scope ps(world.prof, "rumorsDaily"); rumorsDaily(world); } break;  // LR-262: rumours cool, spread in counted settlements, reach newcomers
+    case 13: { StepProf::Scope ps(world.prof, "amendsDaily"); amendsDaily(world); } break;  // LR-263: a doer with a conscience goes to apologize
     default: break;
     }
 }
