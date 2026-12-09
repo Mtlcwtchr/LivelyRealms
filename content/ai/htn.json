@@ -3227,6 +3227,23 @@
      ]
     }
    ]
+  },
+  {
+   "id": "fight_fire",
+   "methods": [
+    {
+     "id": "douse_the_fire",
+     "pre": [
+      "fire:crew>=1"
+     ],
+     "cost": 1,
+     "steps": [
+      {
+       "do": "fight_fire"
+      }
+     ]
+    }
+   ]
   }
  ]
 }

@@ -301,5 +301,6 @@
  "interaction.give_meal_share.phrase": "bring the neighbours a hot meal",
  "interaction.give_bread_share.phrase": "bring the neighbours bread",
  "interaction.give_dried_berries_share.phrase": "bring the neighbours dried berries",
- "interaction.give_hazelnuts_share.phrase": "bring the neighbours hazelnuts"
+ "interaction.give_hazelnuts_share.phrase": "bring the neighbours hazelnuts",
+ "interaction.fight_fire.phrase": "fight the fire"
 }

@@ -107,5 +107,6 @@
  "speech.accept.name": "accept",
  "speech.refuse.name": "refuse",
  "speech.promise.name": "promise",
- "speech.threaten.name": "threaten"
+ "speech.threaten.name": "threaten",
+ "interaction.fight_fire.name": "Fight the fire"
 }

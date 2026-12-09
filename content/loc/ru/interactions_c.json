@@ -86,5 +86,6 @@
  "interaction.travel_to.name": "Отправиться",
  "interaction.migrate.name": "Переселиться",
  "interaction.give.name": "Дать",
- "interaction.learn.name": "Учиться"
+ "interaction.learn.name": "Учиться",
+ "interaction.fight_fire.name": "Тушить пожар"
 }

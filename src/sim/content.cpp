@@ -134,6 +134,19 @@ const HtnTask* Content::task(const std::string& id) const {
     auto it = tasks.find(id);
     return it == tasks.end() ? nullptr : &it->second;
 }
+bool Content::fsmWakes(const std::string& state, const std::string& event) const {
+    if (event.empty()) return false;
+    std::string s = state;
+    for (int guard = 0; guard < 16 && !s.empty(); ++guard) {
+        auto it = fsm.find(s);
+        if (it == fsm.end()) return false;
+        for (const auto& e : it->second.wakeOn)
+            if (e == event) return true;
+        s = it->second.parent;
+    }
+    return false;
+}
+
 bool Content::fsmInterruptible(const std::string& state) const {
     std::string s = state;
     for (int guard = 0; guard < 16; ++guard) {
@@ -424,7 +437,7 @@ Content Content::fromJson(const Json& items, const Json& objects, const Json& ne
 
     for (const auto& j : goals.value("goals", Json::array())) {
         warnUnknown(j, {"id", "task", "priority_class", "aggregate", "considerations", "base", "min_ticks",
-                        "interrupt", "cooldown_on_fail"},
+                        "interrupt", "cooldown_on_fail", "wake"},
                     "goals", W);
         GoalDef d;
         d.id = j.at("id").get<std::string>();
@@ -434,6 +447,7 @@ Content Content::fromJson(const Json& items, const Json& objects, const Json& ne
         d.base = opt(j, "base", 1.0);
         d.minTicks = opt<Tick>(j, "min_ticks", 3);
         d.cooldownOnFail = opt<Tick>(j, "cooldown_on_fail", 12);
+        d.wake = opt<std::string>(j, "wake", "");
         if (j.contains("interrupt") && !j["interrupt"].is_null()) {
             try {
                 d.interrupt = parseCondition(j["interrupt"].get<std::string>());

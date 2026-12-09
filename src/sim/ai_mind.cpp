@@ -639,7 +639,8 @@ void aiThink(World& w, Character& c) {
         if (!ai.goal.valid()) ++ai.stats.idleReasons["no_feasible_goal"];
         return;
     }
-    if (interrupter && interruptible) {
+    // LR-269: a non-interruptible state (sleep) is broken when it wakes on the goal's event (fsm.json wake_on)
+    if (interrupter && (interruptible || ct.fsmWakes(ai.fsm.state, interrupter->wake))) {
         for (const auto& s : scores)
             if (s.goal == interrupter->id) {
                 trace(w, c, 'U', "utility.interrupt", {{"goal", s.goal}, {"was", ai.goal.id},
@@ -695,7 +696,8 @@ void thinkCharacter(World& w, Character& c) {
     if (!c.body.alive) return;
     if (c.body.downUntil > w.now()) return; // knocked out or carried off after a fight
     if (undeadHeld(w, c)) return;           // AL-118: a mindless body follows its master or the living (undeadTick)
-    if (firefighting(w, c)) return;          // AL-115: the village's fire comes first
+    // AL-115 / LR-269: the village's fire comes first - through the pipeline now: the crew's
+    // goal fight_fire (interrupt, wakes sleepers), its act's tree runs the duty:firefight leaf
     AiState& ai = c.ai;
     // Expire modifiers and stale queued tasks.
     ai.mods.erase(std::remove_if(ai.mods.begin(), ai.mods.end(),
@@ -790,7 +792,7 @@ void faceAll(World& w) {
 void fineCharacter(World& w, Character& c) {
     if (c.isAnimal() || !c.body.alive) return;
     if (c.body.downUntil > w.now() || c.captivity.held() || c.ai.social.active()) return;
-    if (undeadHeld(w, c) || w.fields().firefighters.count(c.id)) return;   // led by their own passes
+    if (undeadHeld(w, c)) return; // led by their master's pass
     AiState& ai = c.ai;
     if (c.controller.isPlayer() && !ai.goal.valid() &&
         std::any_of(ai.queue.begin(), ai.queue.end(), [](const QueuedTask& q) { return q.source == "player"; }))
