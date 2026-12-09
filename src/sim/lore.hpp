@@ -59,6 +59,11 @@ struct LoreRules {
     std::map<std::string, LoreTalk> talks;
     std::map<std::string, LoreKind> types;
     std::map<std::string, std::string> terms;   // history term type -> loc key pattern with {id}
+    // LR-295: a told legend is word of a fact (pred) of the registry of truth, a rumour (LR-262):
+    // it goes round, crosses to other settlements; who heard one of another village keeps a
+    // memory (type) and may tell it on, as heard (weight x heardMult, certainty x decay per hop).
+    std::string rumorPred = "legend", heardMemory = "heard_legend";
+    double heardMult = 0.6;
     const LoreKind* of(const std::string& type) const;
     static LoreRules fromJson(const Json& j);
 };
@@ -76,10 +81,18 @@ struct Legend {
     LoreKind kind;
     double weight = 0.0;
     std::string topic;            // lore:<settlement>:<index>
+    bool heard = false;           // LR-295: of another village, heard (from a heard_legend memory)
+    double conf = 1.0;            // how sure the teller is of it
+    int hops = 0;                 // retellings it took to reach the teller
 };
 
-// The legends of `c`'s village `c` could tell `other` (kNone: anybody), strongest first;
-// ones already told `other` left out.
+// LR-295: the fact of the registry of truth one legend is (made on first telling, kept in the
+// ways state), and back: which legend a fact is. kNone / false when none.
+EntityId legendFact(World& w, EntityId settlement, size_t index);
+bool legendOfFact(const World& w, EntityId fact, EntityId& settlement, size_t& index);
+
+// The legends of `c`'s village and the ones `c` heard of other villages (LR-295) that `c`
+// could tell `other` (kNone: anybody), strongest first; ones already told `other` left out.
 std::vector<Legend> legendsToTell(const World& w, const Character& c, const Character* other);
 // Years since the legend's event (the back-story's years before the start + the game's years).
 double legendYears(const World& w, const Json& legend);

@@ -12,6 +12,7 @@
 #include "sim/ai.hpp"
 #include "sim/data_fs.hpp"
 #include "sim/loc.hpp"
+#include "sim/rumors.hpp"
 #include "sim/ways.hpp"
 #include "sim/world.hpp"
 
@@ -114,7 +115,9 @@ Json namedNoun(const Loc& loc, const std::string& lang, const std::string& base,
 }
 
 // The arguments of a legend's text in `lang`: persons declined, the village itself lore.here.
-Json legendArgs(const Loc& loc, const std::string& lang, const LoreRules& R, const Json& l) {
+// `ours`: told by one of the legend's own village (its place reads "our village"), else by
+// somebody who heard it elsewhere (LR-295: the place keeps its name).
+Json legendArgs(const Loc& loc, const std::string& lang, const LoreRules& R, const Json& l, bool ours = true) {
     Json out = Json::object();
     const Json a = l.value("args", Json::object());
     for (auto it = a.begin(); it != a.end(); ++it) {
@@ -130,7 +133,7 @@ Json legendArgs(const Loc& loc, const std::string& lang, const LoreRules& R, con
             const std::string sx = str(v, "sex");
             out[it.key()] = loc.personNoun(lang, name.empty() ? std::string("?") : name, sx == "m" ? 'm' : 'f');
         } else if (v.contains("s")) {
-            if (v.value("here", false)) out[it.key()] = loc.noun(lang, "lore.here", "");
+            if (ours && v.value("here", false)) out[it.key()] = loc.noun(lang, "lore.here", "");
             else out[it.key()] = namedNoun(loc, lang, "lore.place", name);
         } else if (v.contains("d")) {
             out[it.key()] = namedNoun(loc, lang, "lore.house", name);
@@ -195,6 +198,12 @@ LoreRules LoreRules::fromJson(const Json& j) {
     const Json terms = j.value("terms", Json::object());
     for (auto it = terms.begin(); it != terms.end(); ++it)
         if (it->is_string()) r.terms[it.key()] = it->get<std::string>();
+    const Json rum = j.value("rumor", Json::object());
+    if (rum.is_object()) {
+        if (rum.contains("pred") && rum["pred"].is_string()) r.rumorPred = rum["pred"].get<std::string>();
+        if (rum.contains("memory") && rum["memory"].is_string()) r.heardMemory = rum["memory"].get<std::string>();
+        if (rum.contains("heard_mult") && rum["heard_mult"].is_number()) r.heardMult = rum["heard_mult"].get<double>();
+    }
     return r;
 }
 
@@ -267,28 +276,86 @@ std::vector<Legend> legendsToTell(const World& w, const Character& c, const Char
     const LoreRules& R = loreRules(w.content());
     if (R.types.empty() || !c.body.alive || c.isAnimal() || c.body.lifeYears() < R.minAge) return out;
     const EntityId home = homeOf(w, c);
-    const Json* ls = home == kNone ? nullptr : legendsOf(w, home);
-    if (!ls) return out;
-    for (size_t i = 0; i < ls->size(); ++i) {
+    auto add = [&](EntityId sid, size_t i, bool heard, double conf, int hops) {
+        const Json* ls = legendsOf(w, sid);
+        if (!ls || i >= ls->size()) return;
         const Json& l = (*ls)[i];
         const LoreKind* k = R.of(str(l, "type"));
-        if (!k) continue;
+        if (!k) return;
         Legend g;
-        g.settlement = home;
+        g.settlement = sid;
         g.index = i;
         g.data = &l;
         g.kind = *k;
-        g.topic = "lore:" + std::to_string(home) + ":" + std::to_string(i);
+        g.topic = "lore:" + std::to_string(sid) + ":" + std::to_string(i);
+        g.heard = heard;
+        g.conf = conf;
+        g.hops = hops;
+        for (const auto& o : out)
+            if (o.topic == g.topic) return;
         const double sig = l.contains("sig") && l["sig"].is_number() ? l["sig"].get<double>() : 0.5;
-        g.weight = k->interest * sig;
-        if (other && w.said().topicCount(kNone, other->id, g.topic) > 0) continue; // the listener has heard it
+        g.weight = k->interest * sig * (heard ? R.heardMult * conf : 1.0);
+        if (other && w.said().topicCount(kNone, other->id, g.topic) > 0) return; // the listener has heard it
+        if (other && heard && homeOf(w, *other) == sid) return; // nobody tells a village its own story as hearsay
         out.push_back(g);
+    };
+    if (home != kNone)
+        if (const Json* ls = legendsOf(w, home))
+            for (size_t i = 0; i < ls->size(); ++i) add(home, i, false, 1.0, 0);
+    // LR-295: legends of other villages the teller heard (told on the map, or word that came in)
+    for (const auto& m : c.memory) {
+        if (m.type != R.heardMemory || m.fact == kNone || m.source == "refuted") continue;
+        EntityId sid = kNone;
+        size_t i = 0;
+        if (!legendOfFact(w, m.fact, sid, i) || sid == home) continue;
+        add(sid, i, true, std::clamp(m.confidence, 0.0, 1.0), static_cast<int>(m.chain.size()));
     }
     // the weightiest first; among equals the one a person of this age is likelier to tell
     std::stable_sort(out.begin(), out.end(), [](const Legend& a, const Legend& b) { return a.weight > b.weight; });
     // a teller has his own favourite: the order turns by who he is, so not everybody tells the same one
     if (out.size() > 1) std::rotate(out.begin(), out.begin() + static_cast<long>(c.id % std::min<size_t>(out.size(), 3)), out.end());
     return out;
+}
+
+EntityId legendFact(World& w, EntityId settlement, size_t index) {
+    Json& s = w.moduleState("ways");
+    const std::string k = std::to_string(settlement);
+    if (!s.is_object() || !s.contains("settlements") || !s["settlements"].contains(k)) return kNone;
+    Json& ls = s["settlements"][k]["legends"];
+    if (!ls.is_array() || index >= ls.size()) return kNone;
+    Json& l = ls[index];
+    if (l.contains("fact") && l["fact"].is_number_integer()) {
+        const EntityId id = l["fact"].get<EntityId>();
+        if (id != kNone && id <= static_cast<EntityId>(w.facts().size())) return id;
+    }
+    Fact f;
+    f.pred = loreRules(w.content()).rumorPred;
+    f.roles["settlement"] = settlement;
+    f.tags = {"lore", "lore:" + k + ":" + std::to_string(index), "lore.type:" + str(l, "type")};
+    f.outcome = "event";
+    const EntityId id = w.addFact(std::move(f)).id;
+    l["fact"] = id;
+    return id;
+}
+
+bool legendOfFact(const World& w, EntityId fact, EntityId& settlement, size_t& index) {
+    const auto& fs = w.facts();
+    if (fact == kNone || fact > static_cast<EntityId>(fs.size())) return false;
+    const Fact& f = fs[static_cast<size_t>(fact - 1)];
+    if (f.id != fact) return false;
+    for (const auto& t : f.tags) {
+        if (t.rfind("lore:", 0) != 0) continue;
+        const size_t c = t.find(':', 5);
+        if (c == std::string::npos) return false;
+        try {
+            settlement = static_cast<EntityId>(std::stoull(t.substr(5, c - 5)));
+            index = static_cast<size_t>(std::stoul(t.substr(c + 1)));
+        } catch (...) {
+            return false;
+        }
+        return true;
+    }
+    return false;
 }
 
 bool loreFirst(const World& w, const std::string& talk, int turn) {
@@ -308,6 +375,28 @@ bool tellLegend(World& w, Character& teller, Character& hearer, const Legend& g,
     if (!say(w, teller, hearer, "tell_legend", std::nullopt, Epistemic{}, "", intent, args).ok()) return false;
     w.said().record("lore", teller.id, hearer.id, g.topic, w.now());
     say(w, hearer, teller, "react_legend", std::nullopt, Epistemic{}, "", intent, args);
+    // LR-295: the telling is a retelling of the legend's fact (rumours, LR-262): it goes round and
+    // crosses to other villages; a hearer of another village keeps it to tell at home.
+    if (const EntityId fact = legendFact(w, g.settlement, g.index); fact != kNone) {
+        const RumorRules& RR = rumorRules(w.content());
+        const double conf = g.heard ? g.conf * RR.decay : 1.0;
+        recordRetelling(w, fact, teller.id, hearer.id, conf, g.hops + 1);
+        if (homeOf(w, hearer) != g.settlement && conf >= RR.confFloor) {
+            bool known = false;
+            for (const auto& m : hearer.memory) known = known || (m.type == R.heardMemory && m.fact == fact);
+            if (!known) {
+                MemoryEntry m;
+                m.type = R.heardMemory;
+                m.fact = fact;
+                m.source = "told";
+                m.confidence = conf;
+                m.who = {teller.id};
+                m.chain = {teller.id};
+                m.salience = 0.3;
+                w.remember(hearer, std::move(m));
+            }
+        }
+    }
     applyDeltas(hearer, teller.id, R.afterTold);
     trace(w, teller, 'D', "lore.told", {{"type", str(*g.data, "type")}, {"to", hearer.id}});
     return true;
@@ -375,17 +464,31 @@ void addLoreArgs(const Loc& loc, const std::string& lang, const World& w, const 
         if (!args.contains("ago") || !args["ago"].is_string())
             args["ago"] = loc.text(lang, "lore.when." + R.whenBeyond, Json{{"years", 0}});
         if (!args.contains("hero")) args["hero"] = args.value("speaker", Json());
+        if (!args.contains("from")) args["from"] = loc.noun(lang, "lore.here", "");
         addUpper(args);
         return;
     }
     const Json* l = legendOf(w, *r);
     if (!l) {
+        args["from"] = loc.noun(lang, "lore.here", "");
         args["legend"] = loc.text(lang, "lore.legend.any", args);
         args["ago"] = loc.text(lang, "lore.when." + R.whenBeyond, Json{{"years", 0}});
         addUpper(args);
         return;
     }
-    const Json la = legendArgs(loc, lang, R, *l);
+    const Character* sp = w.person(u.speaker);
+    const bool ours = !sp || homeOf(w, *sp) == r->id;
+    const Json la = legendArgs(loc, lang, R, *l, ours);
+    // {from}: the legend's village by name (a heard legend says where it is told)
+    args["from"] = loc.noun(lang, "lore.here", "");
+    const Json largs = l->value("args", Json::object()); // a local: items() of a temporary is UB
+    for (const auto& [k, v] : largs.items())
+        if (v.is_object() && v.contains("s") && v.value("here", false)) {
+            std::string nm = str(v, lang.c_str());
+            if (nm.empty()) nm = str(v, "en");
+            args["from"] = namedNoun(loc, lang, "lore.place", nm);
+            break;
+        }
     args["legend"] = loc.text(lang, legendKey(loc, lang, *l), la);
     const double years = legendYears(w, *l);
     args["ago"] = loc.text(lang, "lore.when." + whenBucket(R, years), Json{{"years", static_cast<int>(std::lround(years))}});
@@ -402,6 +505,10 @@ void installLoreFacts() {
             const Json* l = legendOf(w, *r);
             f.set("lore", 1.0);
             if (!l) return;
+            // LR-295: told by somebody of another village, who heard it
+            const Character* sp = w.person(u.speaker);
+            const bool ours = !sp || homeOf(w, *sp) == r->id;
+            if (!ours) f.set("lore.heard", 1.0);
             const LoreRules& R = loreRules(w.content());
             const std::string type = str(*l, "type");
             f.set("lore.type", type);
@@ -413,7 +520,7 @@ void installLoreFacts() {
             const Json a = l->value("args", Json::object());
             if (a.contains("a") && a["a"].is_object() && a["a"].contains("p")) f.set("lore.hero", 1.0);
             for (const char* p : {"place", "place2"})
-                if (a.contains(p) && a[p].is_object() && a[p].value("here", false)) f.set("lore.here", 1.0);
+                if (ours && a.contains(p) && a[p].is_object() && a[p].value("here", false)) f.set("lore.here", 1.0);
         },
         {"lore"});
 }
@@ -466,6 +573,7 @@ void sampleLoreArgs(const Loc& loc, const std::string& lang, Json& args) {
     args["legend"] = loc.text(lang, "lore.legend.raid", a);
     args["ago"] = loc.text(lang, "lore.when.grandfathers", Json{{"years", 80}});
     args["hero"] = a["a"];
+    args["from"] = namedNoun(loc, lang, "lore.place", "Sample");
     addUpper(args);
 }
 

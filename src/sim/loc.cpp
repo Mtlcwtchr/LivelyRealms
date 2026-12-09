@@ -156,16 +156,19 @@ bool matchRule(const std::u32string& word, const std::string& match) {
 }
 
 // Case forms of one word by the grammar rules; nullopt-like empty when no rule.
-Json declineWord(const Json& grammar, const std::string& word, char sex) {
+// `set` picks the rules: name_rules (people) or place_rules (LR-295: places, with the name's gender in `gOut`).
+Json declineWord(const Json& grammar, const std::string& word, char sex, const char* set = "name_rules",
+                 std::string* gOut = nullptr) {
     static const char* kCases[] = {"gen", "dat", "acc", "ins", "pre"};
     Json forms = Json::object();
     forms["nom"] = word;
     const std::u32string w = toU32(word);
     const std::string g = sex == 'm' ? "m" : "f";
-    for (const auto& r : grammar.value("name_rules", Json::array())) {
+    for (const auto& r : grammar.value(set, Json::array())) {
         const std::string rg = r.value("gender", std::string("any"));
         if (rg != "any" && rg != g) continue;
         if (!matchRule(w, r.value("match", std::string()))) continue;
+        if (gOut && r.contains("g") && r["g"].is_string()) *gOut = r["g"].get<std::string>();
         const std::u32string end = toU32(r.value("end", std::string()));
         const std::u32string stem = w.size() >= end.size() ? w.substr(0, w.size() - end.size()) : w;
         const char32_t before = stem.empty() ? 0 : lowerRu(stem.back());
@@ -235,6 +238,24 @@ Json Loc::personNoun(const std::string& lang, const std::string& name, char sex)
         if (sp == std::string::npos) break;
         from = sp + 1;
     }
+    return out;
+}
+
+Json Loc::placeNoun(const std::string& lang, const std::string& name) const {
+    static const char* kAll[] = {"nom", "gen", "dat", "acc", "ins", "pre"};
+    Json out = Json::object();
+    for (const char* cs : kAll) out[cs] = name;
+    out["g"] = "m";
+    const Json* gr = grammar(lang);
+    if (!gr || !gr->contains("place_rules") || name.empty() || name.find(' ') != std::string::npos) return out;
+    // the last part after a hyphen declines (Ак-Орда -> Ак-Орды), the rest stays
+    const size_t dash = name.rfind('-');
+    const std::string head = dash == std::string::npos ? std::string() : name.substr(0, dash + 1);
+    const std::string last = dash == std::string::npos ? name : name.substr(dash + 1);
+    std::string g = "m";
+    const Json forms = declineWord(*gr, last, 'm', "place_rules", &g);
+    for (const char* cs : kAll) out[cs] = head + forms.value(cs, last);
+    out["g"] = g;
     return out;
 }
 

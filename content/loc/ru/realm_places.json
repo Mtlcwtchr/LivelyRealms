@@ -1,5 +1,5 @@
 {
- "_doc": "LR-293: русские имена селений края (realm.place.<имя из place_names культуры>.name), чтобы хроника и вести не шли латиницей.",
+ "_doc": "LR-293: русские имена селений края (realm.place.<имя из place_names культуры>.name), чтобы хроника и вести не шли латиницей. LR-295: строка склоняется по place_rules из _grammar.json; объект — свои падежи (названия с пробелом, исключения).",
  "realm.place.Abdju.name": "Абджу",
  "realm.place.Aiaia.name": "Ээя",
  "realm.place.Ak-Orda.name": "Ак-Орда",
@@ -48,7 +48,15 @@
  "realm.place.Emain Ablach.name": "Эмайн-Аблах",
  "realm.place.Emain Macha.name": "Эмайн-Маха",
  "realm.place.Emberpeak.name": "Эмберпик",
- "realm.place.Fafnir-haugr.name": "Курган Фафнира",
+ "realm.place.Fafnir-haugr.name": {
+  "nom": "Курган Фафнира",
+  "gen": "Кургана Фафнира",
+  "dat": "Кургану Фафнира",
+  "acc": "Курган Фафнира",
+  "ins": "Курганом Фафнира",
+  "pre": "Кургане Фафнира",
+  "g": "m"
+ },
  "realm.place.Fairhollow.name": "Фэрхоллоу",
  "realm.place.Fernhold.name": "Фернхолд",
  "realm.place.Gallows Wood.name": "Гэллоуз-Вуд",
@@ -133,15 +141,39 @@
  "realm.place.Redfang.name": "Редфанг",
  "realm.place.Redmarsh.name": "Редмарш",
  "realm.place.Redmoor.name": "Редмур",
- "realm.place.Ruseva voda.name": "Русева вода",
- "realm.place.Ryazan.name": "Рязань",
+ "realm.place.Ruseva voda.name": {
+  "nom": "Русева вода",
+  "gen": "Русевой воды",
+  "dat": "Русевой воде",
+  "acc": "Русеву воду",
+  "ins": "Русевой водой",
+  "pre": "Русевой воде",
+  "g": "f"
+ },
+ "realm.place.Ryazan.name": {
+  "nom": "Рязань",
+  "gen": "Рязани",
+  "dat": "Рязани",
+  "acc": "Рязань",
+  "ins": "Рязанью",
+  "pre": "Рязани",
+  "g": "f"
+ },
  "realm.place.Saltgate.name": "Солтгейт",
  "realm.place.Samos.name": "Самос",
  "realm.place.Sid Bri Leith.name": "Сид-Бри-Лейт",
  "realm.place.Sid Femen.name": "Сид-Фемен",
  "realm.place.Sigtuna.name": "Сигтуна",
  "realm.place.Silverleaf.name": "Сильверлиф",
- "realm.place.Sindri-haugr.name": "Курган Синдри",
+ "realm.place.Sindri-haugr.name": {
+  "nom": "Курган Синдри",
+  "gen": "Кургана Синдри",
+  "dat": "Кургану Синдри",
+  "acc": "Курган Синдри",
+  "ins": "Курганом Синдри",
+  "pre": "Кургане Синдри",
+  "g": "m"
+ },
  "realm.place.Skiron.name": "Скирон",
  "realm.place.Skullridge.name": "Скаллридж",
  "realm.place.Skyros.name": "Скирос",
@@ -172,12 +204,36 @@
  "realm.place.Uppsala.name": "Уппсала",
  "realm.place.Utgard.name": "Утгард",
  "realm.place.Vik.name": "Вик",
- "realm.place.Vilino kolo.name": "Вилино коло",
+ "realm.place.Vilino kolo.name": {
+  "nom": "Вилино коло",
+  "gen": "Вилина кола",
+  "dat": "Вилину колу",
+  "acc": "Вилино коло",
+  "ins": "Вилиным колом",
+  "pre": "Вилином коле",
+  "g": "n"
+ },
  "realm.place.Waset.name": "Уасет",
  "realm.place.Westcombe.name": "Уэсткомб",
  "realm.place.Wolfhollow.name": "Вулфхоллоу",
  "realm.place.Wyrmcrag.name": "Вирмкрэг",
  "realm.place.Ymisberg.name": "Имисберг",
- "realm.place.Zlatna poljana.name": "Златна поляна",
- "realm.place.Zmeinaya gora.name": "Змеиная гора"
+ "realm.place.Zlatna poljana.name": {
+  "nom": "Златна поляна",
+  "gen": "Златной поляны",
+  "dat": "Златной поляне",
+  "acc": "Златну поляну",
+  "ins": "Златной поляной",
+  "pre": "Златной поляне",
+  "g": "f"
+ },
+ "realm.place.Zmeinaya gora.name": {
+  "nom": "Змеиная гора",
+  "gen": "Змеиной горы",
+  "dat": "Змеиной горе",
+  "acc": "Змеиную гору",
+  "ins": "Змеиной горой",
+  "pre": "Змеиной горе",
+  "g": "f"
+ }
 }

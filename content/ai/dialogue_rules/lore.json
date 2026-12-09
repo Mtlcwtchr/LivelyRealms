@@ -1,5 +1,5 @@
 {
- "_doc": "LR-293: старина деревни в разговоре (src/sim/lore.hpp). Факты lore.* (args.legend = легенда деревни из предыстории): type, kind (founding, war, blood, feud, union, hunger, strife, justice, newcomers, relic, craft, faith, people, order, custom, dark, calamity, hero, cult, omen, growth, building), mood, years (сколько лет назад), here (это было в нашем селении), hero (в легенде есть человек {hero}). Акты: tell_legend -> react_legend; ask_lore -> no_lore. Строки: content/loc/<lang>/lore.json.",
+ "_doc": "LR-293: старина деревни в разговоре (src/sim/lore.hpp). Факты lore.* (args.legend = легенда деревни из предыстории): type, kind (founding, war, blood, feud, union, hunger, strife, justice, newcomers, relic, craft, faith, people, order, custom, dark, calamity, hero, cult, omen, growth, building), mood, years (сколько лет назад), here (это было в нашем селении), hero (в легенде есть человек {hero}). Акты: tell_legend -> react_legend; ask_lore -> no_lore. Строки: content/loc/<lang>/lore.json. LR-295: lore.heard — легенду другой деревни рассказывает тот, кто её слышал (слух, LR-262); {from} — та деревня. Правила heard конкретнее настроений (5 условий).",
  "rules": [
   {
    "id": "lore.ask_lore",
@@ -147,6 +147,28 @@
     "lore.hero"
    ],
    "say": "say.lore.react.hero"
+  },
+  {
+   "id": "lore.tell.heard",
+   "when": [
+    "act=tell_legend",
+    "lore",
+    "lore.heard",
+    "lore.type",
+    "lore.mood"
+   ],
+   "say": "say.lore.tell.heard"
+  },
+  {
+   "id": "lore.react.heard",
+   "when": [
+    "act=react_legend",
+    "lore",
+    "lore.heard",
+    "lore.type",
+    "lore.mood"
+   ],
+   "say": "say.lore.react.heard"
   }
  ]
 }
