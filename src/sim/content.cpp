@@ -684,7 +684,7 @@ Content Content::fromJson(const Json& items, const Json& objects, const Json& ne
                         "territory_m", "starve_days", "domestic", "per_family", "per_family_chance",
                         "graze_seasons", "fodder", "fodder_per_head", "products", "breed_season", "brood", "cull",
                         "growth_per_year", "meat_days", "hunt_below", "leave_heads", "refuge_share", "immigrate_below", "_doc",
-                        "sapience", "loot", "tags", "lair", "innate_spells", "hunt", "_source", "mythic"},
+                        "sapience", "loot", "tags", "lair", "innate_spells", "hunt", "_source", "mythic", "den"},
                     "species", W);
         SpeciesDef s;
         s.id = j.at("id").get<std::string>();
@@ -718,6 +718,11 @@ Content Content::fromJson(const Json& items, const Json& objects, const Json& ne
         s.meatDays = opt(j, "meat_days", 1.0);
         s.huntBelow = opt(j, "hunt_below", 0.7);
         s.leaveHeads = opt(j, "leave_heads", 0);
+        if (j.contains("den") && j["den"].is_object()) {   // LR-310
+            s.den.in = strings(j["den"], "in");
+            s.den.minM = opt(j["den"], "min_m", s.den.minM);
+            s.den.searchM = opt(j["den"], "search_m", s.den.searchM);
+        }
         s.immigrateBelow = opt(j, "immigrate_below", 0.0);
         s.refugeShare = opt(j, "refuge_share", 0.0);
         s.domestic = opt(j, "domestic", false);

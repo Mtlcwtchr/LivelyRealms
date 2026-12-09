@@ -43,6 +43,13 @@
  "loot": {
   "mummy_linen": 2
  },
+ "den": {
+  "in": [
+   "crypt"
+  ],
+  "min_m": 1.0,
+  "search_m": 800
+ },
  "mythic": {
   "belts": [
    "nile"

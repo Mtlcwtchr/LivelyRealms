@@ -177,6 +177,12 @@ struct SpeciesDef {
     std::map<std::string, int> loot;
     std::vector<std::string> tags;
     Json innateSpells = Json::array(); // a built-in spell (a basilisk's gaze): species.hpp innateStrike
+    // LR-310: the hollow it makes its den in (sim/cave_gen densNear): kinds (cave | mine | crypt),
+    // the narrowest hall it takes, how far from its territory it looks. Empty: a den on the open ground.
+    struct Den {
+        std::vector<std::string> in;
+        double minM = 1.5, searchM = 600.0;
+    } den;
     // LR-170: myth creatures by belt (content/creatures, block "mythic"; sim/bestiary.hpp).
     struct Mythic {
         bool set = false;

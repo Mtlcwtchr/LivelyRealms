@@ -25,6 +25,7 @@
 #include <cmath>
 
 #include "sim/ai.hpp"
+#include "sim/cave_gen.hpp"
 #include "sim/world_reactions.hpp"
 #include "sim/elementals.hpp"
 #include "sim/combat_bridge.hpp"
@@ -48,6 +49,11 @@ bool inBiome(const World& w, const SpeciesDef& s, Vec2 p) {
 void moveToward(const World& w, Character& c, Vec2 to, double speed) {
     const double d = dist(c.pos, to);
     if (d < 1e-6) return;
+    if (c.under && c.denUnder) {   // LR-310: out of its den by the mouth
+        c.under = false;
+        c.floorZ = 0.0;
+        c.pos = c.denMouth;
+    }
     speed *= stepMoveFactor(w, c.pos, to, speed);   // AL-115: mud, ice, steep ground
     const double k = std::min(1.0, speed / d);
     c.pos.x += (to.x - c.pos.x) * k;
@@ -554,9 +560,24 @@ bool mythicThink(World& w, Character& a, const SpeciesDef& s, const AnimalTick& 
     return false;
 }
 
+void animalThinkBody(World& w, Character& a, const AnimalTick& tick);
+
 } // namespace
 
+// LR-310: one that stays put at its den in a hollow lies down in it, under the ground
 void animalThink(World& w, Character& a, const AnimalTick& tick) {
+    const Vec2 before = a.pos;
+    animalThinkBody(w, a, tick);
+    if (a.denUnder && !a.under && a.body.alive && dist(a.pos, before) < 0.05 && dist(a.pos, a.den) < 5.0) {
+        a.pos = a.den;
+        a.under = true;
+        a.floorZ = a.denZ;
+    }
+}
+
+namespace {
+
+void animalThinkBody(World& w, Character& a, const AnimalTick& tick) {
     if (!a.body.alive) return;
     const SpeciesDef* sp = w.content().speciesOf(a.species);
     if (!sp) return;
@@ -674,11 +695,47 @@ void animalThink(World& w, Character& a, const AnimalTick& tick) {
         const double ang = r.range(0.0, 2.0 * kPi);
         const double rad = r.range(0.0, std::max(50.0, s.territoryM * 0.5));
         Vec2 to = clampToMap(w, {a.den.x + std::cos(ang) * rad, a.den.y + std::sin(ang) * rad});
+        if (a.denUnder && r.uniform() < 0.5) {   // LR-310: back to its hollow to lie up
+            moveToward(w, a, a.den, s.speedMPerTick * 0.5);
+            return;
+        }
         if (inBiome(w, s, to)) moveToward(w, a, to, s.speedMPerTick * 0.5);
     }
 }
 
+} // namespace
+
 namespace {
+
+void leaveDen(Character& a) {
+    if (a.under && a.denUnder) a.pos = a.denMouth;
+    if (a.denUnder) a.under = false, a.floorZ = 0.0;
+    a.denUnder = false;
+}
+
+// LR-310: the nearest open hollow of its kinds, wide enough, that no other group holds
+void settleDen(World& w, Character& a, const SpeciesDef& s) {
+    if (s.den.in.empty() || s.domestic || a.denUnder) return;
+    const DenPlace* best = nullptr;
+    const std::vector<DenPlace> near = densNear(w, a.den, s.den.searchM);
+    for (const DenPlace& d : near) {
+        if (!d.open || d.r < s.den.minM) continue;
+        if (std::find(s.den.in.begin(), s.den.in.end(), d.kind) == s.den.in.end()) continue;
+        bool taken = false;
+        for (const auto& [oid, o] : w.characters())
+            if (oid != a.id && o.denUnder && o.body.alive && dist(o.den, d.at) < 1.0) {
+                taken = true;
+                break;
+            }
+        if (taken) continue;
+        if (!best || dist(a.den, d.at) < dist(a.den, best->at)) best = &d;
+    }
+    if (!best) return;
+    a.denUnder = true;
+    a.den = best->at;
+    a.denMouth = best->mouthAt;
+    a.denZ = best->floorZ;
+}
 
 // A young group starts with its own tally of heads lost (lost_<cause>).
 void clearTally(Character& y) {
@@ -799,6 +856,10 @@ void mythicRise(World& w, Character& a, const SpeciesDef& s) {
     a.body.health = 1.0;
     a.group = std::max(1, s.groupLo);
     a.pos = a.den;
+    if (a.denUnder) {   // LR-310: it rises in its hollow
+        a.under = true;
+        a.floorZ = a.denZ;
+    }
     a.moodlets.clear();
     w.chronicle("undead_rose", {a.id}, "chronicle.undead_rose", {{"who", a.id}});
 }
@@ -886,6 +947,7 @@ void animalsDaily(World& w) {
                 if (inBiome(w, s, y.den)) born.push_back(std::move(y));
             }
         }
+        const Vec2 denBefore = a.den;   // LR-310
         // Migration: a hungry grazer moves its den toward better ground; predators follow prey.
         if (s.hungerPerDay > 0.0 && a.need("hunger") < 0.25 && r.uniform() < 0.5) {
             const double ang = r.range(0.0, 2.0 * kPi);
@@ -901,8 +963,14 @@ void animalsDaily(World& w) {
                     if (inBiome(w, s, away)) a.den = away;
                 }
         }
+        // LR-310: a den moved off its hollow leaves it; one without looks for a hollow to its liking
+        if (a.denUnder && dist(a.den, denBefore) > 0.5) leaveDen(a);
+        settleDen(w, a, s);
     }
-    for (auto& y : born) w.addCharacter(std::move(y));
+    for (auto& y : born) {
+        leaveDen(y);   // LR-310: a young group finds its own
+        w.addCharacter(std::move(y));
+    }
     immigrate(w);
 }
 

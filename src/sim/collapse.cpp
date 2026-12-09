@@ -1,4 +1,5 @@
 #include "sim/collapse.hpp"
+#include "sim/under_works.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -297,6 +298,7 @@ std::vector<Collapse> underPhysicsPass(World& w) {
 }
 
 std::vector<Collapse> undergroundTick(World& w) {
+    if (w.now() % kTicksPerDay == 1) underWorksDaily(w);   // LR-310: crypts by the ways, traces of the past
     if (w.underground().empty()) return {};
     if (!w.underground().digs.empty()) digTick(w);   // LR-308: done digs leave
     if (w.now() % kTicksPerDay == 0 && w.now() > 0) rot(w);

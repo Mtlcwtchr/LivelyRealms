@@ -6,6 +6,7 @@
 #include <cmath>
 
 #include "sim/underground_dig.hpp"
+#include "sim/under_works.hpp"
 #include "sim/amends.hpp"
 #include "sim/culture.hpp"
 #include "sim/act_check.hpp"
@@ -717,6 +718,7 @@ void applyEffectList(World& w, Character& actor, const std::vector<Effect>& list
             o.ownerFamily = c.status.family;
             auto def = w.content().objects.find(e.key);
             if (def != w.content().objects.end()) o.stock = def->second.stock;
+            placeInWork(w, c, o);   // LR-310: a grave goes into the settlement's crypt
             const EntityId id = w.addObject(o).id;
             c.knownObjects.insert(id);
         } else if (s == "group") {

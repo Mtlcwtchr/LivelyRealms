@@ -1,0 +1,21 @@
+{
+ "_doc": "LR-310 (U5 эпика LR-305, дизайн LR-304): природные пещеры. Пещера — часть геологии, как жилы: где она идёт, решают seed мира и порода; не сохраняется (в сейве только то, что в ней изменили люди). Карта поделена на клетки cell_m, в клетке не больше одной пещеры; её вид — первый из kinds, чью коренную породу (host) клетка имеет, с шансом chance × belts[пояс] × biomes[биом]. Пещера — ходы (segments отрезков по segment_m, радиус radius_m, tall вытягивает вверх: расщелины гранита, slope — уклон) с залами (halls, радиус hall_m, hall_tall — сплюснутый купол). Ходы держатся под рыхлым слоем с roof_min_m породы над ними, ширина ≤ span_share пролёта породы (залы ≤ hall_span_share): свод держит сам. depth_m — насколько глубже минимальной кровли. Устье (mouth_chance): с долей sinkhole_share карстовая воронка (свет сверху, хода нет), иначе наклонный ход наружу (adit_slope), если рыхлого над пещерой ≤ adit_max_cover_m (край клетки поворачивает его). Логова: существа с полем den (content/creatures) сами занимают залы открытых пещер.",
+ "cell_m": 64,
+ "margin_m": 6,
+ "roof_min_m": 3,
+ "span_share": 0.4,
+ "hall_span_share": 0.8,
+ "mouth": {"adit_max_cover_m": 7.0, "adit_slope": 0.8, "sinkhole_share": 0.25, "sinkhole_r_m": 1.0},
+ "kinds": [
+  {"id": "karst",   "_doc": "карст известняка и мрамора: длинные ходы с залами", "host": ["limestone", "marble"], "chance": 0.22,
+   "segments": [4, 8], "segment_m": [6, 11], "radius_m": [1.0, 1.5], "tall": 1.1, "slope": 0.15, "halls": [1, 3], "hall_m": [2.5, 3.8], "hall_tall": 0.7, "depth_m": [1, 10], "mouth_chance": 0.7},
+  {"id": "fissure", "_doc": "гранитные расщелины Севера и гор: узкие высокие", "host": ["granite"], "chance": 0.18,
+   "segments": [3, 6], "segment_m": [5, 10], "radius_m": [1.0, 1.2], "tall": 2.2, "slope": 0.3, "halls": [0, 2], "hall_m": [3.0, 5.0], "hall_tall": 0.8, "depth_m": [0, 8], "mouth_chance": 0.8},
+  {"id": "niche",   "_doc": "песчаник Нила и степи: короткие ниши и гроты", "host": ["sandstone"], "chance": 0.12,
+   "segments": [1, 3], "segment_m": [4, 7], "radius_m": [1.0, 1.2], "tall": 1.0, "slope": 0.2, "halls": [0, 1], "hall_m": [2.0, 2.4], "hall_tall": 0.6, "depth_m": [0, 3], "mouth_chance": 0.8},
+  {"id": "hollow",  "_doc": "сланец лесов: редкие тесные полости", "host": ["shale"], "chance": 0.08,
+   "segments": [2, 4], "segment_m": [4, 8], "radius_m": [0.9, 1.0], "tall": 1.0, "slope": 0.2, "halls": [0, 1], "hall_m": [1.5, 2.0], "hall_tall": 0.6, "depth_m": [0, 4], "mouth_chance": 0.5}
+ ],
+ "belts": {"mediterranean": 1.3, "north": 1.0, "nile": 0.8, "forest": 0.7, "steppe": 0.2},
+ "biomes": {"mountain": 1.8, "desert": 1.0, "marsh": 0.2, "river": 0.6}
+}

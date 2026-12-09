@@ -19,15 +19,18 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
 
 #include "sim/core.hpp"
+#include "sim/under_works.hpp"
 
 namespace lr::sim {
 
 class World;
+struct CaveCache;   // sim/cave_gen
 
 constexpr double kVoxM = 0.5;          // the voxel's edge, metres
 constexpr int kVoxChunk = 16;          // voxels a chunk side (8 m)
@@ -135,11 +138,17 @@ struct Underground {
     std::map<EntityId, DigPlan> digs;
     // LR-309: people buried by a fall, since when (they choke in nav "people".air_hours); saved
     std::map<EntityId, Tick> buried;
+    // LR-310: the hollows people cut (crypts, the old mines and tombs of the past) and the
+    // settlements whose past was laid out already (sim/under_works); saved
+    std::vector<UnderWork> works;
+    std::set<EntityId> worked;
     // derived, not saved: the belt of the local map (its bedrock), read once
     mutable bool beltKnown = false;
     mutable std::string belt;
+    // derived, not saved: the natural caves met so far (LR-310, sim/cave_gen), made from the seed
+    mutable std::shared_ptr<CaveCache> caves;
 
-    bool empty() const { return chunks.empty() && watch.empty() && digs.empty() && buried.empty(); }
+    bool empty() const { return chunks.empty() && watch.empty() && digs.empty() && buried.empty() && works.empty(); }
     Json toJson() const;
     void fromJson(const Json& j);
 };

@@ -297,6 +297,8 @@ add_library(lr_sim STATIC
         src/sim/relief.cpp
         src/sim/world_fields.cpp
         src/sim/underground.cpp
+        src/sim/cave_gen.cpp
+        src/sim/under_works.cpp
         src/sim/collapse.cpp
         src/sim/underground_dig.cpp
         src/sim/under_nav.cpp
@@ -891,6 +893,7 @@ if(ASR_BUILD_TESTS)
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_collapse.cpp)     # LR-307
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_dig.cpp)          # LR-308
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_under_nav.cpp)    # LR-309
+    target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_caves.cpp)        # LR-310
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_control.cpp)   # LR-195
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_worldmap.cpp)   # LR-153
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_bestiary.cpp)   # LR-170

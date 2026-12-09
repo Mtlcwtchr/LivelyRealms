@@ -45,6 +45,13 @@
  "loot": {
   "nemean_hide": 1
  },
+ "den": {
+  "in": [
+   "cave"
+  ],
+  "min_m": 2.0,
+  "search_m": 800
+ },
  "mythic": {
   "belts": [
    "mediterranean"

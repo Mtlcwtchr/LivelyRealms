@@ -1,0 +1,23 @@
+{
+ "_doc": "LR-310 (U5 эпика LR-305, дизайн LR-304): подземелья, которые сделали люди, — из обычаев поселений, без сценария. crypts: поселение, чья вера хоронит под землёй (burial веры → by_burial → форма), один раз вырубает крипту в distance_m от середины: камера chamber_m [ширина, длина, высота] — в коренной породе с кровлей roof_m (in_rock: гипогей) или на depth_m под поверхностью, обложенная line (masonry — кладка, timber — сруб; гниёт); вход — открытая траншея со ступенями (дромос) шириной dromos_m. Места (slots): ниши в длинных стенах (niches на сторону) или места на полу (floor_slots). receives — какие вещи погребения ложатся в свободное место (grave из bury_dead). traces: поселение с предысторией ≥ min_history_years находит в кольце ring_m работы прежних народов: old_mine — штольня вниз к настоящей жиле из veins (ищется по геологии), галерея gallery_m; old_tomb — гробница формы form. rubble_share — доля пола, засыпанная завалом; timber_every_m — гнилая крепь (state rotted). Числа правятся без пересборки.",
+ "crypts": {
+  "distance_m": [40, 90],
+  "clear_m": 10,
+  "receives": ["grave"],
+  "by_burial": {"entomb": "hypogeum", "barrow": "barrow", "kurgan": "kurgan"},
+  "forms": {
+   "hypogeum": {"chamber_m": [3.0, 4.0, 2.0], "in_rock": true, "roof_m": 2.5, "niches": 3, "dromos_m": 1.0},
+   "barrow":   {"chamber_m": [2.0, 3.0, 1.5], "depth_m": 1.5, "line": "masonry", "floor_slots": 4, "dromos_m": 1.0},
+   "kurgan":   {"chamber_m": [2.5, 2.5, 1.5], "depth_m": 2.0, "line": "timber", "floor_slots": 4, "dromos_m": 1.0}
+  }
+ },
+ "traces": {
+  "min_history_years": 60,
+  "ring_m": [150, 450],
+  "kinds": [
+   {"id": "old_mine", "chance": 0.8, "veins": ["copper_ore", "tin_ore", "iron_ore", "silver_ore", "gold_ore", "flint", "salt"], "depth_m": [2, 16],
+    "gallery_m": [8, 18], "rubble_share": 0.3, "timber_every_m": 2.0, "rotted": 60},
+   {"id": "old_tomb", "chance": 0.5, "form": "hypogeum", "rubble_share": 0.2}
+  ]
+ }
+}
