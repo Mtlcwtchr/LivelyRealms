@@ -15,6 +15,7 @@
 #include "sim/dialogue_rules.hpp"
 #include "sim/step_prof.hpp"
 #include "sim/world_fields.hpp"
+#include "sim/underground.hpp"
 
 namespace lr::sim {
 
@@ -325,6 +326,9 @@ public:
     // AL-115: the fields of the map's cells, fire and the integrity of things (sim/world_fields.hpp)
     WorldFields& fields() { return fields_; }
     const WorldFields& fields() const { return fields_; }
+    // LR-306: the voxels under the heightmap where something differs from the geology (sim/underground.hpp)
+    Underground& underground() { return under_; }
+    const Underground& underground() const { return under_; }
     const Family* familyOf(const Character& c) const;
 
     // --- events ---------------------------------------------------------
@@ -418,6 +422,7 @@ private:
     EntityId nextId_ = 1;
     MapGrid map_;
     WorldFields fields_;
+    Underground under_;   // LR-306
     std::map<EntityId, Character> chars_;
     std::map<EntityId, WorldObject> objects_;
     std::map<std::string, std::vector<EntityId>> byType_;
