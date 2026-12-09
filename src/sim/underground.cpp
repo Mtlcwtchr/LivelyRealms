@@ -93,6 +93,8 @@ UnderConfig UnderConfig::fromJson(const Json& j) {
             u.weight = m.value("weight", 2.0);
             u.yields = m.value("yields", "");
             u.perM3 = m.value("per_m3", 0.0);
+            u.supportRadiusM = m.value("support_radius_m", 0.0);
+            u.rots = m.value("rots", false);
             c.materials.push_back(u);
         }
     }
@@ -254,10 +256,24 @@ const VoxChunk* chunkAt(const World& w, VoxPos v, int& idx) {
 void touched(Underground& u, int cx, int cy, int cz) {
     ++u.version;
     u.chunkVersion[voxChunkKey(cx, cy, cz)] = u.version;
+    // LR-307: the vault physics reads this chunk and its stored neighbours next pass
+    u.watch.insert(voxChunkKey(cx, cy, cz));
+    for (int oy = -1; oy <= 1; ++oy)
+        for (int ox = -1; ox <= 1; ++ox) {
+            if (!ox && !oy) continue;
+            std::int64_t k = voxChunkKey(cx + ox, cy + oy, cz);
+            if (u.chunks.count(k)) u.watch.insert(k);
+        }
 }
 
 } // namespace
 
+int baseVoxelIn(const World& w, const UnderColumn& col, VoxPos v) { return geologyAt(w, underConfig(w), col, v); }
+int storedVoxel(const World& w, VoxPos v) {
+    int i = 0;
+    if (const VoxChunk* ch = chunkAt(w, v, i)) return ch->mat[static_cast<std::size_t>(i)];
+    return -1;
+}
 int baseVoxel(const World& w, VoxPos v) {
     return geologyAt(w, underConfig(w), underColumn(w, voxelCentreXY(v)), v);
 }
@@ -364,13 +380,17 @@ Json Underground::toJson() const {
     Json cs = Json::array();
     for (const auto& [k, c] : chunks)
         cs.push_back({{"c", {c.cx, c.cy, c.cz}}, {"mat", rleArr(c.mat)}, {"state", rleArr(c.state)}});
-    return {{"chunks", std::move(cs)}};
+    Json out = {{"chunks", std::move(cs)}};
+    if (!watch.empty()) out["watch"] = watch;   // LR-307
+    return out;
 }
 
 void Underground::fromJson(const Json& j) {
     chunks.clear();
     chunkVersion.clear();
     beltKnown = false;
+    watch.clear();
+    if (j.contains("watch")) watch = j["watch"].get<std::set<std::int64_t>>();
     if (!j.contains("chunks")) return;
     for (const auto& cj : j["chunks"]) {
         VoxChunk c;

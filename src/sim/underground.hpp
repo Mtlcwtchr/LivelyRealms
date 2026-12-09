@@ -19,6 +19,7 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -58,6 +59,10 @@ struct UnderMaterial {
     double weight = 2.0;     // tonnes a cubic metre (U3)
     std::string yields;      // the thing a dug cubic metre gives (U2)
     double perM3 = 0.0;
+    // LR-307: a support's reach - a post or a beam carries the roof this far round it as a
+    // wall would (0: only where it stands); timber rots with the ground's moisture
+    double supportRadiusM = 0.0;
+    bool rots = false;
 };
 struct UnderStrata {
     double soilM = 1.2, looseM = 4.0;
@@ -102,11 +107,13 @@ struct Underground {
     // bumped on every change (the client rebuilds a chunk's mesh when it moves; not saved)
     std::uint64_t version = 0;
     std::map<std::int64_t, std::uint64_t> chunkVersion;
+    // LR-307: chunks the vault physics reads next pass (changed, or still overloaded); saved
+    std::set<std::int64_t> watch;
     // derived, not saved: the belt of the local map (its bedrock), read once
     mutable bool beltKnown = false;
     mutable std::string belt;
 
-    bool empty() const { return chunks.empty(); }
+    bool empty() const { return chunks.empty() && watch.empty(); }
     Json toJson() const;
     void fromJson(const Json& j);
 };
@@ -129,6 +136,10 @@ struct UnderColumn {
     int soil = 0, loose = 0, bedrock = 0;
 };
 UnderColumn underColumn(const World& w, Vec2 p);
+// The geology of one voxel of a column read once (a box of many voxels reads each column once).
+int baseVoxelIn(const World& w, const UnderColumn& col, VoxPos v);
+// The stored voxel, or -1 when its chunk is not stored (the geology holds there).
+int storedVoxel(const World& w, VoxPos v);
 
 // --- writing ------------------------------------------------------------------------------
 // Sets one voxel (the chunk is made from the geology on the first write).
