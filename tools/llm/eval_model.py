@@ -11,8 +11,11 @@ import argparse
 import json
 import re
 import statistics
+import sys
 import time
+from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # python -I leaves the script's folder out
 from teacher_label import ask, check, first_object, load_rules
 
 NAME = re.compile(r"\b[А-ЯЁA-Z][а-яёa-z]{2,}\b")
