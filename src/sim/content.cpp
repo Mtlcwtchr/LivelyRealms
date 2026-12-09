@@ -501,7 +501,7 @@ Content Content::fromJson(const Json& items, const Json& objects, const Json& ne
         d.target = opt<std::string>(j, "target", "self");
         if (d.targetsObject()) d.targetType = d.target.substr(7);
         if (d.targetsCreature()) d.targetType = d.target.substr(9);
-        if (d.targetsCharacter()) d.targetType = "person";
+        if (d.targetsCharacter() || d.targetsCarried()) d.targetType = "person";
         d.rangeM = opt(j, "range_m", -1.0);
         d.pre = conditions(j, "pre", where, err);
         d.eff = effects(j, "eff", where, err);

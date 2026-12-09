@@ -186,3 +186,39 @@ TEST(lr_sim_orders_npc_orders_what_nobody_sells) {
     CHECK(a != nullptr);
     if (a) CHECK_EQ(a->value("kind", std::string()), std::string("order"));
 }
+
+// Stage 3: a hand in someone's pack. pickpocket (target carried) is done to anyone
+// carrying the thing, the player's person too; no asking, the witnesses decide.
+TEST(lr_sim_pickpocket_from_anyone_the_player_too) {
+    World w = realWorld();
+    auto p = adults(w, 3);
+    Character& me = *p[0];
+    Character& thief = *p[1];
+    Character& other = *p[2];
+    CHECK_EQ(w.applyNow(cmdOf("take_control", {{"id", me.id}})).result, std::string("ok"));
+    me.inventory["meal"] = 2;
+    thief.relations[me.id].familiarity = 0.3;
+    thief.pos = me.pos;
+    thief.ai.queue.push_back(QueuedTask{"pickpocket#item=meal", me.id, 0.95, w.now(), 48, "test", "test"});
+    for (int i = 0; i < 30 && me.has("meal") == 2; ++i) {
+        thief.pos = me.pos;
+        for (auto& [k, v] : thief.needs) v = 0.9;
+        w.step();
+    }
+    CHECK_EQ(me.has("meal"), 1);
+    CHECK(thief.has("meal") >= 1 || std::any_of(thief.memory.begin(), thief.memory.end(),
+                                                [](const MemoryEntry& m) { return m.type == "stole"; }));
+    // the player's person does it too, by order, to an NPC
+    other.inventory["herbs"] = 1;
+    other.pos = me.pos;
+    me.relations[other.id].familiarity = 0.3;
+    const Command c = w.applyNow(cmdOf("perform", {{"id", me.id}, {"interaction", "pickpocket"}, {"target", other.id},
+                                                   {"params", {{"item", "herbs"}}}}));
+    CHECK_EQ(c.result, std::string("ok"));
+    for (int i = 0; i < 20 && me.has("herbs") == 0; ++i) {
+        other.pos = me.pos;
+        w.step();
+    }
+    CHECK_EQ(me.has("herbs"), 1);
+    CHECK_EQ(other.has("herbs"), 0);
+}

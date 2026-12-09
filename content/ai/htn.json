@@ -213,6 +213,23 @@
      ]
     },
     {
+     "id": "pickpocket_food",
+     "_doc": "LR-274: украсть еду из сумы у человека (кого угодно, и у игрока); кто это заметит, решают свидетели",
+     "pre": [],
+     "cost": 8,
+     "legal": [
+      "theft"
+     ],
+     "steps": [
+      {
+       "do": "pickpocket#item=meal"
+      },
+      {
+       "do": "eat_meal"
+      }
+     ]
+    },
+    {
      "id": "steal_food",
      "pre": [
       "known:storage"

@@ -296,7 +296,7 @@ BtStatus btPerform(World& w, Character& c) {
         return BtStatus::Failure;
     }
     WorldObject* target = w.object(f.target);
-    Character* creature = (d->targetsCreature() || d->targetsCharacter()) ? w.character(f.target) : nullptr;
+    Character* creature = (d->targetsCreature() || d->targetsPerson()) ? w.character(f.target) : nullptr;
     // AL-108: a person or a herd that moves off during the act is followed
     // (one keeps by the goats being milked); a ranged act keeps its range.
     if (creature && creature->body.alive && !isRanged(w, *d) && creature->id != c.id) {
@@ -341,7 +341,7 @@ BtStatus btEffects(World& w, Character& c) {
     const InteractionDef* d = w.content().interaction(f.interaction);
     if (!d || d->continuous) return BtStatus::Success; // continuous acts applied theirs while performed
     WorldObject* target = w.object(f.target);
-    Character* creature = (d->targetsCreature() || d->targetsCharacter()) ? w.character(f.target) : nullptr;
+    Character* creature = (d->targetsCreature() || d->targetsPerson()) ? w.character(f.target) : nullptr;
     if (f.missed) {
         applyEffectList(w, c, d->onFail, nullptr, creature);
         return BtStatus::Success;
@@ -419,7 +419,7 @@ Start startAction(World& w, Character& c, std::string& why) {
             t = next.target;
         else if (pinnedC && d->targetsCreature() && pinnedC->body.alive && pinnedC->species == d->targetType)
             t = next.target;
-        else if (d->targetsCharacter()) {
+        else if (d->targetsPerson()) {
             const Character* pc = w.character(next.target);
             t = pc && pc->body.alive ? next.target : findPerson(w, c, *d, c.ai.goal.target, &fw, c.ai.goal.source == "player");
         } else {
@@ -454,7 +454,7 @@ Start startAction(World& w, Character& c, std::string& why) {
             p.actionIndex++;
             return Start::Instant;
         }
-        if ((d->targetsCreature() || d->targetsCharacter()) && dd > reach) {
+        if ((d->targetsCreature() || d->targetsPerson()) && dd > reach) {
             tp.x = c.pos.x + (tp.x - c.pos.x) * (dd - reach) / dd;
             tp.y = c.pos.y + (tp.y - c.pos.y) * (dd - reach) / dd;
         }
@@ -510,6 +510,14 @@ Start startAction(World& w, Character& c, std::string& why) {
             }
             return Start::Failed;
         }
+    } else if (d->targetsCarried()) {
+        // LR-274: what a person carries (a purse, a pack): no asking, the witnesses decide
+        if (!w.character(a.target)) {
+            std::string fw;
+            a.target = findPerson(w, c, *d, c.ai.goal.target, &fw, c.ai.goal.source == "player");
+        }
+        creature = w.character(a.target);
+        if (!creature || creature->isAnimal() || creature->id == c.id) return why = "no_person", Start::Failed;
     } else if (d->targetsObject() || d->targetsCreature()) {
         if (a.target == kNone || (d->targetsCreature() && !w.character(a.target))) {
             std::string fw;
