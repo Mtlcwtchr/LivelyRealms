@@ -302,5 +302,7 @@
  "interaction.give_bread_share.phrase": "bring the neighbours bread",
  "interaction.give_dried_berries_share.phrase": "bring the neighbours dried berries",
  "interaction.give_hazelnuts_share.phrase": "bring the neighbours hazelnuts",
- "interaction.fight_fire.phrase": "fight the fire"
+ "interaction.fight_fire.phrase": "fight the fire",
+ "interaction.dig_out.phrase": "dig",
+ "interaction.shore_up.phrase": "put up a prop"
 }

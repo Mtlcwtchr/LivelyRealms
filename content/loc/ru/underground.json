@@ -1,0 +1,24 @@
+{
+ "_doc": "LR-308: копание подземного слоя (sim/underground_dig).",
+ "object.dig_site.name": {
+  "nom": "копанка",
+  "gen": "копанки",
+  "dat": "копанке",
+  "acc": "копанку",
+  "ins": "копанкой",
+  "pre": "копанке",
+  "g": "f"
+ },
+ "interaction.dig_out.name": "Копать",
+ "interaction.shore_up.name": "Поставить подпорку",
+ "task.dig_task.name": "копка",
+ "goal.dig.name": "Копать",
+ "goal.dig.thought": "Земля сама не вынется.",
+ "method.dig_out_next.thought": "Сниму ещё слой.",
+ "chronicle.dig_done": "{who} докопал{who:g||а} {kind}",
+ "dig.kind.pit": "яму",
+ "dig.kind.cellar": "подвал",
+ "dig.kind.mine": "шахту",
+ "dig.kind.crypt": "крипту",
+ "dig.kind.tunnel": "ход"
+}

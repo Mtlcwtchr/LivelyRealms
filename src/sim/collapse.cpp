@@ -7,6 +7,7 @@
 #include <mutex>
 
 #include "sim/data_fs.hpp"
+#include "sim/underground_dig.hpp"
 #include "sim/world.hpp"
 #include "sim/world_fields.hpp"
 
@@ -295,6 +296,7 @@ std::vector<Collapse> underPhysicsPass(World& w) {
 
 std::vector<Collapse> undergroundTick(World& w) {
     if (w.underground().empty()) return {};
+    if (!w.underground().digs.empty()) digTick(w);   // LR-308: done digs leave
     if (w.now() % kTicksPerDay == 0 && w.now() > 0) rot(w);
     if (w.now() % (kTicksPerDay / 24) != 0) return {};
     return underPhysicsPass(w);

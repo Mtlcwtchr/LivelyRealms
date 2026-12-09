@@ -9,6 +9,7 @@
 # rest of the suite is lr_sim, label fast. Measured 2026-11-20, RelWithDebInfo.
 set(LR_SIM_SLOW_TESTS
         lr_vault_cracks_carry_over_a_save         # ~7 s (LR-307: two worlds and a save)
+        lr_dig_household_works_its_dig            # two days of a village (LR-308)
         lr_sim_nature_npcs_work_the_land          # ~60 s (LR-201: five days of a village)
         lr_sim_farm_year_closes                   # ~320 s
         lr_sim_farm_harvests_differ_by_the_season # ~20 s

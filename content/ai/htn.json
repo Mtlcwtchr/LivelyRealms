@@ -3246,6 +3246,25 @@
    ]
   },
   {
+   "id": "dig_task",
+   "_doc": "LR-308: копать семейную копанку (sim/underground_dig): подпереть свод, если есть брёвна и пролёт широк, иначе копать дальше",
+   "_part": "LR-308",
+   "methods": [
+    {
+     "id": "dig_out_next",
+     "pre": [
+      "dig:work>=1"
+     ],
+     "cost": 1.0,
+     "steps": [
+      {
+       "do": "dig_out"
+      }
+     ]
+    }
+   ]
+  },
+  {
    "id": "fight_fire",
    "methods": [
     {

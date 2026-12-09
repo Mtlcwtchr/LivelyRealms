@@ -302,5 +302,7 @@
  "interaction.give_bread_share.phrase": "отнести соседям хлеба",
  "interaction.give_dried_berries_share.phrase": "отнести соседям сушёных ягод",
  "interaction.give_hazelnuts_share.phrase": "отнести соседям орехов",
- "interaction.fight_fire.phrase": "тушить пожар"
+ "interaction.fight_fire.phrase": "тушить пожар",
+ "interaction.dig_out.phrase": "копать",
+ "interaction.shore_up.phrase": "ставить подпорку"
 }

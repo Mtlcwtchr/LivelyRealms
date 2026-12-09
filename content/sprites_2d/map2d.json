@@ -108,7 +108,7 @@
   "wreckage": {"sprite": "ob_wreck", "glyph": "x", "colour": "N"},
   "_default": {"sprite": "it_herb", "glyph": "?", "colour": "w"}
  },
- "hidden": ["house", "water", "field", "garden", "game_trail", "fish_pool", "riverbank", "dye_meadow", "build_site", "handcart", "cart", "wagon", "coach", "sled"],
+ "hidden": ["house", "water", "field", "garden", "game_trail", "fish_pool", "riverbank", "dye_meadow", "build_site", "dig_site", "handcart", "cart", "wagon", "coach", "sled"],
  "thin": {"tree": 1, "deadwood": 3, "wild_grass": 2, "wild_greens_patch": 2},
  "wear": {
   "tunic": {"layer": "shirt", "layer_f": "robe", "colour": "family"},
@@ -197,6 +197,7 @@
   ["feed_livestock|feed_hens|pet_|shoo_|shear_|graze_|tend_livestock", "ic_paw"],
   ["harvest_hive", "it_honey"],
   ["dig_|cut_peat|bury_|mine_", "ic_pick"],
+  ["^(dig|shore_up)$", "ic_pick"],
   ["gather_|pick_|stock_herbs", "it_basket"],
   ["warm_|get_warm|light_candle", "ic_fire"],
   ["wash|comb_hair|swim", "ic_wash"],

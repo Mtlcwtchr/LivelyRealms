@@ -15,6 +15,7 @@
 #include "sim/rumors.hpp"
 #include "sim/ai.hpp"
 #include "sim/collapse.hpp"
+#include "sim/underground_dig.hpp"
 #include "sim/bt.hpp"
 #include "sim/world_events.hpp"
 #include "sim/ambient.hpp"
@@ -930,6 +931,7 @@ void installAi(World& w) {
     installWorldMap(w);   // LR-153: the world map (fealty at the start, battlefields)
     installCaravans(w); // LR-154: caravans, peddlers, supply trains
     installFields(w);
+    installDigging(w); // LR-308: under_dig (dig plans), the dig sites' acts
     installNature(w); // LR-200: nature_claim (the client's trees, stones, grass become things)
     installMagic(w);
     installMagicSociety(w);

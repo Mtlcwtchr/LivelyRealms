@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "sim/underground_dig.hpp"
 #include "sim/amends.hpp"
 #include "sim/culture.hpp"
 #include "sim/act_check.hpp"
@@ -770,6 +771,8 @@ void applyEffectList(World& w, Character& actor, const std::vector<Effect>& list
             }
         } else if (s == "site") {
             if (target) siteEffect(w, c, *target, e.key);
+        } else if (s == "dig") {   // LR-308: dig:work, dig:shore on a dig site
+            if (target) digEffect(w, c, *target, e.key);
         } else if (s == "captivity") {
             // captivity:take - the actor holds the target (captivity.json); captivity:release - lets go.
             if (targetChar && e.key == "take") takeCaptive(w, actor, *targetChar);

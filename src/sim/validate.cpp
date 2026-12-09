@@ -32,13 +32,13 @@ const std::set<std::string> kEffSubjects = {"has",        "need",           "tar
                                             "skill",      "attr",           "body",           "moodlet",        "memory",
                                             "rel",        "rel_back",       "spawn",          "target_need",
                                             "reputation", "status_pair",    "household_join", "household_adopt",
-                                            "household_leave", "household_found", "commitment", "death", "captivity", "site", "exile", "help"};
+                                            "household_leave", "household_found", "commitment", "death", "captivity", "site", "dig", "exile", "help"};
 const std::set<std::string> kTargetEffSubjects = {"need", "skill", "body", "moodlet", "has", "reputation", "death", "exile", "help",
                                                   "group", "home", "memory"};
 // Flag effects: subject:key with no operator.
 const std::set<std::string> kFlagEffects = {"moodlet",         "memory",          "spawn",           "household_join",
                                             "household_adopt", "household_leave", "household_found", "commitment",
-                                            "death", "captivity", "site", "exile", "help"};
+                                            "death", "captivity", "site", "dig", "exile", "help"};
 // Effects and conditions that need a target character.
 const std::set<std::string> kNeedsCharTarget = {"rel", "rel_back", "target_need", "status_pair", "household_join",
                                                 "household_adopt", "commitment", "captivity"};

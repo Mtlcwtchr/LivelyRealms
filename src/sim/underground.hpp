@@ -102,6 +102,27 @@ struct VoxChunk {
     std::array<std::uint8_t, kVoxPerChunk> state{};   // integrity 0..255 (kVoxWhole: untouched)
 };
 
+// LR-308: a planned dig (sim/underground_dig.hpp): the box lo..hi dug top layer first by the
+// acts on its site object; `done` voxels of the box's order are behind; what the dug rock gives
+// in part units waits in `carry` till it makes a whole thing.
+struct DigPlan {
+    EntityId site = kNone;
+    EntityId family = kNone;
+    std::string kind = "pit";   // pit | cellar | mine | crypt | shaft: what it is for (rooms, the AI)
+    VoxPos lo, hi;
+    long long done = 0;
+    std::map<std::string, double> carry;
+    long long total() const {
+        return static_cast<long long>(hi.x - lo.x + 1) * (hi.y - lo.y + 1) * (hi.z - lo.z + 1);
+    }
+    // the voxel at a place of the order: from the top layer down, rows across
+    VoxPos at(long long i) const {
+        const long long nx = hi.x - lo.x + 1, ny = hi.y - lo.y + 1;
+        const long long layer = i / (nx * ny), r = i % (nx * ny);
+        return {lo.x + static_cast<int>(r % nx), lo.y + static_cast<int>(r / nx), hi.z - static_cast<int>(layer)};
+    }
+};
+
 struct Underground {
     std::map<std::int64_t, VoxChunk> chunks;
     // bumped on every change (the client rebuilds a chunk's mesh when it moves; not saved)
@@ -109,11 +130,13 @@ struct Underground {
     std::map<std::int64_t, std::uint64_t> chunkVersion;
     // LR-307: chunks the vault physics reads next pass (changed, or still overloaded); saved
     std::set<std::int64_t> watch;
+    // LR-308: the dig plans by their site object; saved
+    std::map<EntityId, DigPlan> digs;
     // derived, not saved: the belt of the local map (its bedrock), read once
     mutable bool beltKnown = false;
     mutable std::string belt;
 
-    bool empty() const { return chunks.empty() && watch.empty(); }
+    bool empty() const { return chunks.empty() && watch.empty() && digs.empty(); }
     Json toJson() const;
     void fromJson(const Json& j);
 };
