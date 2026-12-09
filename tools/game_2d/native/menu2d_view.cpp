@@ -7,6 +7,9 @@
 #include <algorithm>
 #include <ctime>
 #include <random>
+#include <set>
+#include <cmath>
+#include <cstdio>
 
 #include "native/ctx2d.hpp"
 
@@ -61,6 +64,7 @@ void openLineage(Ctx& c, Screens& s, const std::string& belt = "");
 void openPick(Ctx& c, Screens& s);
 void openSaves(Ctx& c, Screens& s, const std::string& mode);
 void openNet(Ctx& c, Screens& s);
+void openWorldSet(Ctx& c, Screens& s);   // LR-301
 
 // --- the main menu -------------------------------------------------------------
 // LR-189 (LR-177): the main menu and the new lineage screen of the design Menu.dc.html: whole
@@ -95,6 +99,9 @@ void tipBox(Ctx& c, const std::string& t) {
 
 // LR-288: the setting the player picked last on a new-game screen ("": the one in play)
 std::string gPickedSetting;
+// LR-301: the world modules' choice for the next world (sim/world_modules.hpp: {modules, options},
+// only the changes from the defaults); the world settings screen keeps it, /api/newgame takes it
+Json gWorldModules = Json::object();
 
 // LR-288: a row of chips, one per setting, in `r`; a click reads that setting's choices into the
 // window (w.data M.options, setting) and starts its belt over. True when the choices changed.
@@ -462,13 +469,25 @@ void openLineage(Ctx& c, Screens& s, const std::string& beltArg) {
                 if (overR(c, hr)) tip = c.L("ui2d.nl.historic.desc");
                 if (clickR(c, hr)) w.data["historic"] = !on;
             }
-            const std::string fine = c.L("ui2d.nl.fine");
-            const ui::Rect fr{r.x + in, r.bottom() - in - 34 * K, c.textW(fine, 15 * K) + 24 * K, 30 * K};
+            const std::string fine = c.L("ui2d.nl.fine"), mods = c.L("ui2d.nl.world");
+            const float half = (rw - 2 * in - 10 * K) / 2;
+            const ui::Rect fr{r.x + in, r.bottom() - in - 34 * K, std::min(half, c.textW(fine, 15 * K) + 24 * K), 30 * K};
             c.frame(fr.x, fr.y, fr.w, fr.h, pal::fd, std::max(1.0f, 2 * K));
-            c.text(fr.x + 12 * K, fr.y + 6 * K, fine, overR(c, fr) ? pal::acc : pal::text, 15 * K);
+            c.text(fr.x + 12 * K, fr.y + 6 * K, c.fit(fine, fr.w - 24 * K, 15 * K), overR(c, fr) ? pal::acc : pal::text, 15 * K);
             if (clickR(c, fr)) {
                 w.closing = true;
                 openNew(c, s);
+                return;
+            }
+            // LR-301: the world settings (the world modules: what the world is made with, how often fate strikes)
+            const ui::Rect mr{fr.right() + 10 * K, fr.y, std::min(half, c.textW(mods, 15 * K) + 24 * K), 30 * K};
+            c.frame(mr.x, mr.y, mr.w, mr.h, pal::fd, std::max(1.0f, 2 * K));
+            c.text(mr.x + 12 * K, mr.y + 6 * K, c.fit(mods, mr.w - 24 * K, 15 * K), overR(c, mr) ? pal::acc : pal::text, 15 * K);
+            if (overR(c, mr)) tip = c.L("ui2d.nl.world.desc");
+            if (clickR(c, mr)) {
+                gPickedSetting = jstr(w.data, "setting");
+                w.closing = true;
+                openWorldSet(c, s);
                 return;
             }
         }
@@ -493,7 +512,7 @@ void openLineage(Ctx& c, Screens& s, const std::string& beltArg) {
                 const std::string region = ri < int(regs.size()) ? jstr(regs[std::size_t(ri)], "id") : "";
                 const Json r = c.post("/api/newgame", {{"seed", randomSeed()}, {"size", jstr(wp->data, "size")}, {"season", ""}, {"belt", bl},
                                                        {"region", region}, {"harsh", jstr(wp->data, "harsh")}, {"setting", jstr(wp->data, "setting")},
-                                                       {"historic", wp->data.value("historic", true)}});
+                                                       {"historic", wp->data.value("historic", true)}, {"modules", gWorldModules}});
                 if (jstr(r, "result") != "ok") {
                     c.toast(jstr(r, "text").empty() ? jstr(r, "result") : jstr(r, "text"));
                     if (s.isOpen("lineage")) wp->data.erase("busy");
@@ -529,6 +548,308 @@ void openLineage(Ctx& c, Screens& s, const std::string& beltArg) {
                 c.refresh();
             });
         }
+    };
+    s.push(std::move(w));
+}
+
+// --- LR-301: the world settings (the world modules, sim/world_modules.hpp) ---------------------------
+// The approved mock-up (Claude Design canvas "Настройка мира"): the setting's chips in the head, the
+// categories on the left, the modules of the category on the right (a switch, the name, what it is, why
+// it is off, its options), "as designed" and "done" at the foot. Laid out on 1920x1080 like the lineage
+// screen. The choice lives in gWorldModules until /api/newgame takes it; each change asks the game
+// again (/api/world_modules) what is on, since a requirement or a conflict turns others off.
+namespace {
+
+// a slider's value on its step (what the game will clamp it to as well)
+double stepOf(const Json& o, double v) {
+    const double lo = jnum(o, "min", 0.0), hi = jnum(o, "max", 1.0), st = jnum(o, "step", 0.0);
+    v = std::clamp(v, lo, hi);
+    if (st > 0) v = lo + std::round((v - lo) / st) * st;
+    return v;
+}
+std::string valueText(const Json& o, double v) {
+    const double st = jnum(o, "step", 0.0);
+    char b[32];
+    if (st >= 1.0 && std::floor(st) == st) std::snprintf(b, sizeof b, "%d", int(std::lround(v)));
+    else {
+        std::snprintf(b, sizeof b, "%.2f", v);
+        std::string t = b;
+        while (!t.empty() && t.back() == '0') t.pop_back();
+        if (!t.empty() && t.back() == '.') t.pop_back();
+        return t + "×";
+    }
+    return b;
+}
+
+void wsAsk(Ctx& c, Win& w) {
+    const Json r = c.post("/api/world_modules", {{"setting", jstr(w.data, "setting")}, {"modules", gWorldModules}});
+    if (jstr(r, "result") != "ok") {
+        c.toast(jstr(r, "result"));
+        return;
+    }
+    w.data["mods"] = r.value("modules", Json::array());
+    gWorldModules = r.value("choice", Json::object());
+    // the categories in the order their first modules come
+    Json cats = Json::array();
+    std::set<std::string> seen;
+    for (const auto& m : jarr(w.data, "mods"))
+        if (seen.insert(jstr(m, "category")).second) cats.push_back({{"id", jstr(m, "category")}, {"name", jstr(m, "category_name")}});
+    w.data["cats"] = cats;
+    bool known = false;
+    for (const auto& ct : cats) known = known || jstr(ct, "id") == jstr(w.data, "cat");
+    if (!known && !cats.empty()) w.data["cat"] = jstr(cats[0], "id");
+}
+
+void wsSet(Ctx& c, Win& w, const std::string& kind, const std::string& key, const Json& v) {
+    if (!gWorldModules.is_object()) gWorldModules = Json::object();
+    gWorldModules[kind][key] = v;
+    wsAsk(c, w);
+}
+
+} // namespace
+
+void openWorldSet(Ctx& c, Screens& s) {
+    auto w = std::make_unique<Win>();
+    w->id = "worldset";
+    w->title = c.L("ui2d.ws.title");
+    w->bare = true;
+    w->data = {{"M", c.get("/api/menu")}, {"cat", "fate"}, {"scroll", 0}};
+    const Json o0 = w->data["M"].value("options", Json::object());
+    w->data["setting"] = gPickedSetting.empty() ? jstr(o0, "setting") : gPickedSetting;
+    wsAsk(c, *w);
+    w->render = [&s](Ctx& c, Win& w, const ui::Rect& S) {
+        const float K = Kof(c);
+        ui::Ui& g = c.gui();
+        const ui::Colour light = pal::hex("#f2e8d6"), grey = pal::hex("#a89a86");
+        c.fill(S.x, S.y, S.w, S.h, ui::Colour(6 / 255.0f, 5 / 255.0f, 4 / 255.0f, 0.86f));
+        std::string tip;
+        auto back = [&] {
+            w.closing = true;
+            openLineage(c, s);
+        };
+        // the head: back, the title, the setting's chips (right)
+        {
+            const std::string bk = c.L("ui2d.nl.back.lineage");
+            const ui::Rect br{40 * K, 44 * K, c.textW(bk, 16 * K) + 10 * K, 30 * K};
+            c.text(br.x, br.y + 4 * K, bk, overR(c, br) ? light : grey, 16 * K);
+            if (clickR(c, br)) return back();
+            const float tx = br.right() + 22 * K;
+            c.head(tx, 30 * K, c.L("ui2d.ws.title"), light, 52 * K);
+            c.text(tx, 92 * K, c.fit(c.L("ui2d.ws.tagline"), 900 * K, 18 * K), grey, 18 * K);
+            const Json o = w.data["M"].value("options", Json::object());
+            const Json& sets = jarr(o, "settings");
+            float x = 1880 * K;
+            for (std::size_t k = sets.size(); k-- > 0;) {
+                const Json& st = sets[k];
+                const bool on = jstr(st, "id") == jstr(w.data, "setting");
+                const float bw = std::min(300 * K, c.textW(jstr(st, "name"), 15 * K) + 32 * K);
+                x -= bw;
+                const ui::Rect b{x, 44 * K, bw, 36 * K};
+                c.fill(b.x, b.y, b.w, b.h, on ? pal::acc : pal::fd);
+                c.fill(b.x + 2 * K, b.y + 2 * K, b.w - 4 * K, b.h - 4 * K, on ? pal::acc : pal::panel);
+                c.textC(b.x + b.w / 2, b.y + 9 * K, c.fit(jstr(st, "name"), b.w - 16 * K, 15 * K), on ? pal::onAcc : pal::text, 15 * K);
+                if (overR(c, b)) tip = jstr(st, "name") + "\n" + jstr(st, "desc");
+                if (clickR(c, b) && !on) {
+                    w.data["setting"] = jstr(st, "id");
+                    gPickedSetting = jstr(st, "id");
+                    gWorldModules = Json::object();   // another setting, other modules: from its defaults
+                    w.data["scroll"] = 0;
+                    wsAsk(c, w);
+                    return;
+                }
+                x -= 8 * K;
+            }
+            if (!sets.empty()) {
+                const std::string lab = c.L("ui2d.ws.setting");
+                c.text(x - c.textW(lab, 14 * K) - 6 * K, 53 * K, lab, grey, 14 * K);
+            }
+        }
+        const Json mods = w.data.value("mods", Json::array());
+        const std::string cat = jstr(w.data, "cat");
+        // the categories (left, 300 wide from y 140)
+        {
+            float y = 140 * K;
+            for (const auto& ct : jarr(w.data, "cats")) {
+                int n = 0;
+                for (const auto& m : mods) n += jstr(m, "category") == jstr(ct, "id");
+                const bool on = jstr(ct, "id") == cat;
+                const ui::Rect r{40 * K, y, 300 * K, 46 * K};
+                if (on || overR(c, r)) c.fill(r.x, r.y, r.w, r.h, on ? pal::panel : pal::fd.withAlpha(0.5f));
+                if (on) c.fill(r.x, r.y, 4 * K, r.h, pal::acc);
+                const std::string num = std::to_string(n);
+                c.text(r.x + 16 * K, r.y + 12 * K, c.fit(jstr(ct, "name"), r.w - 60 * K, 17 * K), on ? light : pal::text, 17 * K);
+                c.text(r.right() - 14 * K - c.textW(num, 14 * K), r.y + 14 * K, num, grey, 14 * K);
+                if (clickR(c, r) && !on) w.data["cat"] = jstr(ct, "id"), w.data["scroll"] = 0;
+                y += 52 * K;
+            }
+            const auto rows = c.wrap(c.L("ui2d.ws.mods_hint"), 300 * K, 13 * K);
+            float hy = 944 * K - float(rows.size()) * 18 * K;
+            for (const auto& row : rows) c.text(40 * K, hy, row, grey, 13 * K), hy += 18 * K;
+        }
+        // the modules of the category (right: x 380..1880, y 140..944)
+        const ui::Rect A{380 * K, 140 * K, 1500 * K, 804 * K};
+        std::vector<const Json*> list;
+        for (const auto& m : mods)
+            if (jstr(m, "category") == cat) list.push_back(&m);
+        const float optW = 420 * K, gap = 10 * K, optH = 50 * K;
+        auto rowH = [&](const Json& m) {
+            if (jflag(m, "always")) return 0.0f;   // drawn as cards
+            const float textW = A.w - 2 * 20 * K - 76 * K - optW - 24 * K;
+            const float desc = float(std::max<std::size_t>(1, c.wrap(jstr(m, "desc"), textW, 14 * K).size())) * 19 * K;
+            const float left = 16 * K + 24 * K + desc + (jstr(m, "why_text").empty() ? 0.0f : 20 * K) + 14 * K;
+            const float right = 16 * K + float(jarr(m, "options").size()) * optH + 8 * K;
+            return std::max({76 * K, left, right});
+        };
+        // the "always" modules' options: cards, three to a row
+        float y = A.y;
+        auto drawOption = [&](const Json& m, const Json& op, const ui::Rect& r, bool enabled) {
+            const std::string key = jstr(op, "key"), kind = jstr(op, "kind");
+            if (overR(c, r) && !jstr(op, "desc").empty()) tip = jstr(op, "name") + "\n" + jstr(op, "desc");
+            if (kind == "slider") {
+                const double lo = jnum(op, "min", 0.0), hi = jnum(op, "max", 1.0);
+                const Json drag = w.data.value("drag", Json::object());
+                double v = drag.contains(key) ? drag[key].get<double>() : jnum(op, "value", lo);
+                const std::string shown = valueText(op, stepOf(op, v));
+                c.text(r.x, r.y, c.fit(jstr(op, "name"), r.w - c.textW(shown, 15 * K) - 12 * K, 14 * K), enabled ? grey : pal::dim, 14 * K);
+                c.text(r.right() - c.textW(shown, 15 * K), r.y, shown, enabled ? pal::acc : pal::dim, 15 * K);
+                float fv = float(v);
+                const ui::Rect sr{r.x, r.y + 22 * K, r.w, 20 * K};
+                c.layoutHit(sr);
+                if (enabled && g.slider(ui::widgetId("ws.sl", int(std::hash<std::string>()(key) & 0x7fffffff)), sr, fv, float(lo), float(hi)))
+                    w.data["drag"][key] = stepOf(op, fv);
+                else if (!enabled)
+                    c.fill(sr.x, sr.y + 8 * K, sr.w, 4 * K, pal::fd);
+                // applied when it is let go
+                if (w.data.value("drag", Json::object()).contains(key) && !c.input().down) {
+                    const double nv = w.data["drag"][key].get<double>();
+                    w.data["drag"].erase(key);
+                    wsSet(c, w, "options", key, nv);
+                }
+            } else if (kind == "toggle") {
+                const bool on = jflag(op, "value");
+                const ui::Rect b{r.x, r.y + 6 * K, 28 * K, 28 * K};
+                c.frame(b.x, b.y, b.w, b.h, pal::fd, std::max(1.0f, 2 * K));
+                if (on) c.fill(b.x + 7 * K, b.y + 7 * K, 14 * K, 14 * K, enabled ? pal::acc : pal::dim);
+                c.text(b.right() + 10 * K, b.y + 5 * K, c.fit(jstr(op, "name"), r.w - 40 * K, 14 * K), enabled ? pal::text : pal::dim, 14 * K);
+                if (enabled && clickR(c, {r.x, r.y, r.w, 40 * K})) wsSet(c, w, "options", key, !on);
+            } else {   // choice
+                c.text(r.x, r.y, c.fit(jstr(op, "name"), r.w, 14 * K), enabled ? grey : pal::dim, 14 * K);
+                const Json& ch = jarr(op, "choices");
+                const float cw = (r.w - 6 * K * float(std::max<std::size_t>(1, ch.size()) - 1)) / float(std::max<std::size_t>(1, ch.size()));
+                int k = 0;
+                for (const auto& x : ch) {
+                    const bool on = jstr(x, "id") == jstr(op, "value");
+                    const ui::Rect b{r.x + float(k++) * (cw + 6 * K), r.y + 20 * K, cw, 24 * K};
+                    c.fill(b.x, b.y, b.w, b.h, on ? pal::acc : pal::fd);
+                    c.textC(b.x + b.w / 2, b.y + 4 * K, c.fit(jstr(x, "name"), b.w - 8 * K, 13 * K), on ? pal::onAcc : pal::text, 13 * K);
+                    if (enabled && clickR(c, b) && !on) wsSet(c, w, "options", key, jstr(x, "id"));
+                }
+            }
+            (void)m;
+        };
+        for (const Json* mp : list) {
+            const Json& m = *mp;
+            if (!jflag(m, "always")) continue;
+            const Json& ops = jarr(m, "options");
+            const float cw = (A.w - 2 * 16 * K) / 3, ch = 150 * K;
+            int k = 0;
+            for (const auto& op : ops) {
+                const ui::Rect r{A.x + float(k % 3) * (cw + 16 * K), y + float(k / 3) * (ch + 16 * K), cw, ch};
+                c.panel(r);
+                const float in = std::max(20 * K, c.frameIn(r) + 10 * K);
+                drawOption(m, op, {r.x + in, r.y + in, r.w - 2 * in, 46 * K}, true);
+                float dy = r.y + in + 56 * K;
+                for (const auto& row : c.wrap(jstr(op, "desc"), r.w - 2 * in, 13 * K)) {
+                    if (dy + 18 * K > r.bottom() - in + 6 * K) break;
+                    c.text(r.x + in, dy, row, grey, 13 * K), dy += 18 * K;
+                }
+                ++k;
+            }
+            y += float((ops.size() + 2) / 3) * (ch + 16 * K);
+        }
+        // the switchable modules: rows, scrolled by whole rows with the wheel
+        std::vector<const Json*> rows;
+        for (const Json* mp : list)
+            if (!jflag(*mp, "always")) rows.push_back(mp);
+        int scroll = std::clamp(w.data.value("scroll", 0), 0, std::max(0, int(rows.size()) - 1));
+        if (A.contains(c.input().mouseX, c.input().mouseY) && c.input().wheel != 0) {
+            scroll = std::clamp(scroll + (c.input().wheel > 0 ? -1 : 1), 0, std::max(0, int(rows.size()) - 1));
+            w.data["scroll"] = scroll;
+        }
+        int shown = 0;
+        for (std::size_t k = std::size_t(scroll); k < rows.size(); ++k) {
+            const Json& m = *rows[k];
+            const float h = rowH(m);
+            if (y + h > A.bottom()) break;
+            const bool on = jflag(m, "on");
+            const ui::Rect r{A.x, y, A.w, h};
+            c.fill(r.x, r.y, r.w, r.h, on ? pal::panel : pal::panel.withAlpha(0.55f));
+            c.frame(r.x, r.y, r.w, r.h, pal::fd, std::max(1.0f, K));
+            // the switch
+            const ui::Rect sw{r.x + 20 * K, r.y + 22 * K, 56 * K, 30 * K};
+            const bool want = jstr(m, "why").empty() ? on : true;   // turned on, but off for a reason
+            c.fill(sw.x, sw.y, sw.w, sw.h, want ? pal::acc : pal::fd);
+            c.fill(want ? sw.right() - 26 * K : sw.x + 4 * K, sw.y + 4 * K, 22 * K, 22 * K, light);
+            if (clickR(c, sw)) {
+                wsSet(c, w, "modules", jstr(m, "id"), !want);
+                return;
+            }
+            // the name, the setting's tag, what it is, why it is off
+            const float tx = sw.right() + 20 * K, textW = A.w - 2 * 20 * K - 76 * K - optW - 24 * K;
+            const std::string name = jstr(m, "name");
+            c.text(tx, r.y + 14 * K, c.fit(name, textW, 17 * K), on ? light : grey, 17 * K);
+            if (jstr(m, "source") == "setting") {
+                std::string sname = jstr(w.data, "setting");
+                for (const auto& st : jarr(w.data["M"].value("options", Json::object()), "settings"))
+                    if (jstr(st, "id") == sname) sname = jstr(st, "name");
+                const std::string tag = c.L("ui2d.ws.only", {{"s", sname}});
+                const float nx = tx + std::min(textW, c.textW(name, 17 * K)) + 12 * K, tw = c.textW(tag, 12 * K) + 16 * K;
+                if (nx + tw <= tx + textW) {
+                    c.fill(nx, r.y + 15 * K, tw, 20 * K, pal::fd);
+                    c.text(nx + 8 * K, r.y + 17 * K, tag, pal::text, 12 * K);
+                }
+            }
+            float dy = r.y + 40 * K;
+            for (const auto& row : c.wrap(jstr(m, "desc"), textW, 14 * K)) c.text(tx, dy, row, grey, 14 * K), dy += 19 * K;
+            if (!jstr(m, "why_text").empty()) c.text(tx, dy + 2 * K, c.fit(jstr(m, "why_text"), textW, 13 * K), pal::hex("#d98a5a"), 13 * K);
+            // the options (right)
+            float oy = r.y + 16 * K;
+            for (const auto& op : jarr(m, "options")) {
+                drawOption(m, op, {r.right() - 20 * K - optW, oy, optW, 46 * K}, on);
+                oy += optH;
+            }
+            y += h + gap;
+            ++shown;
+        }
+        if (int(rows.size()) > shown) {   // more below or above: where we are
+            const std::string more = c.L("ui2d.ws.more", {{"a", std::to_string(scroll + 1)}, {"b", std::to_string(scroll + shown)}, {"n", std::to_string(rows.size())}});
+            c.text(A.right() - c.textW(more, 13 * K), A.bottom() + 6 * K, more, grey, 13 * K);
+        }
+        // the foot: as designed, how many are off, done
+        {
+            const float fy = 990 * K;
+            const std::string rs = c.L("ui2d.ws.reset");
+            const ui::Rect rb{40 * K, fy, c.textW(rs, 16 * K) + 40 * K, 50 * K};
+            c.frame(rb.x, rb.y, rb.w, rb.h, pal::fd, std::max(1.0f, 2 * K));
+            c.text(rb.x + 20 * K, rb.y + 15 * K, rs, overR(c, rb) ? pal::acc : pal::text, 16 * K);
+            if (clickR(c, rb)) {
+                gWorldModules = Json::object();
+                w.data["scroll"] = 0;
+                wsAsk(c, w);
+                return;
+            }
+            int off = 0;
+            for (const auto& m : mods) off += !jflag(m, "on");
+            const std::string sum = off ? c.L("ui2d.ws.off", {{"n", std::to_string(off)}}) : c.L("ui2d.ws.all_default");
+            c.text(rb.right() + 30 * K, fy + 16 * K, c.fit(sum, 800 * K, 15 * K), grey, 15 * K);
+            const std::string dn = c.L("ui2d.ws.done");
+            const ui::Rect db{1880 * K - 300 * K, fy - 6 * K, 300 * K, 62 * K};
+            c.fill(db.x, db.y, db.w, db.h, pal::fd);
+            c.fill(db.x + 4 * K, db.y + 4 * K, db.w - 8 * K, db.h - 8 * K, overR(c, db) ? pal::acc2 : pal::acc);
+            c.head(db.x + (db.w - c.headW(dn, 28 * K)) / 2, db.y + 14 * K, dn, pal::onAcc, 28 * K);
+            if (clickR(c, db)) return back();
+        }
+        if (!tip.empty()) tipBox(c, tip);
     };
     s.push(std::move(w));
 }
@@ -624,7 +945,7 @@ void openNew(Ctx& c, Screens& s) {
                 std::string seed = jstr(wp->data, "seed");
                 while (!seed.empty() && seed.back() == ' ') seed.pop_back();
                 const Json r = c.post("/api/newgame", {{"seed", seed}, {"size", jstr(wp->data, "size")}, {"season", jstr(wp->data, "season")}, {"belt", jstr(wp->data, "belt")},
-                                                       {"setting", jstr(wp->data, "setting")}});
+                                                       {"setting", jstr(wp->data, "setting")}, {"modules", gWorldModules}});   // LR-301
                 if (jstr(r, "result") != "ok") {
                     c.toast(jstr(r, "text").empty() ? jstr(r, "result") : jstr(r, "text"));
                     if (s.isOpen("new")) wp->data.erase("busy");
@@ -999,6 +1320,7 @@ void openMenu(Ctx& c, Screens& s, const std::string& which, const Json& args) {
     if (which == "new") openNew(c, s);
     else if (which == "lineage") openLineage(c, s, args.is_string() ? args.get<std::string>() : std::string());   // LR-189
     else if (which == "pick") openPick(c, s);
+    else if (which == "worldset") openWorldSet(c, s);   // LR-301
     else if (which == "net") openNet(c, s);
     else if (which == "saves") openSaves(c, s, args.is_string() ? args.get<std::string>() : "load");
     else openMain(c, s);
