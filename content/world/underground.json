@@ -21,9 +21,12 @@
   {"id": "silver_ore","hard": 6, "span_m": 4.0, "weight": 3.0,                 "yields": "silver_ore", "per_m3": 2},
   {"id": "gold_ore",  "hard": 6, "span_m": 4.0, "weight": 3.0,                 "yields": "gold_ore",   "per_m3": 1},
   {"id": "rubble",    "hard": 1, "span_m": 0.5, "weight": 1.9, "loose": true,  "yields": "stone",      "per_m3": 2},
-  {"id": "masonry",   "hard": 8, "span_m": 6.0, "weight": 2.4,                 "yields": "stone",      "per_m3": 2},
+  {"id": "masonry",   "hard": 8, "span_m": 6.0, "weight": 2.4, "support_radius_m": 0.5, "yields": "stone", "per_m3": 2},
+  {"id": "timber",    "hard": 3, "span_m": 2.0, "weight": 0.7, "support_radius_m": 1.0, "rots": true, "yields": "log", "per_m3": 2},
   {"id": "water",     "solid": false, "liquid": true}
  ],
+ "_doc_physics": "LR-307: свод держится, пока каждая клетка потолка ближе к опоре (стена полости, целик, крепь timber, кладка masonry; support_radius_m — насколько опора держит потолок вокруг себя), чем пролёт породы span_m × толщина кровли × сухость × целостность. Перегруз = ширина / пролёт; при > 1 целостность потолка падает на crack_per_hour × (перегруз − 1) в час, при 0 обваливается купол над перегруженным местом, порода ложится завалом rubble на пол; купол ближе sink_within_m к поверхности — земля проседает. Дерево гниёт rot_per_day × (0,25 + влажность) в день. Случайностей нет.",
+ "physics": {"crack_per_hour": 24, "roof_full_m": 2.0, "thin_roof_min": 0.4, "wet_weakens": 0.3, "sink_within_m": 1.5, "rot_per_day": 2, "max_scan_chunks": 27},
  "_doc_strata": "столб: soil_m почвы, затем рыхлое loose (по биому) до loose_m, ниже коренная порода bedrock. noise_m — разброс толщины слоёв шумом (м). По поясу (belts) поверх биома.",
  "strata": {
   "noise_m": 0.8,

@@ -14,6 +14,7 @@
 #include "sim/dialogue_say.hpp"
 #include "sim/rumors.hpp"
 #include "sim/ai.hpp"
+#include "sim/collapse.hpp"
 #include "sim/bt.hpp"
 #include "sim/world_events.hpp"
 #include "sim/ambient.hpp"
@@ -859,6 +860,7 @@ void installAi(World& w) {
             for (int k = 0; k < kDailyPasses; ++k) dailyPass(world, k);
         { StepProf::Scope ps(world.prof, "natureTick"); natureTick(world); }  // LR-200: claimed trees felled to the last log, boulders broken, leave the world
         { StepProf::Scope ps(world.prof, "fieldsTick"); fieldsTick(world); }  // AL-115: the cells' fields, fire, the integrity of things
+        { StepProf::Scope ps(world.prof, "undergroundTick"); undergroundTick(world); }  // LR-307: overloaded vaults crack and fall, timber rots
         { StepProf::Scope ps(world.prof, "healWounds"); healWounds(world); } // wounds in the profile heal in the ordinary ticks
         { StepProf::Scope ps(world.prof, "buildingTick"); buildingTick(world); }  // finished sites leave, a dead chief's mandate passes on
         { StepProf::Scope ps(world.prof, "captivityTick"); captivityTick(world); } // captives follow, escape, meet their fate; a dead player's heir takes over
