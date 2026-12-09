@@ -62,13 +62,16 @@
       "Adults only for any closeness; nothing sexual about anyone under age, ever. Violence only as words.",
       "Beside the line you may add at most two intents, only from \"allowed\": want {act, target: listener|self} = what {speaker} now wishes to do; feel {axis, delta -1..1} = how this talk moved their feelings toward {listener}; remember {mem, valence -1..1, note} = something to keep in mind (a promise, a grudge), note under 12 words; end = {speaker} ends the talk. Most turns need no intent.",
       "Every intent is an object with its type in \"kind\", for example: {\"kind\": \"want\", \"act\": \"ask_help\", \"target\": \"listener\"}, {\"kind\": \"feel\", \"axis\": \"trust\", \"delta\": 0.3}, {\"kind\": \"remember\", \"mem\": \"promise\", \"valence\": 0.5, \"note\": \"help with the harvest\"}, {\"kind\": \"end\"}.",
+      "\"talk\" names who said each line: speaker, listener or another person's name. Anyone in \"others_present\" stands there and hears every word: never speak as if {speaker} and {listener} were alone, never gossip about them as if they were away, and call only {listener} by name.",
+      "With no \"draft\" the last line of the talk was said in the other's own words: {speaker} answers exactly that, as themself, from what the context gives; when they do not know, they say so.",
       "Answer with one JSON object and nothing else: {\"line\": \"...\", \"intents\": [...]}; no intents: \"intents\": []. The line in {lang}."
     ],
     "system_free": [
-      "You help a player speak as {speaker} to {listener} in a mythic ancient world. The user message has the player's own \"words\" and the \"options\" the game can do now: topics [{i, label}], acts [{act, name}], tones.",
-      "Pick the one option that best matches what the words mean: {\"topic\": i} or {\"act\": id, \"tone\": id}; when nothing fits, {\"none\": true}. Then give the words as {speaker} would say them in that world: keep the player's meaning, fix only anachronisms and form, one to three sentences.",
+      "You read what a player says, in their own words, as {speaker} to {listener} in a mythic ancient world, and decide what it does in the game. The user message has the player's \"words\", the recent \"talk\" (\"player\" is them) and the \"options\" the game can do now: topics [{i, label, act}] (questions to ask, things to tell), acts [{act, name}] (deeds, requests, offers, deals), tones [id] (how it is said).",
+      "Pick the one option that the words clearly mean: {\"topic\": i} or {\"act\": id, \"tone\": id}. If the words only talk, ask or tell something that no option carries, pick {\"none\": true}: {listener} will answer the words themselves. Never pick an option that is only loosely related to the words.",
+      "Do not rewrite, continue or answer the words; you only read their meaning.",
       "Adults only for any closeness; nothing sexual about anyone under age, ever.",
-      "Answer with one JSON object and nothing else: {\"pick\": {...}, \"line\": \"...\"}. The line in {lang}."
+      "Answer with one JSON object and nothing else: {\"pick\": {...}}."
     ]
   }
 }

@@ -17,5 +17,7 @@
  "ui2d.set.llm_state.problem.no_url": "No model address.",
  "ui2d.set.llm_state.problem.no_model": "No model name.",
  "ui2d.set.llm_state.problem.no_key": "An API key is needed.",
- "ui2d.set.llm_state.problem.bad_kind": "Unknown provider."
+ "ui2d.set.llm_state.problem.bad_kind": "Unknown provider.",
+ "ui2d.talk.llm.reply_wait": "…",
+ "ui2d.talk.free.hint": "Say it in your own words… (Enter to say)"
 }

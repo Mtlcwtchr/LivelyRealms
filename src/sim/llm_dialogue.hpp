@@ -136,6 +136,7 @@ struct Turn {
     // the player's free speech: what of the offered options it means
     std::string pickTopic;           // index of the topic as text ("" = none)
     std::string pickAct, pickTone;
+    bool pickNone = false;   // LR-316: the words carry none of the options (the listener answers them)
 };
 
 // The model's answer as a Turn: the JSON object in the text (code fences, <think> blocks and

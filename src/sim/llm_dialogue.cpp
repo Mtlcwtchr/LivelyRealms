@@ -334,8 +334,9 @@ bool parseTurn(const std::string& textIn, Turn& out) {
                                                 : p["topic"].is_string() ? p["topic"].get<std::string>() : "";
         out.pickAct = p.value("act", std::string());
         out.pickTone = p.value("tone", std::string());
+        out.pickNone = out.pickTopic.empty() && out.pickAct.empty();
     }
-    return !out.line.empty() || !out.intents.empty() || !out.pickTopic.empty() || !out.pickAct.empty();
+    return !out.line.empty() || !out.intents.empty() || !out.pickTopic.empty() || !out.pickAct.empty() || out.pickNone;
 }
 
 std::vector<Intent> validate(const Rules& R, const Content& C, const std::vector<Intent>& in, std::vector<std::string>* why) {

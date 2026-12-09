@@ -31,27 +31,37 @@ struct TalkLine {
 // What the model is told about one turn (no ids of the world beyond the two people's):
 // {lang, speaker: {name, sex, age, kind, culture, faith, role, traits, mood, needs},
 //  listener: {...}, relation: {axis: v} (speaker -> listener), memories: [{what, days_ago,
-//  feeling, heard}], talk: [{who: speaker|listener, text}], draft, allowed: {acts, axes, kinds}}
+//  feeling, heard}], talk: [{who: speaker|listener|<a third one's name>, text}], draft,
+//  others_present: [names] (LR-316: the rest of a talk circle hears it all), allowed: {acts, axes, kinds}}
 sim::Json llmContext(const sim::World& w, const ViewText& t, const sim::llm::Rules& R, const sim::Character& speaker,
-                     const sim::Character& listener, const std::vector<TalkLine>& talk, const std::string& draft);
+                     const sim::Character& listener, const std::vector<TalkLine>& talk, const std::string& draft,
+                     const std::vector<sim::EntityId>& present = {});
 
 // The chat messages of a turn (the system prompt from the rules with {lang} {speaker}
 // {listener} filled; the context as the user message).
 std::vector<sim::llm::Message> llmMessages(const sim::llm::Rules& R, const std::string& lang, const sim::Json& ctx,
                                            bool freeSpeech = false);
 
-// talkJson's pass over its lines (oldest first; each with "_lk": the line key, "who", "text"):
-// a voiced text replaces the draft ("llm": true); the newest NPC line not asked yet is sent
-// (its "llm_wait": true). Strips "_lk". Does nothing while the broker is off.
+// talkJson's pass over its lines (oldest first; each with "_lk": the line key, "_li": to whom,
+// "who", "text"; "_nodraft": an answer the model writes itself): a voiced text replaces the
+// draft ("llm": true); the newest NPC line not asked yet is sent (its "llm_wait": true), to its
+// own listener (LR-316: in a circle not always the player). Strips the "_" keys.
 void llmVoiceLines(sim::World& w, const ViewText& t, sim::llm::Broker& b, sim::EntityId me, sim::Json& lines);
 
 // The answers that came back, applied on the sim's thread: lines cached, intents checked and
 // put into the world, free speech performed. Returns how many were applied.
 int llmApplyDone(sim::World& w, const ViewText& t, sim::llm::Broker& b);
 
-// The player's own words to `target`: sent with the options of the talk window (`options`:
-// {topics: [{i, label}], acts: [{act, name}], tones: [id]}); the answer picks one and the
-// sim performs it (say_topic / perform) with the player's words as the line. "" when sent.
+// LR-316: what the model may make of the player's own words, from a talkJson answer:
+// {topics: [{i, label, act}], acts: [{act, name}] (the wheel's that can be done), tones: [id],
+//  talk: [{who, text}] (the last lines, the player's own as "player")}.
+sim::Json freeOptions(const sim::Json& talk);
+
+// The player's own words to `target` (LR-316): said as they are (a "say.line" with "said": the
+// talk shows them, never a ready line in their place), and sent with `options` (freeOptions)
+// to the model, which only reads what they mean: a topic or an act of the options is done by
+// the sim (its ready line of the player's is not shown), none of them is answered by the
+// listener in their own words. "" when sent.
 std::string llmSayFree(sim::World& w, const ViewText& t, sim::llm::Broker& b, sim::EntityId me, sim::EntityId target,
                        const std::string& words, const sim::Json& options);
 
