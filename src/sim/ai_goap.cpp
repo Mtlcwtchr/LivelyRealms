@@ -5,6 +5,7 @@
 // reservations keep two people off one bush.
 
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <queue>
 #include <set>
@@ -27,11 +28,34 @@ struct Node {
     std::uint64_t order = 0;
 };
 
-std::string keyOf(const Node& n) {
+// LR-272: the state key counts an item only up to what the plan could ever use
+// of it (`cap`); more of it than that is no different a state. Without it every
+// extra stick or stone picked up on the way is a new state, and with a few
+// hundred catalog acts the search spent its budget on heaps of spare stones
+// before it reached a two-step "break a branch, make a stone axe". An item not in
+// `cap` is counted as it is (a condition that wants less of it, say).
+using Caps = std::map<std::string, int>;
+
+std::string keyOf(const Node& n, const Caps& cap) {
     std::string k = n.at + "|";
-    for (const auto& [item, cnt] : n.has)
-        if (cnt > 0) k += item + "=" + std::to_string(cnt) + ";";
+    for (const auto& [item, cnt] : n.has) {
+        int v = cnt;
+        if (const auto it = cap.find(item); it != cap.end()) v = std::min(v, it->second);
+        if (v > 0) k += item + "=" + std::to_string(v) + ";";
+    }
     return k;
+}
+
+// The least count a ">= / > / truthy" condition wants; -1 when it wants less or
+// exactly (more of it would not be at least as good).
+int wantAtLeast(const Condition& k) {
+    if (k.negate) return -1;
+    switch (k.op) {
+    case Condition::Op::Truthy: return 1;
+    case Condition::Op::Ge: return std::max(0, static_cast<int>(std::ceil(k.value - 1e-9)));
+    case Condition::Op::Gt: return std::max(0, static_cast<int>(std::floor(k.value)) + 1);
+    default: return -1;
+    }
 }
 
 bool satisfied(const Node& n, const Condition& k) {
@@ -162,6 +186,40 @@ GoapResult planStep(const World& w, const Character& c, const PlanStep& step) {
             if (keep[i]) kept.push_back(allowed[i]);
         allowed.swap(kept);
     }
+    // LR-272: how much of each item the plan could ever use - each kept act's
+    // need of it (what it wants on hand or uses up, whichever is more) plus the
+    // goal's; an item wanted "at most" or "exactly" is left uncapped.
+    Caps cap;
+    {
+        std::set<std::string> free;
+        auto want = [&](const Condition& k, std::map<std::string, int>& m) {
+            if (k.subject != "has" || k.onTarget) return;
+            const int a = wantAtLeast(k);
+            if (a < 0) free.insert(k.key);
+            else m[k.key] = std::max(m[k.key], a);
+        };
+        std::map<std::string, int> g;
+        for (const auto& k : goal) want(k, g);
+        for (const auto& [item, n] : g) cap[item] += n;
+        auto addAct = [&](const InteractionDef* d) {
+            if (!d) return;
+            std::map<std::string, int> m;
+            for (const auto& k : d->pre) want(k, m);
+            for (const auto& e : d->eff)
+                if (e.subject == "has" && !e.onTarget && e.op == '-')
+                    m[e.key] = std::max(m[e.key], static_cast<int>(std::ceil(e.value - 1e-9)));
+            for (const auto& [item, n] : m) cap[item] += n;
+        };
+        for (const auto* d : allowed) addAct(d);
+        addAct(finalAction);
+        for (const auto& item : free) cap.erase(item);
+        // an item no act wants is a by-product: it never tells two states apart
+        for (const auto* d : allowed)
+            for (const auto& e : d->eff)
+                if (e.subject == "has" && !e.onTarget && !free.count(e.key)) cap.emplace(e.key, 0);
+        for (const auto& [item, n] : c.inventory)
+            if (!free.count(item)) cap.emplace(item, 0);
+    }
     // Representative instance per object type (nearest valid for the first
     // interaction needing it), and the types we can actually reach.
     std::map<std::string, Vec2> typePos;
@@ -210,10 +268,26 @@ GoapResult planStep(const World& w, const Character& c, const PlanStep& step) {
             if (!satisfied(n, k)) return false;
         return true;
     };
+    // LR-272: an unmet "has" fact costs at least its cheapest maker; the dearest
+    // of those is still a lower bound (admissible), and far tighter than a count
+    // of unmet facts next to walks counted in ticks.
+    std::vector<double> makeCost(goal.size(), 0.0);
+    for (size_t i = 0; i < goal.size(); ++i) {
+        if (goal[i].subject != "has" || goal[i].onTarget) continue;
+        double m = -1.0;
+        for (const auto* d : allowed)
+            for (const auto& e : d->eff)
+                if (e.subject == "has" && !e.onTarget && e.key == goal[i].key && e.signedDelta() > 0.0 &&
+                    (m < 0.0 || d->cost < m))
+                    m = d->cost;
+        makeCost[i] = std::max(0.0, m);
+    }
     auto h = [&](const Node& n) {
         int u = 0;
-        for (const auto& k : goal) u += satisfied(n, k) ? 0 : 1;
-        return static_cast<double>(u);
+        double dear = 0.0;
+        for (size_t i = 0; i < goal.size(); ++i)
+            if (!satisfied(n, goal[i])) ++u, dear = std::max(dear, makeCost[i]);
+        return std::max(static_cast<double>(u), dear);
     };
 
     std::vector<Node> nodes;
@@ -230,13 +304,13 @@ GoapResult planStep(const World& w, const Character& c, const PlanStep& step) {
     start.order = order++;
     nodes.push_back(start);
     open.push(0);
-    best[keyOf(start)] = 0.0;
+    best[keyOf(start, cap)] = 0.0;
     int found = -1;
     while (!open.empty()) {
         const int cur = open.top();
         open.pop();
         const Node n = nodes[static_cast<size_t>(cur)];
-        if (best.count(keyOf(n)) && best[keyOf(n)] < n.g - 1e-9) continue;
+        if (best.count(keyOf(n, cap)) && best[keyOf(n, cap)] < n.g - 1e-9) continue;
         if (isGoal(n)) {
             found = cur;
             break;
@@ -251,7 +325,7 @@ GoapResult planStep(const World& w, const Character& c, const PlanStep& step) {
             m.depth = n.depth + 1;
             m.f = m.g + h(m);
             m.order = order++;
-            const std::string k = keyOf(m);
+            const std::string k = keyOf(m, cap);
             auto it = best.find(k);
             if (it != best.end() && it->second <= m.g + 1e-9) return;
             best[k] = m.g;
