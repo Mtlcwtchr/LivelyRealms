@@ -65,5 +65,16 @@
  "tolerance": 0.25,
  "goals": {
   "pray": 0.05
+ },
+ "doctrines": {
+  "violence": "glory_of_war",
+  "cruelty": "pain_purifies",
+  "wealth": "wealth_is_favor",
+  "truth": "truth_sacred",
+  "strangers": "unbelievers_are_prey",
+  "pride": "pride_of_blood",
+  "vengeance": "vengeance_duty",
+  "flesh": "revelry",
+  "dead": "honor_the_dead"
  }
 }

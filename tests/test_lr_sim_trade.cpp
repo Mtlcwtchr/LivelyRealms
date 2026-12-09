@@ -314,6 +314,10 @@ TEST(lr_sim_trade_npc_goes_to_tavern_when_hungry) {
     // runs out of nodes on it) the person goes home to eat, which is not what is tested here
     if (auto f = w.families().find(guest.status.family); f != w.families().end())
         if (WorldObject* st = w.object(f->second.storage)) st->stock.clear();
+    // LR-297: and no wild food at hand (how the world lays out bushes and roots shifts with
+    // every roll of its generation; the tavern is what is tested)
+    for (auto& [oid, o] : w.objects())
+        if (o.type == "berry_bush" || o.type == "root_patch") o.stock.clear();
     bool ate = false;
     for (int i = 0; i < 200 && !ate; ++i) {
         w.step();

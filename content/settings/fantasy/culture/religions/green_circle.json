@@ -72,5 +72,16 @@
  "goals": {
   "pray": 0.08,
   "tend_garden": 0.05
+ },
+ "doctrines": {
+  "violence": "just_war",
+  "cruelty": "stern_justice",
+  "wealth": "honest_gain",
+  "truth": "cunning_honored",
+  "strangers": "own_kind_first",
+  "pride": "humility",
+  "vengeance": "forgiveness",
+  "flesh": "revelry",
+  "dead": "honor_the_dead"
  }
 }

@@ -73,5 +73,16 @@
  "tolerance": 0.3,
  "goals": {
   "pray": 0.06
+ },
+ "doctrines": {
+  "violence": "just_war",
+  "cruelty": "stern_justice",
+  "wealth": "honest_gain",
+  "truth": "truth_sacred",
+  "strangers": "own_kind_first",
+  "pride": "pride_of_blood",
+  "vengeance": "vengeance_duty",
+  "flesh": "temperance",
+  "dead": "honor_the_dead"
  }
 }

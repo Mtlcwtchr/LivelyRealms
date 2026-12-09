@@ -45,6 +45,14 @@ struct TraditionDef {
     std::map<std::string, double> goals;  // goal id -> weight shift (x strength)
     std::map<std::string, double> values; // value id -> shift of the settlement's values (x strength)
     std::string moodlet;                  // for who keeps it while it is fixed
+    std::map<std::string, double> traitViews; // LR-297: trait -> -1 (vice) .. +1 (virtue)
+};
+
+// LR-297: a doctrine of a faith (content/culture/doctrines.json): one option of a slot.
+struct DoctrineOption {
+    std::string slot, id;
+    std::map<std::string, double> values, traitViews, rites, sins, goals, legal;
+    double zeal = 0.0, tolerance = 0.0;
 };
 
 struct FaithDef {
@@ -65,6 +73,10 @@ struct FaithDef {
     std::string burial, clergy;
     std::vector<std::string> sacred, blessed, forbidden;
     double zeal = 0.2, tolerance = 0.5;
+    // LR-297: its doctrines (slot -> option) and what they make of it (applyDoctrines): the
+    // views on traits, the price of breaking a law for the faithful, the weights of goals
+    std::map<std::string, std::string> doctrines;
+    std::map<std::string, double> traitViews, legal, docGoals;
 };
 
 struct CultureRules {
@@ -90,6 +102,17 @@ struct CultureRules {
         std::string holyDayMoodlet = "holy_day";
         std::map<std::string, double> traitBase; // trait -> base piety instead of basePiety
     } faith;
+    // LR-297: doctrines (slot order, "slot.option" -> option) and how traits live with the ways
+    std::vector<std::string> doctrineSlots;
+    std::map<std::string, DoctrineOption> doctrines;
+    std::map<std::string, std::vector<std::string>> doctrineOptions; // slot -> option ids in file order
+    struct Traits {
+        double pietyK = 0.0;           // a day: piety += pietyK x the view of one's traits
+        double honoredAt = 0.4, shamedAt = -0.4;
+        std::string honoredMoodlet, shamedMoodlet;
+        std::map<std::string, std::map<std::string, std::string>> moods; // trait -> memory -> moodlet
+        double legalPiety = 1.0;       // how much of the doctrine's price a person feels: 1 - k + k x piety
+    } traits;
     Json inspect = Json::object(); // inspect.json as is (the client reads it)
     std::vector<std::string> errors;
 
@@ -99,6 +122,15 @@ struct CultureRules {
 
 // The rules of the content (cached per data generation); `loaded` false without content/culture.
 const CultureRules& cultureRules(const Content& c);
+// LR-297: fill the slots the faith names none for (the option that fits its values, rites and
+// sins) and make what the doctrines say part of it (views, legal, goals, rites, sins; zeal and
+// tolerance when `moveZeal`).
+void applyDoctrines(const CultureRules& r, FaithDef& f, bool moveZeal);
+// LR-297: what a person's faith and the customs of their settlement think of a trait (-1..1),
+// and of all of them at once (trait -> view).
+std::map<std::string, double> traitViewsOf(const World& w, const Character& c);
+// LR-297: the price of breaking a law (`tag`) for a person, as their faith's doctrines bend it.
+double faithLegalMult(const World& w, const Character& c, const std::string& tag);
 // LR-287: a faith the back-story made (sim/ways): known to faithDef from now on, for every
 // content (ids are unique to the history that made them: faith~<settlement>.<year>, root~<founder>).
 void registerFaith(const FaithDef& f);

@@ -610,6 +610,51 @@
    },
    "jealous": {
     "ambition": 0.05
+   },
+   "sadistic": {
+    "martial": 0.1,
+    "honor": -0.2
+   },
+   "cruel": {
+    "martial": 0.1,
+    "honor": -0.1
+   },
+   "compassionate": {
+    "martial": -0.1,
+    "honor": 0.1
+   },
+   "greedy": {
+    "greed": 0.3
+   },
+   "deceitful": {
+    "honor": -0.3
+   },
+   "wrathful": {
+    "martial": 0.15,
+    "honor": -0.05
+   },
+   "cowardly": {
+    "martial": -0.3
+   },
+   "brave": {
+    "martial": 0.25
+   },
+   "paranoid": {
+    "ambition": -0.05
+   },
+   "vengeful": {
+    "martial": 0.05
+   },
+   "arrogant": {
+    "ambition": 0.2,
+    "honor": -0.05
+   },
+   "humble": {
+    "ambition": -0.2
+   },
+   "envious": {
+    "ambition": 0.15,
+    "greed": 0.1
    }
   },
   "grudge_mult": {
@@ -617,7 +662,8 @@
    "unforgiving": 1.5,
    "stoic": 0.85,
    "jealous": 1.2,
-   "proud": 1.15
+   "proud": 1.15,
+   "vengeful": 1.6
   }
  },
  "people": {

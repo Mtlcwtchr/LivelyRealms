@@ -6,6 +6,7 @@
 #include <cmath>
 
 #include "sim/amends.hpp"
+#include "sim/culture.hpp"
 #include "sim/act_check.hpp"
 #include "sim/stats.hpp"
 #include "sim/dialogue_say.hpp"
@@ -607,6 +608,7 @@ double legalPrice(const World& w, const Character& c, const std::string& tag, do
         auto lp = td->second.legalPenalty.find(tag);
         if (lp != td->second.legalPenalty.end()) m *= lp->second;
     }
+    m *= faithLegalMult(w, c, tag);   // LR-297: what the faith's doctrines make of the law
     // Desperation lowers the price of breaking a norm (AI_ARCHITECTURE §3.4).
     const double desperation = c.need("hunger") < 0.2 ? 0.35 : 1.0;
     return ct.config.legalBase * m * desperation;
