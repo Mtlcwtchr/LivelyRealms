@@ -50,5 +50,7 @@
  "taste.axis.native.neg": "чужеземное",
  "moodlet.taste_delicious.name": "Вкусно",
  "moodlet.taste_disgusting.name": "Невкусно",
- "moodlet.taste_bored.name": "Опять одно и то же"
+ "moodlet.taste_bored.name": "Опять одно и то же",
+ "taste.axis.spicy.pos": "острое и пряное",
+ "taste.axis.spicy.neg": "неострое"
 }

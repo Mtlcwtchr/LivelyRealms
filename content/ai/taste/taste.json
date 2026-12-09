@@ -34,6 +34,7 @@
     {"id": "salty", "domain": "food", "read": {"eff:salty": 1.2, "tag:preserved": 0.3}},
     {"id": "sour", "domain": "food", "read": {"eff:sour": 1.3}},
     {"id": "bitter", "domain": "food", "read": {"eff:bitter": 1.2, "tag:herbal": 0.4}},
+    {"id": "spicy", "domain": "food", "read": {"eff:spicy": 1.2, "eff:pungent": 0.8}},
     {"id": "rich", "domain": "food", "read": {"eff:rich": 1.2, "tag:dairy": 0.4, "tag:meat": 0.2, "tag:nut": 0.3}},
     {"id": "meaty", "domain": "food", "read": {"tag:meat": 0.9, "tag:fish": 0.6, "eff:umami": 0.6, "tag:egg": 0.3, "tag:veg": -0.6, "tag:fruit": -0.5, "tag:grain": -0.4, "tag:mushroom": -0.2}},
     {"id": "fresh", "domain": "food", "read": {"eff:fresh": 0.8, "tag:raw": 0.3, "tag:fruit": 0.3, "tag:preserved": -0.8}},
