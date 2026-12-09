@@ -5,7 +5,10 @@
 #include <cmath>
 #include <set>
 
+#include "sim/craft/salvage.hpp"
 #include "sim/craft_sim.hpp"
+#include "sim/culture.hpp"
+#include "sim/gear.hpp"
 #include "sim/data_fs.hpp"
 #include "sim/rules.hpp"
 #include "sim/stats.hpp"
@@ -37,6 +40,30 @@ Piece pieceOfMaterial(const CraftData& d, const std::string& material, double q)
 
 bool isPlayerChar(const Character& c) { return c.controller.isPlayer(); }
 
+// LR-283: the provenance of inventory units (oldest first); never more lots than units.
+void trimLots(Character& c, const std::string& item) {
+    auto it = c.craft.lots.find(item);
+    if (it == c.craft.lots.end()) return;
+    const int n = std::max(0, c.has(item));
+    auto& v = it->second;
+    if (static_cast<int>(v.size()) > n) v.erase(v.begin(), v.begin() + (static_cast<long>(v.size()) - n));
+    if (v.empty()) c.craft.lots.erase(it);
+}
+
+const Lot* lotAt(const Character& c, const std::string& item, int k) {
+    auto it = c.craft.lots.find(item);
+    if (it == c.craft.lots.end() || k < 0) return nullptr;
+    k += std::max(0, static_cast<int>(it->second.size()) - std::max(0, c.has(item))); // stale ones are spent
+    if (k >= static_cast<int>(it->second.size())) return nullptr;
+    return &it->second[static_cast<size_t>(k)];
+}
+
+void withLot(Piece& p, const Lot* l) {
+    if (!l) return;
+    p.origin = l->origin;
+    p.story = l->story;
+}
+
 // Pieces reserved by the bench (not yet consumed) do not count as free.
 int reserved(const Character& c, const std::string& ref) {
     return static_cast<int>(std::count(c.craft.workRefs.begin(), c.craft.workRefs.end(), ref));
@@ -48,7 +75,11 @@ void consumeRefs(World& w, Character& c, std::vector<std::string> refs) {
     for (const auto& r : refs) {
         if (r.rfind("inv:", 0) == 0) {
             const std::string it = r.substr(4);
+            trimLots(c, it);
+            if (auto l = c.craft.lots.find(it); l != c.craft.lots.end() && !l->second.empty())
+                l->second.erase(l->second.begin());
             c.inventory[it] = std::max(0, c.inventory[it] - 1);
+            trimLots(c, it);
         } else if (r.rfind("made:", 0) == 0) {
             made.push_back(std::atoi(r.c_str() + 5));
         } else if (r.rfind("thing:", 0) == 0) {
@@ -75,7 +106,7 @@ void consumeRefs(World& w, Character& c, std::vector<std::string> refs) {
 
 int keepThing(World& w, Character& c, Assembly a, std::string* itemOut) {
     a.maker = c.id;
-    if (a.owner.empty()) a.owner = std::to_string(c.id);
+    claimParts(a, std::to_string(c.id)); // LR-283: parts of someone else's thing stay theirs
     const std::string item = itemOfForm(w.content(), a.form);
     if (!item.empty()) c.inventory[item] += 1;
     if (itemOut) *itemOut = item;
@@ -102,16 +133,24 @@ bool pieceFromJson(World& w, Character& c, const Json& j, Piece& out, std::strin
         if (def == w.content().items.end() || def->second.material.empty()) return false;
         if (c.has(item) - freeCount(ref) < 1) return false;
         out = pieceOfMaterial(d, def->second.material, 0.5);
+        trimLots(c, item);
+        withLot(out, lotAt(c, item, freeCount(ref))); // LR-283: the unit's story (whose tusk)
     } else if (ref.rfind("made:", 0) == 0) {
         const int n = std::atoi(ref.c_str() + 5);
         if (n < 0 || n >= static_cast<int>(c.craft.items.size()) || freeCount(ref) > 0) return false;
         out = pieceOf(d, c.craft.items[static_cast<size_t>(n)]);
     } else if (ref.rfind("thing:", 0) == 0) {
         const int n = std::atoi(ref.c_str() + 6);
-        if (!thing || n < 0 || n >= static_cast<int>(c.craft.things.size()) || freeCount(ref) > 0) return false;
-        *thing = c.craft.things[static_cast<size_t>(n)];
-        taken.push_back(ref);
-        return true;
+        if (n < 0 || n >= static_cast<int>(c.craft.things.size()) || freeCount(ref) > 0) return false;
+        const Assembly& t = c.craft.things[static_cast<size_t>(n)];
+        if (isBarePiece(t)) { // LR-283: a freed piece is a piece again (a stripped hide, a tusk)
+            out = pieceOfPart(d, t.parts.front());
+        } else {
+            if (!thing) return false;
+            *thing = t;
+            taken.push_back(ref);
+            return true;
+        }
     } else {
         return false;
     }
@@ -162,7 +201,17 @@ std::vector<PoolPiece> partPool(const World& w, const Character& c) {
         const int free = n - reserved(c, ref);
         if (free <= 0) continue;
         const Piece p = pieceOfMaterial(ct.craft, def->second.material, 0.5);
-        for (int k = 0; k < std::min(free, 16); ++k) pool.push_back({p, ref, false});
+        const int used = reserved(c, ref);
+        for (int k = 0; k < std::min(free, 16); ++k) {
+            Piece q = p;
+            withLot(q, lotAt(c, item, used + k));
+            pool.push_back({q, ref, false});
+        }
+    }
+    for (size_t i = 0; i < c.craft.things.size(); ++i) { // LR-283: freed pieces
+        const std::string ref = "thing:" + std::to_string(i);
+        if (isBarePiece(c.craft.things[i]) && reserved(c, ref) == 0)
+            pool.push_back({pieceOfPart(ct.craft, c.craft.things[i].parts.front()), ref, false});
     }
     return pool;
 }
@@ -519,6 +568,126 @@ PartsOutcome potFast(World& w, Character& c, const std::string& recipeId) {
 
 // ---------------------------------------------------------------------------- the AI
 
+// ---------------------------------------------------------------------------- LR-283
+
+PartsOutcome partsSalvage(World& w, Character& c, int thing, const SalvageInput& in) {
+    PartsOutcome o;
+    const CraftData& d = w.content().craft;
+    if (thing < 0 || thing >= static_cast<int>(c.craft.things.size())) {
+        o.reason = "missing";
+        o.reasonArg = "thing:" + std::to_string(thing);
+        return o;
+    }
+    if (reserved(c, "thing:" + std::to_string(thing)) > 0) { // on the bench
+        o.reason = "missing";
+        o.reasonArg = "thing:" + std::to_string(thing);
+        return o;
+    }
+    const Assembly before = c.craft.things[static_cast<size_t>(thing)];
+    SalvageResult r = runSalvage(d, before, in, craftActor(w, c), w.seed(), static_cast<std::uint64_t>(w.now()),
+                                 static_cast<int>(c.craft.lastSeq) + thing * 31 + 7);
+    if (!r.reason.empty()) {
+        o.reason = r.reason;
+        o.reasonArg = r.reasonArg;
+        return o;
+    }
+    o.started = true;
+    o.time = r.time;
+    practice(w, c, r.skillXp);
+    // the thing as the sim's item: the old form's item goes, the rest's comes
+    const std::string oldItem = itemOfForm(w.content(), before.form);
+    if (!oldItem.empty() && c.inventory[oldItem] > 0 && --c.inventory[oldItem] == 0) c.inventory.erase(oldItem);
+    if (r.rest.parts.empty()) {
+        c.craft.things.erase(c.craft.things.begin() + thing);
+        o.thing = -1;
+    } else {
+        Assembly rest = r.rest;
+        const std::string item = itemOfForm(w.content(), rest.form);
+        if (!item.empty()) c.inventory[item] += 1;
+        c.craft.things[static_cast<size_t>(thing)] = std::move(rest);
+        o.thing = thing;
+    }
+    for (auto& f : r.freed) {
+        const std::uint64_t maker = f.maker;
+        const int k = keepThing(w, c, f, nullptr);
+        c.craft.things[static_cast<size_t>(k)].maker = maker; // who made it stays
+        if (o.thing < 0) o.thing = k;
+        ++o.made;
+    }
+    if (!c.worn.empty() || !c.gearPins.empty()) pruneGear(c);
+    o.reason = "salvaged";
+    return o;
+}
+
+void lotsTaken(World& w, Character& c, const std::string& item, int n, LotFlow& f) {
+    const SalvageRules& r = w.content().craft.salvage;
+    if (!r.loaded || n <= 0) return;
+    auto it = c.craft.lots.find(item);
+    if (it == c.craft.lots.end()) return;
+    // before the change: the inventory still holds the units
+    const int have = std::max(0, c.has(item));
+    auto& v = it->second;
+    if (static_cast<int>(v.size()) > have) v.erase(v.begin(), v.begin() + (static_cast<long>(v.size()) - have));
+    const bool carcass = std::find(r.carcassItems.begin(), r.carcassItems.end(), item) != r.carcassItems.end();
+    for (int k = 0; k < n && !v.empty(); ++k) {
+        f.taken.push_back(v.front());
+        f.carcass.push_back(carcass);
+        v.erase(v.begin());
+    }
+    if (v.empty()) c.craft.lots.erase(it);
+}
+
+void lotsGained(World& w, Character& c, const std::string& item, int n, const Character* creature, LotFlow& f) {
+    const Content& ct = w.content();
+    const SalvageRules& r = ct.craft.salvage;
+    if (!r.loaded || n <= 0) return;
+    auto def = ct.items.find(item);
+    if (def != ct.items.end() && materialTagged(ct.craft, def->second.material, {"animal", "monster_part"}))
+        f.gainedAnimal = true;
+    const std::string piece = trophyPieceOfItem(ct.craft, item);
+    const bool carcass = std::find(r.carcassItems.begin(), r.carcassItems.end(), item) != r.carcassItems.end();
+    if (piece.empty() && !carcass) return; // meat keeps no story
+    Lot l;
+    if (creature) {
+        l.origin = creature->species;
+        l.story["kind"] = creature->species;
+        l.story["by"] = std::to_string(c.id);
+        l.story["at"] = std::to_string(w.now());
+        const std::string cu = cultureOf(w, c);
+        if (!cu.empty()) l.story["culture"] = cu;
+    } else if (!f.taken.empty()) {
+        l = f.taken.front(); // made of it in the same act (a boar's hide from its carcass)
+    } else {
+        return;
+    }
+    if (!piece.empty()) l.story["piece"] = piece;
+    else l.story.erase("piece");
+    trimLots(c, item);
+    auto& v = c.craft.lots[item];
+    // the gain is applied after this call: the new units are the newest
+    for (int k = 0; k < n && v.size() < 64; ++k) v.push_back(l);
+}
+
+void lotsDone(World& w, Character& c, LotFlow& f) {
+    const CraftData& d = w.content().craft;
+    if (!f.gainedAnimal) return; // a carcass sold or given away keeps its tusks
+    for (size_t i = 0; i < f.taken.size(); ++i) {
+        if (!f.carcass[i]) continue;
+        const Lot& l = f.taken[i];
+        auto sk = c.skills.find("hunting");
+        const double q = sk == c.skills.end() ? 0.3 : sk->second;
+        for (auto& a : carcassFeatures(d, l.origin, l.story, q)) keepThing(w, c, a, nullptr);
+    }
+}
+
+std::vector<ForeignMark> thingForeign(const World& w, const Character& c, const Assembly& a) {
+    return foreignMarks(w.content().craft, a, std::to_string(c.id));
+}
+
+double thingRegard(const World& w, const Character& viewer, const Assembly& a) {
+    return trophyRegard(w.content().craft, a, cultureOf(w, viewer), faithOf(w, viewer));
+}
+
 std::vector<InteractionDef> partInteractions(const Content& ct, const std::string& dir) {
     std::vector<InteractionDef> out;
     if (!ct.craft.loaded || !ct.craft.parts.loaded) return out;
@@ -607,6 +776,13 @@ bool handleParts(World& w, Command& cmd) {
         return true;
     } else if (t == "parts_fast") o = partsFast(w, *c, a.value("recipe", ""), a.value("count", 1));
     else if (t == "pot_fast") o = potFast(w, *c, a.value("recipe", ""));
+    else if (t == "parts_salvage") {
+        SalvageInput in;
+        in.part = a.value("part", 0);
+        in.layer = a.value("layer", -1);
+        in.all = a.value("all", false);
+        o = partsSalvage(w, *c, a.value("thing", -1), in);
+    }
     else if (t == "parts_rename") {
         PartRecipe* r = c->craft.parts.find(a.value("recipe", ""));
         if (!r) cmd.result = "rejected:no_such_recipe";

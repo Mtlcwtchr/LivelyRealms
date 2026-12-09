@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "sim/craft/part_recipe.hpp"
+#include "sim/craft/salvage.hpp"
 #include "sim/world.hpp"
 
 namespace lr::sim {
@@ -64,6 +65,29 @@ craft::MixRecipe* learnPotRecipe(World& w, Character& c, const craft::MixWork& w
                                  bool byHand);
 PartsOutcome potFast(World& w, Character& c, const std::string& recipeId);
 
+// LR-283: take a thing apart (sim/craft/salvage.hpp): the rest stays at its index (or goes
+// when nothing is left), what came off are things of their own (owners and stories kept).
+PartsOutcome partsSalvage(World& w, Character& c, int thing, const craft::SalvageInput& in);
+
+// LR-283: the story of inventory units passes through an act (applyEffectList): units got
+// from a creature (a hunt) get a lot with its kind, the hunter and the time; units made in
+// the same act from units with a lot inherit it (a boar's carcass -> its hide); a carcass
+// butchered into animal stuff gives its creature's features whole (tusks, salvage.json).
+// Only trophy pieces (salvage.json trophy.items) and carcasses keep lots.
+struct LotFlow {
+    std::vector<craft::Lot> taken;
+    std::vector<bool> carcass;
+    bool gainedAnimal = false;
+};
+void lotsTaken(World& w, Character& c, const std::string& item, int n, LotFlow& f);
+void lotsGained(World& w, Character& c, const std::string& item, int n, const Character* creature, LotFlow& f);
+void lotsDone(World& w, Character& c, LotFlow& f);
+
+// "Someone else's" parts of a thing for this person, and how the viewer's culture and faith
+// read its trophies (+ pride, - taboo).
+std::vector<craft::ForeignMark> thingForeign(const World& w, const Character& c, const craft::Assembly& a);
+double thingRegard(const World& w, const Character& viewer, const craft::Assembly& a);
+
 // Generated AI acts (Content::load, beside the design acts; dir = content/ai, before ct.dir is set).
 std::vector<InteractionDef> partInteractions(const Content& ct, const std::string& dir);
 // The act hook for craft = "parts:<form>" | "parts_fn:<fn>" | "parts_recipe" (params.recipe).
@@ -71,7 +95,7 @@ void partsAct(World& w, Character& c, const std::string& kind, const Json& param
 
 // Commands: parts_begin {id, piece, role}, parts_step {id, op}, parts_finish {id},
 // parts_cancel {id}, parts_fast {id, recipe, count}, parts_rename {id, recipe, name},
-// pot_fast {id, recipe}.
+// pot_fast {id, recipe}, parts_salvage {id, thing, part, layer, all}.
 void installPartCrafting(World& w);
 
 } // namespace lr::sim

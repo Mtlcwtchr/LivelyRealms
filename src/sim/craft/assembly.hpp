@@ -32,6 +32,7 @@ struct PartLayer {
     double q = 0.5;
     std::vector<std::string> flaws; // local flaws (a loose stitch of this hide)
     std::string origin;    // where the batch came from (a creature kind, a culture), run time only
+    std::map<std::string, std::string> story; // LR-283: trophy facts (kind, piece, by, at, culture)
     double cond = 1.0;     // LR-278: wear of this layer 1..0 (0 = worn through)
     std::vector<std::string> treated; // condition transforms its material went through (cure_hide)
 };
@@ -62,6 +63,7 @@ struct Part {
     std::vector<PartEvent> log;
     std::vector<std::string> treated;   // transforms this piece went through, in order (sharpen, harden, spin)
     std::string origin, owner;
+    std::map<std::string, std::string> story; // LR-283: trophy facts (kind, piece, by, at, culture)
     int thing = 0;                      // 0 = this thing's own; >0 = a whole thing grafted in as a part
     int depth = 0;                      // nesting level of that grafted thing (<= limits.max_depth)
     double cond = 1.0;                  // LR-278: wear of the part 1..0 (0 = broken; counted parts: share left)
@@ -105,6 +107,8 @@ struct Piece {
     std::string zone;   // shells: body zone it is shaped for
     std::string origin;
     std::vector<std::string> flaws;
+    std::map<std::string, std::string> story; // LR-283: trophy facts
+    std::string owner;                         // LR-283: whose it was ("" = the maker's own stock)
 };
 
 // A piece of an old-style Item (the shape goes through parts.json legacy_shapes).
@@ -170,6 +174,7 @@ double densityKg(const CraftData& d, const std::string& material);
 // assembly as part_functions see it (metrics, functions, <role>.<prop>, has/count/mass...),
 // with extra variables on top.
 double partMassKg(const CraftData& d, const Part& p);
+double layerMassKg(const CraftData& d, const Part& p, const PartLayer& l); // LR-283: one layer
 double evalOnAssembly(const CraftData& d, const Assembly& a, const Expr& e,
                       const std::map<std::string, double>& extra = {}, double dflt = 0.0);
 

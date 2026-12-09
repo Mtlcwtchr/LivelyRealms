@@ -191,3 +191,30 @@ origin/owner партии, распознанный архетип, ключи �
   `parts_rename`, `pot_fast`. Куски: `inv:<item>`, `made:<n>`, `thing:<n>` (+ `kind`, `size`, `count`).
 - Не сделано: окно верстака (F4), настоящие преобразования вместо `shape_from_raw` (F1b), цель Utility «нужен block»
   в goals.json (механизм есть, контент — отдельным решением, чтобы не менять поведение деревни).
+
+## 9. F7: разборка, «чужое», трофеи (LR-283)
+
+Код: `src/sim/craft/salvage.*` (ядро без World), `salvage_rules.hpp` (данные), сим в `src/sim/craft_parts_sim.*`
+и хук в `ai_eval.cpp` (applyEffectList). Данные: `content/ai/craft/salvage.json` (грузится в `CraftData::salvage`).
+
+- **Разборка** (`checkSalvage/applySalvage/runSalvage`): снять часть со всем, что на ней (`part`), содрать слой
+  (`layer`) или разобрать всё (`all`). Вложенная вещь снимается целой, её вложенность и `thing/depth` восстанавливаются.
+  Слой выходит куском своего материала (`salvage.layers.<вид>.kind`: обтяжка → sheet, пластины → plate, намотка → cord,
+  инкрустация → bead, набивка → loose) с долей `keep × (q_floor + (1-q_floor)·q)`; связка, клей, краска теряются
+  (`SalvageResult::lost`). Счётные детали теряют часть штук (`count_keep`), часть с крепкого соединения у неумелого
+  получает `chip_flaw`. Инвариант: масса на выходе ≤ массе на входе; цикл «разобрал → собрал» её только уменьшает.
+  Голый кусок (`isBarePiece`) снова кусок для верстака (`pieceOfPart`, ref `thing:<n>` и в пуле fast-craft).
+- **«Чужое»**: `Part::owner` сохраняется через разборку и сборку; `claimParts` (keepThing) отдаёт мастеру только
+  части без владельца. `foreignMarks(a, who)` — части чужого владельца, пока не `reworked` (класс преобразования из
+  `foreign.erased_by` или `reshape_steps` перековок). Ничего не запрещаем: пометка для тех, кто видит.
+- **Трофеи**: у части и слоя есть `story` (kind, piece, by, at, culture). `trophyMarks/trophyScore`: вес = `trophy.parts[piece]`
+  × `creatures.<вид>.trophy` × штук × заметность (поверхность внутрь `hidden`); сумма — метрика `trophy` (без правил — как
+  в F1, 1 за штуку). `trophyRegard(a, culture, faith)` — правила `regard` (гордость +, табу −), только данные.
+- **Партии с историей** (`CraftState::lots`): единицы инвентаря, добытые с существа (цель-животное акта), получают
+  lot с видом, охотником и временем; сделанное в том же акте из единиц с lot наследует его (туша кабана → шкура);
+  разделка туши (`carcass_items`) в животное сырьё даёт целыми `creatures.<вид>.features` (клыки). Lot держат только
+  трофейные вещи (`trophy.items`) и туши. На верстаке lot идёт в `Piece::origin/story`.
+- Команда `parts_salvage {id, thing, part|layer|all}`; `thingForeign`, `thingRegard` для UI и реакций.
+- Тесты: `lr_sim_tests lr_salvage`, `lr_foreign`, `lr_trophy`.
+- Не сделано: реакции NPC на увиденный трофей/чужую вещь (функции есть, сцепка с impressions отдельно); окно
+  разборки (F4); преобразование `butcher` из parts.json не исполняется (разделку ведёт действие `butcher_carcass`).
