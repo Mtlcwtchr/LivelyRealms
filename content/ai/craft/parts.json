@@ -129,6 +129,7 @@
   {"id": "curvature", "scope": "part", "unit": "share"},
   {"id": "edge_sharp", "scope": "surface", "unit": "share"},
   {"id": "point", "scope": "surface", "unit": "share", "_doc": "острия на поверхностях: шипы length/base ≥ 1.5 (штыри щита, клыки на дубине); остриё на конце — tip_point"},
+  {"id": "smoothness", "scope": "part", "unit": "share", "_doc": "гладкость корня: 1 - roughness (полировка, F1b)"},
   {"id": "tip_point", "scope": "item", "unit": "share", "_doc": "остриё на конце главной оси: шип на tip корня или заострённый конец"},
   {"id": "hollow_volume", "scope": "item", "unit": "l"},
   {"id": "coverage", "scope": "zone", "unit": "share", "_doc": "доля проекции зоны тела, закрытая оболочкой или слоями"},
@@ -148,6 +149,7 @@
  "metric_params": {
   "_doc": "LR-277: константы общих формул метрик (код в sim/craft/assembly.cpp). density_by_tag: кг/м3 по первому совпавшему тегу материала, умножается на (0.5 + density материала). zone_size: обхват и высота зоны тела взрослого по умолчанию (мерка владельца позже, F4).",
   "density_default": 1000, "density_by_tag": [["precious", 14000], ["metal", 6000], ["metal_raw", 5000], ["stone", 2400], ["earth", 1700], ["bone", 1600], ["horn", 1200], ["antler", 1300], ["wood", 700], ["bark", 500], ["leather", 850], ["hide", 800], ["parchment", 800], ["feather", 60], ["fiber", 500], ["liquid", 1000], ["fat", 900], ["wax", 950], ["adhesive", 1000]],
+  "edge_keen_k": 0.8, "seam_allowance": 0.1,
   "zone_size": {"head": {"girth": 0.58, "height": 0.25}, "torso": {"girth": 0.95, "height": 0.55}, "arm_l": {"girth": 0.3, "height": 0.6}, "arm_r": {"girth": 0.3, "height": 0.6}, "leg_l": {"girth": 0.5, "height": 0.8}, "leg_r": {"girth": 0.5, "height": 0.8}},
   "head_girth_max": 0.75, "loose_fit": 1.3, "open_wrap": 0.6,
   "socket_overlap": 0.15, "flat_k": 4, "flexible_flat": 0.5, "edge_thick_ref": 0.006, "point_slender": 1.5, "stud_point": 0.06,
@@ -230,13 +232,13 @@
  ],
 
  "transforms": [
-  {"id": "trim_down", "class": "reshape", "axis": "extent", "dir": -1, "tools": ["cutting", "saw"], "on": ["side", "edge", "rim", "outer", "top"], "time": 20, "skill": "carpentry", "flaws": ["uneven"]},
-  {"id": "taper", "class": "reshape", "axis": "taper", "dir": 1, "tools": ["cutting"], "on": ["tip"], "time": 15, "skill": "carpentry", "flaws": ["uneven"],
+  {"id": "trim_down", "class": "reshape", "axis": "extent", "dir": -1, "step": 0.15, "tools": ["cutting", "saw"], "on": ["side", "edge", "rim", "outer", "top"], "time": 20, "skill": "carpentry", "flaws": ["uneven"]},
+  {"id": "taper", "class": "reshape", "axis": "taper", "dir": 1, "step": 0.34, "min": 0, "max": 1, "rest": 0, "tools": ["cutting"], "on": ["tip"], "time": 15, "skill": "carpentry", "flaws": ["uneven"],
    "_doc": "заострить конец: даёт point"},
-  {"id": "sharpen", "class": "reshape", "axis": "edge_angle", "dir": -1, "tools": ["whetstone", "grit"], "on": ["edge", "tip", "rim"], "time": 20, "skill": "smithing",
+  {"id": "sharpen", "class": "reshape", "axis": "edge_angle", "dir": -1, "step": 0.3, "min": 0.35, "max": 1.6, "rest": 1, "tools": ["whetstone", "grit"], "on": ["edge", "tip", "rim"], "time": 20, "skill": "smithing",
    "skill_by": [{"tag": "stone", "skill": "knapping"}], "flaws": []},
-  {"id": "polish", "class": "reshape", "axis": "roughness", "dir": -1, "tools": ["grit", "whetstone"], "on": ["front", "back", "outer", "side", "top", "edge"], "time": 30, "skill": "smithing", "flaws": []},
-  {"id": "hollow_out", "class": "reshape", "axis": "hollow", "dir": 1, "tools": ["cutting"], "on": ["top", "front", "inner"], "time": 90, "skill": "carpentry", "flaws": ["crack"]},
+  {"id": "polish", "class": "reshape", "axis": "roughness", "dir": -1, "step": 0.25, "min": 0.05, "max": 1, "rest": 0.5, "tools": ["grit", "whetstone"], "on": ["front", "back", "outer", "side", "top", "edge"], "time": 30, "skill": "smithing", "flaws": []},
+  {"id": "hollow_out", "class": "reshape", "axis": "hollow", "dir": 1, "step": 0.25, "min": 0, "max": 0.8, "rest": 0, "tools": ["cutting"], "on": ["top", "front", "inner"], "time": 90, "skill": "carpentry", "flaws": ["crack"]},
   {"id": "harden", "class": "condition", "requires_tags": ["metal"], "requires_not": ["soft_metal"],
    "pattern": [{"event": "heat", "at": ">=3", "hold": 20}, {"event": "cool", "rate": ">=0.7", "within": 4}],
    "delta": {"hardness": 0.25, "toughness": -0.2}, "flaws": [{"id": "crack", "p": "0.3*(1-q)"}]},
@@ -265,7 +267,9 @@
    "waste": "0.35 - 0.25*skill", "flaws": ["uneven"]},
   {"id": "saw_up", "class": "divide", "from_kinds": ["rod", "block", "plate"], "tools": ["saw"], "pieces": [2, 8], "time": 30, "skill": "carpentry", "waste": "0.1", "flaws": []},
   {"id": "butcher", "class": "divide", "from_kinds": ["lump"], "requires_tags": ["animal"], "tools": ["cutting"], "yields": "origin.body", "time": 60, "skill": "cooking", "waste": "0.2",
-   "_doc": "разделка туши: части берутся из тела существа (вид в origin), в данных их нет", "flaws": []}
+   "_doc": "разделка туши: части берутся из тела существа (вид в origin), в данных их нет", "flaws": []},
+  {"id": "sew", "class": "join", "from_kinds": ["sheet"], "binder_tags": ["fiber", "binder"], "tools": ["needle"], "time": 60, "skill": "sewing", "flaws": ["loose_joint"],
+   "_doc": "шитьё = соединение швом: куски одной зоны (из cut_pattern) + нить → оболочка по мерке; ткань вся идёт в изделие"}
  ],
 
  "condition_events": ["heat", "cool", "wet", "dry", "smoke", "hammer", "soak", "time"],

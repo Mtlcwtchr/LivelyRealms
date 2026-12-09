@@ -1,4 +1,5 @@
 #include "sim/craft/assembly.hpp"
+#include "sim/craft/transform.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -74,8 +75,12 @@ Dims dimsOf(const CraftData& d, const Part& p) {
     return r;
 }
 
+double hollowShare(const Part& p) { return clampd(getOr(p.size, "hollow", 0.0), 0.0, 0.95); } // reshape hollow_out
+
 double volumeOf(const CraftData& d, const Part& p) { // one instance, m3 of material
     const std::string s = shapeOf(d, p);
+    if (s == "block") return sz(p, "length") * sz(p, "width") * sz(p, "height") * (1.0 - hollowShare(p));
+    if (s == "rod") return kPi * sz(p, "radius") * sz(p, "radius") * sz(p, "length") * (1.0 - hollowShare(p));
     if (s == "disc") return kPi * sz(p, "radius") * sz(p, "radius") * sz(p, "thick");
     if (s == "plate" || s == "sheet" || s == "band") return sz(p, "length") * sz(p, "width") * sz(p, "thick");
     if (s == "rod" || s == "cord") return kPi * sz(p, "radius") * sz(p, "radius") * sz(p, "length");
@@ -94,6 +99,11 @@ double volumeOf(const CraftData& d, const Part& p) { // one instance, m3 of mate
 
 double hollowOf(const CraftData& d, const Part& p) { // m3 inside
     const PartKindDef* k = P(d).kind(p.kind);
+    if (k && !k->hollow && hollowShare(p) > 0) { // a hollowed block or log (reshape hollow_out)
+        const std::string s = shapeOf(d, p);
+        if (s == "block") return sz(p, "length") * sz(p, "width") * sz(p, "height") * hollowShare(p);
+        if (s == "rod") return kPi * sz(p, "radius") * sz(p, "radius") * sz(p, "length") * hollowShare(p);
+    }
     if (!k || !k->hollow) return 0.0;
     double r = std::max(0.0, sz(p, "radius") - sz(p, "thick")), h = std::max(0.0, sz(p, "height") - sz(p, "thick"));
     return kPi * r * r * h;
@@ -323,6 +333,11 @@ void computeMetrics(const CraftData& d, Assembly& a) {
     // edges and points
     double edge = 0, studs = 0, tipPt = 0;
     const double eref = pd.param("edge_thick_ref", 0.006);
+    // reshape axes (F1b): edge_angle 1 = as made, lower = keener; roughness 0.5 = as made
+    auto keen = [&](const Part& p) {
+        const double ea = getOr(p.size, "edge_angle", 1.0), rough = getOr(p.size, "roughness", 0.5);
+        return std::max(0.1, 1.0 + pd.param("edge_keen_k", 0.8) * (1.0 - ea)) * (1.1 - 0.2 * clamp01(rough));
+    };
     for (const auto& p : a.parts) {
         const std::string s = shapeOf(d, p);
         const Dims dp = dimsOf(d, p);
@@ -331,21 +346,24 @@ void computeMetrics(const CraftData& d, Assembly& a) {
             (p.id == root.id || p.role == "blade" || p.role == "edge" || p.role == "head")) {
             double thin = dp.T > 0 ? clamp01(eref / dp.T) : 0.0;
             if (s == "spike") thin = clamp01(dp.L / std::max(1e-6, dp.W) / 4.0);
-            edge = std::max(edge, prop(p, "edge") * (0.6 + 0.4 * h) * thin * getOr(p.size, "edge_angle", 1.0));
+            edge = std::max(edge, prop(p, "edge") * (0.6 + 0.4 * h) * thin * keen(p));
         }
         if (s == "spike") {
             const double slender = dp.L / std::max(1e-6, dp.W / 2); // length over base radius
             const bool sharp = slender >= pd.param("point_slender", 1.5);
             const bool atTip = p.id == root.id || (p.onPoint == "tip" && p.onSurface.empty() &&
                                                    (p.parent == root.id || isUnder(a, p.parent, root.id)));
-            if (atTip) tipPt = std::max(tipPt, (sharp ? 1.0 : 0.6) * (0.5 + 0.5 * h));
+            if (atTip) tipPt = std::max(tipPt, (sharp ? 1.0 : 0.6) * (0.5 + 0.5 * h) * std::min(1.0, keen(p)));
             else if (sharp) studs += p.count * (0.5 + 0.5 * h) * pd.param("stud_point", 0.06);
         }
     }
-    if (rs == "rod" && getOr(root.size, "taper", 0.0) > 0) tipPt = std::max(tipPt, 0.5 * getOr(root.size, "taper", 0.0));
+    if (rs == "rod" && getOr(root.size, "taper", 0.0) > 0) // a stake: the point is the wood itself, harder when fire-hardened
+        tipPt = std::max(tipPt, clamp01(getOr(root.size, "taper", 0.0)) * (0.3 + 0.5 * prop(root, "hardness")) *
+                                    std::min(1.2, keen(root)));
     M["edge_sharp"] = clamp01(edge);
     M["point"] = clamp01(studs);
     M["tip_point"] = clamp01(tipPt);
+    M["smoothness"] = 1.0 - clamp01(getOr(root.size, "roughness", 0.5)); // polish (F1b)
 
     // hollow volume, litres, less what fills it
     double hollow = 0;
@@ -756,6 +774,14 @@ double assemblyMass(const CraftData& d, const Assembly& a) {
     return m;
 }
 
+double partVolume(const CraftData& d, const Part& p) { return volumeOf(d, p); }
+double partHollow(const CraftData& d, const Part& p) { return hollowOf(d, p); }
+double partArea(const CraftData& d, const Part& p, const std::string& surface) { return surfaceArea(d, p, surface); }
+Part partFrom(const CraftData& d, const Piece& pc, const std::string& role) { return makePart(d, pc, role); }
+bool materialTagged(const CraftData& d, const std::string& material, const std::vector<std::string>& tags) {
+    return matTagged(d, material, tags);
+}
+
 std::uint64_t assemblyHash(const Assembly& a) {
     std::uint64_t h = 0x51A7E5ull;
     for (const auto& p : a.parts) {
@@ -770,6 +796,7 @@ std::uint64_t assemblyHash(const Assembly& a) {
             h = hashNum(hashNum(h, l.thick), l.coverage);
         }
         for (const auto& f : p.flaws) h = hashStr(h, f);
+        for (const auto& t : p.treated) h = hashStr(h, t);
     }
     return h;
 }
@@ -867,6 +894,7 @@ std::string checkOp(const CraftData& d, const Assembly& a, const OpInput& in, co
     };
     const PartsData& pd = d.parts;
     const PartsOpDef* op = pd.op(in.op);
+    if (!op && pd.transform(in.op)) return checkTransform(d, a, in, wp, arg);
     if (!op) return fail("wrong_kind", in.op);
     if (a.parts.empty()) return fail("no_surface", "");
     const int targetId = in.part == 0 ? a.parts.front().id : in.part;
@@ -926,7 +954,7 @@ std::string checkOp(const CraftData& d, const Assembly& a, const OpInput& in, co
         }
     } else if (op->target == "part") {
         if (op->needsHollow || (lk && lk->needsHollow)) {
-            if (!tk->hollow) return fail("no_hollow", tgt->kind);
+            if (hollowOf(d, *tgt) <= 0) return fail("no_hollow", tgt->kind);
         } else if (surfaceFor(d, *tgt, {"side", "outer", "edge", "rim"}).empty()) {
             return fail("no_surface", "side");
         }
@@ -973,6 +1001,7 @@ std::string checkOp(const CraftData& d, const Assembly& a, const OpInput& in, co
 
 Assembly applyOp(const CraftData& d, const Assembly& a, const OpInput& in, double q) {
     const PartsData& pd = d.parts;
+    if (!pd.op(in.op) && pd.transform(in.op)) return applyTransform(d, a, in, q, nullptr);
     Assembly out = a;
     const PartsOpDef& op = *pd.op(in.op);
     const int targetId = in.part == 0 ? out.parts.front().id : in.part;
@@ -1071,7 +1100,8 @@ OpResult runOp(const CraftData& d, const Assembly& a, const OpInput& in, const A
     OpResult R;
     R.reason = checkOp(d, a, in, wp, &R.reasonArg);
     if (!R.reason.empty()) return R;
-    const PartsOpDef& op = *d.parts.op(in.op);
+    const TransformDef* tr = d.parts.op(in.op) ? nullptr : d.parts.transform(in.op);
+    const PartsOpDef& op = tr ? tr->op : *d.parts.op(in.op);
     Numbers n = numbersFor(d, op, in, actor, wp);
     Roll roll(seed, actor.id, tick, static_cast<std::uint64_t>(stepNo));
     const double z = n.margin + d.cfg.noise * (roll.next() + roll.next() - 1.0);
@@ -1093,12 +1123,25 @@ OpResult runOp(const CraftData& d, const Assembly& a, const OpInput& in, const A
         R.out = a;
         return R;
     }
-    R.out = applyOp(d, a, in, R.qStep);
+    R.out = tr ? applyTransform(d, a, in, R.qStep, &R.pieces) : applyOp(d, a, in, R.qStep);
     R.hasOut = true;
+    if (tr) { // condition flaws roll by their own chance (crack on quenching), on the treated part
+        const int tid = in.part == 0 && !a.parts.empty() ? a.parts.front().id : in.part;
+        for (const auto& cf : tr->condFlaws) {
+            const double p = conditionFlawChance(cf, R.qStep);
+            if (roll.next() < p) {
+                if (Part* t = R.out.part(tid)) t->flaws.push_back(cf.id);
+                R.newFlaws.push_back(cf.id);
+            }
+        }
+        if (!R.newFlaws.empty()) recognizeAssembly(d, R.out);
+    }
     if (R.outcome == Outcome::Flawed && !op.flaws.empty()) {
         const std::string fl = op.flaws[static_cast<size_t>(roll.next() * op.flaws.size()) % op.flaws.size()];
-        // the flaw sits where the step worked: the newest layer or part
+        // the flaw sits where the step worked: the newest layer or part (a transform: its part)
         Part* last = &R.out.parts.back();
+        if (tr && tr->cls != "divide" && tr->cls != "join")
+            if (Part* t = R.out.part(in.part == 0 ? R.out.parts.front().id : in.part)) last = t;
         bool onLayer = op.target == "surface" || op.target == "part";
         if (onLayer) {
             Part* t = R.out.part(in.part == 0 ? R.out.parts.front().id : in.part);
@@ -1117,7 +1160,8 @@ OpPreview previewOp(const CraftData& d, const Assembly& a, const OpInput& in, co
     pv.reason = checkOp(d, a, in, wp, &pv.reasonArg);
     if (!pv.reason.empty()) return pv;
     pv.canStart = true;
-    const PartsOpDef& op = *d.parts.op(in.op);
+    const TransformDef* tr = d.parts.op(in.op) ? nullptr : d.parts.transform(in.op);
+    const PartsOpDef& op = tr ? tr->op : *d.parts.op(in.op);
     Numbers n = numbersFor(d, op, in, actor, wp);
     pv.expectedQ = clamp01(0.5 + 0.45 * std::tanh(2.0 * d.cfg.k * n.margin) + traitMod(d, actor, "quality"));
     pv.pRuin = triCdf(d.cfg.tRuin, n.margin, d.cfg.noise);

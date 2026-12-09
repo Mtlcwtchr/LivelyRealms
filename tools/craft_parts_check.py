@@ -26,7 +26,7 @@ SECTIONS = ["limits", "surfaces", "attach_points", "body_zones", "roles", "part_
             "legacy_shapes"]
 SCOPES = {"item", "part", "surface", "zone"}
 TARGETS = {"surface", "part", "pattern", "point"}
-CLASSES = {"reshape", "condition", "convert", "divide"}
+CLASSES = {"reshape", "condition", "convert", "divide", "join"}
 AXES = {"extent", "taper", "edge_angle", "roughness", "hollow", "profile", "curve"}
 ROLE_GROUPS = {"structure", "layer", "attached", "joint"}
 FACINGS = {"out", "in", "side", "end"}
@@ -271,6 +271,13 @@ def check(content: Path):
                 if k not in props: E.append(f"{at}: delta по неизвестному свойству {k}")
             if not x.get("delta"): E.append(f"{at}: нет delta")
             if x.get("after") and x["after"] not in trs: E.append(f"{at}: after {x['after']} — нет такого преобразования")
+        if c == "reshape" and "min" in x and "max" in x and not x["min"] <= x.get("rest", x["min"]) <= x["max"]:
+            E.append(f"{at}: rest вне min..max")
+        if c == "join":
+            if not x.get("from_kinds"): E.append(f"{at}: нет from_kinds")
+            sub(at, x.get("from_kinds"), kinds, "вид части")
+            if not x.get("binder_tags"): E.append(f"{at}: шов без binder_tags")
+            tags_ok(at, x.get("binder_tags"))
         if c in ("convert", "divide"):
             sub(at, x.get("from_kinds"), kinds, "вид части")
             if not x.get("from_kinds"): E.append(f"{at}: нет from_kinds")
