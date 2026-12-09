@@ -713,12 +713,14 @@ void openWorldSet(Ctx& c, Screens& s) {
                 c.text(r.x, r.y, c.fit(jstr(op, "name"), r.w - c.textW(shown, 15 * K) - 12 * K, 14 * K), enabled ? grey : pal::dim, 14 * K);
                 c.text(r.right() - c.textW(shown, 15 * K), r.y, shown, enabled ? pal::acc : pal::dim, 15 * K);
                 float fv = float(v);
-                const ui::Rect sr{r.x, r.y + 22 * K, r.w, 20 * K};
+                // LR-314: the hit never below min_hit_px, its centre (the track) where it was, at 32 K
+                const float sh = std::max(20 * K, c.minHit());
+                const ui::Rect sr{r.x, r.y + 32 * K - sh / 2, r.w, sh};
                 c.layoutHit(sr);
                 if (enabled && g.slider(ui::widgetId("ws.sl", int(std::hash<std::string>()(key) & 0x7fffffff)), sr, fv, float(lo), float(hi)))
                     w.data["drag"][key] = stepOf(op, fv);
                 else if (!enabled)
-                    c.fill(sr.x, sr.y + 8 * K, sr.w, 4 * K, pal::fd);
+                    c.fill(sr.x, sr.y + sr.h / 2 - 2 * K, sr.w, 4 * K, pal::fd);
                 // applied when it is let go
                 if (w.data.value("drag", Json::object()).contains(key) && !c.input().down) {
                     const double nv = w.data["drag"][key].get<double>();
