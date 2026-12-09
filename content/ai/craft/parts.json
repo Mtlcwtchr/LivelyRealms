@@ -74,7 +74,7 @@
   {"id": "disc", "shape": "disc", "size": {"radius": [0.03, 0.6, 0.3], "thick": [0.002, 0.1, 0.02]},
    "surfaces": ["front", "back", "rim"], "points": ["center", "rim"], "roles": ["body", "face", "head", "trim", "backing"], "mesh": "disc"},
   {"id": "plate", "shape": "plate", "size": {"length": [0.02, 1.5, 0.4], "width": [0.02, 1.0, 0.3], "thick": [0.001, 0.1, 0.01]},
-   "surfaces": ["front", "back", "edge"], "points": ["center", "tip", "butt", "rim"], "roles": ["body", "face", "backing", "blade", "plating", "trim"], "mesh": "box"},
+   "surfaces": ["front", "back", "edge"], "points": ["center", "tip", "butt", "rim"], "roles": ["body", "face", "head", "backing", "blade", "plating", "trim"], "mesh": "box"},
   {"id": "rod", "shape": "rod", "size": {"length": [0.05, 3.0, 1.0], "radius": [0.003, 0.08, 0.015]},
    "surfaces": ["side", "tip", "butt"], "points": ["tip", "butt", "mid"], "roles": ["shaft", "handle", "grip", "stave", "body"], "mesh": "rod"},
   {"id": "shell", "shape": "shell", "size": {"girth": [0.1, 1.6, 0.9], "height": [0.05, 0.9, 0.5], "thick": [0.001, 0.05, 0.004]},
@@ -104,7 +104,7 @@
  "layer_kinds": [
   {"id": "cover", "role": "covering", "tags": ["hide", "leather", "fiber", "bark", "parchment"], "thick": [0.0005, 0.01], "shrinks_on": ["dry"], "_doc": "обтяжка листовым материалом"},
   {"id": "plate", "role": "plating", "tags": ["metal", "bone", "horn", "hard_wood", "antler"], "thick": [0.0005, 0.01], "gaps": true, "_doc": "пластины, полосы, чешуя; coverage 0..1, зазоры"},
-  {"id": "coat", "role": "covering", "tags": ["resin", "wax", "fat", "dye", "fiber", "leather"], "thick": [0.0001, 0.005], "_doc": "обмотка, пропитка, лак, краска на участке"},
+  {"id": "coat", "role": "covering", "tags": ["resin", "sap", "adhesive", "wax", "fat", "dye", "fiber", "leather", "bast", "binder"], "thick": [0.0001, 0.005], "_doc": "обмотка, пропитка, лак, краска на участке"},
   {"id": "inlay", "role": "trim", "tags": ["metal", "gem", "bone", "horn", "precious", "dye"], "thick": [0.0001, 0.003], "cosmetic": true},
   {"id": "fill", "role": "fill", "tags": ["feather", "animal_fiber", "plant_fiber", "fiber", "moss", "earth", "liquid"], "needs_hollow": true}
  ],
@@ -128,7 +128,8 @@
   {"id": "flatness", "scope": "part", "unit": "share"},
   {"id": "curvature", "scope": "part", "unit": "share"},
   {"id": "edge_sharp", "scope": "surface", "unit": "share"},
-  {"id": "point", "scope": "surface", "unit": "share", "_doc": "острия: шипы height/base ≥ 1.5 и заострённые концы"},
+  {"id": "point", "scope": "surface", "unit": "share", "_doc": "острия на поверхностях: шипы length/base ≥ 1.5 (штыри щита, клыки на дубине); остриё на конце — tip_point"},
+  {"id": "tip_point", "scope": "item", "unit": "share", "_doc": "остриё на конце главной оси: шип на tip корня или заострённый конец"},
   {"id": "hollow_volume", "scope": "item", "unit": "l"},
   {"id": "coverage", "scope": "zone", "unit": "share", "_doc": "доля проекции зоны тела, закрытая оболочкой или слоями"},
   {"id": "gap", "scope": "zone", "unit": "share"},
@@ -137,7 +138,62 @@
   {"id": "strap_fit", "scope": "item", "unit": "bool", "_doc": "ремень/хват на стороне к телу"},
   {"id": "layer_strength", "scope": "surface", "unit": "share", "_doc": "сумма по слоям толщина × (a·hardness + b·toughness), бонус твёрдое снаружи"},
   {"id": "joint", "scope": "item", "unit": "share", "_doc": "худшее соединение несущих частей"},
-  {"id": "trophy", "scope": "item", "unit": "count", "_doc": "трофейные метки origin × заметность"}
+  {"id": "trophy", "scope": "item", "unit": "count", "_doc": "трофейные метки origin × заметность"},
+  {"id": "head_mass", "scope": "item", "unit": "kg", "_doc": "масса того, что сидит на tip корня (вместе с его частями)"},
+  {"id": "head_ratio", "scope": "item", "unit": "share", "_doc": "head_mass / mass"},
+  {"id": "grip_pos", "scope": "item", "unit": "share", "_doc": "где хват вдоль оси, 0 у butt"},
+  {"id": "value", "scope": "item", "unit": "share", "_doc": "украшенность: инкрустация, краска, накладки, драгоценное"}
+ ],
+
+ "metric_params": {
+  "_doc": "LR-277: константы общих формул метрик (код в sim/craft/assembly.cpp). density_by_tag: кг/м3 по первому совпавшему тегу материала, умножается на (0.5 + density материала). zone_size: обхват и высота зоны тела взрослого по умолчанию (мерка владельца позже, F4).",
+  "density_default": 1000, "density_by_tag": [["precious", 14000], ["metal", 6000], ["metal_raw", 5000], ["stone", 2400], ["earth", 1700], ["bone", 1600], ["horn", 1200], ["antler", 1300], ["wood", 700], ["bark", 500], ["leather", 850], ["hide", 800], ["parchment", 800], ["feather", 60], ["fiber", 500], ["liquid", 1000], ["fat", 900], ["wax", 950], ["adhesive", 1000]],
+  "zone_size": {"head": {"girth": 0.58, "height": 0.25}, "torso": {"girth": 0.95, "height": 0.55}, "arm_l": {"girth": 0.3, "height": 0.6}, "arm_r": {"girth": 0.3, "height": 0.6}, "leg_l": {"girth": 0.5, "height": 0.8}, "leg_r": {"girth": 0.5, "height": 0.8}},
+  "head_girth_max": 0.75, "loose_fit": 1.3, "open_wrap": 0.6,
+  "socket_overlap": 0.15, "flat_k": 4, "flexible_flat": 0.5, "edge_thick_ref": 0.006, "point_slender": 1.5, "stud_point": 0.06,
+  "grasp_radius_max": 0.03, "grasp_length_max": 3.5, "strength_ref_thick": 0.02, "strength_hard": 0.6, "strength_tough": 0.4, "hard_outside_bonus": 0.1,
+  "fill_packing": 0.3, "plate_overlap": 0.9, "cover_area_need": 0.8, "joint_bare": 0.35, "diff_per_instance": 0.005,
+  "value_trim": 0.04, "value_precious": 0.3, "value_inlay": 0.25
+ },
+
+ "part_functions": [
+  {"_doc": "LR-277: функции вещи из частей поверх метрик (имена метрик, coverage.<зона>, gap.<зона>, area.<поверхность>, layer.<вид слоя> — число слоёв, <роль>.<свойство> — свойство частей роли по массе, <роль>.mass, mat.<свойство> корня, has/count/mass(роль), tag(тег), flaw(id), q). Считаются по порядку.", "id": "hold", "f": "max(strap_fit, graspable)"},
+  {"id": "block", "f": "clamp(area/0.25, 0, 1) * strap_fit * clamp(layer_strength, 0, 1) * (flatness >= 0.3 ? 1 : 0.3)"},
+  {"id": "reach", "f": "length"},
+  {"id": "edge", "f": "edge_sharp"},
+  {"id": "pierce", "f": "tip_point"},
+  {"id": "blunt", "f": "clamp(head_mass/1.2, 0, 1) * (0.5 + 0.5*head.hardness) * hold"},
+  {"id": "waterproof", "f": "clamp(1 - mat.porous + 0.5*min(1, layer.coat), 0, 1)"},
+  {"id": "capacity", "f": "clamp(hollow_volume/10, 0, 1)"},
+  {"id": "cover_torso", "f": "coverage.torso"},
+  {"id": "cover_head", "f": "coverage.head"},
+  {"id": "intimidate", "f": "clamp(0.1*trophy + 0.6*point, 0, 1)"},
+  {"id": "adorn", "f": "value"}
+ ],
+
+ "part_forms": [
+  {"_doc": "LR-277: архетипы вещи из частей — предикаты над функциями и метриками (ключ — выражение, значение — условие). Оценка = произведение близостей (crafting_config form_match.falloff), побеждает лучший ≥ tau; при равенстве — где условий больше. form — архетип forms.json, на который вещь опирается в F2 (derive боя); пусто — пока нет.", "id": "shield", "category": "armor", "needs": {"block": ">=0.4", "flatness": ">=0.5", "area": "0.12..0.8", "strap_fit": "1", "mass": "<=12"}},
+  {"id": "body_armor", "category": "armor", "needs": {"cover_torso": ">=0.6", "wrap": ">=0.7", "has(fastener)": "1"}},
+  {"id": "helm", "category": "armor", "needs": {"cover_head": ">=0.5", "has(strap) + has(fastener)": ">=1"}},
+  {"id": "spear", "category": "weapon", "form": "spear", "needs": {"reach": ">=1.4", "pierce": ">=0.5", "hold": "1", "com": "<=0.75"}},
+  {"id": "club", "category": "weapon", "form": "club", "needs": {"blunt": ">=0.4", "hold": "1", "head_ratio": ">=0.25", "edge": "<0.4", "reach": "0.3..1.4"}},
+  {"id": "axe", "category": "weapon", "form": "axe", "needs": {"edge": ">=0.4", "hold": "1", "head_ratio": ">=0.2", "has(head)": "1", "reach": "0.3..1.4"}},
+  {"id": "knife", "category": "tool", "form": "knife", "needs": {"edge": ">=0.4", "hold": "1", "length": "<=0.45", "head_ratio": "<0.2"}},
+  {"id": "staff", "category": "tool", "needs": {"reach": ">=1.2", "hold": "1", "root.count": "1", "parts": "<=3", "pierce": "<0.5", "blunt": "<0.4", "edge": "<0.4"}},
+  {"id": "vessel", "category": "container", "needs": {"hollow_volume": ">=0.2", "waterproof": ">=0.4"}},
+  {"id": "pail", "category": "container", "form": "wooden_bucket", "needs": {"hollow_volume": ">=2", "waterproof": ">=0.4", "has(handle) + has(strap)": ">=1"}},
+  {"id": "ornament", "category": "ornament", "needs": {"adorn": ">=0.2", "block + blunt + edge + pierce + capacity + cover_torso + cover_head": "<0.3", "mass": "<=2"}}
+ ],
+
+ "part_improvised": [
+  {"_doc": "LR-277: самоделка, если ни один архетип не набрал tau: имя по главной функции (сильнейшая ≥ crafting_config improvised_min), any — запасная.", "id": "improvised_guard", "fn": "block"},
+  {"id": "improvised_striker", "fn": "blunt"},
+  {"id": "improvised_cutter", "fn": "edge"},
+  {"id": "improvised_pricker", "fn": "pierce"},
+  {"id": "improvised_wrap", "fn": "cover_torso"},
+  {"id": "improvised_container", "fn": "capacity"},
+  {"id": "improvised_trinket", "fn": "adorn"},
+  {"id": "improvised_object", "fn": "any"}
  ],
 
  "operations": [
@@ -151,7 +207,7 @@
               {"slot": "fastener", "kinds": ["cord", "spike", "ring"], "tags": ["metal", "fiber", "binder"], "optional": true}],
    "tools": ["striking"], "time": 120, "diff": 0.35, "flaws": ["loose_joint", "uneven"]},
   {"id": "attach", "class": "assemble", "target": "pattern", "child": true, "skill": "toolmaking",
-   "inputs": [{"slot": "pieces", "kinds": ["spike", "bead", "ring", "plate", "disc", "band", "rod", "block"], "count": [1, 32]},
+   "inputs": [{"slot": "pieces", "kinds": ["spike", "bead", "ring", "plate", "disc", "band", "cord", "rod", "block"], "count": [1, 32]},
               {"slot": "binder", "kinds": ["cord", "band", "spike"], "tags": ["binder", "fiber", "adhesive", "metal", "bast"], "optional": true}],
    "tools": [], "time": 20, "time_per": 5, "diff": 0.2, "flaws": ["loose_joint"]},
   {"id": "wrap", "class": "assemble", "target": "part", "layer": "coat", "skill": "weaving",
@@ -164,7 +220,7 @@
    "inputs": [{"slot": "decor", "kinds": ["bead", "ring", "plate", "cord", "loose"], "tags": ["metal", "gem", "bone", "horn", "precious", "dye"]}],
    "tools": ["cutting"], "time": 90, "diff": 0.4, "flaws": []},
   {"id": "paint", "class": "assemble", "target": "surface", "layer": "coat", "cosmetic": true, "skill": "fiber_working",
-   "inputs": [{"slot": "paint", "kinds": ["loose"], "tags": ["dye", "earth", "resin", "fat"]}],
+   "inputs": [{"slot": "paint", "kinds": ["loose"], "tags": ["dye", "earth", "resin", "sap", "adhesive", "wax", "fat"]}],
    "tools": [], "time": 30, "diff": 0.15, "flaws": []},
   {"id": "bind", "class": "assemble", "target": "point", "joins": true, "skill": "toolmaking",
    "inputs": [{"slot": "a", "kinds": ["any"]}, {"slot": "b", "kinds": ["any"]},
@@ -239,7 +295,7 @@
    {"id": "s3", "role": "grip", "kinds": ["cord", "band"], "optional": true, "on": ["s1", "side"], "op": "wrap"}]},
   {"id": "hollow_body", "_doc": "полое тело: сосуд", "slots": [
    {"id": "s1", "role": "body", "kinds": ["vessel"]},
-   {"id": "s2", "role": "covering", "kinds": ["loose"], "tags": ["resin", "wax", "fat"], "optional": true, "on": ["s1", "inner"], "op": "paint"}]}
+   {"id": "s2", "role": "covering", "kinds": ["loose"], "tags": ["resin", "sap", "wax", "fat"], "optional": true, "on": ["s1", "inner"], "op": "paint"}]}
  ],
 
  "name_mods": [
@@ -248,7 +304,7 @@
   {"id": "plated", "when": "layer(plate) > 0", "with": "layer_mat(plate)", "order": 3},
   {"id": "trophy", "when": "trophy > 0", "order": 4},
   {"id": "inlaid", "when": "layer(inlay) > 0", "order": 5},
-  {"id": "makeshift", "when": "form_score < 0.75", "order": 0}
+  {"id": "makeshift", "when": "form_score < 0.75", "order": 0, "_doc": "самоделка (part_improvised) уже названа по функции: для неё form_score = 1"}
  ],
 
  "mixture_ops": [
@@ -288,7 +344,7 @@
  "look_patterns": ["grain", "fibrous", "hammered", "smooth", "fur", "porous", "weave", "speckle", "facet"],
  "look_aging": ["grey", "dry", "rust", "patina", "none", "scuff", "yellow", "fray", "moss", "chip"],
 
- "reasons": ["no_binder", "too_soft", "no_surface", "no_hollow", "too_many_parts", "too_deep", "wrong_kind", "wrong_tag", "pattern_count", "no_tool", "not_fixed", "no_pattern_match"],
+ "reasons": ["no_binder", "too_soft", "too_small", "no_surface", "no_hollow", "too_many_parts", "too_deep", "wrong_kind", "wrong_tag", "pattern_count", "no_tool", "not_fixed", "no_pattern_match"],
 
  "legacy_shapes": {
   "_doc": "Мост от старых форм shapes.json к part_kind (F1 поднимает старые вещи в дерево частей без потерь). Каждая форма shapes.json обязана быть здесь.",
