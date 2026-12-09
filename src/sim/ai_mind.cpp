@@ -15,6 +15,7 @@
 #include "sim/rumors.hpp"
 #include "sim/ai.hpp"
 #include "sim/bt.hpp"
+#include "sim/world_events.hpp"
 #include "sim/ambient.hpp"
 #include "sim/craft_sim.hpp"
 #include "sim/memory_budget.hpp"
@@ -845,6 +846,7 @@ static void dailyPass(World& world, int k) {
 void installAi(World& w) {
     installConsequences(w);
     installVillageLife(w);
+    installWorldEvents(w); // LR-269: what happened sets off event nodes and the reactions of those related
     w.setThinkHook([](World& world) {
         // Animals may be born while the loop runs (animalsDaily adds groups),
         // so the daily pass runs before the per-tick loop.

@@ -621,6 +621,21 @@
    "value": -0.04,
    "ttl": 144,
    "_doc": "LR-171: молитвы и обряды (content/culture)"
+  },
+  {
+   "id": "saddened",
+   "value": -0.12,
+   "ttl": 432
+  },
+  {
+   "id": "grim_relief",
+   "value": 0.05,
+   "ttl": 144
+  },
+  {
+   "id": "glad_tidings",
+   "value": 0.06,
+   "ttl": 72
   }
  ],
  "_doc_lr140": "LR-140: derived — нужды без собственного падения (gdd/motivation/motivation.json derived_needs): считаются из мира (взвешенное среднее входов) и плавно идут к расчётному значению (tier_gate.rate_per_day разрыва за сутки, пересчёт раз в step_ticks). Входы: body:health, has_shelter, threat_near (norm = радиус, м), home_food_days, home:<предмет>, household_avg:rel.<ось>, has_household, community_avg:rel_back.<ось>, reputation:<ось>, wealth_rank, has_office, has_heir, built_count, moodlet:<id>, need:<id>, trait:<id>; inv: = 1 − значение. season_norm умножает норму счётных входов по сезону (к зиме хочется больше). care — насколько персонажу это важно (base + 0.5·reputation:<ось>, не меньше traits[t]); тянет 1 − care·(1 − value). Благодати-запаса в симе пока нет: grace считается из молитвы и благословения. tiers — пирамида (order 1… снизу; 0 — дух сбоку, не гейтится и не гейтит), gate — по чему меряется ярус (минимум). tier_gate: балл цели яруса k × Π(floor + (1−floor)·logistic(sat_j)) по ярусам ниже.",

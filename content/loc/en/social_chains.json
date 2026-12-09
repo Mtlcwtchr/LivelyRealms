@@ -54,5 +54,8 @@
  "trace.order.refused": "{who} does not take the order",
  "trace.order.done": "Order done: {item}{task}",
  "trace.order.broken": "Order broken: {item}{task}",
- "trace.trade.want": "Need {item}: going to {target}"
+ "trace.trade.want": "Need {item}: going to {target}",
+ "moodlet.saddened.name": "Saddened",
+ "moodlet.grim_relief.name": "Grim relief",
+ "moodlet.glad_tidings.name": "Glad tidings"
 }

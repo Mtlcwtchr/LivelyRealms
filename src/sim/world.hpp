@@ -365,6 +365,11 @@ public:
     // Event types the core does not know go to these (true = handled).
     using EventHandler = std::function<bool(World&, const Event&)>;
     void addEventHandler(EventHandler h) { eventHandlers_.push_back(std::move(h)); }
+    // LR-269: what happened (a chronicle entry: a death, a birth, a quarrel, a fate) goes to these
+    // after it is recorded - world events as nodes (world_events.hpp), reactions of the people
+    // related to whom it touched (reactions.hpp on_event).
+    using ChronicleHook = std::function<void(World&, const ChronicleEntry&)>;
+    void addChronicleHook(ChronicleHook h) { chronicleHooks_.push_back(std::move(h)); }
     using TickHook = std::function<void(World&)>;
     void setThinkHook(TickHook h) { think_ = std::move(h); }
     // LR-209: the fine pass, run at every substep but the tick's first (movement, the next act
@@ -436,6 +441,7 @@ private:
     std::map<EntityId, Character> offstage_;
     std::vector<CommandHandler> handlers_;
     std::vector<EventHandler> eventHandlers_;
+    std::vector<ChronicleHook> chronicleHooks_;
     TickHook think_;
     TickHook fine_;
 };

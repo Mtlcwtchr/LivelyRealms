@@ -1,6 +1,7 @@
 // LR-261: reactions of a listener to a line - nodes of content/ai/reactions.json.
 
 #include <algorithm>
+#include <filesystem>
 #include <fstream>
 
 #include "framework.hpp"
@@ -100,4 +101,55 @@ TEST(lr_reactions_accusation_is_answered_and_chain_is_capped) {
     CHECK(out->answer == "refuse");
     // the answer is a line b says (when a rule fits); the answer's own reaction is at most one deep
     CHECK(linesBy(a, b.id) <= 1);
+}
+
+// LR-269 stage 5: what happened (a chronicle entry) is a world event - one death, and those related
+// to the dead react by their relation (a friend grieves, an enemy feels relief, a stranger nothing);
+// "death of a chief" is no node: the template plus the relations make it.
+TEST(lr_reactions_a_death_moves_those_related_by_their_relation) {
+    World w = realWorld();
+    auto ps = adults(w);
+    CHECK(ps.size() >= 4);
+    if (ps.size() < 4) return;
+    Character& dead = *ps[0];
+    Character& friendOf = *ps[1];
+    Character& enemy = *ps[2];
+    Character& stranger = *ps[3];
+    for (Character* c : {&friendOf, &enemy, &stranger}) {
+        c->moodlets.clear();
+        c->traits.erase(std::remove(c->traits.begin(), c->traits.end(), std::string("generous")), c->traits.end());
+    }
+    friendOf.relations[dead.id].affinity = 0.85;
+    friendOf.relations[dead.id].enmity = 0.0;
+    enemy.relations[dead.id].affinity = -0.3;
+    enemy.relations[dead.id].enmity = 0.8;
+    stranger.relations.erase(dead.id);
+    dead.body.alive = false;
+    w.chronicle("death", {dead.id}, "chronicle.death", {{"who", dead.id}, {"cause", "illness"}});
+    CHECK(friendOf.hasMoodlet("grieving", w.now()));
+    CHECK(enemy.hasMoodlet("grim_relief", w.now()));
+    CHECK(!enemy.hasMoodlet("grieving", w.now()));
+    CHECK(!stranger.hasMoodlet("grieving", w.now()) && !stranger.hasMoodlet("grim_relief", w.now()));
+}
+
+// An event node lists the chronicle types it stands for (on_chronicle); the people it touched keep
+// its memory (the built-in handler of world_events.cpp).
+TEST(lr_reactions_event_node_on_chronicle_is_remembered) {
+    Content ct = content();
+    const std::string dir = (std::filesystem::temp_directory_path() / "lr269_evt").string();
+    std::filesystem::create_directories(dir);
+    std::ofstream(dir + "/reactions.json")
+        << R"({"events": [{"id": "evt_test_omen", "kind": "event", "on_chronicle": ["test_omen"],
+              "memory": {"type": "saw_omen", "valence": -0.2, "salience": 0.5}}]})";
+    ct.influences = std::make_shared<const InfluenceGraph>(loadInfluences(dir, {}));
+    static const Json cfg = loadJsonFile(std::string(LR_SIM_SOURCE_DIR) + "/content/sim/test_world.json");
+    World w = makeTestWorld(ct, cfg, 7);
+    installAi(w);
+    auto ps = adults(w);
+    CHECK(!ps.empty());
+    if (ps.empty()) return;
+    w.chronicle("test_omen", {ps[0]->id}, "chronicle.test", {});
+    bool kept = false;
+    for (const auto& m : ps[0]->memory) kept |= m.type == "saw_omen";
+    CHECK(kept);
 }

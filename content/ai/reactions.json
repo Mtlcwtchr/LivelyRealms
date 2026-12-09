@@ -1,5 +1,5 @@
 {
- "_doc": "LR-261: ноды реакций (kind: reaction) слушателя на реплику, формат в src/sim/reactions.hpp. Обобщённые шаблоны, не истории: on_heard — на какие акты и предикаты, applies — условия на факторах слушателя (t.* читает говорящего), score — насколько подходит сейчас, eff — эффекты на слушателя (t.* на говорящего), answer — акт ответа, influences — следующие кандидаты. Лучшая подходящая нода выше порога срабатывает, кулдаун на пару.",
+ "_doc": "LR-261: ноды реакций (kind: reaction) слушателя на реплику, формат в src/sim/reactions.hpp. Обобщённые шаблоны, не истории: on_heard — на какие акты и предикаты, applies — условия на факторах слушателя (t.* читает говорящего), score — насколько подходит сейчас, eff — эффекты на слушателя (t.* на говорящего), answer — акт ответа, influences — следующие кандидаты. Лучшая подходящая нода выше порога срабатывает, кулдаун на пару. LR-269: on_event {types: [типы хроники], role: индекс участника} — реакция связанного с участником на случившееся (смерть, рождение, свадьба), t.* = участник.",
  "reactions": [
   {
    "id": "react_accused_resents",
@@ -127,6 +127,119 @@
     "rel:enmity-0.03"
    ],
    "answer": "accept"
+  },
+  {
+   "id": "react_death_grieves",
+   "kind": "reaction",
+   "_doc": "LR-269: смерть близкого (шаблон, не «смерть вождя»: кто он, решают отношения)",
+   "on_event": {
+    "types": [
+     "death"
+    ]
+   },
+   "applies": [
+    "rel:affinity>=0.65"
+   ],
+   "score": {
+    "base": 0.2,
+    "affinity": 0.6
+   },
+   "min_score": 0.3,
+   "eff": [
+    "moodlet:grieving"
+   ],
+   "cooldown_ticks": 2016
+  },
+  {
+   "id": "react_death_saddened",
+   "kind": "reaction",
+   "_doc": "LR-269: смерть знакомого, к которому был расположен",
+   "on_event": {
+    "types": [
+     "death"
+    ]
+   },
+   "applies": [
+    "rel:affinity>=0.3",
+    "rel:affinity<0.65"
+   ],
+   "score": {
+    "base": 0.1,
+    "affinity": 0.8
+   },
+   "min_score": 0.3,
+   "eff": [
+    "moodlet:saddened"
+   ],
+   "cooldown_ticks": 2016
+  },
+  {
+   "id": "react_death_relieved",
+   "kind": "reaction",
+   "_doc": "LR-269: смерть врага: мрачное облегчение",
+   "on_event": {
+    "types": [
+     "death"
+    ]
+   },
+   "applies": [
+    "rel:enmity>=0.4"
+   ],
+   "score": {
+    "base": 0.0,
+    "enmity": 1.0,
+    "traits": {
+     "generous": -0.3
+    }
+   },
+   "min_score": 0.4,
+   "eff": [
+    "moodlet:grim_relief"
+   ],
+   "cooldown_ticks": 2016
+  },
+  {
+   "id": "react_birth_glad",
+   "kind": "reaction",
+   "_doc": "LR-269: у близкого родился ребёнок (role 1 — мать)",
+   "on_event": {
+    "types": [
+     "birth"
+    ],
+    "role": 1
+   },
+   "applies": [
+    "rel:affinity>=0.35"
+   ],
+   "score": {
+    "base": 0.1,
+    "affinity": 0.8
+   },
+   "min_score": 0.35,
+   "eff": [
+    "moodlet:glad_tidings"
+   ]
+  },
+  {
+   "id": "react_wedding_glad",
+   "kind": "reaction",
+   "_doc": "LR-269: свадьба близкого (любой из пары)",
+   "on_event": {
+    "types": [
+     "wedding"
+    ]
+   },
+   "applies": [
+    "rel:affinity>=0.35"
+   ],
+   "score": {
+    "base": 0.1,
+    "affinity": 0.8
+   },
+   "min_score": 0.35,
+   "eff": [
+    "moodlet:glad_tidings"
+   ]
   }
  ]
 }
