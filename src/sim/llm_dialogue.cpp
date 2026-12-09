@@ -91,7 +91,8 @@ ProviderConfig providerFromJson(const std::string& kind, const Json& j) {
     p.model = j.value("model", std::string());
     p.timeoutMs = j.value("timeout_ms", p.timeoutMs);
     p.maxTokens = j.value("max_tokens", p.maxTokens);
-    p.temperature = j.value("temperature", p.temperature);
+    // null: not sent (models that take only their own default, as Claude Haiku 5.5)
+    if (j.contains("temperature")) p.temperature = j["temperature"].is_number() ? j["temperature"].get<double>() : -1.0;
     if (j.contains("extra_body") && j["extra_body"].is_object()) p.extraBody = j["extra_body"];
     return p;
 }
@@ -156,9 +157,10 @@ HttpRequest buildRequest(const ProviderConfig& cfg, const std::vector<Message>& 
             if (m.role == "system") system += (system.empty() ? "" : "\n") + m.content;
             else ms.push_back({{"role", m.role}, {"content", m.content}});
         }
-        // the answer starts as a JSON object (prefill); parseResponse puts the "{" back
-        if (jsonOut) ms.push_back({{"role", "assistant"}, {"content", "{"}});
-        body = {{"model", cfg.model}, {"max_tokens", cfg.maxTokens}, {"temperature", cfg.temperature}, {"messages", ms}};
+        // no "{" prefill: the current models refuse a last assistant turn (400); the prompt asks
+        // for the JSON object and parseResponse cuts it out of whatever wraps it
+        body = {{"model", cfg.model}, {"max_tokens", cfg.maxTokens}, {"messages", ms}};
+        if (cfg.temperature >= 0) body["temperature"] = cfg.temperature;
         if (!system.empty()) body["system"] = system;
     } else {
         // OpenAI-compatible: OpenAI itself, llama-server, LM Studio, vLLM, OpenRouter...
@@ -168,7 +170,8 @@ HttpRequest buildRequest(const ProviderConfig& cfg, const std::vector<Message>& 
         if (!cfg.apiKey.empty()) r.headers.push_back({"Authorization", "Bearer " + cfg.apiKey});
         Json ms = Json::array();
         for (const auto& m : msgs) ms.push_back({{"role", m.role}, {"content", m.content}});
-        body = {{"messages", ms}, {"max_tokens", cfg.maxTokens}, {"temperature", cfg.temperature}, {"stream", false}};
+        body = {{"messages", ms}, {"max_tokens", cfg.maxTokens}, {"stream", false}};
+        if (cfg.temperature >= 0) body["temperature"] = cfg.temperature;
         if (!cfg.model.empty()) body["model"] = cfg.model;
         if (jsonOut) body["response_format"] = {{"type", "json_object"}};
     }
@@ -201,7 +204,9 @@ bool parseResponse(const ProviderConfig& cfg, const HttpResponse& r, std::string
         if (j.value("stop_reason", std::string()) == "refusal") return err = "refused", false;
         for (const auto& b : j.value("content", Json::array()))
             if (b.value("type", std::string()) == "text") text += b.value("text", std::string());
-        if (!text.empty() && trimmed(text).front() != '{') text = "{" + text;   // the prefill
+        // the object alone: a ```json fence or a word before it cut away
+        const size_t a = text.find('{'), z = text.rfind('}');
+        if (a != std::string::npos && z != std::string::npos && z > a) text = text.substr(a, z - a + 1);
     } else {
         const Json& ch = j.value("choices", Json::array());
         if (ch.is_array() && !ch.empty()) {

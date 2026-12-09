@@ -221,7 +221,7 @@ Collapse bringDown(World& w, const RoofLoad& l) {
         }
     Vec2 xy = voxelCentreXY(l.roof);
     if (c.fell > 0 && highest > -1e8 && underSurfaceZ(w, xy) - highest <= ph.sinkWithinM) {
-        double area = M_PI * (rad * kVoxM + 0.5) * (rad * kVoxM + 0.5);
+        double area = 3.141592653589793 * (rad * kVoxM + 0.5) * (rad * kVoxM + 0.5);
         double sinkM = std::min(3.0, (c.fell - c.rubble) * kVoxM * kVoxM * kVoxM / std::max(area, 0.5) + 0.25);
         groundAdd(w, xy, rad * kVoxM + 0.5, -sinkM, false);
         c.sank = true;

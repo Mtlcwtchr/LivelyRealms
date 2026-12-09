@@ -188,7 +188,7 @@ struct Search {
                         // head room over the step: up, over where one stands; down, over where one goes
                         if (dz > 0 && voxelSolid(w, {v.x, v.y, v.z + clear + dz - 1})) continue;
                         if (dz < 0 && voxelSolid(w, {m.x, m.y, m.z + clear - dz - 1})) continue;
-                        const double hm = (diag ? M_SQRT2 : 1.0) * kVoxM;
+                        const double hm = (diag ? 1.4142135623730951 : 1.0) * kVoxM;
                         relax(m, std::hypot(hm, dz * kVoxM));
                     }
                 }
