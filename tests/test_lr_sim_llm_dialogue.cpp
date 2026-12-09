@@ -599,3 +599,49 @@ TEST(lr_llm_free_speech_extra_acts_as_buttons) {
     }
     (void)cannot;
 }
+
+// LR-329: the talk's offers (orders, hire, apprenticeship...) can be taken by words: the model sees
+// the words and the chance, the sim gets the command the button sends
+TEST(lr_llm_free_speech_offers) {
+    llm::Turn turn;
+    CHECK(llm::parseTurn("{\"pick\":{\"offer\":1}}", turn));
+    CHECK_EQ(turn.pickOffer, std::string("1"));
+    CHECK(!turn.pickNone);
+    Json talk = {{"me", {{"id", 1}}}, {"them", {{"id", 2}, {"name", "Ясон"}}},
+                 {"hireable", Json::array({{{"task", "harvest"}, {"name", "жатва"}, {"price", 4}, {"days", 2}, {"chance", 0.6}}})},
+                 {"bonds", Json::array({{{"cmd", "apprentice_ask"}, {"args", {{"id", 1}, {"master", 2}}}, {"text", "Проситься в ученики"}, {"chance", 0.4}}})}};
+    const Json o = c2::freeOptions(talk);
+    CHECK_EQ(o["offers"].size(), size_t(2));
+    CHECK_EQ(o["offers"][0]["cmd"].get<std::string>(), std::string("order_place"));
+    CHECK_EQ(o["offers"][0]["args"]["maker"].get<long long>(), 2LL);
+    CHECK_EQ(o["offers"][1]["cmd"].get<std::string>(), std::string("apprentice_ask"));
+    CHECK_EQ(o["offers"][1]["k"].get<int>(), 1);
+    // the model is not shown the commands
+    World w = village();
+    auto [me, other] = pair2(w);
+    c2::ViewText t;
+    t.loc = &fx().loc;
+    t.lang = "ru";
+    llm::Broker& b = llm::broker();
+    b.clear();
+    b.configure(true, cfgOf("local"));
+    Json opts = o;
+    opts["offers"][1]["args"] = {{"id", me}, {"master", other}};
+    Json sent;
+    CHECK(c2::llmSayFree(w, t, b, me, other, "Возьми меня в ученики", opts).empty());
+    llm::pump(b, [&](const llm::HttpRequest& r, int) {
+        sent = Json::parse(r.body);
+        return openaiAnswer("{\"pick\":{\"offer\":1}}");
+    });
+    const Json ctx = Json::parse(sent["messages"][1]["content"].get<std::string>());
+    CHECK_EQ(ctx["options"]["offers"].size(), size_t(2));
+    CHECK(!ctx["options"]["offers"][1].contains("cmd"));
+    CHECK(!ctx["options"]["offers"][1].contains("args"));
+    c2::llmApplyDone(w, t, b);
+    const Json st = b.free(me, other);
+    CHECK_EQ(st["status"].get<std::string>(), std::string("ok"));
+    CHECK_EQ(st.value("offer", std::string()), std::string("1"));
+    CHECK(st["result"].get<std::string>() != "none");   // the command ran (its own answer: ok or why not)
+    b.configure(false, cfgOf("local"));
+    b.clear();
+}

@@ -296,6 +296,24 @@ int llmApplyDone(World& w, const ViewText& t, llm::Broker& b) {
                     const std::string why = sayTopic(w, sp->id, li->id, idx);
                     result = why.empty() ? "topic" : "rejected:" + why;
                 }
+            } else if (!turn.pickOffer.empty()) {
+                // LR-329: an offer of the talk, the same command its button sends (the sim's own checks)
+                int k = -1;
+                try {
+                    k = std::stoi(turn.pickOffer);
+                } catch (...) {
+                }
+                for (const auto& x : opt.value("offers", Json::array()))
+                    if (x.value("k", -2) == k) {
+                        Command c;
+                        c.source = "player:" + std::to_string(t.player);
+                        c.type = x.value("cmd", std::string());
+                        c.args = x.value("args", Json::object());
+                        c.args["id"] = sp->id;
+                        const Command r = w.applyNow(c);
+                        result = r.result.empty() || r.result == "ok" || r.result.rfind("ok:", 0) == 0 ? "offer" : r.result;
+                        st["offer"] = turn.pickOffer;
+                    }
             } else if (!turn.pickAct.empty()) {
                 bool offered = false;
                 for (const auto& a : opt.value("acts", Json::array())) offered |= a.value("act", std::string()) == turn.pickAct;
@@ -380,6 +398,32 @@ Json freeOptions(const Json& talk) {
         for (const auto& a : sp.value("acts", Json::array())) addFreeAct(o, a);
     for (const auto& tn : talk.value("tones", Json::array()))
         if (tn.is_object()) o["tones"].push_back(tn.value("id", std::string()));
+    // LR-329: the talk's offers the buttons make (each a command with its args): hand over an
+    // order, order a thing, hire for work, apprenticeship and taking in (with the chance they agree)
+    Json offers = Json::array();
+    const long long themId = talk.value("them", Json::object()).value("id", (long long)kNone);
+    const long long meId = talk.value("me", Json::object()).value("id", (long long)kNone);
+    auto offer = [&](const std::string& text, const std::string& cmd, const Json& args, double chance) {
+        Json x = {{"k", int(offers.size())}, {"text", text}, {"cmd", cmd}, {"args", args}};
+        if (chance >= 0) x["chance"] = chance;
+        offers.push_back(std::move(x));
+    };
+    for (const auto& od : talk.value("orders", Json::array()))
+        if (od.value("can_deliver", false))
+            offer("hand over the order: " + od.value("what", std::string()), "order_deliver", {{"id", meId}, {"order", od.value("id", 0LL)}}, -1);
+    for (const auto& od : talk.value("orderable", Json::array()))
+        offer("order to be made: " + od.value("name", std::string()) + ", price " + std::to_string(od.value("price", 0)), "order_place",
+              {{"id", meId}, {"maker", themId}, {"item", od.value("item", std::string())}}, od.value("chance", 0.0));
+    for (const auto& od : talk.value("hireable", Json::array()))
+        offer("hire for work: " + od.value("name", std::string()) + ", price " + std::to_string(od.value("price", 0)) + ", days " +
+                  std::to_string(od.value("days", 0)),
+              "order_place",
+              {{"id", meId}, {"maker", themId}, {"kind", "work"}, {"task", od.value("task", std::string())}, {"price", od.value("price", 0)},
+               {"days", od.value("days", 0)}},
+              od.value("chance", 0.0));
+    for (const auto& bd : talk.value("bonds", Json::array()))
+        offer(bd.value("text", std::string()), bd.value("cmd", std::string()), bd.value("args", Json::object()), bd.value("chance", 0.0));
+    o["offers"] = offers;
     const long long me = talk.value("me", Json::object()).value("id", (long long)kNone);
     const std::string them = talk.value("them", Json::object()).value("name", std::string());
     const Json& ls = talk.value("lines", Json::array());
@@ -416,12 +460,18 @@ std::string llmSayFree(World& w, const ViewText& t, llm::Broker& b, EntityId me,
     Json options = optionsIn.is_object() ? optionsIn : Json::object();
     const Json talk = options.value("talk", Json::array());
     options.erase("talk");
+    Json shown = options;   // LR-329: the model sees an offer's words and chance, not its command
+    for (auto& x : shown["offers"]) {
+        x.erase("cmd");
+        x.erase("args");
+    }
+    if (shown.contains("offers") && shown["offers"].empty()) shown.erase("offers");
     Json ctx = llmContext(w, t, R, *mc, *tc, {}, "");
     ctx.erase("allowed");   // the player's person wishes nothing on their own
     ctx.erase("memories");
     ctx["talk"] = talk;
     ctx["words"] = said;
-    ctx["options"] = options;
+    ctx["options"] = shown;
     llm::Job job;
     job.kind = "free";
     job.key = "free:" + std::to_string(me) + ":" + std::to_string(target) + ":" + std::to_string(w.now()) + ":" + said;

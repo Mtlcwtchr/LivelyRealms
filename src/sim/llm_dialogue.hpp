@@ -139,6 +139,7 @@ struct Turn {
     // the player's free speech: what of the offered options it means
     std::string pickTopic;           // index of the topic as text ("" = none)
     std::string pickAct, pickTone;
+    std::string pickOffer;   // LR-329: an offer of the talk (a deal, an order, hire, apprenticeship), by its index
     bool pickNone = false;   // LR-316: the words carry none of the options (the listener answers them)
 };
 
