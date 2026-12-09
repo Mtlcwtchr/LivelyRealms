@@ -19,6 +19,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <future>
+#include <limits>
 #include <cstdio>
 #include <cstring>
 #include <chrono>
@@ -60,6 +62,7 @@
 #include "client2d/pawn3d.hpp"
 #include "client2d/decor3d.hpp"
 #include "client2d/interior2d.hpp"
+#include "client2d/under3d.hpp"
 #include "native/pixels2d.hpp"
 #include "native/view3d.hpp"
 #include "native/gpu2d_shaders.h"   // LR-194: the GPU programs of the map (the grass)
@@ -1544,7 +1547,7 @@ struct Window::Impl : Ctx {
     }
     void toScreen(double wx, double wy, float& sx, float& sy) const override {
         if (use3d()) {
-            v3.project(wx, wy, groundH(wx, wy), sx, sy);
+            v3.project(wx, wy, std::isnan(underDrawZ) ? groundH(wx, wy) : underDrawZ, sx, sy);   // LR-311: under the ground, its floor
             sx = std::round(sx), sy = std::round(sy);
             return;
         }
@@ -1582,6 +1585,7 @@ struct Window::Impl : Ctx {
         if (heights.empty()) return;
         const double want = [&] {
             const auto it = heights.find((long long)int(std::floor(camX / CH)) * 65536 + int(std::floor(camY / CH)));
+            if (const double uz = meUnderZ(); !std::isnan(uz)) return uz;   // LR-311: the led person under the ground
             return it == heights.end() ? v3.camH : groundH(camX, camY);
         }();
         v3.camH = camHSet ? v3.camH + (want - v3.camH) * std::min(1.0, dt * 5) : want;
@@ -3252,6 +3256,7 @@ struct Window::Impl : Ctx {
         CLIFFS = parseOr(readText(dir / "cliffs2d.json"), Json::object());   // LR-156: cliffs of the relief
         V3J = parseOr(readText(dir / "view3d.json"), Json::object());
         icfg = lr::client2d::loadInteriorCfg(parseOr(readText(dir / "interior_focus.json"), Json::object()));   // LR-303
+        underKit = lr::under3d::loadKit(parseOr(readText(dir / "under3d.json"), Json::object()));   // LR-311
         loadView3d(V3J);   // LR-178: the 3D view
         loadWalls3d(dir);   // LR-179: wall modules as billboards
         loadBuildMats(dir);   // LR-180: materials of the procedural buildings
@@ -5786,6 +5791,7 @@ struct Window::Impl : Ctx {
         if (in3d) {   // LR-179: walls and roofs stand up
             buildSolids();
             pumpHouses3d();
+            pumpUnder();   // LR-311
             for (std::size_t i = 0; i < wallBoxes.size(); ++i) {
                 const WallBox& b = wallBoxes[i];
                 if (b.house3d && house3dShown(b.building)) continue;   // LR-242
@@ -6059,6 +6065,7 @@ struct Window::Impl : Ctx {
         guard("drawRoofs", [&] { drawRoofs(tp); });
         guard("atmosLight", [&] { atmosEnd(sc); });
         guard("interiorDark", [&] { drawInteriorDark(); });   // LR-303
+        guard("under", [&] { drawUnderground(sc); });   // LR-311
         guard("build", [&] { screens->drawWorld(); });
         // LR-137: the room names are in the place plate (drawPlace), not over the map
         guard("drawPlay", [&] { drawPlay(sc); });
@@ -8129,6 +8136,7 @@ struct Window::Impl : Ctx {
         } else blit(sp, sx - 8 * s, sy - 8 * s, 16 * s, 16 * s);
     }
     void drawPawn(const Json& p, const Vis& v, double scd) {
+        if (p.contains("uz") && std::isnan(underDrawZ)) return;   // LR-311: under the ground, drawn by drawUnderground
         float sx, sy;
         toScreen(v.x, v.y, sx, sy);
         const float sc = float(scd);
@@ -10422,6 +10430,122 @@ struct Window::Impl : Ctx {
         }
     }
     // LR-303: the dark over everything outside the house one is in: a mesh over the view, soft at the walls
+    // LR-311: the underground (src/client2d/under3d). While the led person is under the ground, the surface goes dark
+    // and what is dug round them is drawn cut open at their roof, the people under it at their floors; the boxes come
+    // from /api/under once a second and are rebuilt on a thread when the underground or the person's level changes.
+    struct UnderMesh {
+        lr::build3d::House h;
+        SDL_Texture* tex = nullptr;
+        UnderMesh() = default;
+        UnderMesh(const UnderMesh&) = delete;
+        UnderMesh& operator=(const UnderMesh&) = delete;
+        ~UnderMesh() {
+            if (tex) SDL_DestroyTexture(tex);
+        }
+    };
+    lr::under3d::Kit underKit;
+    std::vector<std::unique_ptr<UnderMesh>> underMeshes;
+    std::future<std::vector<lr::build3d::House>> underJob;
+    bool underBusy = false, underAsking = false;
+    std::uint64_t underKey = 0;
+    double underAskAt = 0;
+    double underDrawZ = std::numeric_limits<double>::quiet_NaN();   // set while the people under are drawn
+    double meUnderZ() const {
+        const Json* p = me >= 0 ? person(me) : nullptr;
+        return p && p->contains("uz") ? jnum(*p, "uz", 0) : std::numeric_limits<double>::quiet_NaN();
+    }
+    void pumpUnder() {
+        if (underBusy && underJob.valid() && underJob.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+            std::vector<lr::build3d::House> hs = underJob.get();
+            underBusy = false;
+            underMeshes.clear();
+            for (auto& h : hs) {
+                if (h.atlas.w <= 0 || h.atlas.h <= 0) continue;
+                auto m = std::make_unique<UnderMesh>();
+                m->h = std::move(h);
+                m->tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, m->h.atlas.w, m->h.atlas.h);
+                if (!m->tex) continue;
+                SDL_SetTextureScaleMode(m->tex, SDL_SCALEMODE_NEAREST);
+                SDL_UpdateTexture(m->tex, nullptr, m->h.atlas.rgba.data(), m->h.atlas.w * 4);
+                underMeshes.push_back(std::move(m));
+            }
+            // the columns far (north) first: their faces lie behind the nearer ones'
+            std::sort(underMeshes.begin(), underMeshes.end(), [](const auto& a, const auto& b) {
+                return a->h.y0 != b->h.y0 ? a->h.y0 < b->h.y0 : a->h.x0 < b->h.x0;
+            });
+        }
+        const double uz = meUnderZ();
+        if (std::isnan(uz)) {
+            underMeshes.clear();
+            underKey = 0;
+            return;
+        }
+        const double now = nowMs();
+        if (underAsking || underBusy || now < underAskAt) return;
+        const Json* p = person(me);
+        if (!p) return;
+        underAskAt = now + 1000;
+        underAsking = true;
+        const int R = 24, x = int(std::floor(jnum(*p, "x", 0))) - R, y = int(std::floor(jnum(*p, "y", 0))) - R;
+        getAsync("/api/under?x=" + std::to_string(x) + "&y=" + std::to_string(y) + "&w=" + std::to_string(2 * R) + "&h=" + std::to_string(2 * R),
+                 [this, uz](const Json& j) {
+                     underAsking = false;
+                     if (!j.is_object()) return;
+                     const int floorVox = int(std::floor(uz / 0.5 + 0.25));
+                     const std::uint64_t key = j.value("v", std::uint64_t(0)) * 1000003ull + std::uint64_t(floorVox + 100000);
+                     if (key == underKey || underBusy) return;
+                     underKey = key;
+                     std::vector<lr::under3d::VoxBox> boxes;
+                     for (const auto& bj : j.value("boxes", Json::array())) {
+                         lr::under3d::VoxBox b;
+                         if (lr::under3d::fromJson(bj, b)) boxes.push_back(std::move(b));
+                     }
+                     underBusy = true;
+                     underJob = std::async(std::launch::async, [boxes = std::move(boxes), kit = underKit, floorVox]() {
+                         std::vector<lr::build3d::House> out;
+                         lr::under3d::Cut cut;
+                         cut.on = true, cut.maxZ = floorVox + 4, cut.restZ = floorVox + 4;
+                         for (const auto& b : boxes) out.push_back(lr::under3d::houseOf(b, kit, lr::under3d::lightOf(b, kit, {}), cut, 1.0));
+                         return out;
+                     });
+                 });
+    }
+    void drawUnderground(double sc) {
+        if (std::isnan(meUnderZ()) || !use3d()) return;
+        fill(0, 0, float(W), float(H), ui::Colour(0.035f, 0.03f, 0.045f, 1.0f));
+        struct T {
+            double d;
+            SDL_Vertex v[3];
+        };
+        static std::vector<T> tris;
+        static std::vector<SDL_Vertex> vb;
+        for (const auto& m : underMeshes) {
+            tris.clear(), vb.clear();
+            for (const auto& f : m->h.faces)
+                for (std::size_t k = 0; k + 2 < f.tris.size(); k += 3) {
+                    T t;
+                    t.d = 0;
+                    for (int i = 0; i < 3; ++i) {
+                        const auto& v = f.tris[k + std::size_t(i)];
+                        v3.project(v.x, v.y, v.z, t.v[i].position.x, t.v[i].position.y);
+                        t.v[i].color = {1.0f, 1.0f, 1.0f, 1.0f}, t.v[i].tex_coord = {v.u, v.v};
+                        t.d += v3.depth(v.x, v.y, v.z) / 3;
+                    }
+                    tris.push_back(t);
+                }
+            std::sort(tris.begin(), tris.end(), [](const T& a, const T& b) { return a.d < b.d; });
+            for (const T& t : tris) vb.insert(vb.end(), t.v, t.v + 3);
+            if (!vb.empty()) SDL_RenderGeometry(ren, m->tex, vb.data(), int(vb.size()), nullptr, 0);
+        }
+        for (const Json& p : people) {
+            if (!p.contains("uz")) continue;
+            const auto it = vis.find(ident(p, "id"));
+            if (it == vis.end()) continue;
+            underDrawZ = jnum(p, "uz", 0);
+            guard("underPawn", [&] { drawPawn(p, it->second, sc); });
+        }
+        underDrawZ = std::numeric_limits<double>::quiet_NaN();
+    }
     void drawInteriorDark() {
         if (focus.t <= 0 || !focus.shown.valid()) return;
         const double a = lr::client2d::focusEase(focus.t);

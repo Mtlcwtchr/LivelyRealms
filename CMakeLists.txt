@@ -488,6 +488,10 @@ target_sources(lr_client2d PRIVATE src/client2d/build3d.cpp) # LR-242: procedura
 target_sources(lr_client2d PRIVATE src/client2d/pawn3d.cpp) # LR-250: 3D pawns as pixel art
 target_sources(lr_client2d PRIVATE src/client2d/decor3d.cpp) # LR-265: procedural nature baked to pixels
 target_sources(lr_client2d PRIVATE src/client2d/interior2d.cpp) # LR-303: entering an enclosed space
+target_sources(lr_client2d PRIVATE src/client2d/under3d.cpp) # LR-311: the underground drawn (voxels -> pixel art)
+add_executable(lr_under_probe tools/under_probe/main.cpp)   # LR-311: pictures of dug places, no window
+target_link_libraries(lr_under_probe PRIVATE lr_client2d asr_warnings)
+target_compile_definitions(lr_under_probe PRIVATE LR_SIM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 target_sources(lr_client2d PRIVATE src/client2d/craft3d.cpp) # LR-279: items made of parts baked to pixels
 # LR-298: the prompts for the talk model's fine-tuning (tools/llm/README.md)
 add_executable(lr_llm_dataset tools/llm/llm_dataset.cpp)
@@ -900,6 +904,7 @@ if(ASR_BUILD_TESTS)
     target_sources(lr_sim_tests PRIVATE tests/test_lr_build3d.cpp)          # LR-242
     target_sources(lr_sim_tests PRIVATE tests/test_lr_pawn3d.cpp)           # LR-250
     target_sources(lr_sim_tests PRIVATE tests/test_lr_decor3d.cpp)          # LR-265
+    target_sources(lr_sim_tests PRIVATE tests/test_lr_under3d.cpp)          # LR-311
     target_sources(lr_sim_tests PRIVATE tests/test_lr_craft3d.cpp)          # LR-279
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_taste.cpp)        # LR-273
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_mixture.cpp)      # LR-282

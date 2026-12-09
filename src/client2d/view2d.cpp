@@ -199,6 +199,7 @@ Json peopleJson(const World& w, const ViewText& t, const Vec2* near, double beas
                   {"act", activityOf(t, c)},
                   {"goal", goalOf(t, c)},
                   {"hp", r2(c.body.health)}};
+        if (c.under) p["uz"] = r2(c.floorZ);   // LR-311: under the ground, the floor's height
         // how far the act is along (the cast bar): ticks done of done + left
         const FsmState& fs = c.ai.fsm;
         if (fs.state != "Idle" && fs.state != "Move" && fs.timer > 0 && w.now() >= fs.started) {
