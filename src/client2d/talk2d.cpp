@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdio>
 
+#include "sim/ask_answers.hpp"
 #include "sim/ambient.hpp"
 #include "sim/dialogue_say.hpp"
 #include "sim/news.hpp"
@@ -289,7 +290,10 @@ Json talkJson(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, E
             return a;
         };
         const std::string kind = pa->value("kind", std::string());
-        Json pj = {{"kind", kind}, {"text", text(t, "ui2d.talk.ask." + kind)}};
+        const bool hire = kind == "order" && pa->value("order_kind", std::string()) == "work";   // LR-286
+        Json pj = {{"kind", kind}, {"text", text(t, hire ? "ui2d.talk.ask.hire" : "ui2d.talk.ask." + kind)}};
+        if (hire) pj["what"] = t.name("task", pa->value("task", std::string())) + ", " +
+                               std::to_string(pa->value("price", 0)) + " " + t.name("item", "coin");
         if (kind == "trade") {
             pj["mode"] = pa->value("mode", std::string());
             pj["give"] = goods(pa->value("give", Json::object()));
@@ -299,7 +303,16 @@ Json talkJson(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, E
         if (!pa->value("item", std::string()).empty())
             pj["what"] = t.name("item", pa->value("item", std::string())) + " x" + std::to_string(pa->value("n", 1)) + ", " +
                          std::to_string(pa->value("price", 0)) + " " + t.name("item", "coin");
-        if (pa->contains("task")) pj["what"] = t.name("task", pa->value("task", std::string()));
+        if (pa->contains("task") && !hire) pj["what"] = t.name("task", pa->value("task", std::string()));
+        // LR-286: what the player's answers changed, and the answers open to the player's person
+        if (pa->contains("due_days")) pj["due_days"] = pa->value("due_days", 0);
+        if (pa->value("pay", 0) > 0) pj["pay"] = pa->value("pay", 0);
+        if (pa->contains("worth")) pj["worth"] = (*pa)["worth"];
+        Json ans = Json::array();
+        for (const AnswerVariant& v : answerVariants(w, *me, *pa))
+            ans.push_back({{"id", v.id}, {"text", text(t, v.label)}, {"chance", std::round(v.chance * 100.0) / 100.0},
+                           {"result", v.result}});
+        pj["answers"] = ans;
         j["pending"] = pj;
     }
     // LR-274: orders between the two (open ones), and what they would make to order
@@ -338,6 +351,13 @@ Json talkJson(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, E
             }
         }
         j["orderable"] = can;
+        // LR-286: what the player's household could hire them for now (price, days, chance)
+        Json hire = Json::array();
+        if (!them->controller.isPlayer())
+            for (const HireOffer& h : hireOffers(w, *me, *them))
+                hire.push_back({{"task", h.task}, {"name", t.name("task", h.task)}, {"price", h.price}, {"days", h.days},
+                                {"chance", r2(h.chance)}});
+        j["hireable"] = hire;
     }
     // LR-157: a talk they opened and the player took up: the player leads it from here
     j["led"] = ledTalkWith(*me) == them->id;

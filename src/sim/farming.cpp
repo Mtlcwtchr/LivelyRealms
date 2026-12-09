@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "sim/orders.hpp"
 #include "sim/ai.hpp"
 
 namespace lr::sim {
@@ -83,9 +84,11 @@ struct FarmSums {
 
 FarmSums familyFarm(const World& w, const Character& c, const std::string& type) {
     FarmSums s;
-    if (c.status.family == kNone) return s;
+    // LR-286: a hired hand weighs the fields of the household it works for
+    const EntityId fam = hiredFamily(c) != kNone ? hiredFamily(c) : c.status.family;
+    if (fam == kNone) return s;
     forEachField(w, [&](const WorldObject& o, const CropDef& crop) {
-        if (o.ownerFamily != c.status.family) return;
+        if (o.ownerFamily != fam) return;
         const CropDef* cd = &crop;
         s.seed = cd->seed;
         s.seedPerStrip = cd->seedPerStrip;
