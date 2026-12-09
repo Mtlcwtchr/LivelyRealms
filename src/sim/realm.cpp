@@ -3776,6 +3776,8 @@ Json realmNoun(const Loc& loc, const std::string& lang, const World& w, EntityId
     if (id == kNone) return nullptr;
     if (auto it = w.settlements().find(id); it != w.settlements().end()) {
         const std::string& nm = it->second.name;
+        // LR-293: a place named like a family (Brightwater) reads by the names' table, never in Latin
+        if (!loc.has(lang, "realm.place." + nm + ".name") && loc.has(lang, "name." + nm)) return loc.noun(lang, "name." + nm, nm);
         return loc.noun(lang, "realm.place." + nm + ".name", nm);
     }
     if (const Character* c = w.person(id)) return loc.personNoun(lang, c->name, c->body.sex);

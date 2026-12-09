@@ -181,7 +181,7 @@
  ],
  "say.lore.tell.hero": [
   "Помнят у нас героя, {listener}: {ago} {legend}.",
-  "{ago_up} {legend}. О {hero:pre} до сих пор поют."
+  "{ago_up} {legend}. Про {hero:acc} до сих пор песни поют."
  ],
  "say.lore.tell.founding": [
   "А знаешь, с чего мы начались? {ago_up} {legend}.",
