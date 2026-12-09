@@ -6,6 +6,7 @@
 
 #include "sim/ask_answers.hpp"
 #include "sim/reactions.hpp"
+#include "sim/topic_marks.hpp"
 #include "sim/bestiary.hpp"
 #include "sim/worldmap.hpp"
 #include "sim/charcreate.hpp"
@@ -322,6 +323,7 @@ ValidationReport validate(const Content& c) {
     validateInfluences(c, r); // LR-269
     validateBt(c, r);         // LR-269
     validateReactions(c, r);  // LR-261
+    validateTopicMarks(c, r); // LR-260
     validateTaste(c, r);      // LR-273
 
     // Needs / traits.
