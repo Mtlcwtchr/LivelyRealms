@@ -1,0 +1,52 @@
+{
+ "_doc": "LR-287: составляющие порядков (строй и закон) — слоты и варианты. Строй поселения не готовый файл, а набор вариантов по слотам (кто правит, наследование, совет, собрание, закон о краже и убийстве, родство, где живут молодые). Канон: culture/government/<id>.json \"orders\" {слот: вариант}, поверх него species/cultures/<id>.json \"orders\"; без исторических порядков стартовый набор берётся из history/cultures.json kits.<пояс>.proto.orders. Вариант: values — с какими ценностями поселения он ладит (тянет силу варианта вверх, fit), norms — что он значит для предыстории (history/histgen: succession, punish_theft, punish_murder, feud_tolerance, lineage, residence), gov — правки правления в игре поверх правления культуры (sim/orders.cpp: ruler/council/assembly ключи loc, assembly null = собрания нет, succession — поля закона наследования, decree_add/decree_drop, custom). Имена: orders.<слот>.<вариант>.name / .desc, слот orders.slot.<слот>. Динамика — history_rules.json drift.orders, толчки событий — drift.events.<тип>.orders.",
+ "kind": "orders",
+ "slots": [
+  {"id": "rule", "options": [
+   {"id": "elders", "values": {"tradition": 0.4, "kinship": 0.3, "martial": -0.2}, "gov": {"ruler": "orders.gov.ruler.elders", "council": "orders.gov.council.elders", "decree_drop": ["militia", "exile"]}},
+   {"id": "chief", "values": {"order": 0.2, "honor": 0.2}, "gov": {}},
+   {"id": "war_chief", "values": {"martial": 0.5, "honor": 0.2, "freedom": -0.1}, "gov": {"ruler": "orders.gov.ruler.war_chief", "decree_add": ["militia"], "custom": {"militia": 6}}},
+   {"id": "priest", "values": {"piety": 0.6, "tradition": 0.2, "freedom": -0.2}, "gov": {"ruler": "orders.gov.ruler.priest", "decree_add": ["feast"], "custom": {"feast": 4}}},
+   {"id": "council", "values": {"wealth": 0.4, "order": 0.2, "freedom": 0.1}, "gov": {"ruler": "orders.gov.ruler.council", "decree_drop": ["exile"]}},
+   {"id": "assembly", "values": {"freedom": 0.5, "learning": 0.2, "order": -0.1}, "gov": {"ruler": "orders.gov.ruler.assembly", "assembly": "orders.gov.assembly.free", "decree_drop": ["tax", "exile", "militia"]}},
+   {"id": "king", "values": {"order": 0.5, "piety": 0.2, "freedom": -0.4}, "gov": {"ruler": "orders.gov.ruler.king", "decree_add": ["tax", "militia", "stranger"]}}
+  ]},
+  {"id": "succession", "options": [
+   {"id": "eldest_son", "values": {"tradition": 0.3, "order": 0.3}, "norms": {"succession": "eldest_son"}, "gov": {"succession": {"order": ["named", "children", "spouse", "siblings", "kin"], "children": "sons"}}},
+   {"id": "elective_kin", "values": {"kinship": 0.3, "honor": 0.2}, "norms": {"succession": "elective_kin"}, "gov": {"succession": {"order": ["named", "siblings", "children", "kin", "spouse"], "minors": false}}},
+   {"id": "seniority", "values": {"tradition": 0.4, "kinship": 0.2}, "norms": {"succession": "seniority"}, "gov": {"succession": {"order": ["siblings", "kin", "children", "named", "spouse"], "minors": false}}},
+   {"id": "equal_heirs", "values": {"kinship": 0.3, "freedom": 0.2}, "norms": {"succession": "eldest_son"}, "gov": {"succession": {"order": ["named", "children", "spouse", "siblings", "kin"], "children": "equal"}}},
+   {"id": "elective", "values": {"freedom": 0.5, "honor": 0.1, "tradition": -0.2}, "norms": {"succession": "elective"}, "gov": {"succession": {"order": ["named", "kin", "children", "siblings", "spouse"], "minors": false}}}
+  ]},
+  {"id": "council", "options": [
+   {"id": "none", "values": {"order": 0.2, "freedom": -0.2}, "gov": {"council": "orders.gov.council.none"}},
+   {"id": "elders", "values": {"tradition": 0.3, "kinship": 0.2}, "gov": {"council": "orders.gov.council.elders"}},
+   {"id": "nobles", "values": {"wealth": 0.3, "honor": 0.2}, "gov": {"council": "orders.gov.council.nobles"}},
+   {"id": "priests", "values": {"piety": 0.5}, "gov": {"council": "orders.gov.council.priests"}}
+  ]},
+  {"id": "assembly", "options": [
+   {"id": "none", "values": {"order": 0.3, "freedom": -0.3}, "gov": {"assembly": null}},
+   {"id": "heads", "values": {"kinship": 0.3, "tradition": 0.1}, "gov": {"assembly": "orders.gov.assembly.heads"}},
+   {"id": "warriors", "values": {"martial": 0.4, "honor": 0.2}, "gov": {"assembly": "orders.gov.assembly.warriors"}},
+   {"id": "free", "values": {"freedom": 0.5, "hospitality": 0.1}, "gov": {"assembly": "orders.gov.assembly.free"}}
+  ]},
+  {"id": "law_theft", "options": [
+   {"id": "blood_price", "values": {"kinship": 0.2, "wealth": 0.2}, "norms": {"punish_theft": "blood_price"}},
+   {"id": "punish", "values": {"order": 0.4}, "norms": {"punish_theft": "punish"}},
+   {"id": "exile", "values": {"order": 0.2, "hospitality": -0.3}, "norms": {"punish_theft": "punish"}, "gov": {"locks_drop": ["exile"]}}
+  ]},
+  {"id": "law_murder", "options": [
+   {"id": "feud", "values": {"honor": 0.4, "kinship": 0.3, "order": -0.3}, "norms": {"punish_murder": "feud", "feud_tolerance": 0.7}},
+   {"id": "blood_price", "values": {"wealth": 0.2, "order": 0.2}, "norms": {"punish_murder": "blood_price", "feud_tolerance": 0.35}},
+   {"id": "exile", "values": {"order": 0.4}, "norms": {"punish_murder": "exile", "feud_tolerance": 0.3}}
+  ]},
+  {"id": "lineage", "options": [
+   {"id": "patrilineal", "values": {"martial": 0.1, "tradition": 0.1}, "norms": {"lineage": "patrilineal"}},
+   {"id": "matrilineal", "values": {"kinship": 0.2, "nature": 0.1}, "norms": {"lineage": "matrilineal"}}
+  ]},
+  {"id": "residence", "options": [
+   {"id": "patrilocal", "values": {"tradition": 0.1}, "norms": {"residence": "patrilocal"}},
+   {"id": "matrilocal", "values": {"kinship": 0.2}, "norms": {"residence": "matrilocal"}}
+  ]}
+ ]
+}

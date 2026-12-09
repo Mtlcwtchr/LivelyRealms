@@ -6,6 +6,7 @@
   "mediterranean"
  ],
  "cultures": [],
+ "orders": {"rule": "council", "succession": "eldest_son", "council": "nobles", "assembly": "free", "law_theft": "punish", "law_murder": "exile", "lineage": "patrilineal", "residence": "patrilocal"},
  "default": true,
  "gov_type": "gov.hellenic.gov_type",
  "about": "gov.hellenic.about",

@@ -85,6 +85,7 @@
  },
  "welcome_other": 0.4,
  "faith": "green_covenant",
+ "orders": {"succession": "elective_kin", "law_murder": "feud"},
  "values": {
   "nature": 0.5,
   "honor": 0.5,

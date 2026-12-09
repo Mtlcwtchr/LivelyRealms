@@ -1,5 +1,5 @@
 {
- "_doc": "LR-238/245: мир предыстории (HISTORY_GEN_v0.1 §1, src/sim/history). Блок history: лет, культуры (id из content/species/cultures; имена и нормы из kits их пояса в cultures.json), стартовые поселения, лимит поселений, volatility, пресет; правила в history_rules.json (блок drift — дрейф культур и вер), пресеты в presets.json. Черты и знания берутся из content/ai (traits.json, knowledge.json).",
+ "_doc": "LR-238/245: мир предыстории (HISTORY_GEN_v0.1 §1, src/sim/history). Блок history: лет, культуры (id из content/species/cultures; имена и нормы из kits их пояса в cultures.json), стартовые поселения, лимит поселений, volatility, пресет; правила в history_rules.json (блок drift — дрейф культур и вер), пресеты в presets.json. Черты и знания берутся из content/ai (traits.json, knowledge.json). LR-287: history.orders — режим старта: canonical (исторические порядки: культуры, веры и строи по канону) или emergent (складываются в предыстории из составляющих); игра задаёт его настройкой мира historic_orders.",
  "schema": "altera.sim.test_world/2",
  "seed": 1234,
  "size_m": 12000,
@@ -57,6 +57,7 @@
     "culture": "celtic_grove",
     "founders": 3
    }
-  ]
+  ],
+  "orders": "canonical"
  }
 }

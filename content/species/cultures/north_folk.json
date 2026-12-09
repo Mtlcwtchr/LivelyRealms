@@ -100,6 +100,7 @@
  },
  "welcome_other": 0.4,
  "faith": "sky_blood",
+ "orders": {"succession": "elective_kin"},
  "values": {
   "honor": 0.6,
   "martial": 0.5,

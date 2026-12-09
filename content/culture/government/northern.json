@@ -6,6 +6,7 @@
   "north"
  ],
  "cultures": [],
+ "orders": {"rule": "chief", "succession": "elective_kin", "council": "nobles", "assembly": "warriors", "law_theft": "blood_price", "law_murder": "feud", "lineage": "patrilineal", "residence": "patrilocal"},
  "gov_type": "gov.northern.gov_type",
  "about": "gov.northern.about",
  "ruler": "gov.northern.ruler",

@@ -67,6 +67,7 @@
  },
  "welcome_other": 0.25,
  "faith": "sky_blood",
+ "orders": {"succession": "elective_kin"},
  "values": {
   "martial": 0.7,
   "freedom": 0.6,

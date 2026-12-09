@@ -6,6 +6,7 @@
   "forest"
  ],
  "cultures": [],
+ "orders": {"rule": "chief", "succession": "seniority", "council": "elders", "assembly": "heads", "law_theft": "blood_price", "law_murder": "blood_price", "lineage": "patrilineal", "residence": "patrilocal"},
  "gov_type": "gov.forest.gov_type",
  "about": "gov.forest.about",
  "ruler": "gov.forest.ruler",

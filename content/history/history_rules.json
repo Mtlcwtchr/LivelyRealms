@@ -425,6 +425,16 @@
    "sig": 0.8,
    "mem": null,
    "legend": true
+  },
+  "order_changed": {
+   "sig": 0.7,
+   "mem": null,
+   "legend": true
+  },
+  "faith_born": {
+   "sig": 0.9,
+   "mem": null,
+   "legend": true
   }
  },
  "memory_types_ext": {
@@ -459,7 +469,7 @@
   }
  },
  "drift": {
-  "_doc": "LR-245: дрейф культур и вер за предысторию (CK3: культура = набор обычаев и ценностей, вера = обряды, грехи, ценности, рвение; Azgaar: соседство по расстоянию). Поселение несёт состояние: обычаи (сила 0..1), ценности (−1..1), веру и набожность (piety 0..1). Шаг раз в год после политики. Без этого блока (эталонный мир) дрейфа нет.",
+  "_doc": "LR-245: дрейф культур и вер за предысторию (CK3: культура = набор обычаев и ценностей, вера = обряды, грехи, ценности, рвение; Azgaar: соседство по расстоянию). Поселение несёт состояние: обычаи (сила 0..1), ценности (−1..1), веру и набожность (piety 0..1). Шаг раз в год после политики. Без этого блока (эталонный мир) дрейфа нет. LR-287: строй и закон поселения из составляющих (orders, content/culture/orders.json), режимы старта (modes: canonical — исторические порядки, emergent — порядки и веры складываются в предыстории), рождение веры из составляющих (genesis).",
   "tradition": {
    "_doc": "start — сила обычаев культуры в новом поселении. Обычаи поселения (customs) тянутся к start × (1 + fit × Σ ценность обычая × ценность поселения), прочие гаснут к 0 (relax в год, доля разницы). Чужой обычай, набравший ≥ fixed (события, практика), закрепляется: становится обычаем поселения (tradition_formed), передаётся соседям, входит в новую культуру. Обычай поселения ниже forming утрачен (tradition_lost); след ниже lost стирается. Обычаев у поселения не больше max_customs: новый (перенятый с силой соседа × w или сложившийся) вытесняет самый слабый, если сильнее его.",
    "start": 0.85,
@@ -487,7 +497,11 @@
       "fasting_days": 0.2,
       "daily_prayer": 0.12
      },
-     "piety": 0.08
+     "piety": 0.08,
+     "orders": {
+      "rule.priest": 0.06,
+      "council.priests": 0.05
+     }
     }
    },
    "good_harvest": {
@@ -512,6 +526,10 @@
       },
       "traditions": {
        "raiding": 0.3
+      },
+      "orders": {
+       "rule.war_chief": 0.08,
+       "assembly.warriors": 0.06
       }
      },
      "place2": {
@@ -522,7 +540,11 @@
       "traditions": {
        "blood_feud": 0.1
       },
-      "piety": 0.05
+      "piety": 0.05,
+      "orders": {
+       "rule.war_chief": 0.06,
+       "rule.king": 0.03
+      }
      }
     }
    },
@@ -535,7 +557,10 @@
      "traditions": {
       "blood_feud": 0.12
      },
-     "piety": -0.02
+     "piety": -0.02,
+     "orders": {
+      "law_murder.exile": 0.03
+     }
     }
    },
    "feud_start": {
@@ -546,6 +571,9 @@
      },
      "traditions": {
       "blood_feud": 0.2
+     },
+     "orders": {
+      "law_murder.feud": 0.08
      }
     }
    },
@@ -557,6 +585,9 @@
      "traditions": {
       "oath_keeping": 0.1,
       "wedding_customs": 0.05
+     },
+     "orders": {
+      "law_murder.blood_price": 0.08
      }
     }
    },
@@ -569,7 +600,12 @@
      "traditions": {
       "council_of_elders": -0.2
      },
-     "piety": -0.04
+     "piety": -0.04,
+     "orders": {
+      "rule.war_chief": 0.12,
+      "assembly.warriors": 0.08,
+      "rule.assembly": 0.06
+     }
     }
    },
    "coup_failed": {
@@ -580,6 +616,10 @@
      "traditions": {
       "council_of_elders": 0.12,
       "oath_keeping": 0.05
+     },
+     "orders": {
+      "council.elders": 0.08,
+      "rule.king": 0.06
      }
     }
    },
@@ -590,6 +630,11 @@
      },
      "traditions": {
       "council_of_elders": 0.08
+     },
+     "orders": {
+      "succession.elective_kin": 0.1,
+      "council.elders": 0.08,
+      "succession.seniority": 0.05
      }
     }
    },
@@ -597,6 +642,10 @@
     "at": {
      "values": {
       "order": 0.02
+     },
+     "orders": {
+      "law_murder.exile": 0.05,
+      "law_theft.exile": 0.03
      }
     }
    },
@@ -605,6 +654,9 @@
      "values": {
       "order": 0.02,
       "hospitality": -0.02
+     },
+     "orders": {
+      "law_theft.punish": 0.02
      }
     }
    },
@@ -615,6 +667,10 @@
      },
      "traditions": {
       "oath_keeping": 0.05
+     },
+     "orders": {
+      "law_theft.blood_price": 0.06,
+      "law_murder.blood_price": 0.04
      }
     }
    },
@@ -625,6 +681,10 @@
      },
      "traditions": {
       "council_of_elders": 0.05
+     },
+     "orders": {
+      "law_theft.punish": 0.06,
+      "rule.chief": 0.02
      }
     }
    },
@@ -647,6 +707,10 @@
      "traditions": {
       "wedding_customs": 0.1,
       "oath_keeping": 0.05
+     },
+     "orders": {
+      "assembly.heads": 0.05,
+      "council.nobles": 0.04
      }
     }
    },
@@ -693,7 +757,11 @@
      "values": {
       "craft": 0.02
      },
-     "piety": 0.03
+     "piety": 0.03,
+     "orders": {
+      "council.elders": 0.03,
+      "rule.chief": 0.02
+     }
     }
    },
    "relic_made": {
@@ -721,6 +789,9 @@
      },
      "traditions": {
       "hospitality": 0.06
+     },
+     "orders": {
+      "assembly.free": 0.02
      }
     }
    },
@@ -732,6 +803,9 @@
      "traditions": {
       "xenia": 0.04,
       "hospitality": 0.06
+     },
+     "orders": {
+      "assembly.free": 0.03
      }
     }
    },
@@ -757,6 +831,28 @@
       "festive_gatherings": 0.1
      }
     }
+   },
+   "succession": {
+    "at": {
+     "orders": {
+      "succession.eldest_son": 0.01
+     }
+    }
+   },
+   "heresy": {
+    "at": {
+     "orders": {
+      "council.priests": 0.08
+     }
+    }
+   },
+   "faith_born": {
+    "at": {
+     "orders": {
+      "council.priests": 0.08,
+      "rule.priest": 0.06
+     }
+    }
    }
   },
   "contact": {
@@ -776,7 +872,8 @@
    "split_chance": 0.1,
    "assimilate": 0.02,
    "assimilate_chance": 0.15,
-   "size_ratio": 2
+   "size_ratio": 2,
+   "orders_w": 0.25
   },
   "faith": {
    "_doc": "набожность поселения: старт piety_start + zeal веры × piety_zeal, тянется туда же на relax в год. Ересь: в год, когда в поселении было кризисное событие (crisis), с шансом heresy_base × число кризисов × (heresy_k − piety) встаёт пророк — взрослый не глава с чертой из prophet_traits; секта = вера с mutations (count штук). Если уважение пророка ≥ take_respect или шанс take_chance — поселение принимает секту (+take_piety), иначе при терпимости веры < exile_below глава изгоняет пророка; изгнанник проповедует в новом поселении (шанс preach_chance × (1 − piety) в год). Обращение соседом: шанс convert_base × w × рвение и набожность соседа × (1 − своя набожность) × (1 − своё рвение). Синкретизм: веры соседей разные, обе терпимы (≥ syncretism_tolerance), соседствуют ≥ syncretism_years лет → шанс syncretism_chance: меньшее поселение берёт смешанную веру. Разные веры соседей держат вражду поселений не ниже enmity × рвение (секты одного корня × schism_mult) — это питает набеги.",
@@ -860,6 +957,204 @@
      "amount": -0.15
     }
    ]
+  },
+  "orders": {
+   "_doc": "LR-287: составляющие строя и закона поселения. Сила каждого варианта слота 0..1: принятый тянется к start × (1 + fit × Σ ценность варианта × ценность поселения), прочие к pull × то же (тянет только хорошее совпадение), на relax в год. События толкают (events.<тип>.orders {\"слот.вариант\": +сила}), соседи ближе contact.range_m одалживают свои принятые варианты (diffuse × w в год). Вариант, набравший ≥ switch_at и обогнавший принятый на margin, сменяет его (order_changed; первый в пустом слоте — order_formed), не раньше min_years после прошлой смены. Раскол культуры учитывает долю разных слотов (culture.orders_w). pop: вариант → [людей от, толчок в год] — выросшему поселению нужен совет, сход, вождь.",
+   "start": 0.8,
+   "relax": 0.05,
+   "fit": 0.5,
+   "pull": 0.9,
+   "switch_at": 0.42,
+   "margin": 0.08,
+   "diffuse": 0.01,
+   "min_years": 12,
+   "pop": {
+    "council.elders": [
+     20,
+     0.025
+    ],
+    "assembly.heads": [
+     30,
+     0.02
+    ],
+    "council.nobles": [
+     45,
+     0.02
+    ],
+    "rule.chief": [
+     35,
+     0.015
+    ],
+    "rule.council": [
+     60,
+     0.015
+    ],
+    "rule.king": [
+     80,
+     0.015
+    ]
+   }
+  },
+  "modes": {
+   "_doc": "LR-287: что можно менять в предыстории при каждом режиме старта (world.history.orders). canonical — исторические порядки: культуры, веры и строи стартуют каноном и им остаются (обычаи и ценности поселений колеблются, но не рождают новых культур, вер и строев). emergent — у народов только proto-набор пояса (history/cultures.json kits.<пояс>.proto), строй, обычаи и веры складываются из событий, соседства и ценностей.",
+   "canonical": {
+    "orders": false,
+    "split": false,
+    "assimilate": true,
+    "heresy": false,
+    "convert": false,
+    "syncretism": false,
+    "faith_birth": false
+   },
+   "emergent": {
+    "orders": true,
+    "split": true,
+    "assimilate": true,
+    "heresy": true,
+    "convert": true,
+    "syncretism": true,
+    "faith_birth": true
+   }
+  },
+  "emergent": {
+   "_doc": "LR-287: старт без исторических порядков: ценности культуры × values_keep плюс proto-ценности пояса; набожность поселения без веры стартует с piety_start.",
+   "values_keep": 0.25,
+   "piety_start": 0.35
+  },
+  "genesis": {
+   "_doc": "LR-287: рождение веры у поселения без веры (режим emergent). Каждый год кризисы поднимают набожность (crisis_piety за событие из faith.crisis); при набожности ≥ piety с шансом chance × (1 + число кризисов) провидец (черта из faith.prophet_traits) или глава даёт вере форму: вид почитания (kinds: совпадение с ценностями), Сила и лики пояса от самой подходящей по ценностям веры сеттинга, rites_n обрядов и sins_n грехов из пулов (память → ценности, с которыми ладит), values_n сильнейших ценностей (+ values_lift), рвение zeal_base + zeal_piety × набожность, терпимость tolerance_base + tolerance_k × (гостеприимство − 0,5 × традиция). Принявшие получают take_piety. kind_noise / power_noise — разброс выбора вида почитания и Силы (иначе соседи одной культуры рождают одинаковые веры).",
+   "crisis_piety": 0.04,
+   "piety": 0.5,
+   "chance": 0.06,
+   "take_piety": 0.1,
+   "rites_n": 4,
+   "sins_n": 3,
+   "values_n": 3,
+   "values_lift": 0.15,
+   "rite_w": 0.05,
+   "sin_w": 0.05,
+   "zeal_base": 0.15,
+   "zeal_piety": 0.4,
+   "tolerance_base": 0.5,
+   "tolerance_k": 0.4,
+   "kinds": {
+    "ancestors": {
+     "kinship": 1.0,
+     "tradition": 0.6
+    },
+    "animism": {
+     "nature": 1.0,
+     "freedom": 0.2
+    },
+    "spirits": {
+     "nature": 0.5,
+     "hospitality": 0.4,
+     "learning": 0.2
+    },
+    "pantheon": {
+     "order": 0.6,
+     "piety": 0.6,
+     "craft": 0.2
+    },
+    "cult": {
+     "martial": 0.5,
+     "wealth": 0.4,
+     "honor": 0.3
+    }
+   },
+   "rites": {
+    "prayed": {
+     "piety": 0.6
+    },
+    "rite": {
+     "tradition": 0.5,
+     "piety": 0.3
+    },
+    "fasted": {
+     "piety": 0.5,
+     "order": 0.2
+    },
+    "wedding": {
+     "kinship": 0.5
+    },
+    "buried": {
+     "kinship": 0.4,
+     "tradition": 0.3
+    },
+    "helped": {
+     "hospitality": 0.5
+    },
+    "gave_food": {
+     "hospitality": 0.6
+    },
+    "read_omen": {
+     "learning": 0.3,
+     "nature": 0.3
+    },
+    "sang_together": {
+     "hospitality": 0.3,
+     "freedom": 0.2
+    },
+    "danced": {
+     "freedom": 0.4,
+     "nature": 0.2
+    },
+    "oath": {
+     "honor": 0.6
+    },
+    "told_stories": {
+     "tradition": 0.4,
+     "learning": 0.3
+    },
+    "hunted": {
+     "nature": 0.4,
+     "martial": 0.3
+    },
+    "fought": {
+     "martial": 0.6,
+     "honor": 0.2
+    }
+   },
+   "sins": {
+    "stole": {
+     "order": 0.5,
+     "wealth": 0.2
+    },
+    "stole_food": {
+     "hospitality": 0.4
+    },
+    "lied": {
+     "honor": 0.5
+    },
+    "insulted_someone": {
+     "honor": 0.3,
+     "kinship": 0.2
+    },
+    "used_magic": {
+     "tradition": 0.4,
+     "piety": 0.3
+    },
+    "necromancy": {
+     "piety": 0.5,
+     "kinship": 0.3
+    },
+    "refused": {
+     "hospitality": 0.5
+    },
+    "disobeyed": {
+     "order": 0.6
+    },
+    "surrendered": {
+     "martial": 0.6,
+     "honor": 0.3
+    },
+    "executed": {
+     "kinship": 0.3,
+     "freedom": 0.2
+    }
+   },
+   "kind_noise": 0.35,
+   "power_noise": 0.5
   }
  }
 }

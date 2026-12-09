@@ -1,5 +1,5 @@
 // lr_hist_runner - the world's back-story without the game (LR-238, HISTORY_GEN_v0.1).
-//   lr_hist_runner [--data DIR] [--ai DIR] [--content DIR|none] [--seed N] [--years N] [--preset NAME] [--out DIR]
+//   lr_hist_runner [--data DIR] [--ai DIR] [--content DIR|none] [--seed N] [--years N] [--preset NAME] [--orders canonical|emergent] [--out DIR]
 //   lr_hist_runner --selftest
 // --data: the history data (content/history: world.json, history_rules.json, presets.json,
 // cultures.json); --ai: where traits.json and knowledge.json come from (content/ai).
@@ -58,7 +58,7 @@ std::string settingView(const std::string& content, const std::string& id) {
 
 int main(int argc, char** argv) {
     std::string root = LR_SIM_SOURCE_DIR;
-    std::string data = root + "/content/history", ai = root + "/content/ai", content = root + "/content", preset, out;
+    std::string data = root + "/content/history", ai = root + "/content/ai", content = root + "/content", preset, out, orders;
     long long seed = -1;
     int years = -1;
     bool selftest = false;
@@ -70,6 +70,7 @@ int main(int argc, char** argv) {
         else if (arg("--seed")) seed = std::stoll(argv[++i]);
         else if (arg("--years")) years = std::stoi(argv[++i]);
         else if (arg("--preset")) preset = argv[++i];
+        else if (arg("--orders")) orders = argv[++i];   // LR-287: the start of orders
         else if (arg("--out")) out = argv[++i];
         else if (arg("--setting")) {   // LR-288: the setting's history (its cultures, faiths, kits)
             const std::string view = settingView(content, argv[++i]);
@@ -91,6 +92,7 @@ int main(int argc, char** argv) {
         loadGameCultures(base, content);
         loadFate(base, content);   // LR-289
     }
+    if (!orders.empty()) base.world["history"]["orders"] = orders;   // LR-287
     OJ presets = OJ::object();
     if (std::ifstream f(data + "/presets.json"); f) presets = OJ::parse(f);
     auto withPreset = [&](const std::string& name) {
@@ -128,7 +130,8 @@ int main(int argc, char** argv) {
         for (const auto& e : r.events) n[e.at("type").get<std::string>()]++;
         std::printf("  drift:");
         for (const char* t : {"tradition_formed", "tradition_adopted", "tradition_lost", "culture_born", "culture_assimilated",
-                              "heresy", "heresy_preached", "faith_converted", "syncretism", "exile", "raid"})
+                              "heresy", "heresy_preached", "faith_converted", "syncretism", "exile", "raid", "order_changed",
+                              "faith_born"})
             std::printf(" %s=%d", t, n[t]);
         std::printf("\n");
     }

@@ -38,6 +38,16 @@ const HistInput& gameInput() {
     return in;
 }
 
+// LR-287: the game's data with a start mode of orders (canonical | emergent)
+const HistInput& gameInputMode(const std::string& mode) {
+    static std::map<std::string, HistInput> cache;
+    auto it = cache.find(mode);
+    if (it != cache.end()) return it->second;
+    HistInput i = gameInput();
+    i.world["history"]["orders"] = mode;
+    return cache.emplace(mode, std::move(i)).first->second;
+}
+
 // The reference's digests (make_expected.py). `which`: the case indices to run.
 void matchReference(std::initializer_list<int> which) {
     const OJ exp = readJson(kRoot + "/tests/data/history/expected.json");
@@ -129,8 +139,9 @@ TEST(lr_hist_drift_names_known_customs_and_values) {
 }
 
 // LR-245: two centuries change the cultures and faiths, within sane bounds, the same every run
+// (LR-287: with the orders left to the history - the canon keeps them)
 TEST(lr_hist_drift_changes_cultures_and_faiths) {
-    const HistInput& in = gameInput();
+    const HistInput& in = gameInputMode("emergent");
     const int maxCustoms = in.rules.at("drift").at("tradition").value("max_customs", 99);
     std::map<std::string, int> total;
     for (int seed = 1; seed <= 6; ++seed) {
@@ -139,21 +150,23 @@ TEST(lr_hist_drift_changes_cultures_and_faiths) {
         std::map<std::string, int> n;
         for (const auto& e : r.events) n[e.at("type").get<std::string>()]++;
         for (const auto& [k, v] : n) total[k] += v;
-        CHECK(n["culture_born"] <= 4);   // a handful of new cultures, not one per village and year
+        CHECK(n["culture_born"] <= 5);   // a handful of new cultures, not one per village and year
         const OJ& snap = r.snapshot;
         const OJ& faiths = snap.at("faiths");
         const OJ& derived = snap.at("derived_cultures");
-        CHECK(int(derived.size()) == n["culture_born"]);
+        int protos = 0;
         for (const auto& [id, c] : derived.items()) {
             CHECK(in.game.at("cultures").contains(c.at("root").get<std::string>()));
-            CHECK(!c.at("traditions").empty());
+            if (c.at("proto").get<bool>()) ++protos;
+            else CHECK(!c.at("traditions").empty());
         }
+        CHECK(int(derived.size()) == n["culture_born"] + protos);
         for (const auto& [sid, s] : snap.at("settlements").items()) {
             if (s.at("status") != "alive") continue;
             const OJ& cs = s.at("culture_state");
             CHECK(int(cs.at("customs").size()) <= maxCustoms);
             CHECK(cs.at("piety").get<double>() >= 0.0 && cs.at("piety").get<double>() <= 1.0);
-            CHECK(faiths.contains(cs.at("faith").get<std::string>()));
+            CHECK(cs.at("faith").is_null() || faiths.contains(cs.at("faith").get<std::string>()));
             const std::string cul = s.at("culture").get<std::string>();
             CHECK(in.game.at("cultures").contains(cul) || derived.contains(cul));
         }
@@ -171,4 +184,123 @@ TEST(lr_hist_drift_changes_cultures_and_faiths) {
     CHECK(total["tradition_adopted"] > 0 && total["tradition_formed"] > 0);
     CHECK(total["culture_born"] > 0);
     CHECK(total["heresy"] > 0);
+}
+
+// LR-287: the components of orders are known: every option the canon, the proto kits and the
+// events name is in content/culture/orders.json, every value it leans on is a value of the game
+TEST(lr_hist_orders_data_is_known) {
+    const HistInput& in = gameInput();
+    CHECK(in.game.contains("orders"));
+    if (!in.game.contains("orders")) return;
+    std::set<std::string> vals, opts, slots;
+    for (const auto& v : in.game.at("values")) vals.insert(v.get<std::string>());
+    for (const auto& sl : in.game.at("orders").at("slots")) {
+        slots.insert(sl.at("id").get<std::string>());
+        for (const auto& o : sl.at("options")) {
+            opts.insert(sl.at("id").get<std::string>() + "." + o.at("id").get<std::string>());
+            const OJ ov = o.value("values", OJ::object());   // a temporary's items() would dangle
+            for (const auto& [v, k] : ov.items()) {
+                if (!vals.count(v)) std::printf("  unknown value %s in orders\n", v.c_str());
+                CHECK(vals.count(v));
+            }
+        }
+    }
+    auto checkSet = [&](const OJ& o, const std::string& where) {
+        for (const auto& [slot, v] : o.items()) {
+            const bool ok = opts.count(slot + "." + v.get<std::string>()) > 0;
+            if (!ok) std::printf("  unknown order %s.%s in %s\n", slot.c_str(), v.get<std::string>().c_str(), where.c_str());
+            CHECK(ok);
+        }
+    };
+    for (const auto& [id, g] : in.game.at("governments").items()) {
+        CHECK(g.contains("orders"));
+        if (g.contains("orders")) {
+            checkSet(g.at("orders"), "government " + id);
+            CHECK(g.at("orders").size() == slots.size());   // the canon names every slot
+        }
+    }
+    for (const auto& [id, c] : in.game.at("cultures").items())
+        if (c.contains("orders")) checkSet(c.at("orders"), "culture " + id);
+    for (const auto& [belt, kit] : in.cultures.at("kits").items()) {
+        CHECK(kit.contains("proto"));
+        if (kit.contains("proto")) checkSet(kit.at("proto").value("orders", OJ::object()), "proto " + belt);
+    }
+    const OJ& dr = in.rules.at("drift");
+    auto pushes = [&](const OJ& eff, const std::string& where) {
+        const OJ eo = eff.value("orders", OJ::object());
+        for (const auto& [o, d] : eo.items()) {
+            if (!opts.count(o)) std::printf("  unknown order %s in %s\n", o.c_str(), where.c_str());
+            CHECK(opts.count(o));
+        }
+    };
+    for (const auto& [ev, e] : dr.at("events").items()) {
+        if (ev[0] == '_') continue;
+        if (e.contains("at")) pushes(e.at("at"), ev);
+        if (e.contains("args"))
+            for (const auto& [slot, eff] : e.at("args").items()) pushes(eff, ev + "." + slot);
+    }
+    const OJ pop = dr.at("orders").value("pop", OJ::object());
+    for (const auto& [o, fp] : pop.items()) CHECK(opts.count(o));
+    for (const char* pool : {"kinds", "rites", "sins"})
+        for (const auto& [id, m] : dr.at("genesis").at(pool).items())
+            for (const auto& [v, k] : m.items()) CHECK(vals.count(v));
+}
+
+// LR-287: the historic orders: every culture, faith and order stays the canon through the history
+TEST(lr_hist_canonical_orders_stay) {
+    const HistInput& in = gameInputMode("canonical");
+    for (int seed = 1; seed <= 3; ++seed) {
+        const HistResult r = generateHistory(in, std::uint64_t(seed));
+        CHECK(r.errors.empty());
+        std::map<std::string, int> n;
+        for (const auto& e : r.events) n[e.at("type").get<std::string>()]++;
+        for (const char* t : {"culture_born", "heresy", "faith_born", "order_changed", "syncretism", "faith_converted"}) CHECK_EQ(n[t], 0);
+        const OJ& snap = r.snapshot;
+        CHECK(snap.at("derived_cultures").empty());
+        for (const auto& [sid, s] : snap.at("settlements").items()) {
+            if (s.at("status") != "alive") continue;
+            const std::string cul = s.at("culture").get<std::string>();
+            const OJ& cs = s.at("culture_state");
+            CHECK(in.game.at("cultures").contains(cul));
+            CHECK(cs.at("faith") == in.game.at("cultures").at(cul).at("faith"));
+            CHECK(cs.at("orders").size() >= 8);   // every slot from the canon
+        }
+    }
+}
+
+// LR-287: no historic orders: the peoples start with a proto kit, and the history gives them
+// faiths of their own, institutions and new cultures; the same seed the same world
+TEST(lr_hist_emergent_orders_grow) {
+    const HistInput& in = gameInputMode("emergent");
+    std::map<std::string, int> total;
+    int bornFaiths = 0;
+    for (int seed = 1; seed <= 6; ++seed) {
+        const HistResult r = generateHistory(in, std::uint64_t(seed));
+        CHECK(r.errors.empty());
+        for (const auto& e : r.events) total[e.at("type").get<std::string>()]++;
+        const OJ& snap = r.snapshot;
+        int protos = 0;
+        for (const auto& [id, c] : snap.at("derived_cultures").items())
+            if (c.at("proto").get<bool>()) {
+                ++protos;
+                CHECK(c.contains("name"));
+            }
+        CHECK(protos >= 1);
+        for (const auto& [id, f] : snap.at("faiths").items()) {
+            if (f.at("kind") != "born") continue;
+            ++bornFaiths;
+            CHECK(f.contains("name"));
+            CHECK(f.contains("worship"));
+            CHECK(!f.at("rites").empty());
+            CHECK(!f.at("sins").empty());
+            CHECK(f.at("power").is_string());
+            CHECK(f.at("zeal").get<double>() >= 0.0 && f.at("zeal").get<double>() <= 1.0);
+        }
+        if (seed == 2) CHECK(generateHistory(in, 2u).digest == r.digest);
+    }
+    std::printf("  emergent over 6 seeds: faiths born %d (in snapshots %d) orders changed %d cultures born %d heresy %d\n",
+                total["faith_born"], bornFaiths, total["order_changed"], total["culture_born"], total["heresy"]);
+    CHECK(total["faith_born"] >= 6);
+    CHECK(total["order_changed"] >= 6);
+    CHECK(total["culture_born"] > 0);
 }
