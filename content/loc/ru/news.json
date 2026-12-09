@@ -564,5 +564,32 @@
  "say.news.discuss.kind.dragon": [
   "Дракона-то одолели: {news_lc}. Вздохнём теперь.",
   "{news}. Вот это был подвиг."
+ ],
+ "say.news.tell.kind.fate_doom": [
+  "Беда, {listener}! {news}.",
+  "Слыхал{listener:g||а}? {news}. Боги, что же будет…",
+  "Дурные вести: {news_lc}. Держись ближе к своим."
+ ],
+ "say.news.discuss.kind.fate_doom": [
+  "{news}. Говорят, это только начало.",
+  "Не к добру всё это: {news_lc}.",
+  "{news}. Я теперь и по ночам не сплю."
+ ],
+ "say.news.tell.kind.fate_hope": [
+  "Добрые вести, {listener}! {news}.",
+  "Радуйся: {news_lc}!"
+ ],
+ "say.news.discuss.kind.fate_hope": [
+  "{news}. Есть ещё храбрецы на свете.",
+  "Вздохнули наконец: {news_lc}.",
+  "{news}. Песни теперь сложат, помяни моё слово."
+ ],
+ "say.news.tell.kind.fate_omen": [
+  "Видал{listener:g||а} знамение? {news}.",
+  "{news}. Старики говорят, это неспроста."
+ ],
+ "say.news.discuss.kind.fate_omen": [
+  "{news}. Кто знает, к чему оно.",
+  "Знамения не врут: {news_lc}. Готовиться надо."
  ]
 }

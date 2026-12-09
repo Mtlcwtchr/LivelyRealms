@@ -25,6 +25,7 @@ namespace lr::sim {
 
 class World;
 struct Character;
+struct Content;
 
 struct Order {
     int id = 0;
@@ -63,6 +64,28 @@ std::optional<Order> orderById(const World& w, int id);
 void orderDelivered(World& w, Character& maker, Character& client, const std::string& item, int n);
 // player_asks: the player's answer to an order asked of the player's person ({order}).
 bool orderAskAnswered(World& w, Character& maker, Character& client, const Json& ask, bool accept, std::string& why);
+
+// LR-286: the asked order changes before an answer (a haggled price, more time): the
+// advance follows the price. False when it is no longer asked.
+bool reviseOrder(World& w, int id, int price, Tick due);
+// The money item (tag money) and a payment of up to n of it (what `from` has).
+std::string coinOf(const Content& C);
+void payCoins(Character& from, Character& to, int n, const Content& C);
+
+// LR-286: hired work. While a work order is open, the hand counts the client's household
+// as its own for work (fields, sites, herds, stores: ownerRelation "family"), and each
+// act done on that household's things counts; at the due day enough acts = paid, else broken.
+EntityId hiredFamily(const Character& c);
+// An act `c` finished well on a thing (or beast) owned by `family`.
+void hiredActDone(Character& c, EntityId family);
+// What `client` could hire `worker` for now (orders.json work_tasks whose when holds for the
+// client and whose skill the worker has): task, price, days, chance (-1 = the player answers).
+struct HireOffer {
+    std::string task;
+    int price = 0, days = 1;
+    double chance = -1.0;
+};
+std::vector<HireOffer> hireOffers(const World& w, const Character& client, const Character& worker);
 
 // Every tick (cheap, by period): NPC makers deliver what is made, work is done, due orders break.
 void ordersTick(World& w);

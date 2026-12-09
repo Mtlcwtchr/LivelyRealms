@@ -1,0 +1,34 @@
+{
+ "id": "half_elf",
+ "blend": [
+  "human",
+  "elf"
+ ],
+ "glyph": "e",
+ "settlement_tag": "",
+ "_doc": "Полуэльф = blend(human, elf): числа усреднены, списки и словари слиты (среднее). Свои поля перекрывают смесь.",
+ "culture_default": "warden_lodge",
+ "life": {
+  "interbreed": {
+   "human": "half_elf",
+   "elf": "half_elf",
+   "half_elf": "half_elf"
+  }
+ },
+ "body": {
+  "pawn": {
+   "ears": "half",
+   "build": "slim",
+   "beard": "rare",
+   "hair_m": "short long ponytail cropped curly",
+   "hair_f": "long braids bun ponytail curly",
+   "beards": "stubble moustache goatee"
+  }
+ },
+ "region": [
+  "greenwood",
+  "heartland"
+ ],
+ "settles": true,
+ "relations_bias": {}
+}

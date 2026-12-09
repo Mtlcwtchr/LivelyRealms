@@ -1,0 +1,119 @@
+{
+ "id": "mountain_hold",
+ "species": "dwarf",
+ "belt": "ironpeaks",
+ "names": {
+  "m": [
+   "Bardrin",
+   "Dolgrim",
+   "Durgan",
+   "Grunvar",
+   "Haldor",
+   "Korrim",
+   "Morgrun",
+   "Orvik",
+   "Thorgar",
+   "Ulfbrand"
+  ],
+  "f": [
+   "Bruna",
+   "Dagna",
+   "Edda",
+   "Gerda",
+   "Helka",
+   "Ingrun",
+   "Kelda",
+   "Runa",
+   "Sigrun",
+   "Thyra"
+  ]
+ },
+ "speech": "blunt",
+ "build_style": "dwarven",
+ "teach_aspects": [
+  "fire",
+  "earth",
+  "metal"
+ ],
+ "forbid_aspects": [
+  "death",
+  "shadow"
+ ],
+ "norms": {
+  "oathbreaking": "crime",
+  "theft_from_forge": "crime",
+  "tomb_robbing": "crime",
+  "necromancy": "crime"
+ },
+ "intimacy": {
+  "adults_only": true,
+  "min_age_years": 18,
+  "marriage": "monogamy",
+  "courtship": "families",
+  "premarital": "frowned",
+  "adultery": "crime",
+  "divorce": "frowned",
+  "bride_price": true
+ },
+ "peoples": {
+  "default": {
+   "dwarf": 0.9,
+   "gnome": 0.1
+  }
+ },
+ "welcome": {
+  "dwarf": 1.0,
+  "gnome": 0.9,
+  "human": 0.55,
+  "halfling": 0.6,
+  "half_elf": 0.4,
+  "elf": 0.25,
+  "half_orc": 0.2,
+  "orc": 0.0,
+  "goblin": 0.0,
+  "ogre": 0.0,
+  "troll": 0.0,
+  "dragon": 0.0
+ },
+ "welcome_other": 0.2,
+ "faith": "stone_fathers",
+ "values": {
+  "craft": 0.8,
+  "honor": 0.6,
+  "kinship": 0.5,
+  "tradition": 0.6,
+  "wealth": 0.4,
+  "freedom": -0.1
+ },
+ "traditions": [
+  "forge_vigil",
+  "ancestor_rites",
+  "oath_keeping",
+  "craft_pride",
+  "rune_lore",
+  "blood_feud"
+ ],
+ "rites": {
+  "coming_of_age": "first_forging",
+  "marriage": "oath_binding",
+  "burial": "entomb"
+ },
+ "food": {
+  "likes": [
+   "ale",
+   "meat",
+   "bread",
+   "cheese"
+  ],
+  "avoids": []
+ },
+ "place_names": [
+  "Ironhall",
+  "Deepforge",
+  "Stonehelm",
+  "Hammerdeep",
+  "Anvilgate"
+ ],
+ "_doc": "LR-288: Чертог под горой: тан и совет старейшин, клятвы на наковальне, предки в каменных гробницах и долгая память обид.",
+ "desc": "culture.mountain_hold.desc"
+}

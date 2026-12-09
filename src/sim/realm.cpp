@@ -3,6 +3,8 @@
 
 #include "sim/caravan.hpp"
 #include "sim/data_fs.hpp"
+#include "sim/fate.hpp"
+#include "sim/world_events.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -189,6 +191,24 @@ const RealmRules& realmRules(const Content& c) {
     if (data::exists(p)) {
         data::InFile in(p);
         *r = parseRules(Json::parse(in));
+    }
+    return *cache.emplace(data::cacheKey(c.dir), std::move(r)).first->second;
+}
+
+// LR-289: the fateful events of the world (content/ai/fate.json), hot reload like the rest
+const fate::Rules& fateRules(const Content& c) {
+    static std::mutex mu;
+    static std::map<std::string, std::unique_ptr<fate::Rules>> cache;
+    static const fate::Rules kOff;
+    if (c.dir.empty()) return kOff;
+    std::lock_guard<std::mutex> lock(mu);
+    auto it = cache.find(data::cacheKey(c.dir));
+    if (it != cache.end()) return *it->second;
+    auto r = std::make_unique<fate::Rules>();
+    const fs::path p = fs::path(c.dir) / "fate.json";
+    if (data::exists(p)) {
+        data::InFile in(p);
+        *r = fate::parseRules(Json::parse(in));
     }
     return *cache.emplace(data::cacheKey(c.dir), std::move(r)).first->second;
 }
@@ -1549,7 +1569,11 @@ void economyDaily(Ctx& x) {
             const double local = 1.0 + (rng.uniform() - 0.5) * 2.0 * num(x.r.eco, "harvest_local_sd", 0.12);
             // the fields feed so many heads at full yield; more hands add little (realm.json people)
             const double hands = p.fields > 0.0 ? std::min(p.pop, p.fields) + num(x.r.ppl, "extra_hands", 0.2) * std::max(0.0, p.pop - p.fields) : p.pop;
-            const double crop = hands * yieldDays * p.land * x.s.harvest * local;
+            double crop = hands * yieldDays * p.land * x.s.harvest * local;
+            if (const fate::Rules& fr = fateRules(x.w.content()); fr.loaded && fr.enabled) {   // LR-289: lean years, a blight
+                const fate::State fs = fate::fromJson(x.w.moduleState("fate"));
+                crop *= fate::harvestMult(fr, fs, std::to_string(p.id), p.km.x / 4.0, p.km.y / 4.0, x.day / 28.0);
+            }
             p.food += crop;
             p.income["fields"] += crop * num(x.r.eco, "grain_price", 0.05);
         }
@@ -3409,6 +3433,149 @@ void countPeople(Ctx& x) {
 
 // --- the daily pass -------------------------------------------------------------------
 
+// --- LR-289: fate in the realm -----------------------------------------------------------
+// The same core as the history (fate.hpp), a step a week (a quarter of the 28-day year):
+// the settlements of the region as the core's sites (their km shrunk by realm_km_scale to the
+// history's scale), their people, what befell them; the answer applied with the realm's own
+// means (losePeople, movePeople, stores, the chronicle). On the map the touched people get
+// the event's memory through its influence nodes (world_events.hpp).
+namespace {
+
+EntityId eid(const std::string& s) { return s.empty() ? kNone : static_cast<EntityId>(std::stoull(s)); }
+
+std::vector<Character*> onMapPeople(Ctx& x, EntityId p) {
+    std::vector<Character*> out;
+    for (auto& [id, c] : x.w.characters())
+        if (c.body.alive && !c.isAnimal() && c.status.settlement == p) out.push_back(&c);
+    return out;
+}
+
+void fateDaily(Ctx& x) {
+    const fate::Rules& fr = fateRules(x.w.content());
+    if (!fr.loaded || !fr.enabled) return;
+    const int every = 7;
+    if (x.day % every != 0) return;
+    Json& slot = x.w.moduleState("fate");
+    fate::State fs = fate::fromJson(slot);
+    const double scale = 4.0;   // the realm's km per the history's km
+    const int last = slot.is_object() ? slot.value("last_day", x.day - every) : x.day - every;
+    fate::View v;
+    v.seed = x.w.seed();
+    v.now = x.day / 28.0;
+    v.dt = every / 28.0;
+    std::map<EntityId, int> deaths;
+    auto countDead = [&](const Character& c) {
+        if (!c.body.alive && !c.isAnimal() && c.standing.deathDay > last && c.standing.deathDay <= x.day)
+            ++deaths[c.status.settlement];
+    };
+    for (const auto& [id, c] : x.w.offstage()) countDead(c);
+    for (const auto& [id, c] : x.w.characters()) countDead(c);
+    for (Settlement& p : polities(x)) {
+        if (p.ruined) continue;
+        fate::Site st;
+        st.id = std::to_string(p.id);
+        st.x = p.km.x / scale;
+        st.y = p.km.y / scale;
+        std::vector<Character*> folk = p.full() ? onMapPeople(x, p.id) : residents(x, p.id);
+        std::sort(folk.begin(), folk.end(), [](const Character* a, const Character* b) { return std::to_string(a->id) < std::to_string(b->id); });
+        for (Character* c : folk) {
+            const bool adult = years(*c) >= 16;
+            st.people.push_back({std::to_string(c->id), c->traits, adult});
+            ++st.pop;
+            st.adults += adult ? 1 : 0;
+        }
+        st.deaths = deaths[p.id];
+        const double days = p.pop > 0 ? p.food / p.pop : 0.0;
+        st.famine = p.full() ? 0.0 : std::clamp(1.0 - days / 30.0, 0.0, 1.0);
+        st.piety = 0.5;
+        v.sites.push_back(std::move(st));
+    }
+    std::sort(v.sites.begin(), v.sites.end(), [](const fate::Site& a, const fate::Site& b) { return a.id < b.id; });
+    fate::Out out = fate::step(fr, fs, v);
+    for (const auto& c : out.chron) {
+        Json params = Json::object();
+        std::vector<EntityId> who;
+        for (const auto& [k, val] : c.args.items()) {
+            if ((k == "a" || k == "b") && val.is_string()) params[k == "a" ? "fig" : "fig2"] = eid(val.get<std::string>());
+            else if (k == "place" && val.is_string()) params["pol"] = eid(val.get<std::string>());
+            else if (k == "place2" && val.is_string()) params["pol2"] = eid(val.get<std::string>());
+            else if (k == "threat" || k == "faction" || k == "anchor") params[k] = val;
+            else if (k == "how" || k == "tid" || k == "omen") continue;   // in the code / the state, not the text
+            else params[k] = val;
+        }
+        for (const auto& [pid, role] : c.who) who.push_back(eid(pid));
+        if (!c.known) continue;   // a secret (a cult founded) is not news; it is in the state
+        std::string code = c.type;
+        if (c.type == "fate_strike" && c.args.value("how", "") == "held") code += "_held";
+        log(x, code, params, who);
+        const EntityId place = eid(c.site);
+        std::vector<EntityId> touched = who;
+        if (Settlement* p = pol(x, place); p && p->full())
+            for (Character* m : onMapPeople(x, p->id)) touched.push_back(m->id);
+        std::vector<std::string> nodes = c.influences;
+        if (c.type == "fate_threat_slain" || c.type == "fate_threat_repelled") nodes = {"evt_fate_deliverance"};
+        if (c.type == "fate_cult_exposed") nodes = {"evt_fate_cult"};
+        fireWorldEvent(x.w, nodes, place, touched);
+    }
+    for (const auto& e : out.eff) {
+        Settlement* p = pol(x, eid(e.site));
+        if (!p || p->ruined) continue;
+        const std::string cause = e.cause.empty() ? std::string("calamity") : e.cause;
+        if (e.kind == "deaths") {
+            const int n = static_cast<int>(std::round(e.v * std::max(0.0, p->pop)));
+            if (!p->full()) {
+                losePeople(x, *p, n, "fate_" + cause);
+            } else {
+                // on the map: the weak and the unlucky; never the player
+                std::vector<Character*> folk = onMapPeople(x, p->id);
+                Rng rng = rngOf(x, p->id, "fate:deaths:" + std::to_string(x.day));
+                for (int k = 0; k < n && !folk.empty(); ++k) {
+                    const size_t i = static_cast<size_t>(rng.irange(0, static_cast<int>(folk.size()) - 1));
+                    Character* c = folk[i];
+                    folk.erase(folk.begin() + static_cast<long>(i));
+                    if (c->controller.isPlayer()) continue;
+                    c->body.alive = false;
+                    c->body.causeOfDeath = "fate_" + cause;
+                    c->standing.deathDay = x.day;
+                    x.w.chronicle("death", {c->id}, "chronicle.death", {{"who", c->id}, {"cause", "fate_" + cause}});
+                }
+            }
+        } else if (e.kind == "kill" || e.kind == "exile") {
+            Character* c = fig(x, eid(e.person));
+            if (!c || !c->body.alive || c->controller.isPlayer()) continue;
+            if (e.kind == "kill") personDies(x, *c, "fate_" + cause);
+            else if (Settlement* to = nullptr; true) {
+                for (Settlement& q : polities(x))
+                    if (!q.ruined && q.id != p->id && !q.full() && (!to || dkm(q.km, p->km) > dkm(to->km, p->km))) to = &q;
+                if (to) c->status.settlement = c->standing.at = to->id;
+            }
+        } else if (e.kind == "food") {
+            if (!p->full()) p->food *= std::max(0.0, 1.0 - e.v);
+        } else if (e.kind == "ruin") {
+            p->wealth *= std::max(0.0, 1.0 - e.v * 0.5);
+            p->morale = clamp01(p->morale - e.v * 0.3);
+        } else if (e.kind == "flee") {
+            Settlement* to = nullptr;
+            for (Settlement& q : polities(x))
+                if (!q.ruined && q.id != p->id && !q.full() && (!to || dkm(q.km, p->km) > dkm(to->km, p->km))) to = &q;
+            if (to) movePeople(x, *p, *to, static_cast<int>(std::round(e.v * p->pop)), false, "fate");
+        } else if (e.kind == "piety" || e.kind == "drift") {
+            p->unrest = clamp01(p->unrest + 0.02);   // the realm keeps no piety yet: fear stirs people
+        } else if (e.kind == "ally") {
+            if (Settlement* q = pol(x, eid(e.site2))) {
+                for (auto [a, b] : {std::pair{p->id, q->id}, std::pair{q->id, p->id}}) {
+                    auto& vw = x.s.view(a, b);
+                    vw.opinion = std::min(1.0, vw.opinion + e.v * 0.25);
+                }
+            }
+        }
+    }
+    slot = fate::toJson(fs);
+    slot["last_day"] = x.day;
+}
+
+} // namespace
+
 void realmDaily(World& w) {
     const RealmRules& r = realmRules(w.content());
     if (!r.loaded || !r.enabled) return;
@@ -3447,6 +3614,7 @@ void realmDaily(World& w) {
     reclaims(x);
     questsDaily(x);
     wanderersDaily(x);
+    fateDaily(x);   // LR-289
     for (auto& h : hooks()) h(w, s);
     countPeople(x);
     saveRealm(w, s);
@@ -3569,6 +3737,19 @@ std::vector<std::string> realmLocKeys() {
     for (const char* c : {"raid", "battle", "quest", "executed", "murdered", "revolt", "slain", "village"})
         k.push_back(std::string("cause.") + c + ".name");
     for (const char* m : {"raided", "fought_war", "paid_tribute"}) k.push_back(std::string("memory.") + m + ".text");
+    // LR-289: fate
+    for (const char* c : {"breach", "summoning", "awakening", "earthquake", "long_winter", "drought", "horde", "plague",
+                          "rising_dead", "divine_wrath", "comet", "prophecy", "strike", "strike_held", "spread",
+                          "threat_faded", "threat_slain", "threat_repelled", "cult_exposed", "order_founded", "order_falls"})
+        k.push_back(std::string("chronicle.realm.fate_") + c);
+    for (const char* t : {"demon_host", "ancient_evil", "restless_dead", "horde", "plague"}) {
+        k.push_back(std::string("fate.threat.") + t + ".name");
+        k.push_back(std::string("cause.fate_") + t + ".name");
+    }
+    for (const char* c : {"earthquake", "sacrifice", "lightning", "cult_punished", "calamity"})
+        k.push_back(std::string("cause.fate_") + c + ".name");
+    for (const char* m : {"fate_dark_host", "fate_calamity", "fate_plague", "fate_omen", "fate_deliverance"})
+        k.push_back(std::string("memory.") + m + ".text");
     return k;
 }
 

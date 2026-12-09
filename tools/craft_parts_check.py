@@ -61,6 +61,7 @@ def parts_loc_keys(d):
     for x in d.get("name_mods", []): k.append(f"name_mod.{x['id']}")
     for x in d.get("mixture_ops", []): k.append(f"mixture_op.{x['id']}.name")
     for r in d.get("reasons", []): k.append(f"craft.parts.reason.{r}")
+    for x in d.get("part_forms", []) + d.get("part_improvised", []): k.append(f"part_form.{x['id']}.name")
     return k
 
 
@@ -355,6 +356,57 @@ def check(content: Path):
             if i in species: E.append(f"{sec} {i}: id существа в шаблоне")
             if i in mat_ids and sec not in ("part_kinds", "layer_kinds", "transforms", "operations"):
                 E.append(f"{sec} {i}: id материала в шаблоне")
+
+    # LR-277 (F1): функции, архетипы, самоделки, константы метрик
+    fn_ids = ids("part_functions")
+    names_ok = metrics | fn_ids | {"q", "parts", "form_score"}
+    ident = re.compile(r"[a-z_][a-z0-9_]*(?:\.[a-z0-9_]+)*")
+    def expr_ok(at, src, known_fns):
+        if not isinstance(src, str) or not src.strip():
+            E.append(f"{at}: пустое выражение"); return
+        if len(src) > MAX_EXPR: E.append(f"{at}: выражение длиннее {MAX_EXPR}")
+        for m in re.finditer(r"(has|count|mass|role)\(\s*([a-z_]*)\s*\)", src):
+            if m.group(2) and m.group(2) not in roles: E.append(f"{at}: {m.group(1)}({m.group(2)}) — неизвестная роль")
+        src = re.sub(r"(has|count|mass|role|tag|flaw|layer)\(\s*[a-z_]*\s*\)", "0", src)
+        bare = re.sub(r"(clamp|min|max|abs|floor|ceil|round|pow|sqrt|exp|log|lerp|sign|step)\s*\(", "(", src)
+        for m in ident.finditer(bare):
+            n = m.group(0)
+            if n in ("and", "or", "not"): continue
+            head, _, rest = n.partition(".")
+            if n in names_ok or n in known_fns: continue
+            if head in ("coverage", "gap") and rest in zones: continue
+            if head == "area" and rest in surfaces: continue
+            if head == "layer" and rest in layers: continue
+            if head in ("mat", "root") and (rest in props or rest == "count"): continue
+            if head in roles and (rest in props or rest in ("mass", "q", "count", "len")): continue
+            E.append(f"{at}: неизвестное имя {n}")
+    seen_fn = set()
+    for x in d.get("part_functions", []):
+        expr_ok(f"part_function {x.get('id')}", x.get("f"), seen_fn)
+        seen_fn.add(x.get("id"))
+    pforms = ids("part_forms")
+    for x in d.get("part_forms", []):
+        at = f"part_form {x.get('id')}"
+        if x.get("form") and x["form"] not in form_ids: E.append(f"{at}: form {x['form']} нет в forms.json")
+        if not x.get("needs"): E.append(f"{at}: нет needs")
+        for k, v in (x.get("needs") or {}).items():
+            expr_ok(at, k, fn_ids)
+            if not isinstance(v, str) or not CMP.match(v.strip()): E.append(f"{at}: условие {k}: {v!r} не сравнение")
+    imp = ids("part_improvised")
+    if not any(x.get("fn") == "any" for x in d.get("part_improvised", [])): E.append("part_improvised: нет запасной (fn any)")
+    for x in d.get("part_improvised", []):
+        if x.get("fn") != "any" and x.get("fn") not in fn_ids: E.append(f"part_improvised {x.get('id')}: нет функции {x.get('fn')}")
+        if x.get("id") in pforms: E.append(f"part_improvised {x.get('id')}: id совпадает с part_form")
+    mp = d.get("metric_params", {})
+    for k, v in mp.items():
+        if k in ("_doc", "density_by_tag", "zone_size"): continue
+        if not isinstance(v, (int, float)): E.append(f"metric_params {k}: не число")
+    for e in mp.get("density_by_tag", []):
+        if not (isinstance(e, list) and len(e) == 2 and isinstance(e[1], (int, float)) and e[1] > 0):
+            E.append(f"metric_params density_by_tag: плохая запись {e}")
+        elif e[0] not in mat_tags: W.append(f"metric_params density_by_tag: тег {e[0]} не встречается у материалов")
+    for z in mp.get("zone_size", {}):
+        if z not in zones: E.append(f"metric_params zone_size: нет зоны {z}")
 
     # локализация
     need = parts_loc_keys(d)

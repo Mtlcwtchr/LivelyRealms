@@ -1,0 +1,14 @@
+{
+ "_merge": true,
+ "races": [
+  "human",
+  "halfling",
+  "elf",
+  "half_elf",
+  "dwarf",
+  "gnome",
+  "half_orc",
+  "orc",
+  "goblin"
+ ]
+}

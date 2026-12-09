@@ -114,8 +114,17 @@
     if (d.pending) {   // LR-274: what they ask of the player's person waits for the player's answer
       const p = d.pending, ls = a => (a || []).map(g => `${g.name} ×${g.n}`).join(', ');
       const what = p.kind === 'trade' ? (p.take.length ? `${ls(p.give)} ⇄ ${ls(p.take)}` : ls(p.give)) : (p.what || '');
-      h += `<div class="ask leather"><span>${esc(p.text + (what ? ': ' + what : ''))}</span>` +
-        `<button class="btn" data-pend="1">${esc(L('ui2d.talk.ask.yes'))}</button><button class="btn" data-pend="0">${esc(L('ui2d.talk.ask.no'))}</button></div>`;
+      // LR-286: what an answer brought out (worth, pay, days), then the answers found, with chance
+      let more = '';
+      if (p.worth) more += ` | ${L('ui2d.talk.answer.worth')} ${p.worth.give}${p.worth.take ? ' ⇄ ' + p.worth.take : ''}`;
+      if (p.pay) more += ` | ${L('ui2d.talk.answer.pay')} ${p.pay}`;
+      if (p.due_days) more += ` | ${L('ui2d.talk.answer.days')} ${p.due_days}`;
+      h += `<div class="ask leather"><span>${esc(p.text + (what ? ': ' + what : '') + more)}</span>` +
+        `<button class="btn" data-pend="1">${esc(L('ui2d.talk.ask.yes'))}</button><button class="btn" data-pend="0">${esc(L('ui2d.talk.ask.no'))}</button>`;
+      for (const a of (p.answers || []))
+        h += a.result ? `<button class="btn" disabled>${esc(a.text)} · ${esc(L(a.result === 'ok' ? 'ui2d.talk.answer.ok' : 'ui2d.talk.answer.fail'))}</button>`
+                      : `<button class="btn" data-variant="${esc(a.id)}">${esc(a.text)} · ${Math.round(a.chance * 100)}%</button>`;
+      h += `</div>`;
     }
     // LR-274: orders: hand over a made one; order what they make (price / chance)
     for (const o of (d.orders || [])) if (o.can_deliver)
@@ -123,6 +132,11 @@
     if ((d.orderable || []).length) {
       h += `<div class="ask leather"><span>${esc(L('ui2d.talk.order.place'))}:</span>`;
       for (const o of d.orderable) h += `<button class="btn" data-order="${esc(o.item)}">${esc(o.name)} · ${o.price} · ${Math.round(o.chance * 100)}%</button>`;
+      h += `</div>`;
+    }
+    if ((d.hireable || []).length) {   // LR-286: hire them for the household's work
+      h += `<div class="ask leather"><span>${esc(L('ui2d.talk.hire.place'))}:</span>`;
+      for (const o of d.hireable) h += `<button class="btn" data-hire="${esc(o.task)}" data-price="${o.price}" data-days="${o.days}">${esc(o.name)} · ${o.price} · ${o.days} · ${Math.round(o.chance * 100)}%</button>`;
       h += `</div>`;
     }
     // topics | acts
@@ -173,6 +187,10 @@
       G.cmd({ op: 'cmd', type: 'answer_social', args: { id: G.me, accept: b.dataset.ans === '1' } }).then(r => { if (r.result) G.toast(r.text || r.result); loadTalk(w); });
     for (const b of body.querySelectorAll('[data-pend]')) b.onclick = () =>
       G.cmd({ op: 'cmd', type: 'answer_ask', args: { id: G.me, accept: b.dataset.pend === '1', from: talk.id } }).then(r => { if (r.result) G.toast(r.text || r.result); loadTalk(w); });
+    for (const b of body.querySelectorAll('[data-variant]')) b.onclick = () =>
+      G.cmd({ op: 'cmd', type: 'answer_ask', args: { id: G.me, variant: b.dataset.variant, from: talk.id } }).then(r => { if (r.result) G.toast(r.text || r.result); loadTalk(w); });
+    for (const b of body.querySelectorAll('[data-hire]')) b.onclick = () =>
+      G.cmd({ op: 'cmd', type: 'order_place', args: { id: G.me, maker: talk.id, kind: 'work', task: b.dataset.hire, price: Number(b.dataset.price), days: Number(b.dataset.days) } }).then(r => { if (r.result) G.toast(r.text || r.result); loadTalk(w); });
     for (const b of body.querySelectorAll('[data-deliver]')) b.onclick = () =>
       G.cmd({ op: 'cmd', type: 'order_deliver', args: { id: G.me, order: Number(b.dataset.deliver) } }).then(r => { if (r.result) G.toast(r.text || r.result); loadTalk(w); });
     for (const b of body.querySelectorAll('[data-order]')) b.onclick = () =>

@@ -5,6 +5,7 @@
 
 #include "sim/ai.hpp"
 #include "sim/amends.hpp"
+#include "sim/ask_answers.hpp"
 #include "sim/character.hpp"
 #include "sim/dialogue_say.hpp"
 #include "sim/orders.hpp"
@@ -74,6 +75,12 @@ bool handle(World& w, Command& cmd) {
     if (!c->controller.isPlayer() || (byPlayer && c->controller.playerId != playerOf(cmd)))
         throw std::runtime_error("not controlled by player");
     std::string why;
+    if (const std::string v = cmd.args.value("variant", std::string()); !v.empty()) {
+        bool won = false;
+        if (!answerWith(w, *c, v, won, why, cmd.args.value("from", kNone))) cmd.result = "rejected:" + why;
+        else if (!won) cmd.result = "answer_failed:" + v;
+        return true;
+    }
     if (!answerAsk(w, *c, cmd.args.value("accept", false), why, cmd.args.value("from", kNone)))
         cmd.result = "rejected:" + why;
     return true;
@@ -111,6 +118,14 @@ const Json* pendingAsk(const World& w, const Character& player, EntityId from) {
     return nullptr;
 }
 
+Json* pendingAskMut(const World& w, Character& player, EntityId from) {
+    Json* asks = asksOf(player);
+    if (!asks) return nullptr;
+    for (Json& a : *asks)
+        if ((from == kNone || a.value("from", kNone) == from) && live(w, a)) return &a;
+    return nullptr;
+}
+
 bool answerAsk(World& w, Character& player, bool accept, std::string& why, EntityId from) {
     Json* asks = asksOf(player);
     if (!asks) return why = "no_ask", false;
@@ -128,6 +143,8 @@ bool answerAsk(World& w, Character& player, bool accept, std::string& why, Entit
     else if (accept && kind == "favor") ok = favorYes(w, player, *f, ask, why);
     else if (accept && kind == "help") ok = helpYes(w, player, *f, ask, why);
     if (!ok) return false;   // a yes that cannot be done: the ask stays, the player may say no
+    // LR-286: a pay the player asked for and got (ask_answers ask_pay) is handed over with the yes
+    if (accept && ask.value("pay", 0) > 0) payCoins(*f, player, ask.value("pay", 0), w.content());
     if (!accept && kind != "apology" && kind != "order") {
         w.remember(*f, MemoryEntry{0, "was_refused", {player.id}, kNone, -0.2, 0.0, "seen", 1.0});
         if (kind != "trade") sayRefusal(w, player, *f, "consent", "ui2d.talk.ask." + kind);

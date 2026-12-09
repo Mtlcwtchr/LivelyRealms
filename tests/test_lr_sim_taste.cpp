@@ -322,7 +322,7 @@ TEST(lr_sim_taste_eat_in_the_world) {
 // --- T3: the tavern ---------------------------------------------------------------------
 
 namespace {
-std::string coinOf(const Content& ct) {
+std::string coinIdOf(const Content& ct) {
     for (const auto& [id, d] : ct.items)
         if (std::find(d.tags.begin(), d.tags.end(), "money") != d.tags.end()) return id;
     return "";
@@ -377,7 +377,7 @@ TEST(lr_sim_taste_tavern_choice_tip_and_knowledge) {
     CHECK(placeScore(w, *guest, a, 30.0) < before);
     guest->tasteLife.places.erase(a.id);
     // a meal of the loved dish: a tip in coin when it pleased enough, the place remembered
-    const std::string coin = coinOf(ct);
+    const std::string coin = coinIdOf(ct);
     guest->inventory[coin] = 20;
     b.inventory[coin] = 0;
     guest->tasteLife.recent.clear();
@@ -607,7 +607,7 @@ TEST(lr_sim_taste_buys_liked_gear_and_orders_with_wishes) {
     so.type = "set_occupation";
     so.args = {{"id", me->id}, {"role", "smith"}};
     CHECK_EQ(w.applyNow(so).result, std::string("ok"));
-    const std::string coin = coinOf(ct);
+    const std::string coin = coinIdOf(ct);
     me->inventory[hi] = 1;
     npc->inventory.clear();
     npc->worn.clear();

@@ -1,0 +1,11 @@
+{
+ "_merge": true,
+ "style_sets": {
+  "feudal": "forest",
+  "burgher": "forest",
+  "timber": "forest",
+  "elven": "forest",
+  "burrow": "forest",
+  "horde": "steppe"
+ }
+}

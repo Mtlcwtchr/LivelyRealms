@@ -521,5 +521,32 @@
  "say.news.discuss.kind.dragon": [
   "The dragon is slain: {news_lc}. We can breathe again.",
   "{news}. Now that was a deed."
+ ],
+ "say.news.tell.kind.fate_doom": [
+  "Ill news, {listener}! {news}.",
+  "Have you heard? {news}. Gods, what will become of us…",
+  "Dark tidings: {news_lc}. Keep close to your own."
+ ],
+ "say.news.discuss.kind.fate_doom": [
+  "{news}. They say it is only the beginning.",
+  "No good will come of it: {news_lc}.",
+  "{news}. I can't sleep at night anymore."
+ ],
+ "say.news.tell.kind.fate_hope": [
+  "Good news, {listener}! {news}.",
+  "Rejoice: {news_lc}!"
+ ],
+ "say.news.discuss.kind.fate_hope": [
+  "{news}. There are still brave folk in the world.",
+  "We can breathe at last: {news_lc}.",
+  "{news}. They'll make songs of it, mark my words."
+ ],
+ "say.news.tell.kind.fate_omen": [
+  "Did you see the sign? {news}.",
+  "{news}. The old ones say it's no accident."
+ ],
+ "say.news.discuss.kind.fate_omen": [
+  "{news}. Who knows what it portends.",
+  "Omens don't lie: {news_lc}. We must be ready."
  ]
 }

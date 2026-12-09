@@ -1,5 +1,6 @@
 // Building from modules and the colony's mandate (sim/building.hpp).
 
+#include "sim/orders.hpp"
 #include "sim/building.hpp"
 #include "sim/rooms.hpp"
 
@@ -473,12 +474,14 @@ double siteValue(const World& w, const Character& c, const WorldObject* site, co
 }
 
 double buildValue(const World& w, const Character& c, const std::string& key) {
-    if (c.status.family == kNone) return 0.0;
+    // LR-286: a hired hand weighs the sites of the household it works for
+    const EntityId fam = hiredFamily(c) != kNone ? hiredFamily(c) : c.status.family;
+    if (fam == kNone) return 0.0;
     int sites = 0, readyN = 0;
     std::map<std::string, int> need;
     const EntityId town = c.status.settlement;
     for (const auto& [id, p] : w.pieces()) {
-        if ((p.family != c.status.family && (town == kNone || p.family != town)) || p.built) continue;
+        if ((p.family != fam && (town == kNone || p.family != town)) || p.built) continue;
         ++sites;
         if (ready(w, p)) ++readyN;
         for (const auto& [k, v] : missingOf(w, p)) need[k] += v;

@@ -1,0 +1,144 @@
+{
+ "_doc": "LR-288: лики Сил пояса ashlands сеттинга фэнтези (формат content/pantheon/liks).",
+ "belt": "ashlands",
+ "liks": [
+  {
+   "id": "gorrakh",
+   "power": "war",
+   "also": [
+    "sky_storm"
+   ],
+   "character": {
+    "wrath": 0.9,
+    "mercy": 0.2,
+    "pride": 0.8,
+    "jealousy": 0.6,
+    "generosity": 0.4,
+    "cunning": 0.3,
+    "aloof": 0.3
+   },
+   "loves": [
+    "duel",
+    "won_contest",
+    "rite"
+   ],
+   "hates": [
+    "surrendered"
+   ],
+   "wants": [
+    "meat"
+   ],
+   "epithets": [
+    "redfang"
+   ],
+   "rivals": [
+    "aurelion"
+   ],
+   "allies": [],
+   "phase": 1
+  },
+  {
+   "id": "uzgra",
+   "power": "vengeance",
+   "also": [
+    "moon_hunt"
+   ],
+   "character": {
+    "wrath": 0.8,
+    "mercy": 0.3,
+    "pride": 0.6,
+    "jealousy": 0.6,
+    "generosity": 0.3,
+    "cunning": 0.5,
+    "aloof": 0.5
+   },
+   "loves": [
+    "good_hunt",
+    "duel"
+   ],
+   "hates": [
+    "surrendered",
+    "lied"
+   ],
+   "wants": [
+    "meat",
+    "dried_meat"
+   ],
+   "epithets": [
+    "bloodmoon"
+   ],
+   "rivals": [],
+   "allies": [
+    "gorrakh"
+   ],
+   "phase": 1
+  },
+  {
+   "id": "snikket",
+   "power": "road",
+   "also": [
+    "wine"
+   ],
+   "character": {
+    "wrath": 0.3,
+    "mercy": 0.4,
+    "pride": 0.4,
+    "jealousy": 0.5,
+    "generosity": 0.4,
+    "cunning": 1.0,
+    "aloof": 0.5
+   },
+   "loves": [
+    "stole",
+    "played_game",
+    "good_chat"
+   ],
+   "hates": [
+    "refused"
+   ],
+   "wants": [
+    "coin",
+    "meat"
+   ],
+   "epithets": [
+    "grin"
+   ],
+   "rivals": [],
+   "allies": [],
+   "phase": 1
+  },
+  {
+   "id": "ignar",
+   "power": "fate",
+   "also": [
+    "forge"
+   ],
+   "character": {
+    "wrath": 0.7,
+    "mercy": 0.2,
+    "pride": 1.0,
+    "jealousy": 0.8,
+    "generosity": 0.2,
+    "cunning": 0.6,
+    "aloof": 0.9
+   },
+   "loves": [
+    "rite",
+    "claimed"
+   ],
+   "hates": [
+    "stole"
+   ],
+   "wants": [
+    "coin",
+    "iron_bar"
+   ],
+   "epithets": [
+    "firstflame"
+   ],
+   "rivals": [],
+   "allies": [],
+   "phase": 1
+  }
+ ]
+}

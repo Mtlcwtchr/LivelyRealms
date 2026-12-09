@@ -7,6 +7,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <stdexcept>
 
 #include "sim/ai.hpp"
@@ -30,10 +31,23 @@ struct OrderKind {
     std::vector<Effect> onDone, onBreach;
 };
 
+struct WorkTask {
+    std::string task, skill;
+    std::vector<Condition> when;
+    double min = 0.0;
+    int days = 1;
+};
+
 struct OrderRules {
+    std::vector<WorkTask> work;
+    std::map<std::string, double> hire;
     std::map<std::string, double> cfg;
     std::map<std::string, double> chance;
     std::map<std::string, OrderKind> kinds;
+    double hireAt() const {
+        auto it = hire.find("at_tick");
+        return it == hire.end() ? 30.0 : it->second;
+    }
     double c(const std::string& k, double def) const {
         auto it = cfg.find(k);
         return it == cfg.end() ? def : it->second;
@@ -78,6 +92,18 @@ const OrderRules* rulesOf(const Content& c) {
         const Json kinds = j.value("kinds", Json::object());
         for (const auto& [k, kj] : kinds.items())
             r->kinds[k] = OrderKind{effs(kj.value("on_done", Json::array())), effs(kj.value("on_breach", Json::array()))};
+        r->hire = nums(j.value("hire", Json::object()));
+        const Json wt = j.value("work_tasks", Json::array());
+        for (const Json& t : wt) {
+            WorkTask x;
+            x.task = t.value("task", std::string());
+            x.skill = t.value("skill", std::string());
+            x.min = t.value("min", 0.0);
+            x.days = std::max(1, t.value("days", 1));
+            for (const Json& c : t.value("when", Json::array()))
+                if (c.is_string()) x.when.push_back(parseCondition(c.get<std::string>()));
+            r->work.push_back(std::move(x));
+        }
     }
     const OrderRules* out = r.get();
     cache[data::cacheKey(c.dir)] = std::move(r);
@@ -132,13 +158,29 @@ void save(World& w, const Order& o) {
     else stateOf(w)["list"].push_back(toJson(o));
 }
 
-bool person(const Character* c) { return c && c->body.alive && !c->isAnimal(); }
+} // namespace
 
 std::string coinOf(const Content& C) {
     for (const auto& [id, d] : C.items)
         if (std::find(d.tags.begin(), d.tags.end(), "money") != d.tags.end()) return id;
     return "coin";
 }
+
+namespace {
+
+double skillOf(const Character& c, const std::string& id) {
+    auto it = c.skills.find(id);
+    return it == c.skills.end() ? 0.0 : it->second;
+}
+
+bool whenHolds(const World& w, const Character& c, const WorkTask& t) {
+    const EvalCtx x{w, c};
+    for (const Condition& k : t.when)
+        if (!evalCondition(x, k)) return false;
+    return true;
+}
+
+bool person(const Character* c) { return c && c->body.alive && !c->isAnimal(); }
 
 void pay(Character& from, Character& to, const std::string& coin, int n) {
     if (n <= 0) return;
@@ -165,6 +207,8 @@ void open(World& w, Order& o, Character& client, Character& maker) {
     o.status = "open";
     pay(client, maker, coin, o.advance);
     o.paid = std::min(o.advance, o.paid + o.advance);
+    if (o.kind == "work") // LR-286: the hand works for the client's household until the due day
+        maker.deal["hired"] = {{"family", client.status.family}, {"order", o.id}, {"acts", 0}};
     if (!maker.controller.isPlayer()) {
         // a maker who has the thing already brings it; else sets to make it
         const std::string task = o.kind == "make" ? (maker.has(o.item) >= o.n ? "" : o.via) : o.task;
@@ -183,6 +227,8 @@ void open(World& w, Order& o, Character& client, Character& maker) {
 void finish(World& w, Order& o, Character& client, Character& maker, bool done) {
     const OrderRules* R = rulesOf(w.content());
     o.status = done ? "done" : "broken";
+    if (maker.deal.is_object() && maker.deal.contains("hired") && maker.deal["hired"].value("order", 0) == o.id)
+        maker.deal.erase("hired");
     if (R)
         if (auto k = R->kinds.find(o.kind); k != R->kinds.end())
             applyEffectList(w, maker, done ? k->second.onDone : k->second.onBreach, nullptr, &client, nullptr);
@@ -305,6 +351,11 @@ double orderChance(const World& w, const Character& client, const Character& mak
         p -= R->ch("enmity", 0.4) * rel->second.enmity;
     }
     p += R->ch("busy_per_order", -0.15) * openCount(w, maker.id);
+    if (o.kind == "work") {
+        if (hiredFamily(maker) != kNone) return 0.0; // works for someone already
+        for (const WorkTask& t : R->work)
+            if (t.task == o.task && !t.skill.empty() && skillOf(maker, t.skill) < t.min) return 0.0;
+    }
     return std::clamp(p, R->ch("min", 0.02), R->ch("max", 0.97));
 }
 
@@ -335,6 +386,7 @@ bool placeOrder(World& w, Character& client, Character& maker, Order o, std::str
         Json a = traceOf(o);
         a["due_days"] = std::max<Tick>(1, (o.due - w.now()) / kTicksPerDay);
         if (!o.wish.empty()) a["wish"] = o.wish; // LR-273
+        a["order_kind"] = o.kind; // postAsk's own kind is "order"
         postAsk(w, maker, client, "order", a);
         return true;
     }
@@ -419,9 +471,64 @@ void orderDelivered(World& w, Character& maker, Character& client, const std::st
     }
 }
 
+// LR-286: once a day a household with more work than hands (work_tasks when) may hire
+// one: the best hand nearby by skill and liking, the player's person too (it answers).
+void hireTick(World& w, const OrderRules& R) {
+    if (R.work.empty()) return;
+    const double chance = R.hire.count("chance_per_day") ? R.hire.at("chance_per_day") : 0.25;
+    const double range = R.hire.count("range_m") ? R.hire.at("range_m") : 80.0;
+    const double perDay = R.c("work_price_per_day", 6);
+    std::set<EntityId> asked; // families that hire or have a hand already
+    const Json& st = w.moduleState("orders");
+    const Json list = st.is_object() ? st.value("list", Json::array()) : Json::array();
+    for (const Json& j : list) {
+        const Order o = fromJson(j);
+        if (o.kind != "work" || (o.status != "asked" && o.status != "open")) continue;
+        if (const Character* c = w.character(o.client)) asked.insert(c->status.family);
+    }
+    std::vector<EntityId> clients;
+    for (const auto& [id, c] : w.characters())
+        if (person(&c) && !c.controller.isPlayer() && c.body.stage() == "adult" && c.status.family != kNone &&
+            hiredFamily(c) == kNone && !asked.count(c.status.family))
+            clients.push_back(id);
+    for (EntityId cid : clients) {
+        Character* c = w.character(cid);
+        if (!c || asked.count(c->status.family)) continue;
+        Rng r = agentRng(w.seed(), cid, w.now(), "hire");
+        if (r.uniform() >= chance) continue;
+        for (const WorkTask& t : R.work) {
+            if (!whenHolds(w, *c, t)) continue;
+            asked.insert(c->status.family);
+            Character* best = nullptr;
+            double bestScore = -1e9;
+            for (auto& [wid, h] : w.characters()) {
+                if (!person(&h) || h.id == c->id || h.status.family == c->status.family || h.body.stage() != "adult")
+                    continue;
+                if (hiredFamily(h) != kNone || dist(h.pos, c->pos) > range) continue;
+                const double sk = t.skill.empty() ? 0.0 : skillOf(h, t.skill);
+                if (sk < t.min) continue;
+                auto rel = c->relations.find(h.id);
+                const double score = sk + (rel == c->relations.end() ? 0.0 : 0.3 * rel->second.affinity - 0.5 * rel->second.enmity);
+                if (score > bestScore) bestScore = score, best = &h;
+            }
+            if (!best) break;
+            Order o;
+            o.kind = "work";
+            o.task = t.task;
+            o.due = w.now() + static_cast<Tick>(t.days) * kTicksPerDay;
+            o.price = static_cast<int>(std::lround(perDay * t.days));
+            std::string why;
+            if (placeOrder(w, *c, *best, o, why))
+                trace(w, *c, 'S', "order.hire", {{"who", best->id}, {"task", t.task}});
+            break;
+        }
+    }
+}
+
 void ordersTick(World& w) {
     const OrderRules* R = rulesOf(w.content());
     if (!R) return;
+    if (w.now() > 0 && w.now() % kTicksPerDay == static_cast<Tick>(R->hireAt())) hireTick(w, *R);
     const Tick period = std::max<Tick>(1, static_cast<Tick>(R->c("period_ticks", 6)));
     if (w.now() == 0 || w.now() % period != 0) return;
     Json* s = w.moduleState("orders").is_object() ? &w.moduleState("orders") : nullptr;
@@ -452,9 +559,14 @@ void ordersTick(World& w) {
                     startTrade(w, *maker, *client, of, false, why);
                 }
             } else if (o.kind == "work" && w.now() >= o.due) {
-                pay(*client, *maker, coinOf(w.content()), o.price - o.paid);
-                o.paid = o.price;
-                finish(w, o, *client, *maker, true);
+                // LR-286: paid for work done on the client's things (acts counted), else broken
+                const int acts = maker->deal.contains("hired") ? maker->deal["hired"].value("acts", 0) : 0;
+                const bool done = acts >= static_cast<int>(R->c("work_min_acts", 2));
+                if (done) {
+                    pay(*client, *maker, coinOf(w.content()), o.price - o.paid);
+                    o.paid = o.price;
+                }
+                finish(w, o, *client, *maker, done);
             } else if (w.now() >= o.due) {
                 finish(w, o, *client, *maker, false);
             }
@@ -468,6 +580,56 @@ void ordersTick(World& w) {
 void installOrders(World& w) { w.addCommandHandler(handle); }
 
 // player_asks: kind order
+bool reviseOrder(World& w, int id, int price, Tick due) {
+    const OrderRules* R = rulesOf(w.content());
+    Json* j = findJson(w, id);
+    if (!R || !j) return false;
+    Order o = fromJson(*j);
+    if (o.status != "asked") return false;
+    o.price = std::max(0, price);
+    o.advance = static_cast<int>(std::lround(o.price * R->c("advance_share", 0.3)));
+    o.due = std::max(due, w.now() + kTicksPerDay / 4);
+    save(w, o);
+    return true;
+}
+
+EntityId hiredFamily(const Character& c) {
+    if (!c.deal.is_object() || !c.deal.contains("hired") || !c.deal["hired"].is_object()) return kNone;
+    return c.deal["hired"].value("family", kNone);
+}
+
+void hiredActDone(Character& c, EntityId family) {
+    if (family == kNone || family == c.status.family || hiredFamily(c) != family) return;
+    Json& h = c.deal["hired"];
+    h["acts"] = h.value("acts", 0) + 1;
+}
+
+std::vector<HireOffer> hireOffers(const World& w, const Character& client, const Character& worker) {
+    std::vector<HireOffer> out;
+    const OrderRules* R = rulesOf(w.content());
+    if (!R || client.id == worker.id) return out;
+    for (const WorkTask& t : R->work) {
+        if (!whenHolds(w, client, t)) continue;
+        if (!t.skill.empty() && skillOf(worker, t.skill) < t.min) continue;
+        HireOffer h;
+        h.task = t.task;
+        h.days = t.days;
+        h.price = static_cast<int>(std::lround(R->c("work_price_per_day", 6) * t.days));
+        if (!worker.controller.isPlayer()) {
+            Order o;
+            o.kind = "work";
+            o.task = t.task;
+            o.price = h.price;
+            o.due = w.now() + static_cast<Tick>(t.days) * kTicksPerDay;
+            h.chance = orderChance(w, client, worker, o);
+        }
+        out.push_back(h);
+    }
+    return out;
+}
+
+void payCoins(Character& from, Character& to, int n, const Content& C) { pay(from, to, coinOf(C), n); }
+
 bool orderAskAnswered(World& w, Character& maker, Character& client, const Json& ask, bool accept, std::string& why) {
     return orderAnswered(w, maker, client, ask.value("order", 0), accept, why);
 }

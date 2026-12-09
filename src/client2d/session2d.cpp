@@ -107,6 +107,7 @@ NewGame NewGame::fromJson(const Json& j, std::uint64_t fallbackSeed) {
     g.belt = j.value("belt", std::string()); // checked against the belts by worldgen (unknown = home)
     g.region = j.value("region", std::string());   // LR-189: checked against new_lineage.json
     g.harsh = j.value("harsh", std::string());
+    g.setting = j.value("setting", std::string());   // LR-288: checked by the game (an unknown one keeps the setting in play)
     return g;
 }
 
@@ -118,6 +119,19 @@ const Json& worldSizes() {
         {{"id", "large"}, {"size_m", 16000}, {"families", 6}, {"people", {4, 7}}},
     });
     return sizes;
+}
+
+Json settingsJson(const ViewText& t) {
+    Json out = Json::array();
+    for (const Json& m : sim::data::listSettings()) {
+        const std::string id = m.value("id", std::string());
+        out.push_back({{"id", id},
+                       {"name", uiTextOr(t, m.value("name", "setting." + id + ".name"), id)},
+                       {"desc", uiTextOr(t, m.value("desc", "setting." + id + ".desc"), "")},
+                       {"tech", uiTextOr(t, "setting.tech." + m.value("tech_level", std::string()), "")},
+                       {"current", id == sim::data::setting()}});
+    }
+    return out;
 }
 
 Json newGameOptions(const Content& c, const ViewText& t, const NewGame& d) {
@@ -215,7 +229,7 @@ Json newGameOptions(const Content& c, const ViewText& t, const NewGame& d) {
     lineage["harshness"] = opts("harshness", "ui2d.nl.harsh.");
     lineage["default_harshness"] = L.value("default_harshness", std::string());
     return {{"sizes", sizes}, {"seasons", seasons}, {"belts", belts}, {"backstories", backs}, {"defaults", d.toJson()}, {"create", creationJson(c, t)},
-            {"lineage", lineage}};
+            {"lineage", lineage}, {"settings", settingsJson(t)}, {"setting", sim::data::setting()}};
 }
 
 Json creationJson(const Content& c, const ViewText& t) {
@@ -276,6 +290,7 @@ Json worldConfig(const Json& base, const NewGame& g) {
         cfg["season"] = g.season;
     }
     if (!g.belt.empty()) cfg["belt"] = g.belt; // LR-166
+    if (!sim::data::setting().empty()) cfg["setting"] = sim::data::setting(); // LR-288: what the world was made in
     cfg["seed"] = g.seed;
     if (!cfg.contains("village_site")) cfg["village_plan"] = true;   // roads, lots, houses of pieces
     return cfg;

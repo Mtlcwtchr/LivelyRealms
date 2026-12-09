@@ -1,0 +1,194 @@
+{
+ "_doc": "LR-288: пояса континента сеттинга «средневековое фэнтези» (формат content/world/belts.json, LR-166).",
+ "home": "heartland",
+ "belt_km": 70,
+ "belts": {
+  "heartland": {
+   "order": 1,
+   "at": [
+    0,
+    0
+   ],
+   "radius_km": 28,
+   "map_culture": "crown_village",
+   "climate": "temperate",
+   "cultures": [
+    "crown_village",
+    "free_city",
+    "outlaw_band"
+   ],
+   "layout": [
+    {
+     "template": "town",
+     "culture": "free_city"
+    },
+    {
+     "template": "village",
+     "culture": "crown_village"
+    },
+    {
+     "template": "village",
+     "culture": "crown_village"
+    },
+    {
+     "template": "keep",
+     "culture": "crown_village"
+    },
+    {
+     "template": "monastery",
+     "culture": "crown_village"
+    },
+    {
+     "template": "bandit_camp",
+     "culture": "outlaw_band"
+    }
+   ]
+  },
+  "greenwood": {
+   "order": 2,
+   "at": [
+    0,
+    1
+   ],
+   "radius_km": 26,
+   "map_culture": "warden_lodge",
+   "climate": "temperate",
+   "cultures": [
+    "warden_lodge",
+    "elven_court"
+   ],
+   "layout": [
+    {
+     "template": "village",
+     "culture": "warden_lodge"
+    },
+    {
+     "template": "village",
+     "culture": "warden_lodge"
+    },
+    {
+     "template": "monastery",
+     "culture": "warden_lodge"
+    },
+    {
+     "template": "elf_grove",
+     "culture": "elven_court"
+    },
+    {
+     "template": "elf_grove",
+     "culture": "elven_court"
+    }
+   ]
+  },
+  "dales": {
+   "order": 3,
+   "at": [
+    -1,
+    0.2
+   ],
+   "radius_km": 22,
+   "map_culture": "dale_halflings",
+   "climate": "temperate",
+   "cultures": [
+    "dale_halflings",
+    "crown_village"
+   ],
+   "layout": [
+    {
+     "template": "village",
+     "culture": "dale_halflings"
+    },
+    {
+     "template": "village",
+     "culture": "dale_halflings"
+    },
+    {
+     "template": "village",
+     "culture": "dale_halflings"
+    },
+    {
+     "template": "keep",
+     "culture": "crown_village"
+    }
+   ]
+  },
+  "ironpeaks": {
+   "order": 4,
+   "at": [
+    0.8,
+    1.6
+   ],
+   "radius_km": 26,
+   "map_culture": "mountain_hold",
+   "climate": "cold",
+   "cultures": [
+    "mountain_hold",
+    "gnome_warren",
+    "ogre_clan"
+   ],
+   "layout": [
+    {
+     "template": "dwarf_hold",
+     "culture": "mountain_hold"
+    },
+    {
+     "template": "dwarf_hold",
+     "culture": "mountain_hold"
+    },
+    {
+     "template": "village",
+     "culture": "gnome_warren"
+    },
+    {
+     "template": "village",
+     "culture": "mountain_hold"
+    },
+    {
+     "template": "orc_hold",
+     "culture": "ogre_clan"
+    }
+   ]
+  },
+  "ashlands": {
+   "order": 5,
+   "at": [
+    1.3,
+    0.2
+   ],
+   "radius_km": 28,
+   "map_culture": "orc_horde",
+   "climate": "dry",
+   "cultures": [
+    "orc_horde",
+    "goblin_warren",
+    "wyrm_lair"
+   ],
+   "layout": [
+    {
+     "template": "orc_hold",
+     "culture": "orc_horde"
+    },
+    {
+     "template": "orc_hold",
+     "culture": "orc_horde"
+    },
+    {
+     "template": "village",
+     "culture": "orc_horde"
+    },
+    {
+     "template": "goblin_warren",
+     "culture": "goblin_warren"
+    },
+    {
+     "template": "goblin_warren",
+     "culture": "goblin_warren"
+    },
+    {
+     "template": "dragon_lair",
+     "culture": "wyrm_lair"
+    }
+   ]
+  }
+ }
+}

@@ -379,5 +379,88 @@
  "craft.parts.reason.pattern_count": "столько не поместится",
  "craft.parts.reason.no_tool": "нужен инструмент",
  "craft.parts.reason.not_fixed": "не закреплено",
- "craft.parts.reason.no_pattern_match": "ничего не вышло"
+ "craft.parts.reason.no_pattern_match": "ничего не вышло",
+ "metric.tip_point.name": "остриё на конце",
+ "metric.head_mass.name": "вес навершия",
+ "metric.head_ratio.name": "доля навершия",
+ "metric.grip_pos.name": "место хвата",
+ "metric.value.name": "украшенность",
+ "part_form.shield.name": {
+  "nom": "щит",
+  "g": "m"
+ },
+ "part_form.body_armor.name": {
+  "nom": "доспех",
+  "g": "m"
+ },
+ "part_form.helm.name": {
+  "nom": "шлем",
+  "g": "m"
+ },
+ "part_form.spear.name": {
+  "nom": "копьё",
+  "g": "n"
+ },
+ "part_form.club.name": {
+  "nom": "дубина",
+  "g": "f"
+ },
+ "part_form.axe.name": {
+  "nom": "топор",
+  "g": "m"
+ },
+ "part_form.knife.name": {
+  "nom": "нож",
+  "g": "m"
+ },
+ "part_form.staff.name": {
+  "nom": "посох",
+  "g": "m"
+ },
+ "part_form.vessel.name": {
+  "nom": "сосуд",
+  "g": "m"
+ },
+ "part_form.pail.name": {
+  "nom": "ведро",
+  "g": "n"
+ },
+ "part_form.ornament.name": {
+  "nom": "украшение",
+  "g": "n"
+ },
+ "part_form.improvised_guard.name": {
+  "nom": "что-то для защиты",
+  "g": "n"
+ },
+ "part_form.improvised_striker.name": {
+  "nom": "что-то ударное",
+  "g": "n"
+ },
+ "part_form.improvised_cutter.name": {
+  "nom": "что-то режущее",
+  "g": "n"
+ },
+ "part_form.improvised_pricker.name": {
+  "nom": "что-то колющее",
+  "g": "n"
+ },
+ "part_form.improvised_wrap.name": {
+  "nom": "что-то на тело",
+  "g": "n"
+ },
+ "part_form.improvised_container.name": {
+  "nom": "что-то для хранения",
+  "g": "n"
+ },
+ "part_form.improvised_trinket.name": {
+  "nom": "безделица",
+  "g": "f"
+ },
+ "part_form.improvised_object.name": {
+  "nom": "непонятная штука",
+  "g": "f"
+ },
+ "craft.parts.reason.too_small": "не хватает размера",
+ "craft.parts.name.after": "{base}, {mods}"
 }

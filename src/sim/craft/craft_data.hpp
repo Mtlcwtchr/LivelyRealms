@@ -9,6 +9,7 @@
 
 #include "sim/core.hpp"
 #include "sim/craft/craft_expr.hpp"
+#include "sim/craft/parts_data.hpp"
 
 namespace lr::sim::craft {
 
@@ -320,6 +321,7 @@ struct CraftData {
     CraftConfig cfg;
     std::map<std::string, AspectInfo> aspects; // AL-117: empty when content/magic is absent
     MagicCraftConfig magic;
+    PartsData parts; // LR-277: crafting from parts (parts.json); empty when the file is absent
     std::vector<std::string> errors, warnings;
     bool loaded = false;
 

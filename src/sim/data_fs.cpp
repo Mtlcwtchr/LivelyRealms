@@ -29,6 +29,11 @@ struct State {
     int nextId = 1;
     // mountDefault's mod folders: watched too, so a mod dropped in while the game runs joins
     std::vector<std::string> modRoots, extraLayers;
+    // LR-288: the world's setting - a layer content/settings/<id>/ right over the base (under the
+    // mods), and the base paths its setting.json hides ("species/cultures/" = a folder)
+    std::string setting, settingDir;
+    std::vector<std::string> modLayers;          // the layers mount() was given (mods)
+    std::vector<std::string> hide, keep;         // relative to the base
 };
 
 State& st() {
@@ -69,6 +74,23 @@ bool relOf(const State& s, const std::string& p, std::string& rel) {
     return false;
 }
 
+// LR-288: does the setting hide this base path (a file, or anything under a hidden folder)?
+bool underAny(const std::vector<std::string>& list, const std::string& rel) {
+    for (const auto& h : list) {
+        if (h.empty()) continue;
+        if (h.back() == '/') {
+            if (rel.compare(0, h.size(), h) == 0 || rel + "/" == h) return true;
+        } else if (rel == h)
+            return true;
+    }
+    return false;
+}
+bool hiddenRel(const State& s, const std::string& rel) {
+    return !s.hide.empty() && !rel.empty() && underAny(s.hide, rel) && !underAny(s.keep, rel);
+}
+// a whole base folder hidden (listings skip the base's copy of it)
+bool hiddenDir(const State& s, const std::string& rel) { return hiddenRel(s, rel.empty() ? rel : rel + "/"); }
+
 // Every real file a content path stands for, lowest layer first (only existing ones).
 std::vector<std::string> stackOf(State& s, const std::string& p, bool watch) {
     std::vector<std::string> out;
@@ -86,7 +108,7 @@ std::vector<std::string> stackOf(State& s, const std::string& p, bool watch) {
         if (watch) s.files[real] = stamp;
         if (stamp != -1) out.push_back(real);
     };
-    consider(s.root);
+    if (!hiddenRel(s, rel)) consider(s.root); // LR-288: a path the setting hides is not read from the base
     for (const auto& l : s.layers) consider(l);
     return out;
 }
@@ -240,11 +262,16 @@ void mount(const std::string& contentRoot, const std::vector<std::string>& layer
     State& s = st();
     std::lock_guard<std::mutex> lk(s.mu);
     s.root = norm(contentRoot);
-    s.layers.clear();
+    s.modLayers.clear();
     for (const auto& l : layers) {
         const std::string n = norm(l);
-        if (n != s.root) s.layers.push_back(n);
+        if (n != s.root && n != s.settingDir) s.modLayers.push_back(n);
     }
+    s.setting.clear();   // a new base: the setting is chosen again (setSetting)
+    s.settingDir.clear();
+    s.hide.clear();
+    s.keep.clear();
+    s.layers = s.modLayers;
     s.files.clear();
     s.dirs.clear();
 }
@@ -261,16 +288,117 @@ std::string mountDefault(const std::string& exePath, const std::string& fallback
         for (const auto& p : splitList(env)) extra.push_back(norm(p));
     layers.insert(layers.end(), extra.begin(), extra.end());
     mount(root, layers);
-    State& s = st();
-    std::lock_guard<std::mutex> lk(s.mu);
-    s.modRoots = modRoots;
-    s.extraLayers = extra;
-    for (const auto& r : modRoots) {
-        s.dirs[r] = listingHash(r);
-        s.files[r + "/load_order.json"] = stampOf(r + "/load_order.json");
+    {
+        State& s = st();
+        std::lock_guard<std::mutex> lk(s.mu);
+        s.modRoots = modRoots;
+        s.extraLayers = extra;
+        for (const auto& r : modRoots) {
+            s.dirs[r] = listingHash(r);
+            s.files[r + "/load_order.json"] = stampOf(r + "/load_order.json");
+        }
     }
+    // LR-288: the setting - LR_SETTING, else the default one (an unknown id keeps the default)
+    const char* env = std::getenv("LR_SETTING");
+    if (!(env && *env && setSetting(env))) setSetting("");
     return root;
 }
+
+namespace {
+
+// LR-288: the folder of setting `id`: content/settings/<id>, or the same folder in a mod (the top one)
+std::string settingFolder(const State& s, const std::string& id) {
+    std::string found;
+    std::error_code ec;
+    if (id.empty() || id.find('/') != std::string::npos || id.find('\\') != std::string::npos || id[0] == '.') return found;
+    const std::string base = s.root + "/settings/" + id;
+    if (fs::is_regular_file(base + "/setting.json", ec)) found = base;
+    for (const auto& l : s.modLayers)
+        if (fs::is_regular_file(l + "/settings/" + id + "/setting.json", ec)) found = l + "/settings/" + id;
+    return found;
+}
+
+std::vector<std::string> strList(const Json& j, const char* key) {
+    std::vector<std::string> out;
+    if (j.contains(key) && j[key].is_array())
+        for (const auto& v : j[key])
+            if (v.is_string()) out.push_back(v.get<std::string>());
+    return out;
+}
+
+} // namespace
+
+std::vector<Json> listSettings() {
+    std::vector<std::string> ids;
+    {
+        State& s = st();
+        std::lock_guard<std::mutex> lk(s.mu);
+        std::set<std::string> seen;
+        std::vector<std::string> roots = {s.root};
+        roots.insert(roots.end(), s.modLayers.begin(), s.modLayers.end());
+        for (const auto& r : roots) {
+            std::error_code ec;
+            const std::string d = r + "/settings";
+            s.dirs[d] = listingHash(d);
+            if (!fs::is_directory(d, ec)) continue;
+            for (const auto& e : fs::directory_iterator(d, ec))
+                if (e.is_directory(ec) && seen.insert(e.path().filename().generic_string()).second)
+                    ids.push_back(e.path().filename().generic_string());
+        }
+    }
+    std::vector<Json> out;
+    for (const auto& id : ids) {
+        Json m = settingManifest(id);
+        if (m.is_object()) out.push_back(std::move(m));
+    }
+    std::stable_sort(out.begin(), out.end(), [](const Json& a, const Json& b) {
+        return std::make_pair(a.value("order", 100), a.value("id", std::string())) <
+               std::make_pair(b.value("order", 100), b.value("id", std::string()));
+    });
+    return out;
+}
+
+Json settingManifest(const std::string& id) {
+    std::string dir;
+    {
+        State& s = st();
+        std::lock_guard<std::mutex> lk(s.mu);
+        dir = settingFolder(s, id);
+        if (!dir.empty()) s.files[dir + "/setting.json"] = stampOf(dir + "/setting.json");
+    }
+    if (dir.empty()) return Json();
+    Json m = parseFile(dir + "/setting.json");
+    if (!m.is_object()) return Json();
+    m["id"] = id;
+    return m;
+}
+
+std::string defaultSetting() {
+    std::string first;
+    for (const Json& m : listSettings()) {
+        if (m.value("default", false)) return m.value("id", std::string());
+        if (first.empty()) first = m.value("id", std::string());
+    }
+    return first;
+}
+
+bool setSetting(const std::string& id) {
+    const std::string want = id.empty() ? defaultSetting() : id;
+    Json m = want.empty() ? Json() : settingManifest(want);
+    State& s = st();
+    std::lock_guard<std::mutex> lk(s.mu);
+    const std::string dir = want.empty() ? std::string() : settingFolder(s, want);
+    if (!want.empty() && dir.empty()) return false;   // unknown setting: nothing changes
+    s.setting = want;
+    s.settingDir = norm(dir);
+    s.hide = m.is_object() ? strList(m, "hide") : std::vector<std::string>{};
+    s.keep = m.is_object() ? strList(m, "keep") : std::vector<std::string>{};
+    s.layers = s.modLayers;
+    if (!s.settingDir.empty()) s.layers.insert(s.layers.begin(), s.settingDir);
+    return true;
+}
+
+const std::string& setting() { return st().setting; }
 
 const std::string& contentRoot() { return st().root; }
 const std::vector<std::string>& layers() { return st().layers; }
@@ -294,7 +422,7 @@ bool isDir(const std::string& path) {
     std::string rel;
     std::error_code ec;
     if (!relOf(s, path, rel)) return fs::is_directory(path, ec);
-    if (fs::is_directory(rel.empty() ? s.root : s.root + "/" + rel, ec)) return true;
+    if (!hiddenDir(s, rel) && fs::is_directory(rel.empty() ? s.root : s.root + "/" + rel, ec)) return true;
     for (const auto& l : s.layers)
         if (fs::is_directory(rel.empty() ? l : l + "/" + rel, ec)) return true;
     return false;
@@ -350,13 +478,16 @@ std::vector<std::string> listFiles(const std::string& dir, const std::string& ex
     } else
         reals.push_back(norm(dir));
     std::set<std::string> names;
-    for (const auto& r : reals) {
+    const bool inBase = relOf(s, dir, rel);
+    for (size_t ri = 0; ri < reals.size(); ++ri) {
+        const std::string& r = reals[ri];
         s.dirs[r] = listingHash(r);
         std::error_code ec;
         if (!fs::is_directory(r, ec)) continue;
         for (const auto& e : fs::directory_iterator(r, ec)) {
             if (!e.is_regular_file(ec)) continue;
             const std::string n = e.path().filename().generic_string();
+            if (inBase && ri == 0 && hiddenRel(s, rel.empty() ? n : rel + "/" + n)) continue; // LR-288: hidden by the setting
             if (!ext.empty() && (n.size() < ext.size() || n.compare(n.size() - ext.size(), ext.size(), ext) != 0)) continue;
             names.insert(n);
         }
@@ -375,12 +506,18 @@ std::vector<std::string> listDirs(const std::string& dir) {
     } else
         reals.push_back(norm(dir));
     std::set<std::string> names;
-    for (const auto& r : reals) {
+    const bool inBase = relOf(s, dir, rel);
+    for (size_t ri = 0; ri < reals.size(); ++ri) {
+        const std::string& r = reals[ri];
         s.dirs[r] = listingHash(r);
         std::error_code ec;
         if (!fs::is_directory(r, ec)) continue;
         for (const auto& e : fs::directory_iterator(r, ec))
-            if (e.is_directory(ec)) names.insert(e.path().filename().generic_string());
+            if (e.is_directory(ec)) {
+                const std::string n = e.path().filename().generic_string();
+                if (inBase && ri == 0 && hiddenDir(s, rel.empty() ? n : rel + "/" + n)) continue;
+                names.insert(n);
+            }
     }
     return {names.begin(), names.end()};
 }
@@ -410,6 +547,8 @@ std::vector<std::string> changed() {
         std::vector<std::string> kept;
         for (const auto& l : layers)
             if (l != s.root) kept.push_back(l);
+        s.modLayers = kept;
+        if (!s.settingDir.empty()) kept.insert(kept.begin(), s.settingDir);
         if (kept != s.layers) s.layers = std::move(kept);
     }
     return out;
@@ -418,6 +557,7 @@ std::vector<std::string> changed() {
 std::uint64_t generation() { return st().gen; }
 
 void reload() {
+    if (const std::string cur = setting(); !cur.empty()) setSetting(cur); // LR-288: its setting.json may have changed
     std::vector<std::function<void()>> calls;
     {
         State& s = st();

@@ -46,6 +46,23 @@
              {"id": "bread", "nutrition": 0.55} ] }
 ```
 
+### Сеттинги (LR-288)
+
+Сеттинг мира — тот же слой, но выбирается при старте мира: `content/settings/<id>/` (или
+`mods/<мод>/settings/<id>/`) повторяет раскладку `content/` и лежит сразу над базой, под модами.
+`settings/<id>/setting.json`: `name`/`desc` (ключи loc), `order`, `default`, `tech_level`,
+`hide` — пути базы, которые сеттинг заменяет целиком (`"species/"` — папка), `keep` — исключения.
+Базовый сеттинг `mythic` — сама `content/` (в папке только `setting.json`).
+
+- Код: `data::listSettings / setSetting / setting` (`src/sim/data_fs.hpp`); после смены — `data::reload()`.
+- Игра: меню новой игры (чипы над культурами), `/api/setting_options`, `/api/newgame {setting}`;
+  сейв хранит `game.setting`, загрузка ставит его слой; `--setting ID`, env `LR_SETTING`.
+- Раннеры: `lr_sim_runner --setting ID`, `lr_hist_runner --setting ID`.
+- Тексты сеттингов — в базовой локализации (`content/loc/*/setting_<id>.json`), чтобы меню
+  называло любой сеттинг, какой бы ни был в игре.
+- Средневековое фэнтези `settings/fantasy/` генерирует `tools/content_gen/gen_setting_fantasy.py`
+  (правки — в генераторе, `--check` сверяет файлы); проверка — тест `lr_sim_fantasy_setting_validates_and_lives`.
+
 ## 3. Горячая перезагрузка
 
 `lr_game_2d` раз в секунду сверяет все прочитанные файлы и папки всех слоёв (правка, новый или удалённый
