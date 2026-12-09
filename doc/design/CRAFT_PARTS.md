@@ -103,11 +103,40 @@ origin/owner партии, распознанный архетип, ключи �
   Имя: `part_form.<id>.name`, `material.<id>.made`, `name_mods` (материал слоя в творительном падеже `ins`).
 - **Старые вещи**: `liftItem` поднимает `Item` (кусок или плоскую сборку) через `legacy_shapes`; корень — несущая
   роль (shaft/stave/body/blade/handle), остальные на tip/butt, binder — слой coat.
-- Не сделано в F1 (дальше): исполнение `transforms` (F1b, см. §6), боевой профиль (F2), вид (F3), мерка владельца (F4),
+- Не сделано в F1 (дальше): исполнение `transforms` (F1b, см. §7), боевой профиль (F2), вид (F3), мерка владельца (F4),
   перевод `runStep`/join на дерево частей (F5, вместе с рецептами). Лимит старого join уже берётся из
   `parts.json limits.max_parts` (24 вместо 8).
 
-## 6. F1b: преобразования частей (LR-290)
+## 6. F2: боевой профиль (LR-278)
+
+Код: `src/sim/craft/combat_profile.*`, данные: `content/ai/craft/combat_map.json` (отдельный файл, горячая перезагрузка
+как у остального content). Тесты: `tests/test_lr_sim_craft_combat.cpp` (`lr_sim_tests lr_cmap`), `LR_CMAP_DUMP=1` печатает
+профили эталонов.
+
+- **Профиль** (`combatProfile(craft, combat_map, combatData, assembly)`) — фиксированная структура, которую читает бой:
+  оружие (reach 0..3, вес, урон по типам lo..hi, направления, stamina, speed, durability, balance, pen), защита (слой
+  «оболочка+обтяжки» и слой «пластины» с зазором `gap.<зона>`: pen/trans в терминах armor.json, stamina_pen, шум),
+  блок/щит (площадь, прочность, guard, окно парирования, bash от шипов и массы) и теги планировщика (`can_block`,
+  `can_pierce`, `can_throw`, `heavy`, `two_handed`, `scary`). Все числа — формулы `combat_map.json` над метриками и
+  функциями сборки плюс входы профиля: `striker.*` (бьющие части по `striker_roles`, `aspect` = ширина/толщина),
+  `lever`, `swing`. Архетип не нужен: самоделка получает профиль из тех же функций.
+- **Сверка**: эталоны из частей (бронзовое копьё, каменная и дубовая дубины, бронзовый топор, кремнёвый нож, круглый
+  щит, кожаный и обшитый бронзой доспех) ложатся на spear / stone_club / cudgel / axe / dagger / round / bronze_plate с
+  верхом урона в допуске 25–35 % от weapons.json.
+- **Связка с боем без сдвига баланса**: `applyWeapon/applyArmor/applyShield` кладут в `FighterSpec` ближайшую запись
+  (`base` списки в данных) с множителями (`damageMult` по общим типам урона, `durabilityMult`, `armorEff`, `armorGap`).
+  Слой брони ложится на запись с теми же зонами (бой защищает по cover записи). Боевое ядро, `sim_bridge` и golden не
+  тронуты; вызывающего кода в симе пока нет (вещи-сборки в инвентаре появятся с F4/F5), боевой GOAP — отдельно.
+- **Износ по частям**: `Part::cond`, `PartLayer::cond` (1..0) и `Part::joint`. `wearAssembly(event, amount)` раздаёт
+  событие боя (strike, parry, block, armor_hit; стоимость как wear.json) по правилам `wear.events`: части ролей, крепления
+  (`joints`, ниже `joint_lost` часть отваливается вместе с тем, что на ней), слои видов на поверхностях. Профиль
+  считается по `wornAssembly`: сломанные/отвалившиеся части убраны, слои тоньше, у узора остаётся ceil(count·cond)
+  (клыки отпадают — падает `point`), изношенная бьющая часть тупит урон до `dull_min`. Ремонт `repairPart` поднимает cond
+  по `repair.restore`. Кэш: `profileKey` (хэш сборки + износ), `ProfileCache`.
+- Не сделано: ремонт как операция верстака (F4), профиль вещей в инвентаре и износ из боя (`wearMadeWeapon` пока по
+  старым Item; подключать вместе с F5), собственная WeaponDef без ближайшей записи (вместе с боевым GOAP).
+
+## 7. F1b: преобразования частей (LR-290)
 
 Код: `src/sim/craft/transform.*`; `checkOp/runOp/previewOp/applyOp` уходят туда, если `in.op` — id из `transforms`.
 Тесты: `tests/test_lr_sim_craft_transform.cpp` (`lr_sim_tests lr_transform`).

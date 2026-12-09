@@ -777,7 +777,6 @@ double assemblyMass(const CraftData& d, const Assembly& a) {
 double partVolume(const CraftData& d, const Part& p) { return volumeOf(d, p); }
 double partHollow(const CraftData& d, const Part& p) { return hollowOf(d, p); }
 double partArea(const CraftData& d, const Part& p, const std::string& surface) { return surfaceArea(d, p, surface); }
-double partMassKg(const CraftData& d, const Part& p) { return partMass(d, p); }
 Part partFrom(const CraftData& d, const Piece& pc, const std::string& role) { return makePart(d, pc, role); }
 bool materialTagged(const CraftData& d, const std::string& material, const std::vector<std::string>& tags) {
     return matTagged(d, material, tags);
@@ -1253,6 +1252,17 @@ void recognizeAssembly(const CraftData& d, Assembly& a) {
         }
         a.nameMods.push_back(m);
     }
+}
+
+// --- LR-278: exports for the combat profile ---------------------------------------------
+
+double partMassKg(const CraftData& d, const Part& p) { return partMass(d, p); }
+
+double evalOnAssembly(const CraftData& d, const Assembly& a, const Expr& e, const std::map<std::string, double>& extra,
+                      double dflt) {
+    AsmCtx c(d, a);
+    c.extra = extra;
+    return e.eval(c, dflt);
 }
 
 } // namespace lr::sim::craft
