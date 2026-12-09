@@ -12,6 +12,7 @@
 #include "sim/player_asks.hpp"
 #include "sim/social_chain.hpp"
 #include "sim/talk_circle.hpp"
+#include "sim/topic_marks.hpp"
 #include "sim/tones.hpp"
 #include "sim/trade.hpp"
 #include "sim/taste.hpp"
@@ -146,6 +147,24 @@ Json talkJson(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, E
             if (m->id == id) return true;
         return false;
     };
+    // the topics to bring up (built first: an underlined word of a line points at its "ask" entry)
+    std::vector<MenuTopic> menu = them->body.alive ? askTopics(w, *me, *them) : std::vector<MenuTopic>{};
+    for (auto& tp : dialogueTopics(w, *me, *them)) menu.push_back(std::move(tp));
+    for (auto& tp : ambientTopics(w, *me, *them)) menu.push_back(std::move(tp)); // LR-259: small talk, answers to it
+    // LR-260: the index of the menu's ask for a noticed topic of a line (-1: none to ask)
+    auto askIndexFor = [&](const Ref& r) {
+        int fallback = -1;
+        for (std::size_t k = 0; k < menu.size(); ++k) {
+            if (menu[k].act.rfind("ask_", 0) != 0) continue;
+            for (const auto& [name, a] : menu[k].args)
+                if (a == r) return int(k);
+            if (fallback < 0 && ((r.kind == "char" && menu[k].act == "ask_person") ||
+                                 (r.kind == "place" && menu[k].act == "ask_place") ||
+                                 (r.kind != "char" && r.kind != "place" && menu[k].act == "ask_news")))
+                fallback = int(k);
+        }
+        return fallback;
+    };
     // the lines of the two, oldest first (each is in my trace once: mine as the speaker's copy, theirs as the listener's)
     std::vector<Json> lines;
     for (auto it = me->ai.trace.rbegin(); it != me->ai.trace.rend() && lines.size() < 14; ++it) {
@@ -170,6 +189,15 @@ Json talkJson(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, E
         if (line.empty()) line = lineText(*t.loc, t.lang, w, it->params);
         if (line.empty()) continue;
         Json ln = {{"t", clockOf(it->tick)}, {"tick", it->tick}, {"who", sp}, {"text", line}};
+        if (li == me->id && sp != me->id && !u.topics.empty()) { // LR-260: the words I notice (an automatic check)
+            Json marks = topicMarksJson(markTopics(w, *me, u));
+            for (auto& m : marks) {
+                const std::size_t ix = std::size_t(m.value("i", 0));
+                m["ask"] = ix < u.topics.size() && m.value("noticed", false) ? askIndexFor(u.topics[ix]) : -1;
+                if (ix < u.topics.size() && u.topics[ix].kind == "char") m["word"] = nameOf(u.topics[ix].id); // the underlined text
+            }
+            ln["marks"] = marks;
+        }
         if (group) { // LR-266: to whom, and how the others took it
             const bool all = it->params.value("to_all", false);
             ln["to"] = all ? kNone : li;
@@ -196,9 +224,6 @@ Json talkJson(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, E
     Json topics = Json::array();
     int i = 0;
     // AL-111: the questions first (what's new, about yourself, a person, a place), then what to tell
-    std::vector<MenuTopic> menu = them->body.alive ? askTopics(w, *me, *them) : std::vector<MenuTopic>{};
-    for (auto& tp : dialogueTopics(w, *me, *them)) menu.push_back(std::move(tp));
-    for (auto& tp : ambientTopics(w, *me, *them)) menu.push_back(std::move(tp)); // LR-259: small talk, answers to it
     for (const auto& tp : menu) {
         topics.push_back({{"i", i++},
                           {"ask", tp.act.rfind("ask_", 0) == 0},

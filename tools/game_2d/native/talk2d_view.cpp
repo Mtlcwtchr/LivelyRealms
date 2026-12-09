@@ -8,6 +8,8 @@
 //           what you give / get, the scales, how they will take it, a counter
 //           waiting, the last word of the deal.
 // Data: /api/talk?target=&tone=, POST /api/trade {target, give, take}.
+#include <functional>
+#include <map>
 #include <cmath>
 #include <regex>
 
@@ -849,6 +851,7 @@ void renderTalk(Ctx& c, Screens& s, Win& w, const ui::Rect& screen) {
                             loadTalk(*cp, *wp);
                         }});
     }
+    std::map<long long, std::function<void()>> topicGo; // LR-260: an underlined word asks the same as the menu entry
     for (const auto& t : jarr(d, "topics")) {
         const std::string label = jstr(t, "verb") + " " + jstr(t, "label");
         const long long idx = (long long)jnum(t, "i");
@@ -856,12 +859,14 @@ void renderTalk(Ctx& c, Screens& s, Win& w, const ui::Rect& screen) {
         Ctx* cp = &c;
         Win* wp = &w;
         const bool toAll = group && jflag(w.data, "all");
-        opts.push_back({label, jflag(t, "rumor") ? "[" + c.L("ui2d.talk.rumor") + "]" : "", pal::warn, [cp, wp, idx, lab, talkId, toAll]() {
-                            const Json res = cp->cmd({{"op", "say_topic"}, {"target", talkId}, {"index", idx}, {"all", toAll}});
-                            const std::string rr = jstr(res, "result");
-                            cp->toast(rr == "ok" || rr.empty() ? cp->L("ui2d.talk.said", {{"what", lab}}) : (jstr(res, "text").empty() ? rr : jstr(res, "text")));
-                            loadTalk(*cp, *wp);
-                        }});
+        std::function<void()> go = [cp, wp, idx, lab, talkId, toAll]() {
+            const Json res = cp->cmd({{"op", "say_topic"}, {"target", talkId}, {"index", idx}, {"all", toAll}});
+            const std::string rr = jstr(res, "result");
+            cp->toast(rr == "ok" || rr.empty() ? cp->L("ui2d.talk.said", {{"what", lab}}) : (jstr(res, "text").empty() ? rr : jstr(res, "text")));
+            loadTalk(*cp, *wp);
+        };
+        topicGo[idx] = go;
+        opts.push_back({label, jflag(t, "rumor") ? "[" + c.L("ui2d.talk.rumor") + "]" : "", pal::warn, go});
     }
     if (jflag(d, "trade") && !(group && jflag(w.data, "all"))) {
         Ctx* cp = &c;
@@ -909,6 +914,7 @@ void renderTalk(Ctx& c, Screens& s, Win& w, const ui::Rect& screen) {
         std::string text;
         std::string label;                                 // LR-266: "WHO → TO WHOM" in a circle
         std::vector<std::pair<std::string, bool>> reacts;  // how the others took it (true: agree)
+        std::vector<std::pair<std::string, long long>> marks; // LR-260: noticed words and the topic they ask
     };
     std::vector<Line> all;
     for (const auto& l : lines) {
@@ -917,6 +923,9 @@ void renderTalk(Ctx& c, Screens& s, Win& w, const ui::Rect& screen) {
             continue;
         }
         Line ln{jid(l, "who") == jid(me, "id") ? 1 : 0, jstr(l, "text"), "", {}};
+        for (const auto& m : jarr(l, "marks"))
+            if (jflag(m, "noticed") && jnum(m, "ask") >= 0 && !jstr(m, "word").empty())
+                ln.marks.push_back({jstr(m, "word"), (long long)jnum(m, "ask")});
         if (group) {
             ln.label = jstr(l, "who_name") + " → " + jstr(l, "to_name");
             for (const auto& r : jarr(l, "reacts")) ln.reacts.push_back({jstr(r, "text"), jstr(r, "kind") == "agree"});
@@ -944,6 +953,20 @@ void renderTalk(Ctx& c, Screens& s, Win& w, const ui::Rect& screen) {
         for (const auto& r : c.wrap(body, li.w - pad, px)) {
             if (l.who == 2) c.textC(li.x + li.w / 2, ly, r, col, px);
             else c.text(li.x + pad, ly, r, col, px);
+            for (const auto& [word, ask] : l.marks) { // LR-260: underlined, a click asks about it
+                const auto at = r.find(word);
+                const auto go = topicGo.find(ask);
+                if (at == std::string::npos || go == topicGo.end()) continue;
+                const float mx = li.x + pad + c.textW(r.substr(0, at), px), mw = c.textW(word, px);
+                const float uy = ly + c.textH(px) * 1.02f;
+                const ui::Rect hit{mx, ly, mw, c.textH(px) * 1.2f};
+                const bool ov = overScroll && hit.contains(in.mouseX, in.mouseY) && !w.data.contains("wheel");
+                c.fill(mx, uy, mw, (ov ? 2.5f : 1.5f) * U, (ov ? pal::acc : pal::warn).withAlpha(a));
+                if (ov && in.pressed) {
+                    in.pressed = false;
+                    go->second();
+                }
+            }
             ly += c.textH(px) * 1.25f;
         }
         if (!l.reacts.empty()) {   // LR-266: the others' nods and frowns, a row of marks

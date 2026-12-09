@@ -7,6 +7,7 @@
 #include "client2d/talk2d.hpp"
 #include "framework.hpp"
 #include "sim/ai.hpp"
+#include "sim/dialogue_say.hpp"
 #include "sim/trade.hpp"
 #include "sim/worldgen.hpp"
 
@@ -156,4 +157,36 @@ TEST(lr_client2d_trade_window) {
     CHECK(!talk["lines"].empty());
     for (const auto& l : talk["lines"]) CHECK(!l["text"].get<std::string>().empty());
     CHECK(!c2::tradeJson(w, t, me, other, Json::object(), Json::object())["last"].empty());
+}
+
+TEST(lr_client2d_talk_topic_marks) {
+    // LR-260: a line that names a third person comes with marks; the listener's check is the same each draw
+    World w = makeVillage();
+    auto [me, other] = pair2(w);
+    CHECK(me != kNone && other != kNone);
+    EntityId third = kNone;
+    for (auto& [id, c] : w.characters())
+        if (!c.isAnimal() && c.body.alive && id != me && id != other) { third = id; break; }
+    CHECK(third != kNone);
+    if (me == kNone || other == kNone || third == kNone) return;
+    Prop p;
+    p.pred = "theft";
+    p.fact = 91;
+    p.roles["doer"] = Ref{"char", third, "", 0.0, {}};
+    say(w, *w.character(other), *w.character(me), "inform", p);
+    c2::ViewText t;
+    t.loc = &fx().loc;
+    t.lang = "ru";
+    c2::ActCatalog acts = c2::ActCatalog::make(w, fx().wheel);
+    c2::TalkCatalog cat = c2::TalkCatalog::make(fx().wheel);
+    const Json a = c2::talkJson(w, t, acts, cat, me, other, "warm");
+    const Json b = c2::talkJson(w, t, acts, cat, me, other, "warm");
+    CHECK(a["lines"] == b["lines"]);
+    int withMarks = 0;
+    for (const auto& l : a["lines"])
+        if (l.contains("marks")) {
+            ++withMarks;
+            for (const auto& m : l["marks"]) CHECK(m.contains("noticed") && m.contains("ask"));
+        }
+    CHECK(withMarks >= 1);
 }
