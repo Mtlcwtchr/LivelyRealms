@@ -398,6 +398,7 @@ HistoryStart applyHistoryStart(World& w, const Json& cfg) {
             if (id != culture && c.value("belt", std::string()) == belt && c.contains("faith")) kin.push_back(id);
         OJ& H = in.world["history"];
         H["orders"] = res.mode;
+        if (!data::setting().empty()) H["setting"] = data::setting();   // LR-291: the fate of the setting in play
         OJ cultures = OJ::array({culture});
         OJ starts = OJ::array({OJ{{"culture", culture}, {"founders", 4}}, OJ{{"culture", culture}, {"founders", 3}}});
         if (!kin.empty()) {
