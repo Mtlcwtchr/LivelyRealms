@@ -18,13 +18,15 @@
 //   own    - noise per axis from the seed (sigma): what makes two neighbours differ
 //
 // liking(person, thing) -1..1 is read by trade (worth, gifts, treats), food choice (T2),
-// the tavern (T3), worn and wielded gear, buying gear and orders (T4); fashion comes in T5
-// (design doc LR-273).
+// the tavern (T3), worn and wielded gear, buying gear and orders (T4); tastes drift towards
+// the admired (fashion, T5) (design doc LR-273).
 
 #include <map>
 #include <string>
 #include <utility>
 #include <vector>
+
+#include "sim/core.hpp"
 
 namespace lr::sim {
 
@@ -60,6 +62,11 @@ struct TasteRules {
     std::map<std::string, double> eat;    // taste.json eat: choice, boredom, pleasure, habit, aversion
     std::map<std::string, double> tavern; // taste.json tavern: choosing a seller, tips, learning
     std::map<std::string, double> gear;   // taste.json gear: wearing, wielding, buying, orders (T4)
+    std::map<std::string, double> fashion; // taste.json fashion: drift towards the admired (T5)
+    double f(const std::string& k, double def = 0.0) const {
+        auto it = fashion.find(k);
+        return it == fashion.end() ? def : it->second;
+    }
     double g(const std::string& k, double def = 0.0) const {
         auto it = gear.find(k);
         return it == gear.end() ? def : it->second;
@@ -169,6 +176,19 @@ std::vector<std::string> tasteWishes(const World& w, const Character& c, const s
 // Returns the client's liking.
 double tasteOnOrder(World& w, Character& client, Character& maker, const std::string& item,
                     const std::vector<std::string>& wishes, const craft::Item* made = nullptr);
+
+// --- T5: fashion ------------------------------------------------------------------------
+// Whom `c` looks up to, with weights: the living people of its settlement it knows whose
+// respect + affinity x affinity_k reaches fashion.admire_at, weighed by that plus renown.
+std::vector<std::pair<EntityId, double>> admiredBy(const World& w, const Character& c);
+// The taste `c` is pulled to: the weighted mean of the admired ones' tastes (empty = nobody).
+std::map<std::string, double> fashionPull(const World& w, const Character& c);
+// Once a day: each adult's taste drifts towards its pull (rate x (0.5 + novelty)), all pulls
+// read before any drift moves; the drift stays within fashion.max. Kin count like anyone.
+void tasteFashionDaily(World& w);
+// What a settlement's admired people like: the mean taste of its people weighed by how many
+// look up to them (and renown), the strongest axes first, at most n.
+std::vector<std::pair<std::string, double>> settlementFashion(const World& w, EntityId settlement, int n = 4);
 
 // Unknown axes in age/taste_bias, unknown domains, empty reads.
 void validateTaste(const Content& c, ValidationReport& r);

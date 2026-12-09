@@ -952,6 +952,7 @@ void villageDaily(World& w) {
         quarrelDaily(w, c, r);
     }
     strangersDaily(w, r);
+    tasteFashionDaily(w); // LR-273: tastes drift towards the admired
 }
 
 void villageAfterAct(World& w, Character& actor, const InteractionDef& d, Character* t, bool success) {
