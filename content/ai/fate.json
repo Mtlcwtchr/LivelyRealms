@@ -295,7 +295,11 @@
       "traditions": {
        "spring_offerings": 0.15
       },
-      "piety": 0.08
+      "piety": 0.08,
+      "orders": {
+       "rule.priest": 0.05,
+       "council.priests": 0.05
+      }
      }
     }
    ]
@@ -487,7 +491,11 @@
        "daily_prayer": 0.2,
        "fasting_days": 0.1
       },
-      "piety": 0.1
+      "piety": 0.1,
+      "orders": {
+       "rule.priest": 0.05,
+       "council.priests": 0.05
+      }
      }
     }
    ]
@@ -546,7 +554,11 @@
     "values": {
      "martial": 0.04
     },
-    "piety": 0.05
+    "piety": 0.05,
+    "orders": {
+     "rule.war_chief": 0.08,
+     "assembly.warriors": 0.05
+    }
    },
    "drift_end": {
     "values": {
@@ -654,6 +666,10 @@
     },
     "traditions": {
      "blood_feud": 0.05
+    },
+    "orders": {
+     "rule.war_chief": 0.08,
+     "assembly.warriors": 0.05
     }
    }
   },
@@ -730,6 +746,10 @@
     "values": {
      "honor": 0.03,
      "martial": 0.02
+    },
+    "orders": {
+     "rule.war_chief": 0.08,
+     "assembly.warriors": 0.05
     }
    }
   }
