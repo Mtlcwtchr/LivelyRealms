@@ -4,6 +4,7 @@
 #include <functional>
 #include <set>
 
+#include "sim/ask_answers.hpp"
 #include "sim/reactions.hpp"
 #include "sim/bestiary.hpp"
 #include "sim/worldmap.hpp"
@@ -577,6 +578,7 @@ ValidationReport validate(const Content& c) {
     }
     validateExpansion(c, r);
     validateBackstories(c, r);
+    validateAskAnswers(c, r); // LR-286
     validateCreation(c, r); // AL-136
     return r;
 }

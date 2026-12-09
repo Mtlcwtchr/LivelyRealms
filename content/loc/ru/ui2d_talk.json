@@ -74,5 +74,19 @@
  "ui2d.talk.ask.help": "Просит помочь",
  "ui2d.talk.ask.order": "Просит сделать на заказ",
  "ui2d.talk.order.deliver": "Отдать заказ",
- "ui2d.talk.order.place": "Заказать"
+ "ui2d.talk.order.place": "Заказать",
+ "ui2d.talk.answer.haggle": "Поторговаться",
+ "ui2d.talk.answer.appraise": "Прикинуть настоящую цену",
+ "ui2d.talk.answer.more_time": "Попросить больше времени",
+ "ui2d.talk.answer.ask_pay": "Попросить плату",
+ "ui2d.talk.answer.demand_amends": "Потребовать возмещения",
+ "ui2d.talk.answer.ok": "вышло",
+ "ui2d.talk.answer.fail": "не вышло",
+ "ui2d.talk.answer.worth": "цена по-честному",
+ "ui2d.talk.answer.pay": "плата",
+ "ui2d.talk.answer.days": "дней",
+ "ui2d.talk.ask.hire": "Нанимает на работу",
+ "ui2d.talk.hire.place": "Нанять",
+ "ui2d.refused.answer_failed": "Не вышло",
+ "ui2d.refused.answer_tried": "Уже пробовали"
 }

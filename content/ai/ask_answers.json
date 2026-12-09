@@ -1,0 +1,25 @@
+{
+ "_doc": "LR-286: варианты ответа игрока на просьбу NPC (src/sim/ask_answers.cpp), помимо «да»/«нет». Вариант открывается не всем: reveal = формула от черт, навыков и характеристик персонажа игрока (attr./skill./trait./rel./t.*; t. = спрашивающий), с ней сравнивается скрытый бросок, один на просьбу (детерминированный, игрок его не видит). Открытый вариант показан с шансом success (та же формула, обрезка min..max); выбор бросает шанс один раз: удача меняет условия просьбы (цена, срок, плата) или закрывает её (возмещение), неудача применяет on_fail (actor = игрок, target = спрашивающий) и спрашивающий отказывает. Обработчики do: haggle (цена сделки/заказа на k в пользу игрока), appraise (настоящая цена вещей, только знание), more_time (срок заказа +k дней), ask_pay (плата k монет за услугу/помощь, выдаётся при «да»), demand_amends (извинение принято за k монет). Подписи: label (ключ локализации).",
+ "config": {"min": 0.03, "max": 0.95},
+ "variants": [
+  {"id": "haggle", "do": "haggle", "kinds": ["trade", "order"], "label": "ui2d.talk.answer.haggle", "k": 0.2,
+   "reveal": "0.15 + 0.7*skill.trade + 0.3*attr.charisma + 0.25*trait.silver_tongue + 0.15*trait.thrifty",
+   "success": "0.25 + 0.4*skill.trade + 0.25*skill.persuasion + 0.15*attr.charisma + 0.2*t.rel.affinity - 0.15*t.trait.thrifty - 0.1*t.trait.hoarder",
+   "on_fail": ["rel_back:affinity-0.03"]},
+  {"id": "appraise", "do": "appraise", "kinds": ["trade", "order"], "label": "ui2d.talk.answer.appraise",
+   "reveal": "0.1 + 0.6*skill.trade + 0.35*attr.perception + 0.2*trait.keen_eyed + 0.15*skill.smithing",
+   "success": "1"},
+  {"id": "more_time", "do": "more_time", "kinds": ["order"], "label": "ui2d.talk.answer.more_time", "k": 2,
+   "reveal": "0.3 + 0.4*skill.persuasion + 0.2*attr.charisma + 0.2*trait.patient",
+   "success": "0.4 + 0.3*skill.persuasion + 0.3*t.rel.trust + 0.15*t.trait.patient - 0.2*t.trait.hot_tempered",
+   "on_fail": ["rel_back:trust-0.02"]},
+  {"id": "ask_pay", "do": "ask_pay", "kinds": ["favor", "help"], "label": "ui2d.talk.answer.ask_pay", "k": 3,
+   "reveal": "0.2 + 0.5*skill.trade + 0.3*trait.ambitious + 0.25*trait.thrifty + 0.2*attr.intellect - 0.3*trait.modest",
+   "success": "0.3 + 0.3*skill.persuasion + 0.2*t.rel.trust + 0.1*attr.charisma - 0.2*t.trait.thrifty",
+   "on_fail": ["rel_back:affinity-0.04"]},
+  {"id": "demand_amends", "do": "demand_amends", "kinds": ["apology"], "label": "ui2d.talk.answer.demand_amends", "k": 4,
+   "reveal": "0.2 + 0.4*skill.law + 0.3*attr.willpower + 0.3*trait.unforgiving + 0.15*skill.etiquette - 0.3*trait.forgiving",
+   "success": "0.3 + 0.35*skill.law + 0.2*skill.persuasion + 0.3*t.rel.fear + 0.15*t.rel.debt - 0.2*t.trait.hot_tempered",
+   "on_fail": ["rel_back:affinity-0.05"]}
+ ]
+}

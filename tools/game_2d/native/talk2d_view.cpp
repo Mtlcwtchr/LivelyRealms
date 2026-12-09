@@ -780,13 +780,32 @@ void renderTalk(Ctx& c, Screens& s, Win& w, const ui::Rect& screen) {
         };
         std::string what = jstr(pq, "what");
         if (jstr(pq, "kind") == "trade") what = jarr(pq, "take").empty() ? list("give") : list("give") + " <-> " + list("take");
-        const std::string head = jstr(pq, "text") + (what.empty() ? "" : ": " + what);
+        std::string head = jstr(pq, "text") + (what.empty() ? "" : ": " + what);
+        // LR-286: what an answer brought out: the real worth, a promised pay, more days
+        if (pq.contains("worth") && pq["worth"].is_object())
+            head += " | " + c.L("ui2d.talk.answer.worth") + " " + std::to_string((long long)jnum(pq["worth"], "give")) +
+                    (jnum(pq["worth"], "take") > 0 ? " <-> " + std::to_string((long long)jnum(pq["worth"], "take")) : "");
+        if (jnum(pq, "pay") > 0) head += " | " + c.L("ui2d.talk.answer.pay") + " " + std::to_string((long long)jnum(pq, "pay"));
+        if (jnum(pq, "due_days") > 0) head += " | " + c.L("ui2d.talk.answer.days") + " " + std::to_string((long long)jnum(pq, "due_days"));
         const long long from = w.data["id"].get<long long>();
         for (int k = 0; k < 2; ++k) {
             Ctx* cp = &c;
             Win* wp = &w;
             opts.push_back({c.L(k == 0 ? "ui2d.talk.ask.yes" : "ui2d.talk.ask.no"), k == 0 ? head : "", pal::dim, [cp, wp, k, from]() {
                                 cp->cmdToast({{"op", "cmd"}, {"type", "answer_ask"}, {"args", {{"id", cp->meId()}, {"accept", k == 0}, {"from", from}}}});
+                                loadTalk(*cp, *wp);
+                            }});
+        }
+        // LR-286: the answers the player's person found (traits, hidden rolls), each with its chance
+        for (const auto& a : jarr(pq, "answers")) {
+            const std::string vid = jstr(a, "id"), res = jstr(a, "result");
+            const std::string tag = res.empty() ? std::to_string((long long)std::lround(jnum(a, "chance") * 100.0)) + "%"
+                                                : c.L(res == "ok" ? "ui2d.talk.answer.ok" : "ui2d.talk.answer.fail");
+            Ctx* cp = &c;
+            Win* wp = &w;
+            opts.push_back({jstr(a, "text"), tag, pal::dim, [cp, wp, vid, from, res]() {
+                                if (!res.empty()) return;   // one try for each
+                                cp->cmdToast({{"op", "cmd"}, {"type", "answer_ask"}, {"args", {{"id", cp->meId()}, {"variant", vid}, {"from", from}}}});
                                 loadTalk(*cp, *wp);
                             }});
         }
@@ -811,6 +830,20 @@ void renderTalk(Ctx& c, Screens& s, Win& w, const ui::Rect& screen) {
                                 std::to_string((long long)std::lround(jnum(o, "chance") * 100)) + "%";
         opts.push_back({c.L("ui2d.talk.order.place") + ": " + jstr(o, "name"), tag, pal::dim, [cp, wp, item, maker]() {
                             cp->cmdToast({{"op", "cmd"}, {"type", "order_place"}, {"args", {{"id", cp->meId()}, {"maker", maker}, {"item", item}}}});
+                            loadTalk(*cp, *wp);
+                        }});
+    }
+    // LR-286: hire them for the household's work (price / days / chance)
+    for (const auto& o : jarr(d, "hireable")) {
+        const std::string task = jstr(o, "task");
+        const long long maker = w.data["id"].get<long long>(), price = (long long)jnum(o, "price"), days = (long long)jnum(o, "days");
+        Ctx* cp = &c;
+        Win* wp = &w;
+        const std::string tag = std::to_string(price) + " / " + std::to_string(days) + " / " +
+                                std::to_string((long long)std::lround(jnum(o, "chance") * 100)) + "%";
+        opts.push_back({c.L("ui2d.talk.hire.place") + ": " + jstr(o, "name"), tag, pal::dim, [cp, wp, task, maker, price, days]() {
+                            cp->cmdToast({{"op", "cmd"}, {"type", "order_place"},
+                                          {"args", {{"id", cp->meId()}, {"maker", maker}, {"kind", "work"}, {"task", task}, {"price", price}, {"days", days}}}});
                             loadTalk(*cp, *wp);
                         }});
     }

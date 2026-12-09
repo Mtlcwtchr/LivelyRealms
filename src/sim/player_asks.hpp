@@ -30,6 +30,9 @@ void postAsk(World& w, Character& player, const Character& from, const std::stri
 // The first live ask (from `from` when given); nullptr = none. {from, kind, tick, ...payload}
 const Json* pendingAsk(const World& w, const Character& player, EntityId from = kNone);
 
+// The same, to change in place (ask_answers: a haggled price, a promised pay).
+Json* pendingAskMut(const World& w, Character& player, EntityId from = kNone);
+
 // The player's answer to the first live ask (from `from` when given). False + why
 // when there is none or a yes cannot be carried out (the ask stays then).
 bool answerAsk(World& w, Character& player, bool accept, std::string& why, EntityId from = kNone);
@@ -37,7 +40,7 @@ bool answerAsk(World& w, Character& player, bool accept, std::string& why, Entit
 // Every tick (cheap): lapsed asks leave, the asker notes the silence.
 void asksTick(World& w);
 
-// Command: answer_ask {id, accept, from?}
+// Command: answer_ask {id, accept, from?, variant?} (variant: ask_answers.cpp)
 void installPlayerAsks(World& w);
 
 } // namespace lr::sim
