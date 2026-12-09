@@ -8,6 +8,7 @@
 #include <cmath>
 
 #include "sim/player_asks.hpp"
+#include "sim/orders.hpp"
 #include "sim/nature.hpp"
 #include "sim/dialogue_say.hpp"
 #include "sim/rumors.hpp"
@@ -24,6 +25,7 @@
 #include "sim/social_chain.hpp"
 #include "sim/talk_circle.hpp"
 #include "sim/trade.hpp"
+#include "sim/taste.hpp"
 #include "sim/village_life.hpp"
 #include "sim/realm.hpp"
 #include "sim/worldmap.hpp"
@@ -295,7 +297,7 @@ BtStatus btPerform(World& w, Character& c) {
         return BtStatus::Failure;
     }
     WorldObject* target = w.object(f.target);
-    Character* creature = (d->targetsCreature() || d->targetsCharacter()) ? w.character(f.target) : nullptr;
+    Character* creature = (d->targetsCreature() || d->targetsPerson()) ? w.character(f.target) : nullptr;
     // AL-108: a person or a herd that moves off during the act is followed
     // (one keeps by the goats being milked); a ranged act keeps its range.
     if (creature && creature->body.alive && !isRanged(w, *d) && creature->id != c.id) {
@@ -340,13 +342,14 @@ BtStatus btEffects(World& w, Character& c) {
     const InteractionDef* d = w.content().interaction(f.interaction);
     if (!d || d->continuous) return BtStatus::Success; // continuous acts applied theirs while performed
     WorldObject* target = w.object(f.target);
-    Character* creature = (d->targetsCreature() || d->targetsCharacter()) ? w.character(f.target) : nullptr;
+    Character* creature = (d->targetsCreature() || d->targetsPerson()) ? w.character(f.target) : nullptr;
     if (f.missed) {
         applyEffectList(w, c, d->onFail, nullptr, creature);
         return BtStatus::Success;
     }
     applyEffects(w, c, *d, target, creature);
     tradeOnAct(w, c, *d, creature); // AL-75: a trade act makes its offer when done
+    tasteOnAct(w, c, *d);           // LR-273: what was eaten pleased or not, and is remembered
     if (!d->craft.empty()) {
         const Plan& p = ai.plan;
         craftAct(w, c, *d, target, creature, p.stepIndex < p.steps.size() ? p.steps[p.stepIndex].params : Json::object());
@@ -418,7 +421,7 @@ Start startAction(World& w, Character& c, std::string& why) {
             t = next.target;
         else if (pinnedC && d->targetsCreature() && pinnedC->body.alive && pinnedC->species == d->targetType)
             t = next.target;
-        else if (d->targetsCharacter()) {
+        else if (d->targetsPerson()) {
             const Character* pc = w.character(next.target);
             t = pc && pc->body.alive ? next.target : findPerson(w, c, *d, c.ai.goal.target, &fw, c.ai.goal.source == "player");
         } else {
@@ -453,7 +456,7 @@ Start startAction(World& w, Character& c, std::string& why) {
             p.actionIndex++;
             return Start::Instant;
         }
-        if ((d->targetsCreature() || d->targetsCharacter()) && dd > reach) {
+        if ((d->targetsCreature() || d->targetsPerson()) && dd > reach) {
             tp.x = c.pos.x + (tp.x - c.pos.x) * (dd - reach) / dd;
             tp.y = c.pos.y + (tp.y - c.pos.y) * (dd - reach) / dd;
         }
@@ -509,6 +512,14 @@ Start startAction(World& w, Character& c, std::string& why) {
             }
             return Start::Failed;
         }
+    } else if (d->targetsCarried()) {
+        // LR-274: what a person carries (a purse, a pack): no asking, the witnesses decide
+        if (!w.character(a.target)) {
+            std::string fw;
+            a.target = findPerson(w, c, *d, c.ai.goal.target, &fw, c.ai.goal.source == "player");
+        }
+        creature = w.character(a.target);
+        if (!creature || creature->isAnimal() || creature->id == c.id) return why = "no_person", Start::Failed;
     } else if (d->targetsObject() || d->targetsCreature()) {
         if (a.target == kNone || (d->targetsCreature() && !w.character(a.target))) {
             std::string fw;
@@ -841,6 +852,7 @@ void installAi(World& w) {
         { StepProf::Scope ps(world.prof, "pantheonTick"); pantheonTick(world); } // LR-208: answers to prayers over the day     // LR-171: the rites going on lead their steps
         { StepProf::Scope ps(world.prof, "undeadTick"); undeadTick(world); }    // AL-118: mindless undead follow their master, the unbound go for the living
         { StepProf::Scope ps(world.prof, "tradeTick"); tradeTick(world); }
+        ordersTick(world); // LR-274: makers bring made orders over, hired work is paid, due orders break
         asksTick(world);   // LR-274: asks of the player's person the player left unanswered lapse     // AL-75: roles, the tavern's hungry customers, treats among friends
         { StepProf::Scope ps(world.prof, "dressTick"); dressTick(world); }     // AL-109: people put on what they carry and can wear
         { StepProf::Scope ps(world.prof, "staminaTick"); staminaTick(world); }   // LR-152: every act spends stamina, it comes back fast; the cap falls with fatigue
@@ -897,6 +909,7 @@ void installAi(World& w) {
     installGear(w);
     installTrade(w);
     installPlayerAsks(w);
+    installOrders(w);
     installRealm(w);
     installWorldMap(w);   // LR-153: the world map (fealty at the start, battlefields)
     installCaravans(w); // LR-154: caravans, peddlers, supply trains

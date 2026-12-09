@@ -763,6 +763,10 @@
  },
  "moodlets": [
   [
+   "taste_delicious|taste_disgusting",
+   "hud_bread"
+  ],
+  [
    "rite_awe|rite_joy|rite_dread|ecstasy|initiated|mourned_together|dream_sign|fate_read",
    "hud_shrine"
   ],

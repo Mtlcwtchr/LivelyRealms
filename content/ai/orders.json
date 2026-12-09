@@ -1,0 +1,29 @@
+{
+ "_doc": "LR-274: заказы и наём (src/sim/orders.cpp). Один шаблон для всех: заказчик просит исполнителя сделать вещь (kind make) или поработать на него (kind work, задача HTN или действие каталога) за плату, с авансом (advance_share от цены) и сроком. NPC-исполнитель отвечает по своим весам (chance: цена к его цене вещи, отношение к заказчику, занятость, умеет ли сделать вообще), персонаж игрока — по ответу игрока (окно разговора). Взятый заказ: аванс переходит, NPC ставит в очередь действие, дающее вещь (входы планирует GOAP), и несёт вещь заказчику (сделка sell на остаток). Не сделан к сроку — нарушен: on_breach, аванс остаётся долгом. NPC заказывают то, чего не хватает для работы, когда никто это не продаёт; игрок — командой order_place.",
+ "config": {
+  "period_ticks": 6,
+  "advance_share": 0.3,
+  "due_days": 3,
+  "work_days": 1,
+  "work_price_per_day": 6,
+  "deliver_range_m": 3.0,
+  "keep_closed_days": 28
+ },
+ "chance": {
+  "_doc": "шанс NPC взять заказ: base + price_k*(цена/его цена - 1) + affinity*привязанность + trust*доверие - enmity*вражда + busy_per_order*открытых заказов; min..max",
+  "base": 0.45,
+  "price_k": 0.6,
+  "affinity": 0.25,
+  "trust": 0.2,
+  "enmity": 0.4,
+  "busy_per_order": -0.15,
+  "min": 0.02,
+  "max": 0.97
+ },
+ "kinds": {
+  "make": {"on_done": ["rel_back:trust+0.05", "rel_back:affinity+0.02", "reputation:honesty+0.01"],
+           "on_breach": ["rel_back:trust-0.2", "rel_back:affinity-0.05", "reputation:honesty-0.03"]},
+  "work": {"on_done": ["rel_back:trust+0.04", "reputation:honesty+0.01"],
+           "on_breach": ["rel_back:trust-0.15", "reputation:honesty-0.02"]}
+ }
+}

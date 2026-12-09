@@ -71,5 +71,8 @@
  "ui2d.talk.ask.trade": "Offers a deal",
  "ui2d.talk.ask.apology": "Asks forgiveness",
  "ui2d.talk.ask.favor": "Asks for",
- "ui2d.talk.ask.help": "Asks for help"
+ "ui2d.talk.ask.help": "Asks for help",
+ "ui2d.talk.ask.order": "Asks to make to order",
+ "ui2d.talk.order.deliver": "Hand over the order",
+ "ui2d.talk.order.place": "Order"
 }

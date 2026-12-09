@@ -117,6 +117,14 @@
       h += `<div class="ask leather"><span>${esc(p.text + (what ? ': ' + what : ''))}</span>` +
         `<button class="btn" data-pend="1">${esc(L('ui2d.talk.ask.yes'))}</button><button class="btn" data-pend="0">${esc(L('ui2d.talk.ask.no'))}</button></div>`;
     }
+    // LR-274: orders: hand over a made one; order what they make (price / chance)
+    for (const o of (d.orders || [])) if (o.can_deliver)
+      h += `<div class="ask leather"><span>${esc(o.what)} ×${o.n}</span><button class="btn" data-deliver="${o.id}">${esc(L('ui2d.talk.order.deliver'))}</button></div>`;
+    if ((d.orderable || []).length) {
+      h += `<div class="ask leather"><span>${esc(L('ui2d.talk.order.place'))}:</span>`;
+      for (const o of d.orderable) h += `<button class="btn" data-order="${esc(o.item)}">${esc(o.name)} · ${o.price} · ${Math.round(o.chance * 100)}%</button>`;
+      h += `</div>`;
+    }
     // topics | acts
     h += `<div class="talkgrid"><div class="topics leather"><h3>${esc(L('ui2d.talk.topics'))}</h3>`;
     if (!d.topics.length) h += `<div class="sub">${esc(L('ui2d.talk.no_topics'))}</div>`;
@@ -165,6 +173,10 @@
       G.cmd({ op: 'cmd', type: 'answer_social', args: { id: G.me, accept: b.dataset.ans === '1' } }).then(r => { if (r.result) G.toast(r.text || r.result); loadTalk(w); });
     for (const b of body.querySelectorAll('[data-pend]')) b.onclick = () =>
       G.cmd({ op: 'cmd', type: 'answer_ask', args: { id: G.me, accept: b.dataset.pend === '1', from: talk.id } }).then(r => { if (r.result) G.toast(r.text || r.result); loadTalk(w); });
+    for (const b of body.querySelectorAll('[data-deliver]')) b.onclick = () =>
+      G.cmd({ op: 'cmd', type: 'order_deliver', args: { id: G.me, order: Number(b.dataset.deliver) } }).then(r => { if (r.result) G.toast(r.text || r.result); loadTalk(w); });
+    for (const b of body.querySelectorAll('[data-order]')) b.onclick = () =>
+      G.cmd({ op: 'cmd', type: 'order_place', args: { id: G.me, maker: talk.id, item: b.dataset.order } }).then(r => { if (r.result) G.toast(r.text || r.result); loadTalk(w); });
     const go = body.querySelector('[data-go="trade"]'); if (go) go.onclick = () => G.screens.trade(talk.id);
     body.querySelector('[data-go="leave"]').onclick = () => w.close();
   }

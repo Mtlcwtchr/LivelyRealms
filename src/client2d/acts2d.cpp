@@ -380,13 +380,13 @@ Json barJson(const World& w, const ViewText& t, EntityId meId, EntityId target, 
             const InteractionDef* d = w.content().interaction(id);
             o["name"] = W.name("interaction", id);
             if (me && d) {
-                if (d->targetsCharacter() && !tc) {
+                if (d->targetsPerson() && !tc) {
                     o["why"] = W.text("hud.why.no_person");
                 } else {
-                    const Json a = actJson(w, W, *me, *d, nullptr, d->targetsCharacter() ? tc : nullptr);
+                    const Json a = actJson(w, W, *me, *d, nullptr, d->targetsPerson() ? tc : nullptr);
                     o["can"] = a["can"];
                     o["why"] = a["why"];
-                    o["needs_target"] = d->targetsCharacter();
+                    o["needs_target"] = d->targetsPerson();
                 }
             }
         }

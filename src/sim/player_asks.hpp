@@ -9,6 +9,7 @@
 //   apology  {}                  the wrong is forgiven as an NPC forgives (amends.cpp)
 //   favor    {want}              the player's person hands the thing over now
 //   help     {task, at}          the task goes into the player's own orders
+//   order    {order, ...}        the player's person takes the order (orders.cpp)
 // The asks live in Character.deal["asks"] (an array, saved with the person).
 
 #include <string>
