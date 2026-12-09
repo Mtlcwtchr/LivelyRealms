@@ -167,6 +167,15 @@ void to_json(Json& j, const CraftState& s) {
     j = Json{{"items", s.items}, {"recipes", s.book.recipes}, {"knows_material", s.knowsMaterial},
              {"last_breakthrough", s.lastBreakthrough}, {"tried", s.tried}};
     if (!s.things.empty()) j["things"] = s.things;          // LR-281
+    if (!s.lots.empty()) {                                    // LR-283
+        Json lots = Json::object();
+        for (const auto& [item, v] : s.lots) {
+            Json a = Json::array();
+            for (const auto& l : v) a.push_back(Json{{"origin", l.origin}, {"story", l.story}});
+            lots[item] = a;
+        }
+        j["lots"] = lots;
+    }
     if (!s.parts.recipes.empty()) j["part_recipes"] = s.parts.recipes;
     if (!s.mixes.recipes.empty()) j["mix_recipes"] = s.mixes.recipes;
 }
@@ -178,6 +187,16 @@ void from_json(const Json& j, CraftState& s) {
     s.lastBreakthrough = j.value("last_breakthrough", std::int64_t{-1});
     s.tried = j.value("tried", std::map<std::string, int>{});
     s.things = j.value("things", std::vector<Assembly>{});
+    s.lots.clear();
+    if (j.contains("lots") && j["lots"].is_object())
+        for (auto it = j["lots"].begin(); it != j["lots"].end(); ++it)
+            for (const auto& x : it.value()) {
+                Lot l;
+                l.origin = x.value("origin", "");
+                if (x.contains("story") && x["story"].is_object())
+                    l.story = x["story"].get<std::map<std::string, std::string>>();
+                s.lots[it.key()].push_back(l);
+            }
     s.parts.recipes = j.value("part_recipes", std::vector<PartRecipe>{});
     s.mixes.recipes = j.value("mix_recipes", std::vector<MixRecipe>{});
 }

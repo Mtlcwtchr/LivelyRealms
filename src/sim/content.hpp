@@ -709,6 +709,7 @@ struct Content {
     mutable std::map<std::string, InteractionDef> boundInteractions;
     std::map<std::string, FsmStateDef> fsm;
     std::vector<std::string> speechActs;
+    std::vector<std::string> lineActs;   // LR-293: dialogue.json line_acts (acts of the sim's own lines)
     // Names world generation gives (names.json, AL-61): ids = the Latin form, keys name.<id> of the loc.
     std::vector<std::string> givenNamesM, givenNamesF, familyNames;
     std::map<std::string, DialogueTemplate> dialogue;

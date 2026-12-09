@@ -628,6 +628,30 @@ CraftData CraftData::load(const std::string& dir) {
             d.errors.push_back(std::string("parts.json: ") + e.what());
         }
     }
+    // LR-283: taking things apart, "someone else's", trophies
+    data::InFile sj(dir + "/salvage.json");
+    if (sj) {
+        try {
+            Json j;
+            sj >> j;
+            d.salvage = SalvageRules::fromJson(j);
+            for (const auto& e : d.salvage.errors) d.errors.push_back(e);
+            for (const auto& [id, l] : d.salvage.salvage.layers)
+                if (!l.kind.empty() && d.parts.loaded && !d.parts.kind(l.kind))
+                    d.errors.push_back("salvage.json: layers." + id + ": unknown part kind " + l.kind);
+            if (!d.salvage.salvage.chipFlaw.empty() && !d.flaw(d.salvage.salvage.chipFlaw))
+                d.errors.push_back("salvage.json: unknown chip_flaw " + d.salvage.salvage.chipFlaw);
+            for (const auto& [id, c] : d.salvage.creatures)
+                for (const auto& f : c.features) {
+                    if (!d.material(f.material)) d.errors.push_back("salvage.json: creature " + id + ": unknown material " + f.material);
+                    if (d.parts.loaded && !d.parts.kind(f.kind)) d.errors.push_back("salvage.json: creature " + id + ": unknown part kind " + f.kind);
+                }
+            for (const auto& [m, piece] : d.salvage.trophy.materials)
+                if (!d.material(m)) d.errors.push_back("salvage.json: trophy.materials: unknown material " + m);
+        } catch (const std::exception& e) {
+            d.errors.push_back(std::string("salvage.json: ") + e.what());
+        }
+    }
     // AL-117: the aspects of magic live in content/magic (dir is content/ai/craft)
     data::InFile am(dir + "/../../magic/aspects.json");
     if (am) {

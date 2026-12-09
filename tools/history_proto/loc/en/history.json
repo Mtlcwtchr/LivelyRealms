@@ -190,5 +190,19 @@
  "report.chronicle": "Chronicle (notable events)",
  "conflict.grudge": "{a} holds a grudge against {b}.",
  "conflict.rival_heirs": "The children of {c}, {a} and {b}, quarrel over who will inherit rule in {place}.",
- "culture.fantasy_european.name": "folk of the kingdoms"
+ "culture.fantasy_european.name": "folk of the kingdoms",
+ "hist.ev.tradition_formed": "A new custom took root in {place}.",
+ "hist.ev.tradition_adopted": "{place} took up a custom of {place2}.",
+ "hist.ev.tradition_lost": "An old custom was forgotten in {place}.",
+ "hist.ev.order_changed": "The ways of rule changed in {place}.",
+ "hist.ev.order_formed": "{place} set up ways of its own.",
+ "hist.ev.faith_born": "A faith of its own was born in {place}.",
+ "hist.ev.heresy": "{a} preaches a new faith in {place}, but the people did not take it.",
+ "hist.ev.heresy_taken": "{a} preaches a new faith in {place}, and the people followed.",
+ "hist.ev.heresy_preached": "{a} goes about {place} preaching a new faith.",
+ "hist.ev.faith_converted": "{place} turned to the faith of {place2}.",
+ "hist.ev.faith_adopted": "{place} took the faith of {place2}.",
+ "hist.ev.syncretism": "The faith of {place} blended with that of {place2}.",
+ "hist.ev.culture_born": "In {place} people began to live their own way: a new people was born.",
+ "hist.ev.culture_assimilated": "The people of {place} melted into those of {place2}."
 }

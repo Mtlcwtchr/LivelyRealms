@@ -79,5 +79,11 @@
  "chronicle.realm.fate_warband": "An orc warband came down the warpath",
  "hist.ev.fate_warband": "An orc warband came down the warpath",
  "chronicle.realm.fate_lich_rises": "{fig} of {pol} raised the dead: a legion stands",
- "hist.ev.fate_lich_rises": "{a} of {place} raised the dead: a legion stands"
+ "hist.ev.fate_lich_rises": "{a} of {place} raised the dead: a legion stands",
+ "chronicle.realm.fate_strike_nodeaths": "Ill fortune struck {pol}: {threat} fell on it, but no one died",
+ "chronicle.realm.fate_earthquake_nodeaths": "The earth shook under {pol}: houses fell, but all lived",
+ "chronicle.realm.fate_divine_wrath_nodeaths": "The wrath of the Powers fell on {pol}: lightning and fire, but no one died",
+ "hist.ev.fate_strike.nodeaths": "Ill fortune struck {place}: {threat} fell on it, but no one died",
+ "hist.ev.fate_earthquake.nodeaths": "The earth shook under {place}: houses fell, but all lived",
+ "hist.ev.fate_divine_wrath.nodeaths": "The wrath of the Powers fell on {place}: lightning and fire, but no one died"
 }

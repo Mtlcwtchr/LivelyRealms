@@ -267,7 +267,7 @@
    "waste": "0.35 - 0.25*skill", "flaws": ["uneven"]},
   {"id": "saw_up", "class": "divide", "from_kinds": ["rod", "block", "plate"], "tools": ["saw"], "pieces": [2, 8], "time": 30, "skill": "carpentry", "waste": "0.1", "flaws": []},
   {"id": "butcher", "class": "divide", "from_kinds": ["lump"], "requires_tags": ["animal"], "tools": ["cutting"], "yields": "origin.body", "time": 60, "skill": "cooking", "waste": "0.2",
-   "_doc": "разделка туши: части берутся из тела существа (вид в origin), в данных их нет", "flaws": []},
+   "_doc": "разделка туши: части берутся из тела существа (вид в origin), в данных их нет. LR-283: в симе тушу разделывает действие butcher_carcass, история (lot) переходит на шкуру/кость, черты вида (клыки) — salvage.json creatures", "flaws": []},
   {"id": "sew", "class": "join", "from_kinds": ["sheet"], "binder_tags": ["fiber", "binder"], "tools": ["needle"], "time": 60, "skill": "sewing", "flaws": ["loose_joint"],
    "_doc": "шитьё = соединение швом: куски одной зоны (из cut_pattern) + нить → оболочка по мерке; ткань вся идёт в изделие"}
  ],
@@ -348,7 +348,7 @@
  "look_patterns": ["grain", "fibrous", "hammered", "smooth", "fur", "porous", "weave", "speckle", "facet"],
  "look_aging": ["grey", "dry", "rust", "patina", "none", "scuff", "yellow", "fray", "moss", "chip"],
 
- "reasons": ["no_binder", "too_soft", "too_small", "no_surface", "no_hollow", "too_many_parts", "too_deep", "wrong_kind", "wrong_tag", "pattern_count", "no_tool", "not_fixed", "no_pattern_match"],
+ "reasons": ["no_binder", "too_soft", "too_small", "no_surface", "no_hollow", "too_many_parts", "too_deep", "wrong_kind", "wrong_tag", "pattern_count", "no_tool", "not_fixed", "no_pattern_match", "is_root", "no_part", "no_layer", "nothing_left"],
 
  "legacy_shapes": {
   "_doc": "Мост от старых форм shapes.json к part_kind (F1 поднимает старые вещи в дерево частей без потерь). Каждая форма shapes.json обязана быть здесь.",

@@ -3509,6 +3509,8 @@ void fateDaily(Ctx& x) {
         if (!c.known) continue;   // a secret (a cult founded) is not news; it is in the state
         std::string code = c.type;
         if (c.type == "fate_strike" && c.args.value("how", "") == "held") code += "_held";
+        // LR-293: a blow with no dead is told without "погибло 0"
+        else if (c.args.contains("n") && c.args["n"].is_number() && c.args["n"].get<double>() <= 0.0) code += "_nodeaths";
         log(x, code, params, who);
         const EntityId place = eid(c.site);
         std::vector<EntityId> touched = who;
@@ -3742,6 +3744,7 @@ std::vector<std::string> realmLocKeys() {
     // LR-289: fate
     for (const char* c : {"breach", "summoning", "awakening", "earthquake", "long_winter", "drought", "horde", "plague",
                           "rising_dead", "divine_wrath", "comet", "prophecy", "strike", "strike_held", "spread",
+                          "strike_nodeaths", "earthquake_nodeaths", "divine_wrath_nodeaths",
                           "threat_faded", "threat_slain", "threat_repelled", "cult_exposed", "order_founded", "order_falls",
                           "wyrm_wakes", "warband", "lich_rises"})
         k.push_back(std::string("chronicle.realm.fate_") + c);
@@ -3773,6 +3776,8 @@ Json realmNoun(const Loc& loc, const std::string& lang, const World& w, EntityId
     if (id == kNone) return nullptr;
     if (auto it = w.settlements().find(id); it != w.settlements().end()) {
         const std::string& nm = it->second.name;
+        // LR-293: a place named like a family (Brightwater) reads by the names' table, never in Latin
+        if (!loc.has(lang, "realm.place." + nm + ".name") && loc.has(lang, "name." + nm)) return loc.noun(lang, "name." + nm, nm);
         return loc.noun(lang, "realm.place." + nm + ".name", nm);
     }
     if (const Character* c = w.person(id)) return loc.personNoun(lang, c->name, c->body.sex);

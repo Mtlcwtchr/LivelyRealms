@@ -124,7 +124,7 @@
  ],
  "say.talk.talk_body.chat.cold": [
   "Чего тебе, {listener}?",
-  "Ну, говори, коли пришёл{listener:g||а}.",
+  "Ну, говори, коли приш{listener:g|ёл|ла}.",
   "Недосуг мне с тобой лясы точить."
  ],
  "say.talk.talk_reply.chat.warm": [

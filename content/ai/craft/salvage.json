@@ -1,0 +1,76 @@
+{
+ "_doc": "LR-283 (F7 эпика LR-275, дизайн LR-271 §4, §10): разборка вещей из частей, пометка «чужое» и трофеи. Код: src/sim/craft/salvage.* (ядро), src/sim/craft_parts_sim.cpp (сим: команда parts_salvage, партии добычи с историей). Ничего не запрещаем: «чужое» и трофеи — пометки для тех, кто видит вещь.",
+ "version": 1,
+
+ "salvage": {
+  "_doc": "Снять часть (со всем, что на ней висит; вложенная вещь снимается целой), содрать слой (выходит куском своего материала) или разобрать всё. Потери по тому, как держалось: связка/клей теряются, краска/смола теряются, слой отдаёт долю keep × (q_floor + (1-q_floor)·q), счётные детали (8 клыков) теряют часть штук, часть с крепкого соединения у неумелого колется (chip_flaw). Масса на выходе никогда не больше массы на входе. keep обтяжки ≤ 0.8: cover кладёт слой с запасом cover_area_need (parts.json).",
+  "skill": "toolmaking",
+  "time": 10, "time_per_part": 5, "time_per_layer": 15,
+  "q_base": 0.35, "q_skill": 0.55, "q_noise": 0.1, "q_floor": 0.6,
+  "count_keep": [0.6, 1.0],
+  "chip_chance": 0.5, "chip_flaw": "uneven",
+  "xp": 0.004,
+  "layers": {
+   "cover": {"kind": "sheet", "keep": 0.7},
+   "plate": {"kind": "plate", "keep": 0.85},
+   "coat":  {"kind": "cord", "keep": 0.6, "keep_tags": ["fiber", "leather", "bast", "binder"], "_doc": "намотанный шнур сматывается; лак, воск, краска теряются"},
+   "inlay": {"kind": "bead", "keep": 0.5, "lost_tags": ["dye"]},
+   "fill":  {"kind": "loose", "keep": 0.9}
+  }
+ },
+
+ "foreign": {
+  "_doc": "Часть хранит владельца вещи, из которой пришла. Переделанная до неузнаваемости (convert/divide/join или reshape_steps перековок/заточек) — своя у мастера.",
+  "erased_by": ["convert", "divide", "join"],
+  "reshape_steps": 2
+ },
+
+ "trophy": {
+  "_doc": "Вес метки = parts[piece] × creatures[вид].trophy × штук × заметность (поверхность внутрь: hidden; слой: layer). piece берётся из истории части (story.piece), иначе по материалу (materials). Сумма — метрика trophy (intimidate, имя «трофейный»).",
+  "parts": {"tusk": 1.0, "fang": 1.0, "claw": 0.8, "antler": 1.0, "horn": 0.8, "skull": 1.2, "pelt": 0.6, "scale": 0.8, "feather": 0.4, "hide": 0.3, "bone": 0.2, "*": 0.1},
+  "items": {
+   "antler": "antler", "horn": "horn", "hide": "hide", "bone": "bone",
+   "varg_fang": "fang", "upyr_fang": "fang", "varg_pelt": "pelt", "jackal_pelt": "pelt",
+   "harpy_feather": "feather", "griffin_feather": "feather", "siren_feather": "feather",
+   "basilisk_scale": "scale", "dragon_scale": "scale", "hydra_scale": "scale", "gorynych_scale": "scale", "serpent_scale": "scale",
+   "chimera_horn": "horn"
+  },
+  "materials": {"antler": "antler", "horn": "horn", "hide_raw": "hide", "bone": "bone", "dragon_bone": "bone", "feather": "feather", "griffin_feather": "feather"},
+  "hidden": 0.3,
+  "layer": 1.0,
+  "legacy": 1.0
+ },
+
+ "carcass_items": ["carcass"],
+
+ "creatures": {
+  "_doc": "Вид существа (species/creatures id) → вес его трофеев, теги для отношения культур и вер, и что при разделке туши берётся целым (features: часть с формой и материалом; мясо, шкуру, кости даёт само действие разделки).",
+  "boar": {"trophy": 1.5, "tags": ["beast", "game"],
+           "features": [{"id": "tusk", "kind": "spike", "material": "bone", "size": {"length": 0.12, "base": 0.025, "curve": 0.5}, "count": 2}]},
+  "deer": {"trophy": 1.0, "tags": ["game"]},
+  "hare": {"trophy": 0.3, "tags": ["game"]},
+  "goats": {"trophy": 0.2, "tags": ["livestock"]},
+  "pig": {"trophy": 0.2, "tags": ["livestock"]},
+  "ox": {"trophy": 0.3, "tags": ["livestock"]},
+  "wolf": {"trophy": 1.8, "tags": ["beast", "predator"],
+           "features": [{"id": "fang", "kind": "spike", "material": "bone", "size": {"length": 0.04, "base": 0.01, "curve": 0.3}, "count": 4}]},
+  "varg": {"trophy": 2.5, "tags": ["beast", "predator", "monster"]},
+  "manticore": {"trophy": 4.0, "tags": ["monster", "predator"]},
+  "griffin": {"trophy": 3.5, "tags": ["monster", "sacred"]},
+  "nemean_lion": {"trophy": 5.0, "tags": ["monster", "predator", "sacred"]},
+  "hydra": {"trophy": 5.0, "tags": ["monster"]},
+  "basilisk": {"trophy": 4.0, "tags": ["monster"]},
+  "upyr": {"trophy": 3.0, "tags": ["monster", "undead"]}
+ },
+
+ "regard": [
+  {"_doc": "Как культура или вера читает трофей: v × вес метки (+ гордость, − табу). Ключ culture или faith обязателен; creature_tags/parts сужают.", "faith": "green_covenant", "v": -0.5},
+  {"faith": "sky_blood", "creature_tags": ["beast", "monster", "predator"], "v": 0.6},
+  {"faith": "many_spirits", "creature_tags": ["monster"], "v": 0.4},
+  {"faith": "moon_mother", "creature_tags": ["sacred"], "v": -0.8},
+  {"culture": "north_folk", "creature_tags": ["beast", "predator"], "v": 0.4},
+  {"culture": "steppe_clan", "creature_tags": ["predator"], "v": 0.3},
+  {"culture": "forest_elf", "v": -0.3},
+  {"culture": "polis_hellene", "creature_tags": ["sacred"], "v": -0.4}
+ ]
+}

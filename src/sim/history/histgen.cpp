@@ -146,6 +146,7 @@ struct Culture {
     // LR-245: a game culture (values, customs, faith) and, for a culture the history made,
     // where it came from
     std::string belt, faith, base, root, from, nameSrc;
+    OJ nameTab;   // LR-293: the name lists (onset, mid, end_m, end_f, house, place), to spell names
     std::map<std::string, double> values;
     std::vector<std::string> traditions;
     bool derived = false;
@@ -679,6 +680,7 @@ public:
         cu.kinBanDegree = no.value("kin_ban_degree", 2);
         cu.feudTolerance = num(no, "feud_tolerance", 0.5);
         const OJ& nm = c.at("names");
+        cu.nameTab = nm;
         cu.nOnset = nm.at("onset").size();
         cu.nMid = nm.at("mid").size();
         cu.nEndM = nm.at("end_m").size();
@@ -3296,6 +3298,8 @@ public:
         ev.type = c.type;
         ev.key = "hist.ev." + c.type;
         if (c.type == "fate_strike" && c.args.value("how", "") == "held") ev.key += ".held";
+        // LR-293: a blow with no dead is told without "погибло 0"
+        else if (c.args.contains("n") && c.args.at("n").is_number() && c.args.at("n").get<double>() <= 0.0) ev.key += ".nodeaths";
         ev.args = std::move(args);
         ev.sig = pyRound(c.sig, 4);
         if (!c.site.empty() && st.count(c.site)) ev.place = c.site;
@@ -3381,6 +3385,56 @@ public:
     }
 
     // ---------------------------------------------------------------- the snapshot
+    // LR-293: every person, house and settlement the history ever had, spelled out
+    // ({"p": {id: {"en", "ru", "sex"}}, "d": {id: {"en", "ru"}}, "s": ...}); not in the digest
+    OJ spell(const Name& nm) const {
+        auto it = C.find(nm.c);
+        if (it == C.end() || !it->second.nameTab.is_object()) return OJ{{"en", "?"}, {"ru", "?"}};
+        const OJ& N = it->second.nameTab;
+        static const std::map<char, const char*> tab = {{'o', "onset"}, {'i', "mid"}, {'m', "end_m"},
+                                                        {'f', "end_f"}, {'h', "house"}, {'p', "place"}};
+        std::string lat, cyr;
+        for (const auto& part : nm.s) {
+            if (part.size() < 2) continue;
+            auto t = tab.find(part[0]);
+            if (t == tab.end() || !N.contains(t->second)) continue;
+            const std::size_t i = std::stoul(part.substr(1));
+            const OJ& list = N.at(t->second);
+            if (i >= list.size()) continue;
+            lat += list.at(i).at(0).get<std::string>();
+            cyr += list.at(i).at(1).get<std::string>();
+        }
+        auto up = [](std::string x, bool c) {
+            if (x.empty()) return x;
+            if (!c) {
+                x[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(x[0])));
+                return x;
+            }
+            const unsigned char c0 = static_cast<unsigned char>(x[0]), c1 = x.size() > 1 ? static_cast<unsigned char>(x[1]) : 0;
+            if (c0 == 0xD0 && c1 >= 0xB0 && c1 <= 0xBF) x[1] = static_cast<char>(c1 - 0x20);
+            else if (c0 == 0xD1 && c1 >= 0x80 && c1 <= 0x8F) {
+                x[0] = static_cast<char>(0xD0);
+                x[1] = static_cast<char>(c1 + 0x20);
+            } else if (c0 == 0xD1 && c1 == 0x91) {
+                x[0] = static_cast<char>(0xD0);
+                x[1] = static_cast<char>(0x81);
+            }
+            return x;
+        };
+        return OJ{{"en", up(lat, false)}, {"ru", up(cyr, true)}};
+    }
+    OJ names() const {
+        OJ out = OJ{{"p", OJ::object()}, {"d", OJ::object()}, {"s", OJ::object()}};
+        for (const auto& [id, p] : people) {
+            OJ o = spell(p.name);
+            o["sex"] = std::string(1, p.sex);
+            out["p"][id] = o;
+        }
+        for (const auto& [id, d] : dyn) out["d"][id] = spell(d.name);
+        for (const auto& [id, x] : st) out["s"][id] = spell(x.name);
+        return out;
+    }
+
     OJ snapshot() {
         yearStat.clear();
         for (const auto& sid : aliveSt()) {
@@ -4082,6 +4136,7 @@ HistResult generateHistory(const HistInput& in, std::optional<std::uint64_t> see
                   static_cast<unsigned long long>(shash(canon(res.snapshot), canon(res.events))));
     res.digest = buf;
     res.snapshot["digest"] = res.digest;
+    res.names = h.names();
     return res;
 }
 

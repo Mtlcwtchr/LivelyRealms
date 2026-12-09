@@ -770,6 +770,10 @@ Content Content::fromJson(const Json& items, const Json& objects, const Json& ne
     c.settlementMust = strings(knowledge, "settlement_must");
     for (const auto& sa : dialogue.value("speech_acts", Json::array()))
         c.speechActs.push_back(sa.is_string() ? sa.get<std::string>() : sa.at("id").get<std::string>());
+    // LR-293: the acts of lines the sim says itself (news, moments, small talk, legends...), not offered
+    // as a speech act of the menu: known to the rules' check, so a typo still warns
+    for (const auto& la : dialogue.value("line_acts", Json::array()))
+        if (la.is_string()) c.lineActs.push_back(la.get<std::string>());
     for (const auto& j : dialogue.value("templates", Json::array())) {
         warnUnknown(j, {"id", "speech", "pre", "eff", "variants", "replies"}, "dialogue", W);
         DialogueTemplate t;

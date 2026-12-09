@@ -1,4 +1,5 @@
 #include "sim/craft/assembly.hpp"
+#include "sim/craft/salvage.hpp"
 #include "sim/craft/transform.hpp"
 
 #include <algorithm>
@@ -449,17 +450,7 @@ void computeMetrics(const CraftData& d, Assembly& a) {
         if (p.id != root.id) joint = std::min(joint, p.joint * (contains(p.flaws, "loose_joint") ? 0.6 : 1.0));
     M["joint"] = joint;
 
-    double trophy = 0;
-    auto wild = [&](const std::string& mat) {
-        const MaterialDef* m = matOf(d, mat);
-        return m && (contains(m->tags, "animal") || contains(m->tags, "monster_part"));
-    };
-    for (const auto& p : a.parts) {
-        if (!p.origin.empty() && wild(p.material)) trophy += p.count;
-        for (const auto& l : p.layers)
-            if (!l.origin.empty() && wild(l.material)) trophy += 1;
-    }
-    M["trophy"] = trophy;
+    M["trophy"] = trophyScore(d, a); // LR-283: piece x creature x visibility (salvage.json trophy)
 
     double value = 0;
     for (const auto& p : a.parts) {
@@ -564,6 +555,8 @@ Part makePart(const CraftData& d, const Piece& pc, const std::string& role) {
     p.count = std::max(1, pc.count);
     p.zone = pc.zone;
     p.origin = pc.origin;
+    p.story = pc.story;
+    p.owner = pc.owner;
     p.flaws = pc.flaws;
     if (const PartKindDef* k = P(d).kind(pc.kind))
         for (const auto& [name, sp] : k->size) p.size[name] = clampd(getOr(pc.size, name, sp.dflt), sp.lo, sp.hi);
@@ -1027,6 +1020,7 @@ Assembly applyOp(const CraftData& d, const Assembly& a, const OpInput& in, doubl
             l.thick = lk ? clampd(pdim.T, lk->thickLo, lk->thickHi) : pdim.T;
             l.q = q;
             l.origin = pc.origin;
+            l.story = pc.story;
             if (op.layer == "plate") {
                 const double want = in.coverage >= 0 ? in.coverage : 1.0;
                 l.coverage = clamp01(std::min(want, have * pd.param("plate_overlap", 0.9) / std::max(1e-9, need)));
@@ -1046,6 +1040,7 @@ Assembly applyOp(const CraftData& d, const Assembly& a, const OpInput& in, doubl
         l.material = pc.material;
         l.q = q;
         l.origin = pc.origin;
+        l.story = pc.story;
         if (op.layer == "fill") {
             double vol = 0;
             for (const auto& x : *first) vol += volumeOf(d, makePart(d, x, "")) * std::max(1, x.count);
@@ -1071,7 +1066,9 @@ Assembly applyOp(const CraftData& d, const Assembly& a, const OpInput& in, doubl
         }
         joint = clamp01(joint * (0.5 + 0.5 * q));
         if (!in.things.empty()) {
-            graft(out, in.things.front(), targetId, surf, in.point, pat, in.role, joint);
+            const int g = graft(out, in.things.front(), targetId, surf, in.point, pat, in.role, joint);
+            if (const auto* b = slot(in, "binder"); b && !b->empty()) // LR-283: what holds it (cut on salvage)
+                if (Part* gp = out.part(g)) gp->binder = b->front().material;
         } else if (pieces) {
             const Piece& pc = pieces->front();
             const std::string role = in.role.empty() ? defaultRole(d, op, pc, surf, in.point) : in.role;
@@ -1257,6 +1254,7 @@ void recognizeAssembly(const CraftData& d, Assembly& a) {
 // --- LR-278: exports for the combat profile ---------------------------------------------
 
 double partMassKg(const CraftData& d, const Part& p) { return partMass(d, p); }
+double layerMassKg(const CraftData& d, const Part& p, const PartLayer& l) { return layerMass(d, p, l); }
 
 double evalOnAssembly(const CraftData& d, const Assembly& a, const Expr& e, const std::map<std::string, double>& extra,
                       double dflt) {
