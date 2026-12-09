@@ -236,7 +236,7 @@ void openLineage(Ctx& c, Screens& s, const std::string& beltArg) {
     w->id = "lineage";
     w->title = c.L("ui2d.nl.title");
     w->bare = true;
-    w->data = {{"M", c.get("/api/menu")}, {"belt", ""}, {"name", ""}, {"founder", 0}, {"region", 0}, {"harsh", ""}, {"size", ""}};
+    w->data = {{"M", c.get("/api/menu")}, {"belt", ""}, {"name", ""}, {"founder", 0}, {"region", 0}, {"harsh", ""}, {"size", ""}, {"historic", true}};
     // LR-288: the setting picked last (here or on the fine screen): its choices, when it is not the one in play
     if (!gPickedSetting.empty() && gPickedSetting != jstr(w->data["M"].value("options", Json::object()), "setting")) {
         const Json r = c.post("/api/setting_options", {{"setting", gPickedSetting}});
@@ -448,10 +448,20 @@ void openLineage(Ctx& c, Screens& s, const std::string& beltArg) {
         {
             const float in = std::max(20 * K, c.frameIn({rx, ry, rw, 300 * K}) + 10 * K);
             const auto rows = c.wrap(c.L("ui2d.nl.note"), rw - 2 * in, 15 * K);
-            const ui::Rect r{rx, ry, rw, 2 * in + float(rows.size()) * 20 * K + 44 * K};
+            const ui::Rect r{rx, ry, rw, 2 * in + float(rows.size()) * 20 * K + 44 * K + 44 * K};
             c.panel(r);
             float yy = r.y + in;
             for (const auto& row : rows) c.text(r.x + in, yy, row, pal::text, 15 * K), yy += 20 * K;
+            {   // LR-287: the historic orders (the canon) or the orders the back-story grows; the look comes later from Claude Design
+                const bool on = w.data.value("historic", true);
+                const std::string lab = c.L("ui2d.nl.historic");
+                const ui::Rect hr{r.x + in, yy + 6 * K, std::min(rw - 2 * in, 30 * K + c.textW(lab, 15 * K) + 12 * K), 30 * K};
+                c.frame(hr.x, hr.y, 30 * K, 30 * K, pal::fd, std::max(1.0f, 2 * K));
+                if (on) c.fill(hr.x + 7 * K, hr.y + 7 * K, 16 * K, 16 * K, pal::acc);
+                c.text(hr.x + 40 * K, hr.y + 6 * K, c.fit(lab, hr.w - 40 * K, 15 * K), overR(c, hr) ? pal::acc : pal::text, 15 * K);
+                if (overR(c, hr)) tip = c.L("ui2d.nl.historic.desc");
+                if (clickR(c, hr)) w.data["historic"] = !on;
+            }
             const std::string fine = c.L("ui2d.nl.fine");
             const ui::Rect fr{r.x + in, r.bottom() - in - 34 * K, c.textW(fine, 15 * K) + 24 * K, 30 * K};
             c.frame(fr.x, fr.y, fr.w, fr.h, pal::fd, std::max(1.0f, 2 * K));
@@ -482,7 +492,8 @@ void openLineage(Ctx& c, Screens& s, const std::string& beltArg) {
                 const int ri = wp->data.value("region", 0);
                 const std::string region = ri < int(regs.size()) ? jstr(regs[std::size_t(ri)], "id") : "";
                 const Json r = c.post("/api/newgame", {{"seed", randomSeed()}, {"size", jstr(wp->data, "size")}, {"season", ""}, {"belt", bl},
-                                                       {"region", region}, {"harsh", jstr(wp->data, "harsh")}, {"setting", jstr(wp->data, "setting")}});
+                                                       {"region", region}, {"harsh", jstr(wp->data, "harsh")}, {"setting", jstr(wp->data, "setting")},
+                                                       {"historic", wp->data.value("historic", true)}});
                 if (jstr(r, "result") != "ok") {
                     c.toast(jstr(r, "text").empty() ? jstr(r, "result") : jstr(r, "text"));
                     if (s.isOpen("lineage")) wp->data.erase("busy");

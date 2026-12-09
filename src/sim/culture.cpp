@@ -12,6 +12,7 @@
 #include "sim/data_fs.hpp"
 #include "sim/magic_society.hpp"
 #include "sim/species.hpp"
+#include "sim/ways.hpp"
 #include "sim/world.hpp"
 
 namespace lr::sim {
@@ -248,9 +249,29 @@ const TraditionDef* CultureRules::trad(const std::string& id) const {
     auto it = traditions.find(id);
     return it == traditions.end() ? nullptr : &it->second;
 }
+namespace {
+std::mutex runtimeFaithsMu;
+std::map<std::string, std::unique_ptr<FaithDef>>& runtimeFaiths() {
+    static std::map<std::string, std::unique_ptr<FaithDef>> m;
+    return m;
+}
+} // namespace
+
+void registerFaith(const FaithDef& f) {   // LR-287
+    if (f.id.empty()) return;
+    std::lock_guard<std::mutex> lock(runtimeFaithsMu);
+    auto& m = runtimeFaiths();
+    if (!m.count(f.id)) m.emplace(f.id, std::make_unique<FaithDef>(f));
+}
+
 const FaithDef* CultureRules::faithDef(const std::string& id) const {
     auto it = faiths.find(id);
-    return it == faiths.end() ? nullptr : &it->second;
+    if (it != faiths.end()) return &it->second;
+    if (id.empty()) return nullptr;
+    std::lock_guard<std::mutex> lock(runtimeFaithsMu);   // LR-287: a faith of the back-story
+    auto& m = runtimeFaiths();
+    auto r = m.find(id);
+    return r == m.end() ? nullptr : r->second.get();
 }
 
 const CultureRules& cultureRules(const Content& c) {
@@ -312,6 +333,7 @@ std::map<std::string, double> settlementValues(const World& w, EntityId sid) {
     const CultureRules& r = cultureRules(w.content());
     std::map<std::string, double> v;
     if (const Json* cd = cultureData(w.content(), settlementCulture(w, sid))) v = dmap(*cd, "values");
+    if (auto hv = historyValues(w, sid); !hv.empty()) v = hv;   // LR-287: the values its back-story left
     for (const auto& [id, st] : settlementTraditions(w, sid))
         if (const TraditionDef* t = r.trad(id))
             for (const auto& [k, d] : t->values) v[k] += d * st.strength;

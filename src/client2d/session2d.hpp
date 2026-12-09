@@ -31,8 +31,11 @@ struct NewGame {
     std::string belt;              // LR-166: the belt the village starts in (content/world/belts.json); empty: home
     std::string region, harsh;     // LR-189: content/ui/new_lineage.json regions / harshness ids ("": none)
     std::string setting;           // LR-288: the world's setting (content/settings/<id>); "": the one in play
+    bool historic = true;          // LR-287: the historic orders (the canon); false: they grow in the back-story
     static NewGame fromJson(const sim::Json& j, std::uint64_t fallbackSeed);
-    sim::Json toJson() const { return {{"seed", seed}, {"size", size}, {"season", season}, {"belt", belt}, {"region", region}, {"harsh", harsh}, {"setting", setting}}; }
+    sim::Json toJson() const {
+        return {{"seed", seed}, {"size", size}, {"season", season}, {"belt", belt}, {"region", region}, {"harsh", harsh}, {"setting", setting}, {"historic", historic}};
+    }
 };
 
 // The sizes the new-game screen offers: [{id, size_m, families, people: [lo, hi]}].

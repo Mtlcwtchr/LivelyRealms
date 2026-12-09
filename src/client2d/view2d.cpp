@@ -9,6 +9,7 @@
 
 #include "client2d/grid2d.hpp"
 #include "sim/ai.hpp"
+#include "sim/ways.hpp"
 #include "sim/need_tiers.hpp"
 #include "sim/combat_bridge.hpp"
 #include "sim/gear.hpp"
@@ -26,6 +27,12 @@ std::string ViewText::name(const std::string& kind, const std::string& id) const
     if (loc->has(lang, k)) return loc->text(lang, k);
     const std::string k2 = kind + "." + id;   // rooms: room.<type>
     if (loc->has(lang, k2)) return loc->text(lang, k2);
+    if (kind == "faith" || kind == "culture") {   // LR-287: one the back-story made
+        if (const std::string* n = sim::runtimeName(kind, id, lang)) return *n;
+        const auto p = id.find('~');
+        if (p != std::string::npos && p > 0 && loc->has(lang, "ui2d.ways." + kind + "_branch"))
+            return loc->text(lang, "ui2d.ways." + kind + "_branch", {{"name", name(kind, id.substr(0, p))}});
+    }
     return id;
 }
 

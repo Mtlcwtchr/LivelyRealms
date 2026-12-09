@@ -1110,7 +1110,7 @@
      "nature": 0.4,
      "martial": 0.3
     },
-    "fought": {
+    "won_fight": {
      "martial": 0.6,
      "honor": 0.2
     }

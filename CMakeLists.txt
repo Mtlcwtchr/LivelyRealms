@@ -354,6 +354,7 @@ add_library(lr_sim STATIC
         src/sim/structure_plan.cpp
         src/sim/rooms.cpp
         src/sim/governance.cpp
+        src/sim/ways.cpp   # LR-287: orders from components, the start out of the back-story
         src/sim/succession.cpp
         src/sim/ai_eval.cpp
         src/sim/factors.cpp
@@ -857,6 +858,7 @@ if(ASR_BUILD_TESTS)
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_culture.cpp) # LR-155
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_theme.cpp)   # LR-177
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_governance.cpp)   # LR-186
+    target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_ways.cpp)   # LR-287
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_succession.cpp)   # LR-188
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_history.cpp)      # LR-238
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_control.cpp)   # LR-195

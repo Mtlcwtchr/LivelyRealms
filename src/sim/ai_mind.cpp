@@ -9,6 +9,7 @@
 
 #include "sim/player_asks.hpp"
 #include "sim/orders.hpp"
+#include "sim/ways.hpp"
 #include "sim/nature.hpp"
 #include "sim/dialogue_say.hpp"
 #include "sim/rumors.hpp"
@@ -930,6 +931,7 @@ void installAi(World& w) {
     installRites(w); // LR-171
     installPantheon(w); // LR-169
     installGovernance(w); // LR-186: offices, the ladder of will, proposals
+    installWays(w);       // LR-287: the faiths and names the back-story made
     installSuccession(w); // LR-188: the law of succession, the kin council
 }
 
