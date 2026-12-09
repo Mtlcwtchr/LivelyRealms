@@ -80,14 +80,14 @@
  "hist.ev.fate_comet": "Хвостатая звезда встала над миром",
  "chronicle.realm.fate_prophecy": "{fig} из {pol:gen} толкует знамение и пророчествует",
  "hist.ev.fate_prophecy": "{a} из {place:gen} толкует знамение и пророчествует",
- "chronicle.realm.fate_strike": "{threat} обрушил{threat:g|ся|ась|ось} на {pol:acc}: погибло {n}",
- "hist.ev.fate_strike": "{threat} обрушил{threat:g|ся|ась|ось} на {place:acc}: погибло {n}",
- "chronicle.realm.fate_strike_held": "{threat} напал{threat:g||а|о} на {pol:acc}, но там выстояли",
- "hist.ev.fate_strike.held": "{threat} напал{threat:g||а|о} на {place:acc}, но там выстояли",
+ "chronicle.realm.fate_strike": "На {pol:acc} обрушил{threat:g|ся|ась|ось} {threat}: погибло {n}",
+ "hist.ev.fate_strike": "На {place:acc} обрушил{threat:g|ся|ась|ось} {threat}: погибло {n}",
+ "chronicle.realm.fate_strike_held": "На {pol:acc} напал{threat:g||а|о} {threat}, но там выстояли",
+ "hist.ev.fate_strike.held": "На {place:acc} напал{threat:g||а|о} {threat}, но там выстояли",
  "chronicle.realm.fate_spread": "Мор перекинулся из {pol2:gen} в {pol:acc}",
  "hist.ev.fate_spread": "Мор перекинулся из {place2:gen} в {place:acc}",
- "chronicle.realm.fate_threat_faded": "{threat} сгинул{threat:g||а|о} без следа",
- "hist.ev.fate_threat_faded": "{threat} сгинул{threat:g||а|о} без следа",
+ "chronicle.realm.fate_threat_faded": "Беда миновала: {threat} сгинул{threat:g||а|о} без следа",
+ "hist.ev.fate_threat_faded": "Беда миновала: {threat} сгинул{threat:g||а|о} без следа",
  "chronicle.realm.fate_threat_slain": "{fig} одолел{fig:g||а} {threat:acc}: избавление!",
  "hist.ev.fate_threat_slain": "{a} одолел{a:g||а} {threat:acc}: избавление!",
  "chronicle.realm.fate_threat_repelled": "У {pol:gen} отбились: {threat} разбит{threat:g||а|о}",
@@ -194,5 +194,74 @@
  "memory.fate_calamity.text": "Пережил{self:g||а} страшное бедствие: земля и небо были против нас.",
  "memory.fate_plague.text": "Мор прошёл через наш край, я хоронил{self:g||а} своих.",
  "memory.fate_omen.text": "Видел{self:g||а} знамение в небе.",
- "memory.fate_deliverance.text": "Беду одолели, и я это видел{self:g||а}."
+ "memory.fate_deliverance.text": "Беду одолели, и я это видел{self:g||а}.",
+ "fate.threat.dragon.name": {
+  "nom": "дракон",
+  "gen": "дракона",
+  "dat": "дракону",
+  "acc": "дракона",
+  "ins": "драконом",
+  "pre": "драконе",
+  "g": "m"
+ },
+ "fate.threat.orc_warband.name": {
+  "nom": "орочья орда",
+  "gen": "орочьей орды",
+  "dat": "орочьей орде",
+  "acc": "орочью орду",
+  "ins": "орочьей ордой",
+  "pre": "орочьей орде",
+  "g": "f"
+ },
+ "fate.threat.undead_legion.name": {
+  "nom": "легион мертвецов",
+  "gen": "легиона мертвецов",
+  "dat": "легиону мертвецов",
+  "acc": "легион мертвецов",
+  "ins": "легионом мертвецов",
+  "pre": "легионе мертвецов",
+  "g": "m"
+ },
+ "fate.anchor.wyrm_lair.name": {
+  "nom": "логово змея",
+  "gen": "логова змея",
+  "dat": "логову змея",
+  "acc": "логово змея",
+  "ins": "логовом змея",
+  "pre": "логове змея",
+  "g": "n"
+ },
+ "cause.fate_dragon.name": {
+  "nom": "дракон",
+  "gen": "дракона",
+  "dat": "дракону",
+  "acc": "дракона",
+  "ins": "драконом",
+  "pre": "драконе",
+  "g": "m"
+ },
+ "cause.fate_orc_warband.name": {
+  "nom": "орки",
+  "gen": "орков",
+  "dat": "оркам",
+  "acc": "орков",
+  "ins": "орками",
+  "pre": "орках",
+  "g": "pl"
+ },
+ "cause.fate_undead_legion.name": {
+  "nom": "мертвецы",
+  "gen": "мертвецов",
+  "dat": "мертвецам",
+  "acc": "мертвецов",
+  "ins": "мертвецами",
+  "pre": "мертвецах",
+  "g": "pl"
+ },
+ "chronicle.realm.fate_wyrm_wakes": "Гора у {pol:gen} дрогнула: проснулся дракон",
+ "hist.ev.fate_wyrm_wakes": "Гора у {place:gen} дрогнула: проснулся дракон",
+ "chronicle.realm.fate_warband": "С тропы войны пришла орочья орда",
+ "hist.ev.fate_warband": "С тропы войны пришла орочья орда",
+ "chronicle.realm.fate_lich_rises": "{fig} из {pol:gen} поднял{fig:g||а} мертвецов: восстал легион",
+ "hist.ev.fate_lich_rises": "{a} из {place:gen} поднял{a:g||а} мертвецов: восстал легион"
 }

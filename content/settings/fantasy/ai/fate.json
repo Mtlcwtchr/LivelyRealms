@@ -1,0 +1,242 @@
+{
+ "_merge": true,
+ "_doc": "LR-291: судьба мира в сеттинге фэнтези (слой над content/ai/fate.json, LR-288): дракон в логове, орочья орда с тропы войны, лич из некромантского культа. Общие истории базы (завеса, мор, знамения, землетрясения) остаются.",
+ "pressures": [
+  {
+   "id": "wyrm",
+   "scope": "anchor",
+   "anchor": "wyrm_lair",
+   "_doc": "дремлющий змей: годы, рудокопы рядом, служители клада",
+   "base": 0.004,
+   "decay": 0.0,
+   "max": 1.5,
+   "sources": {
+    "crowd": 0.006,
+    "cult": 0.4
+   }
+  },
+  {
+   "id": "warpath",
+   "scope": "world",
+   "_doc": "тропа войны за краем мира: набеги, голод, случай",
+   "base": 0.0,
+   "decay": 0.04,
+   "max": 1.5,
+   "start": [
+    0,
+    0.5
+   ],
+   "sources": {
+    "raided": 0.02,
+    "famine": 0.2,
+    "noise": 0.02
+   }
+  }
+ ],
+ "anchors": [
+  {
+   "id": "wyrm_lair",
+   "_doc": "гора с кладом, где спит змей",
+   "count": [
+    0,
+    1
+   ],
+   "radius_km": 4,
+   "start": 0.5
+  }
+ ],
+ "phenomena": [
+  {
+   "id": "wyrm_wakes",
+   "pressure": "wyrm",
+   "at": 1.0,
+   "chance": 0.3,
+   "chance_k": 0.6,
+   "reset": 0.0,
+   "settings": [
+    "fantasy"
+   ],
+   "spawn": "dragon",
+   "sig": 0.95,
+   "legend": true,
+   "mem": "fate_witnessed",
+   "influences": [
+    "evt_fate_incursion"
+   ],
+   "effects": [
+    {
+     "kind": "flee",
+     "target": "radius",
+     "radius_km": 4,
+     "v": 0.12,
+     "cause": "dragon"
+    }
+   ]
+  },
+  {
+   "id": "warband",
+   "pressure": "warpath",
+   "at": 0.9,
+   "chance": 0.2,
+   "chance_k": 0.5,
+   "reset": 0.9,
+   "cooldown": 30,
+   "where": "edge",
+   "settings": [
+    "fantasy"
+   ],
+   "spawn": "orc_warband",
+   "sig": 0.85,
+   "legend": true,
+   "mem": "fate_attacked",
+   "influences": [
+    "evt_fate_incursion"
+   ],
+   "effects": []
+  },
+  {
+   "id": "lich_rises",
+   "pressure": "grave",
+   "at": 0.5,
+   "chance": 0.25,
+   "chance_k": 0.5,
+   "reset": 0.5,
+   "cooldown": 25,
+   "need_faction": "cult",
+   "settings": [
+    "fantasy"
+   ],
+   "spawn": "undead_legion",
+   "sig": 0.95,
+   "legend": true,
+   "mem": "fate_witnessed",
+   "influences": [
+    "evt_fate_incursion",
+    "evt_fate_cult"
+   ],
+   "effects": [
+    {
+     "kind": "deaths",
+     "v": [
+      0.02,
+      0.05
+     ],
+     "cause": "sacrifice"
+    }
+   ]
+  }
+ ],
+ "threats": {
+  "dragon": {
+   "move": "roam",
+   "strength": [
+    10,
+    14
+   ],
+   "growth": 0.05,
+   "decay": 0.05,
+   "feed": 0.05,
+   "speed_km": 6,
+   "range_km": 3,
+   "settings": [
+    "fantasy"
+   ],
+   "attack": 0.6,
+   "lethality": 0.08,
+   "food": 0.5,
+   "ruin": 0.35,
+   "flee": 0.15,
+   "end_at": 1.0,
+   "loss": 0.35,
+   "sig": 0.85,
+   "sig_end": 0.95,
+   "influences": [
+    "evt_fate_incursion"
+   ],
+   "drift": {
+    "values": {
+     "martial": 0.04
+    }
+   },
+   "drift_end": {
+    "values": {
+     "honor": 0.05
+    },
+    "traditions": {
+     "festive_gatherings": 0.15
+    }
+   }
+  },
+  "orc_warband": {
+   "move": "roam",
+   "strength": [
+    9,
+    13
+   ],
+   "growth": 0.0,
+   "decay": 0.12,
+   "feed": 0.05,
+   "speed_km": 8,
+   "range_km": 3,
+   "settings": [
+    "fantasy"
+   ],
+   "attack": 0.9,
+   "lethality": 0.1,
+   "food": 0.4,
+   "ruin": 0.2,
+   "flee": 0.12,
+   "end_at": 1.5,
+   "loss": 0.5,
+   "sig": 0.75,
+   "sig_end": 0.7,
+   "influences": [
+    "evt_fate_incursion"
+   ],
+   "drift": {
+    "values": {
+     "martial": 0.05,
+     "hospitality": -0.04
+    },
+    "traditions": {
+     "blood_feud": 0.05
+    }
+   }
+  },
+  "undead_legion": {
+   "move": "roam",
+   "strength": [
+    8,
+    12
+   ],
+   "growth": 0.15,
+   "decay": 0.06,
+   "feed": 0.4,
+   "speed_km": 3,
+   "range_km": 2.5,
+   "settings": [
+    "fantasy"
+   ],
+   "attack": 0.8,
+   "lethality": 0.1,
+   "end_at": 1.0,
+   "unholy": 1.0,
+   "loss": 0.5,
+   "spare_summoners": 0.7,
+   "sig": 0.85,
+   "sig_end": 0.9,
+   "influences": [
+    "evt_fate_incursion"
+   ],
+   "drift": {
+    "traditions": {
+     "daily_prayer": 0.1
+    },
+    "piety": 0.05
+   },
+   "drift_end": {
+    "piety": 0.06
+   }
+  }
+ }
+}
