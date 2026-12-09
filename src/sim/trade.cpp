@@ -563,7 +563,9 @@ Offer defaultOffer(const World& w, const Character& A, const Character& Rp, cons
             if (rrole && !rrole->sellsTags.empty() && !anyTag(C, it, rrole->sellsTags)) continue;
             const int price = std::max(1, static_cast<int>(std::ceil(worthTo(w, Rp, it, Rp) * keepR - 1e-9)));
             if (spare(A, coin) < price) continue;
-            const double score = worthTo(w, A, it, Rp) * (1.0 + 0.5 * itemTaste(w, A, it)) / price;
+            // LR-273: the same dish again tastes of less
+            const double score = worthTo(w, A, it, Rp) * (1.0 + 0.5 * itemTaste(w, A, it)) / price /
+                                 (1.0 + 0.25 * recentlyEaten(A, it));
             if (score > bestScore) {
                 bestScore = score;
                 best = it;
@@ -663,14 +665,19 @@ void carryOut(World& w, Character& A, Character& Rp, const Offer& o, const DealE
         if (o.mode == "treat") {
             moveItem(w, A, nullptr, it, n);
             for (int i = 0; i < n; ++i) eat(C, Rp, it);
+            tasteOnTreat(w, A, Rp, it, true); // LR-273: the treat pleased or not, the host saw the face
         } else {
             moveItem(w, A, &Rp, it, n);
+            if (o.mode == "gift") tasteOnTreat(w, A, Rp, it, false);
         }
     }
     for (const auto& [it, n] : o.take) {
         if (o.mode == "meal" && edible(C, it)) {
             moveItem(w, Rp, nullptr, it, n);
             for (int i = 0; i < n; ++i) eat(C, A, it);
+            // LR-273: how the meal pleased - remembered with the place, a tip or a cold word
+            const int tip = tasteOnMeal(w, A, Rp, it, coins(C, o.give));
+            if (tip > 0) trace(w, A, 'E', "trade.tip", {{"target", Rp.id}, {"tip", tip}, {"item", it}});
         } else {
             moveItem(w, Rp, &A, it, n);
         }
@@ -1206,17 +1213,21 @@ void tradeTick(World& w) {
         if (!person(&c) || c.controller.isPlayer() || c.occupation == "tavernkeeper" || c.body.stage() == "child") continue;
         if (c.need("hunger") >= R->c("npc_hungry_below", 0.45) || spare(c, coin) <= 0 || hasFood(C, c)) continue;
         if (c.ai.social.active() || queuedTrade(w, c) || c.captivity.held() || c.body.downUntil > now) continue;
+        // LR-273: the seller whose food the person likes best and remembers kindly, a walk's
+        // worth of distance against it (taste.json tavern)
         Character* best = nullptr;
-        double bd = 1e18;
+        double bs = -1e18;
         for (Character* k : food) {
             if (k->id == c.id || k->status.settlement != c.status.settlement || !hasFood(C, *k)) continue;
             const double d = dist(k->pos, c.pos);
-            if (d < bd) {
-                bd = d;
+            if (d > C.config.trackRadiusM) continue;
+            const double sc = placeScore(w, c, *k, d);
+            if (sc > bs) {
+                bs = sc;
                 best = k;
             }
         }
-        if (!best || bd > C.config.trackRadiusM) continue;
+        if (!best) continue;
         const Offer o = defaultOffer(w, c, *best, "meal");
         std::string why;
         if (!o.take.empty()) startTrade(w, c, *best, o, false, why);

@@ -355,7 +355,14 @@ struct TasteLife {
     std::vector<TasteBite> recent;
     std::map<std::string, double> drift;
     std::map<std::string, Tick> aversion;
-    bool empty() const { return recent.empty() && drift.empty() && aversion.empty(); }
+    // T3: how meals bought from each seller pleased (a running mean -1..1) and how many,
+    // and the axes of other people's taste this person has learned
+    std::map<EntityId, double> places;
+    std::map<EntityId, int> visits;
+    std::map<EntityId, std::set<std::string>> known;
+    bool empty() const {
+        return recent.empty() && drift.empty() && aversion.empty() && places.empty() && known.empty();
+    }
 };
 
 struct Character {

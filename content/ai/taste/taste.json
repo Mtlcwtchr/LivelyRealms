@@ -76,6 +76,20 @@
     "aversion_hours": 12,
     "aversion_days": 56
   },
+  "tavern": {
+    "_doc": "T3 таверна. Голодный идёт к продавцу еды с лучшей оценкой: like_k x самое любимое блюдо у него (минус скука) + place_k x память о его еде - расстояние / dist_m. Память о месте: скользящее среднее удовольствия (place_rate). Удовольствие от tip_at — чаевые tip_k x цена x удовольствие (не меньше монеты) и теплее к хозяину (fine_aff, tip_aff); от complain_at и ниже — холоднее (complain_aff). Хозяин (и даритель угощения) узнаёт по лицу гостя ось вкуса, о которой блюдо говорит сильнее всего (не слабее learn_min); родня знает вкус целиком.",
+    "dist_m": 60,
+    "like_k": 1.0,
+    "place_k": 0.8,
+    "place_rate": 0.3,
+    "tip_at": 0.4,
+    "tip_k": 0.5,
+    "tip_aff": 0.02,
+    "fine_aff": 0.02,
+    "complain_at": -0.4,
+    "complain_aff": 0.04,
+    "learn_min": 0.15
+  },
   "age": {
     "child": {"sweet": 0.5, "sweet_drink": 0.4, "bitter": -0.5, "sour": -0.2, "strong": -0.8, "herbal_drink": -0.3},
     "elder": {"hot_food": 0.2, "hot_drink": 0.2, "heavy_weapon": -0.2, "heavy_armour": -0.3, "warm_clothes": 0.3}
