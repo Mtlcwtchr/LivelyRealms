@@ -43,6 +43,7 @@
 #include "sim/caravan.hpp"
 #include "sim/balance.hpp"
 #include "sim/worldgen.hpp"
+#include "sim/ways.hpp"
 
 using namespace lr::sim;
 
@@ -191,6 +192,7 @@ int main(int argc, char** argv) {
                            .generic_string();
     std::string contentDir = root + "/content/ai";
     std::string worldFile = root + "/content/sim/test_world.json";
+    std::string historic;   // "", on, off
     std::string locDir = root + "/content/loc";
     std::string lang = "ru";
     std::string saveFile, reportFile, traceFile, chronicleFile, chronicleFilter, ledgerFile;
@@ -236,6 +238,7 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(argv[i], "--chronicle")) chronicleFile = next();       // AL-85: the chronicle as text
         else if (!std::strcmp(argv[i], "--chronicle-only")) chronicleFilter = next(); // a code prefix, e.g. chronicle.realm.
         else if (!std::strcmp(argv[i], "--speech")) speechFile = next();            // LR-291
+        else if (!std::strcmp(argv[i], "--historic")) historic = next();            // LR-291: on|off, the start out of the back-story (LR-287)
         else if (!std::strcmp(argv[i], "--fate")) {                                 // LR-291: --fate veil=1.5
             const std::string kv = next();
             const auto eq = kv.find('=');
@@ -353,7 +356,13 @@ int main(int argc, char** argv) {
             if (!balanceMd.empty()) std::ofstream(balanceMd, std::ios::binary) << md;
             return j.value("ok", false) ? 0 : 2;
         }
+        if (!historic.empty()) worldCfg["historic_orders"] = historic == "on";
         World world = makeTestWorld(content, worldCfg, seed);
+        if (!historic.empty()) {
+            const HistoryStart hs = applyHistoryStart(world, worldCfg);
+            std::cerr << "history: " << hs.mode << " " << hs.years << "y " << (hs.error.empty() ? "ok" : hs.error) << "\n";
+            if (const Json* ws = static_cast<const World&>(world).moduleState("ways")) std::cerr << "ways: " << ws->dump() << "\n";
+        }
         if (realmOnly) {
             installRealm(world);
             installCaravans(world); // LR-154

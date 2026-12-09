@@ -125,6 +125,24 @@ TEST(lr_dialogue_gen_utterance_cause_topics) {
     CHECK(!fromJson(bad, back, &err));
 }
 
+TEST(lr_dialogue_gen_cause_fact_by_id) {
+    // LR-291: a line about a rumoured fact names it by id alone (rumorRef); the line must read back
+    Utterance u;
+    u.speaker = 1;
+    u.listener = 2;
+    u.act = "inform";
+    Ref f;
+    f.kind = "prop";
+    f.id = 7;
+    u.cause = f;
+    Utterance back;
+    std::string err;
+    CHECK(fromJson(toJson(u), back, &err));
+    CHECK(back.cause && back.cause->kind == "prop" && back.cause->id == 7);
+    Ref none;
+    CHECK(!fromJson(Json::parse(R"({"kind": "prop"})"), none, &err));
+}
+
 TEST(lr_dialogue_gen_bad_json_does_not_throw) {
     Prop p;
     std::string err;

@@ -168,10 +168,14 @@ bool fromJson(const Json& j, Ref& out, std::string* e) {
         out.num = j["num"].get<double>();
     }
     if (out.kind == "prop") {
-        if (!j.contains("prop")) return fail(e, "ref: kind prop without prop");
-        Prop p;
-        if (!fromJson(j["prop"], p, e)) return false;
-        out.sub.push_back(std::move(p));
+        // LR-291: a cause names its fact by id alone (rumorRef, LR-262/258); without it the whole line was lost
+        if (!j.contains("prop")) {
+            if (out.id == kNone) return fail(e, "ref: kind prop without prop");
+        } else {
+            Prop p;
+            if (!fromJson(j["prop"], p, e)) return false;
+            out.sub.push_back(std::move(p));
+        }
     }
     if ((out.kind == "char" || out.kind == "object" || out.kind == "family") && out.id == kNone)
         return fail(e, "ref: " + out.kind + " without id");
