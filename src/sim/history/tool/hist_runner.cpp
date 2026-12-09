@@ -1,6 +1,7 @@
 // lr_hist_runner - the world's back-story without the game (LR-238, HISTORY_GEN_v0.1).
 //   lr_hist_runner [--data DIR] [--ai DIR] [--content DIR|none] [--seed N] [--years N] [--preset NAME] [--orders canonical|emergent] [--out DIR]
 //   lr_hist_runner --selftest
+//   [--setting ID] [--module ID=on|off ...] [--option MODULE.OPTION=VALUE ...] (LR-296: world modules)
 // --data: the history data (content/history: world.json, history_rules.json, presets.json,
 // cultures.json); --ai: where traits.json and knowledge.json come from (content/ai).
 // --out writes snapshot.json, chronicle.json and report.json (stats, errors, warnings, digest).
@@ -16,6 +17,7 @@
 #include <vector>
 
 #include "sim/data_fs.hpp"
+#include "sim/world_modules.hpp"
 #include "sim/history/histgen.hpp"
 
 using namespace lr::sim::history;
@@ -48,9 +50,11 @@ std::string settingView(const std::string& content, const std::string& id) {
         fs::create_directories((out / rel).parent_path());
         std::ofstream((out / rel).string()) << j.dump(1);
     };
-    for (const char* dir : {"history", "species/cultures", "culture/religions"})
+    for (const char* dir : {"history", "species/cultures", "culture/religions", "culture/government"})
         for (const auto& n : data::listFiles(content + "/" + dir)) copy(std::string(dir) + "/" + n);
-    for (const char* f : {"culture/values.json", "culture/traditions.json", "ai/traits.json", "ai/knowledge.json", "ai/fate.json"}) copy(f);
+    for (const char* f : {"culture/values.json", "culture/traditions.json", "ai/traits.json", "ai/knowledge.json", "ai/fate.json",
+                          "culture/orders.json"})
+        if (data::exists(content + "/" + f)) copy(f);
     return out.generic_string();
 }
 
@@ -61,32 +65,40 @@ int main(int argc, char** argv) {
     std::string data = root + "/content/history", ai = root + "/content/ai", content = root + "/content", preset, out, orders;
     long long seed = -1;
     std::string settingId;   // LR-291: the fate reads it (fate.json "settings")
+    lr::sim::Json modulesCfg = lr::sim::Json::object();   // LR-296: the world modules (--module, --option)
+    bool dataGiven = false, aiGiven = false;
     int years = -1;
     bool selftest = false;
     for (int i = 1; i < argc; ++i) {
         auto arg = [&](const char* name) { return std::strcmp(argv[i], name) == 0 && i + 1 < argc; };
-        if (arg("--data")) data = argv[++i];
-        else if (arg("--ai")) ai = argv[++i];
+        if (arg("--data")) data = argv[++i], dataGiven = true;
+        else if (arg("--ai")) ai = argv[++i], aiGiven = true;
         else if (arg("--content")) content = argv[++i];
         else if (arg("--seed")) seed = std::stoll(argv[++i]);
         else if (arg("--years")) years = std::stoi(argv[++i]);
         else if (arg("--preset")) preset = argv[++i];
         else if (arg("--orders")) orders = argv[++i];   // LR-287: the start of orders
         else if (arg("--out")) out = argv[++i];
-        else if (arg("--setting")) {   // LR-288: the setting's history (its cultures, faiths, kits)
-            const std::string view = settingView(content, argv[++i]);
-            if (view.empty()) {
-                std::fprintf(stderr, "unknown setting %s\n", argv[i]);
-                return 2;
-            }
-            content = view, data = view + "/history", ai = view + "/ai";
-            settingId = argv[i];
-        }
+        else if (arg("--setting")) settingId = argv[++i];   // LR-288: the setting's history (its cultures, faiths, kits)
+        else if ((arg("--module") || arg("--option")) && lr::sim::modules::cliArg(modulesCfg, argv[i], argv[i + 1])) ++i;   // LR-296
         else if (std::strcmp(argv[i], "--selftest") == 0) selftest = true;
         else {
-            std::fprintf(stderr, "usage: lr_hist_runner [--data DIR] [--ai DIR] [--content DIR|none] [--seed N] [--years N] [--preset NAME] [--out DIR] [--setting ID] [--selftest]\n");
+            std::fprintf(stderr, "usage: lr_hist_runner [--data DIR] [--ai DIR] [--content DIR|none] [--seed N] [--years N] [--preset NAME] [--out DIR] [--setting ID] [--module ID=on|off] [--option M.O=V] [--selftest]\n");
             return 2;
         }
+    }
+    // LR-288/296: the history reads the content as the game would: the setting's layer and the world
+    // modules over content/ (the default setting and modules unless asked otherwise)
+    if (content != "none") {
+        lr::sim::modules::configure(modulesCfg);
+        const std::string view = settingView(content, settingId);
+        if (view.empty()) {
+            std::fprintf(stderr, "unknown setting %s\n", settingId.c_str());
+            return 2;
+        }
+        content = view;
+        if (!dataGiven) data = view + "/history";
+        if (!aiGiven) ai = view + "/ai";
     }
     HistInput base = loadHistInput(data, ai + "/traits.json", ai + "/knowledge.json");
     // LR-245: the game's cultures, faiths and values drive the drift ("none": the bare history)

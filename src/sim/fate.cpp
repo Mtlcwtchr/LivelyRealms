@@ -207,6 +207,7 @@ Rules parseRules(const J& j) {
         d.at = num(p, "at", 1.0);
         d.chance = num(p, "chance", 0.3);
         d.chanceK = num(p, "chance_k", 0.5);
+        d.mult = num(p, "mult", 1.0);   // LR-296: a world option (a module's slider) scales its chance
         d.reset = num(p, "reset", 1.0);
         d.cooldown = num(p, "cooldown", 0.0);
         d.needFaction = str(p, "need_faction");
@@ -588,7 +589,7 @@ struct Step {
                 if (q.id == p.pressure) pd = &q;
             if (!pd) continue;
             auto chance = [&](double val) {
-                return perDt(r.intensity * (p.chance + p.chanceK * (val - p.at)), v.dt);
+                return perDt(r.intensity * p.mult * (p.chance + p.chanceK * (val - p.at)), v.dt);
             };
             if (pd->scope == "world") {
                 double& val = s.world[p.pressure];

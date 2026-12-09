@@ -1,5 +1,7 @@
 #include "sim/data_fs.hpp"
 
+#include "sim/world_modules.hpp"
+
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -34,7 +36,21 @@ struct State {
     std::string setting, settingDir;
     std::vector<std::string> modLayers;          // the layers mount() was given (mods)
     std::vector<std::string> hide, keep;         // relative to the base
+    // LR-296: the world modules' layers (over the setting, under the mods) and patches by base path
+    std::vector<std::string> moduleLayers;
+    std::map<std::string, std::vector<Json>> patches;
 };
+
+// the layers in order: the setting, the world modules, the mods
+void rebuildLayers(State& s) {
+    std::vector<std::string> l;
+    if (!s.settingDir.empty()) l.push_back(s.settingDir);
+    for (const auto& m : s.moduleLayers)
+        if (std::find(l.begin(), l.end(), m) == l.end()) l.push_back(m);
+    for (const auto& m : s.modLayers)
+        if (std::find(l.begin(), l.end(), m) == l.end()) l.push_back(m);
+    s.layers = std::move(l);
+}
 
 State& st() {
     static State s;
@@ -271,6 +287,8 @@ void mount(const std::string& contentRoot, const std::vector<std::string>& layer
     s.settingDir.clear();
     s.hide.clear();
     s.keep.clear();
+    s.moduleLayers.clear();
+    s.patches.clear();
     s.layers = s.modLayers;
     s.files.clear();
     s.dirs.clear();
@@ -385,23 +403,58 @@ std::string defaultSetting() {
 bool setSetting(const std::string& id) {
     const std::string want = id.empty() ? defaultSetting() : id;
     Json m = want.empty() ? Json() : settingManifest(want);
+    {
+        State& s = st();
+        std::lock_guard<std::mutex> lk(s.mu);
+        const std::string dir = want.empty() ? std::string() : settingFolder(s, want);
+        if (!want.empty() && dir.empty()) return false;   // unknown setting: nothing changes
+        s.setting = want;
+        s.settingDir = norm(dir);
+        s.hide = m.is_object() ? strList(m, "hide") : std::vector<std::string>{};
+        s.keep = m.is_object() ? strList(m, "keep") : std::vector<std::string>{};
+        rebuildLayers(s);
+    }
+    modules::refresh();   // LR-296: the modules of this setting, by the world's choice
+    return true;
+}
+
+std::string settingFolderOf(const std::string& id) {
     State& s = st();
     std::lock_guard<std::mutex> lk(s.mu);
-    const std::string dir = want.empty() ? std::string() : settingFolder(s, want);
-    if (!want.empty() && dir.empty()) return false;   // unknown setting: nothing changes
-    s.setting = want;
-    s.settingDir = norm(dir);
-    s.hide = m.is_object() ? strList(m, "hide") : std::vector<std::string>{};
-    s.keep = m.is_object() ? strList(m, "keep") : std::vector<std::string>{};
-    s.layers = s.modLayers;
-    if (!s.settingDir.empty()) s.layers.insert(s.layers.begin(), s.settingDir);
-    return true;
+    return norm(settingFolder(s, id));
+}
+
+std::vector<std::string> modLayers() {
+    State& s = st();
+    std::lock_guard<std::mutex> lk(s.mu);
+    return s.modLayers;
+}
+
+void setModuleLayers(const std::vector<std::string>& layers, const std::map<std::string, std::vector<Json>>& patches) {
+    State& s = st();
+    std::lock_guard<std::mutex> lk(s.mu);
+    s.moduleLayers.clear();
+    for (const auto& l : layers) s.moduleLayers.push_back(norm(l));
+    s.patches = patches;
+    rebuildLayers(s);
+}
+
+std::vector<std::string> moduleLayers() {
+    State& s = st();
+    std::lock_guard<std::mutex> lk(s.mu);
+    return s.moduleLayers;
 }
 
 const std::string& setting() { return st().setting; }
 
 const std::string& contentRoot() { return st().root; }
 const std::vector<std::string>& layers() { return st().layers; }
+
+std::vector<std::string> stack(const std::string& path) {
+    State& s = st();
+    std::lock_guard<std::mutex> lk(s.mu);
+    return stackOf(s, path, true);
+}
 
 std::string resolve(const std::string& path) {
     State& s = st();
@@ -442,10 +495,14 @@ bool readText(const std::string& path, std::string& out) {
 
 Json readJson(const std::string& path) {
     std::vector<std::string> stack;
+    std::vector<Json> patches;   // LR-296: the world modules' patches of this file
     {
         State& s = st();
         std::lock_guard<std::mutex> lk(s.mu);
         stack = stackOf(s, path, true);
+        std::string rel;
+        if (!s.patches.empty() && relOf(s, path, rel))
+            if (auto it = s.patches.find(rel); it != s.patches.end()) patches = it->second;
     }
     if (stack.empty()) throw std::runtime_error("cannot open " + path);
     // from the top down to the last layer that replaces; then merge upwards
@@ -459,6 +516,7 @@ Json readJson(const std::string& path) {
     Json out = parsed[from];
     if (out.is_object()) out.erase("_merge");
     for (size_t k = from + 1; k < stack.size(); ++k) mergeJson(out, parsed[k]);
+    for (const Json& p : patches) mergeJson(out, p);
     return out;
 }
 
@@ -548,8 +606,7 @@ std::vector<std::string> changed() {
         for (const auto& l : layers)
             if (l != s.root) kept.push_back(l);
         s.modLayers = kept;
-        if (!s.settingDir.empty()) kept.insert(kept.begin(), s.settingDir);
-        if (kept != s.layers) s.layers = std::move(kept);
+        rebuildLayers(s);   // the setting, the world modules, the mods
     }
     return out;
 }
@@ -558,6 +615,7 @@ std::uint64_t generation() { return st().gen; }
 
 void reload() {
     if (const std::string cur = setting(); !cur.empty()) setSetting(cur); // LR-288: its setting.json may have changed
+    else modules::refresh();   // LR-296: a module.json may have changed
     std::vector<std::function<void()>> calls;
     {
         State& s = st();

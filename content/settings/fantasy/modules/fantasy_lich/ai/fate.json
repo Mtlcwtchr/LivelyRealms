@@ -1,0 +1,74 @@
+{
+ "_merge": true,
+ "_doc": "LR-296: модуль мира fantasy_lich (content/modules/README.md): что он добавляет к судьбе мира (src/sim/fate.hpp). Выключен — этого нет.",
+ "phenomena": [
+  {
+   "id": "lich_rises",
+   "pressure": "grave",
+   "at": 0.5,
+   "chance": 0.25,
+   "chance_k": 0.5,
+   "reset": 0.5,
+   "cooldown": 25,
+   "need_faction": "cult",
+   "settings": [
+    "fantasy"
+   ],
+   "spawn": "undead_legion",
+   "sig": 0.95,
+   "legend": true,
+   "mem": "fate_witnessed",
+   "influences": [
+    "evt_fate_incursion",
+    "evt_fate_cult"
+   ],
+   "effects": [
+    {
+     "kind": "deaths",
+     "v": [
+      0.02,
+      0.05
+     ],
+     "cause": "sacrifice"
+    }
+   ]
+  }
+ ],
+ "threats": {
+  "undead_legion": {
+   "move": "roam",
+   "strength": [
+    8,
+    12
+   ],
+   "growth": 0.15,
+   "decay": 0.06,
+   "feed": 0.4,
+   "speed_km": 3,
+   "range_km": 2.5,
+   "settings": [
+    "fantasy"
+   ],
+   "attack": 0.8,
+   "lethality": 0.1,
+   "end_at": 1.0,
+   "unholy": 1.0,
+   "loss": 0.5,
+   "spare_summoners": 0.7,
+   "sig": 0.85,
+   "sig_end": 0.9,
+   "influences": [
+    "evt_fate_incursion"
+   ],
+   "drift": {
+    "traditions": {
+     "daily_prayer": 0.1
+    },
+    "piety": 0.05
+   },
+   "drift_end": {
+    "piety": 0.06
+   }
+  }
+ }
+}

@@ -1,0 +1,30 @@
+{
+ "_doc": "LR-296: судьба мира (content/ai/fate.json, src/sim/fate.hpp). Выключена — никаких судьбоносных событий; истории судьбы (fate_*) требуют её. intensity — общий множитель шансов всех явлений.",
+ "name": "world_modules.fate.name",
+ "desc": "world_modules.fate.desc",
+ "category": "fate",
+ "order": 1,
+ "default": true,
+ "patch_off": {
+  "ai/fate.json": {
+   "enabled": false
+  }
+ },
+ "options": [
+  {
+   "id": "intensity",
+   "kind": "slider",
+   "name": "world_modules.fate.intensity.name",
+   "desc": "world_modules.fate.intensity.desc",
+   "min": 0.25,
+   "max": 3,
+   "step": 0.25,
+   "default": 1,
+   "set": {
+    "ai/fate.json": {
+     "intensity": "$value"
+    }
+   }
+  }
+ ]
+}

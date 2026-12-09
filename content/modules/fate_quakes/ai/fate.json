@@ -1,0 +1,68 @@
+{
+ "_merge": true,
+ "_doc": "LR-296: модуль мира fate_quakes (content/modules/README.md): что он добавляет к судьбе мира (src/sim/fate.hpp). Выключен — этого нет.",
+ "phenomena": [
+  {
+   "id": "earthquake",
+   "pressure": "earth",
+   "at": 1.0,
+   "chance": 0.35,
+   "chance_k": 0.8,
+   "reset": 1.0,
+   "cooldown": 20,
+   "where": "random",
+   "sig": 0.85,
+   "legend": true,
+   "mem": "fate_witnessed",
+   "influences": [
+    "evt_fate_calamity"
+   ],
+   "effects": [
+    {
+     "kind": "deaths",
+     "target": "radius",
+     "radius_km": 8,
+     "v": [
+      0.02,
+      0.07
+     ],
+     "cause": "earthquake"
+    },
+    {
+     "kind": "ruin",
+     "target": "radius",
+     "radius_km": 8,
+     "v": [
+      0.3,
+      0.6
+     ]
+    },
+    {
+     "kind": "food",
+     "target": "radius",
+     "radius_km": 8,
+     "v": 0.3
+    },
+    {
+     "kind": "drift",
+     "target": "radius",
+     "radius_km": 8,
+     "drift": {
+      "values": {
+       "piety": 0.04,
+       "nature": 0.03
+      },
+      "traditions": {
+       "spring_offerings": 0.15
+      },
+      "piety": 0.08,
+      "orders": {
+       "rule.priest": 0.05,
+       "council.priests": 0.05
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

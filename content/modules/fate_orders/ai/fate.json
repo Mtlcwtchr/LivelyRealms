@@ -1,0 +1,38 @@
+{
+ "_merge": true,
+ "_doc": "LR-296: модуль мира fate_orders (content/modules/README.md): что он добавляет к судьбе мира (src/sim/fate.hpp). Выключен — этого нет.",
+ "factions": {
+  "order": {
+   "kind": "order",
+   "_doc": "орден/дружина охотников на зло: складывается при угрозе рядом",
+   "form": 1.2,
+   "recruit": 0.15,
+   "max_frac": 0.2,
+   "fight": 1.1,
+   "engage": 1.2,
+   "form_range_km": 7,
+   "idle_years": 6,
+   "min_adults": 4,
+   "leader": {
+    "hardy": 0.5,
+    "proud": 0.3,
+    "honest": 0.3,
+    "pious": 0.3,
+    "diligent": 0.2,
+    "frail": -0.6,
+    "crippled": -0.8
+   },
+   "sig": 0.55,
+   "drift": {
+    "values": {
+     "honor": 0.03,
+     "martial": 0.02
+    },
+    "orders": {
+     "rule.war_chief": 0.08,
+     "assembly.warriors": 0.05
+    }
+   }
+  }
+ }
+}
