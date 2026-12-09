@@ -22,6 +22,7 @@
 #include "sim/social_chain.hpp"
 #include "sim/talk_circle.hpp"
 #include "sim/trade.hpp"
+#include "sim/taste.hpp"
 #include "sim/village_life.hpp"
 #include "sim/realm.hpp"
 #include "sim/worldmap.hpp"
@@ -332,6 +333,7 @@ bool tickFsm(World& w, Character& c) {
     }
     applyEffects(w, c, *d, target, creature);
     tradeOnAct(w, c, *d, creature); // AL-75: a trade act makes its offer when done
+    tasteOnAct(w, c, *d);           // LR-273: what was eaten pleased or not, and is remembered
     if (!d->craft.empty()) {
         const Plan& p = ai.plan;
         craftAct(w, c, *d, target, creature, p.stepIndex < p.steps.size() ? p.steps[p.stepIndex].params : Json::object());

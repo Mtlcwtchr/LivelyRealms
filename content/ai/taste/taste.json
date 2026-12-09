@@ -55,6 +55,26 @@
     {"id": "showy", "domain": "*", "weight": 0.7, "read": {"tag:luxury": 0.6, "tag:festive": 0.4, "tag:valuable": 0.5, "tag:jewelry": 0.4, "value": 0.3, "quality": 0.3}},
     {"id": "native", "domain": "*", "weight": 0.8, "read": {"native": 1.0}}
   ],
+  "eat": {
+    "_doc": "T2 еда. choice_k: на сколько дешевле в HTN метод с любимой едой (x нравится). bore_k: дороже за каждый раз из последних bore_window съеденных (x (0.5+новизна)). refuse_at/refuse_cost: противное не ест, пока не голоден. hunger_full: сытость, выше которой вкус в полную силу; hunger_floor: доля вкуса при голоде. Удовольствие = нравится - bore_pleasure x (0.5+новизна) x повторы; от like_at — настроение taste_delicious/taste_disgusting силы mood_k x удовольствие на mood_hours; с bored_at повторов — taste_bored. habit_rate/habit_max: привыкание, ось тянется к съеденному. aversion: минус к «нравится» на то, что ел за aversion_hours до болезни, тает за aversion_days.",
+    "choice_k": 0.6,
+    "bore_window": 6,
+    "bore_k": 0.35,
+    "refuse_at": -0.6,
+    "refuse_cost": 3.0,
+    "hunger_full": 0.5,
+    "hunger_floor": 0.15,
+    "bore_pleasure": 0.12,
+    "like_at": 0.25,
+    "mood_k": 0.12,
+    "mood_hours": 24,
+    "bored_at": 3,
+    "habit_rate": 0.01,
+    "habit_max": 0.4,
+    "aversion": 0.9,
+    "aversion_hours": 12,
+    "aversion_days": 56
+  },
   "age": {
     "child": {"sweet": 0.5, "sweet_drink": 0.4, "bitter": -0.5, "sour": -0.2, "strong": -0.8, "herbal_drink": -0.3},
     "elder": {"hot_food": 0.2, "hot_drink": 0.2, "heavy_weapon": -0.2, "heavy_armour": -0.3, "warm_clothes": 0.3}

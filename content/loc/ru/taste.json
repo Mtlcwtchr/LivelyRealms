@@ -47,5 +47,8 @@
  "taste.axis.showy.pos": "нарядное и дорогое",
  "taste.axis.showy.neg": "скромное",
  "taste.axis.native.pos": "своё, родное",
- "taste.axis.native.neg": "чужеземное"
+ "taste.axis.native.neg": "чужеземное",
+ "moodlet.taste_delicious.name": "Вкусно",
+ "moodlet.taste_disgusting.name": "Невкусно",
+ "moodlet.taste_bored.name": "Опять одно и то же"
 }

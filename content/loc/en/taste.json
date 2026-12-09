@@ -47,5 +47,8 @@
  "taste.axis.showy.pos": "fine and costly things",
  "taste.axis.showy.neg": "modest things",
  "taste.axis.native.pos": "things of home",
- "taste.axis.native.neg": "foreign things"
+ "taste.axis.native.neg": "foreign things",
+ "moodlet.taste_delicious.name": "Tasty",
+ "moodlet.taste_disgusting.name": "Distasteful",
+ "moodlet.taste_bored.name": "The same again"
 }
