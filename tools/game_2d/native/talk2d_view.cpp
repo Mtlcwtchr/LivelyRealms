@@ -791,6 +791,29 @@ void renderTalk(Ctx& c, Screens& s, Win& w, const ui::Rect& screen) {
                             }});
         }
     }
+    // LR-274: orders: hand over a made one; order what they make (the chance shown)
+    for (const auto& o : jarr(d, "orders")) {
+        if (!jflag(o, "can_deliver")) continue;
+        const long long oid = (long long)jnum(o, "id");
+        Ctx* cp = &c;
+        Win* wp = &w;
+        opts.push_back({c.L("ui2d.talk.order.deliver") + ": " + jstr(o, "what"), "", pal::dim, [cp, wp, oid]() {
+                            cp->cmdToast({{"op", "cmd"}, {"type", "order_deliver"}, {"args", {{"id", cp->meId()}, {"order", oid}}}});
+                            loadTalk(*cp, *wp);
+                        }});
+    }
+    for (const auto& o : jarr(d, "orderable")) {
+        const std::string item = jstr(o, "item");
+        const long long maker = w.data["id"].get<long long>();
+        Ctx* cp = &c;
+        Win* wp = &w;
+        const std::string tag = std::to_string((long long)jnum(o, "price")) + " / " +
+                                std::to_string((long long)std::lround(jnum(o, "chance") * 100)) + "%";
+        opts.push_back({c.L("ui2d.talk.order.place") + ": " + jstr(o, "name"), tag, pal::dim, [cp, wp, item, maker]() {
+                            cp->cmdToast({{"op", "cmd"}, {"type", "order_place"}, {"args", {{"id", cp->meId()}, {"maker", maker}, {"item", item}}}});
+                            loadTalk(*cp, *wp);
+                        }});
+    }
     for (const auto& t : jarr(d, "topics")) {
         const std::string label = jstr(t, "verb") + " " + jstr(t, "label");
         const long long idx = (long long)jnum(t, "i");

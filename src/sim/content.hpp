@@ -521,6 +521,8 @@ struct InteractionDef {
     // carried - the things a person has on them (an act on things, not a social act)
     bool targetsCarried() const { return target == "carried"; }
     bool targetsCharacter() const { return target == "character"; }
+    // LR-274: done to a person: with them (character) or to what they carry (carried, no consent)
+    bool targetsPerson() const { return targetsCharacter() || targetsCarried(); }
     bool parametric() const { return !params.empty(); }
 };
 

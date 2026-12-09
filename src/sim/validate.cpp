@@ -430,8 +430,8 @@ ValidationReport validate(const Content& c) {
             if (m.steps.empty()) v.err(where + ": no steps");
             for (const auto& s : m.steps) {
                 if (s.kind == HtnStep::Kind::Do) {
-                    if (!c.interactions.count(s.ref)) v.err(where + ": unknown interaction '" + s.ref + "'");
-                    referenced.insert(s.ref);
+                    if (!c.interaction(s.ref)) v.err(where + ": unknown interaction '" + s.ref + "'");
+                    referenced.insert(s.ref.substr(0, s.ref.find('#')));
                 } else if (s.kind == HtnStep::Kind::Task) {
                     if (!c.tasks.count(s.ref)) v.err(where + ": unknown task '" + s.ref + "'");
                 } else {
