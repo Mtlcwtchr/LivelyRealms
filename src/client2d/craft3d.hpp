@@ -177,7 +177,7 @@ struct View {
     double turn = -1;               // radians; < 0: the kit's icon turn
     double pitchDeg = -1;           // < 0: the kit's
     int fitPx = 0;                  // > 0: the scale that fits the item into this many pixels (icons, the workbench preview), capped by maxPpm
-    double maxPpm = 256;
+    double maxPpm = 640;
 };
 struct Picture {
     int w = 0, h = 0;

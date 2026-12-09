@@ -285,7 +285,17 @@ ShellDim shellDim(const Sz& s) {
     const double r = g / (2 * kPi);
     return {s("rx", r * 1.18), s("ry", r * 0.8), H, t};
 }
-double shellK(double h01) { return 0.9 + 0.14 * std::sin(kPi * std::clamp(h01 * 0.9 + 0.05, 0.0, 1.0)); }
+// the torso's section by height (share of the widest): the waist, the chest, the shoulders sloping in to the neck
+double shellK(double h01) {
+    static const double H[] = {0.0, 0.2, 0.5, 0.7, 0.84, 0.94, 1.0}, K[] = {0.88, 0.92, 1.0, 1.02, 0.94, 0.66, 0.46};
+    const double h = std::clamp(h01, 0.0, 1.0);
+    for (int i = 0; i < 6; ++i)
+        if (h <= H[i + 1]) {
+            const double t = (h - H[i]) / (H[i + 1] - H[i]);
+            return K[i] + (K[i + 1] - K[i]) * smoothstep(t);
+        }
+    return K[6];
+}
 
 // The mesh of a part in its own axes. grow: thicker by this much all round (covers)
 Mesh partMesh(const std::string& mesh, const Sz& s, double grow, std::uint32_t seed) {
@@ -307,16 +317,16 @@ Mesh partMesh(const std::string& mesh, const Sz& s, double grow, std::uint32_t s
     if (mesh == "shell") {
         const ShellDim d = shellDim(s);
         std::vector<std::pair<double, double>> outer, inner;
-        for (int i = 0; i <= 8; ++i) {
-            const double h = double(i) / 8;
+        for (int i = 0; i <= 16; ++i) {
+            const double h = double(i) / 16;
             outer.push_back({shellK(h) + (d.t + grow) / std::max(0.01, d.rx), h * d.H});
         }
-        for (int i = 8; i >= 0; --i) {
-            const double h = double(i) / 8;
+        for (int i = 16; i >= 0; --i) {
+            const double h = double(i) / 16;
             inner.push_back({shellK(h), h * d.H});
         }
-        Mesh m = lathe(outer, 20, false, false, d.rx, d.ry);
-        Mesh in = lathe(inner, 20, false, false, d.rx, d.ry);
+        Mesh m = lathe(outer, 24, false, false, d.rx, d.ry);
+        Mesh in = lathe(inner, 24, false, false, d.rx, d.ry);
         m.add(in);
         return m;
     }
