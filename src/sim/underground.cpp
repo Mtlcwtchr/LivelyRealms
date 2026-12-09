@@ -382,6 +382,14 @@ Json Underground::toJson() const {
         cs.push_back({{"c", {c.cx, c.cy, c.cz}}, {"mat", rleArr(c.mat)}, {"state", rleArr(c.state)}});
     Json out = {{"chunks", std::move(cs)}};
     if (!watch.empty()) out["watch"] = watch;   // LR-307
+    if (!digs.empty()) {   // LR-308
+        Json ds = Json::array();
+        for (const auto& [id, d] : digs)
+            ds.push_back({{"site", d.site}, {"family", d.family}, {"kind", d.kind},
+                          {"lo", {d.lo.x, d.lo.y, d.lo.z}}, {"hi", {d.hi.x, d.hi.y, d.hi.z}},
+                          {"done", d.done}, {"carry", d.carry}});
+        out["digs"] = std::move(ds);
+    }
     return out;
 }
 
@@ -391,6 +399,18 @@ void Underground::fromJson(const Json& j) {
     beltKnown = false;
     watch.clear();
     if (j.contains("watch")) watch = j["watch"].get<std::set<std::int64_t>>();
+    digs.clear();
+    for (const auto& dj : j.value("digs", Json::array())) {   // LR-308
+        DigPlan d;
+        d.site = dj.value("site", kNone);
+        d.family = dj.value("family", kNone);
+        d.kind = dj.value("kind", std::string("pit"));
+        d.lo = {dj["lo"][0].get<int>(), dj["lo"][1].get<int>(), dj["lo"][2].get<int>()};
+        d.hi = {dj["hi"][0].get<int>(), dj["hi"][1].get<int>(), dj["hi"][2].get<int>()};
+        d.done = dj.value("done", 0LL);
+        d.carry = dj.value("carry", std::map<std::string, double>{});
+        digs[d.site] = d;
+    }
     if (!j.contains("chunks")) return;
     for (const auto& cj : j["chunks"]) {
         VoxChunk c;

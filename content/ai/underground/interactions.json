@@ -1,0 +1,29 @@
+{
+ "_doc": "LR-308: копание (sim/underground_dig). Что и сколько вынимает акт, решает материал вокселя против инструмента в руках (underground.json dig.tools); добыча идёт в руки (materials[].yields).",
+ "interactions": [
+  {
+   "id": "dig_out",
+   "category": "work",
+   "target": "object:dig_site",
+   "pre": ["target_owner:self"],
+   "eff": ["dig:work", "skill:mining+0.01", "body:fatigue+0.05"],
+   "duration": 4,
+   "cost": 4,
+   "fsm": "Work",
+   "visibility": "public",
+   "_doc": "вынуть следующий слой копанки: рыхлое руками или лопатой, камень молотом или кайлом"
+  },
+  {
+   "id": "shore_up",
+   "category": "work",
+   "target": "object:dig_site",
+   "pre": ["target_owner:self", "has:log>=1"],
+   "eff": ["dig:shore", "skill:building+0.01", "body:fatigue+0.04"],
+   "duration": 3,
+   "cost": 3,
+   "fsm": "Work",
+   "visibility": "public",
+   "_doc": "поставить деревянную стойку от пола до свода в последнем выкопанном месте (бревно на метр высоты); свод держится вокруг неё (physics, support_radius_m)"
+  }
+ ]
+}

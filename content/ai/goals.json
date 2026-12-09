@@ -1054,6 +1054,61 @@
    "_part": "build"
   },
   {
+   "id": "dig",
+   "task": "dig_task",
+   "priority_class": "work",
+   "aggregate": "product",
+   "base": 0.7,
+   "considerations": [
+    {
+     "input": "dig:work",
+     "norm": 1,
+     "curve": {
+      "type": "linear",
+      "m": 1.0,
+      "b": 0.0
+     },
+     "_doc": "у семьи есть копанка (подвал, шахта, яма), которую этот человек может продолжать: есть чем копать следующий слой"
+    },
+    {
+     "input": "need:hunger",
+     "curve": {
+      "type": "linear",
+      "m": 0.6,
+      "b": 0.4
+     }
+    },
+    {
+     "input": "need:energy",
+     "curve": {
+      "type": "linear",
+      "m": 0.5,
+      "b": 0.5
+     }
+    },
+    {
+     "input": "time:night",
+     "curve": {
+      "type": "linear",
+      "m": -0.9,
+      "b": 1.0
+     }
+    },
+    {
+     "input": "need:legacy",
+     "curve": {
+      "type": "linear",
+      "m": -0.6,
+      "b": 1.3
+     },
+     "_doc": "LR-140: производная нужда тянет к делу (≤0.5 → 1, сыт ей → 0.7)"
+    }
+   ],
+   "min_ticks": 12,
+   "cooldown_on_fail": 36,
+   "_part": "LR-308"
+  },
+  {
    "id": "fight_fire",
    "_doc": "AL-115 / LR-269: тушить пожар у деревни — через конвейер: кого позвали (fire:crew), тот бросает дело, а сон прерывается (wake fire в fsm.json)",
    "task": "fight_fire",

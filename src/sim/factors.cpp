@@ -1,6 +1,7 @@
 // LR-269: the factor registry (factors.hpp). One table: the definition of a subject
 // (where it may be used, what its key names) and how it is read.
 
+#include "sim/underground_dig.hpp"
 #include "sim/factors.hpp"
 
 #include <algorithm>
@@ -209,6 +210,10 @@ const std::vector<Entry>& table() {
         {def("build", false, true, "", "what building work waits (building.hpp)"),
          [](const EvalCtx& x, const Character& c, const std::string& k, const std::string&) -> double {
              return buildValue(x.w, c, k);
+         }},
+        {def("dig", false, true, "", "dig:work = the household has a dig its member can go on with, dig:sites (underground_dig.hpp)"),
+         [](const EvalCtx& x, const Character& c, const std::string& k, const std::string&) -> double {
+             return digValue(x.w, c, k);
          }},
         {def("charity", false, true, "", "charity:need, charity:target (care.cpp)"),
          [](const EvalCtx& x, const Character& c, const std::string& k, const std::string&) -> double {

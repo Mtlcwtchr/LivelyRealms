@@ -1,0 +1,16 @@
+{
+ "_doc": "LR-308: digging the underground (sim/underground_dig).",
+ "object.dig_site.name": "dig",
+ "interaction.dig_out.name": "Dig",
+ "interaction.shore_up.name": "Put up a prop",
+ "task.dig_task.name": "digging",
+ "goal.dig.name": "Dig",
+ "goal.dig.thought": "The earth will not move itself.",
+ "method.dig_out_next.thought": "One more layer.",
+ "chronicle.dig_done": "{who} finished digging the {kind}",
+ "dig.kind.pit": "pit",
+ "dig.kind.cellar": "cellar",
+ "dig.kind.mine": "mine",
+ "dig.kind.crypt": "crypt",
+ "dig.kind.tunnel": "tunnel"
+}

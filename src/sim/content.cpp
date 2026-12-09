@@ -1019,6 +1019,9 @@ Content Content::load(const std::string& dir) {
     // LR-212..215: survival from nothing (handcraft from a branch and a stone, a camp: lean-to, straw bed)
     ExpansionData survival =
         mergeExpansion(dir + "/survival", items, objects, needs, traits, htn, interactions, config, knowledge);
+    // LR-308: the underground (dig sites, digging, shoring: sim/underground_dig.hpp)
+    ExpansionData underground =
+        mergeExpansion(dir + "/underground", items, objects, needs, traits, htn, interactions, config, knowledge);
     ExpansionData expansion =
         mergeExpansion(dir + "/expansion", items, objects, needs, traits, htn, interactions, config, knowledge);
     for (const auto& e : cuisine.errors) expansion.errors.push_back("cuisine: " + e);
@@ -1033,6 +1036,8 @@ Content Content::load(const std::string& dir) {
     for (const auto& k : regional.kept) expansion.kept.push_back("regional:" + k);
     for (const auto& e : survival.errors) expansion.errors.push_back("survival: " + e);
     for (const auto& k : survival.kept) expansion.kept.push_back("survival:" + k);
+    for (const auto& e : underground.errors) expansion.errors.push_back("underground: " + e);
+    for (const auto& k : underground.kept) expansion.kept.push_back("underground:" + k);
     // A pack may annotate items it does not add (base and expansion ones): its category tags
     // join theirs, other fields (worth, quality, material) fill in where the item has none.
     for (const char* pack : {"cuisine", "resources", "regional"}) {
