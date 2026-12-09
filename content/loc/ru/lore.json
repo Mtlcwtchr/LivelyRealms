@@ -223,5 +223,18 @@
  "say.lore.react.heard": [
   "Чего только у людей не бывало.",
   "У каждого селения своя старина."
- ]
+ ],
+ "lore.legend.polity_founded": "{a} собрал{a:g||а} соседей под рукой {place:gen}, и родилась держава",
+ "lore.legend.polity_joined": "{a} привёл{a:g||а} {place:acc} под руку {b:gen} из {place2:gen}",
+ "lore.legend.polity_conquered": "{a} из {place:gen} покорил{a:g||а} {place2:acc}, и {n:plural|погиб|погибли|погибли} {n} {n:plural|человек|человека|человек}",
+ "lore.legend.polity_conquered.none": "{a} из {place:gen} подчинил{a:g||а} {place2:acc}, не пролив крови",
+ "lore.legend.polity_ceded": "после битвы {place} отошло под руку {a:gen} из {place2:gen}",
+ "lore.legend.polity_revolt": "{a} поднял{a:g||а} {place:acc} и отложил{a:g|ся|ась} от державы {place2:gen}",
+ "lore.legend.polity_split": "по смерти правителя {a} увёл{a:g||а} дальние сёла от державы {place2:gen}",
+ "lore.legend.polity_fell": "держава с престолом в {place:pre} распалась",
+ "lore.legend.war_declared": "{a} из {place:gen} пош{a:g|ёл|ла} войной на {b:acc} из {place2:gen}",
+ "lore.legend.peace_made": "{a} из {place:gen} и {b} из {place2:gen} заключили мир",
+ "lore.legend.faith_imposed": "{place} приняло веру престола, {place2:gen}",
+ "lore.legend.faith_reformed": "вера {place:gen} переменила учение: «{doctrine}»",
+ "lore.legend.vice_condemned": "{a} изгнал{a:g||а} {b:acc} из {place:gen} за порок ({trait})"
 }

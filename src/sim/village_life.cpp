@@ -439,6 +439,15 @@ EntityId bear(World& w, Character& mother, Character* father, Rng& rng, const Vi
     const auto fam = w.families().find(mother.status.family);
     const std::string famName = fam != w.families().end() ? fam->second.name : std::string();
     k.name = randomPersonName(rng, k.body.sex == 'f', &ct) + (famName.empty() ? "" : " " + famName);
+    if (fam != w.families().end())   // LR-302: not the name of a living kinsman (a stream of its own)
+        for (int t = 0; t < 12; ++t) {
+            bool clash = false;
+            for (EntityId m : fam->second.members)
+                if (const Character* o = w.person(m); o && o->body.alive && o->name == k.name) clash = true;
+            if (!clash) break;
+            Rng nr = w.rng(k.id, "name:again:" + std::to_string(t));
+            k.name = randomPersonName(nr, k.body.sex == 'f', &ct) + (famName.empty() ? "" : " " + famName);
+        }
     // AL-114: the child's kind (a half-elf of a man and an elf), a name of its culture
     if (!mother.race.empty() || (father && !father->race.empty())) {
         std::string kind = childRace(ct, mother.race, father ? father->race : mother.race, k.body.sex);

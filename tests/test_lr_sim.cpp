@@ -93,6 +93,18 @@ TEST(lr_sim_test_world_shape) {
     }
 }
 
+// LR-302: no two of one family share a name ("Korinna answers Korinna" in a talk)
+TEST(lr_sim_family_names_differ) {
+    for (std::uint64_t seed : {1ull, 2ull, 3ull, 5ull, 7ull, 11ull}) {
+        World w = freshWorld(seed);
+        for (const auto& [fid, f] : w.families()) {
+            std::set<std::string> names;
+            for (EntityId m : f.members)
+                if (const Character* c = w.character(m)) CHECK(names.insert(c->name).second);
+        }
+    }
+}
+
 TEST(lr_sim_same_seed_same_world) {
     CHECK_EQ(freshWorld().stateHash(), freshWorld().stateHash());
     CHECK(freshWorld(7).stateHash() != freshWorld(8).stateHash());

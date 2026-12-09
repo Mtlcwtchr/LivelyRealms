@@ -78,4 +78,8 @@ void installWays(World& w);
 // nullptr when it is not one of them.
 const std::string* runtimeName(const std::string& kind, const std::string& id, const std::string& lang);
 
+// LR-302: a realm place the back-story named: kept in moduleState "ways" (realm_places) so a
+// load names it again, and readable by runtimeName("place", id, lang).
+void registerPlaceName(World& w, const std::string& id, const Json& byLang);
+
 } // namespace lr::sim

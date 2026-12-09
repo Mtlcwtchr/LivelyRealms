@@ -8,6 +8,7 @@
 #include "sim/data_fs.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -242,6 +243,8 @@ struct Settlement {
     std::map<std::string, double> ordS;
     int ordSince = 0;
     std::string polity;   // LR-299: the state it belongs to (empty: on its own)
+    int polSince = 0;     // LR-302: the year it came under that state, and whether by the sword
+    bool polConquered = false;
 };
 // LR-299: a state: settlements under the chief of the capital
 struct Polity {
@@ -963,12 +966,36 @@ public:
     // --- names
     Name nameParts(const std::string& cul, char sex, const std::string& tag) const {
         const Culture& N = C.at(cul);
+        Name nm = namePartsOnce(N, cul, sex, tag);
+        // LR-302: syllables can spell a famous name of another world (rules.names.banned):
+        // draw again under a tag of its own
+        for (int k = 1; k <= 8 && bannedName(N, nm); ++k) nm = namePartsOnce(N, cul, sex, tag + "#" + std::to_string(k));
+        return nm;
+    }
+    Name namePartsOnce(const Culture& N, const std::string& cul, char sex, const std::string& tag) const {
         Name nm{N.nameSrc.empty() ? cul : N.nameSrc, {}};
         nm.s.push_back("o" + std::to_string(shash(seed, tag, "o") % N.nOnset));
         if (unit(seed, tag, "mc") < N.midChance) nm.s.push_back("i" + std::to_string(shash(seed, tag, "i") % N.nMid));
         nm.s.push_back(sex == 'm' ? "m" + std::to_string(shash(seed, tag, "e") % N.nEndM)
                                   : "f" + std::to_string(shash(seed, tag, "e") % N.nEndF));
         return nm;
+    }
+    bool bannedName(const Culture& N, const Name& nm) const {
+        if (!R.contains("names") || !R.at("names").contains("banned") || !N.nameTab.is_object()) return false;
+        static const std::map<char, const char*> tab{{'o', "onset"}, {'i', "mid"}, {'m', "end_m"}, {'f', "end_f"}, {'h', "house"}, {'p', "place"}};
+        for (int col = 0; col < 2; ++col) {
+            std::string w;
+            for (const auto& x : nm.s) {
+                const OJ& t = N.nameTab.at(tab.at(x[0]));
+                const OJ& e = t.at(std::size_t(std::stoi(x.substr(1))));
+                if (e.is_array() && e.size() > std::size_t(col)) w += e.at(std::size_t(col)).get<std::string>();
+                else if (e.is_string()) w += e.get<std::string>();
+            }
+            for (auto& ch : w) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+            for (const auto& b : R.at("names").at("banned"))
+                if (b.is_string() && b.get<std::string>() == w) return true;
+        }
+        return false;
     }
 
     // --- events and memory
@@ -2730,6 +2757,26 @@ public:
         for (const auto& [k, x] : a) v += x * getv(b, k);
         return v;
     }
+    // LR-302: how well an option fits a people's values. The values are centred (what they care
+    // about MORE than about the rest) and scaled, the option's weights normalised: a raw dot made
+    // the options with the biggest positive weights (glory of war, pride of blood) win everywhere.
+    double fit(const std::map<std::string, double>& opt, const std::map<std::string, double>& vals) const {
+        if (opt.empty()) return 0.0;
+        double mean = 0.0;
+        int n = 0;
+        for (const auto& v : valueIds) mean += getv(vals, v), ++n;
+        for (const auto& [k, x] : vals)
+            if (std::find(valueIds.begin(), valueIds.end(), k) == valueIds.end()) mean += x, ++n;
+        mean = n ? mean / n : 0.0;
+        double big = 0.0, l1 = 0.0;
+        for (const auto& v : valueIds) big = std::max(big, std::fabs(getv(vals, v) - mean));
+        for (const auto& [k, x] : vals) big = std::max(big, std::fabs(x - mean));
+        for (const auto& [k, x] : opt) l1 += std::fabs(x);
+        if (big < 1e-9 || l1 < 1e-9) return 0.0;
+        double v = 0.0;
+        for (const auto& [k, x] : opt) v += x * (getv(vals, k) - mean) / big;
+        return v / l1;
+    }
     // a slot the faith's file does not name: the option that fits its values, rites and sins best
     void completeDoc(FaithDef& f) const {
         for (const auto& slot : docSlots) {
@@ -2738,7 +2785,7 @@ public:
             double bv = -1e9;
             for (const auto& o : docOpts.at(slot)) {
                 const DocOpt& d = Doc.at(slot + "." + o);
-                double v = dot(d.values, f.values);
+                double v = fit(d.values, f.values);
                 for (const auto& [m, w] : d.rites) v += f.rites.count(m) ? 0.3 : 0.0;
                 for (const auto& [m, w] : d.sins) v += f.sins.count(m) ? 0.3 : 0.0;
                 if (v > bv) {
@@ -2820,7 +2867,7 @@ public:
             double bv = -1e9;
             for (const auto& o : docOpts.at(slot)) {
                 const DocOpt& d = Doc.at(slot + "." + o);
-                double v = dot(d.values, s.vals);
+                double v = fit(d.values, s.vals);
                 if (!founder.empty())
                     for (const auto& t : pp(founder).traits) v += dn(G, "founder_k") * getv(d.views, t);
                 v += dn(G, "noise") * unit(seed, f.id, "doc", slot, o);
@@ -2939,7 +2986,7 @@ public:
                 const std::string cur = f.doc.count(slot) ? f.doc.at(slot) : std::string();
                 auto score = [&](const std::string& o) {
                     const DocOpt& d = Doc.at(slot + "." + o);
-                    return dot(d.values, vals) + tk * dot(d.views, shares);
+                    return fit(d.values, vals) + tk * dot(d.views, shares);
                 };
                 const double cs = cur.empty() ? -1e9 : score(cur);
                 std::string best;
@@ -3116,7 +3163,12 @@ public:
 
     // a faith blended from two
     std::string synthFaith(const std::string& a, const std::string& b) {
-        const std::string id = "syn:" + std::min(a, b) + "+" + std::max(a, b);
+        std::string id = "syn:" + std::min(a, b) + "+" + std::max(a, b);
+        if (id.size() > 64) {   // LR-302: a blend of blends got ids of kilobytes; a long one goes by its hash
+            char hex[17];
+            std::snprintf(hex, sizeof hex, "%016llx", static_cast<unsigned long long>(shash(id)));
+            id = std::string("syn~") + hex;
+        }
         if (F.count(id)) return id;
         const FaithDef &A = F.at(std::min(a, b)), &B = F.at(std::max(a, b));
         FaithDef f = A;
@@ -3279,7 +3331,8 @@ public:
             bool sibling = false;
             for (const auto& o : aliveSt())
                 if (o != sid && st.at(o).cul == old) sibling = true;
-            if (allow("split") && own >= dn(Cu, "split") && sibling && r("csplit", sid) < dn(Cu, "split_chance")) {
+            const double splitK = polOn && !st.at(sid).polity.empty() ? Po->value("culture_split_mult", 1.0) : 1.0;   // LR-302
+            if (allow("split") && own >= dn(Cu, "split") && sibling && r("csplit", sid) < dn(Cu, "split_chance") * splitK) {
                 const std::string nc = deriveCulture(sid);
                 setCulture(sid, nc);
                 emit("culture_born", OJ{{"place", S(sid)}, {"culture", T("culture", nc)}, {"culture2", T("culture", old)}}, sid);
@@ -3577,7 +3630,8 @@ public:
                 const std::string& o = side ? a : b;
                 const Settlement &X = st.at(x), &O = st.at(o);
                 if (X.faith != faith0.at(x) || O.faith != faith0.at(o)) continue;
-                const double p = dn(Fa, "convert_base") * w * zealOf(O.faith) * O.piety * (1.0 - X.piety) * (1.0 - zealOf(X.faith));
+                double p = dn(Fa, "convert_base") * w * zealOf(O.faith) * O.piety * (1.0 - X.piety) * (1.0 - zealOf(X.faith));
+                if (polOn && X.polity != O.polity) p *= Po->value("convert_foreign_mult", 1.0);   // LR-302: a state keeps its faith
                 if (r("convert", x, o) >= p) continue;
                 const std::string old = X.faith;
                 setFaith(x, O.faith);
@@ -3674,10 +3728,12 @@ public:
             if (int(Q.members.size()) >= row.at(0).get<int>()) t = row.at(1).get<std::string>();
         return t;
     }
-    void polJoin(const std::string& pid, const std::string& sid) {
+    void polJoin(const std::string& pid, const std::string& sid, bool conquered = false) {
         Polity& Q = pol.at(pid);
         if (!contains(Q.members, sid)) Q.members.push_back(sid);
         st.at(sid).polity = pid;
+        st.at(sid).polSince = y;
+        st.at(sid).polConquered = conquered;
         Q.peak = std::max(Q.peak, int(Q.members.size()));
     }
     void polLeave(const std::string& sid) {
@@ -3708,11 +3764,11 @@ public:
             else ++it;
     }
     // a few deaths among the adults of `sid` (not its chief)
-    int battleDeaths(const std::string& sid, const std::string& tag, int max) {
+    int battleDeaths(const std::string& sid, const std::string& tag, int max, int min = 0) {
         if (!live(sid)) return 0;
         const auto ad = adults(sid);
         if (ad.empty()) return 0;
-        const int k = int(r("bd", sid, tag) * (max + 1));
+        const int k = min + int(r("bd", sid, tag) * (max - min + 1));
         int n = 0;
         for (int i = 0; i < k; ++i) {
             const std::string& v = ad[shash(seed, y, sid, tag, i) % ad.size()];
@@ -3818,7 +3874,7 @@ public:
                 std::string pid = st.at(a).polity;
                 const bool fresh = pid.empty();
                 if (fresh) pid = polNew(a);
-                polJoin(pid, b);
+                polJoin(pid, b, how == "polity_conquered");
                 moved.insert(a);
                 moved.insert(b);
                 const std::string lead = st.at(a).chief;
@@ -3860,10 +3916,11 @@ public:
                 const std::string& lose = aWins ? pb : pa;
                 const int dmax = Po->at("battle_deaths_max").get<int>();
                 const std::string bl = borderOf(lose, win);
-                const int n = battleDeaths(bl.empty() ? pol.at(lose).capital : bl, "bl", dmax) + battleDeaths(pol.at(win).capital, "bw", dmax / 2);
+                const int dmin = Po->value("battle_deaths_min", 0);
+                const int n = battleDeaths(bl.empty() ? pol.at(lose).capital : bl, "bl", dmax, dmin) + battleDeaths(pol.at(win).capital, "bw", dmax / 2);
                 if (!bl.empty() && r("pcede", pa, pb) < pn("cede_chance")) {
                     polLeave(bl);
-                    polJoin(win, bl);
+                    polJoin(win, bl, true);
                     emit("polity_ceded", OJ{{"a", P(st.at(pol.at(win).capital).chief)}, {"place", S(bl)}, {"place2", S(pol.at(win).capital)}, {"n", n}}, bl,
                          {{st.at(pol.at(win).capital).chief, "conqueror"}});
                 }
@@ -3880,6 +3937,14 @@ public:
                 if (m == Q.capital || !live(m) || st.at(m).chief.empty()) continue;
                 const Settlement &M = st.at(m), &Cp = st.at(Q.capital);
                 double p = pn("revolt_base");
+                // LR-302: no revolt in the first years under a new lord (grace), then the realm
+                // settles in: the chance falls to settled x over integrate years; those who came
+                // in peace rise less
+                const int held = y - M.polSince, grace = Po->value("revolt_grace", 0);
+                if (held < grace) continue;
+                const double integ = Po->value("integrate_years", 0.0);
+                if (integ > 0) p *= std::max(Po->value("revolt_settled", 1.0), 1.0 - double(held - grace) / integ);
+                if (!M.polConquered) p *= Po->value("revolt_joined", 1.0);
                 if (cultureRoot(M.cul) != cultureRoot(Cp.cul)) p *= pn("revolt_other_culture");
                 if (M.faith != Cp.faith) p *= pn("revolt_other_faith");
                 p *= 1.0 + std::max(0.0, rget(M.chief, Cp.chief, Rel::ENM)) * 2.0;
@@ -3899,6 +3964,21 @@ public:
                     if (r("pfaith", m, f) >= pn("impose_faith") * (0.5 + zealOf(f)) * (1.0 - st.at(m).piety * 0.5)) continue;
                     setFaith(m, f);
                     emit("faith_imposed", OJ{{"place", S(m)}, {"place2", S(Q.capital)}, {"faith", T("faith", f)}}, m);
+                }
+            }
+        // 7) LR-302: a member of the capital's own people takes the capital's ways (one state,
+        // one people) instead of drifting into a people of its own
+        if (drift && Po->contains("impose_culture"))
+            for (auto& [pid, Q] : pol) {
+                if (Q.ended) continue;
+                const std::string cc = st.at(Q.capital).cul;
+                for (const auto& m : Q.members) {
+                    const std::string old = st.at(m).cul;
+                    if (m == Q.capital || old == cc || cultureRoot(old) != cultureRoot(cc)) continue;
+                    if (r("pcul", m, cc) >= pn("impose_culture")) continue;
+                    setCulture(m, cc);
+                    emit("culture_assimilated", OJ{{"place", S(m)}, {"place2", S(Q.capital)}, {"culture", T("culture", cc)},
+                                                   {"culture2", T("culture", old)}}, m);
                 }
             }
         for (auto& [pid, Q] : pol)

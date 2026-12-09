@@ -192,9 +192,26 @@ Json toJson(const OJ& o) { return Json::parse(o.dump()); }
 
 // a content file through the data layers (a setting, mods), in its own key order when the top
 // layer replaces the file (the history walks some objects in file order); a merged one by keys
+// LR-302: a world module's patch merged into a file read in its own order (keys it adds go last)
+void mergeOrdered(OJ& into, const Json& p) {
+    if (!p.is_object() || !into.is_object()) {
+        into = OJ::parse(p.dump());
+        return;
+    }
+    for (const auto& [k, v] : p.items()) {
+        if (k == "_merge") continue;
+        if (v.is_object() && into.contains(k) && into[k].is_object()) mergeOrdered(into[k], v);
+        else into[k] = OJ::parse(v.dump());
+    }
+}
+
 OJ readLayered(const std::string& path) {
     std::string text;
-    if (data::readText(path, text) && text.find("\"_merge\"") == std::string::npos) return OJ::parse(text);
+    if (data::readText(path, text) && text.find("\"_merge\"") == std::string::npos) {
+        OJ out = OJ::parse(text);
+        for (const Json& p : data::modulePatchesOf(path)) mergeOrdered(out, p);   // LR-302: "states" & co
+        return out;
+    }
     return OJ::parse(data::readJson(path).dump());
 }
 
@@ -290,6 +307,9 @@ void registerFrom(World& w, const Json& s) {
     if (s.contains("cultures") && s["cultures"].is_object())
         for (auto it = s["cultures"].begin(); it != s["cultures"].end(); ++it)
             putName("culture", it.key(), it.value().value("display", Json()));
+    // LR-302: the region's places the back-story named (realm settlements "hist:<en name>")
+    if (s.contains("realm_places") && s["realm_places"].is_object())
+        for (auto it = s["realm_places"].begin(); it != s["realm_places"].end(); ++it) putName("place", it.key(), it.value());
 }
 
 } // namespace
@@ -415,6 +435,26 @@ HistoryStart applyHistoryStart(World& w, const Json& cfg) {
             cultures.push_back(other);
             starts.push_back(OJ{{"culture", other}, {"founders", 3}});
         } else starts.push_back(OJ{{"culture", culture}, {"founders", 3}});
+        // LR-302: with the states (world module "states": history.polities) the back-story is a
+        // land of several peoples, big enough for two or three states to grow (preset realms)
+        const bool states = H.contains("polities") && H["polities"].is_boolean() && H["polities"].get<bool>();
+        if (states) {
+            const OJ& big = in.rules.contains("polities") ? in.rules.at("polities").value("game_start", OJ::object()) : OJ::object();
+            cultures = OJ::array({culture});
+            starts = OJ::array();
+            for (const auto& f : big.value("home_founders", OJ::array({4, 4, 3, 3, 3})))
+                starts.push_back(OJ{{"culture", culture}, {"founders", f}});
+            const std::size_t nk = std::min<std::size_t>(kin.size(), big.value("kin_peoples", 2));
+            for (std::size_t k = 0; k < nk; ++k) {
+                const std::string other = kin[(w.seed() + k) % kin.size()];
+                if (std::find(cultures.begin(), cultures.end(), OJ(other)) != cultures.end()) continue;
+                cultures.push_back(other);
+                for (const auto& f : big.value("kin_founders", OJ::array({4, 3, 3, 3})))
+                    starts.push_back(OJ{{"culture", other}, {"founders", f}});
+            }
+            if (big.contains("size_m")) in.world["size_m"] = big.at("size_m");
+            if (big.contains("settlement_count_max")) H["settlement_count_max"] = big.at("settlement_count_max");
+        }
         H["cultures"] = cultures;
         H["start_settlements"] = starts;
         const int years = cfg.value("history_years", H.value("years", 200));
@@ -532,6 +572,32 @@ HistoryStart applyHistoryStart(World& w, const Json& cfg) {
         }
         mine["legends"] = legends;
         state["settlements"] = Json{{std::to_string(home->id), mine}};
+        // LR-302: the states of the back-story, for the realm to lay out (realm genesis): their
+        // settlements spelled, where they lie, who rules, with whom they are at war
+        if (snap.contains("polities")) {
+            Json places = Json::object(), pols = Json::array();
+            for (const auto& [sid, s] : snap.at("settlements").items()) {
+                if (sget(s, "status") != "alive") continue;
+                Json o = spelled(Json{{"s", sid}});
+                o.erase("s");
+                o.erase("here");
+                if (s.contains("pos_m")) o["pos"] = toJson(s.at("pos_m"));
+                places[sid] = o;
+            }
+            for (const auto& [pid, p] : snap.at("polities").items()) {
+                if (!p.at("ended").is_null()) continue;
+                Json o = Json{{"id", pid}, {"title", p.value("title", OJ()).is_string() ? p.at("title").get<std::string>() : std::string()},
+                              {"capital", p.value("capital", std::string())}, {"members", toJson(p.at("members"))},
+                              {"ruler", spelled(Json{{"p", p.value("ruler", OJ()).is_string() ? p.at("ruler").get<std::string>() : std::string()}})},
+                              {"faith", toJson(p.value("faith", OJ()))}};
+                Json wars = Json::array();
+                for (const auto& wv : p.value("wars", OJ::array())) wars.push_back(wv.value("with", std::string()));
+                o["wars"] = wars;
+                pols.push_back(o);
+            }
+            state["places"] = places;
+            state["polities"] = pols;
+        }
         w.moduleState(kState) = state;
         registerFrom(w, state);
         // lay it on the village: its customs and its people's faith
@@ -558,6 +624,14 @@ HistoryStart applyHistoryStart(World& w, const Json& cfg) {
 void installWays(World& w) {
     const Json* s = static_cast<const World&>(w).moduleState(kState);
     if (s && s->is_object()) registerFrom(w, *s);
+}
+
+void registerPlaceName(World& w, const std::string& id, const Json& byLang) {
+    Json& s = w.moduleState(kState);
+    if (!s.is_object()) return;
+    if (!s.contains("realm_places") || !s["realm_places"].is_object()) s["realm_places"] = Json::object();
+    s["realm_places"][id] = byLang;
+    putName("place", id, byLang);
 }
 
 const std::string* runtimeName(const std::string& kind, const std::string& id, const std::string& lang) {

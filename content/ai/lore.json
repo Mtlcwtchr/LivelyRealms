@@ -52,7 +52,9 @@
   "anchor": "fate.anchor.{id}.name",
   "faith": "faith.{id}.name",
   "culture": "culture.{id}.name",
-  "knowledge": "knowledge.{id}.name"
+  "knowledge": "knowledge.{id}.name",
+  "trait": "trait.{id}.name",
+  "doctrine": "culture.doctrine.{id}.name"
  },
  "types": {
   "founding": {
@@ -309,6 +311,66 @@
    "kind": "omen",
    "mood": "eerie",
    "interest": 0.7
+  },
+  "polity_founded": {
+   "kind": "union",
+   "mood": "proud",
+   "interest": 1.0
+  },
+  "polity_joined": {
+   "kind": "union",
+   "mood": "neutral",
+   "interest": 0.7
+  },
+  "polity_conquered": {
+   "kind": "war",
+   "mood": "alarm",
+   "interest": 1.0
+  },
+  "polity_ceded": {
+   "kind": "war",
+   "mood": "sad",
+   "interest": 0.85
+  },
+  "polity_revolt": {
+   "kind": "strife",
+   "mood": "proud",
+   "interest": 0.9
+  },
+  "polity_split": {
+   "kind": "strife",
+   "mood": "alarm",
+   "interest": 0.85
+  },
+  "polity_fell": {
+   "kind": "strife",
+   "mood": "sad",
+   "interest": 0.85
+  },
+  "war_declared": {
+   "kind": "war",
+   "mood": "alarm",
+   "interest": 0.8
+  },
+  "peace_made": {
+   "kind": "union",
+   "mood": "glad",
+   "interest": 0.7
+  },
+  "faith_imposed": {
+   "kind": "faith",
+   "mood": "neutral",
+   "interest": 0.7
+  },
+  "faith_reformed": {
+   "kind": "faith",
+   "mood": "neutral",
+   "interest": 0.9
+  },
+  "vice_condemned": {
+   "kind": "justice",
+   "mood": "eerie",
+   "interest": 0.75
   }
  },
  "rumor": {

@@ -481,6 +481,15 @@ bool isDir(const std::string& path) {
     return false;
 }
 
+std::vector<Json> modulePatchesOf(const std::string& path) {
+    State& s = st();
+    std::lock_guard<std::mutex> lk(s.mu);
+    std::string rel;
+    if (!s.patches.empty() && relOf(s, path, rel))
+        if (auto it = s.patches.find(rel); it != s.patches.end()) return it->second;
+    return {};
+}
+
 bool readText(const std::string& path, std::string& out) {
     std::vector<std::string> stack;
     {

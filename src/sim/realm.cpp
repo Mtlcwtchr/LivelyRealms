@@ -17,6 +17,7 @@
 #include "sim/content.hpp"
 #include "sim/loc.hpp"
 #include "sim/village_life.hpp"
+#include "sim/ways.hpp"
 #include "sim/world.hpp"
 #include "sim/worldgen.hpp"
 
@@ -1025,6 +1026,91 @@ Settlement& newSettlement(Ctx& x, Rng& rng, const std::string& tpl, const std::s
     return x.w.settlements().at(id);
 }
 
+// LR-302: the states of the back-story (moduleState "ways" polities, world module "states")
+// become the region's. The history's settlements nearest its home village take the places of
+// the realm's nearest settlements (in order of distance), with their names; a state's members
+// hold its capital as liege and pay it tribute; the wars it was fighting stay as grudges.
+// Nothing without them: the region is laid out as before.
+void historicRealms(Ctx& x, const std::vector<EntityId>& made) {
+    const Json* ws = static_cast<const World&>(x.w).moduleState("ways");
+    if (!ws || !ws->is_object() || !ws->contains("polities") || !(*ws)["polities"].is_array() || !ws->contains("places")) return;
+    const Json& places = (*ws)["places"];
+    const std::string home = ws->value("from", std::string());
+    EntityId homeId = kNone;
+    for (auto& [sid, st] : x.w.settlements())
+        if (st.full()) {
+            homeId = sid;
+            break;
+        }
+    auto posOf = [&](const std::string& sid) -> std::pair<double, double> {
+        if (!places.contains(sid) || !places[sid].contains("pos") || !places[sid]["pos"].is_array() || places[sid]["pos"].size() < 2) return {0, 0};
+        return {places[sid]["pos"][0].get<double>(), places[sid]["pos"][1].get<double>()};
+    };
+    const auto h0 = posOf(home);
+    std::vector<std::pair<double, std::string>> hs;
+    for (auto it = places.begin(); it != places.end(); ++it)
+        if (it.key() != home) {
+            const auto p = posOf(it.key());
+            hs.push_back({std::hypot(p.first - h0.first, p.second - h0.second), it.key()});
+        }
+    std::sort(hs.begin(), hs.end());
+    const Settlement* hv = pol(x, homeId);
+    const Vec2 hk = hv ? hv->km : Vec2{0, 0};
+    std::vector<std::pair<double, EntityId>> rs;
+    for (EntityId id : made)
+        if (const Settlement* p = pol(x, id); p && !outlaw(*p) && !p->tagged("cult") && !p->tagged("lair")) rs.push_back({dkm(p->km, hk), id});
+    std::sort(rs.begin(), rs.end());
+    std::map<std::string, EntityId> to;
+    if (homeId != kNone) to[home] = homeId;
+    for (size_t i = 0; i <= hs.size() && i <= rs.size(); ++i) {
+        // the home village first (it takes its back-story name too), then the nearest by distance
+        if (i == 0 && homeId == kNone) continue;
+        if (i > 0 && (i - 1 >= hs.size() || i - 1 >= rs.size())) break;
+        const std::string& sid = i == 0 ? home : hs[i - 1].second;
+        const EntityId rid = i == 0 ? homeId : rs[i - 1].second;
+        if (!places.contains(sid)) continue;
+        to[sid] = rid;
+        Json byLang = places[sid];
+        byLang.erase("pos");
+        const std::string en = byLang.value("en", std::string());
+        if (en.empty()) continue;
+        const std::string id = en;   // the raw name reads as before; the spelled forms by runtimeName("place")
+        pol(x, rid)->name = id;
+        registerPlaceName(x.w, id, byLang);
+    }
+    int states = 0, held = 0;
+    std::map<std::string, EntityId> capOf;
+    for (const auto& p : (*ws)["polities"]) {
+        const std::string cap = p.value("capital", std::string());
+        if (!to.count(cap)) continue;
+        const EntityId C = to.at(cap);
+        capOf[p.value("id", std::string())] = C;
+        int n = 0;
+        for (const auto& m : p.value("members", Json::array())) {
+            const std::string sid = m.get<std::string>();
+            if (sid == cap || !to.count(sid)) continue;
+            Settlement* M = pol(x, to.at(sid));
+            if (!M) continue;
+            M->liege = C;
+            if (!M->full()) {   // the player's village owes no coin it never agreed to
+                M->tributeTo = C;
+                M->tribute = std::max(2.0, M->wealth * num(x.r.pol, "tribute_share", 0.06));
+            }
+            ++n;
+        }
+        if (n > 0) ++states;
+        held += n;
+    }
+    for (const auto& p : (*ws)["polities"])
+        for (const auto& wv : p.value("wars", Json::array())) {
+            const std::string a = p.value("id", std::string()), b = wv.is_string() ? wv.get<std::string>() : std::string();
+            if (!capOf.count(a) || !capOf.count(b)) continue;
+            x.s.view(capOf.at(a), capOf.at(b)).grievances.push_back({"border", 0.6, x.day});
+            x.s.view(capOf.at(a), capOf.at(b)).opinion = -0.5;
+        }
+    if (states > 0) log(x, "historic_realms", {{"n", held}, {"m", states}});
+}
+
 void genesis(Ctx& x) {
     RealmState& s = x.s;
     s.inited = true;
@@ -1196,6 +1282,7 @@ void genesis(Ctx& x) {
     }
     // and the people of every settlement, the ruling families among them
     for (EntityId id : made) populate(x, *pol(x, id));
+    historicRealms(x, made);   // LR-302
     s.once["peopled"] = 1;
     log(x, "region", {{"n", static_cast<int>(made.size())}});
 }
@@ -1504,7 +1591,7 @@ double realmRaid(World& w, RealmState& s, EntityId byId, EntityId onId) {
         on->militia = std::max(0.0, on->militia * (1.0 - rng.range(0.03, 0.1)));
         taken = food + coin;
         worth = food * price + coin;
-        log(x, "raid", {{"pol", by->id}, {"pol2", on->id}, {"n", static_cast<int>(std::round(taken))}});
+        log(x, "raid", {{"pol", by->id}, {"pol2", on->id}, {"n", static_cast<int>(std::round(worth))}});   // LR-302: in coin
     }
     // what it lives by is what it is (classify); hunting down outlaws is not living by raids
     if (!outlaw(*on)) by->income["raids"] += worth;
@@ -3730,7 +3817,7 @@ std::vector<std::string> realmLocKeys() {
           "reclaim_start", "reclaimed", "reclaim_failed", "revolt", "revolt_won", "revolt_crushed", "quest_posted",
           "quest_taken", "quest_done", "quest_failed", "quest_expired", "hero_died", "ambush_beaten", "punitive", "resettled",
           "arrives_village", "envoy_arrives", "leaves_village", "died_in_village", "wanderer_settles", "hoard_grows",
-          "dragon_slain", "dragon_breath"})
+          "dragon_slain", "dragon_breath", "historic_realms"})
         k.push_back(std::string("chronicle.realm.") + c);
     for (const char* q : {"beast_bounty", "bandit_bounty", "war_service", "escort", "haunting", "necromancer_hunt",
                           "dragon_slay", "artifact_hunt"})
@@ -3776,6 +3863,8 @@ Json realmNoun(const Loc& loc, const std::string& lang, const World& w, EntityId
     if (id == kNone) return nullptr;
     if (auto it = w.settlements().find(id); it != w.settlements().end()) {
         const std::string& nm = it->second.name;
+        // LR-302: a place named by the back-story (states start) reads its spelled name
+        if (const std::string* rn = runtimeName("place", nm, lang)) return loc.placeNoun(lang, *rn);
         // LR-293: a place named like a family (Brightwater) reads by the names' table, never in Latin
         if (!loc.has(lang, "realm.place." + nm + ".name") && loc.has(lang, "name." + nm)) return loc.noun(lang, "name." + nm, nm);
         // LR-295: a plain-string name declines by the grammar's place_rules; an object gives its own forms

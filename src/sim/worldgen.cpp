@@ -667,6 +667,17 @@ World makeTestWorld(const Content& content, const Json& cfg, std::uint64_t seedO
             c.body.sex = sex;
             c.body.ageDays = ageYears * kDaysPerYear + rng.irange(0, kDaysPerYear - 1);
             c.name = makeName(rng, sex == 'f', &content) + " " + fam.name;
+            // LR-302: no two of one family share a name (a stream of its own, so the world's
+            // other draws stay as they were)
+            auto taken = [&](const std::string& n) {
+                for (EntityId m : members)
+                    if (const Character* o = w.person(m); o && o->name == n) return true;
+                return false;
+            };
+            for (int t = 0; t < 12 && taken(c.name); ++t) {
+                Rng nr = w.rng(c.id, "name:again:" + std::to_string(t));
+                c.name = makeName(nr, sex == 'f', &content) + " " + fam.name;
+            }
             // AL-114: the kind (settle.json map / the village's culture, or the test world's
             // "peoples"); AL-136: one kind per household, drawn by a stream of its own
             const RaceDef* kind = nullptr;

@@ -67,6 +67,9 @@ std::vector<std::string> modLayers();
 // change (setSetting calls modules::refresh) and when the world's module choice changes.
 void setModuleLayers(const std::vector<std::string>& layers, const std::map<std::string, std::vector<Json>>& patches);
 std::vector<std::string> moduleLayers();
+// LR-302: the world modules' patches of one content path, in order (readJson merges them itself;
+// a reader that keeps the file's own key order merges them by hand)
+std::vector<Json> modulePatchesOf(const std::string& path);
 
 // Every real file a content path stands for, lowest layer first (watched for hot reload).
 std::vector<std::string> stack(const std::string& path);

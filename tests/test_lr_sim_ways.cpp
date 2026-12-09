@@ -10,6 +10,8 @@
 #include "sim/culture.hpp"
 #include "sim/data_fs.hpp"
 #include "sim/governance.hpp"
+#include "sim/realm.hpp"
+#include "sim/world_modules.hpp"
 #include "sim/ways.hpp"
 #include "sim/worldgen.hpp"
 
@@ -173,4 +175,45 @@ TEST(lr_ways_fantasy_setting_starts_from_its_back_story) {
         if (historic) CHECK(settlementOrders(w, s.id) == canonOrders(c, s.culture));
         else CHECK(!settlementOrders(w, s.id).empty());
     }
+}
+
+// LR-302: with the world module "states" the back-story is a land of several peoples; its states
+// become the realm's: the realm's villages take the back-story's names (spelled forms through
+// runtimeName), the members of a state owe fealty to its capital
+TEST(lr_ways_states_start_gives_the_realm_its_states) {
+    struct Unmount {
+        ~Unmount() {
+            modules::configure(Json::object());
+            data::mount("");
+            data::reload();
+        }
+    } um;
+    const std::string kContent = kRoot + "/content";
+    data::mount(kContent);
+    Json mcfg = Json::object();
+    CHECK(modules::cliArg(mcfg, "--module", "states=on"));
+    modules::configure(mcfg);
+    data::reload();
+    Json cfg = loadJsonFile(kContent + "/sim/test_world.json");
+    cfg["historic_orders"] = false;
+    World w = makeTestWorld(content(), cfg, 5);
+    const HistoryStart hs = applyHistoryStart(w, cfg);
+    if (!hs.error.empty()) std::printf("  states history: %s\n", hs.error.c_str());
+    CHECK(hs.ran);
+    const Json* ws = static_cast<const World&>(w).moduleState("ways");
+    CHECK(ws && ws->contains("polities") && (*ws)["polities"].is_array() && !(*ws)["polities"].empty());
+    CHECK(ws && ws->contains("places") && (*ws)["places"].size() >= 8);
+    installRealm(w);
+    for (int d = 0; d < 2; ++d) {
+        w.run(kTicksPerDay);
+        realmDaily(w);
+    }
+    int vassals = 0, named = 0;
+    for (const auto& [id, s] : w.settlements()) {
+        if (s.liege != kNone) ++vassals;
+        if (runtimeName("place", s.name, "ru")) ++named;
+    }
+    std::printf("  states start: %d vassals, %d places named by the back-story\n", vassals, named);
+    CHECK(vassals >= 2);
+    CHECK(named >= 8);
 }
