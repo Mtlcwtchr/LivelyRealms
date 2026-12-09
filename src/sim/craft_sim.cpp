@@ -1,5 +1,6 @@
 #include "sim/stats.hpp"
 #include "sim/craft_sim.hpp"
+#include "sim/craft_parts_sim.hpp"
 #include "sim/alchemy.hpp"
 #include "sim/memory_budget.hpp"
 
@@ -437,6 +438,10 @@ void craftAct(World& w, Character& c, const InteractionDef& d, WorldObject* targ
               const Json& params) {
     (void)target;
     const std::string& kind = d.craft;
+    if (kind.rfind("parts", 0) == 0) { // LR-281: recipes as assembly templates
+        partsAct(w, c, kind, params);
+        return;
+    }
     if (kind.rfind("design:", 0) == 0) {
         const std::string id = giveDesign(w, c, kind.substr(7), w.content().craft.cfg.masterThreshold);
         if (Recipe* r = c.craft.book.find(id)) {
@@ -799,6 +804,7 @@ bool handleCraft(World& w, Command& cmd) {
 void installCrafting(World& w) {
     w.addCommandHandler(handleCraft);
     installAlchemy(w); // AL-117: alchemy_drink, alchemy_use_rune
+    installPartCrafting(w); // LR-281: parts_begin/step/finish, parts_fast, pot_fast
 }
 
 std::string craftItemName(const Loc& loc, const std::string& lang, const craft::CraftData& d, const craft::Item& it) {

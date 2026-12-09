@@ -9,6 +9,7 @@
 
 #include "sim/core.hpp"
 #include "sim/craft/craft_chain.hpp"
+#include "sim/craft/part_recipe.hpp"
 
 namespace lr::sim::craft {
 
@@ -24,7 +25,16 @@ struct CraftState {
     bool lastBreakthrough_ = false;
     std::string lastRecipe;                  // recipe learnt or improved by it
     int lastSeq = 0;                         // counts outcomes: the interface shows each once
-    bool empty() const { return items.empty() && book.recipes.empty() && knowsMaterial.empty(); }
+    // LR-281: things made from parts, their recipes (assembly templates), pot recipes, the bench
+    std::vector<Assembly> things;            // made from parts; inventory counts them by form item
+    PartBook parts;
+    MixBook mixes;
+    PartWork work;                           // the build on the bench (not saved: a half-made thing falls apart)
+    std::vector<std::string> workRefs;       // what the build has taken so far (refs, consumed at finish)
+    bool empty() const {
+        return items.empty() && book.recipes.empty() && knowsMaterial.empty() && things.empty() &&
+               parts.recipes.empty() && mixes.recipes.empty();
+    }
 };
 
 void to_json(Json& j, const ItemFlaw& f);

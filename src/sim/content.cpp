@@ -9,6 +9,7 @@
 #include "sim/templates.hpp"
 #include "sim/consequences.hpp"
 #include "sim/craft_sim.hpp"
+#include "sim/craft_parts_sim.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -1080,6 +1081,8 @@ Content Content::load(const std::string& dir) {
     c.craft = craft::CraftData::load(dir + "/craft");
     if (c.craft.loaded && c.craft.cfg.goapDesigns)
         for (auto& a : designInteractions(c)) c.interactions.emplace(a.id, a);
+    if (c.craft.loaded) // LR-281: recipes as assembly templates (craftp:<form>, craftp_fn:<fn>)
+        for (auto& a : partInteractions(c, dir)) c.interactions.emplace(a.id, a);
     c.build = parseBuild(f("build.json"));
     c.rooms = parseRooms(c.roomsJson);
     parseBackstories(f("backstories.json"), c);
