@@ -21,6 +21,7 @@
  "legal.betrayal_of_secret.name": "выданная тайна",
  "legal.witchcraft.name": "колдовство",
  "legal.adultery_suspicion.name": "подозрение в измене",
+ "trace.deed.amends_queued": "{self} собирается извиниться перед {wronged} (вес обиды {weight})",
  "trace.deed.accuse_queued": "{self} собирается обвинить {doer} (уверенность {confidence})",
  "trace.deed.rumor_heard": "{self} услышал{self:g||а} от {from} слух про {doer}",
  "trace.deed.loss_noticed": "{self} заметил{self:g||а} пропажу: {object}",

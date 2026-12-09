@@ -442,3 +442,27 @@ TEST(lr_sim_amends_apology_to_player_waits_for_answer) {
     CHECK(pendingAsk(t.w, t.T(), t.me) == nullptr);
     CHECK(grievanceOf(t.w, t.T(), t.me).weight < g0.weight || !grievanceOf(t.w, t.T(), t.me).any());
 }
+
+TEST(lr_sim_amends_conscience_goes_to_apologize) {
+    // LR-263: only the doer who knows his wrong, toward the one who holds it against him
+    Theft t;
+    CHECK(t.ok);
+    if (!t.ok) return;
+    const double p = conscienceChance(t.w, t.M(), t.T());
+    CHECK(p > 0.0);
+    CHECK_EQ(conscienceChance(t.w, t.T(), t.M()), 0.0);  // the victim has nothing to mend
+    CHECK_EQ(conscienceChance(t.w, t.M(), t.M()), 0.0);
+    // an honest doer goes sooner than an unscrupulous one
+    t.M().traits = {"unscrupulous"};
+    const double low = conscienceChance(t.w, t.M(), t.T());
+    t.M().traits = {"honest"};
+    const double high = conscienceChance(t.w, t.M(), t.T());
+    CHECK(high > low);
+    // the pass queues an apology to the one wronged, once, and traces why
+    for (int day = 0; day < 40 && t.M().ai.queue.empty(); ++day) {
+        amendsDaily(t.w);
+    }
+    bool queued = false;
+    for (const auto& q : t.M().ai.queue) queued = queued || (q.task == "apologize" && q.target == t.them && q.source == "conscience");
+    CHECK(queued);
+}
