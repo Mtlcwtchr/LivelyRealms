@@ -33,7 +33,7 @@
 Провайдеры:
 - `local`: встроенный llama.cpp `llama-server` (MIT) на 127.0.0.1:8777, OpenAI-совместимый API, `response_format: json_object`, мышление выключено (`chat_template_kwargs.enable_thinking=false`). Ключ не нужен. Игра поднимает сервер сама, если включено и никто не отвечает.
 - `openai`: любой OpenAI-совместимый endpoint (OpenAI, OpenRouter, LM Studio, vLLM): адрес, имя модели и ключ задаёт игрок.
-- `anthropic`: Messages API (`x-api-key`, `anthropic-version: 2023-06-01`, префилл `{` для JSON), по умолчанию `claude-haiku-5-5`.
+- `anthropic`: Messages API (`x-api-key`, `anthropic-version: 2023-06-01`), по умолчанию `claude-haiku-5-5`. Без префилла `{` (новые модели его не принимают): объект JSON вырезается из ответа (```json-обёртка срезается). `temperature: null` — не отправляется (Haiku 5.5 берёт только своё значение), thinking выключен через `extra_body` (LR-312).
 - Ключ хранится только у игрока: `lr_settings.json` в его папке или переменная `LR_LLM_API_KEY` (она главнее). В content и в репо ключей нет. В мультиплеере модель и ключ хоста (принимаются настройки только игрока 1).
 - Подписка Claude ключа API не даёт; сторонние провайдеры покрыты моками, вживую проверяются, когда появится ключ.
 

@@ -47,7 +47,7 @@ struct ProviderConfig {
     std::string apiKey;               // never in content/: the player's settings or LR_LLM_API_KEY
     int timeoutMs = 8000;
     int maxTokens = 220;
-    double temperature = 0.8;
+    double temperature = 0.8;         // < 0 (null in the data): not sent
     Json extraBody = Json::object();  // merged into the request body (chat_template_kwargs, top_p...)
     // "" when the config can be used, else why not (no_url, no_model, no_key, bad_kind)
     std::string problem() const;
@@ -72,7 +72,7 @@ struct HttpResponse {
 };
 
 // The request of one chat turn for the provider. `jsonOut` asks for a JSON object answer
-// (response_format for OpenAI-compatible; Anthropic gets a prefilled "{").
+// (response_format for OpenAI-compatible; Anthropic: the prompt alone, no prefill).
 HttpRequest buildRequest(const ProviderConfig& cfg, const std::vector<Message>& msgs, bool jsonOut = true);
 
 // The model's text out of the provider's answer; false + `err` (http_<code>, no_connection,

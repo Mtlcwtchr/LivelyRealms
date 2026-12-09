@@ -101,18 +101,27 @@ TEST(lr_llm_requests_per_provider) {
     CHECK_EQ(Json::parse(b.body)["model"].get<std::string>(), std::string("m1"));
     oa.baseUrl = "https://openrouter.ai/api/v1";
     CHECK_EQ(llm::buildRequest(oa, msgs).url, std::string("https://openrouter.ai/api/v1/chat/completions"));
-    // anthropic: x-api-key, version, system apart, the "{" prefill
-    const llm::ProviderConfig an = cfgOf("anthropic");
+    // anthropic: x-api-key, version, system apart, no prefill, temperature only when set
+    llm::ProviderConfig an = cfgOf("anthropic");
     const llm::HttpRequest c = llm::buildRequest(an, msgs);
     CHECK_EQ(c.url, std::string("https://api.anthropic.com/v1/messages"));
     CHECK_EQ(header(c, "x-api-key"), std::string("sk-test"));
     CHECK_EQ(header(c, "anthropic-version"), std::string("2023-06-01"));
     const Json cb = Json::parse(c.body);
     CHECK_EQ(cb["system"].get<std::string>(), std::string("be brief"));
-    CHECK_EQ(cb["messages"].size(), size_t(2));
-    CHECK_EQ(cb["messages"][1]["role"].get<std::string>(), std::string("assistant"));
-    CHECK_EQ(cb["messages"][1]["content"].get<std::string>(), std::string("{"));
+    CHECK_EQ(cb["messages"].size(), size_t(1));
+    CHECK_EQ(cb["messages"][0]["role"].get<std::string>(), std::string("user"));
     CHECK(cb["max_tokens"].get<int>() > 0);
+    CHECK(cb.contains("temperature"));
+    // the shipped anthropic provider (Claude Haiku 5.5): no temperature, thinking off
+    an = llm::Rules::fromJson(Json{{"providers", {{"anthropic", {{"base_url", "https://api.anthropic.com"}, {"model", "m1"},
+                                                                  {"temperature", nullptr},
+                                                                  {"extra_body", {{"thinking", {{"type", "disabled"}}}}}}}}}})
+             .providers.at("anthropic");
+    an.apiKey = "sk-test";
+    const Json hb = Json::parse(llm::buildRequest(an, msgs).body);
+    CHECK(!hb.contains("temperature"));
+    CHECK_EQ(hb["thinking"]["type"].get<std::string>(), std::string("disabled"));
     // what keeps a config from use
     llm::ProviderConfig bad = cfgOf("openai");
     bad.apiKey.clear();
@@ -147,8 +156,10 @@ TEST(lr_llm_parse_responses) {
     // openai shape
     CHECK(llm::parseResponse(cfgOf("openai"), openaiAnswer("{\"line\":\"Здравствуй\"}"), text, err));
     CHECK_EQ(text, std::string("{\"line\":\"Здравствуй\"}"));
-    // anthropic: the prefill "{" put back
-    const llm::HttpResponse an{200, Json{{"content", Json::array({{{"type", "text"}, {"text", "\"line\":\"Хайре\"}"}}})}, {"stop_reason", "end_turn"}}.dump(), ""};
+    // anthropic: the object cut out of a ```json fence; a thinking block before the text skipped
+    const llm::HttpResponse an{200, Json{{"content", Json::array({{{"type", "thinking"}, {"thinking", ""}},
+                                                                   {{"type", "text"}, {"text", "```json\n{\"line\":\"Хайре\"}\n```"}}})},
+                                         {"stop_reason", "end_turn"}}.dump(), ""};
     CHECK(llm::parseResponse(cfgOf("anthropic"), an, text, err));
     CHECK_EQ(Json::parse(text)["line"].get<std::string>(), std::string("Хайре"));
     // errors: http with the API's message, no connection, refusal, empty
