@@ -93,6 +93,9 @@ double apologyChance(const World& w, const Character& self, const Character& doe
 // Hooks: an act just done (applyEffects -> afterDeed): an apology is weighed, a
 // thing given counts toward the loss. A gift by trade (trade.cpp carryOut).
 void amendsAfterAct(World& w, Character& doer, const InteractionDef& d, Character* target, bool success);
+// LR-274: the wronged one's answer to an apology (rolled for an NPC, the player's
+// own for the player's person): taken forgives small wrongs whole, the rest partly.
+void apologyAnswered(World& w, Character& wronged, Character& doer, bool take, double chance);
 void amendsAfterGift(World& w, Character& giver, Character& taker, int value);
 
 } // namespace lr::sim

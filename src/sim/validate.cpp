@@ -16,6 +16,7 @@
 #include "sim/pantheon.hpp"
 #include "sim/factors.hpp"
 #include "sim/influences.hpp"
+#include "sim/bt.hpp"
 #include "sim/taste.hpp"
 #include "sim/craft/craft_validate.hpp"
 
@@ -318,6 +319,7 @@ ValidationReport validate(const Content& c) {
     validatePantheon(c, r); // LR-169
     validateActChecks(c, r);
     validateInfluences(c, r); // LR-269
+    validateBt(c, r);         // LR-269
     validateReactions(c, r);  // LR-261
     validateTaste(c, r);      // LR-273
 

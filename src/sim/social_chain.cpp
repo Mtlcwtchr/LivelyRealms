@@ -414,6 +414,16 @@ const SocialRules* socialRules(const Content& c) {
                 r->chains[id] = std::move(sc);
             }
         }
+        // LR-274: an act asking the other's yes with no chain of its own: NPCs roll it as
+        // before; asked of the player's person, it waits for the player's answer
+        if (talk.contains("default"))
+            for (const auto& [id, d] : c.interactions) {
+                if (r->chains.count(id) || d.consent != "target" || !d.targetsCharacter()) continue;
+                SocialChainDef sc = parseChain(id, talk["default"]);
+                sc.byDefault = true;
+                sc.playerOnly = true;
+                r->chains[id] = std::move(sc);
+            }
         for (auto& [id, sc] : r->chains)
             if (sc.talk.empty() && sc.talkOnly) sc.talk = fallback;
         // LR-266: the talk circle

@@ -16,6 +16,7 @@
 namespace lr::sim {
 
 struct InfluenceGraph;
+struct BtBook;
 
 struct ItemDef {
     std::string id;
@@ -477,6 +478,7 @@ struct TermsDef {
 struct InteractionDef {
     std::string id;
     std::vector<std::string> influences; // LR-269: influence nodes the act brings about (influences.hpp)
+    std::string bt;                      // LR-269: the behaviour tree that carries it out (bt.hpp); "" = by fsm / default
     std::string baseId; // "<base>@foreign" variants (consequences.hpp): the act they are made from
     std::string category;
     std::string target = "self"; // self | object:<type> | character
@@ -741,6 +743,7 @@ struct Content {
     std::string dir; // directory load() read (content/ai); empty for fromJson
     // LR-269: influence nodes (modifiers, reactions, the template catalog), influences.hpp
     std::shared_ptr<const InfluenceGraph> influences;
+    std::shared_ptr<const BtBook> bt; // LR-269: behaviour trees of the fourth layer (bt.hpp)
 
     const NeedDef* need(const std::string& id) const;
     const GoalDef* goal(const std::string& id) const;

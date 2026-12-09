@@ -45,5 +45,8 @@
  "reason.stopped_following": "сам ушёл",
  "reason.player_order": "новый приказ игрока",
  "reason.target_interrupted": "собеседника отвлекли",
- "reason.steered_by_player": "игрок увёл персонажа"
+ "reason.steered_by_player": "игрок увёл персонажа",
+ "trace.ask.posted": "{who} спрашивает и ждёт ответа",
+ "trace.ask.answered": "Ответ на просьбу {who}",
+ "trace.ask.unanswered": "{who} не ответил{who:g||а}, {self} уходит"
 }

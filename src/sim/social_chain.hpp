@@ -59,6 +59,7 @@ struct SocialChainDef {
     // its own - an act the target consents to (consent: target) is asked as
     // the catalog asks it, any other is simply heard.
     bool byDefault = false;
+    bool playerOnly = false; // LR-274: a consent act without a chain of its own: a chain only to ask the player
 };
 
 // LR-266: the talk circle (social_chains.json "circle"): several people talking
