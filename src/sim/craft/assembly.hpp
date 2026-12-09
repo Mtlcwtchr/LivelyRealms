@@ -30,6 +30,7 @@ struct PartLayer {
     double q = 0.5;
     std::vector<std::string> flaws; // local flaws (a loose stitch of this hide)
     std::string origin;    // where the batch came from (a creature kind, a culture), run time only
+    double cond = 1.0;     // LR-278: wear of this layer 1..0 (0 = worn through)
 };
 
 // One entry of a part's journal (condition patterns read it, F1b).
@@ -58,6 +59,7 @@ struct Part {
     std::string origin, owner;
     int thing = 0;                      // 0 = this thing's own; >0 = a whole thing grafted in as a part
     int depth = 0;                      // nesting level of that grafted thing (<= limits.max_depth)
+    double cond = 1.0;                  // LR-278: wear of the part 1..0 (0 = broken; counted parts: share left)
 };
 
 struct NameMod {
@@ -157,5 +159,11 @@ double assemblyMass(const CraftData& d, const Assembly& a);
 std::uint64_t assemblyHash(const Assembly& a);
 // Density (kg/m3) of a material by its tags (metric_params.density_by_tag) and density.
 double densityKg(const CraftData& d, const std::string& material);
+// LR-278: the mass of one part node (all instances, with layers), and an expression over the
+// assembly as part_functions see it (metrics, functions, <role>.<prop>, has/count/mass...),
+// with extra variables on top.
+double partMassKg(const CraftData& d, const Part& p);
+double evalOnAssembly(const CraftData& d, const Assembly& a, const Expr& e,
+                      const std::map<std::string, double>& extra = {}, double dflt = 0.0);
 
 } // namespace lr::sim::craft
