@@ -21,6 +21,7 @@
 #include "sim/bt.hpp"
 #include "sim/taste.hpp"
 #include "sim/craft/craft_validate.hpp"
+#include "sim/impressions.hpp"
 
 namespace lr::sim {
 namespace {
@@ -325,6 +326,7 @@ ValidationReport validate(const Content& c) {
     validateReactions(c, r);  // LR-261
     validateTopicMarks(c, r); // LR-260
     validateTaste(c, r);      // LR-273
+    validateImpressions(c, r); // LR-313
 
     // Needs / traits.
     for (const auto& n : c.needs) {

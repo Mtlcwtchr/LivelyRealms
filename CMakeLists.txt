@@ -368,6 +368,7 @@ add_library(lr_sim STATIC
         src/sim/influences.cpp
         src/sim/bt.cpp
         src/sim/taste.cpp
+        src/sim/impressions.cpp
         src/sim/animals.cpp
         src/sim/farming.cpp
         src/sim/balance.cpp
@@ -907,6 +908,7 @@ if(ASR_BUILD_TESTS)
     target_sources(lr_sim_tests PRIVATE tests/test_lr_under3d.cpp)          # LR-311
     target_sources(lr_sim_tests PRIVATE tests/test_lr_craft3d.cpp)          # LR-279
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_taste.cpp)        # LR-273
+    target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_impressions.cpp)  # LR-313
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_mixture.cpp)      # LR-282
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_part_recipe.cpp)  # LR-281
     target_include_directories(lr_sim_tests PRIVATE src tests)

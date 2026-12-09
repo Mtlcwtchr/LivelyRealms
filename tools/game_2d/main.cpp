@@ -79,6 +79,7 @@ using socket_t = int;
 #include "client2d/nature_src.hpp"
 #include "net2d.hpp"
 #include "sim/ai.hpp"
+#include "sim/impressions.hpp"
 #include "sim/data_fs.hpp"
 #include "sim/world_modules.hpp"
 #include "sim/building.hpp"
@@ -847,8 +848,10 @@ void dispatch(App& a, Reply& s, const std::string& method, const std::string& pa
                         .dump());
         } else if (path.rfind("/api/inspect", 0) == 0) {
             // LR-155: "inspect" - what the led person and the dynasty know of someone
-            respond(s, 200, "application/json",
-                    c2::inspectJson(*a.world, a.text, controlled(a), EntityId(std::max(0, intParam(path, "id", 0)))).dump());
+            // LR-313: looking is a glance of the led person (cooldown) and their long acquaintance's past
+            const EntityId target = EntityId(std::max(0, intParam(path, "id", 0)));
+            lr::sim::impressionsLook(*a.world, controlled(a), target);
+            respond(s, 200, "application/json", c2::inspectJson(*a.world, a.text, controlled(a), target).dump());
         } else if (path.rfind("/api/sheet", 0) == 0) {
             // AL-100: the character sheet (src/client2d/sheet2d)
             respond(s, 200, "application/json", c2::sheetJson(*a.world, a.text, EntityId(std::max(0, intParam(path, "id", 0)))).dump());

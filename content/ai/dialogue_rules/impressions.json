@@ -1,0 +1,170 @@
+{
+ "_doc": "LR-313: болтовня о том, что говорящий ЗНАЕТ о слушателе (listener.trait / listener.skill.* / listener.attr.* — вера говорящего, src/sim/impressions.hpp), а не правда. Знание растёт от наблюдения, разговоров и слухов.",
+ "rules": [
+  {
+   "id": "talk.talk_body.chat.kn.cruel",
+   "when": [
+    "act=inform",
+    "intent=talk_body.chat",
+    "time",
+    "listener.trait=cruel"
+   ],
+   "say": "say.talk.talk_body.chat.kn.cruel",
+   "cooldown": "pair:2d"
+  },
+  {
+   "id": "talk.talk_body.chat.kn.honest",
+   "when": [
+    "act=inform",
+    "intent=talk_body.chat",
+    "time",
+    "listener.trait=honest"
+   ],
+   "say": "say.talk.talk_body.chat.kn.honest",
+   "cooldown": "pair:2d"
+  },
+  {
+   "id": "talk.talk_body.chat.kn.diligent",
+   "when": [
+    "act=inform",
+    "intent=talk_body.chat",
+    "time",
+    "listener.trait=diligent"
+   ],
+   "say": "say.talk.talk_body.chat.kn.diligent",
+   "cooldown": "pair:2d"
+  },
+  {
+   "id": "talk.talk_body.chat.kn.lazy",
+   "when": [
+    "act=inform",
+    "intent=talk_body.chat",
+    "time",
+    "listener.trait=lazy"
+   ],
+   "say": "say.talk.talk_body.chat.kn.lazy",
+   "cooldown": "pair:2d"
+  },
+  {
+   "id": "talk.talk_body.chat.kn.generous",
+   "when": [
+    "act=inform",
+    "intent=talk_body.chat",
+    "time",
+    "listener.trait=generous"
+   ],
+   "say": "say.talk.talk_body.chat.kn.generous",
+   "cooldown": "pair:2d"
+  },
+  {
+   "id": "talk.talk_body.chat.kn.gossipy",
+   "when": [
+    "act=inform",
+    "intent=talk_body.chat",
+    "time",
+    "listener.trait=gossipy"
+   ],
+   "say": "say.talk.talk_body.chat.kn.gossipy",
+   "cooldown": "pair:2d"
+  },
+  {
+   "id": "talk.talk_body.chat.kn.brave",
+   "when": [
+    "act=inform",
+    "intent=talk_body.chat",
+    "time",
+    "listener.trait=brave"
+   ],
+   "say": "say.talk.talk_body.chat.kn.brave",
+   "cooldown": "pair:2d"
+  },
+  {
+   "id": "talk.talk_body.chat.kn.cowardly",
+   "when": [
+    "act=inform",
+    "intent=talk_body.chat",
+    "time",
+    "listener.trait=cowardly"
+   ],
+   "say": "say.talk.talk_body.chat.kn.cowardly",
+   "cooldown": "pair:2d"
+  },
+  {
+   "id": "talk.talk_body.chat.kn.fighter",
+   "when": [
+    "act=inform",
+    "intent=talk_body.chat",
+    "time",
+    "listener.skill.brawling>=0.6"
+   ],
+   "say": "say.talk.talk_body.chat.kn.fighter",
+   "cooldown": "pair:2d"
+  },
+  {
+   "id": "talk.talk_body.chat.kn.hunter",
+   "when": [
+    "act=inform",
+    "intent=talk_body.chat",
+    "time",
+    "listener.skill.hunting>=0.6"
+   ],
+   "say": "say.talk.talk_body.chat.kn.hunter",
+   "cooldown": "pair:2d"
+  },
+  {
+   "id": "talk.talk_body.chat.kn.farmer",
+   "when": [
+    "act=inform",
+    "intent=talk_body.chat",
+    "time",
+    "listener.skill.farming>=0.6"
+   ],
+   "say": "say.talk.talk_body.chat.kn.farmer",
+   "cooldown": "pair:2d"
+  },
+  {
+   "id": "talk.talk_body.chat.kn.healer",
+   "when": [
+    "act=inform",
+    "intent=talk_body.chat",
+    "time",
+    "listener.skill.medicine>=0.6"
+   ],
+   "say": "say.talk.talk_body.chat.kn.healer",
+   "cooldown": "pair:2d"
+  },
+  {
+   "id": "talk.talk_body.chat.kn.smith",
+   "when": [
+    "act=inform",
+    "intent=talk_body.chat",
+    "time",
+    "listener.skill.smithing>=0.6"
+   ],
+   "say": "say.talk.talk_body.chat.kn.smith",
+   "cooldown": "pair:2d"
+  },
+  {
+   "id": "talk.talk_body.chat.kn.strong",
+   "when": [
+    "act=inform",
+    "intent=talk_body.chat",
+    "time",
+    "listener.attr.strength>=0.75"
+   ],
+   "say": "say.talk.talk_body.chat.kn.strong",
+   "cooldown": "pair:2d"
+  },
+  {
+   "id": "talk.talk_body.chat.kn.clever",
+   "when": [
+    "act=inform",
+    "intent=talk_body.chat",
+    "time",
+    "listener.attr.intellect>=0.75"
+   ],
+   "say": "say.talk.talk_body.chat.kn.clever",
+   "cooldown": "pair:2d"
+  }
+ ]
+}

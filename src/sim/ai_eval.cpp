@@ -30,6 +30,7 @@
 #include "sim/rites.hpp"
 #include "sim/tones.hpp"
 #include "sim/village_life.hpp"
+#include "sim/impressions.hpp"
 
 namespace lr::sim {
 
@@ -1031,6 +1032,7 @@ void applyEffectsInner(World& w, Character& c, const InteractionDef& d, WorldObj
     }
     // ...and the world answers: repute, the owners told, a trail, rumour, the outcome (AL-31).
     afterDeed(w, c, d, target, targetChar, success, tags, wit);
+    impressionsAfterAct(w, c, d, targetChar, success, wit); // LR-313: who saw it learns of the doer, a talk of each other
     amendsAfterAct(w, c, d, targetChar, success); // LR-204: an apology weighed, a thing given toward a loss
     villageAfterAct(w, c, d, targetChar, success); // AL-39: courtship, wedding, conception, quarrels
     magicAfterAct(w, c, d, target, targetChar, success); // AL-118: a work spell is cast at the place

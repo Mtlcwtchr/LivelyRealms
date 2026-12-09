@@ -520,10 +520,37 @@ void renderInspect(Ctx& c, Screens& s, Win& w, const ui::Rect& body) {
         } else row("faith", "", false);
         if (f.contains("mood")) row("mood", pct(jnum(f, "mood")), true, pal::tone(jnum(f, "mood")));
         else row("mood", "", false);
-        row("traits", joined(jarr(f, "traits")), f.contains("traits"));
+        // LR-313: only what our person knows of them: a word for the level, "?" for a guess,
+        // who told it; what is not known stays "?"
+        auto lvlWord = [&](const Json& x) { return I(c, "lvl." + std::to_string(std::clamp(int(jnum(x, "lvl")), 0, 4))); };
+        auto mark = [&](const Json& x) {
+            std::string m = jflag(x, "sure") ? "" : "?";
+            if (!jstr(x, "by").empty()) m += " (" + I(c, "heard", {{"name", jstr(x, "by")}}) + ")";
+            return m;
+        };
+        std::string trs;
+        for (const auto& x : jarr(f, "traits")) trs += (trs.empty() ? "" : ", ") + jstr(x, "name") + mark(x);
+        row("traits", trs, !trs.empty());
         std::string sk;
-        for (const auto& x : jarr(f, "skills")) sk += (sk.empty() ? "" : ", ") + jstr(x, "name") + " " + pct(jnum(x, "v"));
-        row("skills", sk, f.contains("skills"));
+        for (const auto& x : jarr(f, "skills")) sk += (sk.empty() ? "" : ", ") + jstr(x, "name") + " " + lvlWord(x) + mark(x);
+        row("skills", sk, !sk.empty());
+        if (!jarr(f, "attrs").empty()) {
+            c.text(body.x + 6 * U, y, I(c, "attrs"), pal::dim, 14 * U);
+            y += 20 * U;
+            const float colW = (body.w - 18 * U) / 2;
+            int i = 0;
+            for (const auto& x : jarr(f, "attrs")) {
+                const float cx = body.x + 6 * U + float(i % 2) * (colW + 6 * U);
+                const bool known = jflag(x, "known");
+                c.text(cx, y, c.fit(jstr(x, "name"), colW * 0.48f, 13 * U), pal::dim, 13 * U);
+                const std::string v = known ? lvlWord(x) + (jflag(x, "sure") ? "" : "?") : "?";
+                c.text(cx + colW * 0.5f, y, c.fit(v, colW * 0.5f, 13 * U), known ? pal::text : pal::dim.withAlpha(0.6f), 13 * U);
+                if (i % 2) y += 18 * U;
+                ++i;
+            }
+            if (i % 2) y += 18 * U;
+            y += 4 * U;
+        }
         std::string rel;
         for (const auto& x : jarr(f, "relations")) rel += (rel.empty() ? "" : ", ") + jstr(x, "name") + (jnum(x, "v") >= 0 ? " +" : " ") + pct(jnum(x, "v"));
         row("relations", rel, f.contains("relations"));

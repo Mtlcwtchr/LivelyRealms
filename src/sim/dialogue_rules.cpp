@@ -13,6 +13,7 @@
 #include <sstream>
 
 #include "sim/world.hpp"
+#include "sim/impressions.hpp"
 
 namespace lr::sim {
 
@@ -57,7 +58,8 @@ const std::vector<std::string>& builtinFactKeys() {
 // Subkeys of speaker. / listener.
 const std::set<std::string>& personKeys() {
     static const std::set<std::string> k = {"trait", "age",   "age_years", "stage",    "sex",    "role",   "species",
-                                            "status", "state", "is_player", "mood",    "rights", "verdict"};
+                                            "status", "state", "is_player", "mood",    "rights", "verdict",
+                                            "skill",  "attr"}; // LR-313: listener.* as the speaker believes
     return k;
 }
 
@@ -306,9 +308,19 @@ void addUtteranceFacts(ContextFacts& f, const DialogueGenData& d, const Utteranc
 
 namespace {
 
-void personFacts(ContextFacts& f, const World& w, const Character& c, const std::string& p, const Utterance& u) {
+// `knower`: whose eyes the facts are seen with (LR-313): the speaker sees the listener as far as
+// they know them (traits, skills, stats believed); nullptr = the person themself (the truth).
+void personFacts(ContextFacts& f, const World& w, const Character& c, const std::string& p, const Utterance& u,
+                 const Character* knower = nullptr) {
     const Tick now = w.now();
-    for (const auto& t : c.traits) f.add(p + ".trait", t);
+    if (!knower || knower->id == c.id) {
+        for (const auto& t : c.traits) f.add(p + ".trait", t);
+        for (const auto& [k, v] : c.skills) f.set(p + ".skill." + k, v);
+    } else {
+        for (const auto& [t, b] : believedTraits(w.content(), *knower, c)) f.add(p + ".trait", t);
+        for (const auto& [k, b] : believedOf(w.content(), *knower, c, "skill.")) f.set(p + ".skill." + k, b.v);
+        for (const auto& [k, b] : believedOf(w.content(), *knower, c, "attr.")) f.set(p + ".attr." + k, b.v);
+    }
     const int years = c.body.ageDays / kDaysPerYear;
     f.set(p + ".age", ageBand(years));
     f.set(p + ".age_years", static_cast<double>(years));
@@ -351,7 +363,7 @@ void addWorldFacts(ContextFacts& f, const World& w, const Utterance& u) {
     const Character* l = w.character(u.listener);
     if (s) personFacts(f, w, *s, "speaker", u);
     if (l) {
-        personFacts(f, w, *l, "listener", u);
+        personFacts(f, w, *l, "listener", u, s);
         for (const auto& [axis, v] : l->reputation) f.set("reputation." + axis, v);
     }
     if (!s || !l) return;

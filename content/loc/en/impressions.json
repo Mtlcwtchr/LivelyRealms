@@ -1,0 +1,70 @@
+{
+ "_doc": "LR-313: реплики о том, что говорящий знает о слушателе (dialogue_rules/impressions.json) и окно «Осмотреть».",
+ "say.talk.talk_body.chat.kn.cruel": [
+  "Better not to cross you, {listener}, I've heard.",
+  "People say you're quick to punish. Is it true?"
+ ],
+ "say.talk.talk_body.chat.kn.honest": [
+  "Your word is good, {listener}, I know that.",
+  "You're not one to lie. I value that."
+ ],
+ "say.talk.talk_body.chat.kn.diligent": [
+  "Always working, {listener}. Do you ever rest?",
+  "Your hands never stop, I see."
+ ],
+ "say.talk.talk_body.chat.kn.lazy": [
+  "Idle again, {listener}?",
+  "They say work runs from you. Or you from it?"
+ ],
+ "say.talk.talk_body.chat.kn.generous": [
+  "You're generous, {listener}, everyone knows.",
+  "I've heard of your open hand."
+ ],
+ "say.talk.talk_body.chat.kn.gossipy": [
+  "Go on, {listener}, you know everything about everyone.",
+  "What have you heard lately?"
+ ],
+ "say.talk.talk_body.chat.kn.brave": [
+  "They say you don't scare easily, {listener}.",
+  "You've no lack of nerve."
+ ],
+ "say.talk.talk_body.chat.kn.cowardly": [
+  "They say you jump at every shadow.",
+  "Don't fret, {listener}, nobody will hurt you."
+ ],
+ "say.talk.talk_body.chat.kn.fighter": [
+  "I've seen you fight. Better to be your friend.",
+  "You hit hard, {listener}."
+ ],
+ "say.talk.talk_body.chat.kn.hunter": [
+  "You're a fine hunter, {listener}. What's in the woods these days?",
+  "They say no beast gets away from you."
+ ],
+ "say.talk.talk_body.chat.kn.farmer": [
+  "Your land yields like no one's, {listener}.",
+  "Teach me how you make it all grow."
+ ],
+ "say.talk.talk_body.chat.kn.healer": [
+  "You know healing, {listener}? So I've heard.",
+  "Good that you're here, {listener}: someone to go to when sick."
+ ],
+ "say.talk.talk_body.chat.kn.smith": [
+  "You've a smith's hand, {listener}, it shows.",
+  "One could tell your work by its ring."
+ ],
+ "say.talk.talk_body.chat.kn.strong": [
+  "You've strength enough for two, {listener}.",
+  "You could haul logs with that strength."
+ ],
+ "say.talk.talk_body.chat.kn.clever": [
+  "You've a head on you, {listener}. Advise me.",
+  "There's always something to talk about with you."
+ ],
+ "ui2d.insp.attrs": "Body and mind",
+ "ui2d.insp.heard": "as {name} says",
+ "ui2d.insp.lvl.0": "very poor",
+ "ui2d.insp.lvl.1": "poor",
+ "ui2d.insp.lvl.2": "average",
+ "ui2d.insp.lvl.3": "good",
+ "ui2d.insp.lvl.4": "excellent"
+}

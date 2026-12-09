@@ -8,6 +8,7 @@
 #include <unordered_map>
 
 #include "sim/building.hpp"
+#include "sim/impressions.hpp"
 #include "sim/combat_bridge.hpp"
 #include "sim/craft_parts_sim.hpp"
 #include "sim/need_tiers.hpp"
@@ -243,6 +244,16 @@ const std::vector<Entry>& table() {
          [](const EvalCtx& x, const Character&, const std::string& k, const std::string&) -> double {
              if (!x.targetChar) return 0.0;
              return x.c.status.hasPair(x.targetChar->id, k) ? 1.0 : 0.0;
+         }},
+        {def("kn", false, false, "", "LR-313: what the actor believes of the target: kn:trait.<id> (0..1), kn:skill.<id>, kn:attr.<id> (unknown: 0 / the prior), kn:conf.<aspect> how sure"),
+         [](const EvalCtx& x, const Character&, const std::string& k, const std::string&) -> double {
+             if (!x.targetChar) return 0.0;
+             const bool conf = k.rfind("conf.", 0) == 0;
+             const std::string aspect = conf ? k.substr(5) : k;
+             const Belief b = beliefOf(x.w.content(), x.c, *x.targetChar, aspect);
+             if (conf) return b.known ? b.conf : 0.0;
+             if (b.known) return b.v;
+             return aspect.rfind("attr.", 0) == 0 ? impressionRules(x.w.content()).attrPrior : 0.0;
          }},
         {def("kin", false, false, "", "kin:blood | kin:spouse | kin:household toward the target (LR-126)"),
          [](const EvalCtx& x, const Character&, const std::string& k, const std::string&) -> double {

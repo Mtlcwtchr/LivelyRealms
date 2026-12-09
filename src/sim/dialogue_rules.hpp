@@ -26,6 +26,9 @@
 //                       dialogue_rules/*.json "states"), is_player, mood, reputation.<axis>,
 //                       rights (list), verdict (list), is_<r> = 1 also when the role names their family;
 //                       reputation.<axis> = the listener's (short form);
+//                       LR-313: listener.trait / listener.skill.<id> / listener.attr.<id> are what the
+//                       SPEAKER believes of the listener (sim/impressions.hpp), not the truth;
+//                       speaker.trait / speaker.skill.<id> are the speaker's own;
 //                       rel.<axis> (speaker -> listener, Relation axes), rel_back.<axis> (listener -> speaker),
 //                       rel.kin (list: spouse|parent|child|sibling|family), rel.pair (list of status pairs),
 //                       memory.<type> = how many memories of that type the speaker keeps with the

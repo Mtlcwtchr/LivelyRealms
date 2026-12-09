@@ -25,6 +25,7 @@
 #include "sim/tones.hpp"
 #include "sim/world.hpp"
 #include "sim/world_reactions.hpp"
+#include "sim/impressions.hpp"
 
 namespace lr::sim {
 
@@ -184,6 +185,10 @@ void talkBeat(World& w, Character& a, Character& t, const SocialChainDef& sc, in
     Character& teller = turn ? t : a;
     Character& hearer = turn ? a : t;
     const bool hearerBusy = !turn && t.ai.social.aside;
+    // LR-313: talk shows the teller's character and mind to the hearer, and the teller may pass on
+    // what they believe of someone else (hearsay, with who told it)
+    observePerson(w, hearer, teller, "talk");
+    if (!hearerBusy) passImpression(w, teller, hearer);
     std::vector<MenuTopic> topics;
     if (sc.talk == "chat" || sc.talk == "gossip") topics = dialogueTopics(w, teller, hearer, 4);
     else if (sc.talk == "plain" && beat == 0) topics = newsTopics(w, teller, hearer, 1); // AL-111: fresh news first
