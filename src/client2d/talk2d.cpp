@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 
+#include "sim/apprentice.hpp"
 #include "sim/ask_answers.hpp"
 #include "sim/ambient.hpp"
 #include "sim/dialogue_say.hpp"
@@ -345,6 +346,8 @@ Json talkJson(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, E
             pj["what"] = t.name("item", pa->value("item", std::string())) + " x" + std::to_string(pa->value("n", 1)) + ", " +
                          std::to_string(pa->value("price", 0)) + " " + t.name("item", "coin");
         if (pa->contains("task") && !hire) pj["what"] = t.name("task", pa->value("task", std::string()));
+        if (const Character* ward = kind == "adopt" ? w.character(pa->value("ward", kNone)) : nullptr)   // LR-319
+            pj["what"] = sideJson(w, t, *ward, *me).value("name", ward->name);
         if (const auto wi = pa->find("wish"); wi != pa->end() && wi->is_array() && !wi->empty()) {
             std::string ws; // LR-273: what the client asks of the thing
             for (const Json& x : *wi) {
@@ -416,6 +419,15 @@ Json talkJson(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, E
                 hire.push_back({{"task", h.task}, {"name", t.name("task", h.task)}, {"price", h.price}, {"days", h.days},
                                 {"chance", r2(h.chance)}});
         j["hireable"] = hire;
+    }
+    // LR-319: apprenticeship and taking into the house, each with the chance they agree
+    {
+        Json bs = Json::array();
+        for (Json b : bondOffers(w, *me, *them)) {
+            b["text"] = text(t, b.value("text", std::string()));
+            bs.push_back(std::move(b));
+        }
+        j["bonds"] = bs;
     }
     // LR-157: a talk they opened and the player took up: the player leads it from here
     j["led"] = ledTalkWith(*me) == them->id;

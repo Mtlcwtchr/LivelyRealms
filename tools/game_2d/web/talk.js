@@ -139,6 +139,11 @@
       for (const o of d.hireable) h += `<button class="btn" data-hire="${esc(o.task)}" data-price="${o.price}" data-days="${o.days}">${esc(o.name)} · ${o.price} · ${o.days} · ${Math.round(o.chance * 100)}%</button>`;
       h += `</div>`;
     }
+    if ((d.bonds || []).length) {   // LR-319: ask to learn, take a pupil, take into the house
+      h += `<div class="ask leather">`;
+      d.bonds.forEach((o, i) => { h += `<button class="btn" data-bond="${i}">${esc(o.text)} · ${Math.round(o.chance * 100)}%</button>`; });
+      h += `</div>`;
+    }
     // topics | acts
     h += `<div class="talkgrid"><div class="topics leather"><h3>${esc(L('ui2d.talk.topics'))}</h3>`;
     if (!d.topics.length) h += `<div class="sub">${esc(L('ui2d.talk.no_topics'))}</div>`;
@@ -191,6 +196,10 @@
       G.cmd({ op: 'cmd', type: 'answer_ask', args: { id: G.me, variant: b.dataset.variant, from: talk.id } }).then(r => { if (r.result) G.toast(r.text || r.result); loadTalk(w); });
     for (const b of body.querySelectorAll('[data-hire]')) b.onclick = () =>
       G.cmd({ op: 'cmd', type: 'order_place', args: { id: G.me, maker: talk.id, kind: 'work', task: b.dataset.hire, price: Number(b.dataset.price), days: Number(b.dataset.days) } }).then(r => { if (r.result) G.toast(r.text || r.result); loadTalk(w); });
+    for (const b of body.querySelectorAll('[data-bond]')) b.onclick = () => {
+      const o = d.bonds[Number(b.dataset.bond)];
+      G.cmd({ op: 'cmd', type: o.cmd, args: Object.assign({}, o.args, { id: G.me }) }).then(r => { if (r.result) G.toast(r.text || r.result); loadTalk(w); });
+    };
     for (const b of body.querySelectorAll('[data-deliver]')) b.onclick = () =>
       G.cmd({ op: 'cmd', type: 'order_deliver', args: { id: G.me, order: Number(b.dataset.deliver) } }).then(r => { if (r.result) G.toast(r.text || r.result); loadTalk(w); });
     for (const b of body.querySelectorAll('[data-order]')) b.onclick = () =>

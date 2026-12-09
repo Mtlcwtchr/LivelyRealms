@@ -241,6 +241,7 @@ TEST(lr_sim_consequences_skill_gain_curve) {
     e.op = '+';
     e.value = 0.1;
     adult->skills["cooking"] = 0.0;
+    adult->pos = {-5000.0, -5000.0}; // LR-319: alone, no teacher near to speed the practice
     applyEffectList(w, *adult, {e}, nullptr);
     const double low = adult->skills["cooking"];
     CHECK(low > 0.0 && low < 0.1);
