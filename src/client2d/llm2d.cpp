@@ -8,6 +8,7 @@
 #include "client2d/talk2d.hpp"
 #include "sim/character.hpp"
 #include "sim/content.hpp"
+#include "sim/impressions.hpp"
 #include "sim/loc.hpp"
 
 namespace lr::client2d {
@@ -33,7 +34,13 @@ std::string named(const ViewText& t, const std::string& kind, const std::string&
     return s == id ? std::string() : s;
 }
 
-Json personCard(const World& w, const ViewText& t, const Character& c) {
+// LR-313: `knower` sees `c` only as far as they know them (sim/impressions.hpp): believed traits,
+// known skills and stats in words, nothing of the other's needs; nullptr = the person themself.
+// the model reads levels in plain words (impressionLevel bands)
+const char* const kLevelWords[] = {"very poor", "poor", "average", "good", "excellent"};
+
+Json personCard(const World& w, const ViewText& t, const Character& c, const Character* knower = nullptr) {
+    const bool outside = knower && knower->id != c.id && !knowsWhole(*knower, c);
     Json j = {{"name", nameText(t, c)}, {"sex", c.body.sex == 'm' ? "male" : "female"},
               {"age", c.body.ageDays / kDaysPerYear}};
     if (const std::string k = named(t, "species", c.race.empty() ? std::string("human") : c.race); !k.empty()) j["kind"] = k;
@@ -42,13 +49,34 @@ Json personCard(const World& w, const ViewText& t, const Character& c) {
     if (!c.occupation.empty()) j["occupation"] = c.occupation;
     if (c.status.role != "member") j["role"] = c.status.role;
     Json tr = Json::array();
-    for (const auto& id : c.traits)
-        if (const std::string s = named(t, "trait", id); !s.empty()) tr.push_back(s);
+    if (!outside) {
+        for (const auto& id : c.traits)
+            if (const std::string s = named(t, "trait", id); !s.empty()) tr.push_back(s);
+    } else {
+        const ImpressionRules& IR = impressionRules(w.content());
+        auto word = [&](double v) { return std::string(kLevelWords[std::clamp(impressionLevel(IR, v), 0, 4)]); };
+        auto about = [&](Json e, const Belief& b) {
+            if (!b.exact && b.conf < IR.sureConf) e["sure"] = false;
+            if (b.src == 'h')
+                if (const Character* by = w.character(b.by)) e["heard_from"] = nameText(t, *by);
+            return e;
+        };
+        for (const auto& [id, b] : believedTraits(w.content(), *knower, c))
+            if (const std::string s = named(t, "trait", id); !s.empty()) tr.push_back(about({{"trait", s}}, b));
+        Json sk = Json::array(), bd = Json::array();
+        for (const auto& [id, b] : believedOf(w.content(), *knower, c, "skill."))
+            if (const std::string s = named(t, "knowledge", id); !s.empty()) sk.push_back(about({{"skill", s}, {"level", word(b.v)}}, b));
+        for (const auto& [id, b] : believedOf(w.content(), *knower, c, "attr."))
+            if (const std::string s = named(t, "attr", id); !s.empty()) bd.push_back(about({{"stat", s}, {"level", word(b.v)}}, b));
+        if (!sk.empty()) j["known_skills"] = sk;
+        if (!bd.empty()) j["known_build"] = bd;
+    }
     if (!tr.empty()) j["traits"] = tr;
     const double mood = c.mood(w.now());
     j["mood"] = mood > 0.3 ? "good" : mood < -0.2 ? "bad" : "calm";
     Json needs = Json::array();
-    for (const auto& [id, v] : c.needs)
+    if (!outside)
+        for (const auto& [id, v] : c.needs)
         if (v < 0.3)
             if (const std::string s = named(t, "need", id); !s.empty()) needs.push_back(s);
     if (!needs.empty()) j["lacks"] = needs;
@@ -127,7 +155,7 @@ llm::ProviderConfig llmConfig(const llm::Rules& R, const Json& S, bool* enabled)
 
 Json llmContext(const World& w, const ViewText& t, const llm::Rules& R, const Character& sp, const Character& li,
                 const std::vector<TalkLine>& talk, const std::string& draft) {
-    Json j = {{"lang", t.lang}, {"speaker", personCard(w, t, sp)}, {"listener", personCard(w, t, li)}};
+    Json j = {{"lang", t.lang}, {"speaker", personCard(w, t, sp)}, {"listener", personCard(w, t, li, &sp)}};
     Json rel = Json::object();
     const auto ri = sp.relations.find(li.id);
     for (const char* axis : {"affinity", "trust", "respect", "fear", "familiarity", "enmity", "attraction"})

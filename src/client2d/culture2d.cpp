@@ -5,6 +5,8 @@
 #include <set>
 
 #include "sim/culture.hpp"
+#include "sim/impressions.hpp"
+#include "sim/stats.hpp"
 #include "sim/pantheon.hpp"
 #include "sim/magic_society.hpp"
 #include "sim/species.hpp"
@@ -334,19 +336,41 @@ Json inspectJson(const World& w, const ViewText& t, EntityId viewer, EntityId ta
         fields["faith"] = fj;
     }
     if (open("mood")) fields["mood"] = r2(o->mood(w.now()));
-    if (open("traits")) {
-        Json a = Json::array();
-        for (const auto& tr : o->traits) a.push_back(t.name("trait", tr));
-        fields["traits"] = a;
-    }
-    if (open("skills")) {
-        std::vector<std::pair<double, std::string>> sk;
-        for (const auto& [k, v] : o->skills) sk.push_back({v, k});
-        std::sort(sk.rbegin(), sk.rend());
-        Json a = Json::array();
-        for (std::size_t i = 0; i < sk.size() && i < std::size_t(ins.value("skills_top", 3)); ++i)
-            a.push_back({{"name", t.name("knowledge", sk[i].second)}, {"v", r2(sk[i].first)}});
-        fields["skills"] = a;
+    // LR-313: character, skills and stats only as the viewer's own person knows them
+    // (sim/impressions.hpp): believed, maybe wrong, "sure" false = a guess, "by" = who told it
+    if (me) {
+        const ImpressionRules& IR = impressionRules(w.content());
+        auto about = [&](Json e, const Belief& b) {
+            e["sure"] = b.exact || b.conf >= IR.sureConf;
+            e["conf"] = r2(b.conf);
+            if (b.src == 'h')
+                if (const Character* by = w.character(b.by)) e["by"] = personName(t, *by);
+            return e;
+        };
+        Json tr = Json::array();
+        for (const auto& [id, b] : believedTraits(w.content(), *me, *o)) tr.push_back(about({{"id", id}, {"name", t.name("trait", id)}}, b));
+        fields["traits"] = tr;
+        std::vector<std::pair<std::string, Belief>> sk = believedOf(w.content(), *me, *o, "skill.");
+        std::stable_sort(sk.begin(), sk.end(), [](const auto& a, const auto& b) { return a.second.v > b.second.v; });
+        Json sa = Json::array();
+        for (std::size_t i = 0; i < sk.size() && i < std::size_t(ins.value("skills_top", 6)); ++i)
+            sa.push_back(about({{"id", sk[i].first}, {"name", t.name("knowledge", sk[i].first)}, {"v", r2(sk[i].second.v)},
+                                {"lvl", impressionLevel(IR, sk[i].second.v)}}, sk[i].second));
+        fields["skills"] = sa;
+        // every stat, the unknown ones as such
+        Json at = Json::array();
+        if (const StatRules* sr = statRules(w.content()))
+            for (const auto& sd : sr->stats) {
+                const Belief b = beliefOf(w.content(), *me, *o, "attr." + sd.id);
+                Json e = {{"id", sd.id}, {"name", t.name("attr", sd.id)}, {"known", b.known}};
+                if (b.known) {
+                    e["v"] = r2(b.v);
+                    e["lvl"] = impressionLevel(IR, b.v);
+                    e = about(e, b);
+                }
+                at.push_back(e);
+            }
+        fields["attrs"] = at;
     }
     if (open("relations")) {
         std::vector<std::pair<double, EntityId>> rs;

@@ -1,0 +1,54 @@
+{
+ "_doc": "LR-313: что персонаж знает о других (src/sim/impressions.hpp). Аспект = trait.<id> | skill.<id> | attr.<id>; у каждого вера (значение), уверенность 0..1, источник. acuity — острота наблюдателя по каналу: веса статов/навыков наблюдателя (own = его собственный навык в том, что он видит), итог = floor + (1-floor)*взвешенное. Источник: шанс броска p*(0.5+острота), gain — вес одного взгляда x(0.5+0.5*острота), noise — ошибка значения при остроте 0 x(1-острота), cooldown_h — часы до повторного счёта между теми же двумя, aspects — что видно, $skill = навыки действия, traits — какие черты так видны (* = любые). misread — шанс увидеть черту, которой нет, x(1-острота). hearsay — пересказ в разговоре: что рассказчик думает о третьем, уверенность x conf_mult x доверие. obvious — черты видны сразу. seed — давнее знакомство (familiarity >= min) без записей получает прошлые взгляды один раз (looks при знакомстве 1). forget — после grace_days без нового уверенность тает per_day. show — порог «известно», «уверенно», полосы слов (5 слов: 4 границы). interest — как вера влияет на интерес при сватовстве (attr от prior).",
+ "acuity": {
+  "eye": {"attr.perception": 0.7, "skill.insight": 0.3},
+  "heart": {"skill.insight": 0.4, "skill.empathy": 0.3, "attr.wisdom": 0.2, "attr.perception": 0.1},
+  "craft": {"attr.perception": 0.4, "own": 0.6},
+  "fight": {"attr.perception": 0.5, "own": 0.5}
+ },
+ "acuity_floor": 0.1,
+ "sources": {
+  "glance": {
+   "code": "g", "acuity": "eye", "p": 0.35, "gain": 0.2, "noise": 0.3, "rolls": 1, "cooldown_h": 8,
+   "aspects": ["attr.strength", "attr.appearance", "attr.vitality", "attr.agility", "attr.endurance"],
+   "traits": ["brawny", "puny", "frail", "sickly", "robust", "charming", "off_putting", "slob", "fastidious"]
+  },
+  "work": {
+   "code": "w", "acuity": "craft", "p": 0.55, "gain": 0.35, "noise": 0.22, "rolls": 1, "cooldown_h": 4,
+   "aspects": ["$skill", "$skill", "attr.dexterity", "attr.strength", "attr.endurance"],
+   "traits": ["diligent", "lazy", "careless", "perfectionist", "handy", "nimble_fingers", "clumsy", "green_thumb", "tireless", "fastidious", "slob"]
+  },
+  "fight": {
+   "code": "f", "acuity": "fight", "p": 0.75, "gain": 0.45, "noise": 0.15, "rolls": 2, "cooldown_h": 1,
+   "aspects": ["$skill", "attr.strength", "attr.agility", "attr.endurance", "attr.composure", "attr.willpower"],
+   "traits": ["brave", "cowardly", "cruel", "sadistic", "wrathful", "hot_tempered", "brawny", "nimble", "puny", "frail", "clumsy", "hardy", "tireless", "stoic"]
+  },
+  "talk": {
+   "code": "t", "acuity": "heart", "p": 0.45, "gain": 0.28, "noise": 0.25, "rolls": 1, "cooldown_h": 3,
+   "aspects": ["attr.intellect", "attr.charisma", "attr.wisdom", "attr.voice", "attr.composure", "attr.memory", "attr.creativity"],
+   "traits": ["*"]
+  }
+ },
+ "hearsay": {"p": 0.35, "conf_mult": 0.6, "noise": 0.12, "min_conf": 0.3, "cooldown_h": 12, "trust": 0.5},
+ "misread": 0.3,
+ "kin_conf": 0.9,
+ "conf_cap": 0.95,
+ "obvious": ["undead", "lich", "mindless", "crippled"],
+ "talk_categories": ["social", "family"],
+ "seed": {"min_familiarity": 0.2, "looks": 8, "sources": ["glance", "talk", "work"]},
+ "forget": {"grace_days": 56, "per_day": 0.004},
+ "show": {"min_conf": 0.15, "sure_conf": 0.6, "attr_prior": 0.5, "levels": [0.2, 0.4, 0.6, 0.8]},
+ "caps": {"people": 96, "aspects": 40},
+ "interest": {
+  "attr.appearance": 0.3,
+  "attr.charisma": 0.1,
+  "trait.charming": 0.12,
+  "trait.off_putting": -0.12,
+  "trait.cruel": -0.15,
+  "trait.sadistic": -0.2,
+  "trait.compassionate": 0.08,
+  "trait.romantic": 0.06,
+  "trait.diligent": 0.05,
+  "trait.lazy": -0.05
+ }
+}

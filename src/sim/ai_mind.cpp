@@ -48,6 +48,7 @@
 #include "sim/world_fields.hpp"
 #include "sim/world_reactions.hpp"
 #include "sim/transport.hpp"
+#include "sim/impressions.hpp"
 
 namespace lr::sim {
 
@@ -870,7 +871,7 @@ void fineCharacter(World& w, Character& c) {
 }
 
 // The day's passes, in their order. LR-211: each on a substep of its own.
-static constexpr int kDailyPasses = 14;
+static constexpr int kDailyPasses = 15;
 static void dailyPass(World& world, int k) {
     switch (k) {
     case 0: { StepProf::Scope ps(world.prof, "animalsDaily"); animalsDaily(world); } break;
@@ -887,6 +888,7 @@ static void dailyPass(World& world, int k) {
     case 11: { StepProf::Scope ps(world.prof, "budgetDaily"); budgetDaily(world); } break;  // AL-83: each person keeps what his share of the memory budget allows
     case 12: { StepProf::Scope ps(world.prof, "rumorsDaily"); rumorsDaily(world); } break;  // LR-262: rumours cool, spread in counted settlements, reach newcomers
     case 13: { StepProf::Scope ps(world.prof, "amendsDaily"); amendsDaily(world); } break;  // LR-263: a doer with a conscience goes to apologize
+    case 14: { StepProf::Scope ps(world.prof, "impressionsDaily"); impressionsDaily(world); } break; // LR-313: long acquaintances seeded, unrenewed impressions fade
     default: break;
     }
 }

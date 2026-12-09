@@ -375,6 +375,23 @@ struct TasteLife {
     }
 };
 
+// LR-313 (sim/impressions.hpp): what one believes of another person's aspect (trait.<id>,
+// skill.<id>, attr.<id>): the value, how sure, where from (g glance, w work, f fight, t talk,
+// h hearsay, s seed), who told it, the day.
+struct Impression {
+    double v = 0.0, conf = 0.0;
+    char src = 'g';
+    EntityId by = kNone;
+    int day = 0;
+};
+struct PersonImpressions {
+    std::map<std::string, Impression> of;
+    std::map<char, Tick> last; // source -> the tick it last counted (cooldown)
+    int day = 0;               // the last day anything was learned
+    bool seeded = false;       // the long acquaintance's past was given
+    int looks = 0;             // looks taken (the roll's salt: two looks in one tick differ)
+};
+
 struct Character {
     EntityId id = kNone;
     std::string name;
@@ -412,6 +429,7 @@ struct Character {
     // this person made and waits an answer to, rounds: partner -> ticks of recent offers}.
     std::string occupation;
     TasteLife tasteLife; // LR-273
+    std::map<EntityId, PersonImpressions> impressions; // LR-313: what this person knows of others
     Json deal = Json::object();
     std::set<std::string> knowledge;
     std::set<EntityId> knownObjects;

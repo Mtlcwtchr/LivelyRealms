@@ -16,6 +16,7 @@
 #include "sim/ai.hpp"
 #include "sim/captivity.hpp"
 #include "sim/worldgen.hpp"
+#include "sim/impressions.hpp"
 
 namespace fs = std::filesystem;
 
@@ -277,7 +278,8 @@ double interest(const World& w, const Character& a, const Character& b, const Vi
     auto it = a.relations.find(b.id);
     const double att = it == a.relations.end() ? 0.0 : it->second.attraction;
     const double aff = it == a.relations.end() ? 0.0 : it->second.affinity;
-    return att + 0.5 * aff + spark(w, a.id, b.id, r);
+    // LR-313: what a believes of b (looks, character) weighs in
+    return att + 0.5 * aff + spark(w, a.id, b.id, r) + believedInterest(w.content(), a, b);
 }
 
 bool suitable(const World& w, const Character& a, const Character& b, const VillageLifeRules& r) {

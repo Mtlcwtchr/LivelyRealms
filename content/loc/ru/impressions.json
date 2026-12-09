@@ -1,0 +1,70 @@
+{
+ "_doc": "LR-313: реплики о том, что говорящий знает о слушателе (dialogue_rules/impressions.json) и окно «Осмотреть».",
+ "say.talk.talk_body.chat.kn.cruel": [
+  "С тобой, {listener}, лучше не ссориться, наслышан{speaker:g||а}.",
+  "Люди говорят, ты крут{listener:g||а} на расправу. Правда ли?"
+ ],
+ "say.talk.talk_body.chat.kn.honest": [
+  "Тебе, {listener}, верят на слово, это я знаю.",
+  "Ты из тех, кто не соврёт. Ценю."
+ ],
+ "say.talk.talk_body.chat.kn.diligent": [
+  "Ты всё в работе, {listener}. Отдыхать-то успеваешь?",
+  "Руки у тебя не знают покоя, я гляжу."
+ ],
+ "say.talk.talk_body.chat.kn.lazy": [
+  "Опять без дела, {listener}?",
+  "Работа, говорят, от тебя бегает. Или ты от неё?"
+ ],
+ "say.talk.talk_body.chat.kn.generous": [
+  "Ты щедр{listener:g||а}, {listener}, это все знают.",
+  "Про твою щедрость слыхал{speaker:g||а}."
+ ],
+ "say.talk.talk_body.chat.kn.gossipy": [
+  "Ну, рассказывай, {listener}, ты ж всё про всех знаешь.",
+  "Что нового слыхал{listener:g||а}?"
+ ],
+ "say.talk.talk_body.chat.kn.brave": [
+  "Говорят, ты не из пугливых, {listener}.",
+  "Смелости тебе не занимать."
+ ],
+ "say.talk.talk_body.chat.kn.cowardly": [
+  "Ты, говорят, от каждой тени шарахаешься.",
+  "Не робей, {listener}, никто тебя не тронет."
+ ],
+ "say.talk.talk_body.chat.kn.fighter": [
+  "Видал{speaker:g||а}, как ты дерёшься. С тобой лучше дружить.",
+  "Кулак у тебя тяжёлый, {listener}."
+ ],
+ "say.talk.talk_body.chat.kn.hunter": [
+  "Ты ж добрый охотник, {listener}. Что нынче в лесу?",
+  "Говорят, зверь от тебя не уходит."
+ ],
+ "say.talk.talk_body.chat.kn.farmer": [
+  "У тебя, {listener}, земля родит, как ни у кого.",
+  "Научил{listener:g||а} бы, как у тебя всё так растёт."
+ ],
+ "say.talk.talk_body.chat.kn.healer": [
+  "Ты ведь врачевать умеешь, {listener}? Слыхал{speaker:g||а}.",
+  "Хорошо, что ты есть, {listener}: есть к кому идти с хворью."
+ ],
+ "say.talk.talk_body.chat.kn.smith": [
+  "Рука у тебя кузнечная, {listener}, видно сразу.",
+  "Твою работу по звону узнать можно."
+ ],
+ "say.talk.talk_body.chat.kn.strong": [
+  "Силищи в тебе, {listener}, на двоих.",
+  "Тебе бы брёвна ворочать, такая сила."
+ ],
+ "say.talk.talk_body.chat.kn.clever": [
+  "Ты голова, {listener}. Посоветуй-ка мне.",
+  "С тобой и поговорить есть о чём, умн{listener:g|ый|ая} ты."
+ ],
+ "ui2d.insp.attrs": "Тело и ум",
+ "ui2d.insp.heard": "со слов {name}",
+ "ui2d.insp.lvl.0": "очень слабо",
+ "ui2d.insp.lvl.1": "слабо",
+ "ui2d.insp.lvl.2": "средне",
+ "ui2d.insp.lvl.3": "хорошо",
+ "ui2d.insp.lvl.4": "отлично"
+}

@@ -7,6 +7,7 @@
 #include "framework.hpp"
 #include "sim/ai.hpp"
 #include "sim/culture.hpp"
+#include "sim/impressions.hpp"
 #include "sim/worldgen.hpp"
 
 using namespace lr::sim;
@@ -83,19 +84,28 @@ TEST(lr_client2d_inspect_by_knowledge) {
     CHECK(other != kNone);
     if (other == kNone) return;
     // nobody of the dynasty knows him: a neighbour seen about the village
-    for (auto& [id, c] : w.characters()) c.relations.erase(other);
+    for (auto& [id, c] : w.characters()) c.relations.erase(other), c.impressions.erase(other);
     Json a = c2::inspectJson(w, t, me, other);
     CHECK(a.is_object());
     CHECK(!a["kin"].get<bool>());
     CHECK(a["fields"].contains("culture"));
     CHECK(!a["fields"].contains("faith"));
-    CHECK(!a["fields"].contains("traits"));
+    // LR-313: character and skills only as our person knows them: nothing yet
+    CHECK(a["fields"]["traits"].empty() && a["fields"]["skills"].empty());
     // well known: faith with piety, traits, skills
     m.relations[other].familiarity = 0.9;
     Json b = c2::inspectJson(w, t, me, other);
     CHECK(b["known"].get<bool>());
     CHECK(b["fields"].contains("faith") && b["fields"]["faith"].contains("piety"));
-    CHECK(b["fields"].contains("traits") && b["fields"].contains("skills"));
+    // LR-313: familiarity alone tells nothing of the character; a long acquaintance's past is seeded by
+    // the day's pass or a look, and then something of them is known
+    CHECK(b["fields"].contains("traits") && b["fields"].contains("skills") && b["fields"].contains("attrs"));
+    lr::sim::impressionsLook(w, me, other);
+    Json bs = c2::inspectJson(w, t, me, other);
+    int knownAttrs = 0;
+    for (const auto& x : bs["fields"]["attrs"]) knownAttrs += x["known"].get<bool>();
+    CHECK(knownAttrs + int(bs["fields"]["traits"].size()) + int(bs["fields"]["skills"].size()) > 0);
+    m.impressions.erase(other);
     CHECK(b.contains("memories") && b.contains("mine"));
     // what a kinsman knows, the dynasty knows
     m.relations.erase(other);

@@ -144,6 +144,21 @@ void to_json(Json& j, const Character& c) {
     if (c.piety >= 0) j["piety"] = c.piety;
     if (!c.occupation.empty()) j["occupation"] = c.occupation;
     if (!c.tasteLife.empty()) j["taste"] = c.tasteLife; // LR-273
+    if (!c.impressions.empty()) { // LR-313: {id: {d, s, l:{src: tick}, a:{aspect: [v, conf, src, by, day]}}}
+        Json im = Json::object();
+        for (const auto& [id, p] : c.impressions) {
+            Json a = Json::object();
+            for (const auto& [k, x] : p.of) a[k] = Json::array({x.v, x.conf, std::string(1, x.src), x.by, x.day});
+            Json l = Json::object();
+            for (const auto& [s, t] : p.last) l[std::string(1, s)] = t;
+            Json e = {{"d", p.day}, {"a", a}};
+            if (!l.empty()) e["l"] = l;
+            if (p.seeded) e["s"] = true;
+            if (p.looks) e["n"] = p.looks;
+            im[std::to_string(id)] = e;
+        }
+        j["impr"] = im;
+    }
     if (c.deal.is_object() && !c.deal.empty()) j["deal"] = c.deal;
     if (!c.worn.empty()) j["worn"] = c.worn;
     if (!c.gearPins.empty()) {
@@ -175,6 +190,31 @@ void from_json(const Json& j, Character& c) {
     c.piety = j.value("piety", -1.0);
     c.occupation = j.value("occupation", std::string());
     c.tasteLife = j.value("taste", TasteLife{});
+    if (const auto im = j.find("impr"); im != j.end() && im->is_object()) // LR-313
+        for (auto it = im->begin(); it != im->end(); ++it) {
+            PersonImpressions p;
+            const Json& e = it.value();
+            p.day = e.value("d", 0);
+            p.seeded = e.value("s", false);
+            p.looks = e.value("n", 0);
+            if (const auto l = e.find("l"); l != e.end() && l->is_object())
+                for (auto li = l->begin(); li != l->end(); ++li)
+                    if (!li.key().empty()) p.last[li.key()[0]] = li.value().get<Tick>();
+            if (const auto a = e.find("a"); a != e.end() && a->is_object())
+                for (auto ai = a->begin(); ai != a->end(); ++ai) {
+                    const Json& x = ai.value();
+                    if (!x.is_array() || x.size() < 5) continue;
+                    Impression m;
+                    m.v = x[0].get<double>();
+                    m.conf = x[1].get<double>();
+                    const std::string s = x[2].get<std::string>();
+                    m.src = s.empty() ? 'g' : s[0];
+                    m.by = x[3].get<EntityId>();
+                    m.day = x[4].get<int>();
+                    p.of[ai.key()] = m;
+                }
+            c.impressions[static_cast<EntityId>(std::stoll(it.key()))] = std::move(p);
+        }
     c.deal = j.value("deal", Json::object());
     c.worn = j.value("worn", std::map<std::string, std::string>{});
     if (j.contains("gear_pins"))
