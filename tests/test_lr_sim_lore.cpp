@@ -98,6 +98,8 @@ TEST(lr_lore_rules_load) {
     CHECK(R.of("founding") != nullptr);
     CHECK(R.of("raid") != nullptr);
     CHECK(R.of("fate_threat_slain") != nullptr);
+    for (const char* t : {"polity_founded", "polity_conquered", "polity_revolt", "war_declared", "peace_made", "faith_reformed", "vice_condemned"})
+        CHECK(R.of(t) != nullptr);   // LR-302: the states and the faiths of the back-story are legends too
     CHECK(R.of("birth") == nullptr);   // a birth is no legend
     CHECK(R.talks.count("story") == 1);
 }

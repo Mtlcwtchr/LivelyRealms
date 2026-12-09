@@ -157,5 +157,18 @@
  "say.lore.react.heard": [
   "Every village has its old tales.",
   "The things people have lived through."
- ]
+ ],
+ "lore.legend.polity_founded": "{a} gathered the neighbours under {place}, and a state was born",
+ "lore.legend.polity_joined": "{a} brought {place} under the rule of {b} of {place2}",
+ "lore.legend.polity_conquered": "{a} of {place} conquered {place2}, and {n} {n:plural|man|people} died",
+ "lore.legend.polity_conquered.none": "{a} of {place} took {place2} without blood",
+ "lore.legend.polity_ceded": "after a battle {place} passed to {a} of {place2}",
+ "lore.legend.polity_revolt": "{a} raised {place} and broke away from {place2}",
+ "lore.legend.polity_split": "when the ruler died, {a} led the far settlements away from {place2}",
+ "lore.legend.polity_fell": "the state seated at {place} fell apart",
+ "lore.legend.war_declared": "{a} of {place} went to war against {b} of {place2}",
+ "lore.legend.peace_made": "{a} of {place} and {b} of {place2} made peace",
+ "lore.legend.faith_imposed": "{place} took the faith of the throne, {place2}",
+ "lore.legend.faith_reformed": "the faith of {place} changed its teaching: “{doctrine}”",
+ "lore.legend.vice_condemned": "{a} cast {b} out of {place} for a vice ({trait})"
 }

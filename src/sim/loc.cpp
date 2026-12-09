@@ -1,6 +1,7 @@
 // Localization tables, the placeholder formatter, the loc validator and the
 // output-time assembly of trace / report text (doc/design/LOC_FORMAT.md).
 
+#include "sim/ways.hpp"
 #include "sim/dialogue_say.hpp"
 #include "sim/data_fs.hpp"
 #include "sim/loc.hpp"
@@ -619,7 +620,10 @@ Json locArgs(const Loc& loc, const std::string& lang, const World& w, const Json
         const Json& v = *it;
         if (v.is_string()) {
             const std::string s = v.get<std::string>();
-            if (k == "goal" || k == "was" || k == "chosen") {
+            const std::string* placeName = !s.empty() && std::isupper(static_cast<unsigned char>(s[0])) ? runtimeName("place", s, lang) : nullptr;
+            if (placeName) { // LR-302: a place named by the back-story (the states start), by its spelled name
+                a[k] = loc.placeNoun(lang, *placeName);
+            } else if (k == "goal" || k == "was" || k == "chosen") {
                 if (s.rfind("queued:", 0) == 0) {
                     const std::string t = s.substr(7);
                     a[k] = loc.has(lang, "task." + t + ".name") ? ref("task", t) : ref("interaction", t);
