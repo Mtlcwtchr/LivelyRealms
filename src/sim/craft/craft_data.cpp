@@ -615,6 +615,19 @@ CraftData CraftData::load(const std::string& dir) {
     CraftData d = fromJson(f("materials.json"), f("shapes.json"), f("processes.json"), f("functions.json"),
                            f("forms.json"), f("flaws.json"), f("reacts.json"), f("stations.json"),
                            f("crafting_config.json"), f("designs.json"));
+    // LR-277: crafting from parts (abstract templates); errors join the content's
+    data::InFile pj(dir + "/parts.json");
+    if (pj) {
+        try {
+            Json j;
+            pj >> j;
+            d.parts = PartsData::fromJson(j);
+            if (d.parts.loaded) d.cfg.maxPartsPerItem = d.parts.limits.maxParts; // user 08.12: 24, not 8
+            d.errors.insert(d.errors.end(), d.parts.errors.begin(), d.parts.errors.end());
+        } catch (const std::exception& e) {
+            d.errors.push_back(std::string("parts.json: ") + e.what());
+        }
+    }
     // AL-117: the aspects of magic live in content/magic (dir is content/ai/craft)
     data::InFile am(dir + "/../../magic/aspects.json");
     if (am) {
@@ -673,6 +686,11 @@ std::vector<std::string> craftLocKeys(const CraftData& d) {
     for (const char* s : {"missing", "cannot_start", "ruined", "hurt", "too_long", "unknown_step", "done"})
         k.push_back(std::string("craft.stop.") + s);
     for (const char* s : {"craft.unknown", "craft.likely", "craft.hidden_flaw", "craft.name.raw"}) k.push_back(s);
+    if (d.parts.loaded) { // LR-277: crafting from parts
+        auto pk = partsLocKeys(d.parts);
+        k.insert(k.end(), pk.begin(), pk.end());
+        k.push_back("craft.parts.name.after");
+    }
     std::sort(k.begin(), k.end());
     k.erase(std::unique(k.begin(), k.end()), k.end());
     return k;

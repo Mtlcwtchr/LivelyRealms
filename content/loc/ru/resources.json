@@ -2,21 +2,25 @@
  "_doc": "AL-86: crafting resources, their sources in the world and new things (epic AL-86).",
  "material.silver.name": {
   "nom": "серебро",
+  "ins": "серебром",
   "g": "n"
  },
  "material.silver.made": "серебрян{form:g|ый|ая|ое|ые} {form}",
  "material.gold.name": {
   "nom": "золото",
+  "ins": "золотом",
   "g": "n"
  },
  "material.gold.made": "золот{form:g|ой|ая|ое|ые} {form}",
  "material.horn.name": {
   "nom": "рог",
+  "ins": "рогом",
   "g": "m"
  },
  "material.horn.made": "рогов{form:g|ой|ая|ое|ые} {form}",
  "material.antler.name": {
   "nom": "олений рог",
+  "ins": "оленьим рогом",
   "g": "m"
  },
  "material.antler.made": "{form} из оленьего рога",
@@ -595,21 +599,25 @@
  },
  "material.yew_wood.name": {
   "nom": "тис",
+  "ins": "тисом",
   "g": "m"
  },
  "material.yew_wood.made": "тисов{form:g|ый|ая|ое|ые} {form}",
  "material.linden_wood.name": {
   "nom": "липа",
+  "ins": "липой",
   "g": "f"
  },
  "material.linden_wood.made": "липов{form:g|ый|ая|ое|ые} {form}",
  "material.linden_bast.name": {
   "nom": "луб",
+  "ins": "лубом",
   "g": "m"
  },
  "material.linden_bast.made": "лубян{form:g|ой|ая|ое|ые} {form}",
  "material.oak_bark.name": {
   "nom": "дубовая кора",
+  "ins": "дубовой корой",
   "g": "f"
  },
  "material.oak_bark.made": "{form} из дубовой коры",
@@ -684,11 +692,13 @@
  },
  "material.tallow.name": {
   "nom": "сало",
+  "ins": "салом",
   "g": "n"
  },
  "material.tallow.made": "сальн{form:g|ый|ая|ое|ые} {form}",
  "material.feather.name": {
   "nom": "перо",
+  "ins": "пером",
   "g": "n"
  },
  "material.feather.made": "{form} из перьев",
@@ -885,21 +895,25 @@
  "interaction.craft:linden_tea.name": "сделать: липовый чай",
  "material.hemp_fiber.name": {
   "nom": "пенька",
+  "ins": "пенькой",
   "g": "f"
  },
  "material.hemp_fiber.made": "пеньков{form:g|ый|ая|ое|ые} {form}",
  "material.woad.name": {
   "nom": "вайда",
+  "ins": "вайдой",
   "g": "f"
  },
  "material.woad.made": "{form}, крашенн{form:g|ый|ая|ое|ые} вайдой",
  "material.madder.name": {
   "nom": "марена",
+  "ins": "мареной",
   "g": "f"
  },
  "material.madder.made": "{form}, крашенн{form:g|ый|ая|ое|ые} мареной",
  "material.weld.name": {
   "nom": "резеда",
+  "ins": "резедой",
   "g": "f"
  },
  "material.weld.made": "{form}, крашенн{form:g|ый|ая|ое|ые} резедой",

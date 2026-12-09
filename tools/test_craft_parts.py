@@ -153,11 +153,34 @@ class PartsCheck(unittest.TestCase):
     def test_mixture_unknown_process(self):
         self.assertErr(lambda d: self.by_id(d, "mixture_ops", "grind").__setitem__("process", "blend_magic"), "неизвестный процесс")
 
+    # LR-277 (F1): функции, архетипы, самоделки
+    def test_part_function_unknown_name(self):
+        self.assertErr(lambda d: d["part_functions"].append({"id": "x", "f": "sharpness * 2"}), "неизвестное имя sharpness")
+
+    def test_part_form_unknown_role(self):
+        self.assertErr(lambda d: self.by_id(d, "part_forms", "helm")["needs"].__setitem__("has(visor)", "1"), "неизвестная роль")
+
+    def test_part_form_bad_constraint(self):
+        self.assertErr(lambda d: self.by_id(d, "part_forms", "shield")["needs"].__setitem__("block", "big"), "не сравнение")
+
+    def test_part_form_unknown_legacy_form(self):
+        self.assertErr(lambda d: self.by_id(d, "part_forms", "spear").__setitem__("form", "pike_x"), "нет в forms.json")
+
+    def test_improvised_needs_fallback(self):
+        self.assertErr(lambda d: d.__setitem__("part_improvised", [x for x in d["part_improvised"] if x["fn"] != "any"]), "fn any")
+
+    def test_improvised_unknown_fn(self):
+        self.assertErr(lambda d: d["part_improvised"].append({"id": "improvised_q", "fn": "nope"}), "нет функции nope")
+
+    def test_zone_size_unknown_zone(self):
+        self.assertErr(lambda d: d["metric_params"]["zone_size"].__setitem__("tail", {"girth": 0.2}), "нет зоны tail")
+
     def test_loc_keys_cover_all_ids(self):
         keys = cpc.parts_loc_keys(self.base)
         self.assertEqual(len(keys), len(set(keys)))
         for k in self.base["part_kinds"]: self.assertIn(f"part_kind.{k['id']}.name", keys)
         for k in self.base["operations"]: self.assertIn(f"craft_op.{k['id']}.hint", keys)
+        for k in self.base["part_forms"]: self.assertIn(f"part_form.{k['id']}.name", keys)
 
 
 if __name__ == "__main__":
