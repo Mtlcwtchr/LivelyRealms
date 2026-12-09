@@ -73,6 +73,7 @@ struct EffectDef {
 struct PhenDef {
     std::string id, pressure, where = "weighted:dread";   // world: weighted:<input> | random | edge | max:<input>
     double at = 1.0, chance = 0.3, chanceK = 0.5, reset = 1.0, cooldown = 0.0;
+    double mult = 1.0;         // LR-296: x the chance (a world option, "mult" in fate.json)
     std::string needFaction;   // the faction kind that must be at the place (a cult)
     std::string spawn;         // a threat to raise
     double sig = 0.6;

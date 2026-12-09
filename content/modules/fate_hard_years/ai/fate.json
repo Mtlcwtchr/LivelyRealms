@@ -1,0 +1,79 @@
+{
+ "_merge": true,
+ "_doc": "LR-296: модуль мира fate_hard_years (content/modules/README.md): что он добавляет к судьбе мира (src/sim/fate.hpp). Выключен — этого нет.",
+ "phenomena": [
+  {
+   "id": "long_winter",
+   "pressure": "sky",
+   "at": 0.85,
+   "chance": 0.25,
+   "chance_k": 0.6,
+   "reset": 0.85,
+   "cooldown": 25,
+   "where": "random",
+   "sig": 0.8,
+   "legend": true,
+   "mem": "starved",
+   "influences": [
+    "evt_fate_calamity"
+   ],
+   "effects": [
+    {
+     "kind": "harvest",
+     "target": "all",
+     "v": 0.5,
+     "years": 2
+    },
+    {
+     "kind": "drift",
+     "target": "all",
+     "drift": {
+      "values": {
+       "kinship": 0.03,
+       "hospitality": 0.02
+      },
+      "traditions": {
+       "fasting_days": 0.2
+      },
+      "piety": 0.05
+     }
+    }
+   ]
+  },
+  {
+   "id": "drought",
+   "pressure": "sky",
+   "at": 0.85,
+   "chance": 0.25,
+   "chance_k": 0.6,
+   "reset": 0.85,
+   "cooldown": 25,
+   "where": "random",
+   "sig": 0.75,
+   "legend": true,
+   "mem": "starved",
+   "influences": [
+    "evt_fate_calamity"
+   ],
+   "effects": [
+    {
+     "kind": "harvest",
+     "target": "all",
+     "v": 0.6,
+     "years": 3
+    },
+    {
+     "kind": "drift",
+     "target": "all",
+     "drift": {
+      "traditions": {
+       "spring_offerings": 0.2,
+       "daily_prayer": 0.1
+      },
+      "piety": 0.06
+     }
+    }
+   ]
+  }
+ ]
+}

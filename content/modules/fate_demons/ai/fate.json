@@ -1,0 +1,115 @@
+{
+ "_merge": true,
+ "_doc": "LR-296: модуль мира fate_demons (content/modules/README.md): что он добавляет к судьбе мира (src/sim/fate.hpp). Выключен — этого нет.",
+ "phenomena": [
+  {
+   "id": "breach",
+   "pressure": "veil",
+   "at": 1.0,
+   "chance": 0.25,
+   "chance_k": 0.6,
+   "reset": 1.0,
+   "cooldown": 30,
+   "where": "weighted:dread",
+   "spawn": "demon_host",
+   "sig": 0.9,
+   "legend": true,
+   "mem": "fate_witnessed",
+   "influences": [
+    "evt_fate_incursion"
+   ],
+   "effects": [
+    {
+     "kind": "piety",
+     "target": "all",
+     "v": 0.06
+    },
+    {
+     "kind": "flee",
+     "v": 0.08,
+     "cause": "breach"
+    }
+   ]
+  },
+  {
+   "id": "summoning",
+   "pressure": "rite",
+   "at": 1.0,
+   "chance": 0.4,
+   "chance_k": 0.6,
+   "reset": 1.0,
+   "need_faction": "cult",
+   "spawn": "demon_host",
+   "sig": 0.95,
+   "legend": true,
+   "mem": "fate_witnessed",
+   "influences": [
+    "evt_fate_incursion",
+    "evt_fate_cult"
+   ],
+   "effects": [
+    {
+     "kind": "deaths",
+     "v": [
+      0.02,
+      0.06
+     ],
+     "cause": "sacrifice"
+    },
+    {
+     "kind": "piety",
+     "target": "all",
+     "v": 0.05
+    }
+   ]
+  }
+ ],
+ "threats": {
+  "demon_host": {
+   "move": "roam",
+   "strength": [
+    5,
+    8
+   ],
+   "growth": 0.1,
+   "decay": 0.1,
+   "feed": 0.15,
+   "speed_km": 5,
+   "range_km": 2.5,
+   "attack": 0.9,
+   "lethality": 0.12,
+   "food": 0.3,
+   "ruin": 0.25,
+   "flee": 0.12,
+   "end_at": 1.0,
+   "unholy": 0.8,
+   "loss": 0.45,
+   "spare_summoners": 0.6,
+   "sig": 0.8,
+   "sig_end": 0.9,
+   "influences": [
+    "evt_fate_incursion"
+   ],
+   "drift": {
+    "values": {
+     "martial": 0.04
+    },
+    "piety": 0.05,
+    "orders": {
+     "rule.war_chief": 0.08,
+     "assembly.warriors": 0.05
+    }
+   },
+   "drift_end": {
+    "values": {
+     "martial": 0.03,
+     "honor": 0.03
+    },
+    "traditions": {
+     "oath_keeping": 0.1
+    },
+    "piety": 0.08
+   }
+  }
+ }
+}

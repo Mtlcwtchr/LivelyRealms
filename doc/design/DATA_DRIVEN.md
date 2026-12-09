@@ -63,6 +63,18 @@
 - Средневековое фэнтези `settings/fantasy/` генерирует `tools/content_gen/gen_setting_fantasy.py`
   (правки — в генераторе, `--check` сверяет файлы); проверка — тест `lr_sim_fantasy_setting_validates_and_lives`.
 
+### Модули мира (LR-296)
+
+Части игры, с которыми или без которых создаётся мир, и их ползунки (настройка мира как в RimWorld):
+`content/modules/<id>/`, `settings/<сеттинг>/modules/<id>/` (только этого сеттинга), `mods/<мод>/modules/<id>/`.
+Папка модуля повторяет `content/` и, пока модуль включён, лежит слоем над сеттингом и под модами; `module.json`
+задаёт имя, категорию, порядок, `default`, `requires`/`conflicts`, `settings`, правки `patch_on`/`patch_off`
+и настройки (`toggle`/`slider`/`choice` с `"$value"` или `"=выражение"`). Модуль добавляет своё и не меняет
+чужое; независимость проверяет `lr_sim_runner --modules` (и тест `lr_modules_real_content_clean`).
+Код `src/sim/world_modules.hpp`; игра: `NewGame.modules`, `/api/world_modules`, `newGameOptions().modules`,
+сейв `game.modules`; раннеры `--module ID=on|off`, `--option МОДУЛЬ.НАСТРОЙКА=ЗНАЧЕНИЕ`.
+Подробно для моддеров: `content/modules/README.md`.
+
 ## 3. Горячая перезагрузка
 
 `lr_game_2d` раз в секунду сверяет все прочитанные файлы и папки всех слоёв (правка, новый или удалённый

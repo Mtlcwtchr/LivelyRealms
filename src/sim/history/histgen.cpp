@@ -5,6 +5,7 @@
 // reference and this file together, and re-run tests/data/history/make_expected.py.
 #include "sim/history/histgen.hpp"
 #include "sim/fate.hpp"
+#include "sim/data_fs.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -4115,8 +4116,9 @@ void loadGameCultures(HistInput& in, const std::string& contentDir) {
 }
 
 void loadFate(HistInput& in, const std::string& contentDir) {
+    // LR-296: through the data layers (the world modules bring the fate's stories); plain when unmounted
     const std::string p = contentDir + "/ai/fate.json";
-    if (std::filesystem::exists(p)) in.fate = readJson(p);
+    if (lr::sim::data::exists(p)) in.fate = OJ::parse(lr::sim::data::readJson(p).dump());
 }
 
 HistResult generateHistory(const HistInput& in, std::optional<std::uint64_t> seed, std::optional<int> years) {

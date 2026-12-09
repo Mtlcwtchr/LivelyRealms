@@ -1,0 +1,88 @@
+{
+ "_merge": true,
+ "_doc": "LR-296: модуль мира fate_ancient_evil (content/modules/README.md): что он добавляет к судьбе мира (src/sim/fate.hpp). Выключен — этого нет.",
+ "anchors": [
+  {
+   "id": "ancient_seal",
+   "_doc": "курган, руины, запечатанная пещера: под ним спит древнее зло",
+   "count": [
+    0,
+    1
+   ],
+   "radius_km": 3.5,
+   "start": 0.6
+  }
+ ],
+ "phenomena": [
+  {
+   "id": "awakening",
+   "pressure": "unseal",
+   "at": 1.0,
+   "chance": 0.3,
+   "chance_k": 0.6,
+   "reset": 0.0,
+   "spawn": "ancient_evil",
+   "sig": 0.95,
+   "legend": true,
+   "mem": "fate_witnessed",
+   "influences": [
+    "evt_fate_incursion"
+   ],
+   "effects": [
+    {
+     "kind": "harvest",
+     "target": "radius",
+     "radius_km": 4,
+     "v": 0.75,
+     "years": 3
+    },
+    {
+     "kind": "flee",
+     "target": "radius",
+     "radius_km": 3,
+     "v": 0.1,
+     "cause": "awakening"
+    }
+   ]
+  }
+ ],
+ "threats": {
+  "ancient_evil": {
+   "move": "lair",
+   "strength": [
+    6,
+    9
+   ],
+   "growth": 0.1,
+   "decay": 0.03,
+   "feed": 0.1,
+   "range_km": 4.5,
+   "attack": 0.4,
+   "lethality": 0.07,
+   "food": 0.15,
+   "ruin": 0.15,
+   "flee": 0.1,
+   "end_at": 1.0,
+   "unholy": 0.6,
+   "blight": 0.8,
+   "loss": 0.4,
+   "sig": 0.75,
+   "sig_end": 0.95,
+   "influences": [
+    "evt_fate_incursion"
+   ],
+   "drift": {
+    "piety": 0.04
+   },
+   "drift_end": {
+    "values": {
+     "honor": 0.04
+    },
+    "traditions": {
+     "festive_gatherings": 0.15
+    },
+    "piety": 0.06
+   }
+  }
+ }
+}

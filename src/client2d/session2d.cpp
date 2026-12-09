@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <ctime>
 #include <fstream>
+#include <map>
 #include <stdexcept>
 #include <system_error>
 
@@ -16,6 +17,7 @@
 #include "sim/species.hpp"
 #include "sim/worldgen.hpp"
 #include "sim/ways.hpp"
+#include "sim/world_modules.hpp"
 
 namespace lr::client2d {
 using namespace lr::sim;
@@ -110,6 +112,7 @@ NewGame NewGame::fromJson(const Json& j, std::uint64_t fallbackSeed) {
     g.harsh = j.value("harsh", std::string());
     g.setting = j.value("setting", std::string());   // LR-288: checked by the game (an unknown one keeps the setting in play)
     if (j.contains("historic") && j["historic"].is_boolean()) g.historic = j["historic"].get<bool>();   // LR-287
+    if (j.contains("modules") && j["modules"].is_object()) g.modules = j["modules"];   // LR-296: checked by sim/world_modules
     return g;
 }
 
@@ -132,6 +135,37 @@ Json settingsJson(const ViewText& t) {
                        {"desc", uiTextOr(t, m.value("desc", "setting." + id + ".desc"), "")},
                        {"tech", uiTextOr(t, "setting.tech." + m.value("tech_level", std::string()), "")},
                        {"current", id == sim::data::setting()}});
+    }
+    return out;
+}
+
+Json worldModulesJson(const ViewText& t, const Json& cfg) {
+    Json out = sim::modules::describe(cfg);
+    auto sub = [](std::string s, const std::string& a) {
+        if (auto p = s.find("{a}"); p != std::string::npos) s.replace(p, 3, a);
+        return s;
+    };
+    std::map<std::string, std::string> names;
+    for (auto& m : out) {
+        m["name"] = uiTextOr(t, m.value("name", std::string()), m.value("id", std::string()));
+        m["desc"] = uiTextOr(t, m.value("desc", std::string()), "");
+        names[m.value("id", std::string())] = m["name"];
+    }
+    for (auto& m : out) {
+        const std::string cat = m.value("category", std::string("other"));
+        m["category_name"] = uiTextOr(t, "world_modules.cat." + cat, cat);
+        const std::string why = m.value("why", std::string());
+        if (const auto colon = why.find(':'); colon != std::string::npos) {
+            const std::string other = why.substr(colon + 1);
+            m["why_text"] = sub(uiTextOr(t, "world_modules.why." + why.substr(0, colon), why), names.count(other) ? names[other] : other);
+        } else
+            m["why_text"] = "";
+        for (auto& o : m["options"]) {
+            o["name"] = uiTextOr(t, o.value("name", std::string()), o.value("id", std::string()));
+            o["desc"] = uiTextOr(t, o.value("desc", std::string()), "");
+            if (o.contains("choices"))
+                for (auto& ch : o["choices"]) ch["name"] = uiTextOr(t, ch.value("name", std::string()), ch.value("id", std::string()));
+        }
     }
     return out;
 }
@@ -231,7 +265,8 @@ Json newGameOptions(const Content& c, const ViewText& t, const NewGame& d) {
     lineage["harshness"] = opts("harshness", "ui2d.nl.harsh.");
     lineage["default_harshness"] = L.value("default_harshness", std::string());
     return {{"sizes", sizes}, {"seasons", seasons}, {"belts", belts}, {"backstories", backs}, {"defaults", d.toJson()}, {"create", creationJson(c, t)},
-            {"lineage", lineage}, {"settings", settingsJson(t)}, {"setting", sim::data::setting()}};
+            {"lineage", lineage}, {"settings", settingsJson(t)}, {"setting", sim::data::setting()},
+            {"modules", worldModulesJson(t, d.modules)}};   // LR-296
 }
 
 Json creationJson(const Content& c, const ViewText& t) {
@@ -295,6 +330,7 @@ Json worldConfig(const Json& base, const NewGame& g) {
     if (!sim::data::setting().empty()) cfg["setting"] = sim::data::setting(); // LR-288: what the world was made in
     cfg["seed"] = g.seed;
     cfg["historic_orders"] = g.historic;   // LR-287: the back-story lays its orders on the start (sim/ways)
+    sim::data::mergeJson(cfg, sim::modules::worldCfg());   // LR-296: the world modules' options for the world itself
     if (!cfg.contains("village_site")) cfg["village_plan"] = true;   // roads, lots, houses of pieces
     return cfg;
 }

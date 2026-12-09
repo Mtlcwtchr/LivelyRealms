@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <ios>
+#include <map>
 #include <sstream>
 #include <functional>
 #include <string>
@@ -55,7 +56,20 @@ Json settingManifest(const std::string& id);      // null when there is no such 
 std::string defaultSetting();
 bool setSetting(const std::string& id);
 const std::string& setting();                     // "" until setSetting
+// The real folder of setting `id` (content/settings/<id> or a mod's settings/<id>), "" when none.
+std::string settingFolderOf(const std::string& id);
+// The mods' layers (what mount() was given / mountDefault found), lowest first.
+std::vector<std::string> modLayers();
 
+// LR-296: world modules (sim/world_modules.hpp). Their layers lie over the setting and under the
+// mods; their patches ("_merge" JSON by content path relative to the base, "ai/fate.json") are
+// merged over every layer of that file when it is read. world_modules sets them after a setting
+// change (setSetting calls modules::refresh) and when the world's module choice changes.
+void setModuleLayers(const std::vector<std::string>& layers, const std::map<std::string, std::vector<Json>>& patches);
+std::vector<std::string> moduleLayers();
+
+// Every real file a content path stands for, lowest layer first (watched for hot reload).
+std::vector<std::string> stack(const std::string& path);
 // The real file a content path names: the top layer that has it, else the path itself.
 std::string resolve(const std::string& path);
 bool exists(const std::string& path);

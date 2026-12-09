@@ -1,0 +1,29 @@
+{
+ "_merge": true,
+ "_doc": "LR-296: модуль мира fate_omens (content/modules/README.md): что он добавляет к судьбе мира (src/sim/fate.hpp). Выключен — этого нет.",
+ "phenomena": [
+  {
+   "id": "comet",
+   "pressure": "omen",
+   "at": 0.8,
+   "chance": 0.35,
+   "chance_k": 0.6,
+   "reset": 1.0,
+   "cooldown": 30,
+   "where": "random",
+   "omen_years": 4,
+   "sig": 0.7,
+   "legend": true,
+   "mem": "fate_witnessed",
+   "influences": [
+    "evt_fate_omen"
+   ],
+   "effects": [
+    {
+     "kind": "prophet",
+     "v": 0.06
+    }
+   ]
+  }
+ ]
+}

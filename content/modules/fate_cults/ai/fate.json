@@ -1,0 +1,29 @@
+{
+ "_merge": true,
+ "_doc": "LR-296: модуль мира fate_cults (content/modules/README.md): что он добавляет к судьбе мира (src/sim/fate.hpp). Выключен — этого нет.",
+ "factions": {
+  "cult": {
+   "kind": "cult",
+   "_doc": "тайный культ: страх и безверие, вожак честолюбивый и бессовестный",
+   "form": 0.04,
+   "recruit": 0.06,
+   "max_frac": 0.25,
+   "rite": 0.06,
+   "exposure": 0.3,
+   "min_adults": 5,
+   "prefer_anchor": 0.5,
+   "rite_pressure": "rite",
+   "anchor_pressure": "unseal",
+   "leader": {
+    "unscrupulous": 0.6,
+    "proud": 0.3,
+    "curious": 0.3,
+    "death_touched": 0.5,
+    "gifted": 0.2,
+    "pious": -0.6,
+    "honest": -0.4
+   },
+   "sig": 0.5
+  }
+ }
+}

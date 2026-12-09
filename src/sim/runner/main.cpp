@@ -6,6 +6,8 @@
 //                     [--start-day DOY360]
 //                     [--speech FILE] [--fate PRESSURE=VALUE ...]
 //   --speech: LR-291, what the people said day by day (key and journal line), as the game shows it;
+//   --module ID=on|off, --option MODULE.OPTION=VALUE: LR-296, the world modules (content/modules);
+//   --modules: print the modules of the setting with the choice and the independence check (exit 1 on errors)
 //   --fate: LR-291, set a fate pressure (content/ai/fate.json) once the fate is laid out (repeatable)
 //   --balance: LR-237, N seeds from --seed on, --days each, metrics of a healthy colony
 //   (sim/balance.hpp) checked against content/ai/balance_targets.json; exit 2 if a bound fails.
@@ -33,6 +35,7 @@
 
 #include "sim/dialogue_corpus.hpp"
 #include "sim/data_fs.hpp"
+#include "sim/world_modules.hpp"
 #include "sim/dialogue_gen.hpp"
 #include "sim/dialogue_rules.hpp"
 #include "sim/ai.hpp"
@@ -193,6 +196,8 @@ int main(int argc, char** argv) {
     std::string contentDir = root + "/content/ai";
     std::string worldFile = root + "/content/sim/test_world.json";
     std::string historic;   // "", on, off
+    Json modulesCfg = Json::object();   // LR-296: the world modules' choice
+    bool modulesSet = false, modulesList = false;
     std::string locDir = root + "/content/loc";
     std::string lang = "ru";
     std::string saveFile, reportFile, traceFile, chronicleFile, chronicleFilter, ledgerFile;
@@ -229,6 +234,15 @@ int main(int argc, char** argv) {
             }
             lr::sim::data::reload();
         }
+        else if (!std::strcmp(argv[i], "--module") || !std::strcmp(argv[i], "--option")) {   // LR-296
+            const std::string flag = argv[i], val = next();
+            if (!lr::sim::modules::cliArg(modulesCfg, flag, val)) {
+                std::cerr << "bad " << flag << " " << val << "\n";
+                return 2;
+            }
+            modulesSet = true;
+        }
+        else if (!std::strcmp(argv[i], "--modules")) modulesList = true;
         else if (!std::strcmp(argv[i], "--seed")) seed = std::stoull(next());
         else if (!std::strcmp(argv[i], "--days")) days = std::stoi(next());
         else if (!std::strcmp(argv[i], "--save")) saveFile = next();
@@ -266,6 +280,17 @@ int main(int argc, char** argv) {
             std::cerr << "unknown argument " << argv[i] << "\n";
             return 2;
         }
+    }
+    if (modulesSet) {   // LR-296: the choice over the setting's modules, then everything reads fresh
+        lr::sim::modules::configure(modulesCfg);
+        lr::sim::data::reload();
+    }
+    if (modulesList) {
+        std::cout << lr::sim::modules::describe().dump(1) << "\n";
+        const auto errs = lr::sim::modules::lint();
+        for (const auto& e : errs) std::cerr << "error: " << e << "\n";
+        std::cerr << "modules: " << errs.size() << " error(s)\n";
+        return errs.empty() ? 0 : 1;
     }
     try {
         const Content content = Content::load(contentDir);
@@ -329,6 +354,7 @@ int main(int argc, char** argv) {
             return 0;
         }
         Json worldCfg = loadJsonFile(worldFile);
+        lr::sim::data::mergeJson(worldCfg, lr::sim::modules::worldCfg());   // LR-296: the modules' world options
         if (startDay >= 0) worldCfg["start_day"] = startDay;
         if (balanceRuns > 0) {
             // LR-237: the balance harness, one world per seed

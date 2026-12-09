@@ -77,6 +77,7 @@ using socket_t = int;
 #include "net2d.hpp"
 #include "sim/ai.hpp"
 #include "sim/data_fs.hpp"
+#include "sim/world_modules.hpp"
 #include "sim/building.hpp"
 #include "sim/loc.hpp"
 #include "sim/social_chain.hpp"
@@ -410,6 +411,7 @@ Json okJson(App& a, const std::string& r) { return {{"result", r}, {"text", r ==
 Json gameJson(App& a, const Json& view) {
     Json g = a.game.toJson();
     g["setting"] = data::setting();   // LR-288: a load puts the same setting under the content
+    g["modules"] = lr::sim::modules::normalized(lr::sim::modules::config());   // LR-296: and the same world modules
     g["tps"] = a.tps;
     g["players"] = a.lobby.save();   // LR-160: who led whom, for after a restart
     if (view.is_object()) g["view"] = view;
@@ -442,7 +444,7 @@ struct Reply {
     std::string type = "text/plain", body;
 };
 void respond(Reply& s, int code, const std::string& type, const std::string& body);
-bool switchSetting(App& app, const std::string& id, bool rebind);   // LR-288 (below)
+bool switchSetting(App& app, const std::string& id, const Json& mods, bool rebind);   // LR-288, LR-296 (below)
 Json settingOptions(App& app, const std::string& id);
 
 // LR-129: a slot from the request; a non-integer slot reads as `bad` (no exception, no 500).
@@ -496,7 +498,8 @@ bool handleSession(App& a, Reply& s,const std::string& method, const std::string
         std::cout << "new game: seed " << g.seed << ", " << g.size << (g.season.empty() ? "" : ", " + g.season)
                   << (g.setting.empty() ? "" : ", setting " + g.setting) << std::endl;
         const std::string was = data::setting();
-        if (!switchSetting(a, g.setting, false)) {   // LR-288: the world's setting first
+        const Json wasMods = lr::sim::modules::config();
+        if (!switchSetting(a, g.setting, g.modules, false)) {   // LR-288: the world's setting first (LR-296: and its modules)
             reply(okJson(a, "rejected:setting " + g.setting));
             return true;
         }
@@ -504,7 +507,7 @@ bool handleSession(App& a, Reply& s,const std::string& method, const std::string
         try {
             adopt(a, c2::makeWorld2d(*a.content, a.baseCfg, g, a.runHours));
         } catch (const std::exception& e) {
-            switchSetting(a, was, true);   // the world in play goes on in its own setting
+            switchSetting(a, was, wasMods, true);   // the world in play goes on in its own setting
             reply(okJson(a, std::string("rejected:") + e.what()));
             return true;
         }
@@ -512,6 +515,18 @@ bool handleSession(App& a, Reply& s,const std::string& method, const std::string
         a.paused = true;   // the world waits while the player picks whom to be
         shared(a, "newgame");
         reply({{"result", "ok"}, {"game", g.toJson()}});
+    } else if (route("/api/world_modules")) {
+        // LR-296: the world modules of a setting with a choice (the new-game screen re-asks after a toggle:
+        // what a requirement or a conflict turns off)
+        const std::string id = q.value("setting", std::string()), was = data::setting();
+        if (!id.empty() && id != was && !data::setSetting(id)) {
+            reply({{"result", "rejected:unknown setting " + id}});
+            return true;
+        }
+        const Json mods = c2::worldModulesJson(a.text, q.value("modules", Json::object()));
+        const Json norm = lr::sim::modules::normalized(q.value("modules", Json::object()));
+        if (data::setting() != was) data::setSetting(was);
+        reply({{"result", "ok"}, {"modules", mods}, {"choice", norm}});
     } else if (route("/api/setting_options")) {
         // LR-288: the new-game screen of another setting (its belts, cultures, founders)
         try {
@@ -545,12 +560,13 @@ bool handleSession(App& a, Reply& s,const std::string& method, const std::string
             const Json g = save.value("game", Json::object());
             // LR-288: the save's setting under the content first (an old save: the default one)
             const std::string was = data::setting(), want = g.value("setting", std::string());
-            if (!switchSetting(a, want.empty() ? data::defaultSetting() : want, false))
+            const Json wasMods = lr::sim::modules::config();   // LR-296: the save's modules (an old save: the defaults)
+            if (!switchSetting(a, want.empty() ? data::defaultSetting() : want, g.value("modules", Json::object()), false))
                 throw std::runtime_error("unknown setting " + want);
             try {
                 adopt(a, c2::loadWorld2d(*a.content, save));
             } catch (...) {
-                switchSetting(a, was, true);
+                switchSetting(a, was, wasMods, true);
                 throw;
             }
             a.game = c2::NewGame::fromJson(g, a.game.seed);
@@ -1026,11 +1042,15 @@ namespace {
 // LR-288: the setting of the next world (a new game, a loaded save): its layer goes under the content
 // and everything is read again. `rebind`: the world in play takes the new content (false when it is
 // about to be replaced). False (and the setting as it was) when the setting is unknown or does not load.
-bool switchSetting(App& app, const std::string& id, bool rebind) {
-    if (id.empty() || id == data::setting()) return true;
-    const std::string was = data::setting();
-    if (!data::setSetting(id)) return false;
-    if (reloadData(app, {"setting " + id}, rebind)) return true;
+// LR-296: and the world modules' choice of that world (sim/world_modules.hpp) over the setting's layer.
+bool switchSetting(App& app, const std::string& id, const Json& mods, bool rebind) {
+    const std::string was = data::setting(), want = id.empty() ? was : id;
+    const Json wasMods = lr::sim::modules::config(), wantMods = mods.is_object() ? mods : Json::object();
+    if (want == was && wantMods == wasMods) return true;
+    if (want != was && !data::setSetting(want)) return false;
+    lr::sim::modules::configure(wantMods);
+    if (reloadData(app, {"setting " + want}, rebind)) return true;
+    lr::sim::modules::configure(wasMods);
     data::setSetting(was);
     return false;
 }

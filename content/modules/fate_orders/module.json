@@ -1,0 +1,11 @@
+{
+ "_doc": "LR-296: модуль мира (src/sim/world_modules.hpp, content/modules/README.md).",
+ "name": "world_modules.fate_orders.name",
+ "desc": "world_modules.fate_orders.desc",
+ "category": "fate",
+ "order": 6,
+ "default": true,
+ "requires": [
+  "fate"
+ ]
+}
