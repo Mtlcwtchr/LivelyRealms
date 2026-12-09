@@ -37,6 +37,10 @@
 
 #include "client2d/pawn3d.hpp"
 
+namespace lr::sim::craft {
+struct Assembly;
+}
+
 namespace lr::craft3d {
 
 using Rgba = pawn3d::Rgba;
@@ -125,6 +129,9 @@ struct Item {
 //             "on": {"part", "point" | "surface", "pattern", "count", "align", "rot", "offset", "at"},
 //             "layers": [{"kind", "surface", "mat", "origin", "thick", "coverage", "from", "to", "pattern", "count", "wear"}]}]}
 Item loadItem(const Json& j);
+// LR-277 glue: the item of an F1 assembly (sim/craft/assembly.hpp). Part ids become indices, the binder of a
+// bound part shows as a lashing round its shaft, a wrap layer covers its share of the shaft from the grip end.
+Item fromAssembly(const lr::sim::craft::Assembly& a);
 // the canonical hash of the item (order and numbers to 0.1 mm), for the cache key
 std::uint64_t itemHash(const Item& it);
 

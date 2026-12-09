@@ -15,6 +15,7 @@
 #include <thread>
 
 #include "client2d/craft3d.hpp"
+#include "sim/craft/assembly.hpp"
 #include "framework.hpp"
 
 namespace c3 = lr::craft3d;
@@ -301,6 +302,75 @@ TEST(lr_craft3d_hangs_on_a_pawn_and_fits_the_body) {
     CHECK(worn.px != bare.px);
 }
 
+// LR-277 glue: an F1 assembly made by the core's own operations shows as an item: no problems, the pattern's
+// count, the binder as a lashing, the same assembly the same key, another origin another key
+namespace {
+namespace sc = lr::sim::craft;
+const sc::CraftData& craftData() {
+    static const sc::CraftData d = sc::CraftData::load(kRoot + "/content/ai/craft");
+    return d;
+}
+sc::Piece piece(const std::string& kind, const std::string& mat, std::map<std::string, double> size, int count = 1, const std::string& origin = "") {
+    sc::Piece p;
+    p.kind = kind, p.material = mat, p.size = std::move(size), p.count = count, p.origin = origin, p.q = 0.6;
+    return p;
+}
+sc::Assembly op(const sc::Assembly& a, sc::OpInput in) { return sc::applyOp(craftData(), a, in, 0.65); }
+sc::Assembly f1Shield(const std::string& origin) {
+    sc::Assembly a = sc::singlePart(craftData(), piece("disc", "oak_wood", {{"radius", 0.3}, {"thick", 0.03}}), "body");
+    sc::OpInput c;
+    c.op = "cover", c.surfaces = {"front", "back"};
+    c.slots["sheet"] = {piece("sheet", "hide_raw", {{"length", 1.4}, {"width", 0.7}, {"thick", 0.004}}, 1, origin)};
+    a = op(a, c);
+    sc::OpInput t;
+    t.op = "attach", t.surfaces = {"front"}, t.pattern = "ring", t.role = "trim", t.count = 8;
+    t.slots["pieces"] = {piece("spike", "bone", {{"length", 0.09}, {"base", 0.015}}, 8, origin)};
+    a = op(a, t);
+    sc::OpInput s;
+    s.op = "attach", s.surfaces = {"back"}, s.pattern = "center", s.count = 1;
+    s.slots["pieces"] = {piece("band", "leather", {{"length", 0.5}, {"width", 0.04}})};
+    return op(a, s);
+}
+sc::Assembly f1Spear() {
+    sc::Assembly a = sc::singlePart(craftData(), piece("rod", "ash_wood", {{"length", 2.0}, {"radius", 0.015}}), "shaft");
+    sc::OpInput b;
+    b.op = "bind", b.point = "tip";
+    b.slots["b"] = {piece("spike", "bronze", {{"length", 0.14}, {"base", 0.02}})};
+    b.slots["binder"] = {piece("cord", "sinew", {})};
+    a = op(a, b);
+    sc::OpInput w;
+    w.op = "wrap";
+    w.slots["strand"] = {piece("cord", "leather", {{"length", 2.0}})};
+    return op(a, w);
+}
+} // namespace
+
+TEST(lr_craft3d_shows_f1_assemblies) {
+    const sc::Assembly sh = f1Shield("boar");
+    CHECK(sh.parts.size() == 3);
+    const c3::Item it = c3::fromAssembly(sh);
+    c3::Built b;
+    CHECK(c3::build(kit(), it, b));
+    CHECK(b.problems.empty());
+    for (const auto& p : b.problems) std::cerr << "craft3d: f1 shield: " << p << "\n";
+    CHECK(b.instances == 1 + 8 + 1);
+    const auto pic = c3::bake(kit(), it);
+    CHECK(opaque(pic) > 200);
+    CHECK(c3::viewKey(kit(), c3::fromAssembly(f1Shield("boar")), {}) == c3::viewKey(kit(), it, {}));
+    CHECK(c3::viewKey(kit(), c3::fromAssembly(f1Shield("wolf")), {}) != c3::viewKey(kit(), it, {}));
+    const sc::Assembly sp = f1Spear();
+    const c3::Item si = c3::fromAssembly(sp);
+    CHECK(si.parts.size() == sp.parts.size() + 1);   // + the sinew lashing at the tip
+    CHECK(c3::build(kit(), si, b));
+    CHECK(b.problems.empty());
+    CHECK(b.hi[2] - b.lo[2] > 2.0);                   // the shaft and the point on its tip
+    bool coat = false;
+    for (const auto& p : si.parts)
+        for (const auto& l : p.layers) coat = coat || l.kind == "coat";
+    CHECK(coat);   // the leather wrap
+    CHECK(c3::bake(kit(), si).w > 4);
+}
+
 // the approval sheet: every example item at icon size, then pawns holding / wearing them
 TEST(lr_craft3d_sheet) {
     const char* out = std::getenv("LR_CRAFT3D_SHEET");
@@ -324,6 +394,8 @@ TEST(lr_craft3d_sheet) {
             v.turn = t;
             pics.push_back(c3::bake(kit(), item("spiked_shield"), v));
         }
+    pics.push_back(c3::bake(kit(), c3::fromAssembly(f1Shield("boar")), icon));   // made by the F1 core's operations
+    pics.push_back(c3::bake(kit(), c3::fromAssembly(f1Spear()), icon));
     std::vector<p3::Image> pawns;
     if (!pawn().nodes.empty()) {
         const auto cam = p3::Camera::pitch(56, 110);
@@ -357,3 +429,4 @@ TEST(lr_craft3d_sheet) {
     }
     std::cerr << "craft3d: sheet " << W << "x" << H << " -> " << out << "\n";
 }
+

@@ -1,6 +1,8 @@
 // LR-279: the look of an item made of parts (see craft3d.hpp).
 #include "client2d/craft3d.hpp"
 
+#include "sim/craft/assembly.hpp"
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -937,6 +939,52 @@ Item loadItem(const Json& j) {
         it.parts.push_back(std::move(p));
     }
     for (std::size_t i = 0; i < it.parts.size(); ++i) it.parts[i].on.parent = parentIds[i].empty() ? -1 : it.find(parentIds[i]);
+    return it;
+}
+
+Item fromAssembly(const lr::sim::craft::Assembly& a) {
+    Item it;
+    std::map<int, int> index;   // part id -> index
+    for (const auto& sp : a.parts) {
+        index[sp.id] = int(it.parts.size());
+        Part p;
+        p.id = "p" + std::to_string(sp.id), p.kind = sp.kind, p.role = sp.role, p.mat = sp.material, p.origin = sp.origin;
+        p.tags.assign(sp.tags.begin(), sp.tags.end());
+        p.size = sp.size;
+        p.seed = std::uint32_t(sp.id * 7919 + 13);
+        p.on.point = sp.onPoint, p.on.surface = sp.onSurface, p.on.count = std::max(1, sp.count);
+        p.on.pattern = sp.onPoint.empty() ? sp.pattern : "";
+        // worn: flaws and the journal of use are F1b/F2; a flaw shows a little wear for now
+        p.wear = sp.flaws.empty() ? 0.0 : std::min(0.5, 0.15 * double(sp.flaws.size()));
+        for (const auto& sl : sp.layers) {
+            Layer l;
+            l.kind = sl.kind, l.surface = sl.surface, l.mat = sl.material, l.origin = sl.origin;
+            l.thick = sl.thick > 0 ? sl.thick : l.thick;
+            l.coverage = sl.coverage;
+            if (l.kind == "coat") l.from = 0.08, l.to = std::min(1.0, 0.08 + std::max(0.05, sl.coverage));   // a wrap from the grip end
+            l.wear = sl.flaws.empty() ? 0.0 : 0.2;
+            p.layers.push_back(std::move(l));
+        }
+        it.parts.push_back(std::move(p));
+    }
+    for (std::size_t i = 0; i < a.parts.size(); ++i) {
+        const auto& sp = a.parts[i];
+        if (sp.parent >= 0)
+            if (auto f = index.find(sp.parent); f != index.end()) it.parts[i].on.parent = f->second;
+    }
+    // a bound part's binder: a lashing round the parent's end where it sits
+    const std::size_t n = it.parts.size();
+    for (std::size_t i = 0; i < n; ++i) {
+        const auto& sp = a.parts[i];
+        if (sp.binder.empty() || it.parts[i].on.parent < 0 || (sp.onPoint != "tip" && sp.onPoint != "butt")) continue;
+        if (it.parts[std::size_t(it.parts[i].on.parent)].kind != "rod") continue;   // a lashing goes round a shaft
+        Part lash;
+        lash.id = "p" + std::to_string(sp.id) + "_bind", lash.kind = "cord", lash.role = "binder", lash.mat = sp.binder;
+        lash.size = {{"length", 0.8}, {"radius", 0.0025}};
+        lash.on.parent = it.parts[i].on.parent, lash.on.surface = "side", lash.on.at = sp.onPoint == "tip" ? 0.965 : 0.035;
+        lash.seed = std::uint32_t(sp.id * 31 + 5);
+        it.parts.push_back(std::move(lash));
+    }
     return it;
 }
 
