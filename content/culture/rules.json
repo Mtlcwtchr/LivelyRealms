@@ -32,10 +32,44 @@
   "convert_below": 0.35,
   "convert_base": 0.04,
   "keep": 0.5,
-  "pull": {"spouse": 1.0, "household": 0.5, "settlement": 0.35, "friend": 0.3},
+  "pull": {
+   "spouse": 1.0,
+   "household": 0.5,
+   "settlement": 0.35,
+   "friend": 0.3
+  },
   "friend_affinity": 0.4,
   "piety_after_convert": 0.5,
   "holy_day_moodlet": "holy_day",
   "weights_scale": 1.0
+ },
+ "traits": {
+  "_doc": "LR-297: черты характера и пути народа. Отношение к черте = trait_views доктрин веры человека + trait_views обычаев его поселения (× сила обычая), −1..1. За день набожность += piety_k × Σ отношений к своим чертам (порок, который вера осуждает, точит набожность и делает человека податливым к вере, что его примет). Черта с отношением ≥ honored_at даёт настроение honored_moodlet, ≤ shamed_at — shamed_moodlet. moods.<черта>.<память> — особое настроение от увиденного за день (садист радуется чужой боли). legal_piety — насколько цена нарушения закона по доктринам веры зависит от набожности (1 − k + k × набожность).",
+  "piety_k": 0.002,
+  "honored_at": 0.4,
+  "shamed_at": -0.4,
+  "honored_moodlet": "trait_honored",
+  "shamed_moodlet": "trait_shamed",
+  "legal_piety": 0.7,
+  "moods": {
+   "sadistic": {
+    "saw_attack": "relished_cruelty",
+    "saw_brawl": "relished_cruelty",
+    "saw_punishment": "relished_cruelty",
+    "saw_execution": "relished_cruelty"
+   },
+   "compassionate": {
+    "saw_attack": "saddened",
+    "saw_punishment": "saddened",
+    "saw_execution": "saddened"
+   },
+   "cruel": {
+    "saw_punishment": "grim_relief",
+    "saw_execution": "grim_relief"
+   },
+   "vengeful": {
+    "saw_punishment": "grim_relief"
+   }
+  }
  }
 }

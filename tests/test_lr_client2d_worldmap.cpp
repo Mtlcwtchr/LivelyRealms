@@ -97,7 +97,8 @@ TEST(lr_worldmap_deterministic) {
 
 TEST(lr_worldmap_fealty_kingdoms) {
     int vassals = 0, bigDomains = 0, kingdoms = 0;
-    for (std::uint64_t seed : {7ull, 42ull, 99ull, 1234ull}) {
+    // LR-297: a kingdom (3+ members) is rare, about one world in five: enough worlds to see one
+    for (std::uint64_t seed : {7ull, 42ull, 99ull, 1234ull, 5ull, 11ull, 2024ull, 31ull, 77ull, 500ull}) {
         World w = mapWorld(seed);
         for (const auto& [id, p] : w.settlements()) {
             if (p.liege == kNone) continue;

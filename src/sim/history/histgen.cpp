@@ -275,6 +275,7 @@ struct FaithDef {
     Name cname;            // LR-287: a faith born in the history has a name of its own
     bool named = false;
     std::string worship;   // LR-287: born: the kind of worship (genesis.kinds)
+    std::map<std::string, std::string> doc;   // LR-297: its doctrines: slot -> option (content/culture/doctrines.json)
 };
 struct Event {
     std::string id;
@@ -489,6 +490,22 @@ public:
     std::map<std::string, std::vector<std::string>> slotOpts;
     std::string mode = "canonical";
     OJ modeFlags = OJ::object();
+    // LR-297: the doctrines of faiths (content/culture/doctrines.json; CK3 doctrines, RimWorld
+    // precepts) and what customs think of traits (traditions.json trait_views). A faith keeps one
+    // option a slot; the options say what traits are virtues or sins, which deeds please or
+    // shame, and how often the people of a settlement kill, raid, feud, steal (norms).
+    struct DocOpt {
+        std::string slot, id;
+        std::map<std::string, double> values, views, rites, sins;
+        OJ norms = OJ::object();
+        double zeal = 0.0, tol = 0.0;
+    };
+    std::map<std::string, DocOpt> Doc;   // "slot.option"
+    std::vector<std::string> docSlots;
+    std::map<std::string, std::vector<std::string>> docOpts;
+    std::map<std::string, std::map<std::string, double>> tradViews;
+    std::map<std::string, std::map<std::string, double>> reformP;   // faith -> slot -> pressure of the reform
+    std::map<std::string, int> reformedAt;
     bool allow(const char* k) const { return modeFlags.value(k, true); }
 
     History(const HistInput& in, std::uint64_t seed_, int years_)
@@ -541,8 +558,42 @@ public:
             for (const auto& g : Hc.at("start_settlements")) want.insert(g.at("culture").get<std::string>());
             for (const auto& id : want)
                 if (!C.count(id)) buildGameCulture(in, id);
+            if (in.game.contains("doctrines"))   // LR-297
+                for (const auto& sl : in.game.at("doctrines").value("slots", OJ::array())) {
+                    const std::string slot = sl.at("id").get<std::string>();
+                    docSlots.push_back(slot);
+                    for (const auto& o : sl.at("options")) {
+                        DocOpt d;
+                        d.slot = slot;
+                        d.id = o.at("id").get<std::string>();
+                        auto mp = [&](const char* k, std::map<std::string, double>& m) {
+                            if (o.contains(k) && o.at(k).is_object())
+                                for (const auto& [x, w] : o.at(k).items()) m[x] = w.get<double>();
+                        };
+                        mp("values", d.values);
+                        mp("trait_views", d.views);
+                        mp("rites", d.rites);
+                        mp("sins", d.sins);
+                        if (o.contains("norms")) d.norms = o.at("norms");
+                        if (o.contains("faith")) {
+                            d.zeal = o.at("faith").value("zeal", 0.0);
+                            d.tol = o.at("faith").value("tolerance", 0.0);
+                        }
+                        docOpts[slot].push_back(d.id);
+                        Doc[slot + "." + d.id] = std::move(d);
+                    }
+                }
+            if (in.game.contains("trad_views"))
+                for (const auto& [id, j] : in.game.at("trad_views").items())
+                    for (const auto& [t, w] : j.items()) tradViews[id][t] = w.get<double>();
             if (in.game.contains("religions"))
-                for (const auto& [id, j] : in.game.at("religions").items()) F[id] = faithFrom(id, j);
+                for (const auto& [id, j] : in.game.at("religions").items()) {
+                    F[id] = faithFrom(id, j);
+                    if (j.contains("doctrines") && j.at("doctrines").is_object())   // LR-297
+                        for (const auto& [slot, o] : j.at("doctrines").items())
+                            if (o.is_string() && Doc.count(slot + "." + o.get<std::string>())) F[id].doc[slot] = o.get<std::string>();
+                    completeDoc(F[id]);
+                }
             if (in.game.contains("values"))
                 for (const auto& v : in.game.at("values")) valueIds.push_back(v.get<std::string>());
             if (in.game.contains("traditions"))
@@ -792,6 +843,7 @@ public:
         return s == "adult" || s == "elder";
     }
     Person& pp(const std::string& id) { return people.at(id); }
+    const Person& pp(const std::string& id) const { return people.at(id); }
 
     bool alive(const std::string& pid) const {
         auto it = people.find(pid);
@@ -961,14 +1013,19 @@ public:
     std::vector<std::string> rollTraits(const std::string& cul, const std::string& tag,
                                         const std::vector<std::string>& parents) const {
         const auto& w = C.at(cul).traitWeights;
+        // LR-297: what the faith and the customs of the parents' settlement honour, children grow into
+        std::map<std::string, double> views;
+        if (docOn() && !parents.empty() && people.count(parents[0])) views = viewsOf(people.at(parents[0]).settle);
+        const double vk = views.empty() ? 0.0 : dr("traits").value("view_k", 0.0);
+        auto vm = [&](const std::string& t) { return vk == 0.0 ? 1.0 : std::max(0.1, 1.0 + vk * getv(views, t)); };
         auto wt = [&](const std::string& t) {
             auto it = w.find(t);
-            return Tr.at(t).weight * (it == w.end() ? 1.0 : it->second);
+            return Tr.at(t).weight * (it == w.end() ? 1.0 : it->second) * vm(t);
         };
         std::vector<std::string> out;
         for (const auto& par : parents)
             for (const auto& t : people.at(par).traits) {
-                const double inh = Tr.count(t) ? Tr.at(t).inherit : 0.2;
+                const double inh = (Tr.count(t) ? Tr.at(t).inherit : 0.2) * vm(t);
                 if (std::find(out.begin(), out.end(), t) == out.end() && unit(seed, tag, "inh", par, t) < inh &&
                     !exclConflict(t, out))
                     out.push_back(t);
@@ -1550,6 +1607,7 @@ public:
         for (const auto& [t, d] : tr)
             if (p.has(t)) v += d;
         for (const auto& q : adults(sid)) v += (rget(q, pid, Rel::AFF) - rget(q, pid, Rel::ENM)) * 0.05;
+        if (docOn()) v += dr("traits").value("respect_k", 0.0) * viewOfPerson(pid, sid);   // LR-297: virtues by the faith
         return v;
     }
 
@@ -1945,8 +2003,10 @@ public:
                     radd(b, a, Rel::ENM, 0.1);
                 }
                 const Person& A = pp(a);
-                if (e > S_.at("murder_at").get<double>() && (A.has("proud") || A.has("stubborn") || A.has("unscrupulous")) &&
-                    r("murder", a, b) < S_.at("murder_base").get<double>() * vol * 2)
+                bool killer = A.has("proud") || A.has("stubborn") || A.has("unscrupulous");
+                if (!killer && docOn()) killer = traitActMult(a, "murder") > 1.0;   // LR-297: the cruel, the wrathful
+                if (e > S_.at("murder_at").get<double>() && killer &&
+                    r("murder", a, b) < S_.at("murder_base").get<double>() * vol * 2 * actMult(sid, a, "murder"))
                     murder(sid, a, b);
             }
             thefts(sid);
@@ -2030,8 +2090,8 @@ public:
         auto fi = famine.find(sid);
         const bool hungry = (fi == famine.end() ? 0.0 : fi->second) > 0 || st.at(sid).stock < need(sid) * 0.15;
         for (const auto& pid : adults(sid)) {
-            if (!alive(pid) || !pp(pid).has("unscrupulous")) continue;
-            const double q = S_.at("theft_base").get<double>() * vol * (hungry ? 2.0 : 0.3);
+            if (!alive(pid) || !(pp(pid).has("unscrupulous") || (docOn() && traitActMult(pid, "theft") > 1.0))) continue;
+            const double q = S_.at("theft_base").get<double>() * vol * (hungry ? 2.0 : 0.3) * actMult(sid, pid, "theft");
             if (r("theft", pid) >= q) continue;
             std::vector<std::string> vict;
             for (const auto& h : st.at(sid).households) {
@@ -2283,7 +2343,8 @@ public:
                                 (cultureRoot(st.at(a).cul) != cultureRoot(st.at(b).cul) ? Pp.at("raid_other_culture").get<double>() : 0.0);
                 motive += feudOf(pp(st.at(a).chief).dyn, pp(st.at(b).chief).dyn) ? 0.5 : 0.0;
                 motive += pp(st.at(a).chief).has("proud") ? 0.2 : 0.0;
-                if (motive <= 0 || r("raid", a, b) >= Pp.at("raid_base").get<double>() * vol * 2 * motive) continue;
+                if (motive <= 0 || r("raid", a, b) >= Pp.at("raid_base").get<double>() * vol * 2 * motive * actMult(a, st.at(a).chief, "raid"))
+                    continue;
                 const auto aa = adults(a), ab = adults(b);
                 if (aa.size() < 4 || ab.empty()) continue;
                 std::vector<std::string> deaths;
@@ -2513,7 +2574,17 @@ public:
         for (const auto& [v, w] : s.vals) vals[v] = pyRound(w, 3);
         return OJ{{"customs", std::vector<std::string>(s.est.begin(), s.est.end())}, {"traditions", tr}, {"values", vals},
                   {"faith", nullable(s.faith)}, {"piety", pyRound(s.piety, 3)}, {"culture_since", s.culSince},
-                  {"faith_since", s.faithSince}, {"orders", ordJ(s.ord)}, {"order_strength", ordStrength(s)}, {"orders_since", s.ordSince}};
+                  {"faith_since", s.faithSince}, {"orders", ordJ(s.ord)}, {"order_strength", ordStrength(s)}, {"orders_since", s.ordSince},
+                  {"trait_views", viewsJ(s)}};
+    }
+    // LR-297: what the settlement thinks of traits (its faith's doctrines and its customs)
+    OJ viewsJ(const Settlement& s) const {
+        OJ o = OJ::object();
+        for (const auto& [sid, x] : st)
+            if (&x == &s)
+                for (const auto& [t, v] : viewsOf(sid))
+                    if (std::fabs(v) >= 0.05) o[t] = pyRound(v, 2);
+        return o;
     }
     static OJ ordJ(const std::map<std::string, std::string>& m) {
         OJ o = OJ::object();
@@ -2561,6 +2632,10 @@ public:
         return dflt;
     }
     double feudTolOf(const std::string& sid) const {
+        const double t = feudTolBase(sid);
+        return docOn() ? clampd(t * normMult(sid, "feud"), 0.0, 1.0) : t;   // LR-297
+    }
+    double feudTolBase(const std::string& sid) const {
         const double dflt = C.at(st.at(sid).cul).feudTolerance;
         if (!drift) return dflt;
         for (const auto& [slot, o] : st.at(sid).ord) {
@@ -2612,6 +2687,267 @@ public:
     double zealOf(const std::string& f) const { return F.count(f) ? F.at(f).zeal : 0.0; }
     double tolOf(const std::string& f) const { return F.count(f) ? F.at(f).tolerance : 1.0; }
     std::string rootOf(const std::string& f) const { return F.count(f) ? F.at(f).root : f; }
+
+    // ---------------------------------------------------------------- LR-297: doctrines and traits
+    bool docOn() const { return drift && !Doc.empty(); }
+    const DocOpt* docOf(const FaithDef& f, const std::string& slot) const {
+        auto it = f.doc.find(slot);
+        if (it == f.doc.end()) return nullptr;
+        auto d = Doc.find(slot + "." + it->second);
+        return d == Doc.end() ? nullptr : &d->second;
+    }
+    static double dot(const std::map<std::string, double>& a, const std::map<std::string, double>& b) {
+        double v = 0.0;
+        for (const auto& [k, x] : a) v += x * getv(b, k);
+        return v;
+    }
+    // a slot the faith's file does not name: the option that fits its values, rites and sins best
+    void completeDoc(FaithDef& f) const {
+        for (const auto& slot : docSlots) {
+            if (docOf(f, slot)) continue;
+            std::string best;
+            double bv = -1e9;
+            for (const auto& o : docOpts.at(slot)) {
+                const DocOpt& d = Doc.at(slot + "." + o);
+                double v = dot(d.values, f.values);
+                for (const auto& [m, w] : d.rites) v += f.rites.count(m) ? 0.3 : 0.0;
+                for (const auto& [m, w] : d.sins) v += f.sins.count(m) ? 0.3 : 0.0;
+                if (v > bv) {
+                    bv = v;
+                    best = o;
+                }
+            }
+            if (!best.empty()) f.doc[slot] = best;
+        }
+    }
+    // the doctrines' rites and sins join the faith's; its zeal and tolerance move
+    void applyDoc(FaithDef& f) const {
+        for (const auto& slot : docSlots)
+            if (const DocOpt* d = docOf(f, slot)) {
+                for (const auto& [m, w] : d->rites) f.rites[m] = std::max(getv(f.rites, m), w);
+                for (const auto& [m, w] : d->sins) f.sins[m] = std::max(getv(f.sins, m), w);
+                f.zeal = pyRound(clampd(f.zeal + d->zeal, 0.0, 1.0), 3);
+                f.tolerance = pyRound(clampd(f.tolerance + d->tol, 0.0, 1.0), 3);
+            }
+    }
+    OJ docJ(const FaithDef& f) const {
+        OJ o = OJ::object();
+        for (const auto& [k, v] : f.doc) o[k] = v;
+        return o;
+    }
+    // what a settlement thinks of traits: its faith's doctrines and its customs
+    std::map<std::string, double> viewsOf(const std::string& sid) const {
+        std::map<std::string, double> v;
+        if (!docOn() || !st.count(sid)) return v;
+        const Settlement& s = st.at(sid);
+        if (F.count(s.faith))
+            for (const auto& slot : docSlots)
+                if (const DocOpt* d = docOf(F.at(s.faith), slot))
+                    for (const auto& [t, w] : d->views) v[t] += w;
+        for (const auto& t : s.est)
+            if (auto it = tradViews.find(t); it != tradViews.end())
+                for (const auto& [tr, w] : it->second) v[tr] += w;
+        for (auto& [t, w] : v) w = clampd(w, -1.0, 1.0);
+        return v;
+    }
+    // the faith of the settlement bends how often its people do `act` (norms of the doctrines)
+    double normMult(const std::string& sid, const char* act) const {
+        if (!docOn() || !st.count(sid) || !F.count(st.at(sid).faith)) return 1.0;
+        double m = 1.0;
+        for (const auto& slot : docSlots)
+            if (const DocOpt* d = docOf(F.at(st.at(sid).faith), slot))
+                if (d->norms.contains(act)) m *= d->norms.at(act).get<double>();
+        return m;
+    }
+    // a person's traits bend how often they do `act` (rules.drift.traits.acts.<act>.<trait>)
+    double traitActMult(const std::string& pid, const char* act) const {
+        if (!docOn() || !Dr->contains("traits")) return 1.0;
+        const OJ& A = dr("traits").value("acts", OJ::object());
+        if (!A.contains(act)) return 1.0;
+        double m = 1.0;
+        for (const auto& t : pp(pid).traits)
+            if (A.at(act).contains(t)) m *= A.at(act).at(t).get<double>();
+        return m;
+    }
+    double actMult(const std::string& sid, const std::string& pid, const char* act) const {
+        return normMult(sid, act) * traitActMult(pid, act);
+    }
+    // the faith (piety) and the customs of a settlement say what a person is worth by their traits
+    double viewOfPerson(const std::string& pid, const std::string& sid) const {
+        if (!docOn() || !st.count(sid)) return 0.0;
+        const auto v = viewsOf(sid);
+        double x = 0.0;
+        for (const auto& t : pp(pid).traits) x += getv(v, t);
+        return x;
+    }
+
+    // a doctrine of every slot for a faith that is born: the option that fits the values of the
+    // people, and the traits of the founder (a cruel prophet hears a cruel god), with a little chance
+    void bornDoc(FaithDef& f, const std::string& sid, const std::string& founder) {
+        const OJ& G = dr("doctrines");
+        const Settlement& s = st.at(sid);
+        for (const auto& slot : docSlots) {
+            std::string best;
+            double bv = -1e9;
+            for (const auto& o : docOpts.at(slot)) {
+                const DocOpt& d = Doc.at(slot + "." + o);
+                double v = dot(d.values, s.vals);
+                if (!founder.empty())
+                    for (const auto& t : pp(founder).traits) v += dn(G, "founder_k") * getv(d.views, t);
+                v += dn(G, "noise") * unit(seed, f.id, "doc", slot, o);
+                if (v > bv) {
+                    bv = v;
+                    best = o;
+                }
+            }
+            if (!best.empty()) f.doc[slot] = best;
+        }
+        applyDoc(f);
+    }
+
+    // the share of the adults of a settlement with each trait
+    std::map<std::string, double> traitShares(const std::string& sid) const {
+        std::map<std::string, double> m;
+        const auto ad = adults(sid);
+        if (ad.empty()) return m;
+        for (const auto& q : ad)
+            for (const auto& t : pp(q).traits) m[t] += 1.0;
+        for (auto& [t, v] : m) v /= double(ad.size());
+        return m;
+    }
+
+    // the people make the ways: the traits of the many push the values and customs of their
+    // settlement (rules.drift.traits.push), the faith's doctrines pull its values a little
+    void traitsPushYear() {
+        if (!docOn()) return;
+        const OJ Tt = Dr->value("traits", OJ::object());
+        const OJ push = Tt.value("push", OJ::object());
+        const double k = Tt.value("push_k", 1.0);
+        const double pull = Dr->contains("doctrines") ? dr("doctrines").value("values_pull", 0.0) : 0.0;
+        for (const auto& sid : aliveSt()) {
+            Settlement& s = st.at(sid);
+            for (const auto& [t, share] : traitShares(sid)) {
+                if (!push.contains(t)) continue;
+                OJ eff = OJ::object();
+                for (const char* part : {"values", "traditions"})
+                    if (push.at(t).contains(part))
+                        for (const auto& [x, d] : push.at(t).at(part).items()) eff[part][x] = d.get<double>() * share * k;
+                applyEffect(s, eff);
+            }
+            if (pull > 0.0 && F.count(s.faith))
+                for (const auto& slot : docSlots)
+                    if (const DocOpt* d = docOf(F.at(s.faith), slot))
+                        for (const auto& [v, w] : d->values) s.vals[v] = clampd(getv(s.vals, v) + pull * s.piety * w, -1.0, 1.0);
+        }
+    }
+
+    // a vice the faith and the customs abhor: the chief may cast out who bears it
+    void vicesYear() {
+        if (!docOn() || !Dr->contains("traits")) return;
+        const OJ& Tt = dr("traits");
+        const double at = Tt.value("shun_at", -0.6), base = Tt.value("shun_base", 0.0);
+        if (base <= 0.0) return;
+        for (const auto& sid : aliveSt()) {
+            Settlement& s = st.at(sid);
+            if (s.chief.empty() || !alive(s.chief) || s.faith.empty()) continue;
+            const auto v = viewsOf(sid);
+            const double z = zealOf(s.faith);
+            for (const auto& q : adults(sid)) {
+                if (q == s.chief || !alive(q) || pp(q).status == "exile") continue;
+                std::string worst;
+                double wv = at;
+                for (const auto& t : pp(q).traits)
+                    if (getv(v, t) <= wv) {
+                        wv = getv(v, t);
+                        worst = t;
+                    }
+                if (worst.empty() || pp(s.chief).has(worst)) continue;   // a chief does not cast out his own vice
+                if (r("shun", q) >= base * z * s.piety * -wv * normMult(sid, "exile")) continue;
+                emit("vice_condemned", OJ{{"a", P(s.chief)}, {"b", P(q)}, {"place", S(sid)}, {"trait", T("trait", worst)},
+                                          {"faith", T("faith", s.faith)}},
+                     sid, {{s.chief, "judge"}, {q, "condemned"}});
+                exile(sid, s.chief, q);
+                break;
+            }
+        }
+    }
+
+    // CK3 reformation: the doctrines a faith keeps drift to what its people are. Every year the
+    // option of a slot that fits the values and the traits of its faithful best gathers pressure
+    // over the kept one; at reform.at it replaces it (not sooner than min_years after the last)
+    void reformYear() {
+        if (!docOn() || !allow("reform") || !Dr->contains("doctrines")) return;
+        const OJ& G = dr("doctrines");
+        const OJ Rf = G.value("reform", OJ::object());
+        if (Rf.empty()) return;
+        const double tk = Rf.value("trait_k", 1.0), margin = Rf.value("margin", 0.2), atP = Rf.value("at", 1.0),
+                     decay = Rf.value("decay", 0.5), chance = Rf.value("chance", 1.0);
+        const int minYears = Rf.value("min_years", 20), minPop = Rf.value("min_people", 8);
+        std::map<std::string, std::vector<std::string>> held;
+        for (const auto& sid : aliveSt())
+            if (!st.at(sid).faith.empty()) held[st.at(sid).faith].push_back(sid);
+        for (auto& [fid, sids] : held) {
+            if (!F.count(fid)) continue;
+            FaithDef& f = F.at(fid);
+            std::map<std::string, double> vals, shares;
+            double n = 0.0;
+            std::string big;
+            std::size_t bigN = 0;
+            for (const auto& sid : sids) {
+                const double k = double(residents(sid).size());
+                for (const auto& [v, w] : st.at(sid).vals) vals[v] += w * k;
+                for (const auto& [t, x] : traitShares(sid)) shares[t] += x * k;
+                n += k;
+                if (residents(sid).size() > bigN || big.empty()) {
+                    bigN = residents(sid).size();
+                    big = sid;
+                }
+            }
+            if (n < minPop) continue;
+            for (auto& [v, w] : vals) w /= n;
+            for (auto& [t, w] : shares) w /= n;
+            for (const auto& slot : docSlots) {
+                const std::string cur = f.doc.count(slot) ? f.doc.at(slot) : std::string();
+                auto score = [&](const std::string& o) {
+                    const DocOpt& d = Doc.at(slot + "." + o);
+                    return dot(d.values, vals) + tk * dot(d.views, shares);
+                };
+                const double cs = cur.empty() ? -1e9 : score(cur);
+                std::string best;
+                double bv = -1e9;
+                for (const auto& o : docOpts.at(slot))
+                    if (o != cur && score(o) > bv) {
+                        bv = score(o);
+                        best = o;
+                    }
+                double& pr = reformP[fid][slot];
+                if (best.empty() || bv < cs + margin) {
+                    pr *= decay;
+                    continue;
+                }
+                pr += bv - cs;
+                if (pr < atP || y - std::max(reformedAt[fid], f.year) < minYears || r("reform", fid, slot) >= chance) continue;
+                f.doc[slot] = best;
+                pr = 0.0;
+                reformedAt[fid] = y;
+                for (const auto& [m, w] : Doc.at(slot + "." + best).rites) f.rites[m] = std::max(getv(f.rites, m), w);
+                for (const auto& [m, w] : Doc.at(slot + "." + best).sins) f.sins[m] = std::max(getv(f.sins, m), w);
+                if (!cur.empty()) {   // what the old doctrine forbade or asked goes with it
+                    for (const auto& [m, w] : Doc.at(slot + "." + cur).sins)
+                        if (!Doc.at(slot + "." + best).sins.count(m)) f.sins.erase(m);
+                    for (const auto& [m, w] : Doc.at(slot + "." + cur).rites)
+                        if (!Doc.at(slot + "." + best).rites.count(m)) f.rites.erase(m);
+                }
+                OJ ch{{"kind", "reform"}, {"slot", slot}, {"id", best}, {"y", y}};
+                if (!cur.empty()) ch["from"] = cur;
+                f.changes.push_back(ch);
+                OJ args{{"place", S(big)}, {"faith", T("faith", fid)}, {"doctrine", T("doctrine", slot + "." + best)}};
+                if (!cur.empty()) args["doctrine2"] = T("doctrine", slot + "." + cur);
+                emit("faith_reformed", args, big);
+                break;   // one slot a year
+            }
+        }
+    }
 
     void setCulture(const std::string& sid, const std::string& cul) {
         Settlement& s = st.at(sid);
@@ -2704,6 +3040,33 @@ public:
                     ch["id"] = v;
                     ch["amount"] = d;
                 }
+            } else if (kind == "doctrine") {   // LR-297: the prophet hears another doctrine of one slot
+                ok = docOn() && !docSlots.empty();
+                if (ok) {
+                    const std::string slot = docSlots[shash(seed, f.id, "dslot", tries) % docSlots.size()];
+                    const std::string cur = f.doc.count(slot) ? f.doc.at(slot) : std::string();
+                    std::string best;
+                    double bv = -1e9;
+                    for (const auto& o : docOpts.at(slot)) {
+                        if (o == cur) continue;
+                        const DocOpt& d = Doc.at(slot + "." + o);
+                        double v = unit(seed, f.id, "dopt", o);
+                        for (const auto& t : pp(founder).traits) v += getv(d.views, t);
+                        if (v > bv) {
+                            bv = v;
+                            best = o;
+                        }
+                    }
+                    ok = !best.empty();
+                    if (ok) {
+                        f.doc[slot] = best;
+                        for (const auto& [m, w] : Doc.at(slot + "." + best).rites) f.rites[m] = std::max(getv(f.rites, m), w);
+                        for (const auto& [m, w] : Doc.at(slot + "." + best).sins) f.sins[m] = std::max(getv(f.sins, m), w);
+                        ch["slot"] = slot;
+                        ch["id"] = best;
+                        if (!cur.empty()) ch["from"] = cur;
+                    }
+                }
             } else if (kind == "zeal" || kind == "tolerance") {
                 double& x = kind == "zeal" ? f.zeal : f.tolerance;
                 x = pyRound(clampd(x + dn(m, "amount"), 0.0, 1.0), 3);
@@ -2748,6 +3111,9 @@ public:
         for (const auto& v : vs) f.values[v] = pyRound((getv(A.values, v) + getv(B.values, v)) / 2, 3);
         f.zeal = std::min(A.zeal, B.zeal);
         f.tolerance = std::max(A.tolerance, B.tolerance);
+        for (const auto& slot : docSlots)   // LR-297: a doctrine the two differ on goes to one of them
+            if (B.doc.count(slot) && (!A.doc.count(slot) || (A.doc.at(slot) != B.doc.at(slot) && unit(seed, id, "sdoc", slot) < 0.5)))
+                f.doc[slot] = B.doc.at(slot);
         F[id] = std::move(f);
         derivedFaiths.push_back(id);
         return id;
@@ -2804,6 +3170,7 @@ public:
             }
             if (crisisTypes.count(ev.type) && liveSid(place)) ++crisis[place];
         }
+        traitsPushYear();   // LR-297
         const auto al = aliveSt();
         // (b) contact: customs and values pass between neighbours
         const double range = dn(Ct, "range_m");
@@ -2910,6 +3277,8 @@ public:
             }
         }
         faithYear(crisis, near, faith0);
+        reformYear();   // LR-297
+        vicesYear();
     }
 
     // LR-287: the orders of a settlement drift. Every option of a slot has a strength: the kept
@@ -3079,6 +3448,7 @@ public:
             f.cname = Name{src, {"o" + std::to_string(shash(seed, f.id, "o") % std::max<std::size_t>(1, cu.nOnset)),
                                  "p" + std::to_string(shash(seed, f.id, "p") % std::max<std::size_t>(1, cu.nPlace))}};
             f.worship = kind;
+            if (docOn() && Dr->contains("doctrines")) bornDoc(f, sid, founder);   // LR-297
             const std::string id = f.id;
             F[id] = std::move(f);
             derivedFaiths.push_back(id);
@@ -3675,6 +4045,14 @@ public:
                 dc[id] = OJ{{"id", id}, {"name", c.cname.json()}, {"names_from", c.nameSrc}, {"base", c.base}, {"root", c.root},
                             {"from", c.from}, {"born", c.born}, {"faith", nullable(c.faith)}, {"values", vals},
                             {"traditions", c.traditions}, {"orders", ordJ(c.orders)}, {"proto", c.proto}};
+                OJ tv = OJ::object();   // LR-297: what its customs think of traits
+                std::map<std::string, double> vv;
+                for (const auto& t : c.traditions)
+                    if (auto it = tradViews.find(t); it != tradViews.end())
+                        for (const auto& [tr, w] : it->second) vv[tr] += w;
+                for (const auto& [tr, w] : vv)
+                    if (std::fabs(w) >= 0.05) tv[tr] = pyRound(clampd(w, -1.0, 1.0), 2);
+                dc[id]["trait_views"] = tv;
             }
             snap["derived_cultures"] = dc;
             std::set<std::string> held(derivedFaiths.begin(), derivedFaiths.end());
@@ -3696,6 +4074,16 @@ public:
                 if (f.kind != "game") o["liks"] = f.liks;
                 if (f.named) o["name"] = f.cname.json();        // LR-287: a faith born in the history
                 if (!f.worship.empty()) o["worship"] = f.worship;
+                if (!f.doc.empty()) {   // LR-297: its doctrines and what they think of traits
+                    o["doctrines"] = docJ(f);
+                    std::map<std::string, double> vv;
+                    for (const auto& slot : docSlots)
+                        if (const DocOpt* d = docOf(f, slot))
+                            for (const auto& [t, w] : d->views) vv[t] += w;
+                    OJ tv = OJ::object();
+                    for (const auto& [t, w] : vv) tv[t] = pyRound(clampd(w, -1.0, 1.0), 2);
+                    o["trait_views"] = tv;
+                }
                 fj[id] = o;
             }
             snap["faiths"] = fj;
@@ -4104,12 +4492,15 @@ void loadGameCultures(HistInput& in, const std::string& contentDir) {
     readDir(contentDir + "/culture/government", "governments");
     g["governments"].erase("_rules");
     if (fs::exists(contentDir + "/culture/orders.json")) g["orders"] = readJson(contentDir + "/culture/orders.json");
+    if (fs::exists(contentDir + "/culture/doctrines.json")) g["doctrines"] = readJson(contentDir + "/culture/doctrines.json");   // LR-297
     if (fs::exists(contentDir + "/culture/values.json"))
         g["values"] = readJson(contentDir + "/culture/values.json").at("values");
     if (fs::exists(contentDir + "/culture/traditions.json")) {
         const OJ tj = readJson(contentDir + "/culture/traditions.json");   // kept alive for the loop
-        for (const auto& t : tj.at("traditions"))
+        for (const auto& t : tj.at("traditions")) {
             g["traditions"][t.at("id").get<std::string>()] = t.value("values", OJ::object());
+            if (t.contains("trait_views")) g["trad_views"][t.at("id").get<std::string>()] = t.at("trait_views");   // LR-297
+        }
     }
     in.game = std::move(g);
 }

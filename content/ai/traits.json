@@ -343,6 +343,175 @@
     "purpose": 0.0
    },
    "_doc": "AL-116: лич, некромант, переживший свою смерть через филактерию"
+  },
+  {
+   "id": "sadistic",
+   "_doc": "LR-297: находит удовольствие в чужой боли: чужие побои и казни его радуют (trait_moods в content/culture/rules.json), руки распускает легче",
+   "goal_mult": {
+    "care": 0.7,
+    "help_neighbours": 0.7
+   },
+   "legal_penalty": {
+    "assault_minor": 0.5,
+    "assault": 0.6,
+    "lynching": 0.4,
+    "murder": 0.8
+   },
+   "inherit": 0.1,
+   "weight_in_pool": 0.25
+  },
+  {
+   "id": "cruel",
+   "_doc": "LR-297: чёрств и жесток: не делится, не помогает, наказывает охотно",
+   "goal_mult": {
+    "share_food": 0.6,
+    "help_neighbours": 0.6,
+    "care": 0.8
+   },
+   "legal_penalty": {
+    "assault_minor": 0.7,
+    "assault": 0.8,
+    "lynching": 0.6
+   },
+   "inherit": 0.15,
+   "weight_in_pool": 0.4
+  },
+  {
+   "id": "compassionate",
+   "_doc": "LR-297: сострадателен: помогает и делится, ударить человека ему тяжело",
+   "goal_mult": {
+    "share_food": 1.3,
+    "help_neighbours": 1.3,
+    "care": 1.2
+   },
+   "legal_penalty": {
+    "assault": 1.5,
+    "assault_armed": 1.6,
+    "murder": 1.8,
+    "lynching": 1.8
+   },
+   "inherit": 0.15,
+   "weight_in_pool": 0.6
+  },
+  {
+   "id": "greedy",
+   "_doc": "LR-297: жаден: копит, торгуется, чужое берёт легче",
+   "goal_mult": {
+    "stock_food": 1.2,
+    "share_food": 0.6,
+    "offer_trade": 1.2
+   },
+   "legal_penalty": {
+    "theft": 0.7,
+    "extortion": 0.6
+   },
+   "inherit": 0.2,
+   "weight_in_pool": 0.5
+  },
+  {
+   "id": "deceitful",
+   "_doc": "LR-297: лжив: обманывает, выдаёт чужие тайны",
+   "legal_penalty": {
+    "theft": 0.85,
+    "betrayal_of_secret": 0.5
+   },
+   "goal_mult": {
+    "share_news": 1.1
+   },
+   "inherit": 0.15,
+   "weight_in_pool": 0.45
+  },
+  {
+   "id": "wrathful",
+   "_doc": "LR-297: гневлив: быстро переходит на брань и кулаки",
+   "legal_penalty": {
+    "insult": 0.5,
+    "assault_minor": 0.6,
+    "assault": 0.75
+   },
+   "hysteresis_mult": 0.8,
+   "inherit": 0.2,
+   "weight_in_pool": 0.5
+  },
+  {
+   "id": "cowardly",
+   "_doc": "LR-297: труслив: бежит от драки и огня",
+   "goal_mult": {
+    "fight_fire": 0.6
+   },
+   "legal_penalty": {
+    "assault": 1.6,
+    "assault_armed": 1.8,
+    "dueling": 2.0
+   },
+   "inherit": 0.15,
+   "weight_in_pool": 0.4
+  },
+  {
+   "id": "brave",
+   "_doc": "LR-297: храбр: идёт навстречу огню и бою",
+   "goal_mult": {
+    "fight_fire": 1.3
+   },
+   "legal_penalty": {
+    "dueling": 0.8
+   },
+   "inherit": 0.15,
+   "weight_in_pool": 0.5
+  },
+  {
+   "id": "paranoid",
+   "_doc": "LR-297: подозрителен: сторонится людей, во всём видит умысел",
+   "goal_mult": {
+    "socialize": 0.8,
+    "share_news": 0.8,
+    "ask_help": 0.7
+   },
+   "inherit": 0.1,
+   "weight_in_pool": 0.3
+  },
+  {
+   "id": "vengeful",
+   "_doc": "LR-297: мстителен: обид не прощает, за родню мстит",
+   "legal_penalty": {
+    "assault": 0.85,
+    "dueling": 0.7
+   },
+   "inherit": 0.15,
+   "weight_in_pool": 0.45
+  },
+  {
+   "id": "arrogant",
+   "_doc": "LR-297: заносчив: ставит себя выше всех, о помощи не просит",
+   "goal_mult": {
+    "socialize": 0.9,
+    "ask_help": 0.5
+   },
+   "legal_penalty": {
+    "insult": 0.7
+   },
+   "inherit": 0.15,
+   "weight_in_pool": 0.4
+  },
+  {
+   "id": "humble",
+   "_doc": "LR-297: скромен: не гонится за почётом, просит и даёт помощь",
+   "goal_mult": {
+    "ask_help": 1.2,
+    "help_neighbours": 1.1
+   },
+   "inherit": 0.15,
+   "weight_in_pool": 0.5
+  },
+  {
+   "id": "envious",
+   "_doc": "LR-297: завистлив: чужое добро не даёт покоя",
+   "legal_penalty": {
+    "theft": 0.85,
+    "insult": 0.8
+   },
+   "inherit": 0.15,
+   "weight_in_pool": 0.4
   }
  ],
  "exclusive": [
@@ -377,6 +546,30 @@
   [
    "generous",
    "unscrupulous"
+  ],
+  [
+   "sadistic",
+   "compassionate"
+  ],
+  [
+   "cruel",
+   "compassionate"
+  ],
+  [
+   "greedy",
+   "generous"
+  ],
+  [
+   "deceitful",
+   "honest"
+  ],
+  [
+   "cowardly",
+   "brave"
+  ],
+  [
+   "arrogant",
+   "humble"
   ]
  ]
 }

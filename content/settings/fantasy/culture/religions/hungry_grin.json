@@ -53,5 +53,16 @@
  "goals": {
   "pray": 0.03,
   "offer_trade": 0.05
+ },
+ "doctrines": {
+  "violence": "glory_of_war",
+  "cruelty": "pain_purifies",
+  "wealth": "wealth_is_favor",
+  "truth": "cunning_honored",
+  "strangers": "unbelievers_are_prey",
+  "pride": "humility",
+  "vengeance": "forgiveness",
+  "flesh": "revelry",
+  "dead": "honor_the_dead"
  }
 }

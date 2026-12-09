@@ -80,6 +80,43 @@ std::unique_ptr<CultureRules> loadRules(const fs::path& dir) {
         F.weightsScale = num(f, "weights_scale", F.weightsScale);
         F.holyDayMoodlet = f.value("holy_day_moodlet", F.holyDayMoodlet);
         F.traitBase = dmap(f, "trait_base");
+        const Json tt = j.value("traits", Json::object());   // LR-297
+        auto& TT = r->traits;
+        TT.pietyK = num(tt, "piety_k", TT.pietyK);
+        TT.honoredAt = num(tt, "honored_at", TT.honoredAt);
+        TT.shamedAt = num(tt, "shamed_at", TT.shamedAt);
+        TT.honoredMoodlet = tt.value("honored_moodlet", TT.honoredMoodlet);
+        TT.shamedMoodlet = tt.value("shamed_moodlet", TT.shamedMoodlet);
+        TT.legalPiety = num(tt, "legal_piety", TT.legalPiety);
+        if (tt.contains("moods") && tt["moods"].is_object())
+            for (auto it = tt["moods"].begin(); it != tt["moods"].end(); ++it)
+                if (it.value().is_object())
+                    for (auto m = it.value().begin(); m != it.value().end(); ++m)
+                        if (m.value().is_string()) TT.moods[it.key()][m.key()] = m.value().get<std::string>();
+        if (data::exists(dir / "doctrines.json"))   // LR-297
+            for (const Json& sl : data::readJson((dir / "doctrines.json").string()).value("slots", Json::array())) {
+                const std::string slot = sl.value("id", std::string());
+                if (slot.empty()) continue;
+                if (!r->doctrineOptions.count(slot)) r->doctrineSlots.push_back(slot);
+                for (const Json& o : sl.value("options", Json::array())) {
+                    DoctrineOption d;
+                    d.slot = slot;
+                    d.id = o.value("id", std::string());
+                    if (d.id.empty()) continue;
+                    d.values = dmap(o, "values");
+                    d.traitViews = dmap(o, "trait_views");
+                    d.rites = dmap(o, "rites");
+                    d.sins = dmap(o, "sins");
+                    d.goals = dmap(o, "goals");
+                    d.legal = dmap(o, "legal");
+                    const Json fz = o.value("faith", Json::object());
+                    d.zeal = num(fz, "zeal", 0.0);
+                    d.tolerance = num(fz, "tolerance", 0.0);
+                    auto& ord = r->doctrineOptions[slot];
+                    if (std::find(ord.begin(), ord.end(), d.id) == ord.end()) ord.push_back(d.id);
+                    r->doctrines[slot + "." + d.id] = d;
+                }
+            }
         if (data::exists(dir / "values.json")) r->values = strs(data::readJson((dir / "values.json").string()), "values");
         if (data::exists(dir / "traditions.json"))
             for (const Json& tj : data::readJson((dir / "traditions.json").string()).value("traditions", Json::array())) {
@@ -91,6 +128,7 @@ std::unique_ptr<CultureRules> loadRules(const fs::path& dir) {
                 d.goals = dmap(tj, "goals");
                 d.values = dmap(tj, "values");
                 d.moodlet = tj.value("moodlet", std::string());
+                d.traitViews = dmap(tj, "trait_views"); // LR-297
                 if (!r->traditions.count(d.id)) r->traditionOrder.push_back(d.id);
                 r->traditions[d.id] = d;
             }
@@ -126,6 +164,10 @@ std::unique_ptr<CultureRules> loadRules(const fs::path& dir) {
             d.forbidden = strs(m, "forbidden");
             d.zeal = num(fj, "zeal", d.zeal);
             d.tolerance = num(fj, "tolerance", d.tolerance);
+            if (fj.contains("doctrines") && fj["doctrines"].is_object())   // LR-297
+                for (auto it = fj["doctrines"].begin(); it != fj["doctrines"].end(); ++it)
+                    if (it.value().is_string()) d.doctrines[it.key()] = it.value().get<std::string>();
+            applyDoctrines(*r, d, true);
             r->faiths[d.id] = d;
         }
         if (data::exists(dir / "inspect.json")) r->inspect = data::readJson((dir / "inspect.json").string());
@@ -264,6 +306,41 @@ void registerFaith(const FaithDef& f) {   // LR-287
     if (!m.count(f.id)) m.emplace(f.id, std::make_unique<FaithDef>(f));
 }
 
+void applyDoctrines(const CultureRules& r, FaithDef& f, bool moveZeal) {
+    f.traitViews.clear();
+    f.legal.clear();
+    f.docGoals.clear();
+    for (const auto& slot : r.doctrineSlots) {
+        const DoctrineOption* d = nullptr;
+        if (auto it = f.doctrines.find(slot); it != f.doctrines.end())
+            if (auto o = r.doctrines.find(slot + "." + it->second); o != r.doctrines.end()) d = &o->second;
+        if (!d) {   // none named: the option that fits the faith's values, rites and sins
+            double bv = -1e9;
+            for (const auto& oid : r.doctrineOptions.at(slot)) {
+                const DoctrineOption& o = r.doctrines.at(slot + "." + oid);
+                double v = 0.0;
+                for (const auto& [k, x] : o.values)
+                    if (auto fv = f.values.find(k); fv != f.values.end()) v += x * fv->second;
+                for (const auto& [m, w] : o.rites) v += f.rites.count(m) ? 0.3 : 0.0;
+                for (const auto& [m, w] : o.sins) v += f.sins.count(m) ? 0.3 : 0.0;
+                if (v > bv) bv = v, d = &o;
+            }
+            if (!d) continue;
+            f.doctrines[slot] = d->id;
+        }
+        for (const auto& [t, v] : d->traitViews) f.traitViews[t] += v;
+        for (const auto& [tag, m] : d->legal) f.legal[tag] = (f.legal.count(tag) ? f.legal[tag] : 1.0) * m;
+        for (const auto& [g, v] : d->goals) f.docGoals[g] += v;
+        for (const auto& [m, w] : d->rites) f.rites[m] = std::max(f.rites.count(m) ? f.rites[m] : 0.0, w);
+        for (const auto& [m, w] : d->sins) f.sins[m] = std::max(f.sins.count(m) ? f.sins[m] : 0.0, w);
+        if (moveZeal) {
+            f.zeal = std::clamp(f.zeal + d->zeal, 0.0, 1.0);
+            f.tolerance = std::clamp(f.tolerance + d->tolerance, 0.0, 1.0);
+        }
+    }
+    for (auto& [t, v] : f.traitViews) v = std::clamp(v, -1.0, 1.0);
+}
+
 const FaithDef* CultureRules::faithDef(const std::string& id) const {
     auto it = faiths.find(id);
     if (it != faiths.end()) return &it->second;
@@ -327,6 +404,32 @@ std::map<std::string, TraditionState> settlementTraditions(const World& w, Entit
         for (const std::string& t : strs(*cd, "traditions"))
             if (r.trad(t)) out[t] = {r.tradition.start, 0, 0.0};
     return out;
+}
+
+std::map<std::string, double> traitViewsOf(const World& w, const Character& c) {   // LR-297
+    std::map<std::string, double> v;
+    const CultureRules& r = cultureRules(w.content());
+    if (!r.loaded || !person(c)) return v;
+    if (const FaithDef* fd = r.faithDef(faithOf(w, c)))
+        for (const auto& [t, x] : fd->traitViews) v[t] += x;
+    if (const EntityId sid = settlementOfPerson(w, c); sid != kNone)
+        for (const auto& [tid, st] : settlementTraditions(w, sid))
+            if (const TraditionDef* t = r.trad(tid))
+                for (const auto& [tr, x] : t->traitViews) v[tr] += x * std::min(1.0, st.strength / std::max(0.01, r.tradition.fixed));
+    for (auto& [t, x] : v) x = std::clamp(x, -1.0, 1.0);
+    return v;
+}
+
+double faithLegalMult(const World& w, const Character& c, const std::string& tag) {   // LR-297
+    const CultureRules& r = cultureRules(w.content());
+    if (!r.loaded || c.faith.empty()) return 1.0;
+    const FaithDef* fd = r.faithDef(c.faith);
+    if (!fd) return 1.0;
+    auto it = fd->legal.find(tag);
+    if (it == fd->legal.end()) return 1.0;
+    const double k = std::clamp(r.traits.legalPiety, 0.0, 1.0);
+    const double feel = 1.0 - k + k * pietyOf(w, c);
+    return std::max(0.05, 1.0 + (it->second - 1.0) * feel);
 }
 
 std::map<std::string, double> settlementValues(const World& w, EntityId sid) {
@@ -490,6 +593,28 @@ void cultureDaily(World& w) {
                 }
                 if (!holyDayOn(*fd, doy).empty()) setMoodlet(w, c, r.faith.holyDayMoodlet);
             }
+            // LR-297: one's traits as the faith and the customs see them: a virtue lifts piety and
+            // the heart, a vice the faith abhors gnaws (and makes one ripe for a kinder faith);
+            // some traits take a joy or a grief of their own in what one saw today (the sadist)
+            if (!c.traits.empty()) {
+                const auto views = traitViewsOf(w, c);
+                double sum = 0.0;
+                bool honored = false, shamed = false;
+                for (const auto& t : c.traits) {
+                    auto it = views.find(t);
+                    if (it == views.end()) continue;
+                    sum += it->second;
+                    honored = honored || it->second >= r.traits.honoredAt;
+                    shamed = shamed || it->second <= r.traits.shamedAt;
+                }
+                c.piety += r.traits.pietyK * sum;
+                if (honored && !r.traits.honoredMoodlet.empty()) setMoodlet(w, c, r.traits.honoredMoodlet);
+                if (shamed && !r.traits.shamedMoodlet.empty()) setMoodlet(w, c, r.traits.shamedMoodlet);
+                for (const auto& t : c.traits)
+                    if (auto mt = r.traits.moods.find(t); mt != r.traits.moods.end())
+                        for (const auto& [mem, mood] : mt->second)
+                            if (deeds.count(mem)) setMoodlet(w, c, mood);
+            }
             const double base = basePiety(r, c);
             c.piety += (base - c.piety) * r.faith.relax;
             c.piety = std::clamp(c.piety, 0.0, 1.0);
@@ -553,8 +678,10 @@ void cultureDaily(World& w) {
                                 break;
                             }
                 }
-            if (fd)
+            if (fd) {
                 for (const auto& [g, d] : fd->goals) wgt[g] += d * c.piety * r.faith.weightsScale;
+                for (const auto& [g, d] : fd->docGoals) wgt[g] += d * c.piety * r.faith.weightsScale;   // LR-297
+            }
             auto& mods = c.ai.mods;
             mods.erase(std::remove_if(mods.begin(), mods.end(), [](const WeightMod& m) { return m.source == "culture"; }), mods.end());
             for (const auto& [g, d] : wgt) {
@@ -634,6 +761,29 @@ void validateCulture(const Content& c, ValidationReport& rep) {
         checkGoals(f.goals, "religions." + id);
         for (const auto& h : f.holyDays)
             if (h.day < 0 || h.day >= kDaysPerYear) rep.errors.push_back("religions." + id + ": holy day " + h.id + " out of the year");
+    }
+    // LR-297: doctrines, the views on traits, the trait moods
+    auto checkTraits = [&](const std::map<std::string, double>& v, const std::string& where) {
+        for (const auto& [k, x] : v)
+            if (!c.traits.count(k)) rep.errors.push_back(where + ": unknown trait " + k);
+    };
+    for (const auto& [id, d] : r.doctrines) {
+        checkValues(d.values, "doctrines." + id);
+        checkGoals(d.goals, "doctrines." + id);
+        checkTraits(d.traitViews, "doctrines." + id);
+    }
+    for (const auto& [id, t] : r.traditions) checkTraits(t.traitViews, "traditions." + id);
+    for (const auto& [id, f] : r.faiths)
+        for (const auto& [slot, o] : f.doctrines)
+            if (!r.doctrines.count(slot + "." + o)) rep.errors.push_back("religions." + id + ": unknown doctrine " + slot + "." + o);
+    for (const char* m : {"honored", "shamed"}) {
+        const std::string& id = std::string(m) == "honored" ? r.traits.honoredMoodlet : r.traits.shamedMoodlet;
+        if (!id.empty() && !c.moodlets.count(id)) rep.errors.push_back("culture rules traits: unknown moodlet " + id);
+    }
+    for (const auto& [t, mm] : r.traits.moods) {
+        if (!c.traits.count(t)) rep.errors.push_back("culture rules traits.moods: unknown trait " + t);
+        for (const auto& [mem, mood] : mm)
+            if (!c.moodlets.count(mood)) rep.errors.push_back("culture rules traits.moods." + t + ": unknown moodlet " + mood);
     }
     if (!r.faith.holyDayMoodlet.empty() && !c.moodlets.count(r.faith.holyDayMoodlet))
         rep.errors.push_back("culture rules: unknown moodlet " + r.faith.holyDayMoodlet);

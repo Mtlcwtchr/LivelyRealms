@@ -787,11 +787,11 @@
    "hud_cup"
   ],
   [
-   "holy_day|kept_custom",
+   "holy_day|kept_custom|trait_honored|trait_shamed",
    "hud_shrine"
   ],
   [
-   "potion_poison",
+   "potion_poison|relished_cruelty",
    "hud_skull"
   ],
   [
