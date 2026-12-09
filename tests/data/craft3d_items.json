@@ -1,0 +1,59 @@
+{
+ "_doc": "LR-279: example items made of parts for the craft3d tests and the approval sheet (LR_CRAFT3D_SHEET). Not game content: F1 builds such trees from what the player puts together. Parts name a part_kind of content/ai/craft/parts.json, a material of materials.json, a role, sizes in metres and where they sit on their parent.",
+ "items": {
+  "round_shield": {"parts": [
+   {"id": "board", "kind": "disc", "role": "body", "mat": "oak_wood", "size": {"radius": 0.32, "thick": 0.018},
+    "layers": [{"kind": "cover", "surface": "front", "mat": "hide_raw", "origin": "boar", "thick": 0.004}]},
+   {"id": "boss", "kind": "disc", "role": "trim", "mat": "wrought_iron", "size": {"radius": 0.07, "thick": 0.03}, "on": {"part": "board", "surface": "front", "pattern": "center"}},
+   {"id": "studs", "kind": "bead", "role": "trim", "mat": "bronze", "size": {"radius": 0.012}, "on": {"part": "board", "surface": "front", "pattern": "ring", "count": 12}},
+   {"id": "strap", "kind": "band", "role": "strap", "mat": "leather", "size": {"length": 0.24, "width": 0.04, "thick": 0.005, "lift": 0.03}, "on": {"part": "board", "surface": "back", "pattern": "center"}}
+  ]},
+  "spiked_shield": {"parts": [
+   {"id": "board", "kind": "plate", "role": "body", "mat": "pine_wood", "size": {"length": 0.7, "width": 0.45, "thick": 0.02},
+    "layers": [{"kind": "cover", "surface": "front", "mat": "hide_raw", "origin": "wolf", "thick": 0.004}]},
+   {"id": "spikes", "kind": "spike", "role": "trim", "mat": "steel", "size": {"length": 0.07, "base": 0.014, "curve": 0}, "on": {"part": "board", "surface": "front", "pattern": "grid", "count": 6}},
+   {"id": "grip", "kind": "rod", "role": "grip", "mat": "ash_wood", "size": {"length": 0.14, "radius": 0.014}, "on": {"part": "board", "surface": "back", "pattern": "center"}}
+  ]},
+  "spear": {"parts": [
+   {"id": "shaft", "kind": "rod", "role": "shaft", "mat": "ash_wood", "size": {"length": 1.6, "radius": 0.016}},
+   {"id": "point", "kind": "spike", "role": "head", "mat": "bronze", "size": {"length": 0.22, "base": 0.03, "curve": 0}, "on": {"part": "shaft", "point": "tip"}},
+   {"id": "lash", "kind": "cord", "role": "binder", "mat": "sinew", "size": {"length": 0.9, "radius": 0.0025}, "on": {"part": "shaft", "surface": "side", "at": 0.965}},
+   {"id": "wrap", "kind": "band", "role": "grip", "mat": "leather", "size": {"length": 1.4, "width": 0.02, "thick": 0.003}, "on": {"part": "shaft", "surface": "side", "at": 0.42}}
+  ]},
+  "stone_axe": {"parts": [
+   {"id": "haft", "kind": "rod", "role": "shaft", "mat": "oak_wood", "size": {"length": 0.6, "radius": 0.018}, "wear": 0.2},
+   {"id": "head", "kind": "plate", "role": "head", "mat": "flint", "size": {"length": 0.16, "width": 0.09, "thick": 0.03}, "on": {"part": "haft", "point": "tip"}},
+   {"id": "lash", "kind": "cord", "role": "binder", "mat": "linden_bast", "size": {"length": 1.2, "radius": 0.003}, "on": {"part": "haft", "surface": "side", "at": 0.9}}
+  ]},
+  "war_hammer": {"parts": [
+   {"id": "haft", "kind": "rod", "role": "shaft", "mat": "ash_wood", "size": {"length": 0.75, "radius": 0.017}},
+   {"id": "head", "kind": "block", "role": "head", "mat": "wrought_iron", "size": {"length": 0.2, "width": 0.07, "height": 0.07}, "wear": 0.35, "on": {"part": "haft", "point": "tip"}},
+   {"id": "grip", "kind": "cord", "role": "grip", "mat": "flax_fiber", "size": {"length": 3.0, "radius": 0.003}, "on": {"part": "haft", "surface": "side", "at": 0.15}}
+  ]},
+  "tusk_club": {"parts": [
+   {"id": "haft", "kind": "rod", "role": "shaft", "mat": "oak_wood", "size": {"length": 0.7, "radius": 0.022}},
+   {"id": "knob", "kind": "lump", "role": "head", "mat": "oak_wood", "size": {"radius": 0.07}, "on": {"part": "haft", "point": "tip"}},
+   {"id": "tusks", "kind": "spike", "role": "trim", "mat": "bone", "origin": "boar", "size": {"length": 0.08, "base": 0.014, "curve": 0.6}, "on": {"part": "knob", "surface": "outer", "pattern": "ring", "count": 5}}
+  ]},
+  "lamellar": {"parts": [
+   {"id": "coat", "kind": "shell", "role": "body", "mat": "leather", "size": {"girth": 0.95, "height": 0.42, "thick": 0.004},
+    "layers": [{"kind": "plate", "surface": "outer", "mat": "bronze", "pattern": "grid", "count": 30, "coverage": 0.8, "thick": 0.002, "wear": 0.25}]},
+   {"id": "laces", "kind": "ring", "role": "fastener", "mat": "bronze", "size": {"radius": 0.012, "thick": 0.003}, "on": {"part": "coat", "surface": "outer", "pattern": "line", "count": 4}}
+  ]},
+  "hide_jerkin": {"parts": [
+   {"id": "coat", "kind": "shell", "role": "body", "mat": "hide_raw", "origin": "bear", "size": {"girth": 0.95, "height": 0.42, "thick": 0.006}},
+   {"id": "belt", "kind": "band", "role": "fastener", "mat": "leather", "size": {"length": 0.05, "width": 0.04, "thick": 0.004}, "on": {"part": "coat", "surface": "outer", "pattern": "line", "count": 3}}
+  ]},
+  "amphora": {"parts": [
+   {"id": "pot", "kind": "vessel", "role": "body", "mat": "clay", "size": {"radius": 0.13, "height": 0.36, "thick": 0.01},
+    "layers": [{"kind": "coat", "surface": "inner", "mat": "resin", "thick": 0.002},
+               {"kind": "inlay", "surface": "outer", "mat": "woad", "pattern": "ring", "count": 10, "thick": 0.001}]},
+   {"id": "lip", "kind": "ring", "role": "rim", "mat": "clay", "size": {"radius": 0.085, "thick": 0.008}, "on": {"part": "pot", "point": "rim", "align": "flat"}}
+  ]},
+  "gilded_knife": {"parts": [
+   {"id": "handle", "kind": "rod", "role": "grip", "mat": "antler", "origin": "deer", "size": {"length": 0.11, "radius": 0.013}},
+   {"id": "blade", "kind": "plate", "role": "blade", "mat": "steel", "size": {"length": 0.16, "width": 0.028, "thick": 0.004}, "on": {"part": "handle", "point": "tip", "align": "normal"}},
+   {"id": "guard", "kind": "ring", "role": "trim", "mat": "gold", "size": {"radius": 0.016, "thick": 0.004}, "on": {"part": "handle", "point": "tip", "align": "flat"}}
+  ]}
+ }
+}

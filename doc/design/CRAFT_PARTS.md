@@ -75,6 +75,11 @@ origin/owner партии, распознанный архетип, ключи �
   torus, sheet, tube, lathe, blob, none); размеры — `size` части; слои по `layer_kinds`, накладки по
   `patterns` (count). Цвет: `looks` по тегам материала, `ramp: origin` — из origin партии (вид существа).
   Ключ кэша = хэш дерева частей + look + origin.
+  **Сделано (LR-279)**: `src/client2d/craft3d` (генераторы, размещение по точкам/узорам, слои, шейдер look, кэш LRU +
+  фоновый `Baker`, `hang` на сокет 3D-пешки, оболочка по мерке тела), данные `content/sprites_2d/craft3d.json`
+  (рампы, origin-цвета, узоры, износ, сокеты), тесты `lr_sim_tests lr_craft3d`, примеры `tests/data/craft3d_items.json`,
+  лист `LR_CRAFT3D_SHEET=out.pam`. Склейка с F1: собрать `craft3d::Item` из дерева частей ядра (поля совпадают по смыслу:
+  kind, role, mat, origin, size, on{part, point|surface, pattern, count}, layers) и подключить `Baker` в window2d.
 - **F6 (смеси, LR-282)**: `mixture_ops` с параметром и диапазоном; `heat` непрерывный со стадиями
   raw/done/over/burnt; `distill` по летучести (свойства `volatility` у материалов ещё нет: добавить в
   materials.json и `propNames`). Каждая операция ссылается на существующий процесс (`process`), чтобы старые

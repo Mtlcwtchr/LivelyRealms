@@ -122,11 +122,13 @@ struct GBuffer {
 struct Shader {
     virtual ~Shader() = default;
     virtual Rgba colour(int material, const float p[3], const float n[3]) const = 0;
+    // LR-279: false = this material keeps the vertex colours (a pawn holding a procedural item)
+    virtual bool owns(int material) const { (void)material; return true; }
 };
 GBuffer rasterise(const Model& m, const Pose& pose, const Camera& cam, const Style& st, const Shader* shader = nullptr);
 Image pixelize(const GBuffer& g, const Style& st);
 // the whole way: rasterise, pixelize, stamp the face (faces == nullptr: none)
-Image bake(const Model& m, const Pose& pose, const Camera& cam, const Style& st, const FaceKit* faces);
+Image bake(const Model& m, const Pose& pose, const Camera& cam, const Style& st, const FaceKit* faces, const Shader* shader = nullptr);
 // bake, coarser (ppm * 0.8 a try) until the picture fits maxSize x maxSize (an atlas cell); usedPpm: the ppm it took
 Image bakeFit(const Model& m, const Pose& pose, Camera cam, const Style& st, const FaceKit* faces, int maxSize, double& usedPpm);
 

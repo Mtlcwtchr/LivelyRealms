@@ -481,6 +481,7 @@ target_sources(lr_client2d PRIVATE src/client2d/lobby2d.cpp)  # LR-160: the play
 target_sources(lr_client2d PRIVATE src/client2d/build3d.cpp) # LR-242: procedural 3D houses
 target_sources(lr_client2d PRIVATE src/client2d/pawn3d.cpp) # LR-250: 3D pawns as pixel art
 target_sources(lr_client2d PRIVATE src/client2d/decor3d.cpp) # LR-265: procedural nature baked to pixels
+target_sources(lr_client2d PRIVATE src/client2d/craft3d.cpp) # LR-279: items made of parts baked to pixels
 add_executable(lr_game_2d tools/game_2d/main.cpp tools/game_2d/net2d.cpp)   # LR-160: net2d - the client side of multiplayer
 target_link_libraries(lr_game_2d PRIVATE lr_client2d asr_warnings)
 if(WIN32)
@@ -883,6 +884,7 @@ if(ASR_BUILD_TESTS)
     target_sources(lr_sim_tests PRIVATE tests/test_lr_build3d.cpp)          # LR-242
     target_sources(lr_sim_tests PRIVATE tests/test_lr_pawn3d.cpp)           # LR-250
     target_sources(lr_sim_tests PRIVATE tests/test_lr_decor3d.cpp)          # LR-265
+    target_sources(lr_sim_tests PRIVATE tests/test_lr_craft3d.cpp)          # LR-279
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_taste.cpp)        # LR-273
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_mixture.cpp)      # LR-282
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_part_recipe.cpp)  # LR-281

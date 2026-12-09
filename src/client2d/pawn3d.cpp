@@ -483,7 +483,7 @@ GBuffer rasterise(const Model& m, const Pose& p, const Camera& cam, const Style&
                     const std::size_t i = std::size_t(y) * std::size_t(g.w) + std::size_t(x);
                     if (d <= g.depth[i]) continue;
                     g.depth[i] = d;
-                    if (shader) {   // LR-265: the material's own colour at this point of the model
+                    if (shader && shader->owns(pm.material)) {   // LR-265: the material's own colour at this point of the model
                         const float wp[3] = {w0 * A.w[0] + w1 * B.w[0] + w2 * C.w[0], w0 * A.w[1] + w1 * B.w[1] + w2 * C.w[1], w0 * A.w[2] + w1 * B.w[2] + w2 * C.w[2]};
                         const float wn[3] = {w0 * A.wn[0] + w1 * B.wn[0] + w2 * C.wn[0], w0 * A.wn[1] + w1 * B.wn[1] + w2 * C.wn[1],
                                              w0 * A.wn[2] + w1 * B.wn[2] + w2 * C.wn[2]};
@@ -621,8 +621,8 @@ void stamp(Image& im, const GBuffer& g, const std::vector<std::string>& rows, co
 }
 } // namespace
 
-Image bake(const Model& m, const Pose& p, const Camera& cam, const Style& st, const FaceKit* faces) {
-    const GBuffer g = rasterise(m, p, cam, st);
+Image bake(const Model& m, const Pose& p, const Camera& cam, const Style& st, const FaceKit* faces, const Shader* shader) {
+    const GBuffer g = rasterise(m, p, cam, st, shader);
     Image im = pixelize(g, st);
     if (!faces || cam.ppm < faces->minPpm) return im;
     const int head = m.find("head");

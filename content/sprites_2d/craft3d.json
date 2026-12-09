@@ -1,0 +1,93 @@
+{
+ "_doc": "LR-279 (F3 эпика LR-275): вид вещи из частей (src/client2d/craft3d). Каждая часть строится генератором меша своего part_kind (content/ai/craft/parts.json: mesh, size), дети садятся на точки и поверхности родителя по узору, слои (cover, plate, coat, inlay) ложатся на поверхность, всё запекается в пиксели растеризатором 3D-пешек (pawn3d). Цвет материала: looks из parts.json по тегам материала (ramp, pattern, sheen, aging). ramps — ступени цвета (тёмная .. светлая) для каждого look_ramps; ramp origin берёт ключевой цвет из origins по происхождению партии (вид существа), для неизвестного — сдвиг цвета по умолчанию от имени. material_ramps — свой рамп конкретного материала (серебро не золото). patterns — как узор look раскладывает ступени по осям части (scale клеток на метр, stretch по x, y, z части; z — длина: волокна вдоль древка; type noise | cells | weave | stripes | facets; dots — доля тёмных пор/крапин). aging — цвет износа пятнами по wear части (0..1). sockets — куда вешать вещь на 3D-пешке: node — узел модели, offset в метрах и rot в градусах в осях пешки (glTF: X вправо, Y вверх, Z к зрителю); fit torso — оболочка по мерке тела между долями высоты from..to узлов measure (тело и одежда на нём: доспех ложится поверх), gap — зазор. icon_ppm — пикселей на метр у значка вещи и превью верстака; в руке — ppm пешки. Кэш картинок не сохраняется: ключ = хэш дерева частей + данные этого файла + вид.",
+ "icon_ppm": 96,
+ "pitch_deg": 38,
+ "icon_turn": 0.45,
+ "style": {
+  "smooth_bands": true,
+  "line_gap_m": 0.02,
+  "ao_radius_m": 0.012,
+  "ao_gap_m": 0.006,
+  "ao_k": 0.45,
+  "pad": 2
+ },
+ "ramps": {
+  "warm_brown": ["#5c3c24", "#7a5232", "#966a42", "#b08554"],
+  "dark_brown": ["#3a2a1e", "#4f3a28", "#654c34", "#7a5e42"],
+  "steel_grey": ["#4a4e56", "#666c76", "#868c96", "#a8aeb6"],
+  "bronze": ["#5e3c1c", "#86582a", "#ab7a3c", "#c99a52"],
+  "gold": ["#7a5410", "#a6781c", "#cfa232", "#ecc75a"],
+  "silver": ["#6a6e76", "#8e939b", "#b2b7be", "#d4d8dc"],
+  "copper": ["#6a3420", "#8e4a2c", "#b0643a", "#cc8250"],
+  "tan": ["#6e4a2c", "#8c623c", "#a87c50", "#c29866"],
+  "linen": ["#8a8068", "#a89e84", "#c2b89c", "#d8d0b6"],
+  "stone_grey": ["#55524c", "#6e6a62", "#87827a", "#a09a90"],
+  "terracotta": ["#6e3624", "#904a30", "#ae6040", "#c67a54"],
+  "rust_brown": ["#4a2a1c", "#663a24", "#80502e", "#9a643a"],
+  "soot": ["#1e1c1c", "#2c2a28", "#3c3a36", "#4e4a46"],
+  "amber": ["#7a4e14", "#9c6a1e", "#bc8a2e", "#d6a84a"],
+  "neutral": ["#5a5a5a", "#787878", "#969696", "#b0b0b0"]
+ },
+ "material_ramps": {
+  "silver": "silver",
+  "mithril": "silver",
+  "copper": "copper",
+  "tin": "silver"
+ },
+ "origins": {
+  "_doc_": "#rrggbb ключевой цвет по происхождению; hide, bone, feather, gem — цвет look по умолчанию, когда origin не задан",
+  "hide": "#8a6444",
+  "bone": "#d8cdb0",
+  "feather": "#8a8478",
+  "gem": "#4a7ab0",
+  "default": "#8a7560",
+  "boar": "#6a5038",
+  "wolf": "#8a8276",
+  "war_wolf": "#6a6660",
+  "bear": "#5e4430",
+  "deer": "#a8743e",
+  "ox": "#74482a",
+  "goats": "#b0a28c",
+  "pig": "#c09080",
+  "horse": "#6a4630",
+  "pony": "#8a6a48",
+  "donkey": "#8a8274",
+  "mule": "#6e5a48",
+  "hare": "#9a8a70",
+  "hens": "#b48a5a",
+  "riding_lizard": "#5a6a3a",
+  "dragon": "#3e4a3a",
+  "griffin": "#b08a4a",
+  "basilisk": "#6a8a40"
+ },
+ "patterns": {
+  "grain": {"type": "noise", "scale": 40, "stretch": [1.0, 1.0, 0.12], "contrast": 1.9},
+  "fibrous": {"type": "noise", "scale": 70, "stretch": [1.0, 1.0, 0.08], "contrast": 2.2},
+  "hammered": {"type": "cells", "scale": 45, "contrast": 1.3},
+  "smooth": {"type": "noise", "scale": 14, "contrast": 0.9},
+  "fur": {"type": "noise", "scale": 90, "stretch": [1.0, 1.0, 0.25], "contrast": 2.4},
+  "porous": {"type": "noise", "scale": 35, "contrast": 1.2, "dots": 0.08},
+  "weave": {"type": "weave", "scale": 180, "contrast": 1.0},
+  "speckle": {"type": "noise", "scale": 30, "contrast": 1.4, "dots": 0.12},
+  "facet": {"type": "facets", "scale": 60, "contrast": 1.0},
+  "wrap": {"type": "stripes", "scale": 120, "stretch": [6.0, 1.0, 1.0]}
+ },
+ "aging": {
+  "grey": "#8a8680",
+  "dry": "#a08a6a",
+  "rust": "#8a4a22",
+  "patina": "#4e8a72",
+  "scuff": "#c0a888",
+  "yellow": "#c8b070",
+  "fray": "#c8c0a8",
+  "moss": "#4e6a30",
+  "chip": "#d0a080"
+ },
+ "sockets": {
+  "_doc_": "hand_r/hand_l: в руке; back: за спиной; torso: доспех и одежда по мерке тела",
+  "hand_r": {"node": "hand_r", "offset": [0.0, 0.0, 0.03], "rot": [0, 0, -8]},
+  "hand_l": {"node": "hand_l", "offset": [0.0, 0.0, 0.06], "rot": [0, 0, 0]},
+  "back": {"node": "body", "offset": [0.0, 0.62, -0.2], "rot": [0, 0, 14]},
+  "torso": {"node": "body", "fit": "torso", "measure": ["body", "chiton", "belt"], "from": 0.35, "to": 0.92, "gap": 0.014}
+ }
+}
