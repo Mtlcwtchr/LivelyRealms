@@ -1,0 +1,21 @@
+{
+ "ui2d.set.sec.llm": "Living dialogue (language model)",
+ "ui2d.set.llm_dialogue": "Lines by the model",
+ "ui2d.set.llm_dialogue.hint": "People speak in their own words, remember the past and decide what they want after a talk. What happens in the world is still decided by the game's rules.",
+ "ui2d.set.llm_provider": "Model",
+ "ui2d.set.llm_provider.local": "Built-in",
+ "ui2d.set.llm_provider.openai": "OpenAI-compat.",
+ "ui2d.set.llm_provider.anthropic": "Anthropic",
+ "ui2d.set.llm_url": "Address",
+ "ui2d.set.llm_url.hint": "https://api.openai.com",
+ "ui2d.set.llm_model": "Model name",
+ "ui2d.set.llm_model.hint": "as the provider names it",
+ "ui2d.set.llm_key": "API key",
+ "ui2d.set.llm_key.hint": "kept on this computer only",
+ "ui2d.set.llm_state.off": "Off: lines by the game's rules.",
+ "ui2d.set.llm_state.on": "On: {ok} answers, {fail} failures.",
+ "ui2d.set.llm_state.problem.no_url": "No model address.",
+ "ui2d.set.llm_state.problem.no_model": "No model name.",
+ "ui2d.set.llm_state.problem.no_key": "An API key is needed.",
+ "ui2d.set.llm_state.problem.bad_kind": "Unknown provider."
+}

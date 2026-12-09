@@ -2,6 +2,7 @@
 // on the left and its choice on the right (segments of buttons, a slider for the scale); a change
 // applies at once and is saved by the window (Ctx::setSetting -> lr_settings.json in the user's
 // folder). The keys' list at the bottom is read-only (the rail's letters from hud_v2.json too).
+#include <chrono>
 #include <cmath>
 
 #include "native/ctx2d.hpp"
@@ -103,6 +104,51 @@ void openSettings(Ctx& c, Screens& s) {
             choice("roofs", {{c.L("ui2d.set.roofs.auto"), "auto"}, {c.L("ui2d.set.roofs.all"), "all"}, {c.L("ui2d.set.roofs.none"), "none"}});
             onOff("follow");
             onOff("hide_nudity");
+            // LR-298: the talk's language model, off by default; a third-party provider wants its URL, model and key
+            section("llm");
+            onOff("llm_dialogue");
+            choice("llm_provider", {{c.L("ui2d.set.llm_provider.local"), "local"}, {c.L("ui2d.set.llm_provider.openai"), "openai"},
+                                    {c.L("ui2d.set.llm_provider.anthropic"), "anthropic"}});
+            if (S.value("llm_provider", std::string("local")) != "local") {
+                auto field = [&](const std::string& key, std::size_t maxBytes) {
+                    c.text(in.x, y + (rowH - c.textH(13 * U)) / 2, c.fit(c.L("ui2d.set." + key), labW - 8 * U, 13 * U), pal::text, 13 * U);
+                    const ui::Rect r{in.x + labW, y, in.w - labW, rowH};
+                    c.layoutHit(r);
+                    std::string v = w.data.contains(key) ? w.data[key].get<std::string>() : S.value(key, std::string());
+                    if (g.textField(ui::widgetId("set.field", wid++), r, v, c.L("ui2d.set." + key + ".hint"), maxBytes)) w.data[key] = v;
+                    else if (w.data.contains(key)) {
+                        c.setSetting(key, w.data[key]);   // given back (Enter, a click elsewhere): saved
+                        w.data.erase(key);
+                    }
+                    y += rowH + gap;
+                };
+                field("llm_url", 200);
+                field("llm_model", 120);
+                field("llm_key", 300);
+            }
+            {
+                // what the world says of the model now (pending, failures, why it cannot run)
+                // asked once a second, not every frame (the call waits for the world)
+                static Json st;
+                static auto at = std::chrono::steady_clock::time_point{};
+                if (std::chrono::steady_clock::now() - at > std::chrono::seconds(1)) {
+                    st = c.get("/api/llm");
+                    at = std::chrono::steady_clock::now();
+                }
+                std::string line;
+                if (st.is_object()) {
+                    const std::string problem = st.value("problem", std::string());
+                    line = !st.value("enabled", false) ? c.L("ui2d.set.llm_state.off")
+                         : !problem.empty()           ? c.L("ui2d.set.llm_state.problem." + problem)
+                         : c.L("ui2d.set.llm_state.on", {{"ok", std::to_string(st.value("ok", 0))}, {"fail", std::to_string(st.value("fail", 0))}});
+                    if (const std::string e = st.value("last_error", std::string()); !e.empty() && st.value("enabled", false)) line += " · " + e;
+                }
+                for (const auto& l : c.wrap(line, in.w - labW, 11 * U)) {
+                    c.text(in.x + labW, y + 2 * U, l, pal::dim, 11 * U);
+                    y += c.textH(11 * U) + 2 * U;
+                }
+                y += gap;
+            }
         } else {
             // the keys: what each does (the same letters as in the game)
             static const std::vector<std::pair<const char*, const char*>> keys = {

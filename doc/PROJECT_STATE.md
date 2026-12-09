@@ -9,6 +9,7 @@
 | Симуляция (headless, детерминированная) | `src/sim`, тесты `tests/test_lr_*` | только stdlib и nlohmann/json, собирается на Linux. Игрок = обычный Character с PlayerController |
 | Судьба мира (LR-289) | `src/sim/fate.*`, `content/ai/fate.json`, `content/ai/catalog/evt_fate.json`, `gdd/FATE.md` | судьбоносные события из составляющих (давления → явления → угрозы, культы/ордена); одно ядро для предыстории (год) и края в игре (неделя) |
 | Контент (data-driven) | `content/` | ИИ, виды, культуры, крафт, магия, бой; проверка `tools/validate_content.py`; 3D-граф и правка записей/связей `tools\content_graph.bat` (LR-264) |
+| Живые диалоги, языковая модель (LR-298) | `src/sim/llm_dialogue.*`, `src/client2d/llm2d.*`, `tools/game_2d/llm_net.*`, `content/ai/llm_dialogue.json`, `tools/llm/`, `doc/design/LLM_DIALOGUE.md` | тогл в настройках (выкл.); модель только говорит и предлагает намерения из белого списка, сим их проверяет; локальный llama-server или сторонний API |
 | 2D-клиент (основной) | `src/client2d`, `tools/game_2d`, цель `lr_game_2d` | спрайты LPC, UI из Claude Design (handoff в `gdd/ui/client_2d/`), рендер на SDL_GPU |
 | 3D-слой | рельеф с высотами, процедурные строения (E9, LR-231) | в разработке, дизайн сначала макетом, апрув пользователя |
 | Движок | `src/engine`, `src/game` | RealSimEngine, меняется редко |

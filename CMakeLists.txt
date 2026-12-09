@@ -325,6 +325,7 @@ add_library(lr_sim STATIC
         src/sim/memory_talk.cpp
         src/sim/lore.cpp
         src/sim/ambient.cpp
+        src/sim/llm_dialogue.cpp
         src/sim/amends.cpp
         src/sim/speech_feed.cpp
         src/sim/justice.cpp
@@ -462,7 +463,7 @@ endif()
 
 # AL-95: the 2D client (gdd/ui/client_2d): src/client2d reads the sim (snapshot ->
 # 1 m cells, people), lr_game_2d serves the page tools/game_2d/web. Windows and Linux.
-add_library(lr_client2d STATIC src/client2d/grid2d.cpp src/client2d/view2d.cpp src/client2d/acts2d.cpp src/client2d/talk2d.cpp
+add_library(lr_client2d STATIC src/client2d/grid2d.cpp src/client2d/view2d.cpp src/client2d/acts2d.cpp src/client2d/talk2d.cpp src/client2d/llm2d.cpp
             src/client2d/session2d.cpp src/client2d/craft2d.cpp
             src/client2d/build2d.cpp)
 target_include_directories(lr_client2d PUBLIC src)
@@ -482,10 +483,14 @@ target_sources(lr_client2d PRIVATE src/client2d/build3d.cpp) # LR-242: procedura
 target_sources(lr_client2d PRIVATE src/client2d/pawn3d.cpp) # LR-250: 3D pawns as pixel art
 target_sources(lr_client2d PRIVATE src/client2d/decor3d.cpp) # LR-265: procedural nature baked to pixels
 target_sources(lr_client2d PRIVATE src/client2d/craft3d.cpp) # LR-279: items made of parts baked to pixels
-add_executable(lr_game_2d tools/game_2d/main.cpp tools/game_2d/net2d.cpp)   # LR-160: net2d - the client side of multiplayer
+# LR-298: the prompts for the talk model's fine-tuning (tools/llm/README.md)
+add_executable(lr_llm_dataset tools/llm/llm_dataset.cpp)
+target_link_libraries(lr_llm_dataset PRIVATE lr_client2d asr_warnings)
+target_compile_definitions(lr_llm_dataset PRIVATE LR_SIM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+add_executable(lr_game_2d tools/game_2d/main.cpp tools/game_2d/net2d.cpp tools/game_2d/llm_net.cpp)   # LR-160: net2d - the client side of multiplayer; LR-298: llm_net
 target_link_libraries(lr_game_2d PRIVATE lr_client2d asr_warnings)
 if(WIN32)
-    target_link_libraries(lr_game_2d PRIVATE ws2_32)
+    target_link_libraries(lr_game_2d PRIVATE ws2_32 winhttp)
 endif()
 target_compile_definitions(lr_game_2d PRIVATE LR_SIM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 target_include_directories(lr_game_2d PRIVATE tools/game_2d)
@@ -844,6 +849,7 @@ if(ASR_BUILD_TESTS)
             tests/test_lr_sim_dialogue_rules.cpp
             tests/test_lr_sim_rumor_noise.cpp tests/test_lr_sim_rumor_spread.cpp tests/test_lr_sim_rumors.cpp tests/test_lr_sim_fate.cpp tests/test_lr_sim_dialogue_say.cpp tests/test_lr_sim_reactions.cpp tests/test_lr_sim_topic_marks.cpp
             tests/test_lr_sim_justice.cpp tests/test_lr_sim_facts.cpp
+            tests/test_lr_sim_llm_dialogue.cpp
             tests/test_lr_sim_speech_feed.cpp tests/test_lr_sim_news.cpp tests/test_lr_sim_memory_talk.cpp tests/test_lr_sim_lore.cpp tests/test_lr_sim_amends.cpp tests/test_lr_sim_ambient.cpp tests/test_lr_sim_talk_circle.cpp tests/test_lr_sim_factors.cpp tests/test_lr_sim_influences.cpp tests/test_lr_sim_bt.cpp
             tests/test_lr_sim_village_life.cpp tests/test_lr_sim_memory_budget.cpp
             tests/test_lr_sim_realm.cpp

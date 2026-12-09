@@ -1,0 +1,67 @@
+{
+  "_doc": "LR-298: the optional language model of the talk (doc/design/LLM_DIALOGUE.md). Off by default: the player's setting llm_dialogue. providers: defaults per kind, the API key never goes here (the settings' llm_key or LR_LLM_API_KEY). intents: what a model may ask of the sim, everything else is dropped. limits: caps of one turn.",
+  "providers": {
+    "local": {
+      "base_url": "http://127.0.0.1:8777",
+      "model": "lr-npc",
+      "timeout_ms": 12000,
+      "max_tokens": 220,
+      "temperature": 0.8,
+      "extra_body": {"chat_template_kwargs": {"enable_thinking": false}, "top_p": 0.9},
+      "server": {
+        "exe": "llm/llama-server",
+        "model_file": "llm/lr-npc-q4_k_m.gguf",
+        "args": ["--host", "127.0.0.1", "--port", "8777", "--ctx-size", "4096", "--n-gpu-layers", "99", "--parallel", "1", "--alias", "lr-npc"]
+      }
+    },
+    "openai": {
+      "base_url": "https://api.openai.com",
+      "model": "",
+      "timeout_ms": 15000,
+      "max_tokens": 220,
+      "temperature": 0.8
+    },
+    "anthropic": {
+      "base_url": "https://api.anthropic.com",
+      "model": "claude-haiku-5-5",
+      "timeout_ms": 15000,
+      "max_tokens": 220,
+      "temperature": 0.8
+    }
+  },
+  "intents": [
+    {"id": "want", "acts": ["chat", "comfort", "joke", "compliment", "thank", "apologize", "insult", "share_meal", "ask_help", "help_with_task", "trade", "invite_follow"]},
+    {"id": "feel", "axes": ["affinity", "trust", "respect", "fear", "enmity"]},
+    {"id": "remember", "kinds": ["promise", "grudge", "gratitude", "secret", "plan", "fondness"]},
+    {"id": "end"}
+  ],
+  "limits": {
+    "memories": 6,
+    "lines": 8,
+    "max_line_chars": 260,
+    "intents_per_turn": 2,
+    "rel_cap": 0.06,
+    "rel_cap_talk": 0.15,
+    "queue_priority": 0.62,
+    "queue_ttl_hours": 24,
+    "memory_weight": 0.4,
+    "pending_max": 6
+  },
+  "prompt": {
+    "lang_names": {"ru": "Russian", "en": "English"},
+    "system": [
+      "You voice {speaker}, a person of a mythic ancient world (bronze and iron age, many gods), talking to {listener}.",
+      "The game's rules already chose what {speaker} says: the user message has it as \"draft\". Keep its meaning, facts, names and intent; say it the way {speaker} would, given their traits, mood, culture, how they feel about {listener} (relation, -1..1) and their memories. Use the talk so far for continuity, never repeat a line already said.",
+      "Never invent events, deaths, thefts, gifts or facts that are not in the context. No modern words, no game terms, no narration, no stage directions. One to three short sentences.",
+      "Adults only for any closeness; nothing sexual about anyone under age, ever. Violence only as words.",
+      "Beside the line you may add at most two intents, only from \"allowed\": want {act, target: listener|self} = what {speaker} now wishes to do; feel {axis, delta -1..1} = how this talk moved their feelings toward {listener}; remember {mem, valence -1..1, note} = something to keep in mind (a promise, a grudge), note under 12 words; end = {speaker} ends the talk. Most turns need no intent.",
+      "Answer with one JSON object and nothing else: {\"line\": \"...\", \"intents\": [...]}. The line in {lang}."
+    ],
+    "system_free": [
+      "You help a player speak as {speaker} to {listener} in a mythic ancient world. The user message has the player's own \"words\" and the \"options\" the game can do now: topics [{i, label}], acts [{act, name}], tones.",
+      "Pick the one option that best matches what the words mean: {\"topic\": i} or {\"act\": id, \"tone\": id}; when nothing fits, {\"none\": true}. Then give the words as {speaker} would say them in that world: keep the player's meaning, fix only anachronisms and form, one to three sentences.",
+      "Adults only for any closeness; nothing sexual about anyone under age, ever.",
+      "Answer with one JSON object and nothing else: {\"pick\": {...}, \"line\": \"...\"}. The line in {lang}."
+    ]
+  }
+}
