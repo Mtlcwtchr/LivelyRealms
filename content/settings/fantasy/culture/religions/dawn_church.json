@@ -1,0 +1,81 @@
+{
+ "id": "dawn_church",
+ "_doc": "LR-288: вера сеттинга фэнтези (формат content/culture/religions, LR-155/169).",
+ "power": "sun",
+ "liks": {
+  "heartland": [
+   "aurelion",
+   "mertha",
+   "valdris"
+  ],
+  "*": [
+   "aurelion",
+   "mertha",
+   "valdris"
+  ]
+ },
+ "kind": "pantheon",
+ "values": {
+  "order": 0.4,
+  "piety": 0.5,
+  "honor": 0.3,
+  "hospitality": 0.2,
+  "tradition": 0.3
+ },
+ "rites": {
+  "prayed": 0.04,
+  "rite": 0.06,
+  "fasted": 0.04,
+  "wedding": 0.05,
+  "buried": 0.05,
+  "helped": 0.02,
+  "gave_food": 0.01
+ },
+ "sins": {
+  "stole": 0.05,
+  "lied": 0.03,
+  "necromancy": 0.3,
+  "used_magic": 0.01,
+  "executed": 0.02,
+  "attacked": 0.02
+ },
+ "holy_days": [
+  {
+   "id": "dawnfeast",
+   "day": 10
+  },
+  {
+   "id": "lightday",
+   "day": 140
+  },
+  {
+   "id": "harvesthome",
+   "day": 205
+  },
+  {
+   "id": "vigil",
+   "day": 320
+  }
+ ],
+ "burial": "inter",
+ "clergy": "priest",
+ "sacred": [
+  "shrine"
+ ],
+ "magic": {
+  "blessed": [
+   "light",
+   "life"
+  ],
+  "forbidden": [
+   "death",
+   "blood",
+   "shadow"
+  ]
+ },
+ "zeal": 0.55,
+ "tolerance": 0.3,
+ "goals": {
+  "pray": 0.12
+ }
+}

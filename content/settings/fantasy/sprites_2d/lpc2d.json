@@ -1,0 +1,23 @@
+{
+ "_merge": true,
+ "peoples": {
+  "halfling": {
+   "t": {
+    "sx": 0.96,
+    "sy": 0.9,
+    "body_sy": 0.66
+   }
+  },
+  "gnome": {
+   "add": [
+    "ears_medium"
+   ],
+   "t": {
+    "sx": 0.94,
+    "sy": 0.88,
+    "body_sy": 0.64
+   }
+  },
+  "human": {}
+ }
+}

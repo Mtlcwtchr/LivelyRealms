@@ -1,0 +1,105 @@
+{
+ "id": "outlaw_band",
+ "species": "human",
+ "belt": "heartland",
+ "names": {
+  "m": [
+   "Brand",
+   "Crow",
+   "Dunstan",
+   "Garrick",
+   "Hob",
+   "Jory",
+   "Rook",
+   "Wat"
+  ],
+  "f": [
+   "Bess",
+   "Dagny",
+   "Kit",
+   "Moll",
+   "Nell",
+   "Wren"
+  ]
+ },
+ "speech": "rough",
+ "build_style": "feudal",
+ "teach_aspects": [
+  "fire",
+  "shadow",
+  "earth"
+ ],
+ "forbid_aspects": [],
+ "norms": {
+  "theft": "clever",
+  "raiding": "honored",
+  "witchcraft": "allowed"
+ },
+ "intimacy": {
+  "adults_only": true,
+  "min_age_years": 18,
+  "marriage": "free_union",
+  "courtship": "free",
+  "premarital": "allowed",
+  "adultery": "frowned",
+  "divorce": "allowed"
+ },
+ "peoples": {
+  "default": {
+   "human": 0.75,
+   "half_orc": 0.12,
+   "halfling": 0.05,
+   "goblin": 0.04,
+   "half_elf": 0.04
+  }
+ },
+ "welcome": {
+  "human": 0.8,
+  "half_orc": 0.8,
+  "goblin": 0.5,
+  "halfling": 0.6,
+  "half_elf": 0.7,
+  "orc": 0.4,
+  "dwarf": 0.5,
+  "gnome": 0.4,
+  "elf": 0.4,
+  "ogre": 0.3,
+  "troll": 0.1,
+  "dragon": 0.0
+ },
+ "welcome_other": 0.6,
+ "faith": "old_gods",
+ "values": {
+  "freedom": 0.7,
+  "martial": 0.4,
+  "order": -0.5,
+  "wealth": 0.4,
+  "hospitality": -0.3
+ },
+ "traditions": [
+  "raiding",
+  "storytelling",
+  "oath_keeping"
+ ],
+ "rites": {
+  "coming_of_age": "first_theft",
+  "marriage": "handfasting",
+  "burial": "barrow"
+ },
+ "food": {
+  "likes": [
+   "meat",
+   "ale",
+   "bread"
+  ],
+  "avoids": []
+ },
+ "place_names": [
+  "Blackfen",
+  "Wolfhollow",
+  "Gallows Wood",
+  "Redmoor"
+ ],
+ "_doc": "LR-288: Лесные братья и беглые: живут засадой на большой дороге, делят добычу поровну и не помнят господ.",
+ "desc": "culture.outlaw_band.desc"
+}

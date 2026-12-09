@@ -1,0 +1,289 @@
+{
+ "_doc": "LR-288: лики Сил пояса heartland сеттинга фэнтези (формат content/pantheon/liks).",
+ "belt": "heartland",
+ "liks": [
+  {
+   "id": "aurelion",
+   "power": "sun",
+   "also": [
+    "healing"
+   ],
+   "character": {
+    "wrath": 0.3,
+    "mercy": 0.7,
+    "pride": 0.6,
+    "jealousy": 0.4,
+    "generosity": 0.7,
+    "cunning": 0.1,
+    "aloof": 0.3
+   },
+   "loves": [
+    "prayed",
+    "rite",
+    "helped",
+    "gave_food"
+   ],
+   "hates": [
+    "necromancy",
+    "lied"
+   ],
+   "wants": [
+    "bread",
+    "honey"
+   ],
+   "epithets": [
+    "radiant"
+   ],
+   "rivals": [
+    "morrow"
+   ],
+   "allies": [
+    "mertha"
+   ],
+   "phase": 1
+  },
+  {
+   "id": "mertha",
+   "power": "healing",
+   "also": [
+    "hearth"
+   ],
+   "character": {
+    "wrath": 0.2,
+    "mercy": 0.9,
+    "pride": 0.3,
+    "jealousy": 0.2,
+    "generosity": 0.8,
+    "cunning": 0.2,
+    "aloof": 0.2
+   },
+   "loves": [
+    "helped",
+    "gave_food",
+    "wedding"
+   ],
+   "hates": [
+    "attacked"
+   ],
+   "wants": [
+    "bread",
+    "cheese"
+   ],
+   "epithets": [
+    "merciful"
+   ],
+   "rivals": [],
+   "allies": [
+    "aurelion"
+   ],
+   "phase": 1
+  },
+  {
+   "id": "valdris",
+   "power": "vengeance",
+   "also": [
+    "war"
+   ],
+   "character": {
+    "wrath": 0.8,
+    "mercy": 0.3,
+    "pride": 0.7,
+    "jealousy": 0.5,
+    "generosity": 0.3,
+    "cunning": 0.3,
+    "aloof": 0.4
+   },
+   "loves": [
+    "oath",
+    "judged",
+    "duel"
+   ],
+   "hates": [
+    "lied",
+    "stole"
+   ],
+   "wants": [
+    "meat"
+   ],
+   "epithets": [
+    "judge"
+   ],
+   "rivals": [],
+   "allies": [],
+   "phase": 1
+  },
+  {
+   "id": "tharn",
+   "power": "sky_storm",
+   "also": [
+    "war"
+   ],
+   "character": {
+    "wrath": 0.7,
+    "mercy": 0.4,
+    "pride": 0.7,
+    "jealousy": 0.5,
+    "generosity": 0.5,
+    "cunning": 0.2,
+    "aloof": 0.3
+   },
+   "loves": [
+    "oath",
+    "duel",
+    "rite"
+   ],
+   "hates": [
+    "lied"
+   ],
+   "wants": [
+    "meat",
+    "ale"
+   ],
+   "epithets": [
+    "thunderer"
+   ],
+   "rivals": [
+    "morrow"
+   ],
+   "allies": [],
+   "phase": 1
+  },
+  {
+   "id": "hedra",
+   "power": "harvest",
+   "also": [
+    "love"
+   ],
+   "character": {
+    "wrath": 0.4,
+    "mercy": 0.7,
+    "pride": 0.3,
+    "jealousy": 0.4,
+    "generosity": 0.8,
+    "cunning": 0.3,
+    "aloof": 0.2
+   },
+   "loves": [
+    "gave_food",
+    "wedding",
+    "rite"
+   ],
+   "hates": [
+    "stole_food"
+   ],
+   "wants": [
+    "bread",
+    "apples"
+   ],
+   "epithets": [
+    "sheaf"
+   ],
+   "rivals": [],
+   "allies": [
+    "orla"
+   ],
+   "phase": 1
+  },
+  {
+   "id": "orla",
+   "power": "hearth",
+   "also": [],
+   "character": {
+    "wrath": 0.3,
+    "mercy": 0.8,
+    "pride": 0.3,
+    "jealousy": 0.3,
+    "generosity": 0.8,
+    "cunning": 0.2,
+    "aloof": 0.2
+   },
+   "loves": [
+    "gave_food",
+    "sang_together",
+    "wedding"
+   ],
+   "hates": [
+    "insulted_someone"
+   ],
+   "wants": [
+    "bread",
+    "ale"
+   ],
+   "epithets": [
+    "hearthkeeper"
+   ],
+   "rivals": [],
+   "allies": [
+    "hedra"
+   ],
+   "phase": 1
+  },
+  {
+   "id": "morrow",
+   "power": "underworld",
+   "also": [
+    "fate"
+   ],
+   "character": {
+    "wrath": 0.4,
+    "mercy": 0.4,
+    "pride": 0.5,
+    "jealousy": 0.3,
+    "generosity": 0.3,
+    "cunning": 0.6,
+    "aloof": 0.8
+   },
+   "loves": [
+    "buried",
+    "told_stories"
+   ],
+   "hates": [
+    "necromancy"
+   ],
+   "wants": [
+    "candle",
+    "bread"
+   ],
+   "epithets": [
+    "ferryman"
+   ],
+   "rivals": [
+    "aurelion"
+   ],
+   "allies": [],
+   "phase": 1
+  },
+  {
+   "id": "senn",
+   "power": "road",
+   "also": [
+    "wine"
+   ],
+   "character": {
+    "wrath": 0.3,
+    "mercy": 0.5,
+    "pride": 0.4,
+    "jealousy": 0.3,
+    "generosity": 0.5,
+    "cunning": 0.9,
+    "aloof": 0.4
+   },
+   "loves": [
+    "told_stories",
+    "played_game",
+    "good_chat"
+   ],
+   "hates": [],
+   "wants": [
+    "ale",
+    "coin"
+   ],
+   "epithets": [
+    "wanderer"
+   ],
+   "rivals": [],
+   "allies": [],
+   "phase": 1
+  }
+ ]
+}

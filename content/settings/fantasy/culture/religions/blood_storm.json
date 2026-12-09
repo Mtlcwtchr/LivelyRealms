@@ -1,0 +1,69 @@
+{
+ "id": "blood_storm",
+ "_doc": "LR-288: вера сеттинга фэнтези (формат content/culture/religions, LR-155/169).",
+ "power": "war",
+ "liks": {
+  "ashlands": [
+   "gorrakh",
+   "uzgra"
+  ],
+  "ironpeaks": [
+   "gorrakh",
+   "uzgra"
+  ],
+  "*": [
+   "gorrakh",
+   "uzgra"
+  ]
+ },
+ "kind": "pantheon",
+ "values": {
+  "martial": 0.6,
+  "honor": 0.3,
+  "freedom": 0.3
+ },
+ "rites": {
+  "duel": 0.04,
+  "good_hunt": 0.03,
+  "rite": 0.05,
+  "won_contest": 0.03
+ },
+ "sins": {
+  "surrendered": 0.08,
+  "lied": 0.02,
+  "necromancy": 0.1
+ },
+ "holy_days": [
+  {
+   "id": "bloodmoon",
+   "day": 60
+  },
+  {
+   "id": "warcall",
+   "day": 160
+  },
+  {
+   "id": "ashfeast",
+   "day": 260
+  }
+ ],
+ "burial": "burn",
+ "clergy": "shaman",
+ "sacred": [
+  "shrine"
+ ],
+ "magic": {
+  "blessed": [
+   "fire",
+   "blood"
+  ],
+  "forbidden": [
+   "light"
+  ]
+ },
+ "zeal": 0.45,
+ "tolerance": 0.25,
+ "goals": {
+  "pray": 0.05
+ }
+}

@@ -1,0 +1,44 @@
+{
+ "_doc": "LR-288: состав поселений сеттинга фэнтези (формат content/species/settle.json).",
+ "default_race": "human",
+ "map": {
+  "culture": "crown_village",
+  "kind": "village"
+ },
+ "realm_templates": {
+  "village": {
+   "culture": "crown_village"
+  },
+  "town": {
+   "culture": "free_city"
+  },
+  "keep": {
+   "culture": "crown_village"
+  },
+  "monastery": {
+   "culture": "crown_village"
+  },
+  "bandit_camp": {
+   "culture": "outlaw_band"
+  },
+  "dwarf_hold": {
+   "culture": "mountain_hold"
+  },
+  "elf_grove": {
+   "culture": "elven_court"
+  },
+  "orc_hold": {
+   "culture": "orc_horde"
+  },
+  "goblin_warren": {
+   "culture": "goblin_warren"
+  },
+  "troll_den": {
+   "culture": "ogre_clan"
+  },
+  "dragon_lair": {
+   "culture": "wyrm_lair"
+  }
+ },
+ "kin_child": "father"
+}

@@ -1,0 +1,64 @@
+{
+ "_doc": "LR-288: правление сеттинга фэнтези (формат content/culture/government, LR-186).",
+ "kind": "government",
+ "id": "sylvan",
+ "belts": [],
+ "cultures": [
+  "elven_court"
+ ],
+ "gov_type": "gov.sylvan.gov_type",
+ "about": "gov.sylvan.about",
+ "ruler": "gov.sylvan.ruler",
+ "council": "gov.sylvan.council",
+ "assembly": null,
+ "offices": [
+  "gov.sylvan.office0",
+  "gov.sylvan.office1",
+  "gov.sylvan.office2",
+  "gov.sylvan.office3"
+ ],
+ "sphere": [
+  "fields"
+ ],
+ "decree": [
+  "feast"
+ ],
+ "locks": [],
+ "water": "gov.sylvan.water",
+ "custom": {
+  "feast": 3
+ },
+ "custom_why": "gov.sylvan.custom",
+ "succession": {
+  "id": "sylvan",
+  "law": "gov.succ.law.sylvan",
+  "order": [
+   "named",
+   "children",
+   "spouse",
+   "siblings",
+   "kin"
+  ],
+  "children": "all",
+  "minors": true,
+  "majority": 50,
+  "regent": [
+   "mother",
+   "widow",
+   "uncle",
+   "eldest_kin"
+  ],
+  "funeral": "gov.succ.funeral.sylvan",
+  "council": {
+   "pass": 0.5,
+   "size": 7,
+   "law": 0.3,
+   "custom": -0.3,
+   "adult": 0.1,
+   "minor": -0.15,
+   "affinity": 0.6,
+   "respect": 0.4
+  },
+  "custom_hurt": 0.15
+ }
+}

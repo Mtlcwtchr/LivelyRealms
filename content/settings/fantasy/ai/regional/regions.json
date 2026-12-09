@@ -1,0 +1,237 @@
+{
+ "_doc": "LR-288: вещи поясов сеттинга фэнтези (формат content/ai/regional/regions.json): век стали, одежда, ремёсла.",
+ "belts": {
+  "heartland": {
+   "metal": "steel",
+   "knowledge": [
+    "craft_fantasy"
+   ],
+   "clothes": {
+    "m": {
+     "tunic": 1,
+     "trousers": 1,
+     "boots": 1,
+     "belt": 1
+    },
+    "f": {
+     "kirtle": 1,
+     "boots": 1,
+     "belt": 1
+    },
+    "child": {
+     "tunic": 1
+    }
+   },
+   "offerings": [
+    "candle",
+    "holy_symbol",
+    "bread",
+    "honey"
+   ],
+   "native": [
+    "kirtle",
+    "surcoat",
+    "hooded_cloak",
+    "plate_armour",
+    "great_helm",
+    "kite_shield",
+    "longsword",
+    "warhammer",
+    "halberd",
+    "candle",
+    "holy_symbol",
+    "steel_bar",
+    "iron_bar",
+    "mail_shirt",
+    "gambeson",
+    "bread",
+    "ale",
+    "cheese"
+   ]
+  },
+  "greenwood": {
+   "metal": "steel",
+   "knowledge": [
+    "craft_fantasy"
+   ],
+   "clothes": {
+    "m": {
+     "tunic": 1,
+     "trousers": 1,
+     "soft_boots": 1,
+     "hooded_cloak": 1
+    },
+    "f": {
+     "tunic": 1,
+     "trousers": 1,
+     "soft_boots": 1,
+     "hooded_cloak": 1
+    },
+    "child": {
+     "tunic": 1
+    }
+   },
+   "offerings": [
+    "honey",
+    "berries",
+    "candle"
+   ],
+   "native": [
+    "hooded_cloak",
+    "longbow",
+    "short_bow",
+    "dagger",
+    "spear",
+    "honey",
+    "berries",
+    "candle"
+   ]
+  },
+  "dales": {
+   "metal": "iron",
+   "knowledge": [
+    "craft_fantasy"
+   ],
+   "clothes": {
+    "m": {
+     "tunic": 1,
+     "trousers": 1,
+     "belt": 1
+    },
+    "f": {
+     "kirtle": 1,
+     "belt": 1
+    },
+    "child": {
+     "tunic": 1
+    }
+   },
+   "offerings": [
+    "bread",
+    "ale",
+    "honey"
+   ],
+   "native": [
+    "kirtle",
+    "hooded_cloak",
+    "ale",
+    "cheese",
+    "bread",
+    "honey",
+    "candle"
+   ]
+  },
+  "ironpeaks": {
+   "metal": "steel",
+   "knowledge": [
+    "craft_fantasy"
+   ],
+   "clothes": {
+    "m": {
+     "tunic": 1,
+     "trousers": 1,
+     "boots": 1,
+     "belt": 1
+    },
+    "f": {
+     "tunic": 1,
+     "apron_dress": 1,
+     "boots": 1,
+     "belt": 1
+    },
+    "child": {
+     "tunic": 1
+    }
+   },
+   "offerings": [
+    "iron_bar",
+    "ale",
+    "holy_symbol"
+   ],
+   "native": [
+    "warhammer",
+    "great_helm",
+    "mail_shirt",
+    "steel_bar",
+    "iron_bar",
+    "axe",
+    "ale",
+    "holy_symbol"
+   ]
+  },
+  "ashlands": {
+   "metal": "iron",
+   "knowledge": [
+    "craft_fantasy"
+   ],
+   "clothes": {
+    "m": {
+     "tunic": 1,
+     "riding_trousers": 1,
+     "soft_boots": 1,
+     "belt": 1
+    },
+    "f": {
+     "tunic": 1,
+     "riding_trousers": 1,
+     "soft_boots": 1,
+     "belt": 1
+    },
+    "child": {
+     "tunic": 1
+    }
+   },
+   "offerings": [
+    "meat",
+    "dried_meat"
+   ],
+   "native": [
+    "axe",
+    "spear",
+    "dagger",
+    "round_shield",
+    "iron_bar",
+    "dried_meat"
+   ]
+  }
+ },
+ "cultures": {
+  "crown_village": {
+   "belt": "heartland"
+  },
+  "free_city": {
+   "belt": "heartland"
+  },
+  "outlaw_band": {
+   "belt": "heartland"
+  },
+  "warden_lodge": {
+   "belt": "greenwood"
+  },
+  "elven_court": {
+   "belt": "greenwood"
+  },
+  "dale_halflings": {
+   "belt": "dales"
+  },
+  "mountain_hold": {
+   "belt": "ironpeaks"
+  },
+  "gnome_warren": {
+   "belt": "ironpeaks"
+  },
+  "ogre_clan": {
+   "belt": "ironpeaks"
+  },
+  "orc_horde": {
+   "belt": "ashlands"
+  },
+  "goblin_warren": {
+   "belt": "ashlands"
+  },
+  "wyrm_lair": {
+   "belt": "ashlands"
+  }
+ },
+ "races": {}
+}

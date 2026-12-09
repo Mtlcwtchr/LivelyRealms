@@ -1,0 +1,162 @@
+{
+ "_merge": true,
+ "styles": {
+  "feudal": {
+   "wall": "daub",
+   "roof": "thatch",
+   "pitch": 0.55,
+   "eave_m": 0.45,
+   "gable_over_m": 0.35,
+   "wall_m": 2.6,
+   "shapes": [
+    "gable",
+    "gable",
+    "hip"
+   ],
+   "trim": "#3b2a1c",
+   "door": "#4a3420",
+   "plinth": "#7c776c",
+   "interior": "#c9b894",
+   "shutters": "#5a3e28",
+   "moss": 0.3,
+   "chimney": 0.6,
+   "porch": 0.3,
+   "materials": {
+    "log": "plank",
+    "plank": "plank",
+    "daub": "daub",
+    "stone": "stone",
+    "brick": "stone"
+   }
+  },
+  "burgher": {
+   "wall": "daub",
+   "roof": "tile",
+   "pitch": 0.75,
+   "eave_m": 0.3,
+   "gable_over_m": 0.25,
+   "wall_m": 3.0,
+   "shapes": [
+    "gable"
+   ],
+   "trim": "#2c1f16",
+   "door": "#5b2e1e",
+   "plinth": "#8a8478",
+   "interior": "#d6c6a2",
+   "shutters": "#2f5a3a",
+   "moss": 0.15,
+   "chimney": 0.8,
+   "porch": 0.2,
+   "materials": {
+    "log": "daub",
+    "plank": "daub",
+    "daub": "daub",
+    "stone": "stone",
+    "brick": "stone"
+   }
+  },
+  "timber": {
+   "wall": "log",
+   "roof": "shingle",
+   "pitch": 0.6,
+   "eave_m": 0.5,
+   "gable_over_m": 0.4,
+   "wall_m": 2.5,
+   "shapes": [
+    "gable"
+   ],
+   "trim": "#2f2418",
+   "door": "#3d2c1a",
+   "plinth": "#6e6a5f",
+   "interior": "#8a6a48",
+   "moss": 0.45,
+   "chimney": 0.4,
+   "porch": 0.6,
+   "materials": {
+    "log": "log",
+    "plank": "plank",
+    "daub": "log",
+    "stone": "stone",
+    "brick": "stone"
+   }
+  },
+  "elven": {
+   "wall": "plank",
+   "roof": "shingle",
+   "pitch": 0.9,
+   "eave_m": 0.6,
+   "gable_over_m": 0.5,
+   "wall_m": 3.2,
+   "shapes": [
+    "gable",
+    "hip"
+   ],
+   "trim": "#c9b37a",
+   "door": "#5d6b3a",
+   "plinth": "#9aa08a",
+   "interior": "#e2d8b8",
+   "shutters": "#6f8a4a",
+   "moss": 0.5,
+   "chimney": 0.0,
+   "porch": 0.8,
+   "materials": {
+    "log": "plank",
+    "plank": "plank",
+    "daub": "plank",
+    "stone": "stone",
+    "brick": "stone"
+   }
+  },
+  "burrow": {
+   "wall": "daub",
+   "roof": "turf",
+   "pitch": 0.25,
+   "eave_m": 0.5,
+   "gable_over_m": 0.3,
+   "wall_m": 2.1,
+   "shapes": [
+    "hip"
+   ],
+   "trim": "#3f2e1c",
+   "door": "#2f6a3a",
+   "plinth": "#7a7466",
+   "interior": "#d8c49a",
+   "shutters": "#b0472e",
+   "moss": 0.6,
+   "chimney": 0.7,
+   "porch": 0.5,
+   "materials": {
+    "log": "daub",
+    "plank": "plank",
+    "daub": "daub",
+    "stone": "stone",
+    "brick": "stone"
+   }
+  },
+  "horde": {
+   "wall": "mud",
+   "roof": "flat",
+   "pitch": 0.0,
+   "eave_m": 0.2,
+   "gable_over_m": 0.15,
+   "wall_m": 2.4,
+   "shapes": [
+    "flat"
+   ],
+   "trim": "#3a2216",
+   "door": "#4b2c1c",
+   "plinth": "#6a5a4a",
+   "interior": "#8a6a4a",
+   "moss": 0.05,
+   "chimney": 0.1,
+   "porch": 0.2,
+   "materials": {
+    "log": "plank",
+    "plank": "plank",
+    "daub": "mud",
+    "stone": "stone",
+    "brick": "mud"
+   }
+  }
+ }
+}

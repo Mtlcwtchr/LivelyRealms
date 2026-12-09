@@ -1,0 +1,112 @@
+{
+ "_doc": "LR-288: лики Сил пояса ironpeaks сеттинга фэнтези (формат content/pantheon/liks).",
+ "belt": "ironpeaks",
+ "liks": [
+  {
+   "id": "durnhal",
+   "power": "forge",
+   "also": [
+    "knowledge"
+   ],
+   "character": {
+    "wrath": 0.6,
+    "mercy": 0.4,
+    "pride": 0.8,
+    "jealousy": 0.5,
+    "generosity": 0.5,
+    "cunning": 0.2,
+    "aloof": 0.4
+   },
+   "loves": [
+    "made_tool",
+    "oath",
+    "rite"
+   ],
+   "hates": [
+    "lied",
+    "stole"
+   ],
+   "wants": [
+    "iron_bar",
+    "ale"
+   ],
+   "epithets": [
+    "anvil"
+   ],
+   "rivals": [],
+   "allies": [
+    "grimma"
+   ],
+   "phase": 1
+  },
+  {
+   "id": "grimma",
+   "power": "underworld",
+   "also": [
+    "hearth"
+   ],
+   "character": {
+    "wrath": 0.4,
+    "mercy": 0.6,
+    "pride": 0.5,
+    "jealousy": 0.4,
+    "generosity": 0.5,
+    "cunning": 0.3,
+    "aloof": 0.6
+   },
+   "loves": [
+    "buried",
+    "told_stories",
+    "rite"
+   ],
+   "hates": [
+    "necromancy"
+   ],
+   "wants": [
+    "ale",
+    "bread"
+   ],
+   "epithets": [
+    "tombmother"
+   ],
+   "rivals": [],
+   "allies": [
+    "durnhal"
+   ],
+   "phase": 1
+  },
+  {
+   "id": "borund",
+   "power": "fate",
+   "also": [
+    "vengeance"
+   ],
+   "character": {
+    "wrath": 0.7,
+    "mercy": 0.3,
+    "pride": 0.6,
+    "jealousy": 0.6,
+    "generosity": 0.3,
+    "cunning": 0.3,
+    "aloof": 0.7
+   },
+   "loves": [
+    "oath",
+    "judged"
+   ],
+   "hates": [
+    "lied",
+    "disowned"
+   ],
+   "wants": [
+    "iron_bar"
+   ],
+   "epithets": [
+    "ledger"
+   ],
+   "rivals": [],
+   "allies": [],
+   "phase": 1
+  }
+ ]
+}
