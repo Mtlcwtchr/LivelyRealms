@@ -53,7 +53,7 @@ std::string settingView(const std::string& content, const std::string& id) {
     for (const char* dir : {"history", "species/cultures", "culture/religions", "culture/government"})
         for (const auto& n : data::listFiles(content + "/" + dir)) copy(std::string(dir) + "/" + n);
     for (const char* f : {"culture/values.json", "culture/traditions.json", "ai/traits.json", "ai/knowledge.json", "ai/fate.json",
-                          "culture/orders.json"})
+                          "culture/orders.json", "culture/doctrines.json"})   // LR-297: doctrines too
         if (data::exists(content + "/" + f)) copy(f);
     return out.generic_string();
 }
