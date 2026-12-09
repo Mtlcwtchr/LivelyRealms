@@ -2250,6 +2250,25 @@
     "G": "b",
     "l": "B"
    }
+  },
+  "spirit": {
+   "sprite": "it_bottle"
+  },
+  "perfume": {
+   "sprite": "it_bottle"
+  },
+  "dye_bath": {
+   "sprite": "it_bowl_food",
+   "recolour": {
+    "o": "r",
+    "y": "r"
+   }
+  },
+  "slop": {
+   "sprite": "it_bowl_food",
+   "recolour": {
+    "o": "z"
+   }
   }
  },
  "forms": {

@@ -1035,6 +1035,56 @@
    "stack": 20,
    "value": 0.2,
    "quality": 0.0
+  },
+  {
+   "id": "slop",
+   "tags": [
+    "food",
+    "dish",
+    "mixture"
+   ],
+   "nutrition": 0.15,
+   "stack": 5,
+   "spoil_days": 1,
+   "value": 0.2,
+   "quality": 0.05,
+   "_part": "LR-282",
+   "_doc": "бурда: смесь, не узнанная ни одним архетипом (craft/mixtures.json)"
+  },
+  {
+   "id": "spirit",
+   "tags": [
+    "drink",
+    "alcohol",
+    "strong"
+   ],
+   "stack": 5,
+   "spoil_days": 365,
+   "value": 3,
+   "quality": 0.5,
+   "_part": "LR-282"
+  },
+  {
+   "id": "perfume",
+   "tags": [
+    "scent",
+    "luxury"
+   ],
+   "stack": 5,
+   "value": 6,
+   "quality": 0.7,
+   "_part": "LR-282"
+  },
+  {
+   "id": "dye_bath",
+   "tags": [
+    "dye"
+   ],
+   "stack": 3,
+   "spoil_days": 7,
+   "value": 1,
+   "quality": 0.3,
+   "_part": "LR-282"
   }
  ]
 }

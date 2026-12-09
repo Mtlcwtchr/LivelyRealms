@@ -1,0 +1,251 @@
+{
+ "_doc": "LR-282: смеси (ai/craft/mixtures.json): архетипы mixture.form.<id> (существительное с родом), вкус mixture.taste.<ось> (прилагательное по роду {form}), действие mixture.eff.<эффект> (хвост имени), новые вещи-итоги смесей. Имя: «{taste} {form} {eff}», напр. «горький отвар от боли».",
+ "mixture.form.slop.name": {
+  "nom": "бурда",
+  "gen": "бурды",
+  "dat": "бурде",
+  "acc": "бурду",
+  "ins": "бурдой",
+  "pre": "бурде",
+  "g": "f"
+ },
+ "mixture.form.burnt_mess.name": {
+  "nom": "горелое месиво",
+  "gen": "горелого месива",
+  "dat": "горелому месиву",
+  "acc": "горелое месиво",
+  "ins": "горелым месивом",
+  "pre": "горелом месиве",
+  "g": "n"
+ },
+ "mixture.form.poison.name": {
+  "nom": "яд",
+  "gen": "яда",
+  "dat": "яду",
+  "acc": "яд",
+  "ins": "ядом",
+  "pre": "яде",
+  "g": "m"
+ },
+ "mixture.form.healing_potion.name": {
+  "nom": "целебное зелье",
+  "gen": "целебного зелья",
+  "dat": "целебному зелью",
+  "acc": "целебное зелье",
+  "ins": "целебным зельем",
+  "pre": "целебном зелье",
+  "g": "n"
+ },
+ "mixture.form.sleeping_draught.name": {
+  "nom": "сонное зелье",
+  "gen": "сонного зелья",
+  "dat": "сонному зелью",
+  "acc": "сонное зелье",
+  "ins": "сонным зельем",
+  "pre": "сонном зелье",
+  "g": "n"
+ },
+ "mixture.form.perfume.name": {
+  "nom": "благовоние",
+  "gen": "благовония",
+  "dat": "благовонию",
+  "acc": "благовоние",
+  "ins": "благовонием",
+  "pre": "благовонии",
+  "g": "n"
+ },
+ "mixture.form.potion.name": {
+  "nom": "зелье",
+  "gen": "зелья",
+  "dat": "зелью",
+  "acc": "зелье",
+  "ins": "зельем",
+  "pre": "зелье",
+  "g": "n"
+ },
+ "mixture.form.spirit.name": {
+  "nom": "крепкий дух",
+  "gen": "крепкого духа",
+  "dat": "крепкому духу",
+  "acc": "крепкий дух",
+  "ins": "крепким духом",
+  "pre": "крепком духе",
+  "g": "m"
+ },
+ "mixture.form.dye_bath.name": {
+  "nom": "красильный отвар",
+  "gen": "красильного отвара",
+  "dat": "красильному отвару",
+  "acc": "красильный отвар",
+  "ins": "красильным отваром",
+  "pre": "красильном отваре",
+  "g": "m"
+ },
+ "mixture.form.ale.name": {
+  "nom": "эль",
+  "gen": "эля",
+  "dat": "элю",
+  "acc": "эль",
+  "ins": "элем",
+  "pre": "эле",
+  "g": "m"
+ },
+ "mixture.form.mead.name": {
+  "nom": "мёд хмельной",
+  "gen": "мёда хмельного",
+  "dat": "мёду хмельному",
+  "acc": "мёд хмельной",
+  "ins": "мёдом хмельным",
+  "pre": "мёде хмельном",
+  "g": "m"
+ },
+ "mixture.form.fruit_wine.name": {
+  "nom": "вино",
+  "gen": "вина",
+  "dat": "вину",
+  "acc": "вино",
+  "ins": "вином",
+  "pre": "вине",
+  "g": "n"
+ },
+ "mixture.form.remedy.name": {
+  "nom": "отвар",
+  "gen": "отвара",
+  "dat": "отвару",
+  "acc": "отвар",
+  "ins": "отваром",
+  "pre": "отваре",
+  "g": "m"
+ },
+ "mixture.form.herbal_tea.name": {
+  "nom": "травяной чай",
+  "gen": "травяного чая",
+  "dat": "травяному чаю",
+  "acc": "травяной чай",
+  "ins": "травяным чаем",
+  "pre": "травяном чае",
+  "g": "m"
+ },
+ "mixture.form.porridge.name": {
+  "nom": "каша",
+  "gen": "каши",
+  "dat": "каше",
+  "acc": "кашу",
+  "ins": "кашей",
+  "pre": "каше",
+  "g": "f"
+ },
+ "mixture.form.stew.name": {
+  "nom": "похлёбка",
+  "gen": "похлёбки",
+  "dat": "похлёбке",
+  "acc": "похлёбку",
+  "ins": "похлёбкой",
+  "pre": "похлёбке",
+  "g": "f"
+ },
+ "mixture.form.soup.name": {
+  "nom": "суп",
+  "gen": "супа",
+  "dat": "супу",
+  "acc": "суп",
+  "ins": "супом",
+  "pre": "супе",
+  "g": "m"
+ },
+ "mixture.form.roast.name": {
+  "nom": "жаркое",
+  "gen": "жаркого",
+  "dat": "жаркому",
+  "acc": "жаркое",
+  "ins": "жарким",
+  "pre": "жарком",
+  "g": "n"
+ },
+ "mixture.form.cooked_dish.name": {
+  "nom": "блюдо",
+  "gen": "блюда",
+  "dat": "блюду",
+  "acc": "блюдо",
+  "ins": "блюдом",
+  "pre": "блюде",
+  "g": "n"
+ },
+ "mixture.form.broth.name": {
+  "nom": "отвар",
+  "gen": "отвара",
+  "dat": "отвару",
+  "acc": "отвар",
+  "ins": "отваром",
+  "pre": "отваре",
+  "g": "m"
+ },
+ "mixture.form.raw_mix.name": {
+  "nom": "сырая смесь",
+  "gen": "сырой смеси",
+  "dat": "сырой смеси",
+  "acc": "сырую смесь",
+  "ins": "сырой смесью",
+  "pre": "сырой смеси",
+  "g": "f"
+ },
+ "mixture.taste.sweet": "сладк{form:g|ий|ая|ое|ие}",
+ "mixture.taste.salty": "солён{form:g|ый|ая|ое|ые}",
+ "mixture.taste.sour": "кисл{form:g|ый|ая|ое|ые}",
+ "mixture.taste.bitter": "горьк{form:g|ий|ая|ое|ие}",
+ "mixture.taste.umami": "наварист{form:g|ый|ая|ое|ые}",
+ "mixture.taste.rich": "жирн{form:g|ый|ая|ое|ые}",
+ "mixture.taste.fresh": "свеж{form:g|ий|ая|ее|ие}",
+ "mixture.taste.warm": "согревающ{form:g|ий|ая|ее|ие}",
+ "mixture.taste.spicy": "остр{form:g|ый|ая|ое|ые}",
+ "mixture.taste.pungent": "ядрён{form:g|ый|ая|ое|ые}",
+ "mixture.eff.pain_relief": "от боли",
+ "mixture.eff.tonic": "для бодрости",
+ "mixture.eff.sedative": "на сон грядущий",
+ "mixture.eff.antiseptic": "от заразы",
+ "mixture.eff.digestive": "для живота",
+ "mixture.eff.poison": "с отравой",
+ "mixture.eff.aspect.life": "жизни",
+ "mixture.eff.aspect.sleep": "сна",
+ "mixture.eff.aspect.mind": "разума",
+ "mixture.eff.aspect.fire": "огня",
+ "mixture.eff.aspect.shadow": "тени",
+ "mixture.eff.aspect.light": "света",
+ "mixture.name": "{taste} {form} {eff}",
+ "item.slop.name": {
+  "nom": "бурда",
+  "gen": "бурды",
+  "dat": "бурде",
+  "acc": "бурду",
+  "ins": "бурдой",
+  "pre": "бурде",
+  "g": "f"
+ },
+ "item.spirit.name": {
+  "nom": "крепкий дух",
+  "gen": "крепкого духа",
+  "dat": "крепкому духу",
+  "acc": "крепкий дух",
+  "ins": "крепким духом",
+  "pre": "крепком духе",
+  "g": "m"
+ },
+ "item.perfume.name": {
+  "nom": "благовоние",
+  "gen": "благовония",
+  "dat": "благовонию",
+  "acc": "благовоние",
+  "ins": "благовонием",
+  "pre": "благовонии",
+  "g": "n"
+ },
+ "item.dye_bath.name": {
+  "nom": "красильный отвар",
+  "gen": "красильного отвара",
+  "dat": "красильному отвару",
+  "acc": "красильный отвар",
+  "ins": "красильным отваром",
+  "pre": "красильном отваре",
+  "g": "m"
+ }
+}

@@ -91,7 +91,9 @@ const std::vector<std::string>& propNames() {
                                             "sugar",    "toxic",     "tacky",   "workable", "warmth",  "cover",
                                             "waterproof",
                                             // AL-117: how well the stuff carries aspects, how much power it holds
-                                            "conductivity", "mana_capacity"};
+                                            "conductivity", "mana_capacity",
+                                            // LR-282: how readily it boils off (distilling)
+                                            "volatility"};
     return v;
 }
 
