@@ -8,7 +8,9 @@
 #include "sim/content.hpp"
 #include "sim/data_fs.hpp"
 #include "sim/factors.hpp"
+#include "sim/firefight.hpp"
 #include "sim/influences.hpp"
+#include "sim/social_chain.hpp"
 #include "sim/world.hpp"
 
 namespace lr::sim {
@@ -16,7 +18,7 @@ namespace lr::sim {
 namespace {
 
 const std::set<std::string> kLeaves = {"move", "perform", "effects", "influences", "anim", "duty"};
-const std::set<std::string> kDuties = {"firefight"};
+const std::set<std::string> kDuties = {"firefight", "social"};
 
 std::string headOf(const std::string& leaf) { return leaf.substr(0, leaf.find(':')); }
 std::string argOf(const std::string& leaf) {
@@ -62,6 +64,7 @@ BtBook loadBt(const std::string& dir) {
     BtBook b;
     b.trees["goto"] = builtIn("goto", {"move"});
     b.trees["act"] = builtIn("act", {"perform", "effects", "influences"});
+    b.trees["social"] = builtIn("social", {"duty:social"});
     const std::string path = dir + "/bt.json";
     if (dir.empty() || !data::exists(path)) return b;
     Json j;
@@ -134,6 +137,13 @@ BtStatus tickBt(World& w, Character& c, const BtTree& t) {
         ++c.ai.fsm.btStep;
     }
     return BtStatus::Success;
+}
+
+BtStatus btDuty(World& w, Character& c, const std::string& duty) {
+    // the fire crew: Running while the person is of the crew and there is fire to fight
+    if (duty == "firefight") return firefighting(w, c) ? BtStatus::Running : BtStatus::Success;
+    if (duty == "social") return socialDuty(w, c);
+    return BtStatus::Failure;
 }
 
 void onInfluence(const std::string& kind, InfluenceHandler fn) { handlers()[kind].push_back(std::move(fn)); }

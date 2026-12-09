@@ -70,7 +70,9 @@ const BtBook& btBook(const Content& ct);
 BtStatus btMove(World& w, Character& c);
 BtStatus btPerform(World& w, Character& c);
 BtStatus btEffects(World& w, Character& c);
-// duty:<name> - a standing duty the body carries out until released (firefight: AL-115, firefight.cpp).
+// duty:<name> - a standing duty the body carries out until released (bt.cpp): firefight - the
+// fire crew's work (AL-115, firefight.cpp); social - the actor's side of a social chain drives
+// the pair through its stages, the act's effects and influences at its end (AL-40, social_chain.cpp).
 BtStatus btDuty(World& w, Character& c, const std::string& duty);
 // A leaf name as written in bt.json (anim:<clip> by its head) is one of the leaves above.
 bool btLeafKnown(const std::string& leaf);

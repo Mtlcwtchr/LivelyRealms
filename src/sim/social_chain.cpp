@@ -4,6 +4,7 @@
 #include "sim/social_talk.hpp"
 #include "sim/talk_circle.hpp"
 #include "sim/data_fs.hpp"
+#include "sim/bt.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -716,7 +717,10 @@ SocialStep tickSocial(World& w, Character& c, std::string& why) {
     }
     if (l.phase == "done") {
         Character* t = partnerOf(w, c);
-        if (t) applyEffects(w, c, *d, nullptr, t);
+        if (t) {
+            applyEffects(w, c, *d, nullptr, t);
+            fireInfluences(w, c, *d, nullptr, t);   // LR-269: the act's influence nodes, as the act tree's leaf
+        }
         release(w, c);
         return SocialStep::Done;
     }
@@ -842,6 +846,7 @@ SocialStep tickSocial(World& w, Character& c, std::string& why) {
         }
         // The act itself: its catalog effects, chance, risks, witnesses (LR-204: an apology's verdict).
         applyEffects(w, c, *d, nullptr, t);
+        fireInfluences(w, c, *d, nullptr, t);   // LR-269: the act's influence nodes, as the act tree's leaf
         // AL-73: a talk that fell flat (the act's chance) gets the other's reaction aloud
         if (sc->talkOnly)
             for (auto it = c.ai.trace.rbegin(); it != c.ai.trace.rend() && it->tick == w.now(); ++it)
@@ -1003,5 +1008,22 @@ bool handle(World& w, Command& cmd) {
 } // namespace
 
 void installSocial(World& w) { w.addCommandHandler(handle); }
+
+namespace {
+thread_local std::string tDutyWhy;
+}
+
+BtStatus socialDuty(World& w, Character& c) {
+    tDutyWhy.clear();
+    switch (tickSocial(w, c, tDutyWhy)) {
+    case SocialStep::Running: return BtStatus::Running;
+    case SocialStep::Done: return BtStatus::Success;
+    default:
+        if (tDutyWhy.empty()) tDutyWhy = "social.ended";
+        return BtStatus::Failure;
+    }
+}
+
+const std::string& socialDutyWhy() { return tDutyWhy; }
 
 } // namespace lr::sim
