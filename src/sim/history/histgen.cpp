@@ -4,6 +4,7 @@
 // one seed gives the same chronicle and snapshot digest in both. Keep it so: change the
 // reference and this file together, and re-run tests/data/history/make_expected.py.
 #include "sim/history/histgen.hpp"
+#include "sim/fate.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -456,6 +457,11 @@ public:
     std::map<Key2, int> contactYears;
     std::map<std::string, std::string> prophets;   // person -> the sect they preach
     std::size_t yearFirstEvent = 0;
+    // LR-289: the fateful events (fate.hpp); off for the reference world
+    bool fateOn = false;
+    fate::Rules FR;
+    fate::State FS;
+    std::size_t fateFromEv = 0;
     std::map<std::string, std::map<std::string, double>> valTraitK, valKnowK;
 
     History(const HistInput& in, std::uint64_t seed_, int years_)
@@ -502,6 +508,11 @@ public:
                     for (const auto& [v, w] : j.items()) tradValues[id][v] = w.get<double>();
         }
         drift = R.contains("drift") && !in.game.is_null();
+        if (!in.fate.is_null()) {
+            FR = fate::parseRules(fate::J::parse(in.fate.dump()));
+            fateOn = FR.loaded && FR.enabled;
+            if (Hc.contains("fate_intensity") && Hc.at("fate_intensity").is_number()) FR.intensity = Hc.at("fate_intensity").get<double>();
+        }
         if (drift) Dr = &R.at("drift");
     }
 
@@ -1154,6 +1165,7 @@ public:
             const double tools = known.count("toolmaking") ? 1.0 : E.at("no_tools_mult").get<double>();
             const double local = (r("harvest", sid) - 0.5) * hv;
             double prod = std::min(work.value() * tools, s.cap) * (1 + wv + local);
+            if (fateOn) prod *= fate::harvestMult(FR, FS, sid, s.cx * map.cellM / 1000.0, s.cy * map.cellM / 1000.0, y);
             prod = std::max(prod, need(sid) * E.at("forage_floor").get<double>());
             bool gran = false;
             for (const auto& [bid, b] : bld)
@@ -2808,10 +2820,161 @@ public:
             feudDecay();
             politics();
             migration();
+            if (fateOn) fateYear();
             if (drift) cultureYear();
             decay();
             stats.push_back(collect());
         }
+    }
+
+    // ---------------------------------------------------------------- LR-289: fate
+    // The year as the fate core sees it: the settlements, what befell them since the last
+    // step (deaths, raids, sacrilege, famine), their piety and people.
+    void fateYear() {
+        fate::View v;
+        v.seed = seed;
+        v.now = y;
+        v.dt = 1.0;
+        v.setting = Hc.value("setting", std::string());
+        std::map<std::string, int> deaths, raided, sacr;
+        for (std::size_t i = fateFromEv; i < events.size(); ++i) {
+            const Event& e = events[i];
+            const std::string at = e.place ? *e.place : std::string();
+            if (e.type == "death") ++deaths[at];
+            else if (e.type == "raid" && e.args.contains("place2") && e.args.at("place2").contains("id"))
+                ++raided[e.args.at("place2").at("id").get<std::string>()];
+            else if (e.type == "murder" || e.type == "heresy" || e.type == "coup" || e.type == "faith_converted") ++sacr[at];
+        }
+        for (const auto& sid : aliveSt()) {
+            const Settlement& s = st.at(sid);
+            fate::Site x;
+            x.id = sid;
+            x.x = s.cx * map.cellM / 1000.0;
+            x.y = s.cy * map.cellM / 1000.0;
+            for (const auto& q : residents(sid)) {
+                const Person& p = pp(q);
+                x.people.push_back({q, p.traits, grown(p)});
+                ++x.pop;
+                x.adults += grown(p) ? 1 : 0;
+            }
+            x.deaths = deaths[sid];
+            x.raided = raided[sid];
+            x.sacrilege = sacr[sid];
+            auto fi = famine.find(sid);
+            x.famine = fi == famine.end() ? 0.0 : fi->second;
+            x.piety = drift ? s.piety : 0.5;
+            v.sites.push_back(std::move(x));
+        }
+        fate::Out out = fate::step(FR, FS, v);
+        for (const auto& c : out.chron) fateEmit(c);
+        for (const auto& e : out.eff) fateApply(e);
+        fateFromEv = events.size();
+    }
+
+    void fateEmit(const fate::Chron& c) {
+        OJ args = OJ::object();
+        for (const auto& [k, val] : c.args.items()) {
+            if ((k == "a" || k == "b") && val.is_string()) {
+                if (!people.count(val.get<std::string>())) continue;
+                args[k] = P(val.get<std::string>());
+            } else if ((k == "place" || k == "place2") && val.is_string()) {
+                if (!st.count(val.get<std::string>())) continue;
+                args[k] = S(val.get<std::string>());
+            } else if (k == "threat" || k == "faction" || k == "anchor") {
+                args[k] = T(k.c_str(), val.get<std::string>());
+            } else {
+                args[k] = OJ::parse(val.dump());
+            }
+        }
+        Event ev;
+        ev.id = fmtId("e", int(events.size()) + 1, 5);
+        ev.y = y;
+        ev.season = kSeasons[shash(seed, y, events.size()) % 4];
+        ev.type = c.type;
+        ev.key = "hist.ev." + c.type;
+        if (c.type == "fate_strike" && c.args.value("how", "") == "held") ev.key += ".held";
+        ev.args = std::move(args);
+        ev.sig = pyRound(c.sig, 4);
+        if (!c.site.empty() && st.count(c.site)) ev.place = c.site;
+        for (const auto& [pid, role] : c.who)
+            if (alive(pid)) ev.who.push_back({pid, role});
+        ev.known = c.known;
+        events.push_back(std::move(ev));
+        stat(c.type);
+        Event& e = events.back();
+        if (!c.mem.empty()) remember(e, c.mem);
+        if (c.legend && e.place && st.count(*e.place)) st.at(*e.place).legends.push_back(e.id);
+    }
+
+    void fateApply(const fate::Effect& e) {
+        if (!st.count(e.site) || st.at(e.site).status != "alive") return;
+        Settlement& s = st.at(e.site);
+        const std::string tag = e.kind + e.cause + std::to_string(events.size());
+        if (e.kind == "deaths") {
+            auto pool = residents(e.site);
+            const double want = e.v * double(pool.size());
+            int n = int(want) + (r("fd", e.site, tag) < want - int(want) ? 1 : 0);
+            std::sort(pool.begin(), pool.end(), [&](const std::string& a, const std::string& b) {
+                return shash(seed, y, tag, a) < shash(seed, y, tag, b);
+            });
+            const std::string cause = e.cause.empty() ? std::string("calamity") : e.cause;
+            for (const auto& q : pool) {
+                if (n <= 0) break;
+                if (!alive(q)) continue;
+                kill(q, cause);
+                --n;
+            }
+        } else if (e.kind == "kill") {
+            if (people.count(e.person) && alive(e.person)) kill(e.person, e.cause.empty() ? std::string("calamity") : e.cause);
+        } else if (e.kind == "exile") {
+            if (!people.count(e.person) || !alive(e.person) || pp(e.person).settle != e.site) return;
+            const std::string judge = s.chief;
+            if (judge.empty() || judge == e.person) kill(e.person, e.cause);
+            else exile(e.site, judge, e.person);
+        } else if (e.kind == "food") {
+            s.stock *= std::max(0.0, 1.0 - e.v);
+        } else if (e.kind == "ruin") {
+            for (auto& [bid, b] : bld)
+                if (b.settle == e.site && b.state == "standing") b.condition = std::max(0.0, b.condition - e.v);
+        } else if (e.kind == "flee") {
+            std::vector<std::string> dst;
+            for (const auto& x : aliveSt())
+                if (x != e.site) dst.push_back(x);
+            if (dst.empty()) return;
+            std::sort(dst.begin(), dst.end(), [&](const std::string& a, const std::string& b) {
+                const double da = distM(a, e.site), db = distM(b, e.site);
+                if (da != db) return da > db;
+                return a < b;
+            });
+            const std::string d = dst[0];
+            std::vector<std::string> hs = s.households;
+            std::sort(hs.begin(), hs.end());
+            for (const auto& hid : hs) {
+                Household& h = hh.at(hid);
+                if (h.head.empty() || chiefIn(hid) || r("fflee", hid, tag) >= e.v) continue;
+                eraseOne(st.at(e.site).households, hid);
+                st.at(d).households.push_back(hid);
+                h.settle = d;
+                for (const auto& q : h.members) pp(q).settle = d;
+                if (!h.house.empty()) bld.at(h.house).owner.clear();
+                h.house.clear();
+                emit("migrated", OJ{{"a", P(h.head)}, {"place", S(e.site)}, {"place2", S(d)}}, d, {{h.head, "head"}},
+                     "hist.ev.migrated.fate");
+            }
+        } else if (e.kind == "piety") {
+            if (drift) s.piety = clampd(s.piety + e.v, 0.0, 1.0);
+        } else if (e.kind == "drift") {
+            if (drift && e.drift.is_object()) applyEffect(s, OJ::parse(e.drift.dump()));
+        } else if (e.kind == "ally") {
+            if (!st.count(e.site2)) return;
+            auto it = srel.find(key2(e.site, e.site2));
+            if (it != srel.end()) it->second = std::max(0.0, it->second - e.v);
+        }
+    }
+
+    OJ fateSnapshot() const {
+        OJ o = OJ::parse(fate::toJson(FS).dump());
+        return o;
     }
 
     // ---------------------------------------------------------------- the snapshot
@@ -3078,6 +3241,7 @@ public:
             }
             snap["faiths"] = fj;
         }
+        if (fateOn) snap["fate"] = fateSnapshot();
         snap["conflicts"] = conf;
         snap["starts"] = starts_;
         snap["repairs"] = repairs;
@@ -3485,6 +3649,11 @@ void loadGameCultures(HistInput& in, const std::string& contentDir) {
             g["traditions"][t.at("id").get<std::string>()] = t.value("values", OJ::object());
     }
     in.game = std::move(g);
+}
+
+void loadFate(HistInput& in, const std::string& contentDir) {
+    const std::string p = contentDir + "/ai/fate.json";
+    if (std::filesystem::exists(p)) in.fate = readJson(p);
 }
 
 HistResult generateHistory(const HistInput& in, std::optional<std::uint64_t> seed, std::optional<int> years) {

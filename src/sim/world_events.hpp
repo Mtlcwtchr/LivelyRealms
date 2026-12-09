@@ -1,0 +1,29 @@
+#pragma once
+// LR-289 (towards LR-269 stage 5 "world events as nodes"): a world event - a phenomenon of
+// fate.hpp, a threat striking - sets off its influence nodes the way an act's `influences`
+// leaf does (bt.hpp fireInfluences), but without an actor or an act: the place and the
+// people it touched. Nodes of kind "event" live in content/ai/catalog/evt_*.json:
+//   {"id", "kind": "event", "applies": [...], "influences": [...], "topics": [...],
+//    "memory": {"type", "valence", "salience"}}   - what the touched people keep of it
+// Handlers by node kind; the built-in one for "event" writes the memory. Stage 5 of
+// LR-269 lifts this into the common pipeline.
+#include <functional>
+#include <string>
+#include <vector>
+
+#include "sim/core.hpp"
+
+namespace lr::sim {
+
+class World;
+struct InfluenceNode;
+
+using WorldEventHandler =
+    std::function<void(World& w, const InfluenceNode& n, EntityId place, const std::vector<EntityId>& who)>;
+void onWorldEvent(const std::string& kind, WorldEventHandler fn);
+
+// Sets off `ids` and every node they lead to; returns the ids of the nodes fired.
+std::vector<std::string> fireWorldEvent(World& w, const std::vector<std::string>& ids, EntityId place,
+                                        const std::vector<EntityId>& who);
+
+} // namespace lr::sim
