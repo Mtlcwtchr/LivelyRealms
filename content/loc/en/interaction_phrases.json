@@ -304,5 +304,6 @@
  "interaction.give_hazelnuts_share.phrase": "bring the neighbours hazelnuts",
  "interaction.fight_fire.phrase": "fight the fire",
  "interaction.dig_out.phrase": "dig",
- "interaction.shore_up.phrase": "put up a prop"
+ "interaction.shore_up.phrase": "put up a prop",
+ "interaction.craft:pickaxe.phrase": "make a pickaxe"
 }

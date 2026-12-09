@@ -30,6 +30,9 @@ struct WorldObject {
     double yaw = 0.0;
     bool faced = false;
     int storey = 0;   // AL-81: the storey of a building it stands on (0 = the ground)
+    // LR-309: a thing under the ground (in a cellar, a cave): the floor's height (m) it stands on
+    bool under = false;
+    double floorZ = 0.0;
     EntityId reservedBy = kNone;
     Tick reservedUntil = 0;
     bool reservedFor(EntityId who, Tick now) const { return reservedBy != kNone && reservedBy != who && now < reservedUntil; }

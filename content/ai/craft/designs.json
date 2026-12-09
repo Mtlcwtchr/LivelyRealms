@@ -3405,6 +3405,71 @@
    ]
   },
   {
+   "id": "pickaxe",
+   "form": "pickaxe",
+   "steps": [
+    {
+     "process": "smelt",
+     "slots": {
+      "ore": [
+       "mat:bog_iron_ore"
+      ],
+      "fuel": [
+       "mat:charcoal"
+      ]
+     }
+    },
+    {
+     "process": "hammer",
+     "shape": "bar",
+     "slots": {
+      "work": [
+       "step:1"
+      ]
+     }
+    },
+    {
+     "process": "hammer",
+     "shape": "bar",
+     "slots": {
+      "work": [
+       "step:2"
+      ]
+     }
+    },
+    {
+     "process": "hammer",
+     "shape": "pick_head",
+     "slots": {
+      "work": [
+       "step:3"
+      ]
+     }
+    },
+    {
+     "process": "carve",
+     "shape": "shaft",
+     "len": 3,
+     "slots": {
+      "work": [
+       "mat:ash_wood"
+      ]
+     }
+    },
+    {
+     "process": "join",
+     "slots": {
+      "a": [
+       "step:4"
+      ],
+      "b": [
+       "step:5"
+      ]
+     }
+    }
+   ]
+  },
+  {
    "id": "tallow_candle",
    "form": "candle",
    "steps": [

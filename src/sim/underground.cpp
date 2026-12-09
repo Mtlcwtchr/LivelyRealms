@@ -95,6 +95,7 @@ UnderConfig UnderConfig::fromJson(const Json& j) {
             u.perM3 = m.value("per_m3", 0.0);
             u.supportRadiusM = m.value("support_radius_m", 0.0);
             u.rots = m.value("rots", false);
+            u.climb = m.value("climb", false);
             c.materials.push_back(u);
         }
     }
@@ -382,6 +383,11 @@ Json Underground::toJson() const {
         cs.push_back({{"c", {c.cx, c.cy, c.cz}}, {"mat", rleArr(c.mat)}, {"state", rleArr(c.state)}});
     Json out = {{"chunks", std::move(cs)}};
     if (!watch.empty()) out["watch"] = watch;   // LR-307
+    if (!buried.empty()) {   // LR-309
+        Json b = Json::array();
+        for (const auto& [id, t] : buried) b.push_back({id, t});
+        out["buried"] = std::move(b);
+    }
     if (!digs.empty()) {   // LR-308
         Json ds = Json::array();
         for (const auto& [id, d] : digs)
@@ -399,6 +405,9 @@ void Underground::fromJson(const Json& j) {
     beltKnown = false;
     watch.clear();
     if (j.contains("watch")) watch = j["watch"].get<std::set<std::int64_t>>();
+    buried.clear();
+    for (const auto& b : j.value("buried", Json::array()))   // LR-309
+        if (b.is_array() && b.size() == 2) buried[b[0].get<EntityId>()] = b[1].get<Tick>();
     digs.clear();
     for (const auto& dj : j.value("digs", Json::array())) {   // LR-308
         DigPlan d;

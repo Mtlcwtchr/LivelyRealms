@@ -200,6 +200,14 @@ struct Plan {
     bool valid() const { return !steps.empty(); }
 };
 
+// LR-309: one point of a walk that goes under the ground (sim/under_nav): where, the floor's
+// height, and whether it is under the surface (false: on the relief).
+struct WayPoint {
+    Vec2 xy;
+    double z = 0.0;
+    bool under = false;
+};
+
 struct FsmState {
     std::string state = "Idle";
     std::string interaction;
@@ -213,6 +221,8 @@ struct FsmState {
     std::string bt;
     int btStep = 0;
     bool missed = false;
+    // LR-309: the way of a walk under the ground, next point first (not saved: a load finds it again)
+    std::vector<WayPoint> way;
 };
 
 // A social chain this character takes part in (sim/social_chain.hpp, AL-40):
@@ -422,6 +432,10 @@ struct Character {
     std::vector<Wound> wounds;
     std::vector<Injury> injuries;
     Vec2 pos;
+    // LR-309: under the ground (sim/under_nav): the floor's height (m) where one stands; on the
+    // surface (the default) the relief's height holds and floorZ is not read
+    bool under = false;
+    double floorZ = 0.0;
     // AL-108: where the character looks (a unit vector, +y = south on the map):
     // at the target of the act going on, else where it walks (faceAll in the
     // AI tick). Not saved: the first tick after a load sets it again.

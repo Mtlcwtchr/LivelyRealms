@@ -12,5 +12,13 @@
  "dig.kind.cellar": "cellar",
  "dig.kind.mine": "mine",
  "dig.kind.crypt": "crypt",
- "dig.kind.tunnel": "tunnel"
+ "dig.kind.tunnel": "tunnel",
+ "chronicle.under_collapse": "A roof fell in under the ground",
+ "chronicle.cave_in": "{who} was caught in a cave-in",
+ "cause.cave_in.name": "a cave-in",
+ "cause.buried.name": "buried alive",
+ "item.pickaxe.name": "pickaxe",
+ "form.pickaxe.name": "pickaxe",
+ "shape.pick_head.name": "pick head",
+ "interaction.craft:pickaxe.name": "make: pickaxe"
 }

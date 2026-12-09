@@ -125,8 +125,13 @@ TEST(lr_dig_rock_needs_a_tool) {
     CHECK_EQ(digWork(w, *me, *w.object(site), &blocked), 0);
     CHECK(blocked);
     me->inventory["hammer"] = 1;
-    CHECK(digPower(w, *me, m) > 0.0);
+    const double byHammer = digPower(w, *me, m);
+    CHECK(byHammer > 0.0);
     CHECK_EQ(digValue(w, *me, "work"), 1.0);
+    // the pickaxe is the tool for rock: it does more than the hammer
+    me->inventory["pickaxe"] = 1;
+    CHECK(digPower(w, *me, m) > byHammer);
+    me->inventory.erase("pickaxe");
     int dug = 0;
     for (int i = 0; i < 40 && w.underground().digs.at(site).done < 8; ++i) dug += digWork(w, *me, *w.object(site), &blocked);
     CHECK_EQ(dug, 8);

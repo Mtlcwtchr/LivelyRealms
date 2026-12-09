@@ -16,6 +16,7 @@
 #include "sim/ai.hpp"
 #include "sim/collapse.hpp"
 #include "sim/underground_dig.hpp"
+#include "sim/under_nav.hpp"
 #include "sim/bt.hpp"
 #include "sim/world_events.hpp"
 #include "sim/ambient.hpp"
@@ -238,11 +239,51 @@ const BtBook& btBook(const Content& ct) {
     return ct.bt ? *ct.bt : builtIn;
 }
 
+// LR-309: where a walk goes: the target's own place when it is under the ground, else the dest.
+Place walkGoal(const World& w, const FsmState& f) {
+    if (const WorldObject* o = w.object(f.target); o && o->under) return placeOf(*o);
+    if (const Character* t = w.character(f.target); t && t->under) return placeOf(*t);
+    return {f.dest, false, 0.0};
+}
+
+// LR-309: a walk that starts or ends under the ground goes by the voxels (sim/under_nav);
+// false: neither end is under, the old walk goes on.
+bool underWalk(World& w, Character& c, FsmState& f, BtStatus& st) {
+    const Place to = walkGoal(w, f);
+    if (!c.under && !to.under && f.way.empty()) return false;
+    if (underBuried(w, c.id)) {
+        replanStep(w, c, "fsm.lost:buried");
+        st = BtStatus::Failure;
+        return true;
+    }
+    if (f.way.empty()) {
+        const Place at = placeOf(c);
+        if (sameLevel(at, to) && dist(at.xy, to.xy) < 0.3) {
+            trace(w, c, 'F', "fsm.arrived", {{"target", f.target}});
+            st = BtStatus::Success;
+            return true;
+        }
+        if (!underWay(w, at, to, f.way)) {
+            replanStep(w, c, "fsm.lost:no_way");
+            st = BtStatus::Failure;
+            return true;
+        }
+    }
+    if (walkWay(c, f.way, walkOf(w, c) / w.substeps())) {
+        trace(w, c, 'F', "fsm.arrived", {{"target", f.target}});
+        st = BtStatus::Success;
+        return true;
+    }
+    st = BtStatus::Running;
+    return true;
+}
+
 // Leaf `move`: walk to the goto's target. Success on arrival.
 BtStatus btMove(World& w, Character& c) {
     AiState& ai = c.ai;
     FsmState& f = ai.fsm;
     const AiConfig& cfg = w.content().config;
+    if (BtStatus st; underWalk(w, c, f, st)) return st;   // LR-309
     // A moving target (a person, a herd): follow it, stop at the reach of
     // the act that comes next; give up after a long chase.
     if (Character* tc = w.character(f.target); tc && tc->id != c.id) {
@@ -457,7 +498,10 @@ Start startAction(World& w, Character& c, std::string& why) {
         // one pets the goats, talks to a neighbour, from a step away).
         const double reach = approachOf(w, *d, o);
         const double dd = dist(c.pos, tp);
-        if (dd <= workReachOf(w, *d, o)) {
+        // LR-309: under the ground and on the surface are not in reach of each other
+        const Place tPlace = o ? placeOf(*o) : (w.character(t) ? placeOf(*w.character(t)) : Place{tp, false, 0.0});
+        const bool level = sameLevel(placeOf(c), tPlace);
+        if (dd <= workReachOf(w, *d, o) && level) {
             p.actionIndex++;
             return Start::Instant;
         }
