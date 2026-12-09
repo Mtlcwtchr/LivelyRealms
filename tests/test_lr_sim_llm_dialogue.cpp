@@ -1,7 +1,9 @@
 // LR-298: the language model of the talk (src/sim/llm_dialogue, src/client2d/llm2d): the
 // providers' requests and answers, the answer's parsing, the intents' whitelist and caps, the
 // broker, and the talk window with a mock model. No network: a mock transport answers.
+#include <algorithm>
 #include <cstdlib>
+#include <set>
 #include <string>
 
 #include "client2d/llm2d.hpp"
@@ -538,4 +540,62 @@ TEST(lr_llm_circle_line_to_its_own_listener) {
     (void)m;
     b.configure(false, cfgOf("local"));
     b.clear();
+}
+
+// LR-329: the player's words may do the acts of free_speech.extra_acts too, offered only when the
+// button could do them (actsJson's check), and what the model picks goes through the same perform
+TEST(lr_llm_free_speech_extra_acts_as_buttons) {
+    World w = village();
+    auto [me, other] = pair2(w);
+    c2::ViewText t;
+    t.loc = &fx().loc;
+    t.lang = "ru";
+    c2::ActCatalog acts = c2::ActCatalog::make(w, fx().wheel);
+    c2::TalkCatalog cat = c2::TalkCatalog::make(fx().wheel);
+    const llm::Rules& R = llm::rules(w.content());
+    CHECK(!R.freeActs.empty());
+    CHECK(std::find(R.freeActs.begin(), R.freeActs.end(), "invite_follow") != R.freeActs.end());
+    const Json opts = c2::freeOptionsFor(w, t, acts, cat, me, other);
+    std::set<std::string> offered;
+    for (const auto& a : opts["acts"]) offered.insert(a["act"].get<std::string>());
+    // every extra act: offered exactly when its button can (a parametric one: through its choices)
+    c2::ActCatalog more;
+    more.personActs = R.freeActs;
+    int can = 0, cannot = 0;
+    std::string blocked;
+    for (const auto& a : c2::actsJson(w, t, more, me, other)) {
+        const std::string id = a["id"].get<std::string>();
+        if (a.contains("choices")) continue;
+        if (a["can"].get<bool>()) {
+            ++can;
+            CHECK(offered.count(id) == 1);
+        } else {
+            ++cannot;
+            CHECK(offered.count(id) == 0);
+            if (blocked.empty()) blocked = id;
+        }
+    }
+    CHECK(can > 0);
+    // the wheel's acts are there as before
+    const Json talk = c2::talkJson(w, t, acts, cat, me, other, "");
+    for (const auto& sp : talk["spheres"])
+        for (const auto& a : sp["acts"])
+            if (a.value("can", false) && !a.contains("choices")) CHECK(offered.count(a["id"].get<std::string>()) == 1);
+    // a pick the button could not do is not done by words either: the sim's own check refuses it
+    if (!blocked.empty()) {
+        llm::Broker& b = llm::broker();
+        b.clear();
+        b.configure(true, cfgOf("local"));
+        Json o2 = opts;
+        o2["acts"].push_back({{"act", blocked}, {"name", blocked}});   // as if offered by mistake
+        CHECK(c2::llmSayFree(w, t, b, me, other, "Сделай это", o2).empty());
+        llm::pump(b, [&](const llm::HttpRequest&, int) { return openaiAnswer("{\"pick\":{\"act\":\"" + blocked + "\"}}"); });
+        c2::llmApplyDone(w, t, b);
+        const std::string res = b.free(me, other)["result"].get<std::string>();
+        CHECK(res != "act");
+        CHECK(res != "none");
+        b.configure(false, cfgOf("local"));
+        b.clear();
+    }
+    (void)cannot;
 }

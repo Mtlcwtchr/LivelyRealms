@@ -261,6 +261,10 @@ Rules Rules::fromJson(const Json& j) {
     R.queueTtlHours = L.value("queue_ttl_hours", R.queueTtlHours);
     R.memoryWeight = L.value("memory_weight", R.memoryWeight);
     R.pendingMax = L.value("pending_max", R.pendingMax);
+    {
+        const Json fs = j.value("free_speech", Json::object());   // a local copy: items() of a temporary dangles
+        R.freeActs = strLines(fs.value("extra_acts", Json::array()));
+    }
     return R;
 }
 

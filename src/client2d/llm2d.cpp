@@ -352,14 +352,32 @@ int llmApplyDone(World& w, const ViewText& t, llm::Broker& b) {
     return n;
 }
 
+namespace {
+// LR-329: an act the words may do, as the button would: only one that can be done now; a
+// parametric one (give, ask for food...) as its choices that can, each its own act
+void addFreeAct(Json& o, const Json& a) {
+    const std::string id = a.value("id", std::string());
+    if (id.empty() || id.rfind("transport.", 0) == 0) return;
+    for (const auto& x : o["acts"])
+        if (x.value("act", std::string()) == id) return;
+    if (a.contains("choices") && a["choices"].is_array() && !a["choices"].empty()) {
+        for (const auto& ch : a["choices"])
+            if (ch.value("can", false))
+                addFreeAct(o, {{"id", ch.value("id", std::string())},
+                               {"name", a.value("name", std::string()) + ": " + ch.value("name", std::string())}, {"can", true}});
+        return;
+    }
+    if (a.value("can", true)) o["acts"].push_back({{"act", id}, {"name", a.value("name", std::string())}});
+}
+} // namespace
+
 Json freeOptions(const Json& talk) {
     Json o = {{"topics", Json::array()}, {"acts", Json::array()}, {"tones", Json::array()}, {"talk", Json::array()}};
     if (!talk.is_object()) return o;
     for (const auto& tp : talk.value("topics", Json::array()))
         o["topics"].push_back({{"i", tp.value("i", -1)}, {"label", tp.value("label", std::string())}, {"act", tp.value("act", std::string())}});
     for (const auto& sp : talk.value("spheres", Json::array()))
-        for (const auto& a : sp.value("acts", Json::array()))
-            if (a.value("can", true)) o["acts"].push_back({{"act", a.value("id", std::string())}, {"name", a.value("name", std::string())}});
+        for (const auto& a : sp.value("acts", Json::array())) addFreeAct(o, a);
     for (const auto& tn : talk.value("tones", Json::array()))
         if (tn.is_object()) o["tones"].push_back(tn.value("id", std::string()));
     const long long me = talk.value("me", Json::object()).value("id", (long long)kNone);
@@ -370,6 +388,18 @@ Json freeOptions(const Json& talk) {
         if (l.value("sys", false)) continue;
         const bool mine = l.value("who", (long long)kNone) == me;
         o["talk"].push_back({{"who", mine ? std::string("player") : l.value("who_name", them)}, {"text", l.value("text", std::string())}});
+    }
+    return o;
+}
+
+Json freeOptionsFor(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, EntityId me, EntityId target) {
+    Json o = freeOptions(talkJson(w, t, acts, cat, me, target, "", ""));
+    // LR-329: the acts beyond the wheel (free_speech.extra_acts), checked as the button checks them
+    const llm::Rules& R = llm::rules(w.content());
+    if (!R.freeActs.empty()) {
+        ActCatalog more;
+        more.personActs = R.freeActs;
+        for (const auto& a : actsJson(w, t, more, me, target)) addFreeAct(o, a);
     }
     return o;
 }

@@ -111,6 +111,9 @@ struct Rules {
     int queueTtlHours = 24;
     double memoryWeight = 0.4; // salience of a remembered llm.<kind>
     int pendingMax = 6;        // jobs waiting at most (older ones are dropped)
+    // LR-329: what the player's own words may do beyond the talk wheel (free_speech.extra_acts):
+    // interactions offered to the model with the same checks as a button (actsJson's "can")
+    std::vector<std::string> freeActs;
     const IntentRule* intent(const std::string& id) const;
     static Rules fromJson(const Json& j);
 };
