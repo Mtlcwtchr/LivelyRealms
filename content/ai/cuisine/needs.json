@@ -47,6 +47,9 @@
    "value": 0.04,
    "ttl": 12,
    "_part": "AL-74"
-  }
+  },
+  {"id": "taste_delicious", "value": 0.1, "ttl": 24, "_part": "LR-273"},
+  {"id": "taste_disgusting", "value": -0.1, "ttl": 24, "_part": "LR-273"},
+  {"id": "taste_bored", "value": -0.05, "ttl": 24, "_part": "LR-273"}
  ]
 }

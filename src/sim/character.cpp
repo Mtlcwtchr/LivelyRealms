@@ -91,6 +91,8 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(WeightMod, target, delta, create
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(QueuedTask, task, target, priority, created, ttl, reason, source)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(TraceEntry, tick, layer, code, params)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MethodFail, count, until)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(TasteBite, item, tick)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(TasteLife, recent, drift, aversion)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(AiStats, goalTicks, failReasons, idleTicks, starvingTicks, replans,
                                                 goalSwitches, planFailures, idleReasons, lastGoalFail, methodUse)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(AiState, goal, plan, fsm, suspended, suspendedGoal, suspendedPlan, mods,
@@ -140,6 +142,7 @@ void to_json(Json& j, const Character& c) {
     if (c.cultureBond >= 0) j["culture_bond"] = c.cultureBond;
     if (c.piety >= 0) j["piety"] = c.piety;
     if (!c.occupation.empty()) j["occupation"] = c.occupation;
+    if (!c.tasteLife.empty()) j["taste"] = c.tasteLife; // LR-273
     if (c.deal.is_object() && !c.deal.empty()) j["deal"] = c.deal;
     if (!c.worn.empty()) j["worn"] = c.worn;
     if (!c.gearPins.empty()) {
@@ -170,6 +173,7 @@ void from_json(const Json& j, Character& c) {
     c.cultureBond = j.value("culture_bond", -1.0);
     c.piety = j.value("piety", -1.0);
     c.occupation = j.value("occupation", std::string());
+    c.tasteLife = j.value("taste", TasteLife{});
     c.deal = j.value("deal", Json::object());
     c.worn = j.value("worn", std::map<std::string, std::string>{});
     if (j.contains("gear_pins"))
