@@ -1,0 +1,22 @@
+{
+ "_doc": "LR-319: apprenticeship, orphans, adoption (src/sim/apprentice.cpp, content/ai/apprentice.json).",
+ "chronicle.apprentice.term": "{b} served the full term as {a}'s apprentice",
+ "chronicle.apprentice.graduated": "{b} learned all {a} could teach",
+ "chronicle.apprentice.left": "{b} and {a} parted: the apprenticeship is over",
+ "chronicle.apprentice.death": "Death ended {b}'s apprenticeship with {a}",
+ "chronicle.apprentice.orphan_kin": "Kin took in the orphaned {b}",
+ "chronicle.apprentice.orphan_shelter": "{a} gave shelter to the orphaned {b}",
+ "chronicle.apprentice.adopted": "{a} took {b} into the family",
+ "chronicle.apprentice.joined": "{b} joined the house of {a}",
+ "memory.became_apprentice.text": "I became {who}'s apprentice.",
+ "memory.took_apprentice.text": "{who} is my apprentice now.",
+ "memory.apprentice_done.text": "My apprenticeship with {who} is over.",
+ "memory.orphaned.text": "I was left an orphan.",
+ "ui2d.talk.bond.end": "End the apprenticeship",
+ "ui2d.talk.bond.ask_master": "Ask to be an apprentice",
+ "ui2d.talk.bond.take_pupil": "Take as apprentice",
+ "ui2d.talk.bond.join_house": "Take into the family",
+ "ui2d.talk.bond.adopt": "Adopt",
+ "ui2d.talk.ask.apprentice": "Asks to be your apprentice",
+ "ui2d.talk.ask.adopt": "Asks you to take an orphan in"
+}

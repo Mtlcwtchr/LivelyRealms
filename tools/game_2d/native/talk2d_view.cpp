@@ -878,6 +878,18 @@ void renderTalk(Ctx& c, Screens& s, Win& w, const ui::Rect& screen) {
                             loadTalk(*cp, *wp);
                         }});
     }
+    // LR-319: ask to learn, take a pupil, take into the house (the chance they agree)
+    for (const auto& o : jarr(d, "bonds")) {
+        const Json cmdArgs = o.contains("args") ? o["args"] : Json::object();
+        const std::string type = jstr(o, "cmd");
+        Ctx* cp = &c;
+        Win* wp = &w;
+        const std::string tag = std::to_string((long long)std::lround(jnum(o, "chance") * 100)) + "%";
+        opts.push_back({jstr(o, "text"), tag, pal::dim, [cp, wp, type, cmdArgs]() {
+                            cp->cmdToast({{"op", "cmd"}, {"type", type}, {"args", cmdArgs}});
+                            loadTalk(*cp, *wp);
+                        }});
+    }
     std::map<long long, std::function<void()>> topicGo; // LR-260: an underlined word asks the same as the menu entry
     for (const auto& t : jarr(d, "topics")) {
         const std::string label = jstr(t, "verb") + " " + jstr(t, "label");

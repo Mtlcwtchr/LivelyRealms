@@ -594,12 +594,16 @@ bool reviseOrder(World& w, int id, int price, Tick due) {
 }
 
 EntityId hiredFamily(const Character& c) {
-    if (!c.deal.is_object() || !c.deal.contains("hired") || !c.deal["hired"].is_object()) return kNone;
-    return c.deal["hired"].value("family", kNone);
+    if (!c.deal.is_object()) return kNone;
+    if (c.deal.contains("hired") && c.deal["hired"].is_object()) return c.deal["hired"].value("family", kNone);
+    // LR-319: a pupil works for the master's household
+    if (c.deal.contains("apprentice") && c.deal["apprentice"].is_object()) return c.deal["apprentice"].value("family", kNone);
+    return kNone;
 }
 
 void hiredActDone(Character& c, EntityId family) {
     if (family == kNone || family == c.status.family || hiredFamily(c) != family) return;
+    if (!c.deal.contains("hired")) return; // a pupil's work is not paid by the act
     Json& h = c.deal["hired"];
     h["acts"] = h.value("acts", 0) + 1;
 }

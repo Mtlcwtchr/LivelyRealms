@@ -10,6 +10,8 @@
 //   favor    {want}              the player's person hands the thing over now
 //   help     {task, at}          the task goes into the player's own orders
 //   order    {order, ...}        the player's person takes the order (orders.cpp)
+//   apprentice {}                the asker becomes the pupil of the player's person (apprentice.cpp)
+//   adopt    {ward}              the ward joins the player's household and dynasty (apprentice.cpp)
 // The asks live in Character.deal["asks"] (an array, saved with the person).
 
 #include <string>

@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "sim/apprentice.hpp"
 #include "sim/player_asks.hpp"
 #include "sim/orders.hpp"
 #include "sim/ways.hpp"
@@ -871,7 +872,7 @@ void fineCharacter(World& w, Character& c) {
 }
 
 // The day's passes, in their order. LR-211: each on a substep of its own.
-static constexpr int kDailyPasses = 15;
+static constexpr int kDailyPasses = 16;
 static void dailyPass(World& world, int k) {
     switch (k) {
     case 0: { StepProf::Scope ps(world.prof, "animalsDaily"); animalsDaily(world); } break;
@@ -889,6 +890,7 @@ static void dailyPass(World& world, int k) {
     case 12: { StepProf::Scope ps(world.prof, "rumorsDaily"); rumorsDaily(world); } break;  // LR-262: rumours cool, spread in counted settlements, reach newcomers
     case 13: { StepProf::Scope ps(world.prof, "amendsDaily"); amendsDaily(world); } break;  // LR-263: a doer with a conscience goes to apologize
     case 14: { StepProf::Scope ps(world.prof, "impressionsDaily"); impressionsDaily(world); } break; // LR-313: long acquaintances seeded, unrenewed impressions fade
+    case 15: { StepProf::Scope ps(world.prof, "apprenticeDaily"); apprenticeDaily(world); } break; // LR-319: youths seek masters, orphans taken in, wards adopted
     default: break;
     }
 }
@@ -916,6 +918,7 @@ void installAi(World& w) {
         { StepProf::Scope ps(world.prof, "undeadTick"); undeadTick(world); }    // AL-118: mindless undead follow their master, the unbound go for the living
         { StepProf::Scope ps(world.prof, "tradeTick"); tradeTick(world); }
         ordersTick(world); // LR-274: makers bring made orders over, hired work is paid, due orders break
+        apprenticeTick(world); // LR-319: lessons of the pupils at their masters, the bonds' ends
         asksTick(world);   // LR-274: asks of the player's person the player left unanswered lapse     // AL-75: roles, the tavern's hungry customers, treats among friends
         { StepProf::Scope ps(world.prof, "dressTick"); dressTick(world); }     // AL-109: people put on what they carry and can wear
         { StepProf::Scope ps(world.prof, "staminaTick"); staminaTick(world); }   // LR-152: every act spends stamina, it comes back fast; the cap falls with fatigue
@@ -973,6 +976,7 @@ void installAi(World& w) {
     installTrade(w);
     installPlayerAsks(w);
     installOrders(w);
+    installApprentice(w); // LR-319: apprentice_* and adopt commands
     installRealm(w);
     installWorldMap(w);   // LR-153: the world map (fealty at the start, battlefields)
     installCaravans(w); // LR-154: caravans, peddlers, supply trains
