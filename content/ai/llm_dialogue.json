@@ -26,7 +26,12 @@
       "model": "claude-haiku-5-5",
       "timeout_ms": 15000,
       "max_tokens": 220,
-      "temperature": 0.8
+      "temperature": null,
+      "extra_body": {
+        "thinking": {
+          "type": "disabled"
+        }
+      }
     }
   },
   "intents": [
