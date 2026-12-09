@@ -355,7 +355,7 @@ Json tradeJson(const World& w, const ViewText& t, EntityId meId, EntityId target
     // LR-273: the strongest taste axes first (taste.axis.<id>.pos / .neg), then the old
     // categories for what no axis covers (tools, toys, faith...)
     const TasteRules* TR = tasteRules(C);
-    for (const auto& [ax, v] : tasteTop(w, *them, 4)) {
+    for (const auto& [ax, v] : knownTaste(w, *me, *them, 4)) { // T3: only what `me` has learned (kin: all)
         const std::string n = text(t, "taste.axis." + ax + (v > 0 ? ".pos" : ".neg"));
         if (!n.empty()) (v > 0 ? likes : dislikes).push_back(n);
     }

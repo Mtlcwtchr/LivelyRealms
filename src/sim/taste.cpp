@@ -80,6 +80,7 @@ TasteRules parse(const Json& j) {
     for (const auto& [stage, m] : ageJ.items()) r.age[stage] = nums(m);
     r.legacyCategories = strs(j.value("legacy_categories", Json::array()));
     r.eat = nums(j.value("eat", Json::object()));
+    r.tavern = nums(j.value("tavern", Json::object()));
     return r;
 }
 
@@ -465,19 +466,22 @@ double tasteMethodBias(const World& w, const Character& c, const HtnMethod& m) {
 }
 
 void tasteOnAct(World& w, Character& c, const InteractionDef& d) {
+    const std::string item = eatenItem(w.content(), d);
+    if (!item.empty()) tasteOnEaten(w, c, item);
+}
+
+double tasteOnEaten(World& w, Character& c, const std::string& item) {
     const Content& C = w.content();
     const TasteRules* R = tasteRules(C);
-    if (!R || R->eat.empty() || c.isAnimal()) return;
-    const std::string item = eatenItem(C, d);
-    if (item.empty()) return;
+    if (!R || R->eat.empty() || c.isAnimal() || item.empty()) return 0.0;
     bool has = false;
     const double like = liking(w, c, item, nullptr, &has);
-    if (!has) return;
+    if (!has) return 0.0;
     const Taste t = tasteFor(w, c);
     const int repeats = recentlyEaten(c, item);
     // pleasure: the liking less the boredom of the same again
     const double bored = R->e("bore_pleasure", 0.12) * (0.5 + t.novelty) * repeats;
-    const double p = like - bored;
+    const double p = std::clamp(like - bored, -1.0, 1.0);
     auto mood = [&](const std::string& id, double value) {
         const Tick ttl = static_cast<Tick>(R->e("mood_hours", 24) * (kTicksPerDay / 24.0));
         auto it = std::find_if(c.moodlets.begin(), c.moodlets.end(), [&](const Moodlet& m) { return m.id == id; });
@@ -503,9 +507,124 @@ void tasteOnAct(World& w, Character& c, const InteractionDef& d) {
         for (const auto& [ax, v] : itemAxes(C, item)) {
             if (std::abs(v) < 0.05) continue;
             double& dr = c.tasteLife.drift[ax];
-            const double cur = ax.empty() ? 0.0 : (t.axes.count(ax) ? t.axes.at(ax) : 0.0);
+            const double cur = t.axes.count(ax) ? t.axes.at(ax) : 0.0;
             dr = std::clamp(dr + rate * std::abs(v) * (v - cur), -cap, cap);
         }
+    return p;
+}
+
+// --- T3: the tavern and knowing others' taste --------------------------------------------
+
+bool knowsWholeTaste(const World& w, const Character& v, const Character& o) {
+    (void)w;
+    if (v.id == o.id) return true;
+    const Status &a = v.status, &b = o.status;
+    if (a.spouse == o.id || b.spouse == v.id) return true;
+    if (a.mother == o.id || a.father == o.id || b.mother == v.id || b.father == v.id) return true;
+    const bool sameMother = a.mother != kNone && a.mother == b.mother;
+    const bool sameFather = a.father != kNone && a.father == b.father;
+    return sameMother || sameFather;
+}
+
+std::string learnTaste(const World& w, Character& viewer, const Character& other, const std::string& item) {
+    const TasteRules* R = tasteRules(w.content());
+    if (!R || viewer.id == other.id || other.isAnimal() || knowsWholeTaste(w, viewer, other)) return std::string();
+    const auto ax = itemAxes(w.content(), item);
+    const Taste t = tasteFor(w, other);
+    std::string best;
+    double bv = R->tv("learn_min", 0.15);
+    for (const auto& [a, v] : ax) {
+        auto it = t.axes.find(a);
+        if (it == t.axes.end()) continue;
+        const double s = std::abs(v * it->second);
+        if (s > bv) bv = s, best = a;
+    }
+    if (best.empty()) return best;
+    return viewer.tasteLife.known[other.id].insert(best).second ? best : std::string();
+}
+
+std::vector<std::pair<std::string, double>> knownTaste(const World& w, const Character& viewer, const Character& other,
+                                                       int n) {
+    if (knowsWholeTaste(w, viewer, other)) return tasteTop(w, other, n);
+    std::vector<std::pair<std::string, double>> out;
+    auto k = viewer.tasteLife.known.find(other.id);
+    if (k == viewer.tasteLife.known.end()) return out;
+    for (const auto& [a, v] : tasteTop(w, other, 64))
+        if (k->second.count(a)) out.emplace_back(a, v);
+    if (static_cast<int>(out.size()) > n) out.resize(static_cast<size_t>(n));
+    return out;
+}
+
+double placeScore(const World& w, const Character& guest, const Character& seller, double distM) {
+    const Content& C = w.content();
+    const TasteRules* R = tasteRules(C);
+    if (!R) return -distM;
+    double best = -1.0;
+    bool any = false;
+    const TasteRules& T = *R;
+    for (const auto& [it, n] : seller.inventory) {
+        if (n <= 0) continue;
+        auto d = C.items.find(it);
+        if (d == C.items.end()) continue;
+        const auto& tags = d->second.tags;
+        if (std::find(tags.begin(), tags.end(), "food") == tags.end() && std::find(tags.begin(), tags.end(), "drink") == tags.end())
+            continue;
+        bool has = false;
+        double l = liking(w, guest, it, nullptr, &has);
+        if (!has) l = 0.0;
+        l -= T.e("bore_pleasure", 0.12) * recentlyEaten(guest, it);
+        best = std::max(best, l);
+        any = true;
+    }
+    if (!any) best = 0.0;
+    double s = T.tv("like_k", 1.0) * best - distM / std::max(1.0, T.tv("dist_m", 60.0));
+    if (auto p = guest.tasteLife.places.find(seller.id); p != guest.tasteLife.places.end())
+        s += T.tv("place_k", 0.8) * p->second;
+    return s;
+}
+
+int tasteOnMeal(World& w, Character& guest, Character& seller, const std::string& item, int price) {
+    const TasteRules* R = tasteRules(w.content());
+    if (!R) return 0;
+    const double p = tasteOnEaten(w, guest, item);
+    // the place remembered: a running mean of how its meals pleased
+    const double rate = std::clamp(R->tv("place_rate", 0.3), 0.0, 1.0);
+    auto [pit, fresh] = guest.tasteLife.places.emplace(seller.id, p);
+    if (!fresh) pit->second += rate * (p - pit->second);
+    ++guest.tasteLife.visits[seller.id];
+    learnTaste(w, seller, guest, item); // the face the guest made
+    int tip = 0;
+    if (p >= R->tv("tip_at", 0.4) && price > 0) {
+        tip = std::max(1, static_cast<int>(std::lround(R->tv("tip_k", 0.5) * price * p)));
+        std::string coin;
+        for (const auto& [id, d] : w.content().items)
+            if (std::find(d.tags.begin(), d.tags.end(), "money") != d.tags.end()) {
+                coin = id;
+                break;
+            }
+        const int has = guest.has(coin);
+        tip = std::min(tip, has);
+        if (tip > 0 && !coin.empty()) {
+            guest.inventory[coin] -= tip;
+            if (guest.inventory[coin] <= 0) guest.inventory.erase(coin);
+            seller.inventory[coin] += tip;
+            auto& rel = seller.relations[guest.id];
+            rel.affinity = std::clamp(rel.affinity + R->tv("tip_aff", 0.02), -1.0, 1.0);
+        }
+    }
+    if (p <= R->tv("complain_at", -0.4)) {
+        auto& rel = guest.relations[seller.id];
+        rel.affinity = std::clamp(rel.affinity - R->tv("complain_aff", 0.04), -1.0, 1.0);
+    } else if (p >= R->tv("tip_at", 0.4)) {
+        auto& rel = guest.relations[seller.id];
+        rel.affinity = std::clamp(rel.affinity + R->tv("fine_aff", 0.02), -1.0, 1.0);
+    }
+    return tip;
+}
+
+void tasteOnTreat(World& w, Character& giver, Character& taker, const std::string& item, bool eaten) {
+    if (eaten) tasteOnEaten(w, taker, item);
+    learnTaste(w, giver, taker, item);
 }
 
 void tasteOnIll(World& w, Character& c) {

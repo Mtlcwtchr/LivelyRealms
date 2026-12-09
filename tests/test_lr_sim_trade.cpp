@@ -259,8 +259,12 @@ TEST(lr_sim_trade_tavern_meal_for_coin_and_treat) {
     DealResult r = makeOffer(w, guest, keeper, o);
     CHECK(r.done);
     CHECK(guest.need("hunger") > 0.3);
-    CHECK_EQ(guest.has("coin"), 10 - price);
-    CHECK_EQ(keeper.has("coin"), kcoins + price);
+    // LR-273: a meal that pleased leaves a tip on top of the price (traced as trade.tip)
+    int tip = 0;
+    for (const auto& t : guest.ai.trace)
+        if (t.code == "trade.tip") tip += t.params.value("tip", 0);
+    CHECK_EQ(guest.has("coin"), 10 - price - tip);
+    CHECK_EQ(keeper.has("coin"), kcoins + price + tip);
     CHECK(keeper.has("meal") < meals || keeper.has("bread") < 3 || keeper.has("ale") < 6);
     CHECK(guest.has("meal") == 0); // eaten, not carried off
     CHECK(said(keeper, "say.trade.accept.meal"));

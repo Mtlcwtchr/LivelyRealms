@@ -56,7 +56,12 @@ struct TasteRules {
     std::vector<TasteAxis> axes;
     std::map<std::string, std::map<std::string, double>> age; // life stage -> axis -> bias
     std::vector<std::string> legacyCategories;
-    std::map<std::string, double> eat; // taste.json eat: choice, boredom, pleasure, habit, aversion
+    std::map<std::string, double> eat;    // taste.json eat: choice, boredom, pleasure, habit, aversion
+    std::map<std::string, double> tavern; // taste.json tavern: choosing a seller, tips, learning
+    double tv(const std::string& k, double def = 0.0) const {
+        auto it = tavern.find(k);
+        return it == tavern.end() ? def : it->second;
+    }
     double e(const std::string& k, double def = 0.0) const {
         auto it = eat.find(k);
         return it == eat.end() ? def : it->second;
@@ -121,6 +126,26 @@ void tasteOnAct(World& w, Character& c, const InteractionDef& d);
 void tasteOnIll(World& w, Character& c);
 // The strength 0..1 of the person's aversion to the thing now.
 double aversionOf(const World& w, const Character& c, const std::string& item);
+
+// --- T3: the tavern and knowing others' taste -----------------------------------------
+// The eating itself, wherever it happens (an act, a meal bought, a treat): pleasure,
+// moodlets, memory, habit. Returns the pleasure -1..1 (0 when the thing has no taste).
+double tasteOnEaten(World& w, Character& c, const std::string& item);
+// How the guest rates a seller's food now: the best liked dish it has (less boredom), the
+// memory of meals there (taste.json tavern.place_k), a step's worth of distance.
+double placeScore(const World& w, const Character& guest, const Character& seller, double distM);
+// A meal bought and eaten: pleasure, the place remembered, a tip for a fine one, a cold word
+// for a bad one; the seller learns the guest's taste from the face it made. Returns the tip.
+int tasteOnMeal(World& w, Character& guest, Character& seller, const std::string& item, int price);
+// A treat or a gift eaten / taken: the giver learns from the face.
+void tasteOnTreat(World& w, Character& giver, Character& taker, const std::string& item, bool eaten);
+// Kin (self, spouse, parents, children, siblings) know each other's taste whole.
+bool knowsWholeTaste(const World& w, const Character& viewer, const Character& other);
+// Learns the axis of `other`'s taste that `item` speaks of most; returns it ("" = nothing new).
+std::string learnTaste(const World& w, Character& viewer, const Character& other, const std::string& item);
+// What `viewer` knows of `other`'s taste: the strongest axes, only the known ones.
+std::vector<std::pair<std::string, double>> knownTaste(const World& w, const Character& viewer, const Character& other,
+                                                       int n = 4);
 
 // Unknown axes in age/taste_bias, unknown domains, empty reads.
 void validateTaste(const Content& c, ValidationReport& r);

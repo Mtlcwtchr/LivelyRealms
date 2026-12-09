@@ -314,3 +314,94 @@ TEST(lr_sim_taste_eat_in_the_world) {
     std::printf("  taste: %d people remember what they ate after 2 days\n", ate);
     CHECK(ate > 0);
 }
+
+// --- T3: the tavern ---------------------------------------------------------------------
+
+namespace {
+std::string coinOf(const Content& ct) {
+    for (const auto& [id, d] : ct.items)
+        if (std::find(d.tags.begin(), d.tags.end(), "money") != d.tags.end()) return id;
+    return "";
+}
+// The dish the person likes best / least among the cooked things (with a taste profile).
+std::string dishBy(const World& w, const Character& c, bool best) {
+    std::string out;
+    double bv = best ? -2.0 : 2.0;
+    for (const auto& [id, d] : w.content().items) {
+        if (std::find(d.tags.begin(), d.tags.end(), "food") == d.tags.end()) continue;
+        bool has = false;
+        const double l = liking(w, c, id, nullptr, &has);
+        if (has && (best ? l > bv : l < bv)) bv = l, out = id;
+    }
+    return out;
+}
+} // namespace
+
+TEST(lr_sim_taste_tavern_choice_tip_and_knowledge) {
+    World w = realWorld();
+    const Content& ct = w.content();
+    const TasteRules* R = tasteRules(ct);
+    CHECK(R && !R->tavern.empty());
+    if (!R) return;
+    auto ps = people(w);
+    CHECK(ps.size() >= 4);
+    if (ps.size() < 4) return;
+    // pick two sellers and a guest of three different households, not kin
+    Character* guest = ps[0];
+    std::vector<Character*> others;
+    for (Character* c : ps)
+        if (c != guest && !knowsWholeTaste(w, *guest, *c) && c->status.family != guest->status.family) others.push_back(c);
+    CHECK(others.size() >= 2);
+    if (others.size() < 2) return;
+    Character& a = *others[0];
+    Character& b = *others[1];
+    guest->tasteLife = TasteLife{};
+    a.tasteLife = TasteLife{};
+    const std::string loved = dishBy(w, *guest, true), hated = dishBy(w, *guest, false);
+    CHECK(!loved.empty() && !hated.empty() && loved != hated);
+    a.inventory.clear();
+    b.inventory.clear();
+    a.inventory[hated] = 3;
+    b.inventory[loved] = 3;
+    // the same distance: the seller of the loved dish scores higher
+    CHECK(placeScore(w, *guest, b, 30.0) > placeScore(w, *guest, a, 30.0));
+    // distance counts: one unit of score per dist_m
+    CHECK(std::abs((placeScore(w, *guest, b, 0.0) - placeScore(w, *guest, b, R->tv("dist_m", 60))) - 1.0) < 1e-9);
+    // a good meal remembered makes the place better, a bad one worse
+    const double before = placeScore(w, *guest, a, 30.0);
+    guest->tasteLife.places[a.id] = -0.8;
+    CHECK(placeScore(w, *guest, a, 30.0) < before);
+    guest->tasteLife.places.erase(a.id);
+    // a meal of the loved dish: a tip in coin when it pleased enough, the place remembered
+    const std::string coin = coinOf(ct);
+    guest->inventory[coin] = 20;
+    b.inventory[coin] = 0;
+    guest->tasteLife.recent.clear();
+    const double like = liking(w, *guest, loved);
+    const int tip = tasteOnMeal(w, *guest, b, loved, 4);
+    std::printf("  taste: loved %s %.2f tip %d\n", loved.c_str(), like, tip);
+    CHECK(guest->tasteLife.visits[b.id] == 1);
+    CHECK(guest->tasteLife.places.count(b.id) == 1);
+    if (like >= R->tv("tip_at", 0.4)) {
+        CHECK(tip >= 1);
+        CHECK_EQ(b.inventory[coin], tip);
+        CHECK_EQ(guest->inventory[coin], 20 - tip);
+    } else {
+        CHECK_EQ(tip, 0);
+    }
+    // the seller learned one axis of the guest's taste from the face; it knows no more
+    const auto known = knownTaste(w, b, *guest, 8);
+    std::printf("  taste: seller knows %zu axes\n", known.size());
+    CHECK(known.size() <= 1);
+    for (const auto& [ax, v] : known) CHECK(b.tasteLife.known[guest->id].count(ax) == 1);
+    // a stranger knows nothing, kin all of it
+    CHECK(knownTaste(w, a, *guest, 8).empty() || !a.tasteLife.known[guest->id].empty());
+    CHECK(knowsWholeTaste(w, *guest, *guest));
+    // saved and loaded
+    Json j = *guest;
+    Character back = j.get<Character>();
+    CHECK(back.tasteLife.places == guest->tasteLife.places);
+    CHECK(back.tasteLife.visits == guest->tasteLife.visits);
+    Json jb = b;
+    CHECK(jb.get<Character>().tasteLife.known == b.tasteLife.known);
+}
