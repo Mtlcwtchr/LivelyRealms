@@ -63,6 +63,13 @@
    "chance": 0.35
   }
  ],
+ "den": {
+  "in": [
+   "cave"
+  ],
+  "min_m": 2.0,
+  "search_m": 800
+ },
  "mythic": {
   "belts": [
    "mediterranean"

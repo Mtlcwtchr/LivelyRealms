@@ -6,6 +6,7 @@
 #include <mutex>
 
 #include "sim/bestiary.hpp"
+#include "sim/cave_gen.hpp"
 #include "sim/data_fs.hpp"
 #include "sim/relief.hpp"
 #include "sim/world.hpp"
@@ -207,6 +208,7 @@ namespace {
 int geologyAt(const World& w, const UnderConfig& cfg, const UnderColumn& col, VoxPos v) {
     double z = voxelCentreZ(v);
     if (z >= col.surfaceZ) return 0;
+    if (caveAir(w, v)) return 0;   // LR-310: a natural cave runs here
     if (z >= col.soilEndZ) return col.soil;
     if (z >= col.looseEndZ) return col.loose;
     double depth = col.surfaceZ - z;
@@ -396,6 +398,12 @@ Json Underground::toJson() const {
                           {"done", d.done}, {"carry", d.carry}});
         out["digs"] = std::move(ds);
     }
+    if (!works.empty()) {   // LR-310
+        Json ws = Json::array();
+        for (const UnderWork& x : works) ws.push_back(underWorkToJson(x));
+        out["works"] = std::move(ws);
+    }
+    if (!worked.empty()) out["worked"] = worked;
     return out;
 }
 
@@ -403,11 +411,16 @@ void Underground::fromJson(const Json& j) {
     chunks.clear();
     chunkVersion.clear();
     beltKnown = false;
+    caves.reset();
     watch.clear();
     if (j.contains("watch")) watch = j["watch"].get<std::set<std::int64_t>>();
     buried.clear();
     for (const auto& b : j.value("buried", Json::array()))   // LR-309
         if (b.is_array() && b.size() == 2) buried[b[0].get<EntityId>()] = b[1].get<Tick>();
+    works.clear();   // LR-310
+    for (const auto& wj : j.value("works", Json::array())) works.push_back(underWorkFromJson(wj));
+    worked.clear();
+    if (j.contains("worked")) worked = j["worked"].get<std::set<EntityId>>();
     digs.clear();
     for (const auto& dj : j.value("digs", Json::array())) {   // LR-308
         DigPlan d;

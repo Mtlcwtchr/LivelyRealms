@@ -130,6 +130,7 @@ void to_json(Json& j, const Character& c) {
         j["species"] = c.species;
         j["group"] = c.group;
         j["den"] = c.den;
+        if (c.denUnder) j["den_in"] = {c.denMouth.x, c.denMouth.y, c.denZ};   // LR-310
         j["starve_days"] = c.starveDays;
     }
     if (c.captivity.held()) j["captivity"] = c.captivity;
@@ -244,6 +245,11 @@ void from_json(const Json& j, Character& c) {
     c.body.petrified = j.value("petrified", false);
     c.group = j.value("group", 1);
     c.den = j.value("den", Vec2{});
+    if (j.contains("den_in") && j["den_in"].is_array() && j["den_in"].size() == 3) {   // LR-310
+        c.denUnder = true;
+        c.denMouth = {j["den_in"][0].get<double>(), j["den_in"][1].get<double>()};
+        c.denZ = j["den_in"][2].get<double>();
+    }
     c.starveDays = j.value("starve_days", 0);
     c.captivity = j.value("captivity", Captivity{});
     c.craft = j.value("craft", craft::CraftState{});

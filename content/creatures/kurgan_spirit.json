@@ -42,6 +42,13 @@
  "loot": {
   "barrow_gold": 1
  },
+ "den": {
+  "in": [
+   "crypt"
+  ],
+  "min_m": 1.0,
+  "search_m": 800
+ },
  "mythic": {
   "belts": [
    "steppe"

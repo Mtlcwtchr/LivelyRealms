@@ -46,6 +46,14 @@
  "loot": {
   "grave_dust": 1
  },
+ "den": {
+  "in": [
+   "cave",
+   "crypt"
+  ],
+  "min_m": 1.0,
+  "search_m": 800
+ },
  "mythic": {
   "belts": [
    "mediterranean"

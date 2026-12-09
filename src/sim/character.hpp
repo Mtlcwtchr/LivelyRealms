@@ -405,6 +405,11 @@ struct Character {
     std::string race;
     int group = 1;
     Vec2 den;          // territory centre
+    // LR-310: a den in a hollow (sim/cave_gen): `den` is then the hall (its plan), where it lies
+    // under the ground at denZ when at home; it goes out by the mouth
+    bool denUnder = false;
+    Vec2 denMouth;
+    double denZ = 0.0;
     int starveDays = 0;
     bool isAnimal() const { return !species.empty(); }
     Body body;
