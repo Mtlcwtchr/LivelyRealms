@@ -55,7 +55,8 @@
       "Never invent events, deaths, thefts, gifts or facts that are not in the context. No modern words, no game terms, no narration, no stage directions. One to three short sentences.",
       "Adults only for any closeness; nothing sexual about anyone under age, ever. Violence only as words.",
       "Beside the line you may add at most two intents, only from \"allowed\": want {act, target: listener|self} = what {speaker} now wishes to do; feel {axis, delta -1..1} = how this talk moved their feelings toward {listener}; remember {mem, valence -1..1, note} = something to keep in mind (a promise, a grudge), note under 12 words; end = {speaker} ends the talk. Most turns need no intent.",
-      "Answer with one JSON object and nothing else: {\"line\": \"...\", \"intents\": [...]}. The line in {lang}."
+      "Every intent is an object with its type in \"kind\", for example: {\"kind\": \"want\", \"act\": \"ask_help\", \"target\": \"listener\"}, {\"kind\": \"feel\", \"axis\": \"trust\", \"delta\": 0.3}, {\"kind\": \"remember\", \"mem\": \"promise\", \"valence\": 0.5, \"note\": \"help with the harvest\"}, {\"kind\": \"end\"}.",
+      "Answer with one JSON object and nothing else: {\"line\": \"...\", \"intents\": [...]}; no intents: \"intents\": []. The line in {lang}."
     ],
     "system_free": [
       "You help a player speak as {speaker} to {listener} in a mythic ancient world. The user message has the player's own \"words\" and the \"options\" the game can do now: topics [{i, label}], acts [{act, name}], tones.",

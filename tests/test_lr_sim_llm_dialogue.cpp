@@ -177,6 +177,10 @@ TEST(lr_llm_parse_turn) {
     CHECK_EQ(t.intents[0].axis, std::string("trust"));
     CHECK_EQ(t.intents[1].memKind, std::string("promise"));
     CHECK(t.intents[1].delta > 0.39);
+    // "type" for "kind" is read the same
+    CHECK(llm::parseTurn("{\"line\":\"x\",\"intents\":[{\"type\":\"feel\",\"axis\":\"trust\",\"delta\":0.2}]}", t));
+    CHECK_EQ(t.intents.size(), size_t(1));
+    CHECK_EQ(t.intents[0].kind, std::string("feel"));
     // plain text: the line alone
     CHECK(llm::parseTurn("Да пребудут с тобой боги.", t));
     CHECK_EQ(t.line, std::string("Да пребудут с тобой боги."));

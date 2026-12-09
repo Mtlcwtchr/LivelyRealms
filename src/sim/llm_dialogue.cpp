@@ -313,7 +313,7 @@ bool parseTurn(const std::string& textIn, Turn& out) {
     for (const auto& i : j.value("intents", Json::array())) {
         if (!i.is_object()) continue;
         Intent in;
-        in.kind = i.value("kind", std::string());
+        in.kind = i.value("kind", i.value("type", std::string()));   // a model that wrote "type" means the same
         in.act = i.value("act", std::string());
         in.target = i.value("target", std::string());
         in.axis = i.value("axis", std::string());

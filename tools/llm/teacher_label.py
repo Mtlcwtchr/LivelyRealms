@@ -75,7 +75,7 @@ def check(obj, row, allowed, limits):
     if not isinstance(intents, list) or len(intents) > limits.get("intents_per_turn", 2):
         return "intents_count"
     for it in intents:
-        kind = it.get("kind") if isinstance(it, dict) else None
+        kind = (it.get("kind") or it.get("type")) if isinstance(it, dict) else None
         if kind not in allowed:
             return "intent_kind"
         val = it.get("act") or it.get("axis") or it.get("mem")
@@ -85,7 +85,9 @@ def check(obj, row, allowed, limits):
 
 
 def ask(url, model, key, messages, timeout):
-    body = {"messages": messages, "temperature": 0.7, "max_tokens": 300, "response_format": {"type": "json_object"}}
+    # as the game asks (content/ai/llm_dialogue.json extra_body): no thinking, the answer at once
+    body = {"messages": messages, "temperature": 0.7, "max_tokens": 300, "response_format": {"type": "json_object"},
+            "chat_template_kwargs": {"enable_thinking": False}}
     if model:
         body["model"] = model
     req = urllib.request.Request(url.rstrip("/") + "/v1/chat/completions", data=json.dumps(body).encode(),
