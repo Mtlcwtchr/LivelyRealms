@@ -1,0 +1,128 @@
+{
+ "id": "orc_horde",
+ "species": "orc",
+ "belt": "ashlands",
+ "names": {
+  "m": [
+   "Azgar",
+   "Brokk",
+   "Dushnak",
+   "Grishnar",
+   "Karg",
+   "Mogrul",
+   "Narzug",
+   "Rukhash",
+   "Thrak",
+   "Urzog"
+  ],
+  "f": [
+   "Agra",
+   "Bashka",
+   "Durza",
+   "Ghorza",
+   "Kesha",
+   "Murga",
+   "Rasha",
+   "Shagra",
+   "Uzga",
+   "Yazra"
+  ]
+ },
+ "speech": "rough",
+ "build_style": "horde",
+ "teach_aspects": [
+  "fire",
+  "blood",
+  "earth"
+ ],
+ "forbid_aspects": [
+  "light"
+ ],
+ "norms": {
+  "raiding": "honored",
+  "oathbreaking": "crime",
+  "tribute": "owed",
+  "drunkenness": "allowed"
+ },
+ "intimacy": {
+  "adults_only": true,
+  "min_age_years": 18,
+  "marriage": "monogamy",
+  "courtship": "families",
+  "premarital": "allowed",
+  "adultery": "crime",
+  "divorce": "allowed",
+  "bride_price": true
+ },
+ "peoples": {
+  "orc_hold": {
+   "orc": 0.82,
+   "half_orc": 0.1,
+   "goblin": 0.08
+  },
+  "village": {
+   "orc": 0.75,
+   "half_orc": 0.15,
+   "goblin": 0.1
+  },
+  "default": {
+   "orc": 0.85,
+   "half_orc": 0.1,
+   "goblin": 0.05
+  }
+ },
+ "welcome": {
+  "orc": 1.0,
+  "half_orc": 0.9,
+  "goblin": 0.6,
+  "ogre": 0.6,
+  "troll": 0.4,
+  "human": 0.25,
+  "half_elf": 0.15,
+  "dwarf": 0.05,
+  "gnome": 0.05,
+  "halfling": 0.1,
+  "elf": 0.0,
+  "dragon": 0.2
+ },
+ "welcome_other": 0.25,
+ "faith": "blood_storm",
+ "values": {
+  "martial": 0.7,
+  "honor": 0.4,
+  "freedom": 0.4,
+  "kinship": 0.35,
+  "learning": -0.2,
+  "hospitality": -0.1
+ },
+ "traditions": [
+  "raiding",
+  "hunt_honour",
+  "rite_of_passage",
+  "blood_feud",
+  "festive_gatherings",
+  "storytelling"
+ ],
+ "rites": {
+  "coming_of_age": "first_blood",
+  "marriage": "bride_price",
+  "burial": "burn"
+ },
+ "food": {
+  "likes": [
+   "meat",
+   "dried_meat",
+   "ale"
+  ],
+  "avoids": []
+ },
+ "place_names": [
+  "Skullridge",
+  "Ashtusk",
+  "Bloodmoor",
+  "Redfang",
+  "Cinder Camp"
+ ],
+ "_doc": "LR-288: Кланы пепельных земель: вожак по силе, военный совет у костра, первая кровь в двенадцать и долгая память набегов.",
+ "desc": "culture.orc_horde.desc"
+}

@@ -1,0 +1,155 @@
+{
+ "id": "crown_village",
+ "species": "human",
+ "belt": "heartland",
+ "names": {
+  "m": [
+   "Aldric",
+   "Anselm",
+   "Bertram",
+   "Cedric",
+   "Edmund",
+   "Godfrey",
+   "Hugh",
+   "Osric",
+   "Roland",
+   "Walter",
+   "Gerard",
+   "Tobin"
+  ],
+  "f": [
+   "Adela",
+   "Beatrice",
+   "Cecily",
+   "Edith",
+   "Elinor",
+   "Isolde",
+   "Matilda",
+   "Rosamund",
+   "Agnes",
+   "Mirabel",
+   "Joan",
+   "Avice"
+  ]
+ },
+ "speech": "plain",
+ "build_style": "feudal",
+ "teach_aspects": [
+  "fire",
+  "water",
+  "earth",
+  "air",
+  "light",
+  "life"
+ ],
+ "forbid_aspects": [
+  "death",
+  "blood",
+  "shadow"
+ ],
+ "norms": {
+  "necromancy": "crime",
+  "witchcraft": "suspect",
+  "theft": "crime",
+  "trespass": "crime"
+ },
+ "intimacy": {
+  "adults_only": true,
+  "min_age_years": 18,
+  "marriage": "monogamy",
+  "courtship": "families",
+  "premarital": "frowned",
+  "adultery": "crime",
+  "divorce": "frowned",
+  "dowry": true
+ },
+ "peoples": {
+  "village": {
+   "human": 0.9,
+   "halfling": 0.04,
+   "half_elf": 0.03,
+   "dwarf": 0.03
+  },
+  "town": {
+   "human": 0.8,
+   "halfling": 0.06,
+   "dwarf": 0.06,
+   "half_elf": 0.04,
+   "gnome": 0.04
+  },
+  "keep": {
+   "human": 0.95,
+   "dwarf": 0.05
+  },
+  "monastery": {
+   "human": 0.95,
+   "half_elf": 0.05
+  },
+  "default": {
+   "human": 0.92,
+   "halfling": 0.08
+  }
+ },
+ "welcome": {
+  "human": 1.0,
+  "halfling": 0.8,
+  "dwarf": 0.7,
+  "gnome": 0.7,
+  "half_elf": 0.65,
+  "elf": 0.6,
+  "half_orc": 0.35,
+  "orc": 0.1,
+  "goblin": 0.15,
+  "ogre": 0.05,
+  "troll": 0.0,
+  "dragon": 0.0
+ },
+ "welcome_other": 0.35,
+ "faith": "dawn_church",
+ "values": {
+  "order": 0.4,
+  "piety": 0.4,
+  "kinship": 0.4,
+  "honor": 0.3,
+  "tradition": 0.3,
+  "martial": 0.2,
+  "freedom": -0.1
+ },
+ "traditions": [
+  "daily_prayer",
+  "festive_gatherings",
+  "wedding_customs",
+  "tourney",
+  "oath_keeping",
+  "hospitality"
+ ],
+ "rites": {
+  "coming_of_age": "temple_naming",
+  "marriage": "hearth_wedding",
+  "burial": "inter"
+ },
+ "food": {
+  "likes": [
+   "bread",
+   "ale",
+   "cheese",
+   "meat",
+   "apples"
+  ],
+  "avoids": []
+ },
+ "place_names": [
+  "Ashford",
+  "Brightwater",
+  "Dunmere",
+  "Eastbrook",
+  "Fairhollow",
+  "Hartwell",
+  "Kingsmead",
+  "Oakhurst",
+  "Redmarsh",
+  "Westfold"
+ ],
+ "_doc": "LR-288: Пахари короны: барщина в замке, приход Зари, ярмарка по праздникам и рыцарский турнир раз в год.",
+ "desc": "culture.crown_village.desc"
+}

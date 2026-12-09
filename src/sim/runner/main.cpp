@@ -213,6 +213,14 @@ int main(int argc, char** argv) {
         };
         if (!std::strcmp(argv[i], "--content")) contentDir = next();
         else if (!std::strcmp(argv[i], "--world")) worldFile = next();
+        else if (!std::strcmp(argv[i], "--setting")) {   // LR-288: the world's setting (content/settings/<id>)
+            const std::string id = next();
+            if (!lr::sim::data::setSetting(id)) {
+                std::cerr << "unknown setting " << id << "\n";
+                return 2;
+            }
+            lr::sim::data::reload();
+        }
         else if (!std::strcmp(argv[i], "--seed")) seed = std::stoull(next());
         else if (!std::strcmp(argv[i], "--days")) days = std::stoi(next());
         else if (!std::strcmp(argv[i], "--save")) saveFile = next();

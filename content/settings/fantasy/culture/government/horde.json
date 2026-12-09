@@ -1,0 +1,67 @@
+{
+ "_doc": "LR-288: правление сеттинга фэнтези (формат content/culture/government, LR-186).",
+ "kind": "government",
+ "id": "horde",
+ "belts": [
+  "ashlands"
+ ],
+ "cultures": [
+  "ogre_clan"
+ ],
+ "gov_type": "gov.horde.gov_type",
+ "about": "gov.horde.about",
+ "ruler": "gov.horde.ruler",
+ "council": "gov.horde.council",
+ "assembly": "gov.horde.assembly",
+ "offices": [
+  "gov.horde.office0",
+  "gov.horde.office1",
+  "gov.horde.office2",
+  "gov.horde.office3"
+ ],
+ "sphere": [
+  "graze"
+ ],
+ "decree": [
+  "militia",
+  "feast"
+ ],
+ "locks": [],
+ "water": "gov.horde.water",
+ "custom": {
+  "militia": 5
+ },
+ "custom_why": "gov.horde.custom",
+ "succession": {
+  "id": "horde",
+  "law": "gov.succ.law.horde",
+  "order": [
+   "named",
+   "children",
+   "spouse",
+   "siblings",
+   "kin"
+  ],
+  "children": "sons",
+  "minors": true,
+  "majority": 14,
+  "regent": [
+   "mother",
+   "widow",
+   "uncle",
+   "eldest_kin"
+  ],
+  "funeral": "gov.succ.funeral.horde",
+  "council": {
+   "pass": 0.5,
+   "size": 7,
+   "law": 0.3,
+   "custom": -0.3,
+   "adult": 0.1,
+   "minor": -0.15,
+   "affinity": 0.6,
+   "respect": 0.4
+  },
+  "custom_hurt": 0.15
+ }
+}

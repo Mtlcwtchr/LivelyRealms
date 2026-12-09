@@ -1,0 +1,31 @@
+{
+ "_merge": true,
+ "weapon_items": [
+  "dory",
+  "xiphos",
+  "kopis",
+  "khopesh",
+  "seax",
+  "bearded_axe",
+  "akinakes",
+  "sagaris",
+  "spear",
+  "axe",
+  "stone_blade",
+  "longsword",
+  "warhammer",
+  "halberd"
+ ],
+ "weapon_of_item": {
+  "longsword": "sword",
+  "warhammer": "mace",
+  "halberd": "spear"
+ },
+ "armor_of_item": {
+  "plate_armour": "bronze_plate",
+  "great_helm": "helmet"
+ },
+ "shield_of_item": {
+  "kite_shield": "kite"
+ }
+}

@@ -1,0 +1,91 @@
+{
+ "_merge": true,
+ "cultures": {
+  "crown_village": {
+   "daily": "forest_shirt",
+   "festive": "north_shirt",
+   "war": "north_mail",
+   "rite": "forest_druid"
+  },
+  "free_city": {
+   "daily": "north_shirt",
+   "festive": "forest_shirt",
+   "war": "north_mail",
+   "rite": "forest_druid"
+  },
+  "outlaw_band": {
+   "daily": "forest_hunter",
+   "festive": "forest_hunter",
+   "war": "north_hide",
+   "rite": "forest_hunter"
+  },
+  "warden_lodge": {
+   "daily": "forest_hunter",
+   "festive": "forest_shirt",
+   "war": "forest_hunter",
+   "rite": "forest_druid"
+  },
+  "elven_court": {
+   "daily": "forest_elven",
+   "festive": "forest_leaf",
+   "war": "forest_elven",
+   "rite": "forest_leaf"
+  },
+  "dale_halflings": {
+   "daily": "forest_shirt",
+   "festive": "forest_shirt",
+   "war": "forest_hunter",
+   "rite": "forest_druid"
+  },
+  "mountain_hold": {
+   "daily": "north_shirt",
+   "festive": "north_fur",
+   "war": "north_mail",
+   "rite": "north_shaman"
+  },
+  "gnome_warren": {
+   "daily": "north_shirt",
+   "festive": "north_fur",
+   "war": "north_mail",
+   "rite": "north_shaman"
+  },
+  "ogre_clan": {
+   "daily": "north_hide",
+   "festive": "north_hide",
+   "war": "north_hide",
+   "rite": "north_shaman"
+  },
+  "orc_horde": {
+   "daily": "steppe_kaftan",
+   "festive": "steppe_fur",
+   "war": "steppe_lamellar",
+   "rite": "steppe_kam"
+  },
+  "goblin_warren": {
+   "daily": "steppe_kaftan",
+   "festive": "steppe_kaftan",
+   "war": "steppe_lamellar",
+   "rite": "steppe_kam"
+  },
+  "wyrm_lair": {
+   "daily": "north_hide",
+   "festive": "north_hide",
+   "war": "north_hide",
+   "rite": "north_hide"
+  }
+ },
+ "cultures_people": {
+  "crown_village": "human",
+  "free_city": "human",
+  "outlaw_band": "human",
+  "warden_lodge": "human",
+  "elven_court": "elf",
+  "dale_halflings": "halfling",
+  "mountain_hold": "dwarf",
+  "gnome_warren": "gnome",
+  "ogre_clan": "ogre",
+  "orc_horde": "orc",
+  "goblin_warren": "goblin",
+  "wyrm_lair": "dragon"
+ }
+}

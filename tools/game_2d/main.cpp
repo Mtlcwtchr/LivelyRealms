@@ -409,6 +409,7 @@ Json okJson(App& a, const std::string& r) { return {{"result", r}, {"text", r ==
 // The page's game state as a save keeps it: the new game's choices and the view.
 Json gameJson(App& a, const Json& view) {
     Json g = a.game.toJson();
+    g["setting"] = data::setting();   // LR-288: a load puts the same setting under the content
     g["tps"] = a.tps;
     g["players"] = a.lobby.save();   // LR-160: who led whom, for after a restart
     if (view.is_object()) g["view"] = view;
@@ -441,6 +442,8 @@ struct Reply {
     std::string type = "text/plain", body;
 };
 void respond(Reply& s, int code, const std::string& type, const std::string& body);
+bool switchSetting(App& app, const std::string& id, bool rebind);   // LR-288 (below)
+Json settingOptions(App& app, const std::string& id);
 
 // LR-129: a slot from the request; a non-integer slot reads as `bad` (no exception, no 500).
 int slotArg(const Json& q, int dflt, int bad = -1) {
@@ -489,11 +492,19 @@ bool handleSession(App& a, Reply& s,const std::string& method, const std::string
     } else if (method != "POST") {
         return false;
     } else if (route("/api/newgame")) {
-        const c2::NewGame g = c2::NewGame::fromJson(q, a.game.seed);
-        std::cout << "new game: seed " << g.seed << ", " << g.size << (g.season.empty() ? "" : ", " + g.season) << std::endl;
+        c2::NewGame g = c2::NewGame::fromJson(q, a.game.seed);
+        std::cout << "new game: seed " << g.seed << ", " << g.size << (g.season.empty() ? "" : ", " + g.season)
+                  << (g.setting.empty() ? "" : ", setting " + g.setting) << std::endl;
+        const std::string was = data::setting();
+        if (!switchSetting(a, g.setting, false)) {   // LR-288: the world's setting first
+            reply(okJson(a, "rejected:setting " + g.setting));
+            return true;
+        }
+        g.setting = data::setting();
         try {
             adopt(a, c2::makeWorld2d(*a.content, a.baseCfg, g, a.runHours));
         } catch (const std::exception& e) {
+            switchSetting(a, was, true);   // the world in play goes on in its own setting
             reply(okJson(a, std::string("rejected:") + e.what()));
             return true;
         }
@@ -501,6 +512,13 @@ bool handleSession(App& a, Reply& s,const std::string& method, const std::string
         a.paused = true;   // the world waits while the player picks whom to be
         shared(a, "newgame");
         reply({{"result", "ok"}, {"game", g.toJson()}});
+    } else if (route("/api/setting_options")) {
+        // LR-288: the new-game screen of another setting (its belts, cultures, founders)
+        try {
+            reply({{"result", "ok"}, {"options", settingOptions(a, q.value("setting", std::string()))}});
+        } catch (const std::exception& e) {
+            reply({{"result", std::string("rejected:") + e.what()}});
+        }
     } else if (route("/api/begin")) {
         const std::string r = c2::beginAs(*a.world, q, a.text.player);
         if (r == "ok") {
@@ -524,8 +542,17 @@ bool handleSession(App& a, Reply& s,const std::string& method, const std::string
         }
         try {
             const Json save = c2::readSave2d(a.saveDir, slot);
-            adopt(a, c2::loadWorld2d(*a.content, save));
             const Json g = save.value("game", Json::object());
+            // LR-288: the save's setting under the content first (an old save: the default one)
+            const std::string was = data::setting(), want = g.value("setting", std::string());
+            if (!switchSetting(a, want.empty() ? data::defaultSetting() : want, false))
+                throw std::runtime_error("unknown setting " + want);
+            try {
+                adopt(a, c2::loadWorld2d(*a.content, save));
+            } catch (...) {
+                switchSetting(a, was, true);
+                throw;
+            }
             a.game = c2::NewGame::fromJson(g, a.game.seed);
             a.tps = std::clamp(g.value("tps", a.tps), 0.01, 600.0);
             // LR-129: loading keeps the pause as it was (a paused game stays paused)
@@ -966,7 +993,7 @@ void loadClientData(App& app) {
 
 // LR-142: a content file changed on disk (any layer): read the content, the loc and the client
 // JSON again and put them under the running world. A file that does not load keeps the old data.
-void reloadData(App& app, const std::vector<std::string>& why) {
+bool reloadData(App& app, const std::vector<std::string>& why, bool rebind = true) {
     std::cout << "data: " << why.size() << " file(s) changed (" << why.front() << (why.size() > 1 ? ", ..." : "")
               << "), reloading" << std::endl;
     const std::uint64_t gen = data::generation();
@@ -977,20 +1004,60 @@ void reloadData(App& app, const std::vector<std::string>& why) {
         loadClientData(app);
         if (!fresh->warnings.empty())
             std::cout << "data: " << fresh->warnings.size() << " content warning(s), as at the start" << std::endl;
-        if (app.world) app.world->rebindContent(*fresh);
+        if (app.world && rebind) app.world->rebindContent(*fresh);
         app.content = fresh.get();
         app.text.loc = loc.get();
         if (!loc->hasLanguage(app.text.lang)) app.text.lang = loc->base();
         app.reloadedContent.push_back(std::move(fresh));
         app.reloadedLoc.push_back(std::move(loc));
-        if (app.world) app.acts = c2::ActCatalog::make(*app.world, app.wheel);
+        if (app.world && rebind) app.acts = c2::ActCatalog::make(*app.world, app.wheel);
         std::cout << "data: reloaded (generation " << data::generation() << ", " << data::layers().size()
-                  << " mod layer(s))" << std::endl;
+                  << " layer(s), setting " << data::setting() << ")" << std::endl;
+        return true;
     } catch (const std::exception& e) {
         data::restoreGeneration(gen);
         std::cerr << "data: reload failed, the old data stays: " << e.what() << std::endl;
+        return false;
     }
 }
+
+namespace {
+
+// LR-288: the setting of the next world (a new game, a loaded save): its layer goes under the content
+// and everything is read again. `rebind`: the world in play takes the new content (false when it is
+// about to be replaced). False (and the setting as it was) when the setting is unknown or does not load.
+bool switchSetting(App& app, const std::string& id, bool rebind) {
+    if (id.empty() || id == data::setting()) return true;
+    const std::string was = data::setting();
+    if (!data::setSetting(id)) return false;
+    if (reloadData(app, {"setting " + id}, rebind)) return true;
+    data::setSetting(was);
+    return false;
+}
+
+// LR-288: the new-game choices of a setting not in play: its layer for a moment, read, and back.
+Json settingOptions(App& app, const std::string& id) {
+    if (id.empty() || id == data::setting()) return c2::newGameOptions(*app.content, app.text, app.game);
+    const std::string was = data::setting();
+    if (!data::setSetting(id)) throw std::runtime_error("unknown setting " + id);
+    Json out;
+    std::string err;
+    data::reload();
+    try {
+        const Content tmp = Content::load(app.contentDir);
+        out = c2::newGameOptions(tmp, app.text, app.game);
+    } catch (const std::exception& e) {
+        err = e.what();
+    }
+    data::setSetting(was);
+    data::reload();   // the caches read the setting in play again
+    if (!err.empty()) throw std::runtime_error(err);
+    out["setting"] = id;
+    for (auto& m : out["settings"]) m["current"] = m.value("id", std::string()) == id;
+    return out;
+}
+
+} // namespace
 
 // Once a second: did a watched content file change?
 void checkData(App& app) {
@@ -1043,8 +1110,13 @@ int main(int argc, char** argv) {
         if (!std::strcmp(argv[i], "--root")) {
             app.root = next();
             data::mount(app.root + "/content", data::layers());
+            data::setSetting("");   // LR-288: the default setting of that tree (--setting after it picks another)
         }
         else if (!std::strcmp(argv[i], "--no-hot-reload")) app.hotReload = false;
+        else if (!std::strcmp(argv[i], "--setting")) {   // LR-288: the setting of the first world
+            const std::string id = next();
+            if (!data::setSetting(id)) std::cerr << "unknown setting " << id << ", " << data::setting() << " stays\n";
+        }
         else if (!std::strcmp(argv[i], "--content")) contentDir = next();
         else if (!std::strcmp(argv[i], "--world")) worldFile = next();
         else if (!std::strcmp(argv[i], "--seed")) seed = std::stoull(next());

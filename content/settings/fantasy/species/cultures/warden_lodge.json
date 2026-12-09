@@ -1,0 +1,125 @@
+{
+ "id": "warden_lodge",
+ "species": "human",
+ "belt": "greenwood",
+ "names": {
+  "m": [
+   "Aeron",
+   "Cael",
+   "Dorran",
+   "Fenwick",
+   "Hale",
+   "Lorcan",
+   "Rowan",
+   "Tamsin",
+   "Weylin",
+   "Yorick"
+  ],
+  "f": [
+   "Briar",
+   "Elowen",
+   "Fern",
+   "Hazel",
+   "Ilse",
+   "Linnet",
+   "Maelis",
+   "Sorrel",
+   "Tansy",
+   "Willow"
+  ]
+ },
+ "speech": "plain",
+ "build_style": "timber",
+ "teach_aspects": [
+  "life",
+  "water",
+  "earth",
+  "air"
+ ],
+ "forbid_aspects": [
+  "death",
+  "blood",
+  "fire"
+ ],
+ "norms": {
+  "woodcutting": "frowned",
+  "necromancy": "crime",
+  "witchcraft": "allowed"
+ },
+ "intimacy": {
+  "adults_only": true,
+  "min_age_years": 18,
+  "marriage": "monogamy",
+  "courtship": "free",
+  "premarital": "allowed",
+  "adultery": "frowned",
+  "divorce": "allowed"
+ },
+ "peoples": {
+  "village": {
+   "human": 0.7,
+   "half_elf": 0.2,
+   "elf": 0.05,
+   "halfling": 0.05
+  },
+  "default": {
+   "human": 0.7,
+   "half_elf": 0.25,
+   "elf": 0.05
+  }
+ },
+ "welcome": {
+  "human": 0.9,
+  "half_elf": 1.0,
+  "elf": 0.85,
+  "halfling": 0.8,
+  "dwarf": 0.6,
+  "gnome": 0.6,
+  "half_orc": 0.4,
+  "orc": 0.1,
+  "goblin": 0.1,
+  "ogre": 0.05,
+  "troll": 0.0,
+  "dragon": 0.0
+ },
+ "welcome_other": 0.45,
+ "faith": "green_circle",
+ "values": {
+  "nature": 0.7,
+  "kinship": 0.4,
+  "freedom": 0.3,
+  "hospitality": 0.4,
+  "tradition": 0.3
+ },
+ "traditions": [
+  "hunt_honour",
+  "druid_council",
+  "spring_offerings",
+  "storytelling",
+  "hospitality"
+ ],
+ "rites": {
+  "coming_of_age": "naming_under_tree",
+  "marriage": "handfasting",
+  "burial": "barrow"
+ },
+ "food": {
+  "likes": [
+   "berries",
+   "honey",
+   "meat",
+   "mushrooms",
+   "bread"
+  ],
+  "avoids": []
+ },
+ "place_names": [
+  "Thornwatch",
+  "Mossgate",
+  "Fernhold",
+  "Oakwarden",
+  "Greenhollow"
+ ],
+ "_doc": "LR-288: Стражи опушек и следопыты: охраняют лес и людей друг от друга, рубят только сухое и слушают друидов.",
+ "desc": "culture.warden_lodge.desc"
+}

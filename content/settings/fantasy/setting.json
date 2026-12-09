@@ -1,0 +1,32 @@
+{
+ "_doc": "LR-288: сеттинг «средневековое фэнтези» (content/settings/<id>/ — слой данных поверх content/, sim/data_fs.hpp). hide: папки и файлы базы, которые сеттинг заменяет целиком (свои лежат здесь же); keep: исключения. Генерируется tools/content_gen/gen_setting_fantasy.py.",
+ "name": "setting.fantasy.name",
+ "desc": "setting.fantasy.desc",
+ "order": 2,
+ "tech_level": "steel",
+ "hide": [
+  "species/",
+  "culture/religions/",
+  "culture/government/",
+  "pantheon/liks/",
+  "creatures/albasty.json",
+  "creatures/aydahar.json",
+  "creatures/jackal_guard.json",
+  "creatures/kelpie.json",
+  "creatures/kurgan_spirit.json",
+  "creatures/leshy.json",
+  "creatures/nemean_lion.json",
+  "creatures/nereid.json",
+  "creatures/rusalka.json",
+  "creatures/scarab_swarm.json",
+  "creatures/siren.json",
+  "creatures/zmey_gorynych.json",
+  "creatures/gorgon.json",
+  "culture/rites/sea.json",
+  "culture/rites/wine.json"
+ ],
+ "keep": [
+  "culture/government/_rules.json",
+  "species/README.md"
+ ]
+}

@@ -44,6 +44,18 @@ std::string mountDefault(const std::string& exePath, const std::string& fallback
 const std::string& contentRoot(); // empty until mounted
 const std::vector<std::string>& layers();
 
+// LR-288: settings. A setting is a layer content/settings/<id>/ (or settings/<id>/ in a mod)
+// that mirrors content/ and sits right over the base, under the mods; its setting.json names it
+// ({name, desc: loc keys; order; default; tech_level; hide: [base paths it hides, "dir/" = a
+// folder]; keep: [exceptions to hide]}). The base setting has a folder with only setting.json.
+// setSetting("") picks the default one; an unknown id changes nothing and returns false.
+// After a change call reload() so the caches read the new layer.
+std::vector<Json> listSettings();                 // manifests (with "id"), by order
+Json settingManifest(const std::string& id);      // null when there is no such setting
+std::string defaultSetting();
+bool setSetting(const std::string& id);
+const std::string& setting();                     // "" until setSetting
+
 // The real file a content path names: the top layer that has it, else the path itself.
 std::string resolve(const std::string& path);
 bool exists(const std::string& path);

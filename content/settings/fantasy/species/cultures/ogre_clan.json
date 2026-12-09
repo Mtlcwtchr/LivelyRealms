@@ -1,0 +1,100 @@
+{
+ "id": "ogre_clan",
+ "species": "ogre",
+ "belt": "ironpeaks",
+ "names": {
+  "m": [
+   "Brugg",
+   "Gorm",
+   "Hrok",
+   "Mog",
+   "Ruk",
+   "Thrag",
+   "Urb",
+   "Zog"
+  ],
+  "f": [
+   "Bruna",
+   "Gerta",
+   "Hulda",
+   "Mogra",
+   "Ruka",
+   "Uda"
+  ]
+ },
+ "speech": "growl",
+ "build_style": "cave",
+ "teach_aspects": [
+  "earth",
+  "fire"
+ ],
+ "forbid_aspects": [],
+ "norms": {
+  "raiding": "honored",
+  "tribute": "owed",
+  "theft": "clever"
+ },
+ "intimacy": {
+  "adults_only": true,
+  "min_age_years": 18,
+  "marriage": "free_union",
+  "courtship": "free",
+  "premarital": "allowed",
+  "adultery": "allowed",
+  "divorce": "allowed"
+ },
+ "peoples": {
+  "default": {
+   "ogre": 0.75,
+   "troll": 0.15,
+   "goblin": 0.1
+  }
+ },
+ "welcome": {
+  "ogre": 1.0,
+  "troll": 0.8,
+  "goblin": 0.6,
+  "orc": 0.55,
+  "half_orc": 0.5,
+  "human": 0.1,
+  "dwarf": 0.0,
+  "gnome": 0.0,
+  "halfling": 0.05,
+  "elf": 0.0,
+  "half_elf": 0.05,
+  "dragon": 0.2
+ },
+ "welcome_other": 0.15,
+ "faith": "blood_storm",
+ "values": {
+  "martial": 0.6,
+  "freedom": 0.5,
+  "wealth": 0.3,
+  "learning": -0.4,
+  "hospitality": -0.4,
+  "order": -0.3
+ },
+ "traditions": [
+  "raiding",
+  "hunt_honour",
+  "festive_gatherings"
+ ],
+ "rites": {
+  "coming_of_age": "first_raid",
+  "marriage": "bride_price",
+  "burial": "expose"
+ },
+ "food": {
+  "likes": [
+   "meat"
+  ],
+  "avoids": []
+ },
+ "place_names": [
+  "Bonepile",
+  "Crag Den",
+  "Gristle Hollow"
+ ],
+ "_doc": "LR-288: Огры и тролли в пещерах перевалов: берут дань с дорог, едят много и вождём зовут самого большого.",
+ "desc": "culture.ogre_clan.desc"
+}

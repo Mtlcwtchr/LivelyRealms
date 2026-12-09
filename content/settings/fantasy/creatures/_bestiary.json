@@ -1,0 +1,12 @@
+{
+ "_doc": "LR-288: пояса бестиария сеттинга фэнтези.",
+ "belts": [
+  "heartland",
+  "greenwood",
+  "dales",
+  "ironpeaks",
+  "ashlands"
+ ],
+ "default_belt": "heartland",
+ "belt_of_culture": {}
+}

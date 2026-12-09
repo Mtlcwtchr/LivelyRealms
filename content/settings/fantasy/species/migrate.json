@@ -1,0 +1,9 @@
+{
+ "_doc": "LR-288: в фэнтези миграции старых id нет (сейвы помнят свой сеттинг).",
+ "races": {},
+ "cultures": {},
+ "faiths": {},
+ "default_race_by_culture": {
+  "*": "human"
+ }
+}
