@@ -99,6 +99,9 @@ struct CultureRules {
 
 // The rules of the content (cached per data generation); `loaded` false without content/culture.
 const CultureRules& cultureRules(const Content& c);
+// LR-287: a faith the back-story made (sim/ways): known to faithDef from now on, for every
+// content (ids are unique to the history that made them: faith~<settlement>.<year>, root~<founder>).
+void registerFaith(const FaithDef& f);
 
 // --- a person -------------------------------------------------------------------------
 // The person's culture: the stored one, else what the daily pass would give (parents,

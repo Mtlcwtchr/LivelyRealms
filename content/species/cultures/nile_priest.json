@@ -64,6 +64,7 @@
  },
  "welcome_other": 0.35,
  "faith": "sun_oracle",
+ "orders": {"rule": "priest", "succession": "eldest_son"},
  "values": {
   "piety": 0.7,
   "order": 0.6,

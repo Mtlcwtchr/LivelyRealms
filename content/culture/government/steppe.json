@@ -6,6 +6,7 @@
   "steppe"
  ],
  "cultures": [],
+ "orders": {"rule": "war_chief", "succession": "seniority", "council": "nobles", "assembly": "warriors", "law_theft": "blood_price", "law_murder": "feud", "lineage": "patrilineal", "residence": "patrilocal"},
  "gov_type": "gov.steppe.gov_type",
  "about": "gov.steppe.about",
  "ruler": "gov.steppe.ruler",

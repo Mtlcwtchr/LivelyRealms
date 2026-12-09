@@ -151,6 +151,10 @@ struct Culture {
     bool derived = false;
     int born = 0;
     Name cname;
+    // LR-287: the components of its order (content/culture/orders.json): slot -> option;
+    // proto: the culture began without its canon (no historic orders), the history built it
+    std::map<std::string, std::string> orders;
+    bool proto = false;
 };
 
 struct TraitDef { double inherit = 0.2, weight = 1.0; };
@@ -231,6 +235,10 @@ struct Settlement {
     std::string faith;
     double piety = 0.5;
     int culSince = 0, faithSince = 0;
+    // LR-287: its order: slot -> the option it keeps, and the strength of every option ("slot.option")
+    std::map<std::string, std::string> ord;
+    std::map<std::string, double> ordS;
+    int ordSince = 0;
 };
 struct MandHist { std::string holder; int from = 0, to = 0; std::string how; };
 struct Deposed { std::string dyn; int year = 0; std::string holder; };
@@ -263,6 +271,9 @@ struct FaithDef {
     OJ liks = OJ::object();
     std::vector<std::string> parents;
     OJ changes = OJ::array();
+    Name cname;            // LR-287: a faith born in the history has a name of its own
+    bool named = false;
+    std::string worship;   // LR-287: born: the kind of worship (genesis.kinds)
 };
 struct Event {
     std::string id;
@@ -463,6 +474,21 @@ public:
     fate::State FS;
     std::size_t fateFromEv = 0;
     std::map<std::string, std::map<std::string, double>> valTraitK, valKnowK;
+    // LR-287: the components of orders (content/culture/orders.json) and the mode of the start:
+    // canonical (the historic orders: every culture starts with its canon and keeps it) or
+    // emergent (the peoples start with the proto kit of their belt; customs, orders and faiths
+    // grow out of what happens). What a mode lets change: rules.drift.modes.<mode>.
+    struct OrderOpt {
+        std::string slot, id;
+        std::map<std::string, double> values;
+        OJ norms = OJ::object();
+    };
+    std::map<std::string, OrderOpt> Ord;   // "slot.option"
+    std::vector<std::string> ordSlots;
+    std::map<std::string, std::vector<std::string>> slotOpts;
+    std::string mode = "canonical";
+    OJ modeFlags = OJ::object();
+    bool allow(const char* k) const { return modeFlags.value(k, true); }
 
     History(const HistInput& in, std::uint64_t seed_, int years_)
         : tw(in.world), Hc(in.world.at("history")), R(in.rules), seed(seed_), years(years_),
@@ -494,6 +520,21 @@ public:
         // LR-245: the game's cultures the history names without an entry of their own, its
         // faiths and values; the drift runs when the rules carry it
         if (!in.game.is_null()) {
+            if (in.game.contains("orders"))   // LR-287
+                for (const auto& sl : in.game.at("orders").value("slots", OJ::array())) {
+                    const std::string slot = sl.at("id").get<std::string>();
+                    ordSlots.push_back(slot);
+                    for (const auto& o : sl.at("options")) {
+                        OrderOpt d;
+                        d.slot = slot;
+                        d.id = o.at("id").get<std::string>();
+                        if (o.contains("values"))
+                            for (const auto& [v, w] : o.at("values").items()) d.values[v] = w.get<double>();
+                        if (o.contains("norms")) d.norms = o.at("norms");
+                        slotOpts[slot].push_back(d.id);
+                        Ord[slot + "." + d.id] = std::move(d);
+                    }
+                }
             std::set<std::string> want;
             for (const auto& c : Hc.at("cultures")) want.insert(c.get<std::string>());
             for (const auto& g : Hc.at("start_settlements")) want.insert(g.at("culture").get<std::string>());
@@ -514,6 +555,108 @@ public:
             if (Hc.contains("fate_intensity") && Hc.at("fate_intensity").is_number()) FR.intensity = Hc.at("fate_intensity").get<double>();
         }
         if (drift) Dr = &R.at("drift");
+        if (drift) {   // LR-287: the mode of the start and what it lets change
+            mode = Hc.value("orders", std::string("canonical"));
+            if (Dr->contains("modes") && Dr->at("modes").contains(mode)) modeFlags = Dr->at("modes").at(mode);
+            if (mode == "emergent")
+                for (auto& [id, cu] : C)
+                    if (!cu.belt.empty()) protoize(in, cu);
+        }
+    }
+
+    // LR-287: the option of a slot whose norms say `key` = `val` ("" when none)
+    std::string optionByNorm(const std::string& slot, const std::string& key, const std::string& val) const {
+        auto it = slotOpts.find(slot);
+        if (it == slotOpts.end() || val.empty()) return {};
+        for (const auto& o : it->second) {
+            const OJ& n = Ord.at(slot + "." + o).norms;
+            if (n.contains(key) && n.at(key).is_string() && n.at(key).get<std::string>() == val) return o;
+        }
+        return {};
+    }
+
+    // the norms of a culture follow its orders
+    void normsFromOrders(Culture& cu) const {
+        for (const auto& [slot, o] : cu.orders) {
+            auto it = Ord.find(slot + "." + o);
+            if (it == Ord.end()) continue;
+            for (const auto& [k, v] : it->second.norms.items()) {
+                if (k == "succession") cu.succession = v.get<std::string>();
+                else if (k == "punish_theft") cu.punishTheft = v.get<std::string>();
+                else if (k == "punish_murder") cu.punishMurder = v.get<std::string>();
+                else if (k == "lineage") cu.lineage = v.get<std::string>();
+                else if (k == "residence") cu.residence = v.get<std::string>();
+                else if (k == "feud_tolerance") cu.feudTolerance = v.get<double>();
+            }
+        }
+    }
+
+    // the canon of a game culture: its government's orders (by culture, else by belt, else the
+    // default government), its own "orders" over them; a slot neither names follows the norms
+    // of its kit
+    void canonOrders(const HistInput& in, Culture& cu, const OJ& g) {
+        if (Ord.empty()) return;
+        const OJ* gov = nullptr;
+        const OJ* dflt = nullptr;
+        if (in.game.contains("governments"))
+            for (const auto& [gid, gj] : in.game.at("governments").items()) {
+                const OJ cl = gj.value("cultures", OJ::array()), bl = gj.value("belts", OJ::array());
+                if (std::find(cl.begin(), cl.end(), OJ(cu.id)) != cl.end()) gov = &gj;
+                else if (!gov && std::find(bl.begin(), bl.end(), OJ(cu.belt)) != bl.end()) gov = &gj;
+                if (gj.value("default", false)) dflt = &gj;
+            }
+        if (!gov) gov = dflt;
+        auto take = [&](const OJ& o) {
+            for (const auto& [slot, v] : o.items())
+                if (v.is_string() && Ord.count(slot + "." + v.get<std::string>())) cu.orders[slot] = v.get<std::string>();
+        };
+        if (gov && gov->contains("orders")) take(gov->at("orders"));
+        if (g.contains("orders") && g.at("orders").is_object()) take(g.at("orders"));
+        const std::pair<const char*, const std::string*> byNorm[] = {
+            {"succession", &cu.succession}, {"punish_theft", &cu.punishTheft}, {"punish_murder", &cu.punishMurder},
+            {"lineage", &cu.lineage}, {"residence", &cu.residence}};
+        for (const auto& slot : ordSlots) {
+            if (cu.orders.count(slot)) continue;
+            for (const auto& [key, val] : byNorm) {
+                const std::string o = optionByNorm(slot, key, *val);
+                if (!o.empty()) {
+                    cu.orders[slot] = o;
+                    break;
+                }
+            }
+            if (!cu.orders.count(slot) && !slotOpts.at(slot).empty()) cu.orders[slot] = slotOpts.at(slot).front();
+        }
+        normsFromOrders(cu);
+    }
+
+    // no historic orders: the people of a culture start with the proto kit of its belt (a few
+    // values, customs and orders); the history builds the rest. The culture gets a name of its own.
+    void protoize(const HistInput& in, Culture& cu) {
+        const OJ& kits = in.cultures.at("kits");
+        const OJ& kit = kits.contains(cu.belt) ? kits.at(cu.belt) : kits.begin().value();
+        const OJ proto = kit.value("proto", OJ::object());
+        const OJ& Em = Dr->contains("emergent") ? Dr->at("emergent") : OJ::object();
+        const double keep = Em.value("values_keep", 0.0);
+        std::map<std::string, double> vals;
+        for (const auto& [v, w] : cu.values) vals[v] = pyRound(w * keep, 3);
+        if (proto.contains("values"))
+            for (const auto& [v, w] : proto.at("values").items()) vals[v] = pyRound(vals[v] + w.get<double>(), 3);
+        cu.values = vals;
+        cu.traditions.clear();
+        for (const auto& t : proto.value("traditions", OJ::array())) cu.traditions.push_back(t.get<std::string>());
+        cu.faith.clear();
+        cu.orders.clear();
+        if (proto.contains("orders"))
+            for (const auto& [slot, v] : proto.at("orders").items())
+                if (Ord.count(slot + "." + v.get<std::string>())) cu.orders[slot] = v.get<std::string>();
+        normsFromOrders(cu);
+        valueWeights(cu);
+        cu.proto = true;
+        cu.derived = true;
+        cu.nameSrc = cu.id;
+        cu.cname = Name{cu.id, {"o" + std::to_string(shash(seed, cu.id, "proto", "o") % cu.nOnset),
+                                "p" + std::to_string(shash(seed, cu.id, "proto", "p") % cu.nPlace)}};
+        derivedCultures.push_back(cu.id);
     }
 
     static Culture parseCulture(const OJ& c) {
@@ -582,6 +725,7 @@ public:
         if (g.contains("traditions"))
             for (const auto& t : g.at("traditions")) cu.traditions.push_back(t.get<std::string>());
         valueWeights(cu);
+        canonOrders(in, cu, g);   // LR-287
         C[id] = std::move(cu);
     }
 
@@ -1350,7 +1494,7 @@ public:
 
     std::vector<std::string> candidatesRule(const std::string& sid, const std::string& old) {
         const Settlement& s = st.at(sid);
-        const std::string& rule = C.at(s.cul).succession;
+        const std::string rule = normOf(sid, "succession", C.at(s.cul).succession);
         const Person& op = pp(old);
         std::vector<std::string> ad;
         for (const auto& q : adults(sid))
@@ -1369,6 +1513,15 @@ public:
                 if (!contains(sons, q)) out.push_back(q);
             return out;
         }
+        // LR-287: the eldest of the house first; or the whole village chooses
+        if (rule == "seniority") {
+            std::vector<std::string> kinv;
+            for (const auto& q : ad)
+                if (pp(q).dyn == op.dyn || kin(q, old, 1)) kinv.push_back(q);
+            std::stable_sort(kinv.begin(), kinv.end(), byBorn);
+            return kinv;
+        }
+        if (rule == "elective") return byRespect(ad, sid);
         std::vector<std::string> kinv;
         for (const auto& q : ad)
             if (pp(q).dyn == op.dyn || kin(q, old, 1)) kinv.push_back(q);
@@ -1817,8 +1970,9 @@ public:
         const std::string chief = st.at(sid).chief;
         const Culture& norms = C.at(st.at(sid).cul);
         const std::string da = pp(a).dyn, db = pp(b).dyn;
-        if (norms.punishMurder == "exile" && !chief.empty() && chief != a) exile(sid, chief, a);
-        if (da != db && (norms.punishMurder == "feud" || r("feud", a, b) < norms.feudTolerance) && !feudOf(da, db)) {
+        const std::string murderLaw = normOf(sid, "punish_murder", norms.punishMurder);   // LR-287
+        if (murderLaw == "exile" && !chief.empty() && chief != a) exile(sid, chief, a);
+        if (da != db && (murderLaw == "feud" || r("feud", a, b) < feudTolOf(sid)) && !feudOf(da, db)) {
             std::vector<std::pair<std::string, std::string>> who;
             for (const auto& q : vk)
                 if (alive(q)) who.push_back({q, "kin"});
@@ -1890,7 +2044,7 @@ public:
             if (!known) continue;
             radd(v, pid, Rel::ENM, 0.4);
             const std::string chief = st.at(sid).chief;
-            const std::string& how = C.at(st.at(sid).cul).punishTheft;
+            const std::string how = normOf(sid, "punish_theft", C.at(st.at(sid).cul).punishTheft);
             if (how == "blood_price") {
                 emit("blood_price", OJ{{"a", chief.empty() ? P(v) : P(chief)}, {"b", P(pid)}, {"house", D(pp(v).dyn)}}, sid,
                      {{pid, "culprit"}, {v, "victim"}});
@@ -2153,7 +2307,7 @@ public:
                 for (const auto& v : deaths) {
                     kill(v, "raid");
                     const std::string dv = pp(v).dyn, dl = pp(lead).dyn;
-                    const double tol = C.at(st.at(b).cul).feudTolerance;
+                    const double tol = feudTolOf(b);
                     if (dv != dl && !feudOf(dv, dl) && r("rfeud", v) < tol) {
                         std::vector<std::pair<std::string, std::string>> kw;
                         for (const auto& q : dyn.at(dv).members)
@@ -2357,7 +2511,17 @@ public:
         for (const auto& [v, w] : s.vals) vals[v] = pyRound(w, 3);
         return OJ{{"customs", std::vector<std::string>(s.est.begin(), s.est.end())}, {"traditions", tr}, {"values", vals},
                   {"faith", nullable(s.faith)}, {"piety", pyRound(s.piety, 3)}, {"culture_since", s.culSince},
-                  {"faith_since", s.faithSince}};
+                  {"faith_since", s.faithSince}, {"orders", ordJ(s.ord)}, {"order_strength", ordStrength(s)}, {"orders_since", s.ordSince}};
+    }
+    static OJ ordJ(const std::map<std::string, std::string>& m) {
+        OJ o = OJ::object();
+        for (const auto& [k, v] : m) o[k] = v;
+        return o;
+    }
+    OJ ordStrength(const Settlement& s) const {
+        OJ o = OJ::object();
+        for (const auto& [k, v] : s.ordS) o[k] = pyRound(v, 3);
+        return o;
     }
 
     void initCultureState(Settlement& s, const std::string& cul) {
@@ -2374,7 +2538,34 @@ public:
         const double zeal = s.faith.empty() ? 0.0 : F.at(s.faith).zeal;
         const OJ& Fa = dr("faith");
         s.piety = clampd(dn(Fa, "piety_start") + zeal * dn(Fa, "piety_zeal"), 0.0, 1.0);
-        s.culSince = s.faithSince = y;
+        if (s.faith.empty() && Dr->contains("emergent")) s.piety = Dr->at("emergent").value("piety_start", s.piety);
+        s.culSince = s.faithSince = s.ordSince = y;
+        // LR-287: the orders of the culture, each at the start strength
+        s.ord = cu.orders;
+        s.ordS.clear();
+        if (Dr->contains("orders"))
+            for (const auto& [slot, o] : s.ord) s.ordS[slot + "." + o] = dn(dr("orders"), "start");
+    }
+
+    // LR-287: a norm of the settlement: what the option it keeps says, else its culture's
+    std::string normOf(const std::string& sid, const char* key, const std::string& dflt) const {
+        if (!drift) return dflt;
+        const Settlement& s = st.at(sid);
+        for (const auto& [slot, o] : s.ord) {
+            auto it = Ord.find(slot + "." + o);
+            if (it != Ord.end() && it->second.norms.contains(key) && it->second.norms.at(key).is_string())
+                return it->second.norms.at(key).get<std::string>();
+        }
+        return dflt;
+    }
+    double feudTolOf(const std::string& sid) const {
+        const double dflt = C.at(st.at(sid).cul).feudTolerance;
+        if (!drift) return dflt;
+        for (const auto& [slot, o] : st.at(sid).ord) {
+            auto it = Ord.find(slot + "." + o);
+            if (it != Ord.end() && it->second.norms.contains("feud_tolerance")) return it->second.norms.at("feud_tolerance").get<double>();
+        }
+        return dflt;
     }
 
     void applyEffect(Settlement& s, const OJ& eff) {
@@ -2384,6 +2575,9 @@ public:
         if (eff.contains("traditions"))
             for (const auto& [t, d] : eff.at("traditions").items()) s.trad[t] = clampd(getv(s.trad, t) + d.get<double>(), 0.0, mx);
         if (eff.contains("piety")) s.piety = clampd(s.piety + dn(eff, "piety"), 0.0, 1.0);
+        if (eff.contains("orders") && allow("orders"))   // LR-287: a push to an option of a slot
+            for (const auto& [o, d] : eff.at("orders").items())
+                if (Ord.count(o)) s.ordS[o] = clampd(getv(s.ordS, o) + d.get<double>(), 0.0, 1.0);
     }
 
     // how far the state of a settlement is from a culture
@@ -2400,7 +2594,17 @@ public:
         all.insert(theirs.begin(), theirs.end());
         std::size_t diff = 0;
         for (const auto& t : all) diff += mine.count(t) != theirs.count(t);
-        return dn(Cu, "values_w") * dv + dn(Cu, "traditions_w") * double(diff) / double(std::max<std::size_t>(1, all.size()));
+        double dord = 0.0;   // LR-287: the share of the slots where the orders differ
+        if (!c.orders.empty()) {
+            std::size_t od = 0;
+            for (const auto& [slot, o] : c.orders) {
+                auto it = s.ord.find(slot);
+                od += it == s.ord.end() || it->second != o;
+            }
+            dord = double(od) / double(c.orders.size());
+        }
+        return dn(Cu, "values_w") * dv + dn(Cu, "traditions_w") * double(diff) / double(std::max<std::size_t>(1, all.size())) +
+               Cu.value("orders_w", 0.0) * dord;
     }
 
     double zealOf(const std::string& f) const { return F.count(f) ? F.at(f).zeal : 0.0; }
@@ -2434,6 +2638,9 @@ public:
         nc.traditions.clear();
         for (const auto& t : s.est)
             if (getv(s.trad, t) >= fixed) nc.traditions.push_back(t);
+        nc.orders = s.ord;   // LR-287: and the orders it lives by
+        nc.proto = false;
+        normsFromOrders(nc);
         valueWeights(nc);
         nc.cname = Name{nc.nameSrc, {"o" + std::to_string(shash(seed, nc.id, "o") % nc.nOnset),
                                      "p" + std::to_string(shash(seed, nc.id, "p") % nc.nPlace)}};
@@ -2665,6 +2872,7 @@ public:
                 else ++it;
             for (const auto& v : valueIds) s.vals[v] = getv(s.vals, v) + dn(V, "relax") * (getv(cu.values, v) - getv(s.vals, v));
         }
+        ordersYear(near);   // LR-287
         // (d) a culture splits off, or a small village takes the culture of a big neighbour
         for (const auto& sid : al) {
             if (st.at(sid).status != "alive" || y - st.at(sid).culSince < Cu.at("min_years").get<int>()) continue;
@@ -2673,7 +2881,7 @@ public:
             bool sibling = false;
             for (const auto& o : aliveSt())
                 if (o != sid && st.at(o).cul == old) sibling = true;
-            if (own >= dn(Cu, "split") && sibling && r("csplit", sid) < dn(Cu, "split_chance")) {
+            if (allow("split") && own >= dn(Cu, "split") && sibling && r("csplit", sid) < dn(Cu, "split_chance")) {
                 const std::string nc = deriveCulture(sid);
                 setCulture(sid, nc);
                 emit("culture_born", OJ{{"place", S(sid)}, {"culture", T("culture", nc)}, {"culture2", T("culture", old)}}, sid);
@@ -2692,7 +2900,7 @@ public:
                     best = o;
                 }
             }
-            if (!best.empty() && r("cassim", sid) < dn(Cu, "assimilate_chance")) {
+            if (!best.empty() && allow("assimilate") && r("cassim", sid) < dn(Cu, "assimilate_chance")) {
                 const std::string nc = st.at(best).cul;
                 setCulture(sid, nc);
                 emit("culture_assimilated", OJ{{"place", S(sid)}, {"place2", S(best)}, {"culture", T("culture", nc)},
@@ -2700,6 +2908,186 @@ public:
             }
         }
         faithYear(crisis, near, faith0);
+    }
+
+    // LR-287: the orders of a settlement drift. Every option of a slot has a strength: the kept
+    // one tends to start x (1 + fit x how it suits the values), the others to pull x that (only a
+    // good fit pulls); events push (drift.events.*.orders), neighbours lend theirs (diffuse x w).
+    // An option that grew to switch_at and beats the kept one by margin takes its place (not
+    // sooner than min_years after the last change).
+    void ordersYear(const std::vector<std::tuple<std::string, std::string, double>>& near) {
+        if (!Dr->contains("orders") || !allow("orders") || Ord.empty()) return;
+        const OJ& O = dr("orders");
+        const double start = dn(O, "start"), relax = dn(O, "relax"), fit = dn(O, "fit"), pull = dn(O, "pull"),
+                     sw = dn(O, "switch_at"), margin = dn(O, "margin"), diffuse = dn(O, "diffuse");
+        const int minYears = O.value("min_years", 10);
+        std::map<std::string, std::map<std::string, std::string>> ord0;
+        for (const auto& sid : aliveSt()) ord0[sid] = st.at(sid).ord;
+        for (const auto& [a, b, w] : near)
+            for (int side = 0; side < 2; ++side) {
+                const std::string& x = side ? b : a;
+                const std::string& o = side ? a : b;
+                Settlement& X = st.at(x);
+                for (const auto& [slot, opt] : ord0[o]) {
+                    auto it = X.ord.find(slot);
+                    if (it != X.ord.end() && it->second == opt) continue;
+                    const std::string k = slot + "." + opt;
+                    X.ordS[k] = clampd(getv(X.ordS, k) + diffuse * w, 0.0, 1.0);
+                }
+            }
+        // a village that grew needs more than its elders: the size pushes (orders.pop: option -> [from, push])
+        const OJ popPush = O.value("pop", OJ::object());
+        for (const auto& sid : aliveSt()) {
+            Settlement& s = st.at(sid);
+            const double n = double(residents(sid).size());
+            for (const auto& [o, fp] : popPush.items())
+                if (Ord.count(o) && n >= fp.at(0).get<double>()) s.ordS[o] = clampd(getv(s.ordS, o) + fp.at(1).get<double>(), 0.0, 1.0);
+        }
+        for (const auto& sid : aliveSt()) {
+            Settlement& s = st.at(sid);
+            for (const auto& slot : ordSlots) {
+                const std::string cur = s.ord.count(slot) ? s.ord.at(slot) : std::string();
+                std::string best;
+                double bestV = -1.0;
+                for (const auto& opt : slotOpts.at(slot)) {
+                    const std::string k = slot + "." + opt;
+                    double f = 0.0;
+                    for (const auto& [v, kk] : Ord.at(k).values) f += kk * getv(s.vals, v);
+                    const bool kept = opt == cur;
+                    const double target = kept ? clampd(start * (1.0 + fit * f), 0.0, 1.0) : clampd(pull * f, 0.0, 1.0);
+                    double v = getv(s.ordS, k);
+                    v += relax * (target - v);
+                    if (!kept && v < 0.005) {
+                        s.ordS.erase(k);
+                        continue;
+                    }
+                    s.ordS[k] = v;
+                    if (!kept && (v > bestV || (v == bestV && opt < best))) {
+                        bestV = v;
+                        best = opt;
+                    }
+                }
+                if (best.empty() || y - s.ordSince < minYears || bestV < sw) continue;
+                const double curV = cur.empty() ? 0.0 : getv(s.ordS, slot + "." + cur);
+                if (bestV < curV + margin) continue;
+                s.ord[slot] = best;
+                s.ordSince = y;
+                OJ args{{"place", S(sid)}, {"slot", T("order_slot", slot)}, {"order", T("order", slot + "." + best)}};
+                if (!cur.empty()) args["order2"] = T("order", slot + "." + cur);
+                emit("order_changed", args, sid, {}, cur.empty() ? "hist.ev.order_formed" : std::string());
+            }
+        }
+    }
+
+    // LR-287: a faith born of a people that had none (no historic orders): when piety has grown
+    // (crises raise it), a seer or the chief gives it shape out of components: the Power and liks
+    // of the belt (the template faith that best fits the values), rites and sins that fit the
+    // settlement's values (genesis pools), its strongest values, zeal from piety, tolerance from
+    // hospitality. Neighbours then take it, split it, blend it like any faith.
+    void faithBirth(const std::map<std::string, int>& crisis) {
+        if (!allow("faith_birth") || !Dr->contains("genesis")) return;
+        const OJ& G = dr("genesis");
+        const OJ& Fa = dr("faith");
+        std::set<std::string> ptraits;
+        for (const auto& t : Fa.at("prophet_traits")) ptraits.insert(t.get<std::string>());
+        for (const auto& sid : aliveSt()) {
+            Settlement& s = st.at(sid);
+            if (!s.faith.empty()) continue;
+            auto ci = crisis.find(sid);
+            const int nc = ci == crisis.end() ? 0 : ci->second;
+            s.piety = clampd(s.piety + dn(G, "crisis_piety") * nc, 0.0, 1.0);
+            if (s.piety < dn(G, "piety") || r("fborn", sid) >= dn(G, "chance") * (1 + nc)) continue;
+            std::string founder;
+            for (const auto& q : adults(sid)) {
+                if (!alive(q) || pp(q).status == "exile") continue;
+                bool seer = false;
+                for (const auto& t : pp(q).traits) seer = seer || ptraits.count(t) > 0;
+                if (seer) {
+                    founder = q;
+                    break;
+                }
+            }
+            if (founder.empty()) founder = s.chief;
+            const Culture& cu = C.at(s.cul);
+            auto fitOf = [&](const OJ& m) {
+                double f = 0.0;
+                for (const auto& [v, k] : m.items()) f += k.get<double>() * getv(s.vals, v);
+                return f;
+            };
+            FaithDef f;
+            f.id = "faith~" + sid + "." + std::to_string(y);
+            f.root = f.id;
+            f.kind = "born";
+            f.founder = founder;
+            f.from = sid;
+            f.year = y;
+            // the kind of worship that fits the values best
+            std::string kind;
+            double kv = -1e9;
+            for (const auto& [k, m] : G.at("kinds").items()) {
+                const double v = fitOf(m) + G.value("kind_noise", 0.0) * unit(seed, y, sid, "fkind", k);
+                if (v > kv) {
+                    kv = v;
+                    kind = k;
+                }
+            }
+            // the Power and its liks: the faith of the setting whose liks know the belt and whose values fit best
+            std::string tmpl;
+            double tv = -1e9;
+            for (const auto& [fid, fd] : F) {
+                if (fd.kind != "game" || !fd.liks.is_object()) continue;
+                if (!fd.liks.contains(cu.belt) && !fd.liks.contains("*")) continue;
+                double v = fd.liks.contains(cu.belt) ? 0.5 : 0.0;
+                for (const auto& [val, w] : fd.values) v += w * getv(s.vals, val);
+                v += G.value("power_noise", 0.0) * unit(seed, y, sid, "ftmpl", fid);
+                if (v > tv) {
+                    tv = v;
+                    tmpl = fid;
+                }
+            }
+            if (!tmpl.empty()) {
+                f.power = F.at(tmpl).power;
+                OJ lk = OJ::object();
+                const OJ& L = F.at(tmpl).liks;
+                if (L.contains(cu.belt)) lk[cu.belt] = L.at(cu.belt);
+                else lk["*"] = L.at("*");
+                f.liks = lk;
+            }
+            auto pickTop = [&](const OJ& pool, int n, const char* tag) {
+                std::vector<std::pair<double, std::string>> sc;
+                for (const auto& [id, m] : pool.items()) sc.push_back({-(fitOf(m) + 0.3 * unit(seed, y, sid, tag, id)), id});
+                std::sort(sc.begin(), sc.end());
+                std::vector<std::string> out;
+                for (int i = 0; i < n && i < int(sc.size()); ++i) out.push_back(sc[i].second);
+                return out;
+            };
+            for (const auto& x : pickTop(G.at("rites"), G.value("rites_n", 4), "frite")) f.rites[x] = dn(G, "rite_w");
+            for (const auto& x : pickTop(G.at("sins"), G.value("sins_n", 3), "fsin")) f.sins[x] = dn(G, "sin_w");
+            std::vector<std::pair<double, std::string>> vs;
+            for (const auto& [v, w] : s.vals) vs.push_back({-std::fabs(w), v});
+            std::sort(vs.begin(), vs.end());
+            for (int i = 0; i < G.value("values_n", 3) && i < int(vs.size()); ++i)
+                f.values[vs[i].second] = pyRound(clampd(getv(s.vals, vs[i].second) + dn(G, "values_lift"), -1.0, 1.0), 2);
+            f.zeal = pyRound(clampd(dn(G, "zeal_base") + dn(G, "zeal_piety") * s.piety, 0.0, 1.0), 3);
+            f.tolerance = pyRound(clampd(dn(G, "tolerance_base") + dn(G, "tolerance_k") * (getv(s.vals, "hospitality") -
+                                                                                              0.5 * getv(s.vals, "tradition")), 0.0, 1.0), 3);
+            f.changes = OJ::array({OJ{{"kind", "born"}, {"id", kind}}});
+            f.named = true;
+            const std::string src = cu.nameSrc.empty() ? cu.id : cu.nameSrc;
+            f.cname = Name{src, {"o" + std::to_string(shash(seed, f.id, "o") % std::max<std::size_t>(1, cu.nOnset)),
+                                 "p" + std::to_string(shash(seed, f.id, "p") % std::max<std::size_t>(1, cu.nPlace))}};
+            f.worship = kind;
+            const std::string id = f.id;
+            F[id] = std::move(f);
+            derivedFaiths.push_back(id);
+            setFaith(sid, id);
+            s.piety = clampd(s.piety + dn(G, "take_piety"), 0.0, 1.0);
+            if (C.at(s.cul).faith.empty()) C.at(s.cul).faith = id;
+            OJ args{{"place", S(sid)}, {"faith", T("faith", id)}};
+            if (!founder.empty()) args["a"] = P(founder);
+            emit("faith_born", args, sid, founder.empty() ? std::vector<std::pair<std::string, std::string>>{}
+                                                          : std::vector<std::pair<std::string, std::string>>{{founder, "prophet"}});
+        }
     }
 
     void faithYear(const std::map<std::string, int>& crisis,
@@ -2712,11 +3100,12 @@ public:
             const double target = dn(Fa, "piety_start") + zealOf(s.faith) * dn(Fa, "piety_zeal");
             s.piety = clampd(s.piety + dn(Fa, "relax") * (target - s.piety), 0.0, 1.0);
         }
+        faithBirth(crisis);   // LR-287
         // heresy: a prophet rises in a year of crisis
         std::set<std::string> ptraits;
         for (const auto& t : Fa.at("prophet_traits")) ptraits.insert(t.get<std::string>());
         for (const auto& [sid, n] : crisis) {
-            if (st.at(sid).status != "alive" || st.at(sid).faith.empty()) continue;
+            if (!allow("heresy") || st.at(sid).status != "alive" || st.at(sid).faith.empty()) continue;
             Settlement& s = st.at(sid);
             if (r("heresy", sid) >= dn(Fa, "heresy_base") * n * (dn(Fa, "heresy_k") - s.piety)) continue;
             std::vector<std::string> cands;
@@ -2768,8 +3157,21 @@ public:
         for (const auto& [a, b, w] : near) {
             if (st.at(a).status != "alive" || st.at(b).status != "alive") continue;
             const std::string fa = faith0.at(a), fb = faith0.at(b);
+            if (allow("convert") && fa.empty() != fb.empty() && !changed.count(a) && !changed.count(b)) {
+                // LR-287: a people without a faith takes the faith of a neighbour
+                const std::string& x = fa.empty() ? a : b;
+                const std::string& o = fa.empty() ? b : a;
+                const Settlement& O = st.at(o);
+                if (st.at(x).faith.empty() && O.faith == faith0.at(o) &&
+                    r("convert0", x, o) < dn(Fa, "convert_base") * w * (0.5 + zealOf(O.faith)) * O.piety) {
+                    setFaith(x, O.faith);
+                    changed.insert(x);
+                    emit("faith_converted", OJ{{"place", S(x)}, {"place2", S(o)}, {"faith", T("faith", O.faith)}}, x, {}, "hist.ev.faith_adopted");
+                }
+                continue;
+            }
             if (fa.empty() || fb.empty() || fa == fb) continue;
-            for (int side = 0; side < 2 && !changed.count(a) && !changed.count(b); ++side) {
+            for (int side = 0; side < 2 && allow("convert") && !changed.count(a) && !changed.count(b); ++side) {
                 const std::string& x = side ? b : a;
                 const std::string& o = side ? a : b;
                 const Settlement &X = st.at(x), &O = st.at(o);
@@ -2783,7 +3185,7 @@ public:
             }
             if (changed.count(a) || changed.count(b)) continue;
             const double tolMin = dn(Fa, "syncretism_tolerance");
-            if (tolOf(fa) >= tolMin && tolOf(fb) >= tolMin && contactYears[key2(a, b)] >= Fa.at("syncretism_years").get<int>() &&
+            if (allow("syncretism") && tolOf(fa) >= tolMin && tolOf(fb) >= tolMin && contactYears[key2(a, b)] >= Fa.at("syncretism_years").get<int>() &&
                 r("syncr", a, b) < dn(Fa, "syncretism_chance")) {
                 const std::string sf = synthFaith(fa, fb);
                 const std::string& small = residents(a).size() <= residents(b).size() ? a : b;
@@ -3218,7 +3620,7 @@ public:
                 for (const auto& [v, w] : c.values) vals[v] = pyRound(w, 3);
                 dc[id] = OJ{{"id", id}, {"name", c.cname.json()}, {"names_from", c.nameSrc}, {"base", c.base}, {"root", c.root},
                             {"from", c.from}, {"born", c.born}, {"faith", nullable(c.faith)}, {"values", vals},
-                            {"traditions", c.traditions}};
+                            {"traditions", c.traditions}, {"orders", ordJ(c.orders)}, {"proto", c.proto}};
             }
             snap["derived_cultures"] = dc;
             std::set<std::string> held(derivedFaiths.begin(), derivedFaiths.end());
@@ -3238,6 +3640,8 @@ public:
                      {"tolerance", pyRound(f.tolerance, 3)}, {"rites", m(f.rites)}, {"sins", m(f.sins)}, {"values", m(f.values)},
                      {"parents", f.parents}, {"changes", f.changes}};
                 if (f.kind != "game") o["liks"] = f.liks;
+                if (f.named) o["name"] = f.cname.json();        // LR-287: a faith born in the history
+                if (!f.worship.empty()) o["worship"] = f.worship;
                 fj[id] = o;
             }
             snap["faiths"] = fj;
@@ -3642,6 +4046,10 @@ void loadGameCultures(HistInput& in, const std::string& contentDir) {
     };
     readDir(contentDir + "/species/cultures", "cultures");
     readDir(contentDir + "/culture/religions", "religions");
+    g["governments"] = OJ::object();   // LR-287: the canon of orders and their components
+    readDir(contentDir + "/culture/government", "governments");
+    g["governments"].erase("_rules");
+    if (fs::exists(contentDir + "/culture/orders.json")) g["orders"] = readJson(contentDir + "/culture/orders.json");
     if (fs::exists(contentDir + "/culture/values.json"))
         g["values"] = readJson(contentDir + "/culture/values.json").at("values");
     if (fs::exists(contentDir + "/culture/traditions.json")) {

@@ -61,5 +61,15 @@
    "respect": 0.4
   },
   "custom_hurt": 0.15
+ },
+ "orders": {
+  "rule": "council",
+  "succession": "equal_heirs",
+  "council": "nobles",
+  "assembly": "free",
+  "law_theft": "punish",
+  "law_murder": "blood_price",
+  "lineage": "patrilineal",
+  "residence": "patrilocal"
  }
 }

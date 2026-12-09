@@ -57,6 +57,7 @@
     "culture": "dale_halflings",
     "founders": 3
    }
-  ]
+  ],
+  "orders": "canonical"
  }
 }

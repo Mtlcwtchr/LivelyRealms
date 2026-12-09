@@ -64,5 +64,15 @@
   },
   "custom_hurt": 0.15
  },
+ "orders": {
+  "rule": "king",
+  "succession": "eldest_son",
+  "council": "nobles",
+  "assembly": "heads",
+  "law_theft": "punish",
+  "law_murder": "exile",
+  "lineage": "patrilineal",
+  "residence": "patrilocal"
+ },
  "default": true
 }

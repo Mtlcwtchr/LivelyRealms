@@ -60,5 +60,15 @@
    "respect": 0.4
   },
   "custom_hurt": 0.15
+ },
+ "orders": {
+  "rule": "king",
+  "succession": "eldest_son",
+  "council": "elders",
+  "assembly": "none",
+  "law_theft": "exile",
+  "law_murder": "exile",
+  "lineage": "patrilineal",
+  "residence": "patrilocal"
  }
 }

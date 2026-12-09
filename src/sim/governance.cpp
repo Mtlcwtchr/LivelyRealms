@@ -13,6 +13,7 @@
 #include "sim/content.hpp"
 #include "sim/data_fs.hpp"
 #include "sim/realm.hpp"
+#include "sim/ways.hpp"
 
 namespace lr::sim {
 
@@ -206,13 +207,13 @@ const GovCulture& govCulture(const World& w, const Settlement& s, const std::str
         if (it != r.cultures.end()) return it->second;
     }
     for (const auto& [id, g] : r.cultures)
-        if (has(g.cultures, s.culture)) return g;
+        if (has(g.cultures, s.culture)) return composeGovernment(w, s, g);   // LR-287: bent by its orders
     const std::string belt = s.culture.empty() ? std::string() : beltOfCulture(w.content(), s.culture);
     if (!belt.empty())
         for (const auto& [id, g] : r.cultures)
-            if (has(g.belts, belt)) return g;
+            if (has(g.belts, belt)) return composeGovernment(w, s, g);
     auto it = r.cultures.find(r.defaultCulture);
-    return it != r.cultures.end() ? it->second : kNoCulture;
+    return it != r.cultures.end() ? composeGovernment(w, s, it->second) : kNoCulture;
 }
 
 // --- state ----------------------------------------------------------------------------------

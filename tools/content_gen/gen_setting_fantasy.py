@@ -662,6 +662,16 @@ GOVS = {
                           offices=["Warrior", "Tenman", "Hundredman", "Chief"], law="The strongest son inherits; the chief's brother holds the horde until he is grown.",
                           funeral="A funeral pyre")),
 }
+# LR-287: the canon of each government out of the components of content/culture/orders.json
+GOV_ORDERS = {
+    "crown": dict(rule="king", succession="eldest_son", council="nobles", assembly="heads", law_theft="punish", law_murder="exile"),
+    "guild": dict(rule="council", succession="equal_heirs", council="nobles", assembly="free", law_theft="punish", law_murder="blood_price"),
+    "forest_moot": dict(rule="chief", succession="elective_kin", council="priests", assembly="free", law_theft="blood_price", law_murder="blood_price"),
+    "sylvan": dict(rule="king", succession="eldest_son", council="elders", assembly="none", law_theft="exile", law_murder="exile"),
+    "dale_moot": dict(rule="assembly", succession="equal_heirs", council="elders", assembly="heads", law_theft="blood_price", law_murder="blood_price"),
+    "thane": dict(rule="chief", succession="eldest_son", council="elders", assembly="warriors", law_theft="blood_price", law_murder="feud"),
+    "horde": dict(rule="war_chief", succession="elective_kin", council="nobles", assembly="warriors", law_theft="blood_price", law_murder="feud"),
+}
 for gid, g in GOVS.items():
     pre = "gov.%s." % gid
     j = {"_doc": "LR-288: правление сеттинга фэнтези (формат content/culture/government, LR-186).", "kind": "government", "id": gid,
@@ -674,6 +684,7 @@ for gid, g in GOVS.items():
                         "regent": ["mother", "widow", "uncle", "eldest_kin"], "funeral": "gov.succ.funeral." + gid,
                         "council": {"pass": 0.5, "size": 7, "law": 0.3, "custom": -0.3, "adult": 0.1, "minor": -0.15, "affinity": 0.6, "respect": 0.4},
                         "custom_hurt": 0.15}}
+    j["orders"] = dict(GOV_ORDERS[gid], lineage="patrilineal", residence="patrilocal")   # LR-287
     if g.get("default"):
         j["default"] = True
     put("culture/government/%s.json" % gid, j)
@@ -763,6 +774,17 @@ for bid, src in KIT_FROM.items():
                   "house": s["house"], "place": s["place"], "mid_chance": 0.25}
     kits[bid] = k
 kits["heartland"]["norms"] = dict(kits["heartland"].get("norms", {}), succession="eldest_son", punish_theft="punish")
+# LR-287: with no historic orders the peoples of a belt start with these (values, customs, orders)
+PROTO = {
+    "heartland": dict(values={"kinship": 0.2, "piety": 0.15}, traditions=["hospitality"], orders=dict(rule="elders", succession="eldest_son")),
+    "greenwood": dict(values={"nature": 0.3, "freedom": 0.15}, traditions=["ancestor_rites"], orders=dict(rule="elders", succession="elective_kin")),
+    "dales": dict(values={"hospitality": 0.25, "kinship": 0.2}, traditions=["festive_gatherings"], orders=dict(rule="elders", succession="equal_heirs")),
+    "ironpeaks": dict(values={"craft": 0.25, "tradition": 0.2}, traditions=["craft_pride"], orders=dict(rule="elders", succession="seniority")),
+    "ashlands": dict(values={"martial": 0.3, "freedom": 0.15}, traditions=["raiding"], orders=dict(rule="war_chief", succession="elective_kin")),
+}
+for bid, pr in PROTO.items():
+    pr["orders"] = dict(pr["orders"], law_theft="blood_price", law_murder="feud", lineage="patrilineal", residence="patrilocal")
+    kits[bid]["proto"] = pr
 hist_f = {k: v for k, v in hist.items() if k not in ("kits", "overrides")}
 hist_f["_doc"] = "LR-288: культуры предыстории сеттинга фэнтези (формат content/history/cultures.json; наборы kits по поясам фэнтези)."
 hist_f["kits"] = kits

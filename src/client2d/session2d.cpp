@@ -15,6 +15,7 @@
 #include "sim/governance.hpp"
 #include "sim/species.hpp"
 #include "sim/worldgen.hpp"
+#include "sim/ways.hpp"
 
 namespace lr::client2d {
 using namespace lr::sim;
@@ -108,6 +109,7 @@ NewGame NewGame::fromJson(const Json& j, std::uint64_t fallbackSeed) {
     g.region = j.value("region", std::string());   // LR-189: checked against new_lineage.json
     g.harsh = j.value("harsh", std::string());
     g.setting = j.value("setting", std::string());   // LR-288: checked by the game (an unknown one keeps the setting in play)
+    if (j.contains("historic") && j["historic"].is_boolean()) g.historic = j["historic"].get<bool>();   // LR-287
     return g;
 }
 
@@ -292,6 +294,7 @@ Json worldConfig(const Json& base, const NewGame& g) {
     if (!g.belt.empty()) cfg["belt"] = g.belt; // LR-166
     if (!sim::data::setting().empty()) cfg["setting"] = sim::data::setting(); // LR-288: what the world was made in
     cfg["seed"] = g.seed;
+    cfg["historic_orders"] = g.historic;   // LR-287: the back-story lays its orders on the start (sim/ways)
     if (!cfg.contains("village_site")) cfg["village_plan"] = true;   // roads, lots, houses of pieces
     return cfg;
 }
@@ -311,6 +314,7 @@ std::unique_ptr<World> makeWorld2d(const Content& c, const Json& base, const New
         }
     }
     auto w = std::make_unique<World>(makeTestWorld(c, cfg, g.seed));
+    applyHistoryStart(*w, cfg);   // LR-287: the village's customs, faith and orders out of its back-story
     installAi(*w);
     if (runHours > 0) w->run(Tick(runHours * kTicksPerDay / 24));
     return w;
@@ -501,6 +505,7 @@ std::unique_ptr<World> loadWorld2d(const Content& c, const Json& save) {
     auto w = std::make_unique<World>(c, wj.value("seed", std::uint64_t{1}));
     installAi(*w);
     w->loadJson(wj);
+    installWays(*w);   // LR-287: the faiths and names its back-story made
     return w;
 }
 

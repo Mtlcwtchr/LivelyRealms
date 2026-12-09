@@ -6,6 +6,7 @@
   "nile"
  ],
  "cultures": [],
+ "orders": {"rule": "king", "succession": "equal_heirs", "council": "priests", "assembly": "none", "law_theft": "punish", "law_murder": "exile", "lineage": "patrilineal", "residence": "patrilocal"},
  "gov_type": "gov.egyptian.gov_type",
  "about": "gov.egyptian.about",
  "ruler": "gov.egyptian.ruler",

@@ -63,5 +63,15 @@
    "respect": 0.4
   },
   "custom_hurt": 0.15
+ },
+ "orders": {
+  "rule": "war_chief",
+  "succession": "elective_kin",
+  "council": "nobles",
+  "assembly": "warriors",
+  "law_theft": "blood_price",
+  "law_murder": "feud",
+  "lineage": "patrilineal",
+  "residence": "patrilocal"
  }
 }
