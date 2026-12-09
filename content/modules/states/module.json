@@ -1,0 +1,36 @@
+{
+ "_doc": "LR-299: державы в предыстории (rules.polities в content/history/history_rules.json). По умолчанию выкл., чтобы мир по умолчанию не менялся; пресет realms включает сам.",
+ "name": "world_modules.states.name",
+ "desc": "world_modules.states.desc",
+ "category": "world",
+ "order": 2,
+ "default": false,
+ "patch_on": {
+  "history/world.json": {
+   "history": {
+    "polities": true
+   }
+  }
+ },
+ "options": [
+  {
+   "id": "ambition",
+   "kind": "slider",
+   "name": "world_modules.states.ambition.name",
+   "desc": "world_modules.states.ambition.desc",
+   "min": 0.25,
+   "max": 3,
+   "step": 0.25,
+   "default": 1,
+   "set": {
+    "history/history_rules.json": {
+     "polities": {
+      "join_base": "=0.10 * value",
+      "conquer_base": "=0.035 * value",
+      "war_base": "=0.04 * value"
+     }
+    }
+   }
+  }
+ ]
+}

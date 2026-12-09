@@ -46,5 +46,9 @@
  "world_modules.fantasy_orcs.name": "Орочьи набеги",
  "world_modules.fantasy_orcs.desc": "С тропы войны приходят орочьи отряды.",
  "world_modules.fantasy_lich.name": "Лич",
- "world_modules.fantasy_lich.desc": "Некромантский культ поднимает лича и его легион нежити."
+ "world_modules.fantasy_lich.desc": "Некромантский культ поднимает лича и его легион нежити.",
+ "world_modules.states.name": "Державы",
+ "world_modules.states.desc": "В предыстории сёла собираются в вождества, царства и державы: присоединяют родню, покоряют слабых, воюют за границы, бунтуют и раскалываются.",
+ "world_modules.states.ambition.name": "Честолюбие правителей",
+ "world_modules.states.ambition.desc": "Как часто правители присоединяют, покоряют и объявляют войну."
 }

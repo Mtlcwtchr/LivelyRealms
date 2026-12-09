@@ -371,3 +371,45 @@ TEST(lr_hist_honoured_traits_spread) {
     std::printf("  cruel or sadistic: under pain_purifies %.3f, under mercy %.3f\n", cruel, kind);
     CHECK(cruel > kind * 1.5);
 }
+
+// LR-299: a big world (preset realms) grows states: kin join, the weak are conquered, states
+// war over borders, revolt and split. Each settlement is in at most one state, and the snapshot
+// agrees with itself. A world that does not ask for states has none.
+TEST(lr_hist_realms_grow_states) {
+    const OJ presets = readJson(kRoot + "/content/history/presets.json");
+    std::map<std::string, int> total;
+    int live = 0, big = 0;
+    for (int seed : {2, 4}) {
+        HistInput in = gameInputMode("emergent");
+        CHECK(applyPreset(in, presets, "realms"));
+        const HistResult r = generateHistory(in, std::uint64_t(seed));
+        CHECK(r.errors.empty());
+        for (const auto& e : r.events) total[e.at("type").get<std::string>()]++;
+        const OJ& snap = r.snapshot;
+        CHECK(snap.contains("polities"));
+        if (!snap.contains("polities")) continue;
+        std::map<std::string, std::string> owner;
+        for (const auto& [pid, p] : snap.at("polities").items()) {
+            if (!p.at("ended").is_null()) continue;
+            ++live;
+            big = std::max(big, int(p.at("members").size()));
+            CHECK(p.at("members").size() >= 2);
+            CHECK_EQ(p.at("members").at(0).get<std::string>(), p.at("capital").get<std::string>());
+            for (const auto& m : p.at("members")) {
+                const std::string sid = m.get<std::string>();
+                CHECK(!owner.count(sid));
+                owner[sid] = pid;
+                CHECK_EQ(snap.at("settlements").at(sid).at("polity").get<std::string>(), pid);
+            }
+        }
+        for (const auto& [sid, s] : snap.at("settlements").items())
+            if (s.at("status") == "alive" && !s.at("polity").is_null()) CHECK(owner.count(sid));
+        CHECK(r.stats.back().at("pop").get<int>() > 150);
+    }
+    std::printf("  realms over 2 seeds: live states %d (largest %d), founded %d, joined %d, conquered %d, wars %d, revolts %d\n", live, big,
+                total["polity_founded"], total["polity_joined"], total["polity_conquered"], total["war_declared"], total["polity_revolt"]);
+    CHECK(live >= 3);
+    CHECK(big >= 4);
+    CHECK(total["polity_joined"] >= 1 && total["polity_conquered"] >= 1 && total["war_declared"] >= 1 && total["peace_made"] >= 1);
+    CHECK(!generateHistory(gameInputMode("emergent"), 1).snapshot.contains("polities"));
+}

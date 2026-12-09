@@ -448,6 +448,56 @@
    "sig": 0.7,
    "mem": null,
    "legend": true
+  },
+  "polity_founded": {
+   "sig": 0.85,
+   "mem": null,
+   "legend": true
+  },
+  "polity_joined": {
+   "sig": 0.75,
+   "mem": null,
+   "legend": true
+  },
+  "polity_conquered": {
+   "sig": 0.9,
+   "mem": "raid",
+   "legend": true
+  },
+  "polity_ceded": {
+   "sig": 0.85,
+   "mem": "raid",
+   "legend": true
+  },
+  "polity_revolt": {
+   "sig": 0.85,
+   "mem": null,
+   "legend": true
+  },
+  "polity_split": {
+   "sig": 0.85,
+   "mem": null,
+   "legend": true
+  },
+  "polity_fell": {
+   "sig": 0.9,
+   "mem": null,
+   "legend": true
+  },
+  "war_declared": {
+   "sig": 0.85,
+   "mem": null,
+   "legend": true
+  },
+  "peace_made": {
+   "sig": 0.75,
+   "mem": null,
+   "legend": true
+  },
+  "faith_imposed": {
+   "sig": 0.75,
+   "mem": null,
+   "legend": true
   }
  },
  "memory_types_ext": {
@@ -1352,5 +1402,54 @@
     }
    }
   }
+ },
+ "polities": {
+  "_doc": "LR-299: державы в предыстории (вкл. при history.polities = true). Растут присоединением родни (культура/вера) и завоеванием слабых, воюют по границе, теряют сёла бунтами и расколом при новом правителе, вера столицы тянет подданных. Внутри державы набегов нет.",
+  "reach_m": 8000,
+  "join_ratio": 1.5,
+  "join_base": 0.1,
+  "conquer_ratio": 2.0,
+  "conquer_base": 0.035,
+  "conquer_other": 1.5,
+  "ruler_traits": {
+   "proud": 1.3,
+   "arrogant": 1.4,
+   "brave": 1.2,
+   "wrathful": 1.2,
+   "cruel": 1.2,
+   "greedy": 1.2,
+   "humble": 0.6,
+   "compassionate": 0.7,
+   "cowardly": 0.5,
+   "lazy": 0.7
+  },
+  "war_base": 0.04,
+  "war_kin": 0.5,
+  "battle_deaths_max": 2,
+  "cede_chance": 0.35,
+  "peace_chance": 0.25,
+  "war_years_max": 8,
+  "revolt_base": 0.005,
+  "revolt_other_culture": 3.0,
+  "revolt_other_faith": 2.0,
+  "split_min": 4,
+  "split_on_succession": 0.2,
+  "impose_faith": 0.08,
+  "raid_war": 2.0,
+  "raid_border": 0.5,
+  "titles": [
+   [
+    2,
+    "chiefdom"
+   ],
+   [
+    4,
+    "kingdom"
+   ],
+   [
+    8,
+    "empire"
+   ]
+  ]
  }
 }

@@ -46,5 +46,9 @@
  "world_modules.fantasy_orcs.name": "Orc raids",
  "world_modules.fantasy_orcs.desc": "Orc warbands come down the warpath.",
  "world_modules.fantasy_lich.name": "Lich",
- "world_modules.fantasy_lich.desc": "A necromantic cult raises a lich and its legion of the dead."
+ "world_modules.fantasy_lich.desc": "A necromantic cult raises a lich and its legion of the dead.",
+ "world_modules.states.name": "States",
+ "world_modules.states.desc": "In the back-story settlements gather into chiefdoms, kingdoms and realms: they take in kin, conquer the weak, fight over borders, revolt and split.",
+ "world_modules.states.ambition.name": "Rulers' ambition",
+ "world_modules.states.ambition.desc": "How often rulers annex, conquer and declare war."
 }
