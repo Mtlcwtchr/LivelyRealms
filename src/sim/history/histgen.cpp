@@ -3822,6 +3822,7 @@ public:
                 moved.insert(a);
                 moved.insert(b);
                 const std::string lead = st.at(a).chief;
+                if (fresh) emit("polity_founded", OJ{{"a", P(lead)}, {"place", S(a)}}, a, {{lead, "ruler"}});
                 if (how == "polity_conquered") {
                     const int n = battleDeaths(b, "conq", Po->at("battle_deaths_max").get<int>());
                     for (const auto& q : adults(b)) radd(q, lead, Rel::ENM, 0.3);
@@ -3830,7 +3831,6 @@ public:
                     for (const auto& q : adults(b)) radd(q, lead, Rel::TRUST, 0.1);
                     emit(how, OJ{{"a", P(st.at(b).chief)}, {"b", P(lead)}, {"place", S(b)}, {"place2", S(a)}}, b, {{st.at(b).chief, "vassal"}, {lead, "ruler"}});
                 }
-                if (fresh) emit("polity_founded", OJ{{"a", P(lead)}, {"place", S(a)}}, a, {{lead, "ruler"}});
                 break;
             }
         }
