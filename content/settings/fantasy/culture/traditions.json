@@ -15,6 +15,11 @@
    "values": {
     "honor": 0.15,
     "martial": 0.15
+   },
+   "trait_views": {
+    "brave": 0.3,
+    "proud": 0.2,
+    "cowardly": -0.3
    }
   },
   {
@@ -33,7 +38,12 @@
     "order": 0.15,
     "wealth": 0.1
    },
-   "moodlet": "kept_custom"
+   "moodlet": "kept_custom",
+   "trait_views": {
+    "diligent": 0.3,
+    "honest": 0.1,
+    "lazy": -0.2
+   }
   }
  ]
 }

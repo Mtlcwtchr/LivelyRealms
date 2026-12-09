@@ -41,5 +41,16 @@
  },
  "zeal": 0.1,
  "tolerance": 0.2,
- "goals": {}
+ "goals": {},
+ "doctrines": {
+  "violence": "glory_of_war",
+  "cruelty": "stern_justice",
+  "wealth": "wealth_is_favor",
+  "truth": "cunning_honored",
+  "strangers": "own_kind_first",
+  "pride": "humility",
+  "vengeance": "forgiveness",
+  "flesh": "revelry",
+  "dead": "honor_the_dead"
+ }
 }

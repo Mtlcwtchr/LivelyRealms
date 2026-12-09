@@ -1,5 +1,5 @@
 {
- "_doc": "LR-155: обычаи. practice — типы памяти (memory:*), которые считаются его соблюдением; goals — сдвиг весов целей Utility у жителей поселения, где обычай держится (× сила обычая); values — сдвиг ценностей поселения (× сила); moodlet — настроение тому, кто соблюдает закреплённый обычай. Имена: culture.trad.<id>.name / .desc. kind: rite | custom | festival | law | craft.",
+ "_doc": "LR-155: обычаи. practice — типы памяти (memory:*), которые считаются его соблюдением; goals — сдвиг весов целей Utility у жителей поселения, где обычай держится (× сила обычая); values — сдвиг ценностей поселения (× сила); moodlet — настроение тому, кто соблюдает закреплённый обычай. Имена: culture.trad.<id>.name / .desc. kind: rite | custom | festival | law | craft. LR-297: trait_views — что обычай думает о чертах характера (−1 порок … +1 добродетель): вместе с доктринами веры даёт отношение поселения к черте (набожность и настроение носителя, передача детям в предыстории).",
  "traditions": [
   {
    "id": "daily_prayer",
@@ -14,7 +14,11 @@
    "values": {
     "piety": 0.2
    },
-   "moodlet": "kept_custom"
+   "moodlet": "kept_custom",
+   "trait_views": {
+    "pious": 0.3,
+    "skeptic": -0.2
+   }
   },
   {
    "id": "ancestor_rites",
@@ -30,7 +34,10 @@
     "kinship": 0.2,
     "tradition": 0.2
    },
-   "moodlet": "kept_custom"
+   "moodlet": "kept_custom",
+   "trait_views": {
+    "family_minded": 0.2
+   }
   },
   {
    "id": "rite_of_passage",
@@ -53,7 +60,11 @@
    "values": {
     "piety": 0.15
    },
-   "moodlet": "kept_custom"
+   "moodlet": "kept_custom",
+   "trait_views": {
+    "ascetic": 0.3,
+    "gluttonous": -0.3
+   }
   },
   {
    "id": "hospitality",
@@ -70,7 +81,12 @@
    "values": {
     "hospitality": 0.3
    },
-   "moodlet": "kept_custom"
+   "moodlet": "kept_custom",
+   "trait_views": {
+    "generous": 0.3,
+    "greedy": -0.3,
+    "paranoid": -0.2
+   }
   },
   {
    "id": "festive_gatherings",
@@ -87,6 +103,10 @@
    },
    "values": {
     "kinship": 0.1
+   },
+   "trait_views": {
+    "sociable": 0.2,
+    "loner": -0.1
    }
   },
   {
@@ -103,6 +123,9 @@
    "values": {
     "learning": 0.1,
     "tradition": 0.1
+   },
+   "trait_views": {
+    "curious": 0.1
    }
   },
   {
@@ -116,7 +139,11 @@
     "honor": 0.3,
     "order": 0.1
    },
-   "moodlet": "kept_custom"
+   "moodlet": "kept_custom",
+   "trait_views": {
+    "honest": 0.3,
+    "deceitful": -0.4
+   }
   },
   {
    "id": "wedding_customs",
@@ -127,6 +154,9 @@
    ],
    "values": {
     "kinship": 0.2
+   },
+   "trait_views": {
+    "family_minded": 0.1
    }
   },
   {
@@ -141,6 +171,12 @@
     "martial": 0.3,
     "honor": 0.15,
     "order": -0.2
+   },
+   "trait_views": {
+    "vengeful": 0.4,
+    "wrathful": 0.2,
+    "forgiving": -0.3,
+    "cowardly": -0.3
    }
   },
   {
@@ -155,6 +191,9 @@
    "values": {
     "martial": 0.1,
     "nature": 0.15
+   },
+   "trait_views": {
+    "brave": 0.2
    }
   },
   {
@@ -173,7 +212,12 @@
    "values": {
     "craft": 0.3
    },
-   "moodlet": "kept_custom"
+   "moodlet": "kept_custom",
+   "trait_views": {
+    "diligent": 0.3,
+    "handy": 0.2,
+    "lazy": -0.3
+   }
   },
   {
    "id": "omen_reading",
@@ -184,6 +228,9 @@
    "values": {
     "piety": 0.1,
     "nature": 0.1
+   },
+   "trait_views": {
+    "superstitious": 0.2
    }
   },
   {
@@ -196,6 +243,10 @@
    "values": {
     "order": 0.25,
     "tradition": 0.15
+   },
+   "trait_views": {
+    "humble": 0.1,
+    "arrogant": -0.2
    }
   },
   {
@@ -209,6 +260,13 @@
     "martial": 0.25,
     "wealth": 0.15,
     "order": -0.25
+   },
+   "trait_views": {
+    "brave": 0.3,
+    "cruel": 0.2,
+    "greedy": 0.1,
+    "cowardly": -0.4,
+    "compassionate": -0.2
    }
   },
   {
@@ -229,7 +287,11 @@
     "honor": 0.1
    },
    "moodlet": "kept_custom",
-   "_doc": "LR-166: ксения, гостеприимство-закон: принять, накормить, не тронуть гостя (вселенский закон §6.4)."
+   "_doc": "LR-166: ксения, гостеприимство-закон: принять, накормить, не тронуть гостя (вселенский закон §6.4).",
+   "trait_views": {
+    "generous": 0.3,
+    "paranoid": -0.3
+   }
   },
   {
    "id": "symposium",
@@ -246,6 +308,10 @@
    "values": {
     "learning": 0.15,
     "kinship": 0.05
+   },
+   "trait_views": {
+    "curious": 0.2,
+    "sociable": 0.2
    }
   },
   {
@@ -262,6 +328,10 @@
    "values": {
     "honor": 0.1,
     "martial": 0.1
+   },
+   "trait_views": {
+    "brave": 0.2,
+    "proud": 0.2
    }
   },
   {
@@ -277,6 +347,10 @@
    "values": {
     "martial": 0.15,
     "tradition": 0.1
+   },
+   "trait_views": {
+    "brave": 0.3,
+    "cowardly": -0.2
    }
   },
   {
@@ -294,7 +368,11 @@
     "nature": 0.2,
     "piety": 0.1
    },
-   "moodlet": "kept_custom"
+   "moodlet": "kept_custom",
+   "trait_views": {
+    "pious": 0.1,
+    "generous": 0.1
+   }
   },
   {
    "id": "wine_feast",
@@ -312,6 +390,10 @@
    "values": {
     "freedom": 0.15,
     "hospitality": 0.05
+   },
+   "trait_views": {
+    "sociable": 0.2,
+    "ascetic": -0.2
    }
   },
   {
@@ -328,7 +410,10 @@
     "craft": 0.2,
     "piety": 0.05
    },
-   "moodlet": "kept_custom"
+   "moodlet": "kept_custom",
+   "trait_views": {
+    "diligent": 0.2
+   }
   },
   {
    "id": "haggling",
@@ -342,6 +427,10 @@
    },
    "values": {
     "wealth": 0.15
+   },
+   "trait_views": {
+    "greedy": 0.1,
+    "honest": -0.1
    }
   },
   {
@@ -359,6 +448,9 @@
     "learning": 0.1,
     "nature": 0.1,
     "order": 0.1
+   },
+   "trait_views": {
+    "curious": 0.2
    }
   },
   {
@@ -376,6 +468,9 @@
    "values": {
     "nature": 0.1,
     "kinship": 0.1
+   },
+   "trait_views": {
+    "sociable": 0.2
    }
   },
   {
@@ -392,6 +487,10 @@
    "values": {
     "order": 0.15,
     "freedom": 0.1
+   },
+   "trait_views": {
+    "honest": 0.1,
+    "proud": 0.1
    }
   },
   {
@@ -407,6 +506,9 @@
    },
    "values": {
     "learning": 0.2
+   },
+   "trait_views": {
+    "curious": 0.2
    }
   },
   {
@@ -423,6 +525,10 @@
    "values": {
     "order": 0.1,
     "kinship": 0.1
+   },
+   "trait_views": {
+    "brave": 0.1,
+    "family_minded": 0.1
    }
   }
  ]

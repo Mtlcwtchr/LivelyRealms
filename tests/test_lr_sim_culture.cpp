@@ -186,3 +186,69 @@ TEST(lr_sim_culture_bends_goals_and_saves) {
     CHECK_EQ(back.faith, c->faith);
     CHECK(std::abs(back.piety - c->piety) < 1e-9);
 }
+
+// LR-297: doctrines make the faith: every slot filled, the views on traits, the price of the law
+TEST(lr_sim_culture_doctrines_make_the_faith) {
+    const CultureRules& r = cultureRules(realContent());
+    CHECK(r.doctrineSlots.size() >= 8);
+    for (const auto& [id, f] : r.faiths) {
+        CHECK(f.doctrines.size() == r.doctrineSlots.size());
+        CHECK(!f.traitViews.empty());
+    }
+    const FaithDef* hearth = r.faithDef("hearth_faith");
+    const FaithDef* sky = r.faithDef("sky_blood");
+    CHECK(hearth && sky);
+    if (!hearth || !sky) return;
+    CHECK(hearth->traitViews.at("sadistic") < -0.5);
+    CHECK(sky->traitViews.at("brave") > 0.5);
+    CHECK(hearth->legal.at("assault") > 1.0);
+    CHECK(sky->legal.at("assault") < 1.0);
+    // a faith the history made gets its doctrines the same way
+    FaithDef f;
+    f.id = "test~faith";
+    f.doctrines = {{"cruelty", "pain_purifies"}};
+    applyDoctrines(r, f, false);
+    CHECK(f.doctrines.size() == r.doctrineSlots.size());
+    CHECK(f.doctrines.at("cruelty") == "pain_purifies");
+    CHECK(f.traitViews.at("sadistic") > hearth->traitViews.at("sadistic"));
+}
+
+// LR-297: one's traits as the faith sees them: a sadist among the merciful is shamed and loses
+// piety, among those who think pain purifies is honoured; he relishes the pain he saw; the faith
+// bends the price of a blow
+TEST(lr_sim_culture_trait_views_bend_piety_mood_and_law) {
+    World w = realWorld();
+    const EntityId sid = firstSettlement(w);
+    w.run(kTicksPerDay + 1);
+    auto vs = villagers(w, sid);
+    CHECK(vs.size() >= 2);
+    if (vs.size() < 2) return;
+    Character& a = *vs[0];
+    Character& b = *vs[1];
+    for (Character* c : {&a, &b}) {
+        c->traits.clear();
+        c->moodlets.clear();
+        c->piety = 0.5;
+    }
+    a.traits.push_back("sadistic");
+    a.faith = b.faith = "hearth_faith";
+    auto has = [](const Character& c, const char* id) {
+        return std::any_of(c.moodlets.begin(), c.moodlets.end(), [&](const Moodlet& m) { return m.id == id; });
+    };
+    cultureDaily(w);
+    CHECK(has(a, "trait_shamed"));
+    CHECK(!has(b, "trait_shamed"));
+    CHECK(a.piety < b.piety);
+    CHECK(traitViewsOf(w, a).at("sadistic") < 0.0);
+    a.faith = "sky_blood";   // glory of war, pain purifies
+    cultureDaily(w);
+    CHECK(has(a, "trait_honored"));
+    remember(w, a, "saw_attack");
+    cultureDaily(w);
+    CHECK(has(a, "relished_cruelty"));
+    a.piety = 1.0;
+    b.piety = 1.0;
+    CHECK(faithLegalMult(w, a, "assault") < 1.0);
+    CHECK(faithLegalMult(w, b, "assault") > 1.0);
+    CHECK(faithLegalMult(w, b, "no_such_law") == 1.0);
+}

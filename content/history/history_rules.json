@@ -438,6 +438,16 @@
    "sig": 0.9,
    "mem": null,
    "legend": true
+  },
+  "faith_reformed": {
+   "sig": 0.8,
+   "mem": null,
+   "legend": true
+  },
+  "vice_condemned": {
+   "sig": 0.7,
+   "mem": null,
+   "legend": true
   }
  },
  "memory_types_ext": {
@@ -958,6 +968,9 @@
     {
      "kind": "tolerance",
      "amount": -0.15
+    },
+    {
+     "kind": "doctrine"
     }
    ]
   },
@@ -1007,7 +1020,8 @@
     "heresy": false,
     "convert": false,
     "syncretism": false,
-    "faith_birth": false
+    "faith_birth": false,
+    "reform": false
    },
    "emergent": {
     "orders": true,
@@ -1016,7 +1030,8 @@
     "heresy": true,
     "convert": true,
     "syncretism": true,
-    "faith_birth": true
+    "faith_birth": true,
+    "reform": true
    }
   },
   "emergent": {
@@ -1158,6 +1173,184 @@
    },
    "kind_noise": 0.35,
    "power_noise": 0.5
+  },
+  "doctrines": {
+   "_doc": "LR-297: доктрины вер (content/culture/doctrines.json). Рождённая вера берёт в каждом слоте вариант, что лучше ладит с ценностями поселения + founder_k × отношение варианта к чертам основателя (жестокий пророк слышит жестокого бога) + noise × случай. Ересь может сменить доктрину одного слота (мутация doctrine в faith.mutations). values_pull — вера тянет ценности поселения к ценностям своих доктрин (× набожность, в год). reform — реформа веры (CK3): вариант слота, что лучше подходит ценностям и чертам паствы (trait_k × доли носителей × отношение), копит давление на разницу сверх margin, иначе давление × decay; при давлении ≥ at, не раньше min_years после прошлой реформы, при пастве ≥ min_people, с шансом chance вера меняет доктрину (faith_reformed). Только при modes.<режим>.reform.",
+   "founder_k": 0.6,
+   "noise": 0.3,
+   "values_pull": 0.01,
+   "reform": {
+    "trait_k": 1.5,
+    "margin": 0.15,
+    "at": 1.5,
+    "decay": 0.7,
+    "chance": 0.5,
+    "min_years": 25,
+    "min_people": 10
+   }
+  },
+  "traits": {
+   "_doc": "LR-297: черты характера и пути народа. view — отношение поселения к черте: сумма trait_views доктрин его веры и обычаев (content/culture/traditions.json), −1..1. view_k — почитаемые черты чаще передаются и выпадают детям (вес × (1 + view_k × view)). respect_k — уважение (наследование главенства, приём ереси) + respect_k × Σ отношения к чертам человека. shun_at / shun_base — глава изгоняет носителя черты с отношением ≤ shun_at с шансом shun_base × рвение веры × набожность × |отношение| × норма exile доктрин (не больше одного в год на поселение, свою черту не судит). acts.<дело>.<черта> — множитель частоты: murder (убийство при вражде; черта с множителем > 1 делает способным на него), theft, raid (у главы нападающих). push.<черта> — как носители черты толкают ценности и обычаи поселения: прибавка × доля взрослых-носителей × push_k в год.",
+   "view_k": 0.8,
+   "respect_k": 0.15,
+   "shun_at": -0.6,
+   "shun_base": 0.05,
+   "push_k": 2.0,
+   "acts": {
+    "murder": {
+     "sadistic": 2.5,
+     "cruel": 1.8,
+     "wrathful": 1.8,
+     "vengeful": 1.4,
+     "paranoid": 1.2,
+     "compassionate": 0.3,
+     "cowardly": 0.6,
+     "humble": 0.8
+    },
+    "theft": {
+     "greedy": 2.0,
+     "deceitful": 1.6,
+     "envious": 1.6,
+     "honest": 0.3,
+     "generous": 0.5
+    },
+    "raid": {
+     "wrathful": 1.3,
+     "greedy": 1.4,
+     "brave": 1.2,
+     "cruel": 1.3,
+     "sadistic": 1.4,
+     "arrogant": 1.2,
+     "cowardly": 0.6,
+     "compassionate": 0.6
+    }
+   },
+   "push": {
+    "sadistic": {
+     "values": {
+      "martial": 0.02,
+      "hospitality": -0.03
+     },
+     "traditions": {
+      "blood_feud": 0.04
+     }
+    },
+    "cruel": {
+     "values": {
+      "hospitality": -0.03,
+      "order": 0.01
+     }
+    },
+    "compassionate": {
+     "values": {
+      "hospitality": 0.03,
+      "kinship": 0.01
+     },
+     "traditions": {
+      "hospitality": 0.03
+     }
+    },
+    "greedy": {
+     "values": {
+      "wealth": 0.03,
+      "hospitality": -0.02
+     },
+     "traditions": {
+      "haggling": 0.03
+     }
+    },
+    "generous": {
+     "values": {
+      "hospitality": 0.02
+     },
+     "traditions": {
+      "hospitality": 0.02
+     }
+    },
+    "deceitful": {
+     "values": {
+      "honor": -0.03
+     }
+    },
+    "honest": {
+     "values": {
+      "honor": 0.02
+     },
+     "traditions": {
+      "oath_keeping": 0.02
+     }
+    },
+    "wrathful": {
+     "values": {
+      "order": -0.02,
+      "martial": 0.01
+     },
+     "traditions": {
+      "blood_feud": 0.03
+     }
+    },
+    "vengeful": {
+     "values": {
+      "honor": 0.02
+     },
+     "traditions": {
+      "blood_feud": 0.04
+     }
+    },
+    "brave": {
+     "values": {
+      "martial": 0.02
+     },
+     "traditions": {
+      "agon_games": 0.02
+     }
+    },
+    "cowardly": {
+     "values": {
+      "martial": -0.02
+     }
+    },
+    "arrogant": {
+     "values": {
+      "honor": 0.02,
+      "hospitality": -0.01
+     }
+    },
+    "humble": {
+     "values": {
+      "piety": 0.01,
+      "hospitality": 0.01
+     }
+    },
+    "paranoid": {
+     "values": {
+      "hospitality": -0.02,
+      "tradition": 0.01
+     }
+    },
+    "envious": {
+     "values": {
+      "wealth": 0.01,
+      "kinship": -0.01
+     }
+    },
+    "pious": {
+     "values": {
+      "piety": 0.02
+     },
+     "traditions": {
+      "daily_prayer": 0.02
+     }
+    },
+    "curious": {
+     "values": {
+      "learning": 0.02
+     },
+     "traditions": {
+      "storytelling": 0.02
+     }
+    }
+   }
   }
  }
 }

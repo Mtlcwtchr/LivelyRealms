@@ -304,3 +304,70 @@ TEST(lr_hist_emergent_orders_grow) {
     CHECK(total["order_changed"] >= 6);
     CHECK(total["culture_born"] > 0);
 }
+
+// LR-297: whole faiths and the ways of traits. Every faith of the history keeps a doctrine of
+// every slot of content/culture/doctrines.json and says what it thinks of traits; settlements
+// and new cultures carry their views; in emergent worlds faiths reform and the zealous cast out
+// the vices they abhor; canonical worlds keep their canon (no reform).
+TEST(lr_hist_doctrines_make_whole_faiths) {
+    const OJ doc = readJson(kRoot + "/content/culture/doctrines.json");
+    std::set<std::string> slots;
+    for (const auto& s : doc.at("slots")) slots.insert(s.at("id").get<std::string>());
+    CHECK(slots.size() >= 8);
+    std::map<std::string, int> total;
+    int faiths = 0, sectDoc = 0;
+    for (int seed = 1; seed <= 6; ++seed) {
+        const HistResult r = generateHistory(gameInputMode("emergent"), std::uint64_t(seed));
+        CHECK(r.errors.empty());
+        for (const auto& e : r.events) total[e.at("type").get<std::string>()]++;
+        const OJ& snap = r.snapshot;
+        for (const auto& [id, f] : snap.at("faiths").items()) {
+            ++faiths;
+            CHECK(f.contains("doctrines"));
+            if (!f.contains("doctrines")) continue;
+            for (const auto& s : slots) CHECK(f.at("doctrines").contains(s));
+            CHECK(f.contains("trait_views") && !f.at("trait_views").empty());
+            for (const auto& ch : f.at("changes"))
+                if (ch.at("kind") == "doctrine") ++sectDoc;
+        }
+        for (const auto& [id, c] : snap.at("derived_cultures").items()) CHECK(c.contains("trait_views"));
+        for (const auto& [sid, s] : snap.at("settlements").items())
+            if (s.at("status") == "alive") CHECK(s.at("culture_state").contains("trait_views"));
+    }
+    std::printf("  doctrines over 6 emergent seeds: faiths %d, sect doctrine changes %d, reformed %d, vices condemned %d\n", faiths,
+                sectDoc, total["faith_reformed"], total["vice_condemned"]);
+    CHECK(total["faith_reformed"] >= 1);
+    CHECK(total["vice_condemned"] >= 1);
+    std::map<std::string, int> canon;
+    for (int seed = 1; seed <= 3; ++seed)
+        for (const auto& e : generateHistory(gameInputMode("canonical"), std::uint64_t(seed)).events) canon[e.at("type").get<std::string>()]++;
+    CHECK(canon["faith_reformed"] == 0);
+}
+
+// LR-297: what the ways honour, the people become. A faith that honours cruelty (pain_purifies,
+// glory_of_war) raises more cruel and sadistic children than one of mercy and non-violence.
+TEST(lr_hist_honoured_traits_spread) {
+    auto share = [&](const char* cruelty, const char* violence) {
+        HistInput in = gameInputMode("canonical");
+        for (auto& [id, f] : in.game.at("religions").items()) {
+            f["doctrines"]["cruelty"] = cruelty;
+            f["doctrines"]["violence"] = violence;
+        }
+        int n = 0, bad = 0;
+        for (int seed = 1; seed <= 4; ++seed) {
+            const HistResult r = generateHistory(in, std::uint64_t(seed));
+            for (const auto& [pid, p] : r.snapshot.at("people").items()) {
+                ++n;
+                for (const auto& t : p.at("traits"))
+                    if (t == "sadistic" || t == "cruel") {
+                        ++bad;
+                        break;
+                    }
+            }
+        }
+        return n ? double(bad) / n : 0.0;
+    };
+    const double cruel = share("pain_purifies", "glory_of_war"), kind = share("mercy", "pacifism");
+    std::printf("  cruel or sadistic: under pain_purifies %.3f, under mercy %.3f\n", cruel, kind);
+    CHECK(cruel > kind * 1.5);
+}

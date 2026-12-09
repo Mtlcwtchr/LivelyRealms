@@ -80,5 +80,16 @@
  "goals": {
   "pray": 0.06,
   "socialize": 0.04
+ },
+ "doctrines": {
+  "violence": "pacifism",
+  "cruelty": "mercy",
+  "wealth": "shared_bread",
+  "truth": "truth_sacred",
+  "strangers": "all_are_guests",
+  "pride": "humility",
+  "vengeance": "forgiveness",
+  "flesh": "revelry",
+  "dead": "honor_the_dead"
  }
 }

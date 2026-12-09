@@ -221,8 +221,12 @@ history::HistInput layeredInput(const std::string& root) {
     dir("culture/government", "governments");
     g["values"] = readLayered(root + "/culture/values.json").at("values");
     const OJ tj = readLayered(root + "/culture/traditions.json");
-    for (const auto& t : tj.at("traditions")) g["traditions"][t.at("id").get<std::string>()] = t.value("values", OJ::object());
+    for (const auto& t : tj.at("traditions")) {
+        g["traditions"][t.at("id").get<std::string>()] = t.value("values", OJ::object());
+        if (t.contains("trait_views")) g["trad_views"][t.at("id").get<std::string>()] = t.at("trait_views");   // LR-297
+    }
     if (data::exists(root + "/culture/orders.json")) g["orders"] = readLayered(root + "/culture/orders.json");
+    if (data::exists(root + "/culture/doctrines.json")) g["doctrines"] = readLayered(root + "/culture/doctrines.json");   // LR-297
     in.game = std::move(g);
     if (data::exists(root + "/ai/fate.json")) in.fate = readLayered(root + "/ai/fate.json");   // LR-289
     return in;
@@ -268,6 +272,10 @@ FaithDef faithFromHistory(const CultureRules& r, const Json& f) {
     d.zeal = f.value("zeal", d.zeal);
     d.tolerance = f.value("tolerance", d.tolerance);
     if (d.burial.empty()) d.burial = "inter";
+    if (f.contains("doctrines") && f["doctrines"].is_object())   // LR-297: the history's doctrines win over the base's
+        for (auto it = f["doctrines"].begin(); it != f["doctrines"].end(); ++it)
+            if (it.value().is_string()) d.doctrines[it.key()] = it.value().get<std::string>();
+    applyDoctrines(r, d, false);   // the history already moved its zeal and tolerance
     return d;
 }
 

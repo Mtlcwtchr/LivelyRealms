@@ -204,5 +204,20 @@
  "hist.ev.faith_adopted": "{place} took the faith of {place2}.",
  "hist.ev.syncretism": "The faith of {place} blended with that of {place2}.",
  "hist.ev.culture_born": "In {place} people began to live their own way: a new people was born.",
- "hist.ev.culture_assimilated": "The people of {place} melted into those of {place2}."
+ "hist.ev.culture_assimilated": "The people of {place} melted into those of {place2}.",
+ "hist.ev.faith_reformed": "The faith of {place} changed its teaching: {doctrine}.",
+ "hist.ev.vice_condemned": "{a} cast {b} out of {place} for a vice: {trait}.",
+ "trait.sadistic": "sadistic",
+ "trait.cruel": "cruel",
+ "trait.compassionate": "compassionate",
+ "trait.greedy": "greedy",
+ "trait.deceitful": "deceitful",
+ "trait.wrathful": "wrathful",
+ "trait.cowardly": "craven",
+ "trait.brave": "brave",
+ "trait.paranoid": "paranoid",
+ "trait.vengeful": "vengeful",
+ "trait.arrogant": "arrogant",
+ "trait.humble": "humble",
+ "trait.envious": "envious"
 }
