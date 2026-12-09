@@ -1,0 +1,17 @@
+{
+ "_doc": "LR-294: события жизни деревни (village_life) как ноды kind event. Запись хроники того же типа (on_chronicle) запускает ноду; roles — что запомнит и почувствует каждый участник по месту в who записи: of — индексы, memory.about — о ком память (индекс или other — второй из пары), moodlet — настроение. Шаблоны без конкретики: кто эти люди, решают участники и их отношения. Реакции остальных — reactions.json on_event.",
+ "nodes": [
+  {"id": "evt_life_betrothal", "kind": "event", "group": "Жизнь", "desc": "помолвка пары (who: оба)", "on_chronicle": ["betrothal"],
+   "roles": [{"of": [0, 1], "memory": {"type": "betrothed", "valence": 0.6, "salience": 0.8, "about": "other"}, "moodlet": "in_love"}],
+   "topics": ["love", "family"]},
+  {"id": "evt_life_wedding", "kind": "event", "group": "Жизнь", "desc": "свадьба (who: оба)", "on_chronicle": ["wedding"],
+   "roles": [{"of": [0, 1], "memory": {"type": "married_to", "valence": 0.7, "salience": 0.9, "about": "other"}, "moodlet": "in_love"}],
+   "topics": ["love", "family"]},
+  {"id": "evt_life_birth", "kind": "event", "group": "Жизнь", "desc": "рождение ребёнка (who: ребёнок, мать, отец)", "on_chronicle": ["birth"],
+   "roles": [{"of": [1, 2], "memory": {"type": "child_born", "valence": 0.8, "salience": 0.9, "about": 0}, "moodlet": "new_parent"}],
+   "topics": ["family"]},
+  {"id": "evt_life_stillbirth", "kind": "event", "group": "Жизнь", "desc": "ребёнок родился мёртвым (who: мать, отец)", "on_chronicle": ["stillbirth"],
+   "roles": [{"of": [0, 1], "moodlet": "grieving"}],
+   "topics": ["family", "death"]}
+ ]
+}

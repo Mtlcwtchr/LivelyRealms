@@ -4,7 +4,9 @@
 // leaf does (bt.hpp fireInfluences), but without an actor or an act: the place and the
 // people it touched. Nodes of kind "event" live in content/ai/catalog/evt_*.json:
 //   {"id", "kind": "event", "applies": [...], "influences": [...], "topics": [...],
-//    "memory": {"type", "valence", "salience"}}   - what the touched people keep of it
+//    "memory": {"type", "valence", "salience"},   - what the touched people keep of it
+//    "roles": [{"of": [i...], "memory": {..., "about": i|"other"}, "moodlet": id}]}
+//                                                   - LR-294: by each one's place in who
 // Handlers by node kind; the built-in one for "event" writes the memory. Stage 5 of
 // LR-269 lifts this into the common pipeline.
 #include <functional>
