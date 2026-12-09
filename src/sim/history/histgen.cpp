@@ -2857,6 +2857,7 @@ public:
                 ++x.pop;
                 x.adults += grown(p) ? 1 : 0;
             }
+            std::sort(x.people.begin(), x.people.end(), [](const fate::Person& a, const fate::Person& b) { return a.id < b.id; });
             x.deaths = deaths[sid];
             x.raided = raided[sid];
             x.sacrilege = sacr[sid];
