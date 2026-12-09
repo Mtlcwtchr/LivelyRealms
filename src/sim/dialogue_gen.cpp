@@ -17,7 +17,7 @@ namespace lr::sim {
 
 namespace {
 
-const std::set<std::string> kRefKinds = {"char", "item", "object", "family", "place", "text", "num", "prop", "news", "moment", "event"};
+const std::set<std::string> kRefKinds = {"char", "item", "object", "family", "place", "text", "num", "prop", "news", "moment", "event", "legend"};
 const std::set<std::string> kSources = {"seen", "heard", "rumor", "told", "inferred", "invented"};
 const std::set<std::string> kModalities = {"fact", "plan", "wish", "must", "can", "guess"};
 const std::set<std::string> kTenses = {"past", "present", "future"};
@@ -552,7 +552,8 @@ ValidationReport validateDialogueGen(const DialogueGenData& d, const Content* c,
                 if (k.key == "act" && k.op == Criterion::Op::Eq)
                     for (const auto& val : k.values)
                         if (val != "bark" && // AL-53: a person to himself, not a speech act of dialogue.json
-                            std::find(c->speechActs.begin(), c->speechActs.end(), val) == c->speechActs.end()) v.warnings.push_back(where + ": unknown speech act " + val);
+                            std::find(c->speechActs.begin(), c->speechActs.end(), val) == c->speechActs.end() &&
+                            std::find(c->lineActs.begin(), c->lineActs.end(), val) == c->lineActs.end()) v.warnings.push_back(where + ": unknown speech act " + val);
         if (loc && !r.say.empty() && !loc->entry(loc->base(), r.say))
             v.errors.push_back(where + ": loc key " + r.say + " missing in " + loc->base());
         if (r.when.size() == 1 && r.when[0].key == "act" && r.when[0].op == Criterion::Op::Eq) fallback = true;

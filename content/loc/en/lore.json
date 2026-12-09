@@ -1,0 +1,152 @@
+{
+ "_doc": "LR-293: the village's old days in talk (src/sim/lore.hpp). See ru.",
+ "dialogue.menu.ask_lore": "what they tell of the old days",
+ "hud.talk.act.ask_lore": "ask",
+ "lore.here": "our village",
+ "lore.place.nom": "{name}",
+ "lore.place.g": "n",
+ "lore.house.nom": "the house of {name}",
+ "lore.house.g": "m",
+ "lore.term.threat": "a calamity",
+ "lore.term.faction": "a brotherhood",
+ "lore.term.anchor": "a seal",
+ "lore.term.faith": "a new faith",
+ "lore.term.culture": "a new people",
+ "lore.term.knowledge": "a craft",
+ "lore.when.recent": "not long ago",
+ "lore.when.years": "some {years} years ago",
+ "lore.when.fathers": "in our fathers' time, some {years} years ago",
+ "lore.when.grandfathers": "back in our grandfathers' time, some {years} years ago",
+ "lore.when.ancient": "long, long ago",
+ "lore.legend.any": "many things happened here of old",
+ "lore.legend.founding_first": "{a} of {house} led their kin to these lands and founded {place}",
+ "lore.legend.founding": "{a} led people away from {place2} and founded {place}",
+ "lore.legend.stage_up": "{place} grew into a proper village",
+ "lore.legend.public_built": "the whole of {place} raised a common hall",
+ "lore.legend.raid": "the people of {place} led by {a} fell on {place2}, and {n} died",
+ "lore.legend.raid.none": "the people of {place} led by {a} fell on {place2}, but all lived",
+ "lore.legend.murder": "{a} killed {b} in {place}",
+ "lore.legend.feud_start": "a blood feud began between {house} and {house2}",
+ "lore.legend.feud_end.marriage": "the marriage of {a} and {b} ended the feud of {house} and {house2}",
+ "lore.legend.feud_end.time": "the feud of {house} and {house2} faded with time",
+ "lore.legend.alliance": "the marriage of {a} and {b} bound {house} and {house2}",
+ "lore.legend.famine": "famine in {place} took {n} lives",
+ "lore.legend.famine_nodeaths": "there was famine in {place}, but all lived",
+ "lore.legend.coup": "{a} seized {place} from {b} by force",
+ "lore.legend.coup_failed": "{a} tried to overthrow {b}, found no support and was cast out",
+ "lore.legend.succession_contested": "when {b} died, {a} became head of {place}, but {c} disputed it",
+ "lore.legend.exile": "{a} drove {b} out of {place}",
+ "lore.legend.punished": "{a} judged the case and punished {b}",
+ "lore.legend.blood_price": "{b} paid blood money to {house}",
+ "lore.legend.newcomers": "settlers led by {a} came to {place}",
+ "lore.legend.wanderer": "a wanderer, {a}, settled in {place}, knowing {know}",
+ "lore.legend.migrated": "the family of {a} moved from {place} to {place2}",
+ "lore.legend.migrated.fate": "{a} fled the calamity with their family from {place} to {place2}",
+ "lore.legend.relic_made": "{a} left a relic to their heirs, and it is kept to this day",
+ "lore.legend.discovered": "{a} mastered {know} on their own",
+ "lore.legend.faith_born": "{a} gave {place} a faith of its own",
+ "lore.legend.heresy": "{a} preached a new faith in {place}, and not all took it",
+ "lore.legend.heresy_taken": "{a} preached a new faith in {place}, and the people followed",
+ "lore.legend.heresy_preached": "{a} went about {place} preaching a new faith",
+ "lore.legend.faith_converted": "{place} took the faith of {place2}",
+ "lore.legend.faith_adopted": "{place} took the faith of {place2}",
+ "lore.legend.syncretism": "the faith of {place} blended with that of {place2}",
+ "lore.legend.culture_born": "in {place} people began to live their own way, and a people of their own came of them",
+ "lore.legend.order_changed": "the ways of rule changed in {place}",
+ "lore.legend.order_formed": "{place} set up ways of its own",
+ "lore.legend.tradition_formed": "a new custom took root in {place}",
+ "lore.legend.fate_breach": "the veil tore near {place}, and {threat} came into the world",
+ "lore.legend.fate_summoning": "{a} and their cult summoned {threat} to {place}",
+ "lore.legend.fate_awakening": "the seal near {place} fell, and {threat} awoke",
+ "lore.legend.fate_earthquake": "the earth shook under {place}, and {n} died",
+ "lore.legend.fate_earthquake.nodeaths": "the earth shook under {place}, houses fell, but all lived",
+ "lore.legend.fate_long_winter": "a long winter came, and the snow lay until summer",
+ "lore.legend.fate_drought": "for three years the sky gave no rain",
+ "lore.legend.fate_horde": "a horde came from beyond the edge of the world",
+ "lore.legend.fate_plague": "a plague began in {place}",
+ "lore.legend.fate_rising_dead": "the dead rose from their graves near {place}",
+ "lore.legend.fate_divine_wrath": "the wrath of the Powers fell on {place}, and {n} died",
+ "lore.legend.fate_divine_wrath.nodeaths": "the wrath of the Powers fell on {place}, but no one died",
+ "lore.legend.fate_comet": "a tailed star rose over the world",
+ "lore.legend.fate_prophecy": "{a} of {place} read the omen and prophesied",
+ "lore.legend.fate_strike": "{threat} fell on {place}, and {n} died",
+ "lore.legend.fate_strike.held": "{threat} fell on {place}, but our folk held",
+ "lore.legend.fate_strike.nodeaths": "{threat} fell on {place}, but no one died",
+ "lore.legend.fate_spread": "the plague spread from {place2} to {place}",
+ "lore.legend.fate_threat_slain": "{a} overcame {threat}, and deliverance came",
+ "lore.legend.fate_threat_repelled": "{place} fought back, and {threat} was broken",
+ "lore.legend.fate_cult_exposed": "a secret cult was uncovered in {place}, and {a} was punished",
+ "lore.legend.fate_order_founded": "{a} of {place} gathered a brotherhood against the calamity",
+ "lore.legend.fate_order_falls": "{a} fell fighting {threat}",
+ "lore.legend.fate_wyrm_wakes": "the mountain near {place} shook, and a dragon woke",
+ "lore.legend.fate_warband": "an orc horde came down the warpath",
+ "lore.legend.fate_lich_rises": "{a} of {place} raised the dead, and a legion rose",
+ "say.lore.ask_lore": [
+  "What do they tell of the old days here, {listener}?",
+  "Tell me, {listener}, what do the old folk say about the past?"
+ ],
+ "say.lore.no_lore": [
+  "I don't know the old tales.",
+  "I don't remember the old days, and I won't make things up."
+ ],
+ "say.lore.tell": [
+  "The old folk say: {ago} {legend}.",
+  "{ago_up} {legend}. That is how we remember it."
+ ],
+ "say.lore.tell.sad": [
+  "It is bitter to recall, {listener}, but {ago} {legend}.",
+  "The old folk say: {ago} {legend}. Hard times."
+ ],
+ "say.lore.tell.glad": [
+  "We remember the good too: {ago} {legend}.",
+  "{ago_up} {legend}. People were glad."
+ ],
+ "say.lore.tell.alarm": [
+  "You know, {listener}, {ago} {legend}.",
+  "{ago_up} {legend}. May the Powers spare us that again."
+ ],
+ "say.lore.tell.proud": [
+  "Something to be proud of, {listener}: {ago} {legend}.",
+  "{ago_up} {legend}. Remember that."
+ ],
+ "say.lore.tell.eerie": [
+  "Not a thing to say at night, but {ago} {legend}.",
+  "The old folk whisper it: {ago} {legend}."
+ ],
+ "say.lore.tell.hero": [
+  "We remember a hero, {listener}: {ago} {legend}.",
+  "{ago_up} {legend}. They still sing of {hero}."
+ ],
+ "say.lore.tell.founding": [
+  "Do you know how we began? {ago_up} {legend}.",
+  "It all started so, {listener}: {ago} {legend}."
+ ],
+ "say.lore.react": [
+  "So that's how it was.",
+  "I've heard of it."
+ ],
+ "say.lore.react.sad": [
+  "They had it hard.",
+  "May they rest in peace."
+ ],
+ "say.lore.react.glad": [
+  "Good that it's remembered.",
+  "Good times they were."
+ ],
+ "say.lore.react.alarm": [
+  "Powers keep us from that.",
+  "Dreadful to think of."
+ ],
+ "say.lore.react.proud": [
+  "Glorious folk they were.",
+  "Someone to look up to."
+ ],
+ "say.lore.react.eerie": [
+  "That sends a chill down my spine.",
+  "Not a thing to speak of at night."
+ ],
+ "say.lore.react.hero": [
+  "We could use such defenders now.",
+  "A glorious name, we won't forget it."
+ ]
+}

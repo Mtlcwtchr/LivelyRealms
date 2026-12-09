@@ -1,4 +1,5 @@
 #include "sim/ways.hpp"
+#include "sim/lore.hpp"
 
 #include <algorithm>
 #include <filesystem>
@@ -482,19 +483,45 @@ HistoryStart applyHistoryStart(World& w, const Json& cfg) {
             customs[id] = tr.contains(id) ? tr.at(id).get<double>() : 0.5;
         }
         mine["customs"] = customs;
-        // what the village remembers: the weightiest events of its own history
+        // what the village remembers: its legends, a few of every kind first (LR-293:
+        // content/ai/lore.json pick), the persons, houses and places of the history spelled out
+        // so the people can tell them in the game (sim/lore)
         Json legends = Json::array();
-        std::vector<std::pair<double, const OJ*>> evs;
-        for (const auto& e : r.events)
-            if (e.contains("place") && e["place"].is_string() && e["place"].get<std::string>() == best)
-                evs.push_back({-e.value("sig", 0.0), &e});
-        std::stable_sort(evs.begin(), evs.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
-        for (std::size_t i = 0; i < evs.size() && i < 12; ++i) {
-            const OJ& e = *evs[i].second;
-            legends.push_back(Json{{"y", e.value("y", 0) - years}, {"type", sget(e, "type")}, {"key", sget(e, "key")},
-                                   {"args", toJson(e.value("args", OJ::object()))}});
+        const LoreRules& LR = loreRules(w.content());
+        const Json evj = toJson(r.events);
+        std::vector<size_t> picked;
+        if (!LR.types.empty()) picked = pickLegends(LR, evj, best);
+        else { // no lore.json: the weightiest dozen as before
+            std::vector<std::pair<double, size_t>> evs;
+            for (size_t i = 0; i < evj.size(); ++i)
+                if (evj[i].contains("place") && evj[i]["place"].is_string() && evj[i]["place"].get<std::string>() == best)
+                    evs.push_back({-(evj[i]["sig"].is_number() ? evj[i]["sig"].get<double>() : 0.0), i});
+            std::stable_sort(evs.begin(), evs.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+            for (size_t i = 0; i < evs.size() && i < 12; ++i) picked.push_back(evs[i].second);
+            std::sort(picked.begin(), picked.end());
         }
-        std::sort(legends.begin(), legends.end(), [](const Json& a, const Json& b) { return a["y"].get<int>() < b["y"].get<int>(); });
+        const Json names = toJson(r.names);
+        auto spelled = [&](const Json& v) {
+            if (!v.is_object()) return v;
+            for (const char* k : {"p", "d", "s"}) {
+                if (!v.contains(k) || !v[k].is_string()) continue;
+                Json o = v;
+                const std::string id = v[k].get<std::string>();
+                if (names.contains(k) && names[k].contains(id))
+                    for (auto it = names[k][id].begin(); it != names[k][id].end(); ++it) o[it.key()] = *it;
+                if (std::string(k) == "s" && id == best) o["here"] = true;
+                return o;
+            }
+            return v;
+        };
+        for (size_t i : picked) {
+            const Json& e = evj[i];
+            Json args = Json::object();
+            const Json ea = e.value("args", Json::object());
+            for (auto it = ea.begin(); it != ea.end(); ++it) args[it.key()] = spelled(*it);
+            legends.push_back(Json{{"y", e.value("y", 0) - years}, {"type", e.value("type", std::string())},
+                                   {"key", e.value("key", std::string())}, {"sig", e.value("sig", 0.0)}, {"args", args}});
+        }
         mine["legends"] = legends;
         state["settlements"] = Json{{std::to_string(home->id), mine}};
         w.moduleState(kState) = state;

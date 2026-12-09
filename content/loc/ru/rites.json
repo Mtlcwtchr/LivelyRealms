@@ -174,7 +174,7 @@
  "moodlet.jealous.name": "Ревность",
  "moodlet.embarrassed.name": "Стыдно за праздник",
  "rites.refuse.kin": "месть родне не просят у богов",
- "chronicle.rites.done": "{a} провёл{a:g||а} обряд «{rite}», пришло {n}",
+ "chronicle.rites.done": "{a} пров{a:g|ёл|ела} обряд «{rite}», пришло {n}",
  "chronicle.rites.prayer.granted": "{who}: молитва ({aim}) исполнена",
  "chronicle.rites.prayer.refused": "{who}: бог отказал в молитве ({aim}): {why}",
  "chronicle.rites.prayer.deferred": "{who}: бог дал знак, что ответит ({aim})",

@@ -1,0 +1,314 @@
+{
+ "_doc": "LR-293: прошлое деревни в разговорах (src/sim/lore.hpp). Предыстория (ways) оставляет деревне легенды: pick — как события летописи становятся легендами (max всего; сперва по per_kind_first самого весомого каждого рода, потом самые весомые, но не больше per_kind_max одного рода — чтобы деревню помнили не одними набегами). types: тип события -> kind (род легенды), mood (sad|glad|alarm|proud|eerie), interest (вес; 0/нет = не легенда), any_place — событие всего мира (комета, долгая зима) помнят без места. talks: в каких группах разговора вспоминают старину (first_every N — на N-м ходе раньше новостей; after — когда нечего лучше; min_age — только старшие). min_age — моложе не рассказывают вовсе. when: сколько лет назад -> корзина lore.when.<…>. after_told: сдвиг отношений слушателя к рассказчику. terms: тип термина летописи -> ключ loc ({id}). Строки: dialogue_rules/lore.json, loc lore.json (lore.legend.<ключ события без hist.ev.> или <тип>).",
+ "pick": {
+  "max": 12,
+  "per_kind_first": 1,
+  "per_kind_max": 3
+ },
+ "min_age": 12,
+ "when": [
+  [
+   3,
+   "recent"
+  ],
+  [
+   15,
+   "years"
+  ],
+  [
+   40,
+   "fathers"
+  ],
+  [
+   90,
+   "grandfathers"
+  ]
+ ],
+ "when_beyond": "ancient",
+ "after_told": {
+  "familiarity": 0.02,
+  "affinity": 0.01
+ },
+ "talks": {
+  "story": {
+   "first_every": 1
+  },
+  "chat": {
+   "first_every": 4,
+   "after": false
+  },
+  "plain": {
+   "after": true,
+   "min_age": 40
+  },
+  "kind": {
+   "after": true,
+   "min_age": 50
+  }
+ },
+ "terms": {
+  "threat": "fate.threat.{id}.name",
+  "faction": "fate.faction.{id}.name",
+  "anchor": "fate.anchor.{id}.name",
+  "faith": "faith.{id}.name",
+  "culture": "culture.{id}.name",
+  "knowledge": "knowledge.{id}.name"
+ },
+ "types": {
+  "founding": {
+   "kind": "founding",
+   "mood": "proud",
+   "interest": 1.2
+  },
+  "stage_up": {
+   "kind": "growth",
+   "mood": "proud",
+   "interest": 0.6
+  },
+  "public_built": {
+   "kind": "building",
+   "mood": "proud",
+   "interest": 0.5
+  },
+  "raid": {
+   "kind": "war",
+   "mood": "alarm",
+   "interest": 0.8
+  },
+  "murder": {
+   "kind": "blood",
+   "mood": "eerie",
+   "interest": 0.9
+  },
+  "feud_start": {
+   "kind": "feud",
+   "mood": "sad",
+   "interest": 0.8
+  },
+  "feud_end": {
+   "kind": "union",
+   "mood": "glad",
+   "interest": 0.7
+  },
+  "alliance": {
+   "kind": "union",
+   "mood": "glad",
+   "interest": 0.7
+  },
+  "famine": {
+   "kind": "hunger",
+   "mood": "sad",
+   "interest": 0.8
+  },
+  "coup": {
+   "kind": "strife",
+   "mood": "alarm",
+   "interest": 0.85
+  },
+  "coup_failed": {
+   "kind": "strife",
+   "mood": "alarm",
+   "interest": 0.85
+  },
+  "succession_contested": {
+   "kind": "strife",
+   "mood": "alarm",
+   "interest": 0.85
+  },
+  "exile": {
+   "kind": "justice",
+   "mood": "neutral",
+   "interest": 0.55
+  },
+  "punished": {
+   "kind": "justice",
+   "mood": "neutral",
+   "interest": 0.55
+  },
+  "blood_price": {
+   "kind": "justice",
+   "mood": "neutral",
+   "interest": 0.55
+  },
+  "newcomers": {
+   "kind": "newcomers",
+   "mood": "glad",
+   "interest": 0.45
+  },
+  "wanderer": {
+   "kind": "newcomers",
+   "mood": "glad",
+   "interest": 0.45
+  },
+  "migrated": {
+   "kind": "newcomers",
+   "mood": "glad",
+   "interest": 0.45
+  },
+  "relic_made": {
+   "kind": "relic",
+   "mood": "proud",
+   "interest": 0.8
+  },
+  "discovered": {
+   "kind": "craft",
+   "mood": "proud",
+   "interest": 0.5
+  },
+  "faith_born": {
+   "kind": "faith",
+   "mood": "proud",
+   "interest": 1.0
+  },
+  "heresy": {
+   "kind": "faith",
+   "mood": "eerie",
+   "interest": 1.0
+  },
+  "heresy_preached": {
+   "kind": "faith",
+   "mood": "eerie",
+   "interest": 1.0
+  },
+  "faith_converted": {
+   "kind": "faith",
+   "mood": "neutral",
+   "interest": 1.0
+  },
+  "syncretism": {
+   "kind": "faith",
+   "mood": "neutral",
+   "interest": 1.0
+  },
+  "culture_born": {
+   "kind": "people",
+   "mood": "proud",
+   "interest": 1.0
+  },
+  "order_changed": {
+   "kind": "order",
+   "mood": "proud",
+   "interest": 0.7
+  },
+  "tradition_formed": {
+   "kind": "custom",
+   "mood": "glad",
+   "interest": 0.5
+  },
+  "fate_breach": {
+   "kind": "dark",
+   "mood": "eerie",
+   "interest": 1.2
+  },
+  "fate_summoning": {
+   "kind": "dark",
+   "mood": "eerie",
+   "interest": 1.2
+  },
+  "fate_awakening": {
+   "kind": "dark",
+   "mood": "eerie",
+   "interest": 1.2
+  },
+  "fate_rising_dead": {
+   "kind": "dark",
+   "mood": "eerie",
+   "interest": 1.2
+  },
+  "fate_wyrm_wakes": {
+   "kind": "dark",
+   "mood": "eerie",
+   "interest": 1.2
+  },
+  "fate_lich_rises": {
+   "kind": "dark",
+   "mood": "eerie",
+   "interest": 1.2
+  },
+  "fate_earthquake": {
+   "kind": "calamity",
+   "mood": "sad",
+   "interest": 1.1
+  },
+  "fate_divine_wrath": {
+   "kind": "calamity",
+   "mood": "sad",
+   "interest": 1.1
+  },
+  "fate_strike": {
+   "kind": "calamity",
+   "mood": "sad",
+   "interest": 1.1
+  },
+  "fate_spread": {
+   "kind": "calamity",
+   "mood": "sad",
+   "interest": 1.1
+  },
+  "fate_plague": {
+   "kind": "calamity",
+   "mood": "sad",
+   "interest": 1.1
+  },
+  "fate_long_winter": {
+   "kind": "calamity",
+   "mood": "sad",
+   "interest": 1.0,
+   "any_place": true
+  },
+  "fate_drought": {
+   "kind": "calamity",
+   "mood": "sad",
+   "interest": 1.0,
+   "any_place": true
+  },
+  "fate_horde": {
+   "kind": "war",
+   "mood": "alarm",
+   "interest": 1.0,
+   "any_place": true
+  },
+  "fate_warband": {
+   "kind": "war",
+   "mood": "alarm",
+   "interest": 1.0,
+   "any_place": true
+  },
+  "fate_threat_slain": {
+   "kind": "hero",
+   "mood": "proud",
+   "interest": 1.3
+  },
+  "fate_threat_repelled": {
+   "kind": "hero",
+   "mood": "proud",
+   "interest": 1.3
+  },
+  "fate_order_founded": {
+   "kind": "hero",
+   "mood": "proud",
+   "interest": 1.3
+  },
+  "fate_order_falls": {
+   "kind": "hero",
+   "mood": "sad",
+   "interest": 1.1
+  },
+  "fate_cult_exposed": {
+   "kind": "cult",
+   "mood": "eerie",
+   "interest": 1.0
+  },
+  "fate_comet": {
+   "kind": "omen",
+   "mood": "eerie",
+   "interest": 0.7,
+   "any_place": true
+  },
+  "fate_prophecy": {
+   "kind": "omen",
+   "mood": "eerie",
+   "interest": 0.7
+  }
+ }
+}

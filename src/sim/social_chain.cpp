@@ -18,6 +18,7 @@
 #include "sim/news.hpp"
 #include "sim/memory_talk.hpp"
 #include "sim/ambient.hpp"
+#include "sim/lore.hpp"
 #include "sim/ai.hpp"
 #include "sim/character.hpp"
 #include "sim/content.hpp"
@@ -198,9 +199,13 @@ void talkBeat(World& w, Character& a, Character& t, const SocialChainDef& sc, in
         const int turnNo = beat / 2;
         if (!hearerBusy && smallTalk(w, teller, hearer, sc.talk, turnNo, true)) return;
         const bool momentFirst = momentsFirst(w, sc.talk, turnNo);
+        // LR-293: or the old days of the village (lore.json talks: an old tale first on some turns)
+        const bool legendFirst = !hearerBusy && loreFirst(w, sc.talk, turnNo);
+        if (legendFirst && talkOverLore(w, teller, hearer, sc.talk, turnNo)) return;
         if (momentFirst && talkOverMoments(w, teller, hearer, sc.talk, turnNo)) return;
         if (!hearerBusy && talkOverNews(w, teller, hearer, sc.talk, turnNo)) return;
         if (!momentFirst && talkOverMoments(w, teller, hearer, sc.talk, turnNo)) return;
+        if (!hearerBusy && !legendFirst && talkOverLore(w, teller, hearer, sc.talk, turnNo)) return;
         if (smallTalk(w, teller, hearer, sc.talk, turnNo)) return;
     }
     talkLine(w, teller, hearer, sc, "inform", "talk_body", topic);

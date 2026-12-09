@@ -1,0 +1,218 @@
+{
+ "_doc": "LR-293: старина деревни в разговоре (src/sim/lore.hpp). lore.legend.<ключ события летописи без hist.ev.> или <тип> — сама легенда со строчной буквы ({a} {b} {c} — люди, {place} {place2} — селения, {house} {house2} — дома, {n}, {threat}, {faction}); .none — тот же случай без погибших. lore.here — наше селение; lore.place.<падеж> / lore.house.<падеж> — чужое селение и дом с {name}. lore.when.<корзина> — когда ({years}).",
+ "dialogue.menu.ask_lore": "что рассказывают о старине",
+ "hud.talk.act.ask_lore": "спросить",
+ "lore.here": {
+  "nom": "наше селение",
+  "gen": "нашего селения",
+  "dat": "нашему селению",
+  "acc": "наше селение",
+  "ins": "нашим селением",
+  "pre": "нашем селении",
+  "g": "n"
+ },
+ "lore.place.nom": "селение {name}",
+ "lore.place.gen": "селения {name}",
+ "lore.place.dat": "селению {name}",
+ "lore.place.acc": "селение {name}",
+ "lore.place.ins": "селением {name}",
+ "lore.place.pre": "селении {name}",
+ "lore.place.g": "n",
+ "lore.house.nom": "дом {name}",
+ "lore.house.gen": "дома {name}",
+ "lore.house.dat": "дому {name}",
+ "lore.house.acc": "дом {name}",
+ "lore.house.ins": "домом {name}",
+ "lore.house.pre": "доме {name}",
+ "lore.house.g": "m",
+ "lore.term.threat": {
+  "nom": "беда",
+  "gen": "беды",
+  "dat": "беде",
+  "acc": "беду",
+  "ins": "бедой",
+  "pre": "беде",
+  "g": "f"
+ },
+ "lore.term.faction": {
+  "nom": "братство",
+  "gen": "братства",
+  "dat": "братству",
+  "acc": "братство",
+  "ins": "братством",
+  "pre": "братстве",
+  "g": "n"
+ },
+ "lore.term.anchor": {
+  "nom": "печать",
+  "gen": "печати",
+  "dat": "печати",
+  "acc": "печать",
+  "ins": "печатью",
+  "pre": "печати",
+  "g": "f"
+ },
+ "lore.term.faith": {
+  "nom": "новая вера",
+  "gen": "новой веры",
+  "dat": "новой вере",
+  "acc": "новую веру",
+  "ins": "новой верой",
+  "pre": "новой вере",
+  "g": "f"
+ },
+ "lore.term.culture": {
+  "nom": "новый народ",
+  "gen": "нового народа",
+  "dat": "новому народу",
+  "acc": "новый народ",
+  "ins": "новым народом",
+  "pre": "новом народе",
+  "g": "m"
+ },
+ "lore.term.knowledge": {
+  "nom": "ремесло",
+  "gen": "ремесла",
+  "dat": "ремеслу",
+  "acc": "ремесло",
+  "ins": "ремеслом",
+  "pre": "ремесле",
+  "g": "n"
+ },
+ "lore.when.recent": "совсем недавно",
+ "lore.when.years": "лет {years} назад",
+ "lore.when.fathers": "при отцах наших, лет {years} назад",
+ "lore.when.grandfathers": "ещё при дедах, лет {years} назад",
+ "lore.when.ancient": "давным-давно, в старину",
+ "lore.legend.any": "было тут в старину всякое",
+ "lore.legend.founding_first": "{a} из {house:gen} прив{a:g|ёл|ела} свой род в эти земли и основал{a:g||а} {place:acc}",
+ "lore.legend.founding": "{a} ув{a:g|ёл|ела} людей из {place2:gen} и основал{a:g||а} {place:acc}",
+ "lore.legend.stage_up": "{place} разрослось и стало настоящей деревней",
+ "lore.legend.public_built": "в {place:pre} всем миром поставили общий дом",
+ "lore.legend.raid": "люди из {place:gen} во главе с {a:ins} напали на {place2:acc}, и {n:plural|погиб|погибли|погибли} {n} {n:plural|человек|человека|человек}",
+ "lore.legend.raid.none": "люди из {place:gen} во главе с {a:ins} напали на {place2:acc}, но все уцелели",
+ "lore.legend.murder": "{a} убил{a:g||а} {b:acc} в {place:pre}",
+ "lore.legend.feud_start": "между {house:ins} и {house2:ins} началась кровная вражда",
+ "lore.legend.feud_end.marriage": "брак {a:gen} и {b:gen} положил конец вражде {house:gen} и {house2:gen}",
+ "lore.legend.feud_end.time": "вражда {house:gen} и {house2:gen} со временем угасла",
+ "lore.legend.alliance": "брак {a:gen} и {b:gen} скрепил союз {house:gen} и {house2:gen}",
+ "lore.legend.famine": "голод в {place:pre} унёс {n} {n:plural|жизнь|жизни|жизней}",
+ "lore.legend.famine_nodeaths": "в {place:pre} был голод, но все выжили",
+ "lore.legend.coup": "{a} силой отнял{a:g||а} власть над {place:ins} у {b:gen}",
+ "lore.legend.coup_failed": "{a} пытал{a:g|ся|ась} свергнуть {b:acc}, но не наш{a:g|ёл|ла} поддержки и был{a:g||а} изгнан{a:g||а}",
+ "lore.legend.succession_contested": "после смерти {b:gen} главой {place:gen} стал{a:g||а} {a}, но {c} оспорил{c:g||а} это право",
+ "lore.legend.exile": "{a} изгнал{a:g||а} {b:acc} из {place:gen}",
+ "lore.legend.punished": "{a} рассудил{a:g||а} дело и наказал{a:g||а} {b:acc}",
+ "lore.legend.blood_price": "{b} уплатил{b:g||а} виру {house:dat}",
+ "lore.legend.newcomers": "в {place:acc} пришли переселенцы во главе с {a:ins}",
+ "lore.legend.wanderer": "в {place:pre} осел{a:g||а} странни{a:g|к|ца} {a}, знающ{a:g|ий|ая} {know:acc}",
+ "lore.legend.migrated": "семья {a:gen} перебралась из {place:gen} в {place2:acc}",
+ "lore.legend.migrated.fate": "{a} с семьёй бежал{a:g||а} от беды из {place:gen} в {place2:acc}",
+ "lore.legend.relic_made": "{a} оставил{a:g||а} потомкам реликвию, её и поныне берегут",
+ "lore.legend.discovered": "{a} сам{a:g||а} постиг{a:g||ла} {know:acc}",
+ "lore.legend.faith_born": "{a} дал{a:g||а} {place:dat} свою веру",
+ "lore.legend.heresy": "{a} проповедовал{a:g||а} в {place:pre} новую веру, и не все её приняли",
+ "lore.legend.heresy_taken": "{a} проповедовал{a:g||а} в {place:pre} новую веру, и люди за {a:g|ним|ней} пошли",
+ "lore.legend.heresy_preached": "{a} ходил{a:g||а} по {place:dat} и проповедовал{a:g||а} новую веру",
+ "lore.legend.faith_converted": "{place} переняло веру у {place2:gen}",
+ "lore.legend.faith_adopted": "{place} переняло веру у {place2:gen}",
+ "lore.legend.syncretism": "вера {place:gen} смешалась с верой {place2:gen}",
+ "lore.legend.culture_born": "в {place:pre} люди стали жить по-своему, не как отцы, и пошёл от них свой народ",
+ "lore.legend.order_changed": "в {place:pre} переменились порядки",
+ "lore.legend.order_formed": "в {place:pre} завели свои порядки",
+ "lore.legend.tradition_formed": "в {place:pre} завёлся новый обычай",
+ "lore.legend.fate_breach": "у {place:gen} порвалась завеса, и в мир вышло {threat}",
+ "lore.legend.fate_summoning": "{a} и {a:g|его|её} культ призвали {threat:acc} в {place:acc}",
+ "lore.legend.fate_awakening": "у {place:gen} пала печать, и пробудилось {threat}",
+ "lore.legend.fate_earthquake": "земля содрогнулась под {place:ins}, и {n:plural|погиб|погибли|погибли} {n} {n:plural|человек|человека|человек}",
+ "lore.legend.fate_earthquake.nodeaths": "земля содрогнулась под {place:ins}, рухнули дома, но все уцелели",
+ "lore.legend.fate_long_winter": "пришла долгая зима, и снег пролежал до лета",
+ "lore.legend.fate_drought": "три года небо не давало дождя",
+ "lore.legend.fate_horde": "из-за края мира пришла орда",
+ "lore.legend.fate_plague": "в {place:pre} начался мор",
+ "lore.legend.fate_rising_dead": "у {place:gen} мёртвые встали из могил",
+ "lore.legend.fate_divine_wrath": "гнев Сил пал на {place:acc}: молнии и огонь, и {n:plural|погиб|погибли|погибли} {n} {n:plural|человек|человека|человек}",
+ "lore.legend.fate_divine_wrath.nodeaths": "гнев Сил пал на {place:acc}: молнии и огонь, но никто не погиб",
+ "lore.legend.fate_comet": "хвостатая звезда встала над миром",
+ "lore.legend.fate_prophecy": "{a} из {place:gen} толковал{a:g||а} знамение и пророчествовал{a:g||а}",
+ "lore.legend.fate_strike": "на {place:acc} обрушил{threat:g|ся|ась|ось} {threat}, и {n:plural|погиб|погибли|погибли} {n} {n:plural|человек|человека|человек}",
+ "lore.legend.fate_strike.held": "на {place:acc} напал{threat:g||а|о} {threat}, но наши выстояли",
+ "lore.legend.fate_strike.nodeaths": "на {place:acc} обрушил{threat:g|ся|ась|ось} {threat}, но обошлось без смертей",
+ "lore.legend.fate_spread": "мор перекинулся из {place2:gen} в {place:acc}",
+ "lore.legend.fate_threat_slain": "{a} одолел{a:g||а} {threat:acc}, и пришло избавление",
+ "lore.legend.fate_threat_repelled": "у {place:gen} отбились, и {threat} был{threat:g||а|о} разбит{threat:g||а|о}",
+ "lore.legend.fate_cult_exposed": "в {place:pre} раскрыли тайный культ, и {a} понес{a:g||ла} наказание",
+ "lore.legend.fate_order_founded": "{a} из {place:gen} собрал{a:g||а} братство против беды",
+ "lore.legend.fate_order_falls": "{a} пал{a:g||а} в бою с {threat:ins}",
+ "lore.legend.fate_wyrm_wakes": "гора у {place:gen} дрогнула, и проснулся дракон",
+ "lore.legend.fate_warband": "с тропы войны пришла орочья орда",
+ "lore.legend.fate_lich_rises": "{a} из {place:gen} поднял{a:g||а} мертвецов, и восстал легион",
+ "say.lore.ask_lore": [
+  "А что у вас рассказывают о старине, {listener}?",
+  "Расскажи, {listener}, что старики про былое говорят?"
+ ],
+ "say.lore.no_lore": [
+  "Не знаю я старых сказов.",
+  "Старину не помню, врать не стану."
+ ],
+ "say.lore.tell": [
+  "Старики сказывают: {ago} {legend}.",
+  "{ago_up} {legend}. Так у нас и помнят."
+ ],
+ "say.lore.tell.sad": [
+  "Горько вспоминать, {listener}, а {ago} {legend}.",
+  "Старики сказывают: {ago} {legend}. Тяжкое было время."
+ ],
+ "say.lore.tell.glad": [
+  "Хорошее у нас помнят: {ago} {legend}.",
+  "{ago_up} {legend}. Радостно было людям."
+ ],
+ "say.lore.tell.alarm": [
+  "Знаешь, {listener}, {ago} {legend}.",
+  "{ago_up} {legend}. Не дай Силы такому повториться."
+ ],
+ "say.lore.tell.proud": [
+  "Есть чем гордиться, {listener}: {ago} {legend}.",
+  "{ago_up} {legend}. Помни об этом."
+ ],
+ "say.lore.tell.eerie": [
+  "Не к ночи будь сказано: {ago} {legend}.",
+  "Старики шёпотом рассказывают: {ago} {legend}."
+ ],
+ "say.lore.tell.hero": [
+  "Помнят у нас героя, {listener}: {ago} {legend}.",
+  "{ago_up} {legend}. Про {hero:acc} до сих пор песни поют."
+ ],
+ "say.lore.tell.founding": [
+  "А знаешь, с чего мы начались? {ago_up} {legend}.",
+  "Всё с того пошло, {listener}: {ago} {legend}."
+ ],
+ "say.lore.react": [
+  "Вот оно как было.",
+  "Слыхал{self:g||а} я об этом."
+ ],
+ "say.lore.react.sad": [
+  "Тяжко им пришлось.",
+  "Пусть земля им будет пухом."
+ ],
+ "say.lore.react.glad": [
+  "Хорошо, что такое помнят.",
+  "Добрые были времена."
+ ],
+ "say.lore.react.alarm": [
+  "Упасите Силы от такого.",
+  "Страшно и подумать."
+ ],
+ "say.lore.react.proud": [
+  "Славные были люди.",
+  "Есть с кого брать пример."
+ ],
+ "say.lore.react.eerie": [
+  "Мороз по коже.",
+  "Не к ночи будь помянуто."
+ ],
+ "say.lore.react.hero": [
+  "Вот бы и нам таких заступников.",
+  "Славное имя, не забудем."
+ ]
+}

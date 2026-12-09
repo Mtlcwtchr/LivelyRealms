@@ -635,8 +635,8 @@ Json locArgs(const Loc& loc, const std::string& lang, const World& w, const Json
                 a[k] = ref("god", s);
             } else if (k == "law") {
                 a[k] = ref("law", s);
-            } else if (k == "aim") {
-                a[k] = ref("pantheon.aim", s);
+            } else if (k == "aim") { // a god's aims, else a rite's (thanks, ...) (LR-293)
+                a[k] = loc.has(lang, "pantheon.aim." + s + ".name") ? ref("pantheon.aim", s) : ref("rites.aim", s);
             } else if (k == "refusal") {
                 a[k] = ref("pantheon.refuse", s);
             } else if (k == "penalty") {
@@ -645,8 +645,6 @@ Json locArgs(const Loc& loc, const std::string& lang, const World& w, const Json
                 a[k] = ref("culture.trad", s);
             } else if (k == "rite") { // LR-171: rites and the aims of prayers
                 a[k] = ref("rites.rite", s);
-            } else if (k == "aim") {
-                a[k] = ref("rites.aim", s);
             } else if (k == "gov") { // LR-186: an action of the settlement's government
                 a[k] = ref("gov.act", s);
             } else if (k == "why" || k == "for") {

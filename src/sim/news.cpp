@@ -15,6 +15,7 @@
 #include "sim/loc.hpp"
 #include "sim/memory_talk.hpp"
 #include "sim/ambient.hpp"
+#include "sim/lore.hpp"
 #include "sim/realm.hpp"
 #include "sim/world.hpp"
 
@@ -750,6 +751,7 @@ std::vector<MenuTopic> askTopics(const World& w, const Character& asker, const C
     plain("ask_self");
     plain("ask_memory"); // LR-158: what they remember best
     plain("ask_life");   // LR-259: how things are (home, work, the fields, the weather)
+    if (!legendsToTell(w, answerer, nullptr).empty()) plain("ask_lore"); // LR-293: the old days of the village
     // people: the answerer's spouse, the chief, then whom the asker knows best
     std::vector<EntityId> people;
     auto addPerson = [&](EntityId id) {
@@ -847,6 +849,8 @@ int askAndAnswer(World& w, Character& asker, Character& answerer, const MenuTopi
         n += answerLife(w, answerer, asker);
     } else if (ask.act == "ask_memory") { // LR-158
         n += answerMemory(w, answerer, asker);
+    } else if (ask.act == "ask_lore") { // LR-293
+        n += answerLore(w, answerer, asker);
     } else if (ask.act == "ask_person") {
         auto pi = ask.args.find("person");
         if (pi == ask.args.end()) return n;
@@ -909,6 +913,7 @@ void sampleNewsFacts(const std::string& act, const DialogueRuleDef* target, Cont
     }
     sampleMomentFacts(act, target, f); // LR-158
     sampleAmbientFacts(act, target, f); // LR-259
+    sampleLoreFacts(act, target, f);    // LR-293
     if (!target) return;
     for (const auto& c : target->when) {
         if (!newsFactKey(c.key)) continue;
@@ -956,6 +961,7 @@ void sampleNewsArgs(const Loc& loc, const std::string& lang, Json& args) {
     args["spouse"] = other;
     sampleMomentArgs(loc, lang, args); // LR-158
     sampleAmbientArgs(loc, lang, args); // LR-259
+    sampleLoreArgs(loc, lang, args);    // LR-293
 }
 
 } // namespace lr::sim
