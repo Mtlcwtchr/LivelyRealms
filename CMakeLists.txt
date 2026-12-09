@@ -400,6 +400,7 @@ add_library(lr_sim STATIC
         src/sim/craft/assembly.cpp
         src/sim/craft/combat_profile.cpp
         src/sim/craft/transform.cpp
+        src/sim/craft/salvage.cpp            # LR-283
         src/sim/craft_sim.cpp
         src/sim/craft_parts_name.cpp
         src/sim/craft/part_recipe.cpp        # LR-281
@@ -834,7 +835,7 @@ if(ASR_BUILD_TESTS)
             tests/test_lr_sim_farming.cpp tests/test_lr_sim_crafts.cpp
             tests/test_lr_sim_combat.cpp tests/test_lr_sim_captivity.cpp
             tests/test_lr_sim_craft.cpp tests/test_lr_sim_craft_parts.cpp tests/test_lr_sim_craft_combat.cpp tests/test_lr_sim_cuisine.cpp tests/test_lr_sim_worth.cpp tests/test_lr_sim_data.cpp tests/test_lr_sim_settings.cpp tests/test_lr_sim_stats.cpp tests/test_lr_sim_stamina.cpp tests/test_lr_sim_resources.cpp tests/test_lr_sim_alchemy.cpp
-            tests/test_lr_sim_craft.cpp tests/test_lr_sim_craft_parts.cpp tests/test_lr_sim_craft_transform.cpp tests/test_lr_sim_cuisine.cpp tests/test_lr_sim_worth.cpp tests/test_lr_sim_data.cpp tests/test_lr_sim_settings.cpp tests/test_lr_sim_stats.cpp tests/test_lr_sim_stamina.cpp tests/test_lr_sim_resources.cpp tests/test_lr_sim_alchemy.cpp
+            tests/test_lr_sim_craft.cpp tests/test_lr_sim_craft_parts.cpp tests/test_lr_sim_craft_transform.cpp tests/test_lr_sim_craft_salvage.cpp tests/test_lr_sim_cuisine.cpp tests/test_lr_sim_worth.cpp tests/test_lr_sim_data.cpp tests/test_lr_sim_settings.cpp tests/test_lr_sim_stats.cpp tests/test_lr_sim_stamina.cpp tests/test_lr_sim_resources.cpp tests/test_lr_sim_alchemy.cpp
             tests/test_lr_sim_build.cpp tests/test_lr_sim_backstory.cpp tests/test_lr_sim_charcreate.cpp
             tests/test_lr_sim_collide.cpp tests/test_lr_sim_actinfo.cpp tests/test_lr_qa_al120.cpp tests/test_lr_sim_player_acts.cpp tests/test_lr_sim_reach.cpp
             tests/test_lr_sim_gear.cpp tests/test_lr_sim_regional.cpp tests/test_lr_sim_transport.cpp tests/test_lr_sim_village.cpp tests/test_lr_sim_structures.cpp tests/test_lr_sim_rooms.cpp

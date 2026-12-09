@@ -268,6 +268,7 @@ Part pieceLike(const Part& src, const std::string& kind, const std::string& role
     p.treated = src.treated;
     p.origin = src.origin;
     p.owner = src.owner;
+    p.story = src.story;
     p.cond = src.cond; // LR-278 wear goes with the material
     return p;
 }

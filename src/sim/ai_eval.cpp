@@ -19,6 +19,7 @@
 #include "sim/combat_bridge.hpp"
 #include "sim/combat_show.hpp"
 #include "sim/consequences.hpp"
+#include "sim/craft_parts_sim.hpp"
 #include "sim/dialogue_memory.hpp"
 #include "sim/gear.hpp"
 #include "sim/group_combat.hpp"
@@ -613,6 +614,7 @@ double legalPrice(const World& w, const Character& c, const std::string& tag, do
 
 void applyEffectList(World& w, Character& actor, const std::vector<Effect>& list, WorldObject* target,
                      Character* targetChar, const std::vector<EntityId>* witnesses) {
+    LotFlow lots; // LR-283: whose carcass, whose tusk: the story of units passes through the act
     for (const auto& e : list) {
         if (e.onWitnesses) {
             if (witnesses) applyWitnessEffect(w, actor, e, *witnesses);
@@ -623,8 +625,13 @@ void applyEffectList(World& w, Character& actor, const std::vector<Effect>& list
         const double dv = e.signedDelta();
         const std::string& s = e.subject;
         if (s == "has") {
+            const int was = c.has(e.key);
+            const int want = e.op == '=' ? static_cast<int>(e.value) : was + static_cast<int>(dv);
+            if (want < was && !e.onTarget) lotsTaken(w, c, e.key, was - want, lots);
+            else if (want > was && !e.onTarget)
+                lotsGained(w, c, e.key, want - was, targetChar && targetChar->isAnimal() ? targetChar : nullptr, lots);
             int& n = c.inventory[e.key];
-            n = e.op == '=' ? static_cast<int>(e.value) : n + static_cast<int>(dv);
+            n = want;
             if (n <= 0) c.inventory.erase(e.key);
             if (!c.worn.empty() || !c.gearPins.empty()) pruneGear(c);
         } else if (s == "need" || (s == "target_need" && targetChar)) {
@@ -767,6 +774,7 @@ void applyEffectList(World& w, Character& actor, const std::vector<Effect>& list
             else if (targetChar && e.key == "release") freeCaptive(w, *targetChar, "released");
         }
     }
+    lotsDone(w, actor, lots);
 }
 
 namespace {

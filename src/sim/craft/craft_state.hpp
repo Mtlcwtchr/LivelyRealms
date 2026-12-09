@@ -13,6 +13,12 @@
 
 namespace lr::sim::craft {
 
+// LR-283: the provenance of an inventory unit (whose carcass, whose tusk): a trophy's story.
+struct Lot {
+    std::string origin;                       // the creature (or source) kind
+    std::map<std::string, std::string> story; // kind, piece, by, at, culture
+};
+
 struct CraftState {
     std::vector<Item> items;                 // made things (instances); inventory counts them by form item
     RecipeBook book;
@@ -31,9 +37,10 @@ struct CraftState {
     MixBook mixes;
     PartWork work;                           // the build on the bench (not saved: a half-made thing falls apart)
     std::vector<std::string> workRefs;       // what the build has taken so far (refs, consumed at finish)
+    std::map<std::string, std::vector<Lot>> lots; // LR-283: inventory item -> its units' stories, oldest first
     bool empty() const {
         return items.empty() && book.recipes.empty() && knowsMaterial.empty() && things.empty() &&
-               parts.recipes.empty() && mixes.recipes.empty();
+               parts.recipes.empty() && mixes.recipes.empty() && lots.empty();
     }
 };
 

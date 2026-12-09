@@ -504,6 +504,8 @@ Piece shapeInto(const CraftData& d, const PartRecipeCfg& cfg, const RecipeSlot& 
     p.kind = s.kinds.front();
     p.material = raw.material;
     p.origin = raw.origin;
+    p.story = raw.story;
+    p.owner = raw.owner;
     p.q = clamp01(raw.q * cfg.shapeQ);
     p.zone = s.zone;
     p.role = s.role;
@@ -1077,6 +1079,7 @@ void to_json(Json& j, const Assembly& a) {
         if (!p.flaws.empty()) x["flaws"] = p.flaws;
         if (!p.origin.empty()) x["origin"] = p.origin;
         if (!p.owner.empty()) x["owner"] = p.owner;
+        if (!p.story.empty()) x["story"] = p.story;
         if (p.thing) x["thing"] = p.thing;
         if (p.depth) x["depth"] = p.depth;
         if (!p.p.empty()) x["p"] = p.p;
@@ -1089,6 +1092,7 @@ void to_json(Json& j, const Assembly& a) {
                        {"coverage", l.coverage}, {"q", l.q}};
                 if (!l.flaws.empty()) y["flaws"] = l.flaws;
                 if (!l.origin.empty()) y["origin"] = l.origin;
+                if (!l.story.empty()) y["story"] = l.story;
                 if (!l.treated.empty()) y["treated"] = l.treated;
                 ls.push_back(y);
             }
@@ -1132,6 +1136,7 @@ void from_json(const Json& j, Assembly& a) {
         p.flaws = strs(x.value("flaws", Json::array()));
         p.origin = x.value("origin", "");
         p.owner = x.value("owner", "");
+        if (x.contains("story") && x["story"].is_object()) p.story = x["story"].get<std::map<std::string, std::string>>();
         p.thing = x.value("thing", 0);
         p.depth = x.value("depth", 0);
         if (x.contains("p")) p.p = x["p"].get<std::map<std::string, double>>();
@@ -1147,6 +1152,7 @@ void from_json(const Json& j, Assembly& a) {
             l.q = y.value("q", 0.5);
             l.flaws = strs(y.value("flaws", Json::array()));
             l.origin = y.value("origin", "");
+            if (y.contains("story") && y["story"].is_object()) l.story = y["story"].get<std::map<std::string, std::string>>();
             l.treated = strs(y.value("treated", Json::array()));
             p.layers.push_back(l);
         }
