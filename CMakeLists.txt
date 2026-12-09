@@ -306,6 +306,7 @@ add_library(lr_sim STATIC
         src/sim/charcreate.cpp
         src/sim/trade.cpp
         src/sim/player_asks.cpp
+        src/sim/orders.cpp
         src/sim/transport.cpp
         src/sim/collide.cpp
         src/sim/act_info.cpp
@@ -838,7 +839,7 @@ if(ASR_BUILD_TESTS)
             tests/test_lr_sim_ecology.cpp
             tests/test_lr_sim_social.cpp
             tests/test_lr_sim_dialogue_memory.cpp tests/test_lr_sim_dialogue_lines.cpp
-            tests/test_lr_sim_trade.cpp tests/test_lr_sim_species.cpp
+            tests/test_lr_sim_trade.cpp tests/test_lr_sim_orders.cpp tests/test_lr_sim_species.cpp
             tests/test_lr_sim_dialogue_corpus.cpp tests/test_lr_client2d.cpp
             tests/test_lr_client2d_talk.cpp tests/test_lr_client2d_session.cpp tests/test_lr_client2d_net.cpp
             tests/test_lr_client2d_craft.cpp

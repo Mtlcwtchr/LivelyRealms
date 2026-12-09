@@ -103,6 +103,78 @@
    "params": "",
    "desc": "разборка в части по тегам; потери по навыку.",
    "influences": []
+  },
+  {
+   "id": "tpl_craft_part_kind",
+   "name": "part_kind",
+   "group": "Шаблоны частей",
+   "params": "ai/craft/parts.json part_kinds",
+   "desc": "простая параметрическая форма части (disc, plate, rod, shell, band, block, bead, spike, ring, sheet, cord, vessel, lump): размеры, поверхности, точки крепления, допустимые роли, генератор меша. LR-276.",
+   "influences": []
+  },
+  {
+   "id": "tpl_craft_part_role",
+   "name": "part_role",
+   "group": "Шаблоны частей",
+   "params": "ai/craft/parts.json roles",
+   "desc": "назначение части внутри вещи (body, head, shaft, face, covering, plating, trim, fastener, grip, strap, binder...); функции читают части по роли.",
+   "influences": []
+  },
+  {
+   "id": "tpl_craft_layer",
+   "name": "layer",
+   "group": "Шаблоны частей",
+   "params": "ai/craft/parts.json layer_kinds",
+   "desc": "слой на поверхности части: cover, plate, coat, inlay, fill; материал по тегам, толщина, покрытие, зазоры.",
+   "influences": []
+  },
+  {
+   "id": "tpl_craft_assemble_op",
+   "name": "assemble_op",
+   "group": "Шаблоны частей",
+   "params": "ai/craft/parts.json operations",
+   "desc": "операция сборки над частью/поверхностью/узором: обтянуть, обшить, приладить, обмотать, набить, инкрустировать, покрасить, связать; входы по тегам и видам частей.",
+   "influences": []
+  },
+  {
+   "id": "tpl_craft_transform",
+   "name": "transform",
+   "group": "Шаблоны частей",
+   "params": "ai/craft/parts.json transforms",
+   "desc": "преобразование части: reshape (ось формы), condition (узор событий среды: закалка, обжиг, дубление), convert (класс заготовки: прядение, ткачество), divide (кройка, распил, разделка).",
+   "influences": []
+  },
+  {
+   "id": "tpl_craft_metric",
+   "name": "metric",
+   "group": "Шаблоны частей",
+   "params": "ai/craft/parts.json metrics",
+   "desc": "измеримая величина сборки, считается кодом (масса, площадь, охват, острия, покрытие зон тела, зазоры); функции и архетипы — формулы поверх метрик.",
+   "influences": []
+  },
+  {
+   "id": "tpl_craft_assembly_pattern",
+   "name": "assembly_pattern",
+   "group": "Шаблоны частей",
+   "params": "ai/craft/parts.json assembly_patterns",
+   "desc": "шаблон сборки = рецепт без конкретики: слоты с ролями, видами частей, тегами и операциями; заполняется любыми подходящими вещами.",
+   "influences": []
+  },
+  {
+   "id": "tpl_craft_mixture_op",
+   "name": "mixture_op",
+   "group": "Шаблоны частей",
+   "params": "ai/craft/parts.json mixture_ops",
+   "desc": "обработка ингредиента в смеси (нарезать, растереть, варить, настоять, перегнать, смешать) с непрерывным параметром; история на каждом ингредиенте.",
+   "influences": []
+  },
+  {
+   "id": "tpl_craft_look",
+   "name": "look",
+   "group": "Шаблоны частей",
+   "params": "ai/craft/parts.json looks",
+   "desc": "вид материала по тегам: рампа, узор, блеск, старение; расцветка шкуры и кости из origin партии в рантайме.",
+   "influences": []
   }
  ]
 }

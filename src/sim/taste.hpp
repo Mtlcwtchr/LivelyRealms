@@ -31,6 +31,8 @@ class World;
 struct Character;
 struct Content;
 struct ValidationReport;
+struct InteractionDef;
+struct HtnMethod;
 namespace craft {
 struct Item;
 }
@@ -53,7 +55,12 @@ struct TasteRules {
     std::vector<TasteDomain> domains;
     std::vector<TasteAxis> axes;
     std::map<std::string, std::map<std::string, double>> age; // life stage -> axis -> bias
-    std::vector<std::string> legacyCategories; // trade.json categories still shown/used where no axis applies
+    std::vector<std::string> legacyCategories;
+    std::map<std::string, double> eat; // taste.json eat: choice, boredom, pleasure, habit, aversion
+    double e(const std::string& k, double def = 0.0) const {
+        auto it = eat.find(k);
+        return it == eat.end() ? def : it->second;
+    } // trade.json categories still shown/used where no axis applies
     // from the world's data (not taste.json): what is home to whom
     std::map<std::string, std::vector<std::string>> beltHome;    // belt -> native things and clothes
     std::map<std::string, std::vector<std::string>> cultureHome; // culture -> food likes
@@ -94,6 +101,26 @@ double liking(const World& w, const Character& c, const std::string& item, const
               bool* has = nullptr);
 // The strongest axes of the person's taste, by |value|, at least show_at, at most n.
 std::vector<std::pair<std::string, double>> tasteTop(const World& w, const Character& c, int n = 4);
+
+// --- T2: eating ----------------------------------------------------------------------
+// The thing an act eats or drinks (an eff has:<item>- next to need:hunger+ or need:thirst+),
+// "" when it eats nothing.
+std::string eatenItem(const Content& c, const InteractionDef& d);
+// The thing an HTN method ends by eating ("" = none).
+std::string methodEats(const Content& c, const HtnMethod& m);
+// How many of the last eaten things (taste.json eat.bore_window) were this one.
+int recentlyEaten(const Character& c, const std::string& item);
+// The HTN cost the taste adds to a method that eats something: liked cheaper, disliked,
+// eaten too often or turned from dearer; the hungrier, the less taste counts.
+double tasteMethodBias(const World& w, const Character& c, const HtnMethod& m);
+// Called when an act is done: an eating act gives pleasure or disgust (a moodlet whose
+// value follows the liking and the boredom), is remembered, and nudges the taste by habit.
+void tasteOnAct(World& w, Character& c, const InteractionDef& d);
+// Called when the person falls ill: what they ate in the last eat.aversion_hours is
+// turned from (the aversion fades over eat.aversion_days).
+void tasteOnIll(World& w, Character& c);
+// The strength 0..1 of the person's aversion to the thing now.
+double aversionOf(const World& w, const Character& c, const std::string& item);
 
 // Unknown axes in age/taste_bias, unknown domains, empty reads.
 void validateTaste(const Content& c, ValidationReport& r);

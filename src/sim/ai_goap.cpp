@@ -80,7 +80,7 @@ GoapResult planStep(const World& w, const Character& c, const PlanStep& step) {
             return res;
         }
         std::string why;
-        if (finalAction->targetsCharacter()) {
+        if (finalAction->targetsPerson()) {
             std::string pw;
             personId = findPerson(w, c, *finalAction, c.ai.goal.target, &pw, c.ai.goal.source == "player");
             if (personId == kNone) {
@@ -94,7 +94,7 @@ GoapResult planStep(const World& w, const Character& c, const PlanStep& step) {
         }
         for (const auto& k : finalAction->pre)
             if ((k.subject == "has" && !k.onTarget)) goal.push_back(k);
-        if (finalAction->targetsObject() || finalAction->targetsCreature() || finalAction->targetsCharacter()) {
+        if (finalAction->targetsObject() || finalAction->targetsCreature() || finalAction->targetsPerson()) {
             Condition at;
             at.subject = "at";
             at.key = finalAction->targetType;

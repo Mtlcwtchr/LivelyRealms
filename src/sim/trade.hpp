@@ -153,6 +153,9 @@ const Json* pendingCounter(const World& w, const Character& responder, EntityId 
 // a yes carries the deal out (both still have the goods, within twice range_m).
 bool tradeAskAnswered(World& w, Character& player, Character& offerer, const Json& ask, bool accept, std::string& why);
 
+// LR-274: what `seller` asks of `buyer` for n of `item`, in coins (its worth x its margin).
+int askingPrice(const World& w, const Character& seller, const Character& buyer, const std::string& item, int n = 1);
+
 // --- roles ------------------------------------------------------------------------
 const TradeRole* roleOf(const World& w, const Character& c);
 // Gives the role (and its stock, said in the trace); "" role clears it.
