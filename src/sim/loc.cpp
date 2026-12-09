@@ -619,6 +619,8 @@ Json locArgs(const Loc& loc, const std::string& lang, const World& w, const Json
                 a[k] = ref("object", s);
             } else if (k == "tag") {
                 a[k] = ref("legal", s);
+            } else if (k == "threat" || k == "anchor" || k == "faction") { // LR-289: fate.<k>.<id>.name
+                a[k] = ref((std::string("fate.") + k).c_str(), s);
             } else if (k == "quest" || k == "offer" || k == "casus") { // AL-85: the realm's kinds
                 a[k] = ref((std::string("realm.") + k).c_str(), s);
             } else if (k == "aspect" || k == "from_aspect") { // AL-116: magic

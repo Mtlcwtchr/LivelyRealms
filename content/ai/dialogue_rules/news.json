@@ -1010,6 +1010,60 @@
     "rel.enmity>=0.5"
    ],
    "say": "say.news.decline_ask.enemy"
+  },
+  {
+   "id": "news.tell.kind.fate_doom",
+   "when": [
+    "act=tell_news",
+    "news",
+    "news.kind=fate_doom"
+   ],
+   "say": "say.news.tell.kind.fate_doom"
+  },
+  {
+   "id": "news.discuss.kind.fate_doom",
+   "when": [
+    "act=discuss_news",
+    "news",
+    "news.kind=fate_doom"
+   ],
+   "say": "say.news.discuss.kind.fate_doom"
+  },
+  {
+   "id": "news.tell.kind.fate_hope",
+   "when": [
+    "act=tell_news",
+    "news",
+    "news.kind=fate_hope"
+   ],
+   "say": "say.news.tell.kind.fate_hope"
+  },
+  {
+   "id": "news.discuss.kind.fate_hope",
+   "when": [
+    "act=discuss_news",
+    "news",
+    "news.kind=fate_hope"
+   ],
+   "say": "say.news.discuss.kind.fate_hope"
+  },
+  {
+   "id": "news.tell.kind.fate_omen",
+   "when": [
+    "act=tell_news",
+    "news",
+    "news.kind=fate_omen"
+   ],
+   "say": "say.news.tell.kind.fate_omen"
+  },
+  {
+   "id": "news.discuss.kind.fate_omen",
+   "when": [
+    "act=discuss_news",
+    "news",
+    "news.kind=fate_omen"
+   ],
+   "say": "say.news.discuss.kind.fate_omen"
   }
  ]
 }

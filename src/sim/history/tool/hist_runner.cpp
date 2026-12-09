@@ -55,7 +55,10 @@ int main(int argc, char** argv) {
     }
     HistInput base = loadHistInput(data, ai + "/traits.json", ai + "/knowledge.json");
     // LR-245: the game's cultures, faiths and values drive the drift ("none": the bare history)
-    if (content != "none") loadGameCultures(base, content);
+    if (content != "none") {
+        loadGameCultures(base, content);
+        loadFate(base, content);   // LR-289
+    }
     OJ presets = OJ::object();
     if (std::ifstream f(data + "/presets.json"); f) presets = OJ::parse(f);
     auto withPreset = [&](const std::string& name) {

@@ -489,6 +489,40 @@
    "mood": "neutral",
    "interest": 0.25,
    "shareable": false
+  },
+  "fate_dark_host": {
+   "kind": "dark_magic",
+   "mood": "alarm",
+   "interest": 0.9,
+   "shareable": true,
+   "shared_by": "day"
+  },
+  "fate_calamity": {
+   "kind": "omen",
+   "mood": "alarm",
+   "interest": 0.85,
+   "shareable": true,
+   "shared_by": "day"
+  },
+  "fate_plague": {
+   "kind": "grief",
+   "mood": "sad",
+   "interest": 0.85,
+   "shareable": true
+  },
+  "fate_omen": {
+   "kind": "omen",
+   "mood": "neutral",
+   "interest": 0.6,
+   "shareable": true,
+   "shared_by": "day"
+  },
+  "fate_deliverance": {
+   "kind": "rescue",
+   "mood": "glad",
+   "interest": 0.8,
+   "shareable": true,
+   "shared_by": "day"
   }
  }
 }
