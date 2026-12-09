@@ -1,0 +1,21 @@
+{
+ "ui2d.set.sec.llm": "Живые диалоги (языковая модель)",
+ "ui2d.set.llm_dialogue": "Реплики моделью",
+ "ui2d.set.llm_dialogue.hint": "Собеседник говорит своими словами, помнит прошлое и сам решает, чего хочет после разговора. Что происходит в мире, по-прежнему решают правила игры.",
+ "ui2d.set.llm_provider": "Модель",
+ "ui2d.set.llm_provider.local": "Своя (в игре)",
+ "ui2d.set.llm_provider.openai": "OpenAI-совм.",
+ "ui2d.set.llm_provider.anthropic": "Anthropic",
+ "ui2d.set.llm_url": "Адрес",
+ "ui2d.set.llm_url.hint": "https://api.openai.com",
+ "ui2d.set.llm_model": "Имя модели",
+ "ui2d.set.llm_model.hint": "как у провайдера",
+ "ui2d.set.llm_key": "Ключ API",
+ "ui2d.set.llm_key.hint": "хранится только на этом компьютере",
+ "ui2d.set.llm_state.off": "Выключено: реплики по правилам игры.",
+ "ui2d.set.llm_state.on": "Включено: ответов {ok}, сбоев {fail}.",
+ "ui2d.set.llm_state.problem.no_url": "Не задан адрес модели.",
+ "ui2d.set.llm_state.problem.no_model": "Не задано имя модели.",
+ "ui2d.set.llm_state.problem.no_key": "Нужен ключ API.",
+ "ui2d.set.llm_state.problem.bad_kind": "Неизвестный провайдер."
+}

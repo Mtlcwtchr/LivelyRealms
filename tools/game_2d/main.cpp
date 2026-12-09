@@ -69,6 +69,8 @@ using socket_t = int;
 #include "client2d/culture2d.hpp"
 #include "client2d/sky2d.hpp"
 #include "client2d/talk2d.hpp"
+#include "client2d/llm2d.hpp"
+#include "llm_net.hpp"
 #include "client2d/session2d.hpp"
 #include "client2d/view2d.hpp"
 #include "client2d/worldmap2d.hpp"
@@ -395,6 +397,32 @@ std::string handleCmd(App& a, const Json& body) {
         a.lastResult[pl] = cmd.type + ": " + (r.result.empty() ? "ok" : r.result);
         if (r.args.contains("object") && r.args["object"].is_number_integer()) a.cmdObject = r.args["object"].get<long long>();
         return r.result == "ok" ? std::string() : r.result;
+    } else if (op == "llm_config") {
+        // LR-298: the talk's language model. The host's settings only (player 1, the window of the
+        // computer the world runs on): the model and its key are the host's.
+        if (pl != 1) return "rejected:host_only";
+        const lr::sim::llm::Rules& R = lr::sim::llm::rules(w.content());
+        bool on = false;
+        const lr::sim::llm::ProviderConfig cfg = c2::llmConfig(R, body.value("settings", Json::object()), &on);
+        lr::sim::llm::broker().configure(on, cfg);
+        if (on) {
+            llmnet::start(lr::sim::llm::broker());
+            if (cfg.kind == "local") {
+                // the bundled llama-server, started in the background (its first answer may take a while)
+                const Json spec = R.localServer;
+                const std::string root = std::filesystem::path(data::contentRoot()).parent_path().string();
+                std::thread([spec, root, url = cfg.baseUrl] {
+                    const std::string why = llmnet::ensureLocalServer(spec, root, url);
+                    if (!why.empty()) std::cerr << "llm: local server: " << why << std::endl;
+                }).detach();
+            }
+        } else llmnet::stopLocalServer();
+        return cfg.problem().empty() || !on ? "ok" : "rejected:llm_" + cfg.problem();
+    } else if (op == "llm_free") {
+        // LR-298: the player's own words in the talk, mapped by the model to one of the window's options
+        const std::string why = c2::llmSayFree(w, a.text, lr::sim::llm::broker(), controlled(a), body.value("target", kNone),
+                                               body.value("words", std::string()), body.value("options", Json::object()));
+        return why.empty() ? "ok" : "rejected:llm_" + why;
     } else if (op == "say_topic") {
         // AL-98: the player's person brings a topic of the talk window up
         const std::string why = c2::sayTopic(w, controlled(a), body.value("target", kNone), body.value("index", -1), body.value("all", false));
@@ -883,6 +911,9 @@ void dispatch(App& a, Reply& s, const std::string& method, const std::string& pa
             Json j = c2::colonyJson(*a.world, a.text, planner(a));
             if (j.is_object()) j["colony_mode"] = a.colonyOf.count(a.text.player) > 0;
             respond(s, 200, "application/json", j.dump());
+        } else if (path.rfind("/api/llm", 0) == 0) {
+            // LR-298: the talk's language model: on, provider, pending, failures, why it cannot run
+            respond(s, 200, "application/json", lr::sim::llm::broker().status().dump());
         } else if (path.rfind("/api/talk", 0) == 0) {
             // AL-98: the talk window with a person
             EntityId target = kNone;

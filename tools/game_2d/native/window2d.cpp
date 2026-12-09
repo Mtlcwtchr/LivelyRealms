@@ -2164,10 +2164,16 @@ struct Window::Impl : Ctx {
         } else p = root / "lr_settings.json";
         return p;
     }
+    // LR-298: the talk's language model (off by default): the toggle, the provider, its URL, model and key
+    Json llmSet = {{"llm_dialogue", false}, {"llm_provider", "local"}, {"llm_url", ""}, {"llm_model", ""}, {"llm_key", ""}};
     Json settings() const override {
-        return {{"fullscreen", fullscreen}, {"ui_scale", std::round(uiScale * 100) / 100}, {"tips", tipsOn}, {"theme", userTheme},
-                {"view3d", v3.enabled}, {"roofs", roofMode}, {"follow", followStart}, {"hide_nudity", hideNudity}};
+        Json s = {{"fullscreen", fullscreen}, {"ui_scale", std::round(uiScale * 100) / 100}, {"tips", tipsOn}, {"theme", userTheme},
+                  {"view3d", v3.enabled}, {"roofs", roofMode}, {"follow", followStart}, {"hide_nudity", hideNudity}};
+        for (const auto& [k, v] : llmSet.items()) s[k] = v;
+        return s;
     }
+    // the world's side gets the model's settings (it runs the talk); once at the start and on a change
+    void pushLlm() { cmd({{"op", "llm_config"}, {"settings", llmSet}}); }
     void applySetting(const std::string& k, const Json& v) {
         if (k == "fullscreen" && v.is_boolean() && v.get<bool>() != fullscreen) toggleFullscreen();
         else if (k == "ui_scale" && v.is_number()) {
@@ -2183,6 +2189,11 @@ struct Window::Impl : Ctx {
         else if (k == "roofs" && v.is_string() && (v == "auto" || v == "all" || v == "none")) roofMode = v.get<std::string>();
         else if (k == "follow" && v.is_boolean()) followStart = v.get<bool>(), follow = followStart && (me >= 0 || selId >= 0);
         else if (k == "hide_nudity" && v.is_boolean()) hideNudity = v.get<bool>(), figuresTime = {};
+        else if (k.rfind("llm_", 0) == 0 && llmSet.contains(k) && v.type() == llmSet[k].type()) {
+            if (k == "llm_provider" && v != "local" && v != "openai" && v != "anthropic") return;
+            llmSet[k] = v;
+            if (screens) pushLlm();
+        }
     }
     void setSetting(const std::string& k, const Json& v) override {
         applySetting(k, v);
@@ -10480,6 +10491,7 @@ struct Window::Impl : Ctx {
         screens = std::make_unique<Screens>(*this);
         poll();
         startCaller();   // LR-196
+        if (settingsOn) pushLlm();   // LR-298
         if (const char* s = SDL_getenv("LR_2D_TPS")) tps = std::atof(s), cmd({{"op", "speed"}, {"tps", tps}}), cmd({{"op", "pause"}, {"on", false}});   // checks of a running world
         if (!SDL_getenv("LR_2D_SHOT")) screens->start();
         if (const char* o = SDL_getenv("LR_2D_OPEN")) {   // a shot of a screen: LR_2D_OPEN=menu|new|pick|saves|chronicle|...

@@ -1,4 +1,5 @@
 #include "client2d/talk2d.hpp"
+#include "client2d/llm2d.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -189,6 +190,8 @@ Json talkJson(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, E
         if (line.empty()) line = lineText(*t.loc, t.lang, w, it->params);
         if (line.empty()) continue;
         Json ln = {{"t", clockOf(it->tick)}, {"tick", it->tick}, {"who", sp}, {"text", line}};
+        // LR-298: the line's key for the language model (llmVoiceLines strips it)
+        ln["_lk"] = sim::llm::lineKey(it->tick, sp, li, it->params.value("key", std::string()));
         if (li == me->id && sp != me->id && !u.topics.empty()) { // LR-260: the words I notice (an automatic check)
             Json marks = topicMarksJson(markTopics(w, *me, u));
             for (auto& m : marks) {
@@ -213,6 +216,19 @@ Json talkJson(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, E
         lines.push_back(std::move(ln));
     }
     std::reverse(lines.begin(), lines.end());
+    // LR-298: with the toggle on the model voices the other side's lines (the rules' text is the draft)
+    {
+        sim::llm::Broker& lb = sim::llm::broker();
+        llmApplyDone(w, t, lb);
+        Json arr = Json(lines);
+        llmVoiceLines(w, t, lb, me->id, arr);
+        lines = arr.get<std::vector<Json>>();
+        if (lb.enabled()) {
+            Json st = lb.status();
+            st["free"] = lb.free(me->id, them->id);
+            j["llm"] = st;
+        }
+    }
     j["lines"] = lines;
     // what they mutter aside (presentation only, not recorded)
     if (them->body.alive) {
