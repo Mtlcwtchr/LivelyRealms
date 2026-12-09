@@ -285,8 +285,15 @@ GoapResult planStep(const World& w, const Character& c, const PlanStep& step) {
     auto h = [&](const Node& n) {
         int u = 0;
         double dear = 0.0;
-        for (size_t i = 0; i < goal.size(); ++i)
-            if (!satisfied(n, goal[i])) ++u, dear = std::max(dear, makeCost[i]);
+        for (size_t i = 0; i < goal.size(); ++i) {
+            if (satisfied(n, goal[i])) continue;
+            ++u;
+            dear = std::max(dear, makeCost[i]);
+            // not at the place the goal wants: at least the walk there (a goto's own cost)
+            if (goal[i].subject == "at")
+                if (const auto p = typePos.find(goal[i].key); p != typePos.end())
+                    dear = std::max(dear, dist(n.pos, p->second) / std::max(1.0, cfg.walkMPerTick) + 0.5);
+        }
         return std::max(static_cast<double>(u), dear);
     };
 
