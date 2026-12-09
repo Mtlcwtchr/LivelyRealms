@@ -1023,6 +1023,48 @@ def check_mixtures(L):
 CHECKS["mixtures"] = check_mixtures  # LR-282
 
 
+def check_world_modules(L):
+    """LR-296: модули мира (content/modules, settings/*/modules): манифест, ключи loc, настройки.
+    Независимость модулей (одни и те же id у двух модулей, правка базы) проверяет lr_sim_runner --modules."""
+    r = Report("world_modules")
+    root = L["root"]
+    dirs = sorted((root / "modules").glob("*/module.json")) + sorted(root.glob("settings/*/modules/*/module.json"))
+    keys = set()
+    for lg in ("ru", "en"):
+        f = root / "loc" / lg / "world_modules.json"
+        if f.exists():
+            keys |= {(lg, k) for k in jload(f)}
+    n = 0
+    for f in dirs:
+        n += 1
+        at = str(f.relative_to(root).parent)
+        try:
+            m = json.loads(f.read_text(encoding="utf-8"))
+        except Exception as e:
+            r.err(f"{at}: {e}"); continue
+        names = [m.get("name"), m.get("desc")]
+        for o in m.get("options", []):
+            if o.get("kind", "toggle") not in ("toggle", "slider", "choice"):
+                r.err(f"{at}: настройка {o.get('id')}: kind {o.get('kind')}")
+            if o.get("kind") == "slider":
+                lo, hi, d = o.get("min"), o.get("max"), o.get("default", o.get("min"))
+                if lo is None or hi is None or not (lo <= d <= hi):
+                    r.err(f"{at}: ползунок {o.get('id')}: min/max/default")
+            names += [o.get("name"), o.get("desc")]
+        if not m.get("name"):
+            r.err(f"{at}: нет name")
+        for k in names:
+            if k:
+                for lg in ("ru", "en"):
+                    if (lg, k) not in keys:
+                        r.err(f"{at}: нет ключа {k} в loc/{lg}/world_modules.json")
+    r.info = f"модулей {n}"
+    return r
+
+
+CHECKS["world_modules"] = check_world_modules  # LR-296
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmds", nargs="*")

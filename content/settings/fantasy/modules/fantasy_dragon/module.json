@@ -1,0 +1,37 @@
+{
+ "_doc": "LR-296: модуль мира (src/sim/world_modules.hpp, content/modules/README.md).",
+ "name": "world_modules.fantasy_dragon.name",
+ "desc": "world_modules.fantasy_dragon.desc",
+ "category": "fate",
+ "order": 110,
+ "default": true,
+ "requires": [
+  "fate"
+ ],
+ "settings": [
+  "fantasy"
+ ],
+ "options": [
+  {
+   "id": "frequency",
+   "kind": "slider",
+   "name": "world_modules.opt.frequency.name",
+   "desc": "world_modules.opt.frequency.desc",
+   "min": 0.25,
+   "max": 3,
+   "step": 0.25,
+   "default": 1,
+   "set": {
+    "ai/fate.json": {
+     "_merge": true,
+     "phenomena": [
+      {
+       "id": "wyrm_wakes",
+       "mult": "$value"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

@@ -8,7 +8,9 @@
 #include <string>
 
 #include "framework.hpp"
+#include "sim/data_fs.hpp"
 #include "sim/fate.hpp"
+#include "sim/world_modules.hpp"
 #include "sim/history/histgen.hpp"
 #include "sim/realm.hpp"
 #include "sim/world.hpp"
@@ -22,9 +24,24 @@ namespace {
 
 const std::string kRoot = LR_SIM_SOURCE_DIR;
 
+// LR-296: the fate's stories are world modules (content/modules/fate_*), layers over content/ai/fate.json:
+// the content is read as the game reads it (the default setting and modules), then plain files again
+struct LiveContent {
+    LiveContent() {
+        lr::sim::modules::configure(lr::sim::Json::object());
+        lr::sim::data::mount(kRoot + "/content");
+        lr::sim::data::setSetting("");
+        lr::sim::data::reload();
+    }
+    ~LiveContent() {
+        lr::sim::data::mount("");
+        lr::sim::data::reload();
+    }
+};
+
 fate::J readFate() {
-    std::ifstream f(kRoot + "/content/ai/fate.json");
-    return fate::J::parse(f);
+    LiveContent live;
+    return lr::sim::data::readJson(kRoot + "/content/ai/fate.json");
 }
 const fate::Rules& rules() {
     static const fate::Rules r = fate::parseRules(readFate());
@@ -64,6 +81,7 @@ fate::View region(int n, int pop, double now, double dt = 1.0) {
 
 const HistInput& gameInput() {
     static const HistInput in = [] {
+        LiveContent live;
         HistInput i = lr::sim::history::loadHistInput(kRoot + "/content/history", kRoot + "/content/ai/traits.json",
                                                       kRoot + "/content/ai/knowledge.json");
         lr::sim::history::loadGameCultures(i, kRoot + "/content");
@@ -241,6 +259,7 @@ TEST(lr_hist_fate_in_the_chronicle) {
 // the chronicle of the region tells of (news for the NPCs), and the state is saved with the world
 TEST(lr_sim_fate_in_the_realm) {
     using namespace lr::sim;
+    LiveContent live;
     static const Content content = Content::load(kRoot + "/content/ai");
     static const Json cfg = loadJsonFile(kRoot + "/content/sim/test_world.json");
     World w = makeTestWorld(content, cfg, 11);

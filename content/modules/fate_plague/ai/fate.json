@@ -1,0 +1,61 @@
+{
+ "_merge": true,
+ "_doc": "LR-296: модуль мира fate_plague (content/modules/README.md): что он добавляет к судьбе мира (src/sim/fate.hpp). Выключен — этого нет.",
+ "phenomena": [
+  {
+   "id": "plague",
+   "pressure": "miasma",
+   "at": 0.6,
+   "chance": 0.15,
+   "chance_k": 0.5,
+   "reset": 0.6,
+   "cooldown": 15,
+   "spawn": "plague",
+   "sig": 0.85,
+   "legend": true,
+   "mem": "fate_attacked",
+   "influences": [
+    "evt_fate_contagion"
+   ],
+   "effects": [
+    {
+     "kind": "drift",
+     "drift": {
+      "values": {
+       "hospitality": -0.05
+      },
+      "traditions": {
+       "daily_prayer": 0.1
+      },
+      "piety": 0.05
+     }
+    }
+   ]
+  }
+ ],
+ "threats": {
+  "plague": {
+   "move": "spread",
+   "strength": [
+    1,
+    1
+   ],
+   "decay": 0.9,
+   "range_km": 6,
+   "spread": 0.9,
+   "lethality": 0.18,
+   "end_at": 1.0,
+   "sig": 0.8,
+   "sig_end": 0.7,
+   "influences": [
+    "evt_fate_contagion"
+   ],
+   "drift": {
+    "values": {
+     "hospitality": -0.03
+    },
+    "piety": 0.03
+   }
+  }
+ }
+}

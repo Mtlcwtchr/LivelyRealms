@@ -1,0 +1,58 @@
+{
+ "_merge": true,
+ "_doc": "LR-296: модуль мира fate_restless_dead (content/modules/README.md): что он добавляет к судьбе мира (src/sim/fate.hpp). Выключен — этого нет.",
+ "phenomena": [
+  {
+   "id": "rising_dead",
+   "pressure": "grave",
+   "at": 0.6,
+   "chance": 0.15,
+   "chance_k": 0.5,
+   "reset": 0.6,
+   "cooldown": 20,
+   "spawn": "restless_dead",
+   "sig": 0.85,
+   "legend": true,
+   "mem": "fate_witnessed",
+   "influences": [
+    "evt_fate_incursion"
+   ],
+   "effects": [
+    {
+     "kind": "piety",
+     "v": 0.08
+    }
+   ]
+  }
+ ],
+ "threats": {
+  "restless_dead": {
+   "move": "roam",
+   "strength": [
+    3,
+    6
+   ],
+   "growth": 0.0,
+   "decay": 0.2,
+   "feed": 0.4,
+   "speed_km": 3,
+   "range_km": 2,
+   "attack": 0.8,
+   "lethality": 0.08,
+   "end_at": 1.0,
+   "unholy": 1.2,
+   "loss": 0.6,
+   "sig": 0.7,
+   "sig_end": 0.75,
+   "influences": [
+    "evt_fate_incursion"
+   ],
+   "drift": {
+    "traditions": {
+     "daily_prayer": 0.08
+    },
+    "piety": 0.04
+   }
+  }
+ }
+}

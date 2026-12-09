@@ -1,0 +1,59 @@
+{
+ "_merge": true,
+ "_doc": "LR-296: модуль мира fate_divine_wrath (content/modules/README.md): что он добавляет к судьбе мира (src/sim/fate.hpp). Выключен — этого нет.",
+ "phenomena": [
+  {
+   "id": "divine_wrath",
+   "pressure": "wrath",
+   "at": 0.8,
+   "chance": 0.3,
+   "chance_k": 0.6,
+   "reset": 0.8,
+   "cooldown": 20,
+   "where": "max:piety_low",
+   "sig": 0.8,
+   "legend": true,
+   "mem": "fate_witnessed",
+   "influences": [
+    "evt_fate_calamity"
+   ],
+   "effects": [
+    {
+     "kind": "deaths",
+     "v": [
+      0.01,
+      0.04
+     ],
+     "cause": "lightning"
+    },
+    {
+     "kind": "ruin",
+     "v": [
+      0.2,
+      0.4
+     ]
+    },
+    {
+     "kind": "piety",
+     "target": "all",
+     "v": 0.12
+    },
+    {
+     "kind": "drift",
+     "target": "all",
+     "drift": {
+      "traditions": {
+       "daily_prayer": 0.2,
+       "fasting_days": 0.1
+      },
+      "piety": 0.1,
+      "orders": {
+       "rule.priest": 0.05,
+       "council.priests": 0.05
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

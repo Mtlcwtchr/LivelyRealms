@@ -32,9 +32,13 @@ struct NewGame {
     std::string region, harsh;     // LR-189: content/ui/new_lineage.json regions / harshness ids ("": none)
     std::string setting;           // LR-288: the world's setting (content/settings/<id>); "": the one in play
     bool historic = true;          // LR-287: the historic orders (the canon); false: they grow in the back-story
+    // LR-296: the world modules' choice {modules: {id: bool}, options: {"<module>.<option>": value}}
+    // (sim/world_modules.hpp); empty: the defaults of the setting
+    sim::Json modules = sim::Json::object();
     static NewGame fromJson(const sim::Json& j, std::uint64_t fallbackSeed);
     sim::Json toJson() const {
-        return {{"seed", seed}, {"size", size}, {"season", season}, {"belt", belt}, {"region", region}, {"harsh", harsh}, {"setting", setting}, {"historic", historic}};
+        return {{"seed", seed}, {"size", size}, {"season", season}, {"belt", belt}, {"region", region}, {"harsh", harsh}, {"setting", setting}, {"historic", historic},
+                {"modules", modules}};
     }
 };
 
@@ -42,6 +46,10 @@ struct NewGame {
 const sim::Json& worldSizes();
 // LR-288: the settings a world can start in: [{id, name, desc, tech, current}] (sim/data_fs listSettings).
 sim::Json settingsJson(const ViewText& t);
+// LR-296: the world modules of the setting in play with the choice `cfg` (null: the one in play), texts
+// filled: [{id, name, desc, category, category_name, on, default, always, why, why_text, source,
+// options: [{key, kind, name, desc, value, default, min, max, step, choices: [{id, name}]}]}].
+sim::Json worldModulesJson(const ViewText& t, const sim::Json& cfg = sim::Json());
 // The new-game screen's choices: sizes and seasons (with names), the backstories (cards), defaults.
 sim::Json newGameOptions(const sim::Content& c, const ViewText& t, const NewGame& defaults);
 // The world file's config with the new game's choices put in.
