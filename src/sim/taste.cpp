@@ -84,6 +84,7 @@ TasteRules parse(const Json& j) {
     r.eat = nums(j.value("eat", Json::object()));
     r.tavern = nums(j.value("tavern", Json::object()));
     r.gear = nums(j.value("gear", Json::object()));
+    r.fashion = nums(j.value("fashion", Json::object()));
     return r;
 }
 
@@ -798,6 +799,86 @@ double tasteOnOrder(World& w, Character& client, Character& maker, const std::st
     learnTaste(w, maker, client, item);
     trace(w, client, 'E', "order.liked", {{"item", item}, {"who", maker.id}, {"liking", std::round(p * 100) / 100}});
     return p;
+}
+
+// --- T5: fashion ------------------------------------------------------------------------
+
+std::vector<std::pair<EntityId, double>> admiredBy(const World& w, const Character& c) {
+    std::vector<std::pair<EntityId, double>> out;
+    const TasteRules* R = tasteRules(w.content());
+    if (!R || R->fashion.empty() || c.isAnimal()) return out;
+    const double at = R->f("admire_at", 0.2), ak = R->f("affinity_k", 0.5), rk = R->f("renown_k", 0.5);
+    for (const auto& [id, rel] : c.relations) {
+        if (id == c.id) continue;
+        const Character* o = w.character(id);
+        if (!o || !o->body.alive || o->isAnimal() || o->body.stage() == "child") continue;
+        if (o->status.settlement != c.status.settlement) continue;
+        const double a = rel.respect + ak * rel.affinity;
+        if (a < at) continue;
+        out.emplace_back(id, a + rk * std::max(0.0, o->standing.renown));
+    }
+    return out;
+}
+
+std::map<std::string, double> fashionPull(const World& w, const Character& c) {
+    std::map<std::string, double> out;
+    double sum = 0.0;
+    for (const auto& [id, wt] : admiredBy(w, c)) {
+        const Character* o = w.character(id);
+        if (!o || wt <= 0) continue;
+        for (const auto& [a, v] : tasteFor(w, *o).axes) out[a] += wt * v;
+        sum += wt;
+    }
+    if (sum <= 0) return {};
+    for (auto& [a, v] : out) v /= sum;
+    return out;
+}
+
+void tasteFashionDaily(World& w) {
+    const TasteRules* R = tasteRules(w.content());
+    if (!R || R->fashion.empty()) return;
+    const double rate = R->f("rate", 0.02), cap = R->f("max", 0.5);
+    if (rate <= 0) return;
+    // every pull read first, so who comes first in the list does not matter
+    std::vector<std::pair<EntityId, std::map<std::string, double>>> pulls;
+    for (const auto& [id, c] : w.characters()) {
+        if (!c.body.alive || c.isAnimal() || c.body.stage() == "child") continue;
+        auto p = fashionPull(w, c);
+        if (!p.empty()) pulls.emplace_back(id, std::move(p));
+    }
+    for (auto& [id, pull] : pulls) {
+        Character* c = w.character(id);
+        if (!c) continue;
+        const Taste t = tasteFor(w, *c);
+        const double k = rate * (0.5 + t.novelty);
+        for (const auto& [a, target] : pull) {
+            const double cur = t.axes.count(a) ? t.axes.at(a) : 0.0;
+            double& dr = c->tasteLife.drift[a];
+            dr = std::clamp(dr + k * (target - cur), -cap, cap);
+        }
+    }
+}
+
+std::vector<std::pair<std::string, double>> settlementFashion(const World& w, EntityId settlement, int n) {
+    std::vector<std::pair<std::string, double>> out;
+    std::map<EntityId, double> weight; // the admired, by how much they are looked up to
+    for (const auto& [id, c] : w.characters()) {
+        if (!c.body.alive || c.isAnimal() || c.status.settlement != settlement) continue;
+        for (const auto& [o, wt] : admiredBy(w, c)) weight[o] += wt;
+    }
+    std::map<std::string, double> mean;
+    double sum = 0.0;
+    for (const auto& [id, wt] : weight) {
+        const Character* o = w.character(id);
+        if (!o) continue;
+        for (const auto& [a, v] : tasteFor(w, *o).axes) mean[a] += wt * v;
+        sum += wt;
+    }
+    if (sum <= 0) return out;
+    for (const auto& [a, v] : mean) out.emplace_back(a, v / sum);
+    std::stable_sort(out.begin(), out.end(), [](const auto& x, const auto& y) { return std::abs(x.second) > std::abs(y.second); });
+    if (static_cast<int>(out.size()) > n) out.resize(static_cast<size_t>(std::max(0, n)));
+    return out;
 }
 
 void validateTaste(const Content& c, ValidationReport& r) {

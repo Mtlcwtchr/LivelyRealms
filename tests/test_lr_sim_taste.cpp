@@ -643,3 +643,83 @@ TEST(lr_sim_taste_buys_liked_gear_and_orders_with_wishes) {
     CHECK(a != nullptr);
     if (a) CHECK(a->contains("wish"));
 }
+
+// --- T5: fashion ------------------------------------------------------------------------
+
+TEST(lr_sim_taste_fashion_pull_and_drift) {
+    World w = realWorld();
+    const TasteRules* R = tasteRules(w.content());
+    CHECK(R && !R->fashion.empty());
+    if (!R) return;
+    auto ps = people(w);
+    CHECK(ps.size() >= 3);
+    if (ps.size() < 3) return;
+    Character& fan = *ps[0];
+    Character& idol = *ps[1];
+    Character& other = *ps[2];
+    idol.status.settlement = other.status.settlement = fan.status.settlement;
+    for (Character* c : ps) c->tasteLife = TasteLife{}, c->relations.clear();
+    // nobody looked up to: no pull
+    CHECK(admiredBy(w, fan).empty());
+    CHECK(fashionPull(w, fan).empty());
+    // respect makes an idol; plain acquaintance does not
+    fan.relations[idol.id].respect = 0.8;
+    fan.relations[other.id].familiarity = 0.9;
+    const auto ad = admiredBy(w, fan);
+    CHECK_EQ(ad.size(), size_t{1});
+    if (ad.size() != 1) return;
+    CHECK_EQ(ad[0].first, idol.id);
+    // the pull of one idol is the idol's taste
+    const Taste ti = tasteFor(w, idol);
+    const auto pull = fashionPull(w, fan);
+    for (const auto& [a, v] : ti.axes) CHECK(std::abs(pull.at(a) - v) < 1e-9);
+    // a day: each axis moves towards the idol by rate x (0.5 + novelty)
+    const Taste t0 = tasteFor(w, fan);
+    std::string far;
+    double gap = 0.0;
+    for (const auto& [a, v] : ti.axes)
+        if (std::abs(v - t0.axes.at(a)) > gap) gap = std::abs(v - t0.axes.at(a)), far = a;
+    CHECK(gap > 0.1);
+    tasteFashionDaily(w);
+    const double k = R->f("rate", 0.02) * (0.5 + t0.novelty);
+    const double want = k * (ti.axes.at(far) - t0.axes.at(far));
+    CHECK(std::abs(fan.tasteLife.drift[far] - want) < 1e-9);
+    // the idol looks up to nobody: unmoved
+    CHECK(idol.tasteLife.drift.empty());
+    // many days: closer, but no further than max from the born taste
+    for (int d = 0; d < 400; ++d) tasteFashionDaily(w);
+    const Taste t1 = tasteFor(w, fan);
+    std::printf("  taste: %s gap %.2f -> %.2f\n", far.c_str(), gap, std::abs(ti.axes.at(far) - t1.axes.at(far)));
+    CHECK(std::abs(ti.axes.at(far) - t1.axes.at(far)) < gap);
+    for (const auto& [a, d] : fan.tasteLife.drift) CHECK(std::abs(d) <= R->f("max", 0.5) + 1e-9);
+    // the settlement's fashion: what its admired like, strongest first, at most n
+    const auto sf = settlementFashion(w, fan.status.settlement, 4);
+    CHECK(!sf.empty() && sf.size() <= 4);
+    for (size_t i = 1; i < sf.size(); ++i) CHECK(std::abs(sf[i - 1].second) >= std::abs(sf[i].second));
+    for (const auto& [a, v] : sf) CHECK(std::abs(v) <= 1.0);
+    // another settlement's idol does not pull
+    fan.tasteLife = TasteLife{};
+    idol.status.settlement = fan.status.settlement + 1000;
+    CHECK(fashionPull(w, fan).empty());
+}
+
+TEST(lr_sim_taste_fashion_in_the_world) {
+    // the daily pass runs in the world: a fan's drift moves within a few days
+    World w = realWorld();
+    auto ps = people(w);
+    CHECK(ps.size() >= 2);
+    if (ps.size() < 2) return;
+    Character& fan = *ps[0];
+    Character& idol = *ps[1];
+    idol.status.settlement = fan.status.settlement;
+    fan.relations[idol.id].respect = 0.9;
+    fan.tasteLife.drift.clear();
+    for (int i = 0; i < 2 * kTicksPerDay; ++i) {
+        fan.relations[idol.id].respect = 0.9;
+        w.step();
+    }
+    double moved = 0.0;
+    for (const auto& [a, d] : fan.tasteLife.drift) moved += std::abs(d);
+    std::printf("  taste: drift after 2 days %.3f\n", moved);
+    CHECK(moved > 0.0);
+}
