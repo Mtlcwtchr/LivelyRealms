@@ -59,6 +59,7 @@
 #include "native/lpc2d.hpp"
 #include "client2d/pawn3d.hpp"
 #include "client2d/decor3d.hpp"
+#include "client2d/interior2d.hpp"
 #include "native/pixels2d.hpp"
 #include "native/view3d.hpp"
 #include "native/gpu2d_shaders.h"   // LR-194: the GPU programs of the map (the grass)
@@ -806,6 +807,11 @@ struct Window::Impl : Ctx {
     int wallViewSign = -1, wallViewOffset = 0, wallViewQuarter = 2;
     Json NATURE = Json::object();   // LR-179: nature2d.json (upright sprites, tall, scatter)
     Json V3J = Json::object();      // LR-179: view3d.json as read (walls, roofs)
+    // LR-303: the led person inside a house: the camera closer and on the house, its roof off, the outside dark
+    lr::client2d::InteriorCfg icfg;
+    lr::client2d::FocusState focus;
+    int zoomOut = 2, zoomIn = -1;   // the zoom outside (given back on the way out), the zoom set inside (-1: none)
+    bool farOut = false, focusPinned = false;
     // LR-201: the woods, the scatter rules and the clusters (nature2d.json, nature_art.json): client2d/nature_place, shared with the sim
     lr::client2d::NaturePlacer placer;
     using ForestCfg = lr::client2d::NaturePlacer::ForestCfg;
@@ -3245,6 +3251,7 @@ struct Window::Impl : Ctx {
         trSize.clear();
         CLIFFS = parseOr(readText(dir / "cliffs2d.json"), Json::object());   // LR-156: cliffs of the relief
         V3J = parseOr(readText(dir / "view3d.json"), Json::object());
+        icfg = lr::client2d::loadInteriorCfg(parseOr(readText(dir / "interior_focus.json"), Json::object()));   // LR-303
         loadView3d(V3J);   // LR-178: the 3D view
         loadWalls3d(dir);   // LR-179: wall modules as billboards
         loadBuildMats(dir);   // LR-180: materials of the procedural buildings
@@ -5607,6 +5614,7 @@ struct Window::Impl : Ctx {
         };
         if (selId >= 0 && vis.count(selId)) mark(vis.at(selId).x, vis.at(selId).y);
         if (haveHover) mark(hoverX, hoverY);
+        if (focus.shown.valid()) open.push_back(focus.shown.building);   // LR-303: the house one is inside
         return open;
     }
 
@@ -6050,6 +6058,7 @@ struct Window::Impl : Ctx {
         guard("stamina", [&] { drawStaminaPawn(sc); });
         guard("drawRoofs", [&] { drawRoofs(tp); });
         guard("atmosLight", [&] { atmosEnd(sc); });
+        guard("interiorDark", [&] { drawInteriorDark(); });   // LR-303
         guard("build", [&] { screens->drawWorld(); });
         // LR-137: the room names are in the place plate (drawPlace), not over the map
         guard("drawPlay", [&] { drawPlay(sc); });
@@ -10387,7 +10396,63 @@ struct Window::Impl : Ctx {
         }
         clickedWorld = rclickedWorld = false;
     }
+    // LR-303: the enclosed ground-floor rooms of the chunks
+    std::vector<lr::client2d::RoomBox> focusRooms() const {
+        std::vector<lr::client2d::RoomBox> out;
+        for (const auto& [k, c] : chunks)
+            for (const auto& r : arr(c.j, "rooms"))
+                if (num(r, "z") == 0 && flag(r, "enclosed"))
+                    out.push_back({ident(r, "id"), ident(r, "building"), 0, true, {num(r, "x0"), num(r, "y0"), num(r, "x1"), num(r, "y1")}});
+        return out;
+    }
+    // LR-303: is the led person inside a house: fade the focus, set the zoom on the way in, give it back on the way out
+    void focusStep(double dt) {
+        namespace c2 = lr::client2d;
+        c2::Interior here;
+        if (icfg.enabled && !glyphs && me >= 0 && vis.count(me) && !SDL_getenv("LR_2D_NO_FOCUS"))
+            here = c2::interiorAt(focusRooms(), vis.at(me).x, vis.at(me).y);
+        const c2::FocusEvent ev = c2::stepFocus(focus, here, dt, icfg);
+        if (ev == c2::FocusEvent::Enter) {
+            if (zoomIn < 0) zoomOut = zoom, farOut = farZoom;   // the first door: remember the zoom outside
+            zoomIn = c2::interiorZoom(focus.shown, icfg, farOut ? 1 : zoomOut, mapW(), mapH(), T * dpr());
+            zoom = zoomIn, farZoom = false, focusPinned = true;
+        } else if (ev == c2::FocusEvent::Leave) {
+            if (zoomIn >= 0 && zoom == zoomIn && !farZoom) zoom = zoomOut, farZoom = farOut;   // not zoomed by hand inside
+            zoomIn = -1, focusPinned = false;
+        }
+    }
+    // LR-303: the dark over everything outside the house one is in: a mesh over the view, soft at the walls
+    void drawInteriorDark() {
+        if (focus.t <= 0 || !focus.shown.valid()) return;
+        const double a = lr::client2d::focusEase(focus.t);
+        double x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+        viewBox(2, x0, y0, x1, y1);
+        double g = icfg.gridM;
+        while ((x1 - x0) * (y1 - y0) / (g * g) > 120000) g *= 2;   // a far view: a coarser mesh
+        x0 = std::floor(x0 / g) * g, y0 = std::floor(y0 / g) * g;
+        const int nx = int(std::ceil((x1 - x0) / g)) + 1, ny = int(std::ceil((y1 - y0) / g)) + 1;
+        std::vector<float> al(std::size_t(nx) * std::size_t(ny));
+        std::vector<SDL_FPoint> pt(al.size());
+        for (int j = 0; j < ny; ++j)
+            for (int i = 0; i < nx; ++i) {
+                const double wx = x0 + i * g, wy = y0 + j * g;
+                const std::size_t o = std::size_t(j) * std::size_t(nx) + std::size_t(i);
+                al[o] = float(lr::client2d::interiorDark(focus.shown, icfg, wx, wy) * a);
+                toScreen(wx, wy, pt[o].x, pt[o].y);
+            }
+        std::vector<SDL_Vertex> v;
+        v.reserve(al.size() * 6);
+        auto vert = [&](std::size_t o) { v.push_back({pt[o], SDL_FColor{icfg.r, icfg.g, icfg.b, al[o]}, {0, 0}}); };
+        for (int j = 0; j + 1 < ny; ++j)
+            for (int i = 0; i + 1 < nx; ++i) {
+                const std::size_t p00 = std::size_t(j) * std::size_t(nx) + std::size_t(i), p10 = p00 + 1, p01 = p00 + std::size_t(nx), p11 = p01 + 1;
+                if (al[p00] <= 0 && al[p10] <= 0 && al[p01] <= 0 && al[p11] <= 0) continue;
+                vert(p00), vert(p10), vert(p11), vert(p00), vert(p11), vert(p01);
+            }
+        if (!v.empty()) SDL_RenderGeometry(ren, nullptr, v.data(), int(v.size()), nullptr, 0);
+    }
     void camera(double dt) {
+        focusStep(dt);   // LR-303
         const bool* k = SDL_GetKeyboardState(nullptr);
         if (ui.typing()) return;
         const double pan = 18 * dt * (k[SDL_SCANCODE_LSHIFT] ? 3 : 1) / std::max(1.0, zoom * 0.6) * 3;
@@ -10399,15 +10464,20 @@ struct Window::Impl : Ctx {
         if ((wasd && k[SDL_SCANCODE_S]) || k[SDL_SCANCODE_DOWN]) ry += pan, follow = false;
         if (panX || panY) rx += panX * dt, ry += panY * dt, follow = false;   // LR-185: a profile's flight
         if (rx || ry) {
+            focusPinned = false;   // LR-303: panned by hand: the camera leaves the house
             double dx = rx, dy = ry;
             if (use3d()) v3.screenDirToWorld(rx, ry, dx, dy);   // LR-178: the turned camera
             camX += dx, camY += dy;
         }
-        const long long fid = follow && !camPinned ? (me >= 0 ? me : selId) : -1;
+        // LR-303: inside a house the camera stands on it (pinned), whether it followed or not
+        const bool onHouse = focusPinned && focus.inside && me >= 0 && vis.count(me) && !camPinned;
+        const long long fid = onHouse ? me : follow && !camPinned ? (me >= 0 ? me : selId) : -1;
         if (fid >= 0 && vis.count(fid)) {
             const Vis& v = vis[fid];
-            camX += (v.x - camX) * std::min(1.0, dt * 6);
-            camY += (v.y - camY) * std::min(1.0, dt * 6);
+            double tx = v.x, ty = v.y;
+            if (onHouse) lr::client2d::interiorCamera(focus.shown, icfg, v.x, v.y, mapW() / tilePx(), mapH() / tilePx(), tx, ty);
+            camX += (tx - camX) * std::min(1.0, dt * 6);
+            camY += (ty - camY) * std::min(1.0, dt * 6);
         }
     }
     void shotScript(double elapsed) {

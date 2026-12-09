@@ -1,0 +1,12 @@
+{
+  "_doc": "LR-303: entering an enclosed space (src/client2d/interior2d). Inside, the camera moves closer and stays on the space, the roof comes off and everything outside it is darkened. dark: the outside's darkness 0..1; color: its tint; fade_s: the fade in/out; zoom: the zoom inside (1..3, lowered if the space would not fit); margin_m: room round the space; pad_m: the lit area past the room's cells (over the walls); wall_face_m: the north wall's face over the ground north of it (an open house has its walls cut to ~0.7 m); grid_m: the dark's mesh step (its soft edge). LR_2D_NO_FOCUS=1 turns it off.",
+  "enabled": true,
+  "dark": 0.8,
+  "color": [8, 7, 12],
+  "fade_s": 0.35,
+  "zoom": 3,
+  "margin_m": 1.5,
+  "pad_m": 0.35,
+  "wall_face_m": 0.8,
+  "grid_m": 0.5
+}

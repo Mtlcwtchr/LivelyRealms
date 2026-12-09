@@ -483,6 +483,7 @@ target_sources(lr_client2d PRIVATE src/client2d/lobby2d.cpp)  # LR-160: the play
 target_sources(lr_client2d PRIVATE src/client2d/build3d.cpp) # LR-242: procedural 3D houses
 target_sources(lr_client2d PRIVATE src/client2d/pawn3d.cpp) # LR-250: 3D pawns as pixel art
 target_sources(lr_client2d PRIVATE src/client2d/decor3d.cpp) # LR-265: procedural nature baked to pixels
+target_sources(lr_client2d PRIVATE src/client2d/interior2d.cpp) # LR-303: entering an enclosed space
 target_sources(lr_client2d PRIVATE src/client2d/craft3d.cpp) # LR-279: items made of parts baked to pixels
 # LR-298: the prompts for the talk model's fine-tuning (tools/llm/README.md)
 add_executable(lr_llm_dataset tools/llm/llm_dataset.cpp)
@@ -866,7 +867,7 @@ if(ASR_BUILD_TESTS)
             tests/test_lr_sim_trade.cpp tests/test_lr_sim_orders.cpp tests/test_lr_sim_answers.cpp tests/test_lr_sim_species.cpp
             tests/test_lr_sim_dialogue_corpus.cpp tests/test_lr_client2d.cpp
             tests/test_lr_client2d_talk.cpp tests/test_lr_client2d_session.cpp tests/test_lr_client2d_net.cpp
-            tests/test_lr_client2d_craft.cpp
+            tests/test_lr_client2d_craft.cpp tests/test_lr_client2d_interior.cpp
             tests/test_lr_build2d.cpp
             tests/test_lr_sim_fields.cpp tests/test_lr_sim_reactions.cpp tests/test_lr_sim_elementals.cpp
             tests/test_lr_sim_relief_firefight.cpp)
