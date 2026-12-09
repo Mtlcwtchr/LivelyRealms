@@ -3,7 +3,7 @@
  "belt": "heartland",
  "liks": [
   {
-   "id": "aurelion",
+   "id": "auren",
    "power": "sun",
    "also": [
     "healing"
@@ -74,7 +74,7 @@
    ],
    "rivals": [],
    "allies": [
-    "aurelion"
+    "auren"
    ],
    "phase": 1
   },
@@ -113,7 +113,7 @@
    "phase": 1
   },
   {
-   "id": "tharn",
+   "id": "torvan",
    "power": "sky_storm",
    "also": [
     "war"
@@ -248,7 +248,7 @@
     "ferryman"
    ],
    "rivals": [
-    "aurelion"
+    "auren"
    ],
    "allies": [],
    "phase": 1

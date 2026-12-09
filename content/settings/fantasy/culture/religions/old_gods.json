@@ -6,7 +6,7 @@
   "heartland": [
    "orla",
    "hedra",
-   "tharn",
+   "torvan",
    "morrow",
    "senn"
   ],
@@ -18,7 +18,7 @@
   "*": [
    "orla",
    "hedra",
-   "tharn"
+   "torvan"
   ]
  },
  "kind": "pantheon",
