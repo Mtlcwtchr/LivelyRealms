@@ -68,6 +68,7 @@
   {"id": "cauldron_raw", "stage": "finished", "role": "body", "len": [1, 3, 2], "v": {"capacity": 0.8}},
   {"id": "sickle_blade", "stage": "part", "role": "blade"},
   {"id": "hoe_blade", "stage": "part", "role": "head"},
+  {"id": "pick_head", "stage": "part", "role": "head", "thick": 2, "_doc": "LR-309: голова кирки: клюв для камня"},
   {"id": "crucible_raw", "stage": "finished", "role": "body", "len": [1, 2, 1], "v": {"capacity": 0.3}},
   {"id": "alembic_raw", "stage": "finished", "role": "body", "len": [1, 3, 2], "v": {"capacity": 0.5}}
  ]

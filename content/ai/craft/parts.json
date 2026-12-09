@@ -364,6 +364,6 @@
   "cup_raw": "vessel", "spindle_raw": "rod", "spade_raw": "plate", "fork_raw": "rod", "figure_raw": "block",
   "flute_raw": "rod", "comb_raw": "plate", "dice_raw": "block", "charm_raw": "bead", "candlestick_raw": "rod",
   "pipe_raw": "rod", "whistle_raw": "rod", "doll_raw": "block", "cauldron_raw": "vessel", "sickle_blade": "plate",
-  "hoe_blade": "plate", "crucible_raw": "vessel", "alembic_raw": "vessel"
+  "hoe_blade": "plate", "pick_head": "spike", "crucible_raw": "vessel", "alembic_raw": "vessel"
  }
 }

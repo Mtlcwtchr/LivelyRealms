@@ -505,6 +505,7 @@ void to_json(Json& j, const WorldObject& o) {
              {"reserved_until", o.reservedUntil}};
     if (o.faced) j["yaw"] = o.yaw;
     if (o.storey) j["storey"] = o.storey;   // AL-81
+    if (o.under) j["under_z"] = o.floorZ;   // LR-309
 }
 void from_json(const Json& j, WorldObject& o) {
     o.id = j.at("id").get<EntityId>();
@@ -517,6 +518,8 @@ void from_json(const Json& j, WorldObject& o) {
     o.faced = j.contains("yaw");
     o.yaw = j.value("yaw", 0.0);
     o.storey = j.value("storey", 0);
+    o.under = j.contains("under_z");
+    o.floorZ = j.value("under_z", 0.0);
 }
 void to_json(Json& j, const Command& c) {
     j = Json{{"tick", c.tick}, {"seq", c.seq}, {"source", c.source}, {"type", c.type}, {"args", c.args},

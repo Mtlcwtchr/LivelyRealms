@@ -120,6 +120,7 @@ void to_json(Json& j, const Character& c) {
              {"home", c.home},
              {"controller", c.controller},
              {"ai", c.ai}};
+    if (c.under) j["under_z"] = c.floorZ;   // LR-309
     if (!c.race.empty()) { // AL-114: the kind and what the body takes from it
         j["race"] = c.race;
         j["race_years"] = {c.body.adultYears, c.body.elderYears};
@@ -189,6 +190,8 @@ void from_json(const Json& j, Character& c) {
     c.wounds = j.value("wounds", std::vector<Wound>{});
     c.injuries = j.value("injuries", std::vector<Injury>{});
     c.pos = j.value("pos", Vec2{});
+    c.under = j.contains("under_z");
+    c.floorZ = j.value("under_z", 0.0);
     c.home = j.value("home", kNone);
     c.controller = j.value("controller", Controller{});
     c.ai = j.value("ai", AiState{});

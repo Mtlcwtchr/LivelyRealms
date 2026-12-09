@@ -1720,6 +1720,9 @@
   "hoe": {
    "sprite": "it_hoe"
   },
+  "pickaxe": {
+   "sprite": "it_hammer"
+  },
   "pitchfork": {
    "sprite": "it_fork"
   },

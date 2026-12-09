@@ -63,6 +63,7 @@ struct UnderMaterial {
     // wall would (0: only where it stands); timber rots with the ground's moisture
     double supportRadiusM = 0.0;
     bool rots = false;
+    bool climb = false;      // LR-309: a ladder: one goes up and down it (sim/under_nav)
 };
 struct UnderStrata {
     double soilM = 1.2, looseM = 4.0;
@@ -132,11 +133,13 @@ struct Underground {
     std::set<std::int64_t> watch;
     // LR-308: the dig plans by their site object; saved
     std::map<EntityId, DigPlan> digs;
+    // LR-309: people buried by a fall, since when (they choke in nav "people".air_hours); saved
+    std::map<EntityId, Tick> buried;
     // derived, not saved: the belt of the local map (its bedrock), read once
     mutable bool beltKnown = false;
     mutable std::string belt;
 
-    bool empty() const { return chunks.empty() && watch.empty() && digs.empty(); }
+    bool empty() const { return chunks.empty() && watch.empty() && digs.empty() && buried.empty(); }
     Json toJson() const;
     void fromJson(const Json& j);
 };

@@ -7,6 +7,7 @@
 #include <mutex>
 
 #include "sim/data_fs.hpp"
+#include "sim/under_nav.hpp"
 #include "sim/underground_dig.hpp"
 #include "sim/world.hpp"
 #include "sim/world_fields.hpp"
@@ -189,6 +190,7 @@ Collapse bringDown(World& w, const RoofLoad& l) {
     Collapse c;
     c.at = l.roof;
     int rad = std::max(1, static_cast<int>(std::lround(l.distM / kVoxM)));
+    c.radiusM = (rad + 0.5) * kVoxM;
     int rubbleId = std::max(0, cfg.idOf("rubble"));
     double highest = -1e9;
     for (int oy = -rad; oy <= rad; ++oy)
@@ -299,7 +301,9 @@ std::vector<Collapse> undergroundTick(World& w) {
     if (!w.underground().digs.empty()) digTick(w);   // LR-308: done digs leave
     if (w.now() % kTicksPerDay == 0 && w.now() > 0) rot(w);
     if (w.now() % (kTicksPerDay / 24) != 0) return {};
-    return underPhysicsPass(w);
+    std::vector<Collapse> fell = underPhysicsPass(w);
+    underPeople(w, fell);   // LR-309: who it fell on, who is buried
+    return fell;
 }
 
 void underShake(World& w, Vec2 at, double radiusM, int integrity) {

@@ -20,5 +20,27 @@
  "dig.kind.cellar": "подвал",
  "dig.kind.mine": "шахту",
  "dig.kind.crypt": "крипту",
- "dig.kind.tunnel": "ход"
+ "dig.kind.tunnel": "ход",
+ "chronicle.under_collapse": "Под землёй обвалился свод",
+ "chronicle.cave_in": "{who} попал{who:g||а} под обвал",
+ "cause.cave_in.name": "обвал",
+ "cause.buried.name": "засыпало заживо",
+ "item.pickaxe.name": {
+  "nom": "кирка",
+  "gen": "кирки",
+  "dat": "кирке",
+  "acc": "кирку",
+  "ins": "киркой",
+  "pre": "кирке",
+  "g": "f"
+ },
+ "form.pickaxe.name": {
+  "nom": "кирка",
+  "g": "f"
+ },
+ "shape.pick_head.name": {
+  "nom": "голова кирки",
+  "g": "f"
+ },
+ "interaction.craft:pickaxe.name": "сделать: кирка"
 }

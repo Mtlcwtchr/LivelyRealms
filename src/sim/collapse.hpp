@@ -54,6 +54,7 @@ struct Collapse {
     int fell = 0;          // voxels that came down
     int rubble = 0;        // voxels of rubble laid on the floor
     bool sank = false;     // the surface sank over it
+    double radiusM = 0.0;  // LR-309: how far round `at` the dome came down
 };
 
 // Marks a chunk as changed (digging, filling, a support set or gone): it is read next pass.

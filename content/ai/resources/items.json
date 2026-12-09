@@ -226,6 +226,17 @@
    "value": 6
   },
   {
+   "id": "pickaxe",
+   "tags": [
+    "tool",
+    "mining",
+    "metal"
+   ],
+   "stack": 1,
+   "value": 8,
+   "_doc": "LR-308/309: кирка (кайло) — основной инструмент по камню в копании (underground.json dig.tools)"
+  },
+  {
    "id": "tongs",
    "tags": [
     "tool"
