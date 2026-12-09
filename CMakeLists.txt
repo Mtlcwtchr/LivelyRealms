@@ -306,6 +306,7 @@ add_library(lr_sim STATIC
         src/sim/charcreate.cpp
         src/sim/trade.cpp
         src/sim/player_asks.cpp
+        src/sim/orders.cpp
         src/sim/transport.cpp
         src/sim/collide.cpp
         src/sim/act_info.cpp
@@ -388,7 +389,11 @@ add_library(lr_sim STATIC
         src/sim/craft/craft_validate.cpp
         src/sim/craft/craft_state.cpp
         src/sim/craft/craft_magic.cpp
+        src/sim/craft/mixture.cpp            # LR-282
+        src/sim/craft/parts_data.cpp
+        src/sim/craft/assembly.cpp
         src/sim/craft_sim.cpp
+        src/sim/craft_parts_name.cpp
         src/sim/alchemy.cpp
         src/sim/building.cpp
         src/sim/need_tiers.cpp
@@ -819,7 +824,7 @@ if(ASR_BUILD_TESTS)
             tests/test_lr_sim_loc.cpp tests/test_lr_sim_loc_gen.cpp tests/test_lr_sim_content.cpp
             tests/test_lr_sim_farming.cpp tests/test_lr_sim_crafts.cpp
             tests/test_lr_sim_combat.cpp tests/test_lr_sim_captivity.cpp
-            tests/test_lr_sim_craft.cpp tests/test_lr_sim_cuisine.cpp tests/test_lr_sim_worth.cpp tests/test_lr_sim_data.cpp tests/test_lr_sim_stats.cpp tests/test_lr_sim_stamina.cpp tests/test_lr_sim_resources.cpp tests/test_lr_sim_alchemy.cpp
+            tests/test_lr_sim_craft.cpp tests/test_lr_sim_craft_parts.cpp tests/test_lr_sim_cuisine.cpp tests/test_lr_sim_worth.cpp tests/test_lr_sim_data.cpp tests/test_lr_sim_stats.cpp tests/test_lr_sim_stamina.cpp tests/test_lr_sim_resources.cpp tests/test_lr_sim_alchemy.cpp
             tests/test_lr_sim_build.cpp tests/test_lr_sim_backstory.cpp tests/test_lr_sim_charcreate.cpp
             tests/test_lr_sim_collide.cpp tests/test_lr_sim_actinfo.cpp tests/test_lr_qa_al120.cpp tests/test_lr_sim_player_acts.cpp tests/test_lr_sim_reach.cpp
             tests/test_lr_sim_gear.cpp tests/test_lr_sim_regional.cpp tests/test_lr_sim_transport.cpp tests/test_lr_sim_village.cpp tests/test_lr_sim_structures.cpp tests/test_lr_sim_rooms.cpp
@@ -839,7 +844,7 @@ if(ASR_BUILD_TESTS)
             tests/test_lr_sim_ecology.cpp
             tests/test_lr_sim_social.cpp
             tests/test_lr_sim_dialogue_memory.cpp tests/test_lr_sim_dialogue_lines.cpp
-            tests/test_lr_sim_trade.cpp tests/test_lr_sim_species.cpp
+            tests/test_lr_sim_trade.cpp tests/test_lr_sim_orders.cpp tests/test_lr_sim_species.cpp
             tests/test_lr_sim_dialogue_corpus.cpp tests/test_lr_client2d.cpp
             tests/test_lr_client2d_talk.cpp tests/test_lr_client2d_session.cpp tests/test_lr_client2d_net.cpp
             tests/test_lr_client2d_craft.cpp
@@ -868,6 +873,7 @@ if(ASR_BUILD_TESTS)
     target_sources(lr_sim_tests PRIVATE tests/test_lr_decor3d.cpp)          # LR-265
     target_sources(lr_sim_tests PRIVATE tests/test_lr_craft3d.cpp)          # LR-279
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_taste.cpp)        # LR-273
+    target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_mixture.cpp)      # LR-282
     target_include_directories(lr_sim_tests PRIVATE src tests)
     target_link_libraries(lr_sim_tests PRIVATE lr_sim lr_client2d asr_warnings)
     target_compile_definitions(lr_sim_tests PRIVATE LR_SIM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")

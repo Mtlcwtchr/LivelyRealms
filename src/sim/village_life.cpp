@@ -2,6 +2,7 @@
 
 #include "sim/gear.hpp"
 #include "sim/village_life.hpp"
+#include "sim/taste.hpp"
 #include "sim/data_fs.hpp"
 #include "sim/world_reactions.hpp"
 
@@ -628,6 +629,7 @@ void bodyDaily(World& w, Character& c, const VillageLifeRules& r, const std::map
     const int days = rng.irange(kind->days[0], kind->days[1]);
     moodlet(w, c, kind->moodlet, w.now() + static_cast<Tick>(days) * kTicksPerDay);
     memo(w, c, "fell_ill", kNone, -0.4, 0.5);
+    tasteOnIll(w, c); // LR-273: turned from what was eaten just before
     w.chronicle("illness", {c.id}, "chronicle.village.illness", {{"who", c.id}, {"illness", kind->id}, {"days", days}});
 }
 

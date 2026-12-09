@@ -48,5 +48,11 @@
  "reason.steered_by_player": "the player walked away",
  "trace.ask.posted": "{who} asks and waits for an answer",
  "trace.ask.answered": "An answer to {who}",
- "trace.ask.unanswered": "{who} did not answer, {self} goes"
+ "trace.ask.unanswered": "{who} did not answer, {self} goes",
+ "trace.order.asked": "Order to {who}: {item}{task} for {price}",
+ "trace.order.taken": "Order taken: {item}{task} for {price}",
+ "trace.order.refused": "{who} does not take the order",
+ "trace.order.done": "Order done: {item}{task}",
+ "trace.order.broken": "Order broken: {item}{task}",
+ "trace.trade.want": "Need {item}: going to {target}"
 }

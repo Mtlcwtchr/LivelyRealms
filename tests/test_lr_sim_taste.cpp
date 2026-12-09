@@ -76,8 +76,11 @@ TEST(lr_sim_taste_fixed_and_different) {
     auto ps = people(w);
     CHECK(ps.size() >= 10);
     if (ps.size() < 10) return;
+    // the born taste (without what life adds by habit, T2) is the same whenever asked
+    ps[0]->tasteLife = TasteLife{};
     const Taste t1 = tasteFor(w, *ps[0]);
     for (int i = 0; i < 5; ++i) w.step();
+    ps[0]->tasteLife = TasteLife{};
     CHECK(t1.axes == tasteFor(w, *ps[0]).axes);
     CHECK(!t1.axes.empty());
     // neighbours differ: the three strongest axes (with their sign) are rarely the same
@@ -168,4 +171,237 @@ TEST(lr_sim_taste_moves_trade_worth) {
         const double n = nativeness(w, judge, id);
         CHECK(n == 1.0 || n == -1.0 || n == 0.0);
     }
+}
+
+// --- T2: eating -------------------------------------------------------------------------
+
+namespace {
+const HtnMethod* foodMethod(const Content& ct, const std::string& id) {
+    const HtnTask* t = ct.task("obtain_food");
+    if (!t) return nullptr;
+    for (const auto& m : t->methods)
+        if (m.id == id) return &m;
+    return nullptr;
+}
+} // namespace
+
+TEST(lr_sim_taste_eat_choice_and_boredom) {
+    World w = realWorld();
+    const Content& ct = w.content();
+    const InteractionDef* eat = ct.interaction("eat_honey_porridge");
+    CHECK(eat != nullptr);
+    if (!eat) return;
+    CHECK_EQ(eatenItem(ct, *eat), std::string("honey_porridge"));
+    const HtnMethod* sweet = foodMethod(ct, "eat_honey_porridge_carried");
+    const HtnMethod* meat = foodMethod(ct, "eat_meat_pie_carried");
+    CHECK(sweet != nullptr && meat != nullptr);
+    if (!sweet || !meat) return;
+    CHECK_EQ(methodEats(ct, *sweet), std::string("honey_porridge"));
+    auto ps = people(w);
+    Character& c = *ps[0];
+    c.needs["hunger"] = 0.9;
+    c.needs["thirst"] = 0.9;
+    c.tasteLife = TasteLife{};
+    // the better liked dish is the cheaper method
+    const double ls = liking(w, c, "honey_porridge"), lm = liking(w, c, "meat_pie");
+    const double bs = tasteMethodBias(w, c, *sweet), bm = tasteMethodBias(w, c, *meat);
+    std::printf("  taste: like sweet %.2f meat %.2f, bias %.2f %.2f\n", ls, lm, bs, bm);
+    if (std::abs(ls - lm) > 0.05) CHECK((ls > lm) == (bs < bm));
+    // the same dish again and again costs more
+    for (int i = 0; i < 3; ++i) c.tasteLife.recent.push_back({"honey_porridge", w.now()});
+    CHECK_EQ(recentlyEaten(c, "honey_porridge"), 3);
+    CHECK(tasteMethodBias(w, c, *sweet) > bs + 0.3);
+    // a starving person hardly minds the taste
+    c.tasteLife = TasteLife{};
+    c.needs["hunger"] = 0.02;
+    const double hungry = tasteMethodBias(w, c, *sweet);
+    CHECK(std::abs(hungry) < std::abs(bs) * 0.5 + 1e-9);
+}
+
+TEST(lr_sim_taste_eat_pleasure_habit_aversion_save) {
+    World w = realWorld();
+    const Content& ct = w.content();
+    auto ps = people(w);
+    Character& c = *ps[0];
+    c.tasteLife = TasteLife{};
+    c.moodlets.clear();
+    // make the person love sweet food: pleasure when eating the honey porridge
+    c.tasteLife.drift["sweet"] = 0.4;
+    c.tasteLife.drift["fancy_food"] = 0.4;
+    c.traits = {"gluttonous"};
+    const InteractionDef* eat = ct.interaction("eat_honey_porridge");
+    CHECK(eat != nullptr);
+    if (!eat) return;
+    const double like = liking(w, c, "honey_porridge");
+    tasteOnAct(w, c, *eat);
+    CHECK_EQ(recentlyEaten(c, "honey_porridge"), 1);
+    bool delicious = false, disgusting = false;
+    for (const auto& m : c.moodlets) {
+        if (m.id == "taste_delicious") delicious = m.value > 0;
+        if (m.id == "taste_disgusting") disgusting = true;
+    }
+    std::printf("  taste: liking %.2f, delicious %d\n", like, delicious ? 1 : 0);
+    if (like >= 0.3) CHECK(delicious);
+    CHECK(!disgusting || like < 0);
+    // the best and the worst liked of all the dishes: pleasure and disgust by the numbers
+    {
+        const InteractionDef *best = nullptr, *worst = nullptr;
+        double hi = -2.0, lo = 2.0;
+        for (const auto& [id, d] : ct.interactions) {
+            const std::string it = eatenItem(ct, d);
+            bool has = false;
+            if (it.empty()) continue;
+            const double l = liking(w, c, it, nullptr, &has);
+            if (!has) continue;
+            if (l > hi) hi = l, best = &d;
+            if (l < lo) lo = l, worst = &d;
+        }
+        CHECK(best && worst);
+        std::printf("  taste: dishes liked %.2f .. %.2f\n", lo, hi);
+        const TasteRules* R = tasteRules(ct);
+        auto valueOf = [&](const char* id) {
+            for (const auto& m : c.moodlets)
+                if (m.id == id) return m.value;
+            return 0.0;
+        };
+        for (const InteractionDef* d : {best, worst}) {
+            c.moodlets.clear();
+            c.tasteLife.recent.clear();
+            const double l = liking(w, c, eatenItem(ct, *d));
+            tasteOnAct(w, c, *d);
+            const double k = R->e("mood_k", 0.12);
+            if (l >= R->e("like_at", 0.25)) CHECK(std::abs(valueOf("taste_delicious") - k * l) < 1e-9);
+            if (l <= -R->e("like_at", 0.25)) CHECK(std::abs(valueOf("taste_disgusting") - k * l) < 1e-9);
+        }
+        CHECK(hi > lo + 0.3);
+    }
+    // habit: eating it pulls the axes a little towards it, within habit_max
+    const double before = c.tasteLife.drift["sweet"];
+    c.tasteLife.drift.clear();
+    c.tasteLife.recent.clear();
+    const double cur0 = ax(tasteFor(w, c).axes, "sweet");
+    const double dish = ax(itemAxes(ct, "honey_porridge"), "sweet");
+    for (int i = 0; i < 20; ++i) tasteOnAct(w, c, *eat);
+    const double drift = c.tasteLife.drift["sweet"];
+    std::printf("  taste: sweet %.2f dish %.2f drift %.3f\n", cur0, dish, drift);
+    CHECK(drift * (dish - cur0) > 0.0);
+    CHECK(std::abs(drift) <= 0.4 + 1e-9);
+    CHECK(c.tasteLife.recent.size() <= 6);
+    c.tasteLife.drift["sweet"] = before;
+    c.tasteLife.drift["fancy_food"] = 0.4;
+    // falling ill right after a meal turns the person from it, and it fades
+    const double pre = liking(w, c, "honey_porridge");
+    tasteOnIll(w, c);
+    CHECK(aversionOf(w, c, "honey_porridge") > 0.99);
+    const double post = liking(w, c, "honey_porridge");
+    CHECK(post < pre - 0.5 || post <= -1.0);
+    c.tasteLife.aversion["honey_porridge"] = w.now() - 56 * kTicksPerDay;
+    CHECK(std::abs(aversionOf(w, c, "honey_porridge") - std::exp(-1.0)) < 1e-6);
+    // saved and loaded with the person
+    Json j = c;
+    Character back = j.get<Character>();
+    CHECK(back.tasteLife.recent.size() == c.tasteLife.recent.size());
+    CHECK(back.tasteLife.drift == c.tasteLife.drift);
+    CHECK(back.tasteLife.aversion == c.tasteLife.aversion);
+}
+
+TEST(lr_sim_taste_eat_in_the_world) {
+    World w = realWorld();
+    for (int i = 0; i < 2 * kTicksPerDay; ++i) w.step();
+    int ate = 0;
+    for (auto& [id, c] : w.characters())
+        if (!c.tasteLife.recent.empty()) ++ate;
+    std::printf("  taste: %d people remember what they ate after 2 days\n", ate);
+    CHECK(ate > 0);
+}
+
+// --- T3: the tavern ---------------------------------------------------------------------
+
+namespace {
+std::string coinOf(const Content& ct) {
+    for (const auto& [id, d] : ct.items)
+        if (std::find(d.tags.begin(), d.tags.end(), "money") != d.tags.end()) return id;
+    return "";
+}
+// The dish the person likes best / least among the cooked things (with a taste profile).
+std::string dishBy(const World& w, const Character& c, bool best) {
+    std::string out;
+    double bv = best ? -2.0 : 2.0;
+    for (const auto& [id, d] : w.content().items) {
+        if (std::find(d.tags.begin(), d.tags.end(), "food") == d.tags.end()) continue;
+        bool has = false;
+        const double l = liking(w, c, id, nullptr, &has);
+        if (has && (best ? l > bv : l < bv)) bv = l, out = id;
+    }
+    return out;
+}
+} // namespace
+
+TEST(lr_sim_taste_tavern_choice_tip_and_knowledge) {
+    World w = realWorld();
+    const Content& ct = w.content();
+    const TasteRules* R = tasteRules(ct);
+    CHECK(R && !R->tavern.empty());
+    if (!R) return;
+    auto ps = people(w);
+    CHECK(ps.size() >= 4);
+    if (ps.size() < 4) return;
+    // pick two sellers and a guest of three different households, not kin
+    Character* guest = ps[0];
+    std::vector<Character*> others;
+    for (Character* c : ps)
+        if (c != guest && !knowsWholeTaste(w, *guest, *c) && c->status.family != guest->status.family) others.push_back(c);
+    CHECK(others.size() >= 2);
+    if (others.size() < 2) return;
+    Character& a = *others[0];
+    Character& b = *others[1];
+    guest->tasteLife = TasteLife{};
+    a.tasteLife = TasteLife{};
+    const std::string loved = dishBy(w, *guest, true), hated = dishBy(w, *guest, false);
+    CHECK(!loved.empty() && !hated.empty() && loved != hated);
+    a.inventory.clear();
+    b.inventory.clear();
+    a.inventory[hated] = 3;
+    b.inventory[loved] = 3;
+    // the same distance: the seller of the loved dish scores higher
+    CHECK(placeScore(w, *guest, b, 30.0) > placeScore(w, *guest, a, 30.0));
+    // distance counts: one unit of score per dist_m
+    CHECK(std::abs((placeScore(w, *guest, b, 0.0) - placeScore(w, *guest, b, R->tv("dist_m", 60))) - 1.0) < 1e-9);
+    // a good meal remembered makes the place better, a bad one worse
+    const double before = placeScore(w, *guest, a, 30.0);
+    guest->tasteLife.places[a.id] = -0.8;
+    CHECK(placeScore(w, *guest, a, 30.0) < before);
+    guest->tasteLife.places.erase(a.id);
+    // a meal of the loved dish: a tip in coin when it pleased enough, the place remembered
+    const std::string coin = coinOf(ct);
+    guest->inventory[coin] = 20;
+    b.inventory[coin] = 0;
+    guest->tasteLife.recent.clear();
+    const double like = liking(w, *guest, loved);
+    const int tip = tasteOnMeal(w, *guest, b, loved, 4);
+    std::printf("  taste: loved %s %.2f tip %d\n", loved.c_str(), like, tip);
+    CHECK(guest->tasteLife.visits[b.id] == 1);
+    CHECK(guest->tasteLife.places.count(b.id) == 1);
+    if (like >= R->tv("tip_at", 0.4)) {
+        CHECK(tip >= 1);
+        CHECK_EQ(b.inventory[coin], tip);
+        CHECK_EQ(guest->inventory[coin], 20 - tip);
+    } else {
+        CHECK_EQ(tip, 0);
+    }
+    // the seller learned one axis of the guest's taste from the face; it knows no more
+    const auto known = knownTaste(w, b, *guest, 8);
+    std::printf("  taste: seller knows %zu axes\n", known.size());
+    CHECK(known.size() <= 1);
+    for (const auto& [ax, v] : known) CHECK(b.tasteLife.known[guest->id].count(ax) == 1);
+    // a stranger knows nothing, kin all of it
+    CHECK(knownTaste(w, a, *guest, 8).empty() || !a.tasteLife.known[guest->id].empty());
+    CHECK(knowsWholeTaste(w, *guest, *guest));
+    // saved and loaded
+    Json j = *guest;
+    Character back = j.get<Character>();
+    CHECK(back.tasteLife.places == guest->tasteLife.places);
+    CHECK(back.tasteLife.visits == guest->tasteLife.visits);
+    Json jb = b;
+    CHECK(jb.get<Character>().tasteLife.known == b.tasteLife.known);
 }

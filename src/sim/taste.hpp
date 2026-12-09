@@ -31,6 +31,8 @@ class World;
 struct Character;
 struct Content;
 struct ValidationReport;
+struct InteractionDef;
+struct HtnMethod;
 namespace craft {
 struct Item;
 }
@@ -53,7 +55,17 @@ struct TasteRules {
     std::vector<TasteDomain> domains;
     std::vector<TasteAxis> axes;
     std::map<std::string, std::map<std::string, double>> age; // life stage -> axis -> bias
-    std::vector<std::string> legacyCategories; // trade.json categories still shown/used where no axis applies
+    std::vector<std::string> legacyCategories;
+    std::map<std::string, double> eat;    // taste.json eat: choice, boredom, pleasure, habit, aversion
+    std::map<std::string, double> tavern; // taste.json tavern: choosing a seller, tips, learning
+    double tv(const std::string& k, double def = 0.0) const {
+        auto it = tavern.find(k);
+        return it == tavern.end() ? def : it->second;
+    }
+    double e(const std::string& k, double def = 0.0) const {
+        auto it = eat.find(k);
+        return it == eat.end() ? def : it->second;
+    } // trade.json categories still shown/used where no axis applies
     // from the world's data (not taste.json): what is home to whom
     std::map<std::string, std::vector<std::string>> beltHome;    // belt -> native things and clothes
     std::map<std::string, std::vector<std::string>> cultureHome; // culture -> food likes
@@ -94,6 +106,46 @@ double liking(const World& w, const Character& c, const std::string& item, const
               bool* has = nullptr);
 // The strongest axes of the person's taste, by |value|, at least show_at, at most n.
 std::vector<std::pair<std::string, double>> tasteTop(const World& w, const Character& c, int n = 4);
+
+// --- T2: eating ----------------------------------------------------------------------
+// The thing an act eats or drinks (an eff has:<item>- next to need:hunger+ or need:thirst+),
+// "" when it eats nothing.
+std::string eatenItem(const Content& c, const InteractionDef& d);
+// The thing an HTN method ends by eating ("" = none).
+std::string methodEats(const Content& c, const HtnMethod& m);
+// How many of the last eaten things (taste.json eat.bore_window) were this one.
+int recentlyEaten(const Character& c, const std::string& item);
+// The HTN cost the taste adds to a method that eats something: liked cheaper, disliked,
+// eaten too often or turned from dearer; the hungrier, the less taste counts.
+double tasteMethodBias(const World& w, const Character& c, const HtnMethod& m);
+// Called when an act is done: an eating act gives pleasure or disgust (a moodlet whose
+// value follows the liking and the boredom), is remembered, and nudges the taste by habit.
+void tasteOnAct(World& w, Character& c, const InteractionDef& d);
+// Called when the person falls ill: what they ate in the last eat.aversion_hours is
+// turned from (the aversion fades over eat.aversion_days).
+void tasteOnIll(World& w, Character& c);
+// The strength 0..1 of the person's aversion to the thing now.
+double aversionOf(const World& w, const Character& c, const std::string& item);
+
+// --- T3: the tavern and knowing others' taste -----------------------------------------
+// The eating itself, wherever it happens (an act, a meal bought, a treat): pleasure,
+// moodlets, memory, habit. Returns the pleasure -1..1 (0 when the thing has no taste).
+double tasteOnEaten(World& w, Character& c, const std::string& item);
+// How the guest rates a seller's food now: the best liked dish it has (less boredom), the
+// memory of meals there (taste.json tavern.place_k), a step's worth of distance.
+double placeScore(const World& w, const Character& guest, const Character& seller, double distM);
+// A meal bought and eaten: pleasure, the place remembered, a tip for a fine one, a cold word
+// for a bad one; the seller learns the guest's taste from the face it made. Returns the tip.
+int tasteOnMeal(World& w, Character& guest, Character& seller, const std::string& item, int price);
+// A treat or a gift eaten / taken: the giver learns from the face.
+void tasteOnTreat(World& w, Character& giver, Character& taker, const std::string& item, bool eaten);
+// Kin (self, spouse, parents, children, siblings) know each other's taste whole.
+bool knowsWholeTaste(const World& w, const Character& viewer, const Character& other);
+// Learns the axis of `other`'s taste that `item` speaks of most; returns it ("" = nothing new).
+std::string learnTaste(const World& w, Character& viewer, const Character& other, const std::string& item);
+// What `viewer` knows of `other`'s taste: the strongest axes, only the known ones.
+std::vector<std::pair<std::string, double>> knownTaste(const World& w, const Character& viewer, const Character& other,
+                                                       int n = 4);
 
 // Unknown axes in age/taste_bias, unknown domains, empty reads.
 void validateTaste(const Content& c, ValidationReport& r);

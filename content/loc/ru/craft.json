@@ -2,26 +2,31 @@
  "_doc": "Крафт (gdd crafting v0.2): материалы, формы заготовок, процессы и режимы, архетипы, изъяны, станции, ярлыки качества и исходов, причины отказа и остановки. material.<id>.made — шаблон имени вещи из этого материала: {form} — существительное формы, окончание прилагательного по его роду.",
  "material.oak_wood.name": {
   "nom": "дуб",
+  "ins": "дубом",
   "g": "m"
  },
  "material.oak_wood.made": "дубов{form:g|ый|ая|ое|ые} {form}",
  "material.ash_wood.name": {
   "nom": "ясень",
+  "ins": "ясенем",
   "g": "m"
  },
  "material.ash_wood.made": "ясенев{form:g|ый|ая|ое|ые} {form}",
  "material.pine_wood.name": {
   "nom": "сосна",
+  "ins": "сосной",
   "g": "f"
  },
  "material.pine_wood.made": "соснов{form:g|ый|ая|ое|ые} {form}",
  "material.birch_bark.name": {
   "nom": "берёста",
+  "ins": "берёстой",
   "g": "f"
  },
  "material.birch_bark.made": "берестян{form:g|ой|ая|ое|ые} {form}",
  "material.willow_bark.name": {
   "nom": "ивовая кора",
+  "ins": "ивовой корой",
   "g": "f"
  },
  "material.willow_bark.made": "лыков{form:g|ый|ая|ое|ые} {form}",
@@ -42,6 +47,7 @@
  "material.wood_ash.made": "зольн{form:g|ый|ая|ое|ые} {form}",
  "material.resin.name": {
   "nom": "смола",
+  "ins": "смолой",
   "g": "f"
  },
  "material.resin.made": "смолян{form:g|ой|ая|ое|ые} {form}",
@@ -67,6 +73,7 @@
  "material.quicklime.made": "известков{form:g|ый|ая|ое|ые} {form}",
  "material.clay.name": {
   "nom": "глина",
+  "ins": "глиной",
   "g": "f"
  },
  "material.clay.made": "глинян{form:g|ый|ая|ое|ые} {form}",
@@ -87,16 +94,19 @@
  "material.bog_iron_ore.made": "рудн{form:g|ый|ая|ое|ые} {form}",
  "material.iron_bloom.name": {
   "nom": "крица",
+  "ins": "крицей",
   "g": "f"
  },
  "material.iron_bloom.made": "кричн{form:g|ый|ая|ое|ые} {form}",
  "material.wrought_iron.name": {
   "nom": "кованое железо",
+  "ins": "кованым железом",
   "g": "m"
  },
  "material.wrought_iron.made": "железн{form:g|ый|ая|ое|ые} {form}",
  "material.steel.name": {
   "nom": "сталь",
+  "ins": "сталью",
   "g": "f"
  },
  "material.steel.made": "стальн{form:g|ой|ая|ое|ые} {form}",
@@ -112,56 +122,67 @@
  "material.tin_ore.made": "рудн{form:g|ый|ая|ое|ые} {form}",
  "material.copper.name": {
   "nom": "медь",
+  "ins": "медью",
   "g": "f"
  },
  "material.copper.made": "медн{form:g|ый|ая|ое|ые} {form}",
  "material.tin.name": {
   "nom": "олово",
+  "ins": "оловом",
   "g": "m"
  },
  "material.tin.made": "оловянн{form:g|ый|ая|ое|ые} {form}",
  "material.bronze.name": {
   "nom": "бронза",
+  "ins": "бронзой",
   "g": "f"
  },
  "material.bronze.made": "бронзов{form:g|ый|ая|ое|ые} {form}",
  "material.flax_fiber.name": {
   "nom": "лён",
+  "ins": "льном",
   "g": "m"
  },
  "material.flax_fiber.made": "льнян{form:g|ой|ая|ое|ые} {form}",
  "material.wool_raw.name": {
   "nom": "шерсть",
+  "ins": "шерстью",
   "g": "f"
  },
  "material.wool_raw.made": "шерстян{form:g|ой|ая|ое|ые} {form}",
  "material.hide_raw.name": {
   "nom": "сырая шкура",
+  "ins": "сырой шкурой",
   "g": "f"
  },
  "material.hide_raw.made": "сыромятн{form:g|ый|ая|ое|ые} {form}",
  "material.leather.name": {
   "nom": "кожа",
+  "ins": "кожей",
   "g": "f"
  },
  "material.leather.made": "кожан{form:g|ый|ая|ое|ые} {form}",
  "material.sinew.name": {
   "nom": "сухожилие",
+  "ins": "сухожилием",
   "g": "n"
  },
  "material.sinew.made": "жильн{form:g|ый|ая|ое|ые} {form}",
  "material.bone.name": {
   "nom": "кость",
+  "ins": "костью",
   "g": "f"
  },
  "material.bone.made": "костян{form:g|ой|ая|ое|ые} {form}",
  "material.animal_fat.name": {
   "nom": "жир",
+  "ins": "жиром",
   "g": "m"
  },
  "material.animal_fat.made": "жиров{form:g|ой|ая|ое|ые} {form}",
  "material.beeswax.name": {
   "nom": "воск",
+  "ins": "воском",
   "g": "m"
  },
  "material.beeswax.made": "восков{form:g|ой|ая|ое|ые} {form}",

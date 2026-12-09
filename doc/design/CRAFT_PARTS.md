@@ -85,3 +85,29 @@ origin/owner партии, распознанный архетип, ключи �
   materials.json и `propNames`). Каждая операция ссылается на существующий процесс (`process`), чтобы старые
   рецепты и проверки не ломались.
 - Валидатор: новые разделы и поля добавлять в `tools/craft_parts_check.py` и тест `tools/test_craft_parts.py`.
+
+## 5. F1: ядро сборки (LR-277)
+
+Код: `src/sim/craft/parts_data.*` (загрузка parts.json в `CraftData::parts`), `src/sim/craft/assembly.*` (дерево
+частей, операции, метрики, распознавание), `src/sim/craft_parts_name.*` (имя вещи). Тесты:
+`tests/test_lr_sim_craft_parts.cpp` (`lr_sim_tests lr_parts`): 20 эталонных сборок, отказы, детерминизм, фазз,
+подъём старых вещей, ключи loc, имена.
+
+- **Assembly** — `parts[0]` корень; `Part` = kind, role, material, size (м), `count` (узор из 8 клыков — один
+  узел, count 8), `parent`/`onSurface`/`onPoint`/`pattern`, `joint`, `layers` (слои на поверхностях), локальные
+  `flaws`, журнал `log` (для F1b), `origin`/`owner`, `thing`/`depth` (вещь, вставленная целиком: ≤ max_depth).
+- **Операции**: `checkOp` (код отказа из `reasons`) → `runOp` (тот же расчёт сложности/компетентности/исхода, что
+  `runStep`; изъян садится на новый слой или часть) / `previewOp`; `applyOp` — детерминированная часть.
+  bind/attach принимают и целую вещь (`OpInput::things`).
+- **Метрики** считает код по id (`codeMetrics()`); константы формул — `metric_params` (плотность по тегам,
+  размеры зон тела, пороги). Зональные метрики: `coverage.<зона>`, `gap.<зона>`, поверхностные: `area.<пов.>`.
+  `point` — шипы на поверхностях, `tip_point` — остриё на конце.
+- **Функции** — `part_functions` (выражения над метриками, `layer.<вид>`, `<роль>.<свойство>`, `has(роль)`).
+- **Архетипы** — `part_forms` (предикаты, оценка = произведение близостей, победитель ≥ `form_match.tau`),
+  `form` — ссылка на архетип forms.json для F2; иначе самоделка `part_improvised` по главной функции.
+  Имя: `part_form.<id>.name`, `material.<id>.made`, `name_mods` (материал слоя в творительном падеже `ins`).
+- **Старые вещи**: `liftItem` поднимает `Item` (кусок или плоскую сборку) через `legacy_shapes`; корень — несущая
+  роль (shaft/stave/body/blade/handle), остальные на tip/butt, binder — слой coat.
+- Не сделано в F1 (дальше): исполнение `transforms` (F1b), боевой профиль (F2), вид (F3), мерка владельца (F4),
+  перевод `runStep`/join на дерево частей (F5, вместе с рецептами). Лимит старого join уже берётся из
+  `parts.json limits.max_parts` (24 вместо 8).

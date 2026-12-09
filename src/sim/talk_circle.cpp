@@ -232,7 +232,10 @@ bool joinCircle(World& w, Character& c, EntityId host, const std::string& why) {
     if (c.ai.circle.host == host) return true;
     if (c.ai.circle.active()) leaveCircle(w, c, "joins_other", false);
     if (!c.controller.isPlayer()) {
-        if (c.ai.fsm.state != "Idle" && c.ai.fsm.state != "Talk") abortAction(w, c, "circle:join");
+        // a talk of a circle or a chain is not broken off; any other act is, a "Talk" act at a
+        // thing (stories by the fire) too, or the step into the ring would leave it out of reach
+        const bool talking = c.ai.fsm.state == "Talk" && (c.ai.fsm.interaction == R->chain || c.ai.social.active());
+        if (c.ai.fsm.state != "Idle" && !talking) abortAction(w, c, "circle:join");
         releaseReservations(w, c);
     }
     c.ai.circle = TalkSeat{};
@@ -355,7 +358,10 @@ bool tickCircle(World& w, Character& c) {
     }
     if (dist(c.pos, mid) > R->ringM * 1.5) stepTowards(w, c, shortOf(c.pos, mid, R->ringM), w.content().config.walkMPerTick);
     const TalkSeat& H = host->ai.circle;
-    const EntityId face = H.lastSpeaker != kNone && H.lastSpeaker != c.id ? H.lastSpeaker : host->id;
+    // the last speaker, while still in the circle (one who just walked off is not looked at)
+    const Character* sp = H.lastSpeaker != kNone ? w.character(H.lastSpeaker) : nullptr;
+    const bool seated = sp && sp->ai.circle.active() && sp->ai.circle.host == host->id;
+    const EntityId face = seated && H.lastSpeaker != c.id ? H.lastSpeaker : host->id;
     show(c, "Talk", R->chain, face == c.id ? kNone : face, H.lastSpeaker == c.id ? "talk" : "social_listen", 1, w.now());
     if (c.id == host->id) hostTick(w, c, *R);
     return true;

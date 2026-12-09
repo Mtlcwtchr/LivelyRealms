@@ -1035,7 +1035,8 @@
    "p": {
     "density": 0.5,
     "purity": 0.8,
-    "moisture": 1.0
+    "moisture": 1.0,
+    "volatility": 0.5
    },
    "shape": "liquid",
    "item": "water",
@@ -1167,7 +1168,8 @@
     "nutrition": 0.4,
     "sugar": 0.3,
     "moisture": 0.9,
-    "purity": 0.8
+    "purity": 0.8,
+    "volatility": 0.45
    },
    "shape": "liquid",
    "item": "milk",
@@ -1394,7 +1396,8 @@
     "density": 0.4,
     "flammable": 0.6,
     "purity": 0.8,
-    "toxic": 0.05
+    "toxic": 0.05,
+    "volatility": 0.85
    },
    "shape": "liquid",
    "raw": false,
@@ -1426,7 +1429,8 @@
    ],
    "p": {
     "density": 0.5,
-    "purity": 0.7
+    "purity": 0.7,
+    "volatility": 0.55
    },
    "shape": "liquid",
    "raw": false,
@@ -1452,7 +1456,8 @@
    "p": {
     "density": 0.5,
     "toxic": 0.3,
-    "purity": 0.6
+    "purity": 0.6,
+    "volatility": 0.45
    },
    "shape": "liquid",
    "raw": false,
@@ -1745,7 +1750,8 @@
     "sugar": 0.2,
     "purity": 0.7,
     "toxic": 0.05,
-    "flammable": 0.3
+    "flammable": 0.3,
+    "volatility": 0.8
    },
    "shape": "liquid",
    "item": "berry_wine",
@@ -2260,7 +2266,8 @@
    ],
    "p": {
     "density": 0.5,
-    "purity": 0.6
+    "purity": 0.6,
+    "volatility": 0.45
    },
    "shape": "liquid",
    "item": "brine",
@@ -2351,7 +2358,8 @@
     "moisture": 0.9,
     "flammable": 0.6,
     "conductivity": 0.6,
-    "mana_capacity": 0.5
+    "mana_capacity": 0.5,
+    "volatility": 0.45
    },
    "effects": [
     {
@@ -2495,7 +2503,8 @@
     "density": 1.0,
     "toxic": 0.6,
     "conductivity": 0.6,
-    "mana_capacity": 0.3
+    "mana_capacity": 0.3,
+    "volatility": 0.7
    },
    "effects": [
     {
@@ -2573,7 +2582,8 @@
     "density": 0.4,
     "moisture": 0.4,
     "flammable": 0.8,
-    "purity": 0.9
+    "purity": 0.9,
+    "volatility": 0.9
    },
    "effects": [
     {
@@ -2628,7 +2638,8 @@
    "p": {
     "density": 0.5,
     "moisture": 0.8,
-    "toxic": 0.7
+    "toxic": 0.7,
+    "volatility": 0.35
    },
    "effects": [
     {

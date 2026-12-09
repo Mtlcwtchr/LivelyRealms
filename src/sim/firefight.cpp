@@ -147,11 +147,4 @@ bool firefighting(World& w, Character& c) {
     return true;
 }
 
-// LR-269: the duty leaf of the fight_fire act's tree (bt.json "firefight"): Running while the
-// person is of the crew and there is fire to fight, Success once released.
-BtStatus btDuty(World& w, Character& c, const std::string& duty) {
-    if (duty == "firefight") return firefighting(w, c) ? BtStatus::Running : BtStatus::Success;
-    return BtStatus::Failure;
-}
-
 } // namespace lr::sim

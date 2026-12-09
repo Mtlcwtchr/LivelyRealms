@@ -344,6 +344,27 @@ struct Standing {
 void to_json(Json& j, const Standing& s);
 void from_json(const Json& j, Standing& s);
 
+// LR-273 (sim/taste.hpp): what the person's taste lived through - the last things eaten
+// (boredom, and what made them ill), the slow drift of the axes by habit, and the
+// things they turned from after falling ill (tick it happened).
+struct TasteBite {
+    std::string item;
+    Tick tick = 0;
+};
+struct TasteLife {
+    std::vector<TasteBite> recent;
+    std::map<std::string, double> drift;
+    std::map<std::string, Tick> aversion;
+    // T3: how meals bought from each seller pleased (a running mean -1..1) and how many,
+    // and the axes of other people's taste this person has learned
+    std::map<EntityId, double> places;
+    std::map<EntityId, int> visits;
+    std::map<EntityId, std::set<std::string>> known;
+    bool empty() const {
+        return recent.empty() && drift.empty() && aversion.empty() && places.empty() && known.empty();
+    }
+};
+
 struct Character {
     EntityId id = kNone;
     std::string name;
@@ -380,6 +401,7 @@ struct Character {
     // deal state: {intent: the offer the next trade act makes, counter: the counter
     // this person made and waits an answer to, rounds: partner -> ticks of recent offers}.
     std::string occupation;
+    TasteLife tasteLife; // LR-273
     Json deal = Json::object();
     std::set<std::string> knowledge;
     std::set<EntityId> knownObjects;

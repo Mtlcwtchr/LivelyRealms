@@ -154,7 +154,7 @@ EntityId pickedTarget(const World& w, const Character& c, const InteractionDef& 
 
 std::string orderTargetProblem(const World& w, const Character& c, const InteractionDef& d, EntityId target,
                                std::string& why) {
-    if (d.targetsCharacter()) {
+    if (d.targetsPerson()) {
         if (findPerson(w, c, d, target, &why, true) != kNone) return "";
         return "target:" + (why.empty() ? std::string("no_person") : why);
     }
@@ -423,7 +423,7 @@ bool canPerform(const World& w, const Character& c, const InteractionDef& d, con
         // AL-108: and close by, not from across the yard
         if (checkRange && dist(target->pos, c.pos) > workReachOf(w, d, target)) return fail("out_of_range:" + d.targetType);
     }
-    if (d.targetsCharacter() && targetChar) { // without a person only the actor's side is checked
+    if (d.targetsPerson() && targetChar) { // without a person only the actor's side is checked
         if (!targetChar->body.alive || targetChar->isAnimal()) return fail("no_person");
         if (checkRange && dist(targetChar->pos, c.pos) > workReachOf(w, d)) return fail("out_of_range:person");
     }

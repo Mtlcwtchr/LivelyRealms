@@ -1,5 +1,6 @@
 #include "sim/trade.hpp"
 #include "sim/player_asks.hpp"
+#include "sim/orders.hpp"
 #include "sim/amends.hpp"
 #include "sim/data_fs.hpp"
 
@@ -562,7 +563,9 @@ Offer defaultOffer(const World& w, const Character& A, const Character& Rp, cons
             if (rrole && !rrole->sellsTags.empty() && !anyTag(C, it, rrole->sellsTags)) continue;
             const int price = std::max(1, static_cast<int>(std::ceil(worthTo(w, Rp, it, Rp) * keepR - 1e-9)));
             if (spare(A, coin) < price) continue;
-            const double score = worthTo(w, A, it, Rp) * (1.0 + 0.5 * itemTaste(w, A, it)) / price;
+            // LR-273: the same dish again tastes of less
+            const double score = worthTo(w, A, it, Rp) * (1.0 + 0.5 * itemTaste(w, A, it)) / price /
+                                 (1.0 + 0.25 * recentlyEaten(A, it));
             if (score > bestScore) {
                 bestScore = score;
                 best = it;
@@ -662,14 +665,19 @@ void carryOut(World& w, Character& A, Character& Rp, const Offer& o, const DealE
         if (o.mode == "treat") {
             moveItem(w, A, nullptr, it, n);
             for (int i = 0; i < n; ++i) eat(C, Rp, it);
+            tasteOnTreat(w, A, Rp, it, true); // LR-273: the treat pleased or not, the host saw the face
         } else {
             moveItem(w, A, &Rp, it, n);
+            if (o.mode == "gift") tasteOnTreat(w, A, Rp, it, false);
         }
     }
     for (const auto& [it, n] : o.take) {
         if (o.mode == "meal" && edible(C, it)) {
             moveItem(w, Rp, nullptr, it, n);
             for (int i = 0; i < n; ++i) eat(C, A, it);
+            // LR-273: how the meal pleased - remembered with the place, a tip or a cold word
+            const int tip = tasteOnMeal(w, A, Rp, it, coins(C, o.give));
+            if (tip > 0) trace(w, A, 'E', "trade.tip", {{"target", Rp.id}, {"tip", tip}, {"item", it}});
         } else {
             moveItem(w, Rp, &A, it, n);
         }
@@ -704,6 +712,8 @@ void carryOut(World& w, Character& A, Character& Rp, const Offer& o, const DealE
         amendsAfterGift(w, A, Rp, value);
         return;
     }
+    // LR-274: a made order brought over and paid for
+    for (const auto& [it, n] : o.give) orderDelivered(w, A, Rp, it, n);
     // a trade: fair dealing builds a little trust both ways
     addAxis(Rp, A.id, "trust", R.c("fair_trust", 0.01));
     addAxis(A, Rp.id, "trust", R.c("fair_trust", 0.01));
@@ -829,6 +839,12 @@ DealResult makeOffer(World& w, Character& A, Character& Rp, const Offer& o) {
     trace(w, A, 'E', "trade.refused", rj);
     trace(w, Rp, 'E', "trade.refused", rj);
     return out;
+}
+
+int askingPrice(const World& w, const Character& seller, const Character& buyer, const std::string& item, int n) {
+    const TradeRules* R = tradeRules(w.content());
+    const double keep = R ? keepOf(*R, w, seller, buyer) : 1.1;
+    return std::max(1, static_cast<int>(std::ceil(worthTo(w, seller, item, seller) * keep * std::max(1, n))));
 }
 
 const Json* pendingCounter(const World& w, const Character& Rp, EntityId offerer) {
@@ -1110,14 +1126,31 @@ void buyWanted(World& w, const TradeRules& R, const std::vector<Character*>& sel
             if (spare(*k, item) <= 0 || !roleSells(C, *role, item)) continue;
             const double d = dist(k->pos, c.pos);
             if (d >= bd || d > C.config.trackRadiusM) continue;
-            const int p = std::max(1, static_cast<int>(std::ceil(worthTo(w, *k, item, *k) * keepOf(R, w, *k, c))));
+            const int p = askingPrice(w, *k, c, item, 1);
             if (p > spare(c, coin)) continue;
             bd = d;
             best = k;
             price = p;
         }
         tried[item] = now;
-        if (!best) continue;
+        if (!best) {
+            // LR-274: nobody sells it: order it from one whose craft makes it (a smith)
+            for (Character* k : sellers) {
+                const TradeRole* role = roleOf(w, *k);
+                if (k->id == c.id || !role || k->status.settlement != c.status.settlement || !roleSells(C, *role, item))
+                    continue;
+                if (!k->controller.isPlayer() && producerOf(w, *k, item).empty()) continue;
+                Order od;
+                od.kind = "make";
+                od.item = item;
+                od.price = askingPrice(w, *k, c, item, 1);
+                od.due = now + kTicksPerDay * 3;
+                if (od.price > spare(c, coin)) continue;
+                std::string why;
+                if (placeOrder(w, c, *k, od, why)) break;
+            }
+            continue;
+        }
         Offer o;
         o.mode = "buy";
         o.give[coin] = price;
@@ -1180,17 +1213,21 @@ void tradeTick(World& w) {
         if (!person(&c) || c.controller.isPlayer() || c.occupation == "tavernkeeper" || c.body.stage() == "child") continue;
         if (c.need("hunger") >= R->c("npc_hungry_below", 0.45) || spare(c, coin) <= 0 || hasFood(C, c)) continue;
         if (c.ai.social.active() || queuedTrade(w, c) || c.captivity.held() || c.body.downUntil > now) continue;
+        // LR-273: the seller whose food the person likes best and remembers kindly, a walk's
+        // worth of distance against it (taste.json tavern)
         Character* best = nullptr;
-        double bd = 1e18;
+        double bs = -1e18;
         for (Character* k : food) {
             if (k->id == c.id || k->status.settlement != c.status.settlement || !hasFood(C, *k)) continue;
             const double d = dist(k->pos, c.pos);
-            if (d < bd) {
-                bd = d;
+            if (d > C.config.trackRadiusM) continue;
+            const double sc = placeScore(w, c, *k, d);
+            if (sc > bs) {
+                bs = sc;
                 best = k;
             }
         }
-        if (!best || bd > C.config.trackRadiusM) continue;
+        if (!best) continue;
         const Offer o = defaultOffer(w, c, *best, "meal");
         std::string why;
         if (!o.take.empty()) startTrade(w, c, *best, o, false, why);
