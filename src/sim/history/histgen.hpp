@@ -46,6 +46,7 @@ struct HistResult {
     std::vector<std::string> errors;     // the world is unfit (V1..V6)
     std::vector<std::string> warnings;   // fit, but poor or dull
     std::string digest;                  // shash of the canonical snapshot and chronicle, %016x
+    OJ names;   // LR-293: every person/house/settlement spelled out {"p"|"d"|"s": {id: {en, ru[, sex]}}}; not in the digest
 };
 
 // Reads a dir in the reference layout: world.json (or test_world.json), the rules named

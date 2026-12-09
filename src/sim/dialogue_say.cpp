@@ -14,6 +14,7 @@
 #include "sim/loc_gen.hpp"
 #include "sim/memory_talk.hpp"
 #include "sim/ambient.hpp"
+#include "sim/lore.hpp"
 #include "sim/news.hpp"
 #include "sim/world.hpp"
 
@@ -260,7 +261,7 @@ namespace {
 // A person as a loc argument: the name's forms plus id (so the line says "ты/вы" to the
 // listener and "я" for the speaker); toward the nobility reg=vy and the address word.
 Json personArg(const Loc& loc, const std::string& lang, const World& w, EntityId id, bool vy, bool given = false) {
-    const Character* c = w.character(id);
+    const Character* c = w.person(id);   // LR-293: one off the map (a realm figure) has a name too
     if (!c) return Json::object();
     // LR-134: the one spoken to is addressed by the given name ("Слышь, Маттиас"), not the full name
     const std::string first = c->name.substr(0, c->name.find(' '));
@@ -297,8 +298,9 @@ Json utteranceArgs(const Loc& loc, const std::string& lang, const World& w, cons
                                                                      : std::string();
     auto refNoun = [&](const Ref& r) -> Json {
         if (r.kind == "char") {
-            if (w.character(r.id)) return personArg(loc, lang, w, r.id, vy && r.id == u.listener);
-            return Json(std::to_string(r.id));
+            if (w.person(r.id)) return personArg(loc, lang, w, r.id, vy && r.id == u.listener);
+            // LR-293: a person the world no longer keeps is "somebody", never a number
+            return loc.noun(lang, "memory.somebody", "");
         }
         if (r.kind == "object") {
             if (const WorldObject* o = w.object(r.id)) return loc.noun(lang, "object." + o->type + ".name", o->type);
@@ -349,6 +351,7 @@ Json utteranceArgs(const Loc& loc, const std::string& lang, const World& w, cons
     addNewsArgs(loc, lang, w, u, args); // AL-111: {news}, {person_trade}, {place}...
     addMomentArgs(loc, lang, w, u, args); // LR-158: {moment}, {moment_we}, {when}, {with}
     addAmbientArgs(loc, lang, w, u, args); // LR-259: {obs}, {obs_heard}, {whose}, {n}, {days}
+    addLoreArgs(loc, lang, w, u, args);    // LR-293: {legend}, {ago}, {hero}
     // what a v0.1 line may still ask for, from the moment itself, so no "{action}" is left raw
     const Json something = loc.noun(lang, "thing.something", "");
     if (!args.contains("topic")) {
@@ -359,9 +362,13 @@ Json utteranceArgs(const Loc& loc, const std::string& lang, const World& w, cons
                 key = (*fr)["noun"].get<std::string>();
         args["topic"] = loc.noun(lang, key, "");
     }
+    // LR-293: what was said as a clause ({clause}: "Ксанфа стащила еду у меня"), so a v0.1 line that
+    // tells a deed does not shrink it to its noun ("Слушай, Эдит, кража.")
+    const std::string clause = u.content ? realizeProp(loc, lang, args["prop"], "clause", "", args, u.seed) : std::string();
+    if (!args.contains("clause"))
+        args["clause"] = !clause.empty() ? clause : args["topic"].is_object() ? args["topic"].value("nom", std::string()) : std::string();
     if (!args.contains("text"))
-        args["text"] = u.content ? tidyLine(realizeProp(loc, lang, args["prop"], "clause", "", args, u.seed) + ".", true)
-                                 : tidyLine(something.value("nom", std::string()) + ".", true);
+        args["text"] = u.content ? tidyLine(clause + ".", true) : tidyLine(something.value("nom", std::string()) + ".", true);
     for (const char* k : {"action", "give", "get", "item"})
         if (!args.contains(k)) args[k] = something;
     if (!args.contains("need") && self && !self->needs.empty()) {

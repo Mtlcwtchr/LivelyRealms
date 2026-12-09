@@ -50,7 +50,7 @@
  "chronicle.case_let_go": "{accuser} махнул{accuser:g||а} рукой на дело с {accused:ins}",
  "chronicle.case_quarrel": "{accuser} и {accused} поссорились из-за пропажи",
  "chronicle.case_fight": "{accuser} полез{accuser:g||ла} в драку с {accused:ins}",
- "chronicle.case_to_court": "{accuser} понёс{accuser:g||ла} дело против {accused:gen} к {judge:dat}",
+ "chronicle.case_to_court": "{accuser} пон{accuser:g|ёс|есла} дело против {accused:gen} к {judge:dat}",
  "chronicle.case_acquitted": "{judge} оправдал{judge:g||а} {accused:acc}: {accuser} обвинил{accuser:g||а} зря",
  "chronicle.case_convicted": "{judge} признал{judge:g||а} {accused:acc} виновн{accused:g|ым|ой}, приговор: {sentence}",
  "chronicle.case_cleared": "{witness} видел{witness:g||а}, что это был{real_doer:g||а} {real_doer}, а не {accused}",

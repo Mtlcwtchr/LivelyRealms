@@ -1,0 +1,152 @@
+{
+ "_doc": "LR-293: старина деревни в разговоре (src/sim/lore.hpp). Факты lore.* (args.legend = легенда деревни из предыстории): type, kind (founding, war, blood, feud, union, hunger, strife, justice, newcomers, relic, craft, faith, people, order, custom, dark, calamity, hero, cult, omen, growth, building), mood, years (сколько лет назад), here (это было в нашем селении), hero (в легенде есть человек {hero}). Акты: tell_legend -> react_legend; ask_lore -> no_lore. Строки: content/loc/<lang>/lore.json.",
+ "rules": [
+  {
+   "id": "lore.ask_lore",
+   "when": [
+    "act=ask_lore"
+   ],
+   "say": "say.lore.ask_lore"
+  },
+  {
+   "id": "lore.no_lore",
+   "when": [
+    "act=no_lore"
+   ],
+   "say": "say.lore.no_lore"
+  },
+  {
+   "id": "lore.tell",
+   "when": [
+    "act=tell_legend"
+   ],
+   "say": "say.lore.tell"
+  },
+  {
+   "id": "lore.tell.sad",
+   "when": [
+    "act=tell_legend",
+    "lore",
+    "lore.mood=sad"
+   ],
+   "say": "say.lore.tell.sad"
+  },
+  {
+   "id": "lore.tell.glad",
+   "when": [
+    "act=tell_legend",
+    "lore",
+    "lore.mood=glad"
+   ],
+   "say": "say.lore.tell.glad"
+  },
+  {
+   "id": "lore.tell.alarm",
+   "when": [
+    "act=tell_legend",
+    "lore",
+    "lore.mood=alarm"
+   ],
+   "say": "say.lore.tell.alarm"
+  },
+  {
+   "id": "lore.tell.proud",
+   "when": [
+    "act=tell_legend",
+    "lore",
+    "lore.mood=proud"
+   ],
+   "say": "say.lore.tell.proud"
+  },
+  {
+   "id": "lore.tell.eerie",
+   "when": [
+    "act=tell_legend",
+    "lore",
+    "lore.mood=eerie"
+   ],
+   "say": "say.lore.tell.eerie"
+  },
+  {
+   "id": "lore.tell.hero",
+   "when": [
+    "act=tell_legend",
+    "lore",
+    "lore.kind=hero",
+    "lore.hero"
+   ],
+   "say": "say.lore.tell.hero"
+  },
+  {
+   "id": "lore.tell.founding",
+   "when": [
+    "act=tell_legend",
+    "lore",
+    "lore.kind=founding"
+   ],
+   "say": "say.lore.tell.founding"
+  },
+  {
+   "id": "lore.react",
+   "when": [
+    "act=react_legend"
+   ],
+   "say": "say.lore.react"
+  },
+  {
+   "id": "lore.react.sad",
+   "when": [
+    "act=react_legend",
+    "lore",
+    "lore.mood=sad"
+   ],
+   "say": "say.lore.react.sad"
+  },
+  {
+   "id": "lore.react.glad",
+   "when": [
+    "act=react_legend",
+    "lore",
+    "lore.mood=glad"
+   ],
+   "say": "say.lore.react.glad"
+  },
+  {
+   "id": "lore.react.alarm",
+   "when": [
+    "act=react_legend",
+    "lore",
+    "lore.mood=alarm"
+   ],
+   "say": "say.lore.react.alarm"
+  },
+  {
+   "id": "lore.react.proud",
+   "when": [
+    "act=react_legend",
+    "lore",
+    "lore.mood=proud"
+   ],
+   "say": "say.lore.react.proud"
+  },
+  {
+   "id": "lore.react.eerie",
+   "when": [
+    "act=react_legend",
+    "lore",
+    "lore.mood=eerie"
+   ],
+   "say": "say.lore.react.eerie"
+  },
+  {
+   "id": "lore.react.hero",
+   "when": [
+    "act=react_legend",
+    "lore",
+    "lore.kind=hero",
+    "lore.hero"
+   ],
+   "say": "say.lore.react.hero"
+  }
+ ]
+}

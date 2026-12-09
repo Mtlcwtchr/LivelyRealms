@@ -6,12 +6,12 @@
  "season.autumn": "осень",
  "season.winter": "зима",
  "hist.ev.founding_first": [
-  "{a} из дома {house} привёл{a:|а} свой род в эти земли и основал{a:|а} {stage.acc} {place}.",
+  "{a} из дома {house} прив{a:ёл|ела} свой род в эти земли и основал{a:|а} {stage.acc} {place}.",
   "Дом {house} пришёл в эти земли: {a} заложил{a:|а} {stage.acc} {place}."
  ],
  "hist.ev.founding": [
-  "{a} увёл{a:|а} людей из селения {place2} и основал{a:|а} {stage.acc} {place}. За {a:ним|ней} пошли {n} {n#семья|семьи|семей}.",
-  "Не поладив с соседями, {a} ушёл{a:|ла} из селения {place2} и заложил{a:|а} {stage.acc} {place}."
+  "{a} ув{a:ёл|ела} людей из селения {place2} и основал{a:|а} {stage.acc} {place}. За {a:ним|ней} пошли {n} {n#семья|семьи|семей}.",
+  "Не поладив с соседями, {a} уш{a:ёл|ла} из селения {place2} и заложил{a:|а} {stage.acc} {place}."
  ],
  "hist.ev.birth": [
   "У {mother.gen} и {father.gen} родил{child:ся сын|ась дочь} {child}.",
@@ -24,7 +24,7 @@
  ],
  "hist.ev.death.infant": "Умер{a:|ла} во младенчестве {a}, дитя дома {house}.",
  "hist.ev.death.illness": [
-  "{a} слёг{a:|ла} от хвори и уже не поднял{a:ся|ась}.",
+  "{a} сл{a:ёг|егла} от хвори и уже не поднял{a:ся|ась}.",
   "Лихорадка унесла {a.acc}."
  ],
  "hist.ev.death.famine": [
@@ -81,7 +81,7 @@
  "hist.ev.succession_acclaimed": "После смерти {b.gen} люди селения {place} выбрали главой {a.acc}.",
  "hist.ev.heir_named": "{a} назвал{a:|а} {b.acc} наследни{b:ком|цей}.",
  "hist.ev.coup": "{a} силой отнял{a:|а} власть над селением {place} у {b.gen}.",
- "hist.ev.coup_failed": "{a} попытал{a:ся|ась} свергнуть {b.acc}, но не нашёл{a:|ла} поддержки и был{a:|а} изгнан{a:|а}.",
+ "hist.ev.coup_failed": "{a} попытал{a:ся|ась} свергнуть {b.acc}, но не наш{a:ёл|ла} поддержки и был{a:|а} изгнан{a:|а}.",
  "hist.ev.raid": "Люди из селения {place} во главе с {a.ins} напали на селение {place2}. Погибших: {n}.",
  "hist.ev.abandoned": "Селение {place} опустело; последние жители ушли в селение {place2}.",
  "hist.ev.abandoned.none": "Селение {place} опустело.",
@@ -190,5 +190,19 @@
  "report.chronicle": "Летопись (значимые события)",
  "conflict.grudge": "{a} держит зло на {b.acc}.",
  "conflict.rival_heirs": "Дети {c.gen}, {a} и {b}, спорят, кому наследовать власть в селении {place}.",
- "culture.fantasy_european.name": "люди королевств"
+ "culture.fantasy_european.name": "люди королевств",
+ "hist.ev.tradition_formed": "В селении {place} завёлся новый обычай.",
+ "hist.ev.tradition_adopted": "Селение {place} переняло обычай у селения {place2}.",
+ "hist.ev.tradition_lost": "В селении {place} забыли старый обычай.",
+ "hist.ev.order_changed": "В селении {place} переменились порядки.",
+ "hist.ev.order_formed": "Селение {place} завело свои порядки.",
+ "hist.ev.faith_born": "В селении {place} родилась своя вера.",
+ "hist.ev.heresy": "{a} проповедует в селении {place} новую веру, но люди её не приняли.",
+ "hist.ev.heresy_taken": "{a} проповедует в селении {place} новую веру, и люди за {a:ним|ней} пошли.",
+ "hist.ev.heresy_preached": "{a} ходит по селению {place} и проповедует новую веру.",
+ "hist.ev.faith_converted": "Селение {place} сменило веру на веру селения {place2}.",
+ "hist.ev.faith_adopted": "Селение {place} приняло веру селения {place2}.",
+ "hist.ev.syncretism": "Вера селения {place} смешалась с верой селения {place2}.",
+ "hist.ev.culture_born": "В селении {place} люди стали жить по-своему: родился новый народ.",
+ "hist.ev.culture_assimilated": "Народ селения {place} растворился среди людей селения {place2}."
 }

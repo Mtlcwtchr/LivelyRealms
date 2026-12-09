@@ -1,7 +1,7 @@
 {
  "_doc": "Строки части C для moodlets/памяти (ru)",
- "moodlet.flattered.name": "Польщён{self:g||а}",
- "moodlet.insulted.name": "Оскорблён{self:g||а}",
+ "moodlet.flattered.name": "Польщ{self:g|ён|ена}",
+ "moodlet.insulted.name": "Оскорбл{self:g|ён|ена}",
  "moodlet.injured.name": "Ранен{self:g||а}",
  "moodlet.sick.name": "Болен{self:g||а}",
  "moodlet.cursed.name": "Проклят{self:g||а}",

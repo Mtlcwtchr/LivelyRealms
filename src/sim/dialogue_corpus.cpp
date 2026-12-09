@@ -814,6 +814,8 @@ std::vector<CorpusLine> generateDialogueCorpus(const Content& c, const Loc& loc,
         // a whole sentence (dialogue.lie.as_inform is "{text}")
         args["text"] = tidyLine((u.content ? realizeProp(loc, lang, args["prop"], "clause", "", args, u.seed)
                                            : loc.text(lang, "thing.something")) + ".", true);
+        args["clause"] = u.content ? realizeProp(loc, lang, args["prop"], "clause", "", args, u.seed)
+                                   : loc.text(lang, "thing.something"); // LR-293: dialogue.inform.* tell the deed
         args["deadline"] = loc.noun(lang, "hud.daypart.evening", "");
         sampleNewsArgs(loc, lang, args); // AL-111
         if (L.caller.count("reason") && L.caller["reason"] == "misdeed") {
