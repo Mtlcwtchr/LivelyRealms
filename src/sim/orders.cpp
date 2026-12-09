@@ -16,6 +16,7 @@
 #include "sim/dialogue_say.hpp"
 #include "sim/player_asks.hpp"
 #include "sim/rules.hpp"
+#include "sim/taste.hpp"
 #include "sim/trade.hpp"
 #include "sim/world.hpp"
 
@@ -87,7 +88,7 @@ Json toJson(const Order& o) {
     return {{"id", o.id},         {"kind", o.kind},       {"client", o.client}, {"maker", o.maker},
             {"item", o.item},     {"n", o.n},             {"task", o.task},     {"via", o.via},
             {"price", o.price},   {"advance", o.advance}, {"paid", o.paid},     {"posted", o.posted},
-            {"due", o.due},       {"status", o.status}};
+            {"due", o.due},       {"status", o.status}, {"wish", o.wish}};
 }
 
 Order fromJson(const Json& j) {
@@ -106,6 +107,9 @@ Order fromJson(const Json& j) {
     o.posted = j.value("posted", Tick{0});
     o.due = j.value("due", Tick{0});
     o.status = j.value("status", std::string("asked"));
+    if (const auto it = j.find("wish"); it != j.end() && it->is_array())
+        for (const Json& x : *it)
+            if (x.is_string()) o.wish.push_back(x.get<std::string>());
     return o;
 }
 
@@ -189,6 +193,8 @@ void finish(World& w, Order& o, Character& client, Character& maker, bool done) 
     t["who"] = maker.id;
     trace(w, client, 'S', done ? "order.done" : "order.broken", t);
     if (!done) w.remember(client, MemoryEntry{0, "order_broken", {maker.id}, kNone, -0.4, 0.0, "seen", 1.0});
+    // LR-273: the client weighs the made thing by its taste and what it asked for
+    if (done && o.kind == "make" && !client.controller.isPlayer()) tasteOnOrder(w, client, maker, o.item, o.wish);
 }
 
 // The made thing handed over within reach: the rest paid, the order done.
@@ -219,6 +225,9 @@ Order orderFromArgs(const World& w, const Character& client, const Character& ma
     o.item = a.value("item", std::string());
     o.task = a.value("task", std::string());
     o.n = std::max(1, a.value("n", 1));
+    if (const auto it = a.find("wish"); it != a.end() && it->is_array())
+        for (const Json& x : *it)
+            if (x.is_string()) o.wish.push_back(x.get<std::string>());
     const int days = std::max(1, a.value("days", static_cast<int>(R ? R->c(o.kind == "work" ? "work_days" : "due_days", 3) : 3)));
     o.due = w.now() + static_cast<Tick>(days) * kTicksPerDay;
     o.price = a.value("price", 0);
@@ -325,6 +334,7 @@ bool placeOrder(World& w, Character& client, Character& maker, Order o, std::str
         save(w, o);
         Json a = traceOf(o);
         a["due_days"] = std::max<Tick>(1, (o.due - w.now()) / kTicksPerDay);
+        if (!o.wish.empty()) a["wish"] = o.wish; // LR-273
         postAsk(w, maker, client, "order", a);
         return true;
     }
