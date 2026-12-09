@@ -68,5 +68,18 @@
  "ui2d.nl.founder.witch.name": "Wise woman",
  "ui2d.nl.founder.witch.desc": "Curious about herbs and secrets, of changeable mood.",
  "ui2d.nl.founder.hunter.name": "Hunter",
- "ui2d.nl.founder.hunter.desc": "Strong and enduring, but shunned people."
+ "ui2d.nl.founder.hunter.desc": "Strong and enduring, but shunned people.",
+ "ui2d.nl.world": "World modules…",
+ "ui2d.nl.world.desc": "What the world will have and how often: fateful events, the back-story, wars and raids.",
+ "ui2d.nl.back.lineage": "< NEW LINEAGE",
+ "ui2d.ws.title": "World settings",
+ "ui2d.ws.tagline": "What the world will have and how often. The choice is saved with the game.",
+ "ui2d.ws.setting": "Setting",
+ "ui2d.ws.reset": "As designed (defaults)",
+ "ui2d.ws.done": "Done",
+ "ui2d.ws.off": "Modules off: {n}",
+ "ui2d.ws.all_default": "All modules on",
+ "ui2d.ws.only": "only: {s}",
+ "ui2d.ws.more": "{a}–{b} of {n} · the mouse wheel scrolls",
+ "ui2d.ws.mods_hint": "Mods' modules show up here by themselves: the folder mods/<mod>/modules/<id>/."
 }

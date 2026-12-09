@@ -3073,7 +3073,7 @@ struct Window::Impl : Ctx {
             const std::vector<std::pair<std::string, std::string>> scr = {
                 {"", ""}, {"", "journal"}, {"", "gods"}, {"sheet", "overview"}, {"sheet", "things"}, {"sheet", "skills"}, {"sheet", "relations"},
                 {"sheet", "chronicle"}, {"settle", "overview"}, {"settle", "rights"}, {"settle", "zones"}, {"settle", "orders"}, {"settle", "build"},
-                {"colony", ""}, {"workshop", "bench"}, {"workshop", "things"}, {"dynasty", ""}, {"death", ""}, {"menu", ""}, {"lineage", ""},
+                {"colony", ""}, {"workshop", "bench"}, {"workshop", "things"}, {"dynasty", ""}, {"death", ""}, {"menu", ""}, {"lineage", ""}, {"worldset", ""},
                 {"new", ""}, {"map", ""}, {"culture", ""}, {"chronicle", ""}, {"talk", ""}, {"talk", "wheel"}, {"talk", "wheel_tone"}, {"trade", ""}, {"build", ""},
                 {"settings", "game"}, {"settings", "keys"}, {"pick", "newcomer"}};   // LR-205
             std::vector<std::string> themesL = {"hellenic", "assyrian", "egyptian", "steppe", "northern", "forest"};

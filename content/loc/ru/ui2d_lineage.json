@@ -68,5 +68,18 @@
  "ui2d.nl.founder.witch.name": "Ведунья",
  "ui2d.nl.founder.witch.desc": "Любопытна до трав и тайн, нрава непостоянного.",
  "ui2d.nl.founder.hunter.name": "Охотник",
- "ui2d.nl.founder.hunter.desc": "Крепок и вынослив, но людей сторонился."
+ "ui2d.nl.founder.hunter.desc": "Крепок и вынослив, но людей сторонился.",
+ "ui2d.nl.world": "Модули мира…",
+ "ui2d.nl.world.desc": "Что будет в мире и как часто: судьбоносные события, предыстория, войны и набеги.",
+ "ui2d.nl.back.lineage": "< НОВЫЙ РОД",
+ "ui2d.ws.title": "Настройка мира",
+ "ui2d.ws.tagline": "Что будет в мире и как часто. Выбор сохраняется с игрой.",
+ "ui2d.ws.setting": "Сеттинг",
+ "ui2d.ws.reset": "Как задумано (по умолчанию)",
+ "ui2d.ws.done": "Готово",
+ "ui2d.ws.off": "Выключено модулей: {n}",
+ "ui2d.ws.all_default": "Все модули включены",
+ "ui2d.ws.only": "только: {s}",
+ "ui2d.ws.more": "{a}–{b} из {n} · колесо мыши листает",
+ "ui2d.ws.mods_hint": "Модули модов появляются здесь сами: папка mods/<мод>/modules/<id>/."
 }

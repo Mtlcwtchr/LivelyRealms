@@ -58,7 +58,7 @@ Screens::Screens(Ctx& c) : c_(c), v_(std::make_unique<Views>()) {}
 Screens::~Screens() = default;
 
 namespace {
-bool holdsPause(const std::string& id) { return id == "menu" || id == "new" || id == "lineage" || id == "pick" || id == "saves" || id == "create"; }
+bool holdsPause(const std::string& id) { return id == "menu" || id == "new" || id == "lineage" || id == "worldset" || id == "pick" || id == "saves" || id == "create"; }
 } // namespace
 
 void Screens::hold() {
@@ -110,7 +110,7 @@ void Screens::closeAll() {
 }
 
 void Screens::open(const std::string& id, const Json& args) {
-    if (id == "menu" || id == "new" || id == "lineage" || id == "pick" || id == "saves" || id == "net") openMenu(c_, *this, id, args);
+    if (id == "menu" || id == "new" || id == "lineage" || id == "worldset" || id == "pick" || id == "saves" || id == "net") openMenu(c_, *this, id, args);
     else if (id == "create") openCreate(c_, *this, args.is_string() ? args.get<std::string>() : std::string());
     else if (id == "chronicle") openChronicle(c_, *this);
     else if (id == "settings") openSettings(c_, *this);   // LR-205
