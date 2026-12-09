@@ -21,6 +21,7 @@
  "legal.betrayal_of_secret.name": "a betrayed secret",
  "legal.witchcraft.name": "witchcraft",
  "legal.adultery_suspicion.name": "suspected adultery",
+ "trace.deed.amends_queued": "{self} means to apologize to {wronged} (weight of the grudge {weight})",
  "trace.deed.accuse_queued": "{self} means to accuse {doer} (certainty {confidence})",
  "trace.deed.rumor_heard": "{self} heard a rumour about {doer} from {from}",
  "trace.deed.loss_noticed": "{self} noticed a loss: {object}",

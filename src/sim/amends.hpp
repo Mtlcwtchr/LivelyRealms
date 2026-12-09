@@ -54,6 +54,15 @@ struct AmendsRules {
     std::map<std::string, std::map<std::string, double>> relShift;
     // a household's case against the doer is closed when the deed is paid for
     bool closeCase = true;
+    // LR-263: conscience - a doer who knows his wrong goes to apologize himself (a queued act)
+    std::vector<std::string> guiltPreds = {"theft", "poaching", "trespass"}; // misdeeds (facts) he did himself
+    double conscienceMinWeight = 0.25; // the grievance must weigh this much
+    double conscienceBase = 0.2;       // daily chance to go, before traits
+    double conscienceWeight = 0.2;     // x the grievance weight
+    std::map<std::string, double> conscienceTraits;
+    double consciencePriority = 0.55;
+    Tick conscienceTtl = 288;
+    double conscienceCooldownDays = 4; // per pair
     static AmendsRules fromJson(const Json& j);
 };
 
@@ -97,5 +106,9 @@ void amendsAfterAct(World& w, Character& doer, const InteractionDef& d, Characte
 // own for the player's person): taken forgives small wrongs whole, the rest partly.
 void apologyAnswered(World& w, Character& wronged, Character& doer, bool take, double chance);
 void amendsAfterGift(World& w, Character& giver, Character& taker, int value);
+// LR-263: the daily pass: a doer with a conscience queues an apology to the one he wronged.
+void amendsDaily(World& w);
+// The daily chance that `doer` goes to apologize to `wronged` (0: no guilt, no grudge, or nothing to mend).
+double conscienceChance(const World& w, const Character& doer, const Character& wronged);
 
 } // namespace lr::sim

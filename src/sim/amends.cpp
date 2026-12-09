@@ -182,6 +182,19 @@ AmendsRules AmendsRules::fromJson(const Json& j) {
     r.maxChance = num(ap, "max", r.maxChance);
     r.smallDebt = static_cast<int>(num(ap, "small_debt", r.smallDebt));
     r.forgiveShare = num(ap, "forgive_share", r.forgiveShare);
+    const Json cs = j.value("conscience", Json::object());
+    if (cs.contains("guilt_preds") && cs["guilt_preds"].is_array()) {
+        r.guiltPreds.clear();
+        for (const auto& a : cs["guilt_preds"])
+            if (a.is_string()) r.guiltPreds.push_back(a.get<std::string>());
+    }
+    r.conscienceMinWeight = num(cs, "min_weight", r.conscienceMinWeight);
+    r.conscienceBase = num(cs, "base", r.conscienceBase);
+    r.conscienceWeight = num(cs, "weight", r.conscienceWeight);
+    numMap(cs, "traits", r.conscienceTraits);
+    r.consciencePriority = num(cs, "priority", r.consciencePriority);
+    r.conscienceTtl = static_cast<Tick>(num(cs, "ttl", static_cast<double>(r.conscienceTtl)));
+    r.conscienceCooldownDays = num(cs, "cooldown_days", r.conscienceCooldownDays);
     const Json debt = j.value("debt", Json::object());
     r.debtMult = num(debt, "mult", r.debtMult);
     numMap(debt, "by_tag", r.tagDebt);
@@ -388,6 +401,55 @@ void amendsAfterGift(World& w, Character& giver, Character& taker, int value) {
     Grievance after = g;
     after.debt = stillOwed;
     verdict(w, taker, giver, full ? "paid_full" : "paid_part", after, value);
+}
+
+double conscienceChance(const World& w, const Character& doer, const Character& wronged) {
+    const AmendsRules& R = amendsRules(w.content());
+    if (doer.isAnimal() || wronged.isAnimal() || doer.id == wronged.id) return 0.0;
+    bool guilty = false; // he knows his own deed: the world's true record names him the doer
+    for (const Fact& f : w.facts())
+        if (f.role("doer") == doer.id && std::find(R.guiltPreds.begin(), R.guiltPreds.end(), f.pred) != R.guiltPreds.end()) {
+            guilty = true;
+            break;
+        }
+    if (!guilty) return 0.0;
+    const Grievance g = grievanceOf(w, wronged, doer.id);
+    if (!g.any() || g.weight < R.conscienceMinWeight) return 0.0;
+    double traitSum = 0.0;
+    for (const auto& [t, k] : R.conscienceTraits)
+        if (doer.hasTrait(t)) traitSum += k;
+    return std::clamp(R.conscienceBase + traitSum + R.conscienceWeight * g.weight, 0.0, 0.95);
+}
+
+void amendsDaily(World& w) {
+    const AmendsRules& R = amendsRules(w.content());
+    if (R.guiltPreds.empty() || R.apologyActs.empty() || !w.content().interaction(R.apologyActs.front())) return;
+    const std::string act = R.apologyActs.front();
+    Json& st = w.moduleState("conscience");
+    if (!st.is_object()) st = Json::object();
+    for (auto& [id, c] : w.characters()) {
+        if (c.isAnimal() || !c.body.alive || c.controller.isPlayer() || c.body.stage() == "child") continue;
+        for (const auto& [oid, rel] : c.relations) {
+            Character* o = w.character(oid);
+            if (!o || !o->body.alive) continue;
+            const double p = conscienceChance(w, c, *o);
+            if (p <= 0.0) continue;
+            bool queued = false;
+            for (const auto& q : c.ai.queue) queued = queued || (q.task == act && q.target == oid);
+            if (queued) continue;
+            const std::string key = std::to_string(id) + ":" + std::to_string(oid);
+            if (st.contains(key) && w.now() - st[key].get<Tick>() < static_cast<Tick>(R.conscienceCooldownDays * kTicksPerDay))
+                continue;
+            // each day's roll differs: the pair's own counter salts it
+            const std::string rk = "roll:" + key;
+            const long long n = st.value(rk, 0LL);
+            st[rk] = n + 1;
+            if (w.rng(id, "conscience:" + std::to_string(oid) + ":" + std::to_string(n)).uniform() >= p) continue;
+            st[key] = w.now();
+            c.ai.queue.push_back(QueuedTask{act, oid, R.consciencePriority, w.now(), R.conscienceTtl, "conscience", "conscience"});
+            trace(w, c, 'S', "deed.amends_queued", {{"wronged", oid}, {"weight", p}});
+        }
+    }
 }
 
 } // namespace lr::sim

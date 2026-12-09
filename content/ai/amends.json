@@ -1,10 +1,24 @@
 {
- "_doc": "LR-204. Извинения и возмещение (src/sim/amends.cpp). Обида = воспоминание о проступке обидчика (consequences). apology: шанс, что извинение примут = base + rel (отношение обиженного к обидчику, ось x вес) + traits - severity x вес обиды - repeat_penalty x извинений за repeat_days - debt_penalty x монет долга, в пределах min..max. Принятое извинение прощает целиком проступок, чей неоплаченный ущерб <= small_debt монет (или без ущерба для этого человека: свидетель, оскорбление), иначе forgive_share его. debt: долг = ценность взятого (цена вещи) x mult, не меньше by_tag[тег]. Подарок (торговля «подарок» или «дать вещь») любому из обиженного двора идёт в счёт долга; полностью оплаченный проступок закрывает дело двора против обидчика (close_case). dampen: урегулированный проступок весит (1 - dampen) от прежнего в памяти, поэтому его больше не поминают, не дерут цену и не держат обиду. rel_shift: сдвиг отношения обиженного к обидчику по исходу.",
- "apology_acts": ["apologize"],
+ "_doc": "LR-204. Извинения и возмещение (src/sim/amends.cpp). Обида = воспоминание о проступке обидчика (consequences). apology: шанс, что извинение примут = base + rel (отношение обиженного к обидчику, ось x вес) + traits - severity x вес обиды - repeat_penalty x извинений за repeat_days - debt_penalty x монет долга, в пределах min..max. Принятое извинение прощает целиком проступок, чей неоплаченный ущерб <= small_debt монет (или без ущерба для этого человека: свидетель, оскорбление), иначе forgive_share его. debt: долг = ценность взятого (цена вещи) x mult, не меньше by_tag[тег]. Подарок (торговля «подарок» или «дать вещь») любому из обиженного двора идёт в счёт долга; полностью оплаченный проступок закрывает дело двора против обидчика (close_case). dampen: урегулированный проступок весит (1 - dampen) от прежнего в памяти, поэтому его больше не поминают, не дерут цену и не держат обиду. rel_shift: сдвиг отношения обиженного к обидчику по исходу. LR-263 conscience: раз в день виноватый (в реестре правды он doer проступка theft/poaching/trespass) сам ставит в очередь извинение перед тем, у кого на него обида весом не меньше min_weight; шанс = base + черты + weight x вес обиды, кулдаун на пару cooldown_days; приоритет и ttl задачи в очереди.",
+ "apology_acts": [
+  "apologize"
+ ],
  "apology": {
   "base": 0.55,
-  "rel": {"affinity": 0.35, "trust": 0.2, "enmity": -0.5, "familiarity": 0.1},
-  "traits": {"generous": 0.15, "honest": 0.05, "proud": -0.12, "stubborn": -0.15, "family_minded": 0.05, "fickle": 0.1},
+  "rel": {
+   "affinity": 0.35,
+   "trust": 0.2,
+   "enmity": -0.5,
+   "familiarity": 0.1
+  },
+  "traits": {
+   "generous": 0.15,
+   "honest": 0.05,
+   "proud": -0.12,
+   "stubborn": -0.15,
+   "family_minded": 0.05,
+   "fickle": 0.1
+  },
   "severity": 0.45,
   "repeat_penalty": 0.2,
   "repeat_days": 2,
@@ -16,14 +30,52 @@
  },
  "debt": {
   "mult": 1.25,
-  "by_tag": {"theft": 1, "poaching": 3, "banditry": 8, "trespass": 0}
+  "by_tag": {
+   "theft": 1,
+   "poaching": 3,
+   "banditry": 8,
+   "trespass": 0
+  }
  },
  "dampen": 0.95,
  "close_case": true,
  "rel_shift": {
-  "apology_taken": {"enmity": -0.15, "trust": 0.12, "affinity": 0.05},
-  "apology_refused": {"affinity": -0.01},
-  "paid_part": {"enmity": -0.05, "trust": 0.05},
-  "paid_full": {"enmity": -0.25, "trust": 0.3, "affinity": 0.05}
+  "apology_taken": {
+   "enmity": -0.15,
+   "trust": 0.12,
+   "affinity": 0.05
+  },
+  "apology_refused": {
+   "affinity": -0.01
+  },
+  "paid_part": {
+   "enmity": -0.05,
+   "trust": 0.05
+  },
+  "paid_full": {
+   "enmity": -0.25,
+   "trust": 0.3,
+   "affinity": 0.05
+  }
+ },
+ "conscience": {
+  "guilt_preds": [
+   "theft",
+   "poaching",
+   "trespass"
+  ],
+  "min_weight": 0.25,
+  "base": 0.15,
+  "weight": 0.2,
+  "traits": {
+   "honest": 0.3,
+   "unscrupulous": -0.15,
+   "proud": -0.1,
+   "generous": 0.1,
+   "family_minded": 0.05
+  },
+  "priority": 0.55,
+  "ttl": 288,
+  "cooldown_days": 4
  }
 }
