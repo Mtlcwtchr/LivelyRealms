@@ -240,6 +240,15 @@ struct Settlement {
     std::map<std::string, std::string> ord;
     std::map<std::string, double> ordS;
     int ordSince = 0;
+    std::string polity;   // LR-299: the state it belongs to (empty: on its own)
+};
+// LR-299: a state: settlements under the chief of the capital
+struct Polity {
+    std::string id, capital, ruler;
+    int founded = 0;
+    std::optional<int> ended;
+    std::vector<std::string> members;   // the capital first
+    int peak = 0;
 };
 struct MandHist { std::string holder; int from = 0, to = 0; std::string how; };
 struct Deposed { std::string dyn; int year = 0; std::string holder; };
@@ -472,6 +481,11 @@ public:
     std::size_t yearFirstEvent = 0;
     // LR-289: the fateful events (fate.hpp); off for the reference world
     bool fateOn = false;
+    // LR-299: states (rules.polities, on when the world asks: history.polities)
+    bool polOn = false;
+    const OJ* Po = nullptr;
+    std::map<std::string, Polity> pol;
+    std::map<Key2, int> wars;   // polity pair -> the year the war began
     fate::Rules FR;
     fate::State FS;
     std::size_t fateFromEv = 0;
@@ -607,6 +621,11 @@ public:
             if (Hc.contains("fate_intensity") && Hc.at("fate_intensity").is_number()) FR.intensity = Hc.at("fate_intensity").get<double>();
         }
         if (drift) Dr = &R.at("drift");
+        if (R.contains("polities") && !in.game.is_null() && Hc.contains("polities") && Hc.at("polities").is_boolean() &&
+            Hc.at("polities").get<bool>()) {
+            polOn = true;
+            Po = &R.at("polities");
+        }
         if (drift) {   // LR-287: the mode of the start and what it lets change
             mode = Hc.value("orders", std::string("canonical"));
             if (Dr->contains("modes") && Dr->at("modes").contains(mode)) modeFlags = Dr->at("modes").at(mode);
@@ -2296,6 +2315,7 @@ public:
             N.culSince = s->culSince;
             N.faithSince = s->faithSince;
         }
+        if (polOn && !s->polity.empty() && pol.count(s->polity) && !tension) polJoin(s->polity, nsid);   // LR-299: a colony stays in the state
         const std::string oldD = pp(leader).dyn;
         if (dyn.at(oldD).head != leader) {
             const std::string nd = newDynasty(cul, pp(leader).name, oldD);
@@ -2343,7 +2363,7 @@ public:
                                 (cultureRoot(st.at(a).cul) != cultureRoot(st.at(b).cul) ? Pp.at("raid_other_culture").get<double>() : 0.0);
                 motive += feudOf(pp(st.at(a).chief).dyn, pp(st.at(b).chief).dyn) ? 0.5 : 0.0;
                 motive += pp(st.at(a).chief).has("proud") ? 0.2 : 0.0;
-                if (motive <= 0 || r("raid", a, b) >= Pp.at("raid_base").get<double>() * vol * 2 * motive * actMult(a, st.at(a).chief, "raid"))
+                if (motive <= 0 || r("raid", a, b) >= Pp.at("raid_base").get<double>() * vol * 2 * motive * actMult(a, st.at(a).chief, "raid") * polRaidMult(a, b))
                     continue;
                 const auto aa = adults(a), ab = adults(b);
                 if (aa.size() < 4 || ab.empty()) continue;
@@ -2553,6 +2573,14 @@ public:
             }
             out["cultures"] = int(cs.size());
             out["faiths"] = int(fs.size());
+        }
+        if (polOn) {
+            int n = 0, big = 0;
+            for (const auto& [pid, P] : pol)
+                if (!P.ended) ++n, big = std::max(big, int(P.members.size()));
+            out["polities"] = n;
+            out["polity_max"] = big;
+            out["wars"] = int(wars.size());
         }
         return out;
     }
@@ -3594,11 +3622,315 @@ public:
             feudDecay();
             politics();
             migration();
+            if (polOn) polityYear();
             if (fateOn) fateYear();
             if (drift) cultureYear();
             decay();
             stats.push_back(collect());
         }
+    }
+
+    // ---------------------------------------------------------------- LR-299: states
+    // A state is a set of settlements under the chief of its capital. They grow by peaceful
+    // joining (kin by culture or faith) and by conquest, fight wars over the border, lose
+    // members to revolts and to splits after a ruler dies, and pull members to the state faith.
+    // Every number is in rules.polities; off for the reference world.
+    double pn(const char* k) const { return Po->at(k).get<double>(); }
+    bool live(const std::string& sid) const { return st.count(sid) && st.at(sid).status == "alive"; }
+    double rulerK(const std::string& pid) const {
+        if (pid.empty() || !people.count(pid)) return 1.0;
+        double k = 1.0;
+        const OJ& T = Po->at("ruler_traits");
+        for (const auto& t : people.at(pid).traits)
+            if (T.contains(t)) k *= T.at(t).get<double>();
+        return k;
+    }
+    std::vector<std::string> realmOf(const std::string& sid) const {
+        const std::string& p = st.at(sid).polity;
+        if (p.empty() || !pol.count(p)) return {sid};
+        return pol.at(p).members;
+    }
+    int powerOf(const std::vector<std::string>& ms) const {
+        int n = 0;
+        for (const auto& m : ms)
+            if (live(m)) n += int(adults(m).size());
+        return n;
+    }
+    double gapM(const std::vector<std::string>& A, const std::vector<std::string>& B) const {
+        double best = 1e18;
+        for (const auto& a : A)
+            for (const auto& b : B)
+                if (live(a) && live(b)) best = std::min(best, distM(a, b));
+        return best;
+    }
+    bool kinSt(const std::string& a, const std::string& b) const {
+        const Settlement &A = st.at(a), &B = st.at(b);
+        return cultureRoot(A.cul) == cultureRoot(B.cul) || (!A.faith.empty() && rootOf(A.faith) == rootOf(B.faith));
+    }
+    std::string polTitle(const Polity& Q) const {
+        std::string t;
+        for (const auto& row : Po->at("titles"))
+            if (int(Q.members.size()) >= row.at(0).get<int>()) t = row.at(1).get<std::string>();
+        return t;
+    }
+    void polJoin(const std::string& pid, const std::string& sid) {
+        Polity& Q = pol.at(pid);
+        if (!contains(Q.members, sid)) Q.members.push_back(sid);
+        st.at(sid).polity = pid;
+        Q.peak = std::max(Q.peak, int(Q.members.size()));
+    }
+    void polLeave(const std::string& sid) {
+        std::string& p = st.at(sid).polity;
+        if (!p.empty() && pol.count(p)) eraseOne(pol.at(p).members, sid);
+        p.clear();
+    }
+    std::string polNew(const std::string& cap) {
+        const std::string id = fmtId("pol", int(pol.size()) + 1, 3);
+        Polity Q;
+        Q.id = id;
+        Q.capital = cap;
+        Q.ruler = st.at(cap).chief;
+        Q.founded = y;
+        pol[id] = Q;
+        polLeave(cap);
+        polJoin(id, cap);
+        return id;
+    }
+    void polEnd(const std::string& pid) {
+        Polity& Q = pol.at(pid);
+        for (const auto& m : Q.members)
+            if (st.count(m)) st.at(m).polity.clear();
+        Q.members.clear();
+        Q.ended = y;
+        for (auto it = wars.begin(); it != wars.end();)
+            if (it->first.first == pid || it->first.second == pid) it = wars.erase(it);
+            else ++it;
+    }
+    // a few deaths among the adults of `sid` (not its chief)
+    int battleDeaths(const std::string& sid, const std::string& tag, int max) {
+        if (!live(sid)) return 0;
+        const auto ad = adults(sid);
+        if (ad.empty()) return 0;
+        const int k = int(r("bd", sid, tag) * (max + 1));
+        int n = 0;
+        for (int i = 0; i < k; ++i) {
+            const std::string& v = ad[shash(seed, y, sid, tag, i) % ad.size()];
+            if (alive(v) && v != st.at(sid).chief) {
+                kill(v, "war");
+                ++n;
+            }
+        }
+        return n;
+    }
+    // the member of `from` nearest to the realm `to` (never its capital)
+    std::string borderOf(const std::string& from, const std::string& to) const {
+        std::string best;
+        double bd = 1e18;
+        for (const auto& m : pol.at(from).members) {
+            if (m == pol.at(from).capital || !live(m)) continue;
+            const double d = gapM({m}, pol.at(to).members);
+            if (d < bd) bd = d, best = m;
+        }
+        return best;
+    }
+
+    void polityYear() {
+        // 1) the dead and the abandoned leave; a lost capital moves or the state falls
+        for (auto& [pid, Q] : pol) {
+            if (Q.ended) continue;
+            std::vector<std::string> keep;
+            for (const auto& m : Q.members)
+                if (live(m)) keep.push_back(m);
+                else if (st.count(m)) st.at(m).polity.clear();
+            Q.members = keep;
+            if (!live(Q.capital) || !contains(Q.members, Q.capital)) {
+                std::string nc;
+                int best = -1;
+                for (const auto& m : Q.members)
+                    if (int(residents(m).size()) > best) best = int(residents(m).size()), nc = m;
+                if (nc.empty()) {
+                    emit("polity_fell", OJ{{"place", S(Q.capital)}}, Q.capital);
+                    polEnd(pid);
+                    continue;
+                }
+                Q.capital = nc;
+                eraseOne(Q.members, nc);
+                Q.members.insert(Q.members.begin(), nc);
+            }
+            if (Q.members.size() < 2) {
+                emit("polity_fell", OJ{{"place", S(Q.capital)}}, Q.capital);
+                polEnd(pid);
+            }
+        }
+        // 2) a new ruler: the far members may break away
+        for (auto& [pid, Q] : pol) {
+            if (Q.ended) continue;
+            const std::string ruler = st.at(Q.capital).chief;
+            if (ruler == Q.ruler || ruler.empty()) continue;
+            Q.ruler = ruler;
+            if (int(Q.members.size()) < Po->at("split_min").get<int>() || r("psplit", pid, ruler) >= pn("split_on_succession")) continue;
+            std::vector<std::pair<double, std::string>> far;
+            for (const auto& m : Q.members)
+                if (m != Q.capital) far.push_back({-distM(m, Q.capital), m});
+            std::sort(far.begin(), far.end());
+            far.resize(far.size() / 2);
+            if (far.size() < 2) continue;
+            std::string nc;
+            int best = -1;
+            for (const auto& [d, m] : far)
+                if (int(residents(m).size()) > best) best = int(residents(m).size()), nc = m;
+            const std::string old = Q.capital;
+            const std::string nid = polNew(nc);
+            for (const auto& [d, m] : far)
+                if (m != nc) {
+                    polLeave(m);
+                    polJoin(nid, m);
+                }
+            emit("polity_split", OJ{{"a", P(st.at(nc).chief)}, {"place", S(nc)}, {"place2", S(old)}}, nc, {{st.at(nc).chief, "ruler"}});
+            break;   // pol changed
+        }
+        // 3) growth: join the kin, conquer the weak
+        const double reach = pn("reach_m");
+        std::set<std::string> moved;
+        for (const auto& a : aliveSt()) {
+            const Settlement& A = st.at(a);
+            if (A.chief.empty() || moved.count(a)) continue;
+            if (!A.polity.empty() && pol.at(A.polity).capital != a) continue;   // only capitals and the free act
+            const auto realm = realmOf(a);
+            const int pa = powerOf(realm);
+            const double amb = rulerK(A.chief);
+            for (const auto& b : aliveSt()) {
+                if (b == a || moved.count(b) || !st.at(b).polity.empty() || st.at(b).chief.empty()) continue;
+                if (gapM(realm, {b}) > reach) continue;
+                const int pb = std::max(1, int(adults(b).size()));
+                const double ratio = double(pa) / pb;
+                const bool kin = kinSt(a, b);
+                auto si = srel.find(key2(a, b));
+                const double enm = si == srel.end() ? 0.0 : si->second;
+                std::string how;
+                if (kin && ratio >= pn("join_ratio") && r("pjoin", a, b) < pn("join_base") * amb * (1.0 - enm))
+                    how = "polity_joined";
+                else if (ratio >= pn("conquer_ratio") &&
+                         r("pconq", a, b) < pn("conquer_base") * amb * normMult(a, "raid") * (kin ? 1.0 : pn("conquer_other")) * (1.0 + enm))
+                    how = "polity_conquered";
+                if (how.empty()) continue;
+                std::string pid = st.at(a).polity;
+                const bool fresh = pid.empty();
+                if (fresh) pid = polNew(a);
+                polJoin(pid, b);
+                moved.insert(a);
+                moved.insert(b);
+                const std::string lead = st.at(a).chief;
+                if (how == "polity_conquered") {
+                    const int n = battleDeaths(b, "conq", Po->at("battle_deaths_max").get<int>());
+                    for (const auto& q : adults(b)) radd(q, lead, Rel::ENM, 0.3);
+                    emit(how, OJ{{"a", P(lead)}, {"place", S(a)}, {"place2", S(b)}, {"n", n}}, b, {{lead, "conqueror"}, {st.at(b).chief, "vassal"}});
+                } else {
+                    for (const auto& q : adults(b)) radd(q, lead, Rel::TRUST, 0.1);
+                    emit(how, OJ{{"a", P(st.at(b).chief)}, {"b", P(lead)}, {"place", S(b)}, {"place2", S(a)}}, b, {{st.at(b).chief, "vassal"}, {lead, "ruler"}});
+                }
+                if (fresh) emit("polity_founded", OJ{{"a", P(lead)}, {"place", S(a)}}, a, {{lead, "ruler"}});
+                break;
+            }
+        }
+        // 4) wars between bordering states
+        std::vector<std::string> live_;
+        for (const auto& [pid, Q] : pol)
+            if (!Q.ended) live_.push_back(pid);
+        for (std::size_t i = 0; i < live_.size(); ++i)
+            for (std::size_t j = i + 1; j < live_.size(); ++j) {
+                const std::string &pa = live_[i], &pb = live_[j];
+                if (pol.at(pa).ended || pol.at(pb).ended) continue;
+                const Key2 k = key2(pa, pb);
+                const std::string ca = pol.at(pa).capital, cb = pol.at(pb).capital;
+                if (!wars.count(k)) {
+                    if (gapM(pol.at(pa).members, pol.at(pb).members) > reach) continue;
+                    const double amb = std::max(rulerK(st.at(ca).chief) * normMult(ca, "raid"), rulerK(st.at(cb).chief) * normMult(cb, "raid"));
+                    if (r("pwar", pa, pb) >= pn("war_base") * amb * (kinSt(ca, cb) ? pn("war_kin") : 1.0)) continue;
+                    wars[k] = y;
+                    emit("war_declared", OJ{{"a", P(st.at(ca).chief)}, {"b", P(st.at(cb).chief)}, {"place", S(ca)}, {"place2", S(cb)}}, ca,
+                         {{st.at(ca).chief, "ruler"}, {st.at(cb).chief, "enemy"}});
+                    continue;
+                }
+                // a year of war: a battle on the border, the loser may cede a settlement
+                const int wa = powerOf(pol.at(pa).members), wb = powerOf(pol.at(pb).members);
+                const bool aWins = r("pbat", pa, pb) * (wa + wb) < wa;
+                const std::string& win = aWins ? pa : pb;
+                const std::string& lose = aWins ? pb : pa;
+                const int dmax = Po->at("battle_deaths_max").get<int>();
+                const std::string bl = borderOf(lose, win);
+                const int n = battleDeaths(bl.empty() ? pol.at(lose).capital : bl, "bl", dmax) + battleDeaths(pol.at(win).capital, "bw", dmax / 2);
+                if (!bl.empty() && r("pcede", pa, pb) < pn("cede_chance")) {
+                    polLeave(bl);
+                    polJoin(win, bl);
+                    emit("polity_ceded", OJ{{"a", P(st.at(pol.at(win).capital).chief)}, {"place", S(bl)}, {"place2", S(pol.at(win).capital)}, {"n", n}}, bl,
+                         {{st.at(pol.at(win).capital).chief, "conqueror"}});
+                }
+                if (r("ppeace", pa, pb) < pn("peace_chance") || y - wars.at(k) >= Po->at("war_years_max").get<int>()) {
+                    wars.erase(k);
+                    emit("peace_made", OJ{{"a", P(st.at(pol.at(pa).capital).chief)}, {"b", P(st.at(pol.at(pb).capital).chief)},
+                                          {"place", S(pol.at(pa).capital)}, {"place2", S(pol.at(pb).capital)}}, pol.at(pa).capital);
+                }
+            }
+        // 5) revolts: a member of another people or faith may break away
+        for (auto& [pid, Q] : pol) {
+            if (Q.ended) continue;
+            for (const auto& m : std::vector<std::string>(Q.members)) {
+                if (m == Q.capital || !live(m) || st.at(m).chief.empty()) continue;
+                const Settlement &M = st.at(m), &Cp = st.at(Q.capital);
+                double p = pn("revolt_base");
+                if (cultureRoot(M.cul) != cultureRoot(Cp.cul)) p *= pn("revolt_other_culture");
+                if (M.faith != Cp.faith) p *= pn("revolt_other_faith");
+                p *= 1.0 + std::max(0.0, rget(M.chief, Cp.chief, Rel::ENM)) * 2.0;
+                if (r("prev", m, pid) >= p) continue;
+                polLeave(m);
+                emit("polity_revolt", OJ{{"a", P(M.chief)}, {"place", S(m)}, {"place2", S(Q.capital)}}, m, {{M.chief, "rebel"}});
+            }
+        }
+        // 6) the state faith pulls its members
+        if (drift)
+            for (auto& [pid, Q] : pol) {
+                if (Q.ended) continue;
+                const std::string f = st.at(Q.capital).faith;
+                if (f.empty()) continue;
+                for (const auto& m : Q.members) {
+                    if (m == Q.capital || st.at(m).faith == f) continue;
+                    if (r("pfaith", m, f) >= pn("impose_faith") * (0.5 + zealOf(f)) * (1.0 - st.at(m).piety * 0.5)) continue;
+                    setFaith(m, f);
+                    emit("faith_imposed", OJ{{"place", S(m)}, {"place2", S(Q.capital)}, {"faith", T("faith", f)}}, m);
+                }
+            }
+        for (auto& [pid, Q] : pol)
+            if (!Q.ended) Q.peak = std::max(Q.peak, int(Q.members.size()));
+    }
+    // raids inside a state stop; at war they grow; across a border they ease
+    double polRaidMult(const std::string& a, const std::string& b) const {
+        if (!polOn) return 1.0;
+        const std::string &pa = st.at(a).polity, &pb = st.at(b).polity;
+        if (!pa.empty() && pa == pb) return 0.0;
+        if (!pa.empty() && !pb.empty()) return wars.count(key2(pa, pb)) ? pn("raid_war") : pn("raid_border");
+        return 1.0;
+    }
+    OJ politiesJ() const {
+        OJ o = OJ::object();
+        for (const auto& [pid, Q] : pol) {
+            OJ j = OJ::object();
+            j["capital"] = Q.capital;
+            j["ruler"] = Q.ended ? OJ(nullptr) : nullable(st.at(Q.capital).chief);
+            j["members"] = Q.members;
+            j["founded"] = Q.founded;
+            j["ended"] = nullable(Q.ended);
+            j["peak"] = Q.peak;
+            j["title"] = Q.ended ? OJ(nullptr) : OJ(polTitle(Q));
+            j["culture"] = st.at(Q.capital).cul;
+            j["faith"] = nullable(st.at(Q.capital).faith);
+            OJ w = OJ::array();
+            for (const auto& [k, since] : wars)
+                if (k.first == pid || k.second == pid) w.push_back(OJ{{"with", k.first == pid ? k.second : k.first}, {"since", since}});
+            j["wars"] = w;
+            o[pid] = j;
+        }
+        return o;
     }
 
     // ---------------------------------------------------------------- LR-289: fate
@@ -3976,6 +4308,7 @@ public:
             o["legends"] = std::vector<std::string>(s.legends.size() > 8 ? s.legends.end() - 8 : s.legends.begin(), s.legends.end());
             o["famines"] = std::vector<int>(s.famines.size() > 10 ? s.famines.end() - 10 : s.famines.begin(), s.famines.end());
             if (drift) o["culture_state"] = cultureState(s);
+            if (polOn) o["polity"] = nullable(s.polity);
             setts[sid] = o;
         }
         OJ mands = OJ::object();
@@ -4089,6 +4422,7 @@ public:
             snap["faiths"] = fj;
         }
         if (fateOn) snap["fate"] = fateSnapshot();
+        if (polOn) snap["polities"] = politiesJ();
         snap["conflicts"] = conf;
         snap["starts"] = starts_;
         snap["repairs"] = repairs;
@@ -4460,7 +4794,16 @@ bool applyPreset(HistInput& in, const OJ& presets, const std::string& name) {
     OJ root = OJ::object();
     root["history"] = in.world.at("history");
     root["rules"] = in.rules;
-    for (const auto& [k, v] : all.at(name).items()) setPath(root, k, v);
+    for (const auto& [k, v] : all.at(name).items()) {
+        if (k.rfind("world.", 0) == 0) {   // LR-299: "world.size_m" and the like: the map itself
+            OJ wr = OJ{{"world", in.world}};
+            setPath(wr, k, v);
+            in.world = wr["world"];
+            continue;
+        }
+        if (!k.empty() && k[0] == '_') continue;
+        setPath(root, k, v);
+    }
     in.world["history"] = root["history"];
     in.rules = root["rules"];
     in.world["history"]["preset"] = name;

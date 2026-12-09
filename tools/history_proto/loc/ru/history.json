@@ -241,5 +241,19 @@
  "doctrine.flesh.temperance": "«Умеренность»",
  "doctrine.flesh.revelry": "«Веселье»",
  "doctrine.dead.honor_the_dead": "«Покой мёртвых»",
- "doctrine.dead.speak_with_dead": "«Голос мёртвых»"
+ "doctrine.dead.speak_with_dead": "«Голос мёртвых»",
+ "hist.ev.polity_founded": "{a} из селения {place} собрал{a:|а} под своей рукой соседей: родилась держава.",
+ "hist.ev.polity_joined": "{a} прив{a:ёл|ела} селение {place} под руку {b.gen} из {place2}.",
+ "hist.ev.polity_conquered": "{a} из {place} покорил{a:|а} селение {place2}. Погибших: {n}.",
+ "hist.ev.polity_ceded": "После битвы селение {place} перешло под руку {a.gen} из {place2}. Погибших: {n}.",
+ "hist.ev.polity_revolt": "{a} поднял{a:|а} селение {place} и отложил{a:ся|ась} от державы селения {place2}.",
+ "hist.ev.polity_split": "По смерти правителя {a} из {place} ув{a:ёл|ела} дальние сёла от державы селения {place2}.",
+ "hist.ev.polity_fell": "Держава с престолом в селении {place} распалась.",
+ "hist.ev.war_declared": "{a} из {place} по{a:шёл|шла} войной на {b.acc} из {place2}.",
+ "hist.ev.peace_made": "{a} из {place} и {b} из {place2} заключили мир.",
+ "hist.ev.faith_imposed": "Селение {place} приняло веру столицы {place2}.",
+ "death_cause.war": "война",
+ "polity.chiefdom": "вождество",
+ "polity.kingdom": "царство",
+ "polity.empire": "держава"
 }

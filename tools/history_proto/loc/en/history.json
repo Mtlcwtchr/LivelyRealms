@@ -219,5 +219,19 @@
  "trait.vengeful": "vengeful",
  "trait.arrogant": "arrogant",
  "trait.humble": "humble",
- "trait.envious": "envious"
+ "trait.envious": "envious",
+ "hist.ev.polity_founded": "{a} of {place} gathered the neighbours under one hand: a state was born.",
+ "hist.ev.polity_joined": "{a} brought {place} under the rule of {b} of {place2}.",
+ "hist.ev.polity_conquered": "{a} of {place} conquered {place2}. Dead: {n}.",
+ "hist.ev.polity_ceded": "After a battle {place} passed to {a} of {place2}. Dead: {n}.",
+ "hist.ev.polity_revolt": "{a} raised {place} and broke away from the state of {place2}.",
+ "hist.ev.polity_split": "When the ruler died, {a} of {place} led the far settlements away from {place2}.",
+ "hist.ev.polity_fell": "The state seated at {place} fell apart.",
+ "hist.ev.war_declared": "{a} of {place} went to war against {b} of {place2}.",
+ "hist.ev.peace_made": "{a} of {place} and {b} of {place2} made peace.",
+ "hist.ev.faith_imposed": "{place} took the faith of the capital, {place2}.",
+ "death_cause.war": "war",
+ "polity.chiefdom": "chiefdom",
+ "polity.kingdom": "kingdom",
+ "polity.empire": "realm"
 }
