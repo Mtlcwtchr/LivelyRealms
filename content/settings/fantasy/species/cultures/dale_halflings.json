@@ -1,0 +1,126 @@
+{
+ "id": "dale_halflings",
+ "species": "halfling",
+ "belt": "dales",
+ "names": {
+  "m": [
+   "Barnaby",
+   "Cobb",
+   "Fennick",
+   "Jasper",
+   "Hamlin",
+   "Ned",
+   "Ambrose",
+   "Perrin",
+   "Tolly",
+   "Wilbur"
+  ],
+  "f": [
+   "Dulcie",
+   "Clover",
+   "Lettice",
+   "Hettie",
+   "Marigold",
+   "Pansy",
+   "Poppy",
+   "Mabel",
+   "Tilly",
+   "Myrtle"
+  ]
+ },
+ "speech": "plain",
+ "build_style": "burrow",
+ "teach_aspects": [
+  "life",
+  "water",
+  "earth"
+ ],
+ "forbid_aspects": [
+  "death",
+  "blood",
+  "shadow"
+ ],
+ "norms": {
+  "inhospitality": "crime",
+  "theft": "crime",
+  "necromancy": "crime"
+ },
+ "intimacy": {
+  "adults_only": true,
+  "min_age_years": 18,
+  "marriage": "monogamy",
+  "courtship": "families",
+  "premarital": "frowned",
+  "adultery": "frowned",
+  "divorce": "frowned",
+  "matchmaking": true
+ },
+ "peoples": {
+  "village": {
+   "halfling": 0.88,
+   "human": 0.08,
+   "gnome": 0.04
+  },
+  "default": {
+   "halfling": 0.9,
+   "human": 0.1
+  }
+ },
+ "welcome": {
+  "halfling": 1.0,
+  "human": 0.75,
+  "gnome": 0.85,
+  "dwarf": 0.7,
+  "elf": 0.7,
+  "half_elf": 0.7,
+  "half_orc": 0.25,
+  "orc": 0.05,
+  "goblin": 0.05,
+  "ogre": 0.0,
+  "troll": 0.0,
+  "dragon": 0.0
+ },
+ "welcome_other": 0.4,
+ "faith": "old_gods",
+ "values": {
+  "hospitality": 0.6,
+  "kinship": 0.5,
+  "tradition": 0.4,
+  "nature": 0.3,
+  "martial": -0.4,
+  "freedom": 0.2
+ },
+ "traditions": [
+  "festive_gatherings",
+  "hospitality",
+  "storytelling",
+  "wedding_customs",
+  "craft_pride"
+ ],
+ "rites": {
+  "coming_of_age": "first_furrow",
+  "marriage": "hearth_wedding",
+  "burial": "inter"
+ },
+ "food": {
+  "likes": [
+   "bread",
+   "ale",
+   "cheese",
+   "honey",
+   "mushrooms",
+   "apples"
+  ],
+  "avoids": []
+ },
+ "place_names": [
+  "Applecombe",
+  "Bramblewick",
+  "Buttermere",
+  "Honeyhill",
+  "Little Fennick",
+  "Tumbledown"
+ ],
+ "_doc": "LR-288: Норы в холмах, сады и пивоварни: общий стол на всю улицу, староста с ярмарочного схода и споры о меже на сто лет.",
+ "desc": "culture.dale_halflings.desc"
+}

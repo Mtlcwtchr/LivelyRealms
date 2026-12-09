@@ -1,0 +1,77 @@
+{
+ "id": "stone_fathers",
+ "_doc": "LR-288: вера сеттинга фэнтези (формат content/culture/religions, LR-155/169).",
+ "power": "forge",
+ "liks": {
+  "ironpeaks": [
+   "durnhal",
+   "velda",
+   "borund"
+  ],
+  "*": [
+   "durnhal",
+   "velda",
+   "borund"
+  ]
+ },
+ "kind": "ancestors",
+ "values": {
+  "craft": 0.5,
+  "kinship": 0.4,
+  "honor": 0.4,
+  "tradition": 0.5
+ },
+ "rites": {
+  "made_tool": 0.03,
+  "rite": 0.06,
+  "buried": 0.06,
+  "oath": 0.04,
+  "told_stories": 0.02
+ },
+ "sins": {
+  "lied": 0.04,
+  "stole": 0.06,
+  "necromancy": 0.3,
+  "disowned": 0.05
+ },
+ "holy_days": [
+  {
+   "id": "forgefire",
+   "day": 20
+  },
+  {
+   "id": "ancestorday",
+   "day": 150
+  },
+  {
+   "id": "oathday",
+   "day": 240
+  },
+  {
+   "id": "stonesleep",
+   "day": 330
+  }
+ ],
+ "burial": "entomb",
+ "clergy": "runekeeper",
+ "sacred": [
+  "forge",
+  "shrine"
+ ],
+ "magic": {
+  "blessed": [
+   "fire",
+   "earth",
+   "metal"
+  ],
+  "forbidden": [
+   "death",
+   "shadow"
+  ]
+ },
+ "zeal": 0.35,
+ "tolerance": 0.3,
+ "goals": {
+  "pray": 0.06
+ }
+}

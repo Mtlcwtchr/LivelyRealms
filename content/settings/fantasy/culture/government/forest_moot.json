@@ -1,0 +1,66 @@
+{
+ "_doc": "LR-288: правление сеттинга фэнтези (формат content/culture/government, LR-186).",
+ "kind": "government",
+ "id": "forest_moot",
+ "belts": [
+  "greenwood"
+ ],
+ "cultures": [],
+ "gov_type": "gov.forest_moot.gov_type",
+ "about": "gov.forest_moot.about",
+ "ruler": "gov.forest_moot.ruler",
+ "council": "gov.forest_moot.council",
+ "assembly": "gov.forest_moot.assembly",
+ "offices": [
+  "gov.forest_moot.office0",
+  "gov.forest_moot.office1",
+  "gov.forest_moot.office2",
+  "gov.forest_moot.office3"
+ ],
+ "sphere": [
+  "fields",
+  "graze"
+ ],
+ "decree": [
+  "militia",
+  "feast"
+ ],
+ "locks": [],
+ "water": "gov.forest_moot.water",
+ "custom": {
+  "militia": 4
+ },
+ "custom_why": "gov.forest_moot.custom",
+ "succession": {
+  "id": "forest_moot",
+  "law": "gov.succ.law.forest_moot",
+  "order": [
+   "named",
+   "children",
+   "spouse",
+   "siblings",
+   "kin"
+  ],
+  "children": "all",
+  "minors": true,
+  "majority": 16,
+  "regent": [
+   "mother",
+   "widow",
+   "uncle",
+   "eldest_kin"
+  ],
+  "funeral": "gov.succ.funeral.forest_moot",
+  "council": {
+   "pass": 0.5,
+   "size": 7,
+   "law": 0.3,
+   "custom": -0.3,
+   "adult": 0.1,
+   "minor": -0.15,
+   "affinity": 0.6,
+   "respect": 0.4
+  },
+  "custom_hurt": 0.15
+ }
+}

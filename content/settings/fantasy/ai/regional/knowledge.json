@@ -1,0 +1,11 @@
+{
+ "_merge": true,
+ "knowledge": [
+  {
+   "id": "craft_fantasy",
+   "requires": [],
+   "learn_ticks": 48,
+   "self_ticks": null
+  }
+ ]
+}

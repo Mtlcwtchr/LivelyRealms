@@ -23,6 +23,7 @@
 #include "sim/gear.hpp"
 #include "sim/group_combat.hpp"
 #include "sim/magic_society.hpp"
+#include "sim/orders.hpp"
 #include "sim/rites.hpp"
 #include "sim/tones.hpp"
 #include "sim/village_life.hpp"
@@ -36,7 +37,9 @@ std::string ownerRelation(const Character& c, const WorldObject* o, const Charac
     if (owner == kNone) return "none";
     // 24.11: what the settlement owns in common (its build sites) is its members' own
     if (c.status.settlement != kNone && owner == c.status.settlement) return "family";
-    return owner == c.status.family ? "family" : "other";
+    if (owner == c.status.family) return "family";
+    // LR-286: a hired hand works the client's household's things as its own
+    return owner == hiredFamily(c) ? "family" : "other";
 }
 
 namespace {
@@ -993,6 +996,10 @@ void applyEffectsInner(World& w, Character& c, const InteractionDef& d, WorldObj
             m.valence = -0.3 * tags.front().mult;
             w.remember(*wc, std::move(m));
         }
+    // LR-286: an act done well on the things of the household one is hired by counts as work
+    if (success && hiredFamily(c) != kNone)
+        hiredActDone(c, target ? target->ownerFamily
+                               : (targetChar && targetChar->isAnimal() ? targetChar->status.family : kNone));
     // AL-82: at the household's own larder (a store_* act), what else of food
     // keeps is put away too, but for a couple for the road: otherwise each
     // smoke-and-store leaves a fish in the satchel and the store runs dry while

@@ -1,0 +1,76 @@
+{
+ "id": "green_circle",
+ "_doc": "LR-288: вера сеттинга фэнтези (формат content/culture/religions, LR-155/169).",
+ "power": "wild",
+ "liks": {
+  "greenwood": [
+   "hornwarden",
+   "silviel",
+   "ysmer"
+  ],
+  "*": [
+   "hornwarden",
+   "silviel",
+   "ysmer"
+  ]
+ },
+ "kind": "animism",
+ "values": {
+  "nature": 0.7,
+  "tradition": 0.3,
+  "freedom": 0.2
+ },
+ "rites": {
+  "rite": 0.06,
+  "good_hunt": 0.03,
+  "prayed": 0.03,
+  "sang_together": 0.02,
+  "danced": 0.02
+ },
+ "sins": {
+  "necromancy": 0.3,
+  "attacked_by_beast": 0.0,
+  "used_magic": 0.0,
+  "stole": 0.03
+ },
+ "holy_days": [
+  {
+   "id": "greening",
+   "day": 30
+  },
+  {
+   "id": "starsong",
+   "day": 140
+  },
+  {
+   "id": "leaffall",
+   "day": 215
+  },
+  {
+   "id": "deepwinter",
+   "day": 320
+  }
+ ],
+ "burial": "inter",
+ "clergy": "warden",
+ "sacred": [
+  "shrine"
+ ],
+ "magic": {
+  "blessed": [
+   "life",
+   "water",
+   "air"
+  ],
+  "forbidden": [
+   "death",
+   "fire"
+  ]
+ },
+ "zeal": 0.3,
+ "tolerance": 0.5,
+ "goals": {
+  "pray": 0.08,
+  "tend_garden": 0.05
+ }
+}

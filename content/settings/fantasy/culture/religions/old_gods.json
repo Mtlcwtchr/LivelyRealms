@@ -1,0 +1,84 @@
+{
+ "id": "old_gods",
+ "_doc": "LR-288: вера сеттинга фэнтези (формат content/culture/religions, LR-155/169).",
+ "power": "hearth",
+ "liks": {
+  "heartland": [
+   "orla",
+   "hedra",
+   "torvan",
+   "morrow",
+   "senn"
+  ],
+  "dales": [
+   "orla",
+   "hedra",
+   "senn"
+  ],
+  "*": [
+   "orla",
+   "hedra",
+   "torvan"
+  ]
+ },
+ "kind": "pantheon",
+ "values": {
+  "kinship": 0.4,
+  "hospitality": 0.4,
+  "tradition": 0.4,
+  "nature": 0.2
+ },
+ "rites": {
+  "prayed": 0.03,
+  "rite": 0.05,
+  "gave_food": 0.02,
+  "wedding": 0.05,
+  "buried": 0.05,
+  "sang_together": 0.02,
+  "told_stories": 0.01
+ },
+ "sins": {
+  "stole_food": 0.04,
+  "insulted_someone": 0.02,
+  "necromancy": 0.2,
+  "lied": 0.02
+ },
+ "holy_days": [
+  {
+   "id": "sowing",
+   "day": 25
+  },
+  {
+   "id": "midsummer",
+   "day": 135
+  },
+  {
+   "id": "harvest",
+   "day": 200
+  },
+  {
+   "id": "longnight",
+   "day": 315
+  }
+ ],
+ "burial": "inter",
+ "clergy": "elder",
+ "sacred": [
+  "shrine"
+ ],
+ "magic": {
+  "blessed": [
+   "life",
+   "earth"
+  ],
+  "forbidden": [
+   "death"
+  ]
+ },
+ "zeal": 0.25,
+ "tolerance": 0.7,
+ "goals": {
+  "pray": 0.06,
+  "socialize": 0.04
+ }
+}

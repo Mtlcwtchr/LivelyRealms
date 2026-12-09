@@ -1,0 +1,8 @@
+{
+ "_doc": "LR-288: базовый сеттинг — сама content/ (слой пуст). Сеттинги: content/settings/<id>/setting.json (sim/data_fs.hpp).",
+ "name": "setting.mythic.name",
+ "desc": "setting.mythic.desc",
+ "order": 1,
+ "default": true,
+ "tech_level": "bronze"
+}

@@ -1,0 +1,45 @@
+{
+ "id": "wyrm_hoard",
+ "_doc": "LR-288: вера сеттинга фэнтези (формат content/culture/religions, LR-155/169).",
+ "power": "fate",
+ "liks": {
+  "ashlands": [
+   "ignar"
+  ],
+  "*": [
+   "ignar"
+  ]
+ },
+ "kind": "self",
+ "values": {
+  "wealth": 0.6,
+  "freedom": 0.4
+ },
+ "rites": {
+  "claimed": 0.05,
+  "rite": 0.04
+ },
+ "sins": {
+  "stole": 0.1
+ },
+ "holy_days": [
+  {
+   "id": "hoardday",
+   "day": 180
+  }
+ ],
+ "burial": "expose",
+ "clergy": "none",
+ "sacred": [
+  "shrine"
+ ],
+ "magic": {
+  "blessed": [
+   "fire"
+  ],
+  "forbidden": []
+ },
+ "zeal": 0.1,
+ "tolerance": 0.2,
+ "goals": {}
+}

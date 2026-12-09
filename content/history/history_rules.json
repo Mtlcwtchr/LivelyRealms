@@ -203,7 +203,25 @@
    "feud_start",
    "founding",
    "death_kin",
-   "marriage"
+   "marriage",
+   "fate_breach",
+   "fate_summoning",
+   "fate_awakening",
+   "fate_earthquake",
+   "fate_long_winter",
+   "fate_drought",
+   "fate_horde",
+   "fate_plague",
+   "fate_rising_dead",
+   "fate_divine_wrath",
+   "fate_comet",
+   "fate_prophecy",
+   "fate_strike",
+   "fate_threat_slain",
+   "fate_order_falls",
+   "fate_wyrm_wakes",
+   "fate_warband",
+   "fate_lich_rises"
   ]
  },
  "snapshot": {

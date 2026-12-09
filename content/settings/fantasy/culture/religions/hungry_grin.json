@@ -1,0 +1,57 @@
+{
+ "id": "hungry_grin",
+ "_doc": "LR-288: вера сеттинга фэнтези (формат content/culture/religions, LR-155/169).",
+ "power": "road",
+ "liks": {
+  "ashlands": [
+   "snikket"
+  ],
+  "*": [
+   "snikket"
+  ]
+ },
+ "kind": "cult",
+ "values": {
+  "wealth": 0.5,
+  "freedom": 0.4
+ },
+ "rites": {
+  "played_game": 0.03,
+  "good_chat": 0.02,
+  "rite": 0.04
+ },
+ "sins": {
+  "refused": 0.03,
+  "necromancy": 0.05
+ },
+ "holy_days": [
+  {
+   "id": "grinday",
+   "day": 100
+  },
+  {
+   "id": "lootnight",
+   "day": 280
+  }
+ ],
+ "burial": "expose",
+ "clergy": "shaman",
+ "sacred": [
+  "shrine"
+ ],
+ "magic": {
+  "blessed": [
+   "shadow",
+   "poison"
+  ],
+  "forbidden": [
+   "light"
+  ]
+ },
+ "zeal": 0.2,
+ "tolerance": 0.6,
+ "goals": {
+  "pray": 0.03,
+  "offer_trade": 0.05
+ }
+}

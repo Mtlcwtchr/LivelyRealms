@@ -1,0 +1,197 @@
+{
+ "_merge": true,
+ "items": [
+  {
+   "id": "steel_bar",
+   "tags": [
+    "metal",
+    "craft_raw",
+    "trade_good"
+   ],
+   "stack": 20,
+   "value": 8,
+   "belts": [
+    "heartland",
+    "greenwood",
+    "dales",
+    "ironpeaks",
+    "ashlands"
+   ],
+   "material": "steel"
+  },
+  {
+   "id": "kirtle",
+   "tags": [
+    "clothing"
+   ],
+   "stack": 1,
+   "value": 7,
+   "belts": [
+    "heartland",
+    "greenwood",
+    "dales",
+    "ironpeaks",
+    "ashlands"
+   ],
+   "warmth": 0.3
+  },
+  {
+   "id": "surcoat",
+   "tags": [
+    "clothing"
+   ],
+   "stack": 1,
+   "value": 9,
+   "belts": [
+    "heartland",
+    "greenwood",
+    "dales",
+    "ironpeaks",
+    "ashlands"
+   ],
+   "warmth": 0.2
+  },
+  {
+   "id": "hooded_cloak",
+   "tags": [
+    "clothing"
+   ],
+   "stack": 1,
+   "value": 8,
+   "belts": [
+    "heartland",
+    "greenwood",
+    "dales",
+    "ironpeaks",
+    "ashlands"
+   ],
+   "warmth": 0.4
+  },
+  {
+   "id": "plate_armour",
+   "tags": [
+    "armour"
+   ],
+   "stack": 1,
+   "value": 60,
+   "belts": [
+    "heartland",
+    "greenwood",
+    "dales",
+    "ironpeaks",
+    "ashlands"
+   ],
+   "warmth": 0.1
+  },
+  {
+   "id": "great_helm",
+   "tags": [
+    "armour"
+   ],
+   "stack": 1,
+   "value": 18,
+   "belts": [
+    "heartland",
+    "greenwood",
+    "dales",
+    "ironpeaks",
+    "ashlands"
+   ]
+  },
+  {
+   "id": "kite_shield",
+   "tags": [
+    "shield",
+    "weapon"
+   ],
+   "stack": 1,
+   "value": 14,
+   "belts": [
+    "heartland",
+    "greenwood",
+    "dales",
+    "ironpeaks",
+    "ashlands"
+   ]
+  },
+  {
+   "id": "longsword",
+   "tags": [
+    "weapon"
+   ],
+   "stack": 1,
+   "value": 30,
+   "belts": [
+    "heartland",
+    "greenwood",
+    "dales",
+    "ironpeaks",
+    "ashlands"
+   ]
+  },
+  {
+   "id": "warhammer",
+   "tags": [
+    "weapon"
+   ],
+   "stack": 1,
+   "value": 20,
+   "belts": [
+    "heartland",
+    "greenwood",
+    "dales",
+    "ironpeaks",
+    "ashlands"
+   ]
+  },
+  {
+   "id": "halberd",
+   "tags": [
+    "weapon"
+   ],
+   "stack": 1,
+   "value": 22,
+   "belts": [
+    "heartland",
+    "greenwood",
+    "dales",
+    "ironpeaks",
+    "ashlands"
+   ]
+  },
+  {
+   "id": "candle",
+   "tags": [
+    "offering",
+    "offering_votive",
+    "craft"
+   ],
+   "stack": 20,
+   "value": 1,
+   "belts": [
+    "heartland",
+    "greenwood",
+    "dales",
+    "ironpeaks",
+    "ashlands"
+   ]
+  },
+  {
+   "id": "holy_symbol",
+   "tags": [
+    "offering",
+    "offering_votive",
+    "craft"
+   ],
+   "stack": 10,
+   "value": 4,
+   "belts": [
+    "heartland",
+    "greenwood",
+    "dales",
+    "ironpeaks",
+    "ashlands"
+   ]
+  }
+ ]
+}

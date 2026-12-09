@@ -32,6 +32,9 @@ struct HistInput {
     // entry in `cultures` is built from it (with the kit of its belt); the drift of cultures and
     // faiths runs when rules has a "drift" block and this is loaded.
     OJ game;
+    // LR-289: the fateful events of the world (content/ai/fate.json, src/sim/fate.hpp); null =
+    // none (the reference world). They run a step a year after the politics.
+    OJ fate;
 };
 
 struct HistResult {
@@ -54,6 +57,9 @@ HistInput loadHistInput(const std::string& dir, const std::string& traitsPath = 
 // LR-245: reads the game's cultures (content/species/cultures/*.json), faiths
 // (content/culture/religions/*.json) and values (content/culture/values.json) into in.game.
 void loadGameCultures(HistInput& in, const std::string& contentDir);
+
+// LR-289: reads content/ai/fate.json into in.fate (left null when there is none).
+void loadFate(HistInput& in, const std::string& contentDir);
 
 // presets.json {"presets": {name: {"history.x" | "rules.a.b": value}}} laid over the input.
 // Returns false when there is no such preset.

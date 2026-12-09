@@ -1,0 +1,115 @@
+{
+ "id": "gnome_warren",
+ "species": "gnome",
+ "belt": "ironpeaks",
+ "names": {
+  "m": [
+   "Bimble",
+   "Dabbin",
+   "Fizzwick",
+   "Gimbel",
+   "Nackle",
+   "Orryn",
+   "Pemble",
+   "Tinker",
+   "Wizzle",
+   "Zook"
+  ],
+  "f": [
+   "Brissa",
+   "Elsabee",
+   "Fenna",
+   "Lilli",
+   "Nissa",
+   "Pip",
+   "Quilla",
+   "Tibby",
+   "Wynna",
+   "Zanna"
+  ]
+ },
+ "speech": "squeaky",
+ "build_style": "dwarven",
+ "teach_aspects": [
+  "fire",
+  "metal",
+  "air",
+  "light",
+  "water"
+ ],
+ "forbid_aspects": [
+  "death"
+ ],
+ "norms": {
+  "theft_from_forge": "crime",
+  "necromancy": "frowned",
+  "witchcraft": "allowed"
+ },
+ "intimacy": {
+  "adults_only": true,
+  "min_age_years": 18,
+  "marriage": "monogamy",
+  "courtship": "free",
+  "premarital": "allowed",
+  "adultery": "frowned",
+  "divorce": "allowed"
+ },
+ "peoples": {
+  "default": {
+   "gnome": 0.85,
+   "dwarf": 0.1,
+   "halfling": 0.05
+  }
+ },
+ "welcome": {
+  "gnome": 1.0,
+  "dwarf": 0.9,
+  "halfling": 0.85,
+  "human": 0.7,
+  "half_elf": 0.65,
+  "elf": 0.6,
+  "half_orc": 0.3,
+  "orc": 0.05,
+  "goblin": 0.1,
+  "ogre": 0.0,
+  "troll": 0.0,
+  "dragon": 0.0
+ },
+ "welcome_other": 0.5,
+ "faith": "stone_fathers",
+ "values": {
+  "learning": 0.7,
+  "craft": 0.6,
+  "freedom": 0.3,
+  "hospitality": 0.3,
+  "tradition": -0.2
+ },
+ "traditions": [
+  "craft_pride",
+  "storytelling",
+  "festive_gatherings",
+  "haggling"
+ ],
+ "rites": {
+  "coming_of_age": "first_forging",
+  "marriage": "handfasting",
+  "burial": "entomb"
+ },
+ "food": {
+  "likes": [
+   "mushrooms",
+   "cheese",
+   "ale",
+   "honey"
+  ],
+  "avoids": []
+ },
+ "place_names": [
+  "Cogwhistle",
+  "Sprocket Hollow",
+  "Gearspring",
+  "Tinkerdeep"
+ ],
+ "_doc": "LR-288: Тесные норы, полные шестерёнок, склянок и чертежей: спорят громко, изобретают каждый день, взрывают раз в неделю.",
+ "desc": "culture.gnome_warren.desc"
+}

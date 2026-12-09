@@ -1,0 +1,119 @@
+{
+ "id": "elven_court",
+ "species": "elf",
+ "belt": "greenwood",
+ "names": {
+  "m": [
+   "Aelindor",
+   "Caelith",
+   "Eravon",
+   "Faelar",
+   "Ilythar",
+   "Loraen",
+   "Sylvaran",
+   "Thaeron",
+   "Vaeril",
+   "Yrenith"
+  ],
+  "f": [
+   "Aelira",
+   "Caelwyn",
+   "Elessia",
+   "Faelith",
+   "Ilyndra",
+   "Liravel",
+   "Naeris",
+   "Sylwen",
+   "Thaelia",
+   "Ysolde"
+  ]
+ },
+ "speech": "lilting",
+ "build_style": "elven",
+ "teach_aspects": [
+  "life",
+  "air",
+  "water",
+  "light"
+ ],
+ "forbid_aspects": [
+  "death",
+  "blood",
+  "shadow"
+ ],
+ "norms": {
+  "woodcutting": "crime",
+  "iron_in_grove": "frowned",
+  "necromancy": "crime",
+  "trespass": "crime"
+ },
+ "intimacy": {
+  "adults_only": true,
+  "min_age_years": 18,
+  "marriage": "monogamy",
+  "courtship": "free",
+  "premarital": "allowed",
+  "adultery": "frowned",
+  "divorce": "allowed"
+ },
+ "peoples": {
+  "default": {
+   "elf": 0.9,
+   "half_elf": 0.1
+  }
+ },
+ "welcome": {
+  "elf": 1.0,
+  "half_elf": 0.8,
+  "human": 0.45,
+  "halfling": 0.6,
+  "gnome": 0.45,
+  "dwarf": 0.3,
+  "half_orc": 0.15,
+  "orc": 0.0,
+  "goblin": 0.0,
+  "ogre": 0.0,
+  "troll": 0.0,
+  "dragon": 0.0
+ },
+ "welcome_other": 0.2,
+ "faith": "green_circle",
+ "values": {
+  "nature": 0.8,
+  "learning": 0.5,
+  "tradition": 0.6,
+  "honor": 0.4,
+  "hospitality": -0.3,
+  "wealth": -0.2
+ },
+ "traditions": [
+  "omen_reading",
+  "storytelling",
+  "spring_offerings",
+  "festive_gatherings"
+ ],
+ "rites": {
+  "coming_of_age": "naming_under_tree",
+  "marriage": "moon_vow",
+  "burial": "return_to_spring"
+ },
+ "food": {
+  "likes": [
+   "berries",
+   "honey",
+   "vegetables"
+  ],
+  "avoids": [
+   "meat"
+  ]
+ },
+ "place_names": [
+  "Silverleaf",
+  "Moonglade",
+  "Starwood",
+  "Dawnbough",
+  "Mistvale"
+ ],
+ "_doc": "LR-288: Двор под кронами: долгая память, песни звёздам, строгий этикет и холод к короткоживущим чужакам.",
+ "desc": "culture.elven_court.desc"
+}

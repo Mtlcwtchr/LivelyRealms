@@ -1,0 +1,19 @@
+{
+ "_doc": "LR-289: события мира из fate.json как узлы влияний (kind event, LR-269 этап 5). Шаблоны без конкретики: «вторжение», «бедствие», «зараза», «знамение», «культ», «избавление»; конкретный случай (кто, где, что за угроза) собирается в рантайме из участников. memory — что запомнят затронутые (тип памяти memory_talk.json), topics — о чём заговорят. Запуск: src/sim/world_events.hpp fireWorldEvent.",
+ "nodes": [
+  {"id": "evt_fate_incursion", "kind": "event", "group": "Судьба", "desc": "вторжение враждебной силы в обжитой край (воинство, логово, нежить, орда)",
+   "memory": {"type": "fate_dark_host", "valence": -0.8, "salience": 0.9}, "topics": ["danger", "faith", "war"], "influences": ["evt_fate_dread"]},
+  {"id": "evt_fate_calamity", "kind": "event", "group": "Судьба", "desc": "бедствие природы или гнев Сил (трус земли, долгая зима, засуха, молнии)",
+   "memory": {"type": "fate_calamity", "valence": -0.7, "salience": 0.85}, "topics": ["weather", "faith", "hunger"], "influences": ["evt_fate_dread"]},
+  {"id": "evt_fate_contagion", "kind": "event", "group": "Судьба", "desc": "поветрие, что идёт от селения к селению",
+   "memory": {"type": "fate_plague", "valence": -0.8, "salience": 0.85}, "topics": ["illness", "faith"], "influences": ["evt_fate_dread"]},
+  {"id": "evt_fate_omen", "kind": "event", "group": "Судьба", "desc": "небесное знамение и его толкователи",
+   "memory": {"type": "fate_omen", "valence": -0.1, "salience": 0.6}, "topics": ["omen", "faith"], "influences": []},
+  {"id": "evt_fate_cult", "kind": "event", "group": "Судьба", "desc": "тайное служение тёмной силе вышло наружу",
+   "memory": {"type": "fate_dark_host", "valence": -0.6, "salience": 0.8}, "topics": ["faith", "crime"], "influences": []},
+  {"id": "evt_fate_deliverance", "kind": "event", "group": "Судьба", "desc": "угроза пала: избавление и его герои",
+   "memory": {"type": "fate_deliverance", "valence": 0.7, "salience": 0.8}, "topics": ["heroes", "faith"], "influences": []},
+  {"id": "evt_fate_dread", "kind": "event", "group": "Судьба", "desc": "страх перед тем, что пришло: люди держатся вместе и ищут защиты",
+   "topics": ["danger"], "influences": []}
+ ]
+}

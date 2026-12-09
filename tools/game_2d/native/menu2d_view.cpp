@@ -56,6 +56,7 @@ bool big(Ctx& c, const char* id, int i, const ui::Rect& r, const std::string& la
 
 void openMain(Ctx& c, Screens& s);
 void openNew(Ctx& c, Screens& s);
+
 void openLineage(Ctx& c, Screens& s, const std::string& belt = "");
 void openPick(Ctx& c, Screens& s);
 void openSaves(Ctx& c, Screens& s, const std::string& mode);
@@ -90,6 +91,46 @@ void tipBox(Ctx& c, const std::string& t) {
     c.fill(x, y, bw, bh, pal::fd);
     c.fill(x + U, y + U, bw - 2 * U, bh - 2 * U, pal::panel);
     for (std::size_t k = 0; k < rows.size(); ++k) c.text(x + 8 * U, y + 5 * U + float(k) * lh, rows[k], pal::text, px);
+}
+
+// LR-288: the setting the player picked last on a new-game screen ("": the one in play)
+std::string gPickedSetting;
+
+// LR-288: a row of chips, one per setting, in `r`; a click reads that setting's choices into the
+// window (w.data M.options, setting) and starts its belt over. True when the choices changed.
+// `tip`: the hovered setting's name, description and age (drawn last by the screen).
+bool pickSetting(Ctx& c, Win& w, const ui::Rect& r, float K, std::string& tip) {
+    const Json o = w.data["M"].value("options", Json::object());
+    const Json& sets = jarr(o, "settings");
+    if (sets.size() < 2) return false;
+    const float gap = 6 * K, cw = (r.w - gap * float(sets.size() - 1)) / float(sets.size());
+    int i = 0;
+    for (const auto& st : sets) {
+        const bool on = jstr(st, "id") == jstr(w.data, "setting");
+        const ui::Rect b{r.x + float(i) * (cw + gap), r.y, cw, r.h};
+        c.fill(b.x, b.y, b.w, b.h, on ? pal::acc : pal::fd);
+        c.fill(b.x + 2 * K, b.y + 2 * K, b.w - 4 * K, b.h - 4 * K, on ? pal::acc : pal::panel);
+        c.textC(b.x + b.w / 2, b.y + 4 * K, c.fit(jstr(st, "name"), b.w - 12 * K, 14 * K), on ? pal::onAcc : pal::text, 14 * K);
+        if (overR(c, b)) tip = jstr(st, "name") + "\n" + jstr(st, "desc") + (jstr(st, "tech").empty() ? "" : "\n" + jstr(st, "tech"));
+        if (clickR(c, b) && !on) {
+            const Json res = c.post("/api/setting_options", {{"setting", jstr(st, "id")}});
+            if (jstr(res, "result") != "ok") {
+                c.toast(jstr(res, "result"));
+                return false;
+            }
+            w.data["M"]["options"] = res["options"];
+            w.data["setting"] = jstr(st, "id");
+            gPickedSetting = jstr(st, "id");
+            w.data["belt"] = "";
+            for (const auto& bl : jarr(res["options"], "belts"))
+                if (jflag(bl, "home") || jstr(w.data, "belt").empty()) w.data["belt"] = jstr(bl, "id");
+            w.data["founder"] = 0;
+            w.data["region"] = 0;
+            return true;
+        }
+        ++i;
+    }
+    return false;
 }
 ui::Colour tcol(const lr::client2d::Theme2d* t, const char* k, const ui::Colour& d) {
     if (!t) return d;
@@ -196,6 +237,12 @@ void openLineage(Ctx& c, Screens& s, const std::string& beltArg) {
     w->title = c.L("ui2d.nl.title");
     w->bare = true;
     w->data = {{"M", c.get("/api/menu")}, {"belt", ""}, {"name", ""}, {"founder", 0}, {"region", 0}, {"harsh", ""}, {"size", ""}};
+    // LR-288: the setting picked last (here or on the fine screen): its choices, when it is not the one in play
+    if (!gPickedSetting.empty() && gPickedSetting != jstr(w->data["M"].value("options", Json::object()), "setting")) {
+        const Json r = c.post("/api/setting_options", {{"setting", gPickedSetting}});
+        if (jstr(r, "result") == "ok") w->data["M"]["options"] = r["options"];
+    }
+    w->data["setting"] = jstr(w->data["M"].value("options", Json::object()), "setting");
     {
         const Json o = w->data["M"].value("options", Json::object());
         for (const auto& b : jarr(o, "belts"))
@@ -236,6 +283,9 @@ void openLineage(Ctx& c, Screens& s, const std::string& beltArg) {
             c.head(tx, 30 * K, c.L("ui2d.nl.title"), light, 52 * K);
             c.text(tx + c.headW(c.L("ui2d.nl.title"), 52 * K) + 22 * K, 50 * K, c.L("ui2d.nl.tagline"), grey, 20 * K);
         }
+        // LR-288: the setting of the world: one chip each over the cultures (430 wide, 24 high, 92..116)
+        std::string setTip;
+        if (pickSetting(c, w, {40 * K, 92 * K, 430 * K, 24 * K}, K, setTip)) return;
         const Json B = lin.value("belts", Json::object()).value(belt, Json::object());
         // --- the cultures, each in its own colours ---
         {
@@ -419,6 +469,7 @@ void openLineage(Ctx& c, Screens& s, const std::string& beltArg) {
         c.fill(sb.x + 4 * K, sb.y + 4 * K, sb.w - 8 * K, sb.h - 8 * K, overR(c, sb) ? pal::acc2 : pal::acc);
         const std::string go = c.L("ui2d.nl.start");
         c.head(sb.x + (sb.w - c.headW(go, 36 * K)) / 2, sb.y + 18 * K, go, pal::onAcc, 36 * K);
+        if (tip.empty()) tip = setTip;
         if (!tip.empty()) tipBox(c, tip);
         if (clickR(c, sb)) {
             w.data["busy"] = c.L("ui2d.ng.making");
@@ -431,7 +482,7 @@ void openLineage(Ctx& c, Screens& s, const std::string& beltArg) {
                 const int ri = wp->data.value("region", 0);
                 const std::string region = ri < int(regs.size()) ? jstr(regs[std::size_t(ri)], "id") : "";
                 const Json r = c.post("/api/newgame", {{"seed", randomSeed()}, {"size", jstr(wp->data, "size")}, {"season", ""}, {"belt", bl},
-                                                       {"region", region}, {"harsh", jstr(wp->data, "harsh")}});
+                                                       {"region", region}, {"harsh", jstr(wp->data, "harsh")}, {"setting", jstr(wp->data, "setting")}});
                 if (jstr(r, "result") != "ok") {
                     c.toast(jstr(r, "text").empty() ? jstr(r, "result") : jstr(r, "text"));
                     if (s.isOpen("lineage")) wp->data.erase("busy");
@@ -480,6 +531,12 @@ void openNew(Ctx& c, Screens& s) {
     w->height = 0.72f;
     w->autoFit = true;   // LR-143
     w->data = {{"M", c.get("/api/menu")}, {"seed", randomSeed()}, {"season", ""}, {"belt", ""}};
+    // LR-288: the world of the setting picked on the lineage screen
+    if (!gPickedSetting.empty() && gPickedSetting != jstr(w->data["M"].value("options", Json::object()), "setting")) {
+        const Json r = c.post("/api/setting_options", {{"setting", gPickedSetting}});
+        if (jstr(r, "result") == "ok") w->data["M"]["options"] = r["options"];
+    }
+    w->data["setting"] = jstr(w->data["M"].value("options", Json::object()), "setting");
     w->data["size"] = jstr(w->data["M"].value("options", Json::object()).value("defaults", Json::object()), "size");
     w->render = [&s](Ctx& c, Win& w, const ui::Rect& body) {
         if (busy(c, w, body)) return;
@@ -555,7 +612,8 @@ void openNew(Ctx& c, Screens& s) {
             s.later([&c, &s, wp] {
                 std::string seed = jstr(wp->data, "seed");
                 while (!seed.empty() && seed.back() == ' ') seed.pop_back();
-                const Json r = c.post("/api/newgame", {{"seed", seed}, {"size", jstr(wp->data, "size")}, {"season", jstr(wp->data, "season")}, {"belt", jstr(wp->data, "belt")}});
+                const Json r = c.post("/api/newgame", {{"seed", seed}, {"size", jstr(wp->data, "size")}, {"season", jstr(wp->data, "season")}, {"belt", jstr(wp->data, "belt")},
+                                                       {"setting", jstr(wp->data, "setting")}});
                 if (jstr(r, "result") != "ok") {
                     c.toast(jstr(r, "text").empty() ? jstr(r, "result") : jstr(r, "text"));
                     if (s.isOpen("new")) wp->data.erase("busy");
