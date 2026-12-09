@@ -103,6 +103,32 @@ origin/owner партии, распознанный архетип, ключи �
   Имя: `part_form.<id>.name`, `material.<id>.made`, `name_mods` (материал слоя в творительном падеже `ins`).
 - **Старые вещи**: `liftItem` поднимает `Item` (кусок или плоскую сборку) через `legacy_shapes`; корень — несущая
   роль (shaft/stave/body/blade/handle), остальные на tip/butt, binder — слой coat.
-- Не сделано в F1 (дальше): исполнение `transforms` (F1b), боевой профиль (F2), вид (F3), мерка владельца (F4),
+- Не сделано в F1 (дальше): исполнение `transforms` (F1b, см. §6), боевой профиль (F2), вид (F3), мерка владельца (F4),
   перевод `runStep`/join на дерево частей (F5, вместе с рецептами). Лимит старого join уже берётся из
   `parts.json limits.max_parts` (24 вместо 8).
+
+## 6. F1b: преобразования частей (LR-290)
+
+Код: `src/sim/craft/transform.*`; `checkOp/runOp/previewOp/applyOp` уходят туда, если `in.op` — id из `transforms`.
+Тесты: `tests/test_lr_sim_craft_transform.cpp` (`lr_sim_tests lr_transform`).
+
+- **reshape** — одна ось части в `Part::size`: `extent` (параметр по поверхности: tip/butt → length, side у прута →
+  radius, edge → width, rim → radius, top → height), `taper` (только rod; остриё кола `tip_point`), `edge_angle`
+  (1 = как сделано, ниже = острее; множитель кромки `1 + edge_keen_k·(1 − угол)`), `roughness` (0.5 = как сделано;
+  метрика `smoothness`, чуть помогает кромке), `hollow` (доля выдолбленного у block/rod → `hollow_volume`, можно
+  набивать `fill`). Шаг = `step·(0.5 + q)`, пределы `min/max`, нетронутое значение `rest`. Какая это операция,
+  решает жест: `guessReshape(инструменты, поверхность)` — первая по порядку данных, что проходит проверку.
+- **condition** — журнал `Part::log`: `exposePart/exposeAll` пишут событие (одинаковые подряд сливаются), и
+  срабатывает каждое преобразование, чьим узором журнал теперь кончается (`at`/`rate` на `PartEvent::at`, `hold`
+  минут, `within` — минут от конца предыдущего шага). Теги материала части (или слоя: `cure_hide` на шкуре поверх
+  дерева метит слой `PartLayer::treated`). Сработавшее пишет метку `@id` (узор читает только после неё и после
+  метки `after`), `delta` в `Part::p`, id в `Part::treated`, изъяны с шансом `p(q)`. Как шаг `runOp` записывает
+  канонический узор (кузнец «закаливает» одним действием); время = сумма `hold`.
+- **convert** — вид части меняется, масса сохраняется: свободный параметр (length) растёт под объём, лишнее идёт в
+  `count` (мотки нити). `derive`: `thick` — относительная толщина результата, остальное в `Part::p`; `params` из
+  `OpInput::params` с зажимом в диапазон данных.
+- **divide** — `cut_pattern` по `cut_patterns`: куски по мерке зоны (`zone_size`, + `seam_allowance`), без зоны —
+  доля ткани (ремни → band), остаток — лоскут; отходы `waste(skill = q)`. `saw_up` режет по длине на `count`.
+  Куски — отдельные вещи в `OpResult::pieces` (`out` = первый). `butcher` ждёт тел существ (F7).
+- **join** (`sew`) — куски одной зоны + нить (`binder_tags`) → оболочка `shell` по обхвату зоны, вся ткань в ней,
+  `joint` по прочности нити.

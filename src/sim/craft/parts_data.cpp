@@ -97,6 +97,11 @@ const PartFormDef* PartsData::form(const std::string& id) const {
         if (f.id == id) return &f;
     return nullptr;
 }
+const TransformDef* PartsData::transform(const std::string& id) const {
+    for (const auto& t : transforms)
+        if (t.id == id) return &t;
+    return nullptr;
+}
 bool PartsData::isZone(const std::string& id) const {
     for (const auto& z : zones)
         if (z.id == id) return true;
@@ -113,7 +118,7 @@ const std::vector<std::string>& codeMetrics() {
         "mass",     "length",        "width",    "thick", "com",       "area",      "flatness",
         "curvature", "edge_sharp",   "point",    "hollow_volume", "coverage", "gap", "wrap",
         "graspable", "strap_fit",    "layer_strength", "joint", "trophy", "tip_point", "head_mass",
-        "head_ratio", "grip_pos",    "value"};
+        "head_ratio", "grip_pos",    "value", "smoothness"};
     return v;
 }
 
@@ -214,8 +219,93 @@ PartsData PartsData::fromJson(const Json& j) {
             E.push_back("parts.json operations." + x.id + ": unknown layer " + x.layer);
         d.ops[x.id] = x;
     }
-    for (const auto& t : j.value("transforms", Json::array())) d.transforms.push_back({str(t, "id"), str(t, "class"), t});
     d.conditionEvents = j.value("condition_events", std::vector<std::string>{});
+    for (const auto& t : j.value("transforms", Json::array())) {
+        TransformDef x;
+        x.id = str(t, "id");
+        x.cls = str(t, "class");
+        x.raw = t;
+        const std::string at = "transforms." + x.id;
+        x.op.id = x.id;
+        x.op.cls = x.cls;
+        x.op.target = "transform";
+        x.op.skill = str(t, "skill");
+        x.op.process = str(t, "process");
+        for (const auto& sb : t.value("skill_by", Json::array())) x.op.skillBy.emplace_back(str(sb, "tag"), str(sb, "skill"));
+        x.op.tools = strList(t, "tools");
+        x.op.time = static_cast<int>(num(t, "time", 1));
+        x.op.diff = num(t, "diff", 0.3);
+        for (const auto& f : t.value("flaws", Json::array())) {
+            if (f.is_string()) x.op.flaws.push_back(f.get<std::string>());
+            else if (f.is_object()) {
+                CondFlawDef cf{str(f, "id"), {}};
+                if (f.contains("p") && f.at("p").is_string()) cf.p = compileOr(str(f, "p"), at + ".flaws", E);
+                else cf.p = Expr::constant(num(f, "p", 0.0));
+                x.condFlaws.push_back(cf);
+            }
+        }
+        x.on = strList(t, "on");
+        x.requiresTags = strList(t, "requires_tags");
+        x.requiresNot = strList(t, "requires_not");
+        x.fromKinds = strList(t, "from_kinds");
+        x.stations = strList(t, "stations");
+        x.binderTags = strList(t, "binder_tags");
+        x.axis = str(t, "axis");
+        x.dir = static_cast<int>(num(t, "dir", 0));
+        x.step = num(t, "step", 0.0);
+        x.lo = num(t, "min", 0.0);
+        x.hi = num(t, "max", 1.0);
+        x.after = str(t, "after");
+        for (const auto& st : t.value("pattern", Json::array())) {
+            CondStepDef c;
+            c.event = str(st, "event");
+            auto cmp = [&](const char* k, Constraint& out, bool& has) {
+                if (!st.contains(k)) return;
+                const std::string src = st.at(k).is_string() ? st.at(k).get<std::string>()
+                                        : st.at(k).is_number() ? std::to_string(st.at(k).get<double>()) : "";
+                std::string err;
+                if (!Constraint::parse(src, out, &err)) E.push_back("parts.json " + at + ".pattern." + k + ": " + err);
+                else has = true;
+            };
+            cmp("at", c.at, c.hasAt);
+            cmp("rate", c.rate, c.hasRate);
+            c.hold = static_cast<int>(num(st, "hold", 0));
+            c.within = static_cast<int>(num(st, "within", -1));
+            if (std::find(d.conditionEvents.begin(), d.conditionEvents.end(), c.event) == d.conditionEvents.end())
+                E.push_back("parts.json " + at + ": unknown event " + c.event);
+            x.pattern.push_back(c);
+        }
+        if (x.cls == "condition" && !t.contains("time")) { // the treatment lasts as long as its pattern holds
+            int sum = 0;
+            for (const auto& c : x.pattern) sum += std::max(1, c.hold);
+            x.op.time = std::max(1, sum);
+        }
+        if (t.contains("delta") && t.at("delta").is_object())
+            for (const auto& [k, v] : t.at("delta").items())
+                if (v.is_number()) x.delta[k] = v.get<double>();
+        x.toKind = str(t, "to_kind");
+        if (t.contains("derive") && t.at("derive").is_object())
+            for (const auto& [k, v] : t.at("derive").items())
+                if (v.is_string()) x.derive.emplace_back(k, compileOr(v.get<std::string>(), at + ".derive." + k, E));
+        if (t.contains("params") && t.at("params").is_object())
+            for (const auto& [k, v] : t.at("params").items())
+                if (v.is_array() && v.size() == 3) x.params[k] = {v[0].get<double>(), v[1].get<double>(), v[2].get<double>()};
+        x.patternFrom = str(t, "pattern_from");
+        x.yields = str(t, "yields");
+        if (t.contains("waste")) {
+            const Json& w = t.at("waste");
+            x.waste = w.is_string() ? compileOr(w.get<std::string>(), at + ".waste", E)
+                                    : Expr::constant(w.is_number() ? w.get<double>() : 0.0);
+        }
+        if (t.contains("pieces") && t.at("pieces").is_array() && t.at("pieces").size() == 2) {
+            x.piecesLo = t.at("pieces")[0].get<int>();
+            x.piecesHi = t.at("pieces")[1].get<int>();
+        }
+        if (!x.toKind.empty() && !d.kinds.count(x.toKind)) E.push_back("parts.json " + at + ": unknown to_kind " + x.toKind);
+        for (const auto& k : x.fromKinds)
+            if (!d.kinds.count(k)) E.push_back("parts.json " + at + ": unknown from_kind " + k);
+        d.transforms.push_back(std::move(x));
+    }
     for (const auto& c : j.value("cut_patterns", Json::array())) {
         CutPatternDef x;
         x.id = str(c, "id");

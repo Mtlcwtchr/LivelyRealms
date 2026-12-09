@@ -6,6 +6,7 @@
 // metrics and archetype predicates. Concrete things (whose hide, which lid) exist
 // only in a run-time Assembly.
 
+#include <array>
 #include <map>
 #include <string>
 #include <vector>
@@ -80,11 +81,40 @@ struct PartsOpDef {
     const OpInputDef* input(const std::string& slot) const;
 };
 
-// reshape / condition / convert / divide: parsed for F1b (LR-277 keeps them as data only;
-// the code that runs them follows in the next stage). Kept whole so nothing is lost.
+// reshape / condition / convert / divide / join (LR-290, F1b; the code is sim/craft/transform.*).
+struct CondStepDef {       // one step of a condition pattern over the part's journal
+    std::string event;     // condition_events id
+    Constraint at, rate;   // on PartEvent::at (heat level / cooling rate)
+    bool hasAt = false, hasRate = false;
+    int hold = 0;          // minutes the event must last
+    int within = -1;       // minutes since the previous step ended (-1 = any)
+};
+struct CondFlawDef {
+    std::string id;
+    Expr p;                // chance, var q = the quality of the treatment
+};
 struct TransformDef {
     std::string id, cls;
     Json raw;
+    PartsOpDef op;         // what runOp needs: skill, skill_by, tools, flaws, time, diff
+    std::vector<std::string> on, requiresTags, requiresNot, fromKinds, stations, binderTags;
+    // reshape
+    std::string axis;
+    int dir = 0;
+    double step = 0.0, lo = 0.0, hi = 0.0;
+    // condition
+    std::string after;
+    std::vector<CondStepDef> pattern;
+    std::map<std::string, double> delta;
+    std::vector<CondFlawDef> condFlaws;
+    // convert
+    std::string toKind;
+    std::vector<std::pair<std::string, Expr>> derive;
+    std::map<std::string, std::array<double, 3>> params; // lo, hi, default
+    // divide
+    std::string patternFrom, yields;
+    Expr waste;            // share of the material lost, var skill (= step quality)
+    int piecesLo = 0, piecesHi = 0;
 };
 
 struct CutPieceDef {
@@ -169,6 +199,7 @@ struct PartsData {
     const SurfaceDef* surface(const std::string& id) const;
     const RoleDef* role(const std::string& id) const;
     const PartFormDef* form(const std::string& id) const;
+    const TransformDef* transform(const std::string& id) const;
     bool isZone(const std::string& id) const;
     bool isReason(const std::string& id) const;
     double param(const std::string& k, double dflt) const;

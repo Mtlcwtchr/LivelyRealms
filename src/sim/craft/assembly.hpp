@@ -6,7 +6,9 @@
 // metrics come from its geometry by general formulas (code), functions from metrics
 // (data: parts.json part_functions), the archetype from a predicate over functions
 // (data: part_forms) or, failing that, a makeshift named after its main function.
-// No look here (F3), no combat profile (F2), no transforms yet (F1b).
+// No look here (F3), no combat profile (F2). Transforms (reshape, condition, convert,
+// divide, join) live in sim/craft/transform.* and go through the same checkOp/runOp/
+// previewOp/applyOp when the op id is a parts.json transforms id (LR-290, F1b).
 // Deterministic: rolls are a function of (seed, actor, tick, step).
 
 #include <cstdint>
@@ -30,12 +32,14 @@ struct PartLayer {
     double q = 0.5;
     std::vector<std::string> flaws; // local flaws (a loose stitch of this hide)
     std::string origin;    // where the batch came from (a creature kind, a culture), run time only
+    std::vector<std::string> treated; // condition transforms its material went through (cure_hide)
 };
 
-// One entry of a part's journal (condition patterns read it, F1b).
+// One entry of a part's journal (condition patterns read it, F1b). A fired condition
+// leaves a marker entry "@<transform id>"; patterns read only what came after it.
 struct PartEvent {
     std::string event; // condition_events: heat, cool, wet, dry, smoke, hammer, soak, time
-    double at = 0.0;   // level (heat 0..4) or rate (cool)
+    double at = 0.0;   // level (heat 0..4) or rate (cool 0..1)
     int minutes = 0;
 };
 
@@ -55,6 +59,7 @@ struct Part {
     std::vector<PartLayer> layers;
     std::vector<std::string> flaws;
     std::vector<PartEvent> log;
+    std::vector<std::string> treated;   // transforms this piece went through, in order (sharpen, harden, spin)
     std::string origin, owner;
     int thing = 0;                      // 0 = this thing's own; >0 = a whole thing grafted in as a part
     int depth = 0;                      // nesting level of that grafted thing (<= limits.max_depth)
@@ -118,6 +123,7 @@ struct OpInput {
     std::map<std::string, std::vector<Piece>> slots; // input slot -> pieces
     std::vector<Assembly> things;      // bind/attach a whole thing as the new child (item as a part)
     double coverage = -1.0;            // plate: wanted coverage (default from the plates' area)
+    std::map<std::string, double> params; // transforms: convert params (twist, density); clamped to the data range
 };
 
 // Can it start? "" = yes, else a parts.json reasons code (craft.parts.reason.<code>).
@@ -133,6 +139,7 @@ struct OpResult {
     int time = 0;
     std::vector<std::string> newFlaws;
     std::map<std::string, double> skillXp;
+    std::vector<Assembly> pieces; // divide: every piece cut off (out is the first); join: empty
 };
 OpResult runOp(const CraftData& d, const Assembly& a, const OpInput& in, const Actor& actor, const Workplace& wp,
                std::uint64_t seed, std::uint64_t tick, int stepNo);
@@ -157,5 +164,13 @@ double assemblyMass(const CraftData& d, const Assembly& a);
 std::uint64_t assemblyHash(const Assembly& a);
 // Density (kg/m3) of a material by its tags (metric_params.density_by_tag) and density.
 double densityKg(const CraftData& d, const std::string& material);
+
+// Shared with sim/craft/transform.cpp: the geometry of one part.
+double partVolume(const CraftData& d, const Part& p);  // m3 of material, one instance
+double partHollow(const CraftData& d, const Part& p);  // m3 inside, one instance
+double partArea(const CraftData& d, const Part& p, const std::string& surface);
+double partMassKg(const CraftData& d, const Part& p);  // all instances, with layers
+Part partFrom(const CraftData& d, const Piece& pc, const std::string& role);
+bool materialTagged(const CraftData& d, const std::string& material, const std::vector<std::string>& tags);
 
 } // namespace lr::sim::craft
