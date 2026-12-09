@@ -31,6 +31,14 @@ struct ReactionOutcome {
 // Picks and runs the listener's reaction to `u` (said by `speaker`). nullopt: nothing fits.
 std::optional<ReactionOutcome> reactToLine(World& w, Character& listener, Character& speaker, const Utterance& u);
 
+// LR-269 stage 5: a reaction to what happened (a chronicle entry: death, birth, wedding...).
+//   on_event: {types: [chronicle types], role: index in the entry's who (optional; else any)}
+// The listener is one related to a participant (has a relation toward them); the subject (t.*)
+// is that participant. The same node format as on_heard: applies, score, eff, cooldown.
+struct ChronicleEntry;
+bool reactsToEvents(const World& w, const std::string& type);
+std::optional<ReactionOutcome> reactToEvent(World& w, Character& listener, const ChronicleEntry& e);
+
 struct Content;
 struct ValidationReport;
 // Reaction nodes: eff strings parse, a score is a number object, answer is a string, min_score sane.

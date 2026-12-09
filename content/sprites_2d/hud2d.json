@@ -771,7 +771,7 @@
    "hud_shrine"
   ],
   [
-   "god_shield|battle_ready",
+   "god_shield|battle_ready|grim_relief",
    "hud_shield"
   ],
   [
@@ -867,11 +867,11 @@
    "hud_sun"
   ],
   [
-   "kiss|love|wedding|flatter",
+   "kiss|love|wedding|flatter|glad_tidings",
    "hud_kiss"
   ],
   [
-   "reject|grief|griev|heart",
+   "reject|grief|griev|heart|saddened",
    "hud_heartbreak"
   ],
   [

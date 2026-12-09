@@ -22,6 +22,11 @@ using WorldEventHandler =
     std::function<void(World& w, const InfluenceNode& n, EntityId place, const std::vector<EntityId>& who)>;
 void onWorldEvent(const std::string& kind, WorldEventHandler fn);
 
+// LR-269 stage 5: every chronicle entry (what happened: a death, a birth, a quarrel, a fate) sets
+// off the event nodes that list its type in `on_chronicle`, with the people it touched, and lets
+// the people related to them react (reaction nodes with on_event, reactions.hpp). installAi calls it.
+void installWorldEvents(World& w);
+
 // Sets off `ids` and every node they lead to; returns the ids of the nodes fired.
 std::vector<std::string> fireWorldEvent(World& w, const std::vector<std::string>& ids, EntityId place,
                                         const std::vector<EntityId>& who);

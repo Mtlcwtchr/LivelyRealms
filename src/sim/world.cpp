@@ -152,6 +152,9 @@ void World::schedule(Event e) {
 
 void World::chronicle(const std::string& type, std::vector<EntityId> who, std::string code, Json params) {
     chronicle_.push_back({tick_, type, std::move(who), std::move(code), std::move(params)});
+    if (chronicleHooks_.empty()) return;
+    const ChronicleEntry e = chronicle_.back(); // a hook may chronicle in turn
+    for (const auto& h : chronicleHooks_) h(*this, e);
 }
 
 std::uint64_t World::submit(Command cmd) {

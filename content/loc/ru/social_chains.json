@@ -54,5 +54,8 @@
  "trace.order.refused": "{who} не берёт заказ",
  "trace.order.done": "Заказ выполнен: {item}{task}",
  "trace.order.broken": "Заказ сорван: {item}{task}",
- "trace.trade.want": "Нужно {item}: иду к {target}"
+ "trace.trade.want": "Нужно {item}: иду к {target}",
+ "moodlet.saddened.name": "Печаль",
+ "moodlet.grim_relief.name": "Мрачное облегчение",
+ "moodlet.glad_tidings.name": "Добрая весть"
 }
