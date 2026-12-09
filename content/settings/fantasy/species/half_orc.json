@@ -1,0 +1,37 @@
+{
+ "id": "half_orc",
+ "blend": [
+  "human",
+  "orc"
+ ],
+ "glyph": "o",
+ "settlement_tag": "",
+ "_doc": "Полуорк = blend(human, orc).",
+ "culture_default": "outlaw_band",
+ "life": {
+  "interbreed": {
+   "human": "half_orc",
+   "orc": "half_orc",
+   "half_orc": "half_orc"
+  }
+ },
+ "body": {
+  "skin": "#a8a868",
+  "pawn": {
+   "tusks": "small",
+   "brow": "heavy",
+   "ears": "",
+   "eyes": "",
+   "beard": "rare",
+   "hair_m": "mohawk cropped short topknot ponytail",
+   "hair_f": "braids ponytail long curly",
+   "beards": "stubble goatee full moustache"
+  }
+ },
+ "region": [
+  "ashlands",
+  "heartland"
+ ],
+ "settles": true,
+ "relations_bias": {}
+}

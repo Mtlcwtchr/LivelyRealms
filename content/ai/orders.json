@@ -1,5 +1,5 @@
 {
- "_doc": "LR-274: заказы и наём (src/sim/orders.cpp). Один шаблон для всех: заказчик просит исполнителя сделать вещь (kind make) или поработать на него (kind work, задача HTN или действие каталога) за плату, с авансом (advance_share от цены) и сроком. NPC-исполнитель отвечает по своим весам (chance: цена к его цене вещи, отношение к заказчику, занятость, умеет ли сделать вообще), персонаж игрока — по ответу игрока (окно разговора). Взятый заказ: аванс переходит, NPC ставит в очередь действие, дающее вещь (входы планирует GOAP), и несёт вещь заказчику (сделка sell на остаток). Не сделан к сроку — нарушен: on_breach, аванс остаётся долгом. NPC заказывают то, чего не хватает для работы, когда никто это не продаёт; игрок — командой order_place.",
+ "_doc": "LR-274: заказы и наём (src/sim/orders.cpp). Один шаблон для всех: заказчик просит исполнителя сделать вещь (kind make) или поработать на него (kind work, задача HTN или действие каталога) за плату, с авансом (advance_share от цены) и сроком. NPC-исполнитель отвечает по своим весам (chance: цена к его цене вещи, отношение к заказчику, занятость, умеет ли сделать вообще), персонаж игрока — по ответу игрока (окно разговора). Взятый заказ: аванс переходит, NPC ставит в очередь действие, дающее вещь (входы планирует GOAP), и несёт вещь заказчику (сделка sell на остаток). Не сделан к сроку — нарушен: on_breach, аванс остаётся долгом. NPC заказывают то, чего не хватает для работы, когда никто это не продаёт; игрок — командой order_place. LR-286: наём (kind work) — наёмник до срока считает хозяйство нанимателя своим для работы (поля, стройки, скот, склады: target_owner family), каждое удачное действие над его вещами засчитывается; к сроку work_min_acts действий — оплата, иначе нарушен. work_tasks: за что нанимают (task HTN), когда у нанимателя есть нужда (when — условия на нанимателе), какой навык нужен работнику (skill ≥ min), на сколько дней. hire: NPC раз в сутки (at_tick) с шансом chance_per_day нанимает лучшего по навыку и приязни в радиусе range_m, игрока тоже (он отвечает в окне разговора); игрок нанимает сам из окна разговора.",
  "config": {
   "period_ticks": 6,
   "advance_share": 0.3,
@@ -7,7 +7,8 @@
   "work_days": 1,
   "work_price_per_day": 6,
   "deliver_range_m": 3.0,
-  "keep_closed_days": 28
+  "keep_closed_days": 28,
+  "work_min_acts": 2
  },
  "chance": {
   "_doc": "шанс NPC взять заказ: base + price_k*(цена/его цена - 1) + affinity*привязанность + trust*доверие - enmity*вражда + busy_per_order*открытых заказов; min..max",
@@ -21,9 +22,62 @@
   "max": 0.97
  },
  "kinds": {
-  "make": {"on_done": ["rel_back:trust+0.05", "rel_back:affinity+0.02", "reputation:honesty+0.01"],
-           "on_breach": ["rel_back:trust-0.2", "rel_back:affinity-0.05", "reputation:honesty-0.03"]},
-  "work": {"on_done": ["rel_back:trust+0.04", "reputation:honesty+0.01"],
-           "on_breach": ["rel_back:trust-0.15", "reputation:honesty-0.02"]}
- }
+  "make": {
+   "on_done": [
+    "rel_back:trust+0.05",
+    "rel_back:affinity+0.02",
+    "reputation:honesty+0.01"
+   ],
+   "on_breach": [
+    "rel_back:trust-0.2",
+    "rel_back:affinity-0.05",
+    "reputation:honesty-0.03"
+   ]
+  },
+  "work": {
+   "on_done": [
+    "rel_back:trust+0.04",
+    "reputation:honesty+0.01"
+   ],
+   "on_breach": [
+    "rel_back:trust-0.15",
+    "reputation:honesty-0.02"
+   ]
+  }
+ },
+ "hire": {
+  "at_tick": 30,
+  "chance_per_day": 0.25,
+  "range_m": 80.0
+ },
+ "work_tasks": [
+  {
+   "task": "tend_fields_task",
+   "when": [
+    "farm:ripe>=4"
+   ],
+   "skill": "farming",
+   "min": 0.1,
+   "days": 1
+  },
+  {
+   "task": "tend_fields_task",
+   "when": [
+    "farm:free>=4",
+    "farm:sow_window>=1"
+   ],
+   "skill": "farming",
+   "min": 0.1,
+   "days": 1
+  },
+  {
+   "task": "construct_task",
+   "when": [
+    "build:sites>=2"
+   ],
+   "skill": "carpentry",
+   "min": 0.1,
+   "days": 2
+  }
+ ]
 }

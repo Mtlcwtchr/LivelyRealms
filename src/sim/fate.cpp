@@ -100,6 +100,7 @@ Rules parseRules(const J& j) {
     r.enabled = j.value("enabled", true);
     r.intensity = num(j, "intensity", 1.0);
     r.crowdRef = num(j, "crowd_ref", 60.0);
+    r.realmCrowdRef = num(j, "realm_crowd_ref", 250.0);
     r.defence = num(j, "defence_per_adult", 0.25);
     r.dreadThreatKm = num(j, "dread_threat_km", 6.0);
     std::set<std::string> inputs = {"deaths_frac", "famine", "raided", "piety_low", "crowd", "dread", "cult",
@@ -382,7 +383,7 @@ struct Step {
             m["famine"] = st.famine;
             m["raided"] = st.raided / std::max(0.05, v.dt);
             m["piety_low"] = std::max(0.0, 0.5 - st.piety) * 2.0;
-            m["crowd"] = st.pop / r.crowdRef;
+            m["crowd"] = st.pop / (v.crowdRef > 0 ? v.crowdRef : r.crowdRef);
             m["threat_near"] = threatNear(st);
             m["sacrilege"] = st.sacrilege / std::max(0.05, v.dt);
             m["omen"] = omen ? 1.0 : 0.0;

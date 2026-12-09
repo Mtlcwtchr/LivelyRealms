@@ -1,0 +1,68 @@
+{
+ "_doc": "LR-288: правление сеттинга фэнтези (формат content/culture/government, LR-186).",
+ "kind": "government",
+ "id": "crown",
+ "belts": [
+  "heartland",
+  "dales"
+ ],
+ "cultures": [],
+ "gov_type": "gov.crown.gov_type",
+ "about": "gov.crown.about",
+ "ruler": "gov.crown.ruler",
+ "council": "gov.crown.council",
+ "assembly": "gov.crown.assembly",
+ "offices": [
+  "gov.crown.office0",
+  "gov.crown.office1",
+  "gov.crown.office2",
+  "gov.crown.office3"
+ ],
+ "sphere": [
+  "fields"
+ ],
+ "decree": [
+  "store",
+  "feast",
+  "militia"
+ ],
+ "locks": [],
+ "water": "gov.crown.water",
+ "custom": {
+  "militia": 3
+ },
+ "custom_why": "gov.crown.custom",
+ "succession": {
+  "id": "crown",
+  "law": "gov.succ.law.crown",
+  "order": [
+   "named",
+   "children",
+   "spouse",
+   "siblings",
+   "kin"
+  ],
+  "children": "sons",
+  "minors": true,
+  "majority": 16,
+  "regent": [
+   "mother",
+   "widow",
+   "uncle",
+   "eldest_kin"
+  ],
+  "funeral": "gov.succ.funeral.crown",
+  "council": {
+   "pass": 0.5,
+   "size": 7,
+   "law": 0.3,
+   "custom": -0.3,
+   "adult": 0.1,
+   "minor": -0.15,
+   "affinity": 0.6,
+   "respect": 0.4
+  },
+  "custom_hurt": 0.15
+ },
+ "default": true
+}

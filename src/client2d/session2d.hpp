@@ -30,12 +30,15 @@ struct NewGame {
     std::string season;            // spring | summer | autumn | winter; empty: the world file's
     std::string belt;              // LR-166: the belt the village starts in (content/world/belts.json); empty: home
     std::string region, harsh;     // LR-189: content/ui/new_lineage.json regions / harshness ids ("": none)
+    std::string setting;           // LR-288: the world's setting (content/settings/<id>); "": the one in play
     static NewGame fromJson(const sim::Json& j, std::uint64_t fallbackSeed);
-    sim::Json toJson() const { return {{"seed", seed}, {"size", size}, {"season", season}, {"belt", belt}, {"region", region}, {"harsh", harsh}}; }
+    sim::Json toJson() const { return {{"seed", seed}, {"size", size}, {"season", season}, {"belt", belt}, {"region", region}, {"harsh", harsh}, {"setting", setting}}; }
 };
 
 // The sizes the new-game screen offers: [{id, size_m, families, people: [lo, hi]}].
 const sim::Json& worldSizes();
+// LR-288: the settings a world can start in: [{id, name, desc, tech, current}] (sim/data_fs listSettings).
+sim::Json settingsJson(const ViewText& t);
 // The new-game screen's choices: sizes and seasons (with names), the backstories (cards), defaults.
 sim::Json newGameOptions(const sim::Content& c, const ViewText& t, const NewGame& defaults);
 // The world file's config with the new game's choices put in.

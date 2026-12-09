@@ -1,0 +1,110 @@
+{
+ "id": "goblin_warren",
+ "species": "goblin",
+ "belt": "ashlands",
+ "names": {
+  "m": [
+   "Grik",
+   "Nix",
+   "Skab",
+   "Snot",
+   "Tikka",
+   "Vex",
+   "Wort",
+   "Zib",
+   "Krak",
+   "Fitch"
+  ],
+  "f": [
+   "Bix",
+   "Mib",
+   "Nuzza",
+   "Rikka",
+   "Skee",
+   "Tuzz",
+   "Vikka",
+   "Zizz"
+  ]
+ },
+ "speech": "squeaky",
+ "build_style": "cave",
+ "teach_aspects": [
+  "shadow",
+  "fire",
+  "poison"
+ ],
+ "forbid_aspects": [
+  "light"
+ ],
+ "norms": {
+  "theft": "clever",
+  "raiding": "honored",
+  "witchcraft": "allowed",
+  "tribute": "owed"
+ },
+ "intimacy": {
+  "adults_only": true,
+  "min_age_years": 18,
+  "marriage": "free_union",
+  "courtship": "free",
+  "premarital": "allowed",
+  "adultery": "allowed",
+  "divorce": "allowed"
+ },
+ "peoples": {
+  "default": {
+   "goblin": 0.9,
+   "orc": 0.05,
+   "half_orc": 0.05
+  }
+ },
+ "welcome": {
+  "goblin": 1.0,
+  "orc": 0.6,
+  "half_orc": 0.55,
+  "ogre": 0.5,
+  "troll": 0.3,
+  "human": 0.25,
+  "halfling": 0.2,
+  "gnome": 0.1,
+  "dwarf": 0.0,
+  "elf": 0.0,
+  "half_elf": 0.15,
+  "dragon": 0.3
+ },
+ "welcome_other": 0.3,
+ "faith": "hungry_grin",
+ "values": {
+  "wealth": 0.6,
+  "freedom": 0.5,
+  "kinship": 0.3,
+  "honor": -0.3,
+  "order": -0.4,
+  "hospitality": -0.4
+ },
+ "traditions": [
+  "haggling",
+  "raiding",
+  "festive_gatherings"
+ ],
+ "rites": {
+  "coming_of_age": "first_theft",
+  "marriage": "none",
+  "burial": "expose"
+ },
+ "food": {
+  "likes": [
+   "meat",
+   "mushrooms"
+  ],
+  "avoids": []
+ },
+ "place_names": [
+  "Ratholes",
+  "Muckpit",
+  "Sootwarren",
+  "Grinning Burrow"
+ ],
+ "_doc": "LR-288: Норы под пепельными холмами: торгуют всем, что плохо лежит, кланяются тому, кто сильнее, и хихикают вслед.",
+ "desc": "culture.goblin_warren.desc"
+}

@@ -1,0 +1,97 @@
+{
+ "_merge": true,
+ "terrain": {
+  "pulls": [
+   {
+    "belt": "ironpeaks",
+    "h": 0.8,
+    "m": 0.45,
+    "radius_km": 45,
+    "weight": 0.55,
+    "_doc": "LR-288: Железные пики"
+   },
+   {
+    "belt": "ashlands",
+    "h": 0.5,
+    "m": 0.15,
+    "radius_km": 50,
+    "weight": 0.55,
+    "_doc": "LR-288: Пепельные пустоши"
+   },
+   {
+    "belt": "greenwood",
+    "m": 0.78,
+    "radius_km": 45,
+    "weight": 0.55,
+    "_doc": "LR-288: Вечнолесье"
+   },
+   {
+    "belt": "heartland",
+    "h": 0.5,
+    "m": 0.45,
+    "radius_km": 45,
+    "weight": 0.3
+   },
+   {
+    "belt": "dales",
+    "h": 0.58,
+    "m": 0.5,
+    "radius_km": 35,
+    "weight": 0.4
+   },
+   {
+    "culture": "mountain_hold",
+    "h": 0.86,
+    "radius_km": 9,
+    "weight": 0.9
+   },
+   {
+    "culture": "gnome_warren",
+    "h": 0.72,
+    "radius_km": 6,
+    "weight": 0.6
+   },
+   {
+    "culture": "ogre_clan",
+    "h": 0.8,
+    "radius_km": 6,
+    "weight": 0.7
+   },
+   {
+    "institution": "lair",
+    "h": 0.92,
+    "radius_km": 8,
+    "weight": 0.95,
+    "_doc": "логово змея на пике"
+   },
+   {
+    "culture": "elven_court",
+    "m": 0.85,
+    "radius_km": 8,
+    "weight": 0.85
+   },
+   {
+    "culture": "dale_halflings",
+    "h": 0.6,
+    "m": 0.55,
+    "radius_km": 6,
+    "weight": 0.6
+   },
+   {
+    "culture": "orc_horde",
+    "h": 0.5,
+    "m": 0.2,
+    "radius_km": 8,
+    "weight": 0.6
+   }
+  ]
+ },
+ "poi": {
+  "kinds": [
+   {
+    "id": "mine",
+    "near_culture": "mountain_hold"
+   }
+  ]
+ }
+}

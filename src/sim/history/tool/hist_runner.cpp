@@ -15,6 +15,7 @@
 #include <string>
 #include <vector>
 
+#include "sim/data_fs.hpp"
 #include "sim/history/histgen.hpp"
 
 using namespace lr::sim::history;
@@ -30,12 +31,36 @@ void line(const HistResult& r, const char* preset) {
     for (const auto& e : r.errors) std::printf("  E %s\n", e.c_str());
 }
 
+// LR-288: the history of a setting: its layered view of the files the history reads (the setting's
+// layer over content/, sim/data_fs.hpp) written to a folder, which the run then reads as plain files.
+// Returns that folder's content/ ("" when the setting is unknown).
+std::string settingView(const std::string& content, const std::string& id) {
+    namespace fs = std::filesystem;
+    namespace data = lr::sim::data;
+    data::mount(content);
+    if (!data::setSetting(id)) return {};
+    data::reload();
+    const fs::path out = fs::temp_directory_path() / ("lr_hist_setting_" + id) / "content";
+    std::error_code ec;
+    fs::remove_all(out, ec);
+    auto copy = [&](const std::string& rel) {
+        const lr::sim::Json j = data::readJson(content + "/" + rel);
+        fs::create_directories((out / rel).parent_path());
+        std::ofstream((out / rel).string()) << j.dump(1);
+    };
+    for (const char* dir : {"history", "species/cultures", "culture/religions"})
+        for (const auto& n : data::listFiles(content + "/" + dir)) copy(std::string(dir) + "/" + n);
+    for (const char* f : {"culture/values.json", "culture/traditions.json", "ai/traits.json", "ai/knowledge.json", "ai/fate.json"}) copy(f);
+    return out.generic_string();
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
     std::string root = LR_SIM_SOURCE_DIR;
     std::string data = root + "/content/history", ai = root + "/content/ai", content = root + "/content", preset, out;
     long long seed = -1;
+    std::string settingId;   // LR-291: the fate reads it (fate.json "settings")
     int years = -1;
     bool selftest = false;
     for (int i = 1; i < argc; ++i) {
@@ -47,9 +72,18 @@ int main(int argc, char** argv) {
         else if (arg("--years")) years = std::stoi(argv[++i]);
         else if (arg("--preset")) preset = argv[++i];
         else if (arg("--out")) out = argv[++i];
+        else if (arg("--setting")) {   // LR-288: the setting's history (its cultures, faiths, kits)
+            const std::string view = settingView(content, argv[++i]);
+            if (view.empty()) {
+                std::fprintf(stderr, "unknown setting %s\n", argv[i]);
+                return 2;
+            }
+            content = view, data = view + "/history", ai = view + "/ai";
+            settingId = argv[i];
+        }
         else if (std::strcmp(argv[i], "--selftest") == 0) selftest = true;
         else {
-            std::fprintf(stderr, "usage: lr_hist_runner [--data DIR] [--ai DIR] [--content DIR|none] [--seed N] [--years N] [--preset NAME] [--out DIR] [--selftest]\n");
+            std::fprintf(stderr, "usage: lr_hist_runner [--data DIR] [--ai DIR] [--content DIR|none] [--seed N] [--years N] [--preset NAME] [--out DIR] [--setting ID] [--selftest]\n");
             return 2;
         }
     }
@@ -59,6 +93,7 @@ int main(int argc, char** argv) {
         loadGameCultures(base, content);
         loadFate(base, content);   // LR-289
     }
+    if (!settingId.empty()) base.world["history"]["setting"] = settingId;
     OJ presets = OJ::object();
     if (std::ifstream f(data + "/presets.json"); f) presets = OJ::parse(f);
     auto withPreset = [&](const std::string& name) {

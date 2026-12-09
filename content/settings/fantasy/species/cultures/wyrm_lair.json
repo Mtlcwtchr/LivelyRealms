@@ -1,0 +1,88 @@
+{
+ "id": "wyrm_lair",
+ "species": "dragon",
+ "belt": "ashlands",
+ "names": {
+  "m": [
+   "Ignarax",
+   "Vorthagul",
+   "Szarnoth"
+  ],
+  "f": [
+   "Ysvarra",
+   "Kaelthys",
+   "Mirrathax"
+  ]
+ },
+ "speech": "grand",
+ "build_style": "lair",
+ "teach_aspects": [
+  "fire",
+  "air",
+  "earth",
+  "metal"
+ ],
+ "forbid_aspects": [],
+ "norms": {
+  "tribute": "owed",
+  "theft": "crime"
+ },
+ "intimacy": {
+  "adults_only": true,
+  "min_age_years": 18,
+  "marriage": "none",
+  "courtship": "free",
+  "premarital": "allowed",
+  "adultery": "allowed",
+  "divorce": "allowed"
+ },
+ "peoples": {
+  "default": {
+   "dragon": 1.0
+  }
+ },
+ "welcome": {
+  "dragon": 0.5,
+  "goblin": 0.3,
+  "orc": 0.2,
+  "ogre": 0.2,
+  "troll": 0.1,
+  "human": 0.05,
+  "half_orc": 0.1,
+  "dwarf": 0.0,
+  "gnome": 0.0,
+  "halfling": 0.0,
+  "elf": 0.0,
+  "half_elf": 0.0
+ },
+ "welcome_other": 0.0,
+ "faith": "wyrm_hoard",
+ "values": {
+  "wealth": 0.9,
+  "freedom": 0.7,
+  "learning": 0.4,
+  "hospitality": -0.6,
+  "order": -0.2
+ },
+ "traditions": [
+  "omen_reading"
+ ],
+ "rites": {
+  "coming_of_age": "first_flight",
+  "marriage": "none",
+  "burial": "sky"
+ },
+ "food": {
+  "likes": [
+   "meat"
+  ],
+  "avoids": []
+ },
+ "place_names": [
+  "Emberpeak",
+  "Wyrmcrag",
+  "Ashen Spire"
+ ],
+ "_doc": "LR-288: Старый змей на вулкане и его сокровищница: всё, что блестит, принадлежит ему, а дань приносят сами.",
+ "desc": "culture.wyrm_lair.desc"
+}

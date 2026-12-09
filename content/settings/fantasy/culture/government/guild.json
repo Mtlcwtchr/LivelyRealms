@@ -1,0 +1,65 @@
+{
+ "_doc": "LR-288: правление сеттинга фэнтези (формат content/culture/government, LR-186).",
+ "kind": "government",
+ "id": "guild",
+ "belts": [],
+ "cultures": [
+  "free_city"
+ ],
+ "gov_type": "gov.guild.gov_type",
+ "about": "gov.guild.about",
+ "ruler": "gov.guild.ruler",
+ "council": "gov.guild.council",
+ "assembly": "gov.guild.assembly",
+ "offices": [
+  "gov.guild.office0",
+  "gov.guild.office1",
+  "gov.guild.office2",
+  "gov.guild.office3"
+ ],
+ "sphere": [
+  "store"
+ ],
+ "decree": [
+  "store",
+  "feast"
+ ],
+ "locks": [],
+ "water": "gov.guild.water",
+ "custom": {
+  "feast": 2
+ },
+ "custom_why": "gov.guild.custom",
+ "succession": {
+  "id": "guild",
+  "law": "gov.succ.law.guild",
+  "order": [
+   "named",
+   "children",
+   "spouse",
+   "siblings",
+   "kin"
+  ],
+  "children": "all",
+  "minors": true,
+  "majority": 16,
+  "regent": [
+   "mother",
+   "widow",
+   "uncle",
+   "eldest_kin"
+  ],
+  "funeral": "gov.succ.funeral.guild",
+  "council": {
+   "pass": 0.5,
+   "size": 7,
+   "law": 0.3,
+   "custom": -0.3,
+   "adult": 0.1,
+   "minor": -0.15,
+   "affinity": 0.6,
+   "respect": 0.4
+  },
+  "custom_hurt": 0.15
+ }
+}

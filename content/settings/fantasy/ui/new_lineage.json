@@ -1,0 +1,70 @@
+{
+ "_merge": true,
+ "founders": {
+  "heartland": [
+   {
+    "id": "hedge_knight",
+    "gift": "hardy",
+    "curse": "proud"
+   },
+   {
+    "id": "guild_master",
+    "gift": "handy",
+    "curse": "unscrupulous"
+   },
+   {
+    "id": "acolyte",
+    "gift": "pious",
+    "curse": "stubborn"
+   }
+  ],
+  "greenwood": [
+   {
+    "id": "ranger",
+    "gift": "hardy",
+    "curse": "loner"
+   },
+   {
+    "id": "druid",
+    "gift": "curious",
+    "curse": "fickle"
+   }
+  ],
+  "dales": [
+   {
+    "id": "brewer",
+    "gift": "sociable",
+    "curse": "gluttonous"
+   },
+   {
+    "id": "wanderer",
+    "gift": "curious",
+    "curse": "frail"
+   }
+  ],
+  "ironpeaks": [
+   {
+    "id": "runecarver",
+    "gift": "handy",
+    "curse": "stubborn"
+   },
+   {
+    "id": "delver",
+    "gift": "hardy",
+    "curse": "loner"
+   }
+  ],
+  "ashlands": [
+   {
+    "id": "warchief",
+    "gift": "hardy",
+    "curse": "proud"
+   },
+   {
+    "id": "shaman",
+    "gift": "pious",
+    "curse": "loner"
+   }
+  ]
+ }
+}

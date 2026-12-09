@@ -1,0 +1,65 @@
+{
+ "id": "human",
+ "tags": [
+  "folk"
+ ],
+ "sapience": 1.0,
+ "glyph": "h",
+ "body": {
+  "height_m": 1.72,
+  "mass_kg": 70,
+  "sprite_px": 20,
+  "night_vision": 0.0,
+  "speed_mult": 1.0,
+  "reach_mult": 1.0,
+  "pawn": {
+   "_doc": "LR-139: how the 2D pawn draws this kind (tools/game_2d/native/pixels2d.cpp)",
+   "hair_m": "short short cropped curly ponytail topknot bald",
+   "hair_f": "long long bun braids ponytail curly",
+   "beards": "full full stubble moustache goatee long"
+  }
+ },
+ "life": {
+  "adult_years": 14,
+  "elder_years": 60,
+  "lifespan_years": 60,
+  "fertility": 1.0,
+  "interbreed": {
+   "elf": "half_elf",
+   "orc": "half_orc",
+   "half_elf": "half_elf",
+   "half_orc": "half_orc"
+  }
+ },
+ "needs": {},
+ "diet": [
+  "any"
+ ],
+ "aptitudes": {},
+ "affinity": {},
+ "traits_pool": {},
+ "resist": {},
+ "weak": {},
+ "culture_default": "crown_village",
+ "relations_bias": {
+  "elf": 0.0,
+  "dwarf": 0.05,
+  "orc": -0.2,
+  "goblin": -0.25,
+  "ogre": -0.1,
+  "troll": -0.35,
+  "dragon": -0.5,
+  "halfling": 0.1,
+  "gnome": 0.05
+ },
+ "gifted_chance": 0.05,
+ "settlement_tag": "human",
+ "_doc": "LR-288: люди королевств — сами селятся (в античном сеттинге человек — только база народов).",
+ "settles": true,
+ "region": [
+  "heartland",
+  "dales",
+  "greenwood"
+ ],
+ "desc": "species.human.desc"
+}

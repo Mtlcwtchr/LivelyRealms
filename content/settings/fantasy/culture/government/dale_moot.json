@@ -1,0 +1,66 @@
+{
+ "_doc": "LR-288: правление сеттинга фэнтези (формат content/culture/government, LR-186).",
+ "kind": "government",
+ "id": "dale_moot",
+ "belts": [],
+ "cultures": [
+  "dale_halflings"
+ ],
+ "gov_type": "gov.dale_moot.gov_type",
+ "about": "gov.dale_moot.about",
+ "ruler": "gov.dale_moot.ruler",
+ "council": "gov.dale_moot.council",
+ "assembly": "gov.dale_moot.assembly",
+ "offices": [
+  "gov.dale_moot.office0",
+  "gov.dale_moot.office1",
+  "gov.dale_moot.office2",
+  "gov.dale_moot.office3"
+ ],
+ "sphere": [
+  "fields",
+  "store"
+ ],
+ "decree": [
+  "feast",
+  "store"
+ ],
+ "locks": [],
+ "water": "gov.dale_moot.water",
+ "custom": {
+  "feast": 4
+ },
+ "custom_why": "gov.dale_moot.custom",
+ "succession": {
+  "id": "dale_moot",
+  "law": "gov.succ.law.dale_moot",
+  "order": [
+   "named",
+   "children",
+   "spouse",
+   "siblings",
+   "kin"
+  ],
+  "children": "all",
+  "minors": true,
+  "majority": 33,
+  "regent": [
+   "mother",
+   "widow",
+   "uncle",
+   "eldest_kin"
+  ],
+  "funeral": "gov.succ.funeral.dale_moot",
+  "council": {
+   "pass": 0.5,
+   "size": 7,
+   "law": 0.3,
+   "custom": -0.3,
+   "adult": 0.1,
+   "minor": -0.15,
+   "affinity": 0.6,
+   "respect": 0.4
+  },
+  "custom_hurt": 0.15
+ }
+}

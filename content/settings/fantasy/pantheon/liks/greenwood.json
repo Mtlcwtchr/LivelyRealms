@@ -1,0 +1,110 @@
+{
+ "_doc": "LR-288: лики Сил пояса greenwood сеттинга фэнтези (формат content/pantheon/liks).",
+ "belt": "greenwood",
+ "liks": [
+  {
+   "id": "hornwarden",
+   "power": "wild",
+   "also": [
+    "moon_hunt"
+   ],
+   "character": {
+    "wrath": 0.6,
+    "mercy": 0.4,
+    "pride": 0.5,
+    "jealousy": 0.4,
+    "generosity": 0.5,
+    "cunning": 0.4,
+    "aloof": 0.6
+   },
+   "loves": [
+    "good_hunt",
+    "rite"
+   ],
+   "hates": [
+    "necromancy"
+   ],
+   "wants": [
+    "meat",
+    "honey"
+   ],
+   "epithets": [
+    "antlered"
+   ],
+   "rivals": [],
+   "allies": [
+    "silviel"
+   ],
+   "phase": 1
+  },
+  {
+   "id": "silviel",
+   "power": "moon_hunt",
+   "also": [
+    "love"
+   ],
+   "character": {
+    "wrath": 0.4,
+    "mercy": 0.6,
+    "pride": 0.5,
+    "jealousy": 0.5,
+    "generosity": 0.5,
+    "cunning": 0.5,
+    "aloof": 0.6
+   },
+   "loves": [
+    "good_hunt",
+    "sang_together",
+    "danced"
+   ],
+   "hates": [
+    "attacked_by_beast"
+   ],
+   "wants": [
+    "berries",
+    "honey"
+   ],
+   "epithets": [
+    "starlit"
+   ],
+   "rivals": [],
+   "allies": [
+    "hornwarden"
+   ],
+   "phase": 1
+  },
+  {
+   "id": "ysmer",
+   "power": "healing",
+   "also": [
+    "harvest"
+   ],
+   "character": {
+    "wrath": 0.2,
+    "mercy": 0.9,
+    "pride": 0.3,
+    "jealousy": 0.2,
+    "generosity": 0.8,
+    "cunning": 0.3,
+    "aloof": 0.4
+   },
+   "loves": [
+    "helped",
+    "gave_food"
+   ],
+   "hates": [
+    "attacked"
+   ],
+   "wants": [
+    "herbs",
+    "honey"
+   ],
+   "epithets": [
+    "greenhand"
+   ],
+   "rivals": [],
+   "allies": [],
+   "phase": 1
+  }
+ ]
+}

@@ -3463,6 +3463,8 @@ void fateDaily(Ctx& x) {
     v.seed = x.w.seed();
     v.now = x.day / 28.0;
     v.dt = every / 28.0;
+    v.crowdRef = fr.realmCrowdRef;
+    v.setting = data::setting();   // LR-288: what fate.json "settings" filter by   // the realm's towns are many times the history's hamlets
     std::map<EntityId, int> deaths;
     auto countDead = [&](const Character& c) {
         if (!c.body.alive && !c.isAnimal() && c.standing.deathDay > last && c.standing.deathDay <= x.day)
@@ -3740,9 +3742,10 @@ std::vector<std::string> realmLocKeys() {
     // LR-289: fate
     for (const char* c : {"breach", "summoning", "awakening", "earthquake", "long_winter", "drought", "horde", "plague",
                           "rising_dead", "divine_wrath", "comet", "prophecy", "strike", "strike_held", "spread",
-                          "threat_faded", "threat_slain", "threat_repelled", "cult_exposed", "order_founded", "order_falls"})
+                          "threat_faded", "threat_slain", "threat_repelled", "cult_exposed", "order_founded", "order_falls",
+                          "wyrm_wakes", "warband", "lich_rises"})
         k.push_back(std::string("chronicle.realm.fate_") + c);
-    for (const char* t : {"demon_host", "ancient_evil", "restless_dead", "horde", "plague"}) {
+    for (const char* t : {"demon_host", "ancient_evil", "restless_dead", "horde", "plague", "dragon", "orc_warband", "undead_legion"}) {
         k.push_back(std::string("fate.threat.") + t + ".name");
         k.push_back(std::string("cause.fate_") + t + ".name");
     }

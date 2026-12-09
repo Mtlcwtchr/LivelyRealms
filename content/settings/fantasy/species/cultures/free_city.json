@@ -1,0 +1,132 @@
+{
+ "id": "free_city",
+ "species": "human",
+ "belt": "heartland",
+ "names": {
+  "m": [
+   "Benedek",
+   "Corvin",
+   "Dario",
+   "Emeric",
+   "Lorens",
+   "Marten",
+   "Piet",
+   "Silvan",
+   "Tomas",
+   "Ulric"
+  ],
+  "f": [
+   "Aleit",
+   "Brigit",
+   "Clarine",
+   "Dorota",
+   "Greta",
+   "Liesel",
+   "Marit",
+   "Odile",
+   "Sabine",
+   "Wendel"
+  ]
+ },
+ "speech": "eloquent",
+ "build_style": "burgher",
+ "teach_aspects": [
+  "fire",
+  "water",
+  "earth",
+  "air",
+  "light",
+  "metal",
+  "life"
+ ],
+ "forbid_aspects": [
+  "death",
+  "blood"
+ ],
+ "norms": {
+  "necromancy": "crime",
+  "witchcraft": "frowned",
+  "theft": "crime"
+ },
+ "intimacy": {
+  "adults_only": true,
+  "min_age_years": 18,
+  "marriage": "monogamy",
+  "courtship": "free",
+  "premarital": "frowned",
+  "adultery": "frowned",
+  "divorce": "allowed",
+  "dowry": true
+ },
+ "peoples": {
+  "town": {
+   "human": 0.7,
+   "halfling": 0.08,
+   "dwarf": 0.08,
+   "gnome": 0.06,
+   "half_elf": 0.05,
+   "half_orc": 0.03
+  },
+  "default": {
+   "human": 0.75,
+   "halfling": 0.1,
+   "dwarf": 0.1,
+   "gnome": 0.05
+  }
+ },
+ "welcome": {
+  "human": 1.0,
+  "halfling": 0.85,
+  "dwarf": 0.85,
+  "gnome": 0.85,
+  "half_elf": 0.8,
+  "elf": 0.75,
+  "half_orc": 0.55,
+  "orc": 0.3,
+  "goblin": 0.3,
+  "ogre": 0.15,
+  "troll": 0.05,
+  "dragon": 0.0
+ },
+ "welcome_other": 0.55,
+ "faith": "dawn_church",
+ "values": {
+  "wealth": 0.6,
+  "craft": 0.5,
+  "learning": 0.3,
+  "freedom": 0.3,
+  "order": 0.2,
+  "tradition": -0.1
+ },
+ "traditions": [
+  "guild_charter",
+  "haggling",
+  "craft_pride",
+  "festive_gatherings",
+  "daily_prayer"
+ ],
+ "rites": {
+  "coming_of_age": "temple_naming",
+  "marriage": "oath_binding",
+  "burial": "inter"
+ },
+ "food": {
+  "likes": [
+   "bread",
+   "ale",
+   "cheese",
+   "fish",
+   "sausage"
+  ],
+  "avoids": []
+ },
+ "place_names": [
+  "Port Varen",
+  "Saltgate",
+  "Tollbridge",
+  "Coinmere",
+  "Lanternhaven"
+ ],
+ "_doc": "LR-288: Город гильдий и хартий: бургомистр, цеховой совет, рынок каждый день и деньги важнее крови.",
+ "desc": "culture.free_city.desc"
+}

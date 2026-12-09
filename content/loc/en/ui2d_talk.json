@@ -74,5 +74,19 @@
  "ui2d.talk.ask.help": "Asks for help",
  "ui2d.talk.ask.order": "Asks to make to order",
  "ui2d.talk.order.deliver": "Hand over the order",
- "ui2d.talk.order.place": "Order"
+ "ui2d.talk.order.place": "Order",
+ "ui2d.talk.answer.haggle": "Haggle",
+ "ui2d.talk.answer.appraise": "Size up the real price",
+ "ui2d.talk.answer.more_time": "Ask for more time",
+ "ui2d.talk.answer.ask_pay": "Ask to be paid",
+ "ui2d.talk.answer.demand_amends": "Demand amends",
+ "ui2d.talk.answer.ok": "worked",
+ "ui2d.talk.answer.fail": "failed",
+ "ui2d.talk.answer.worth": "fair worth",
+ "ui2d.talk.answer.pay": "pay",
+ "ui2d.talk.answer.days": "days",
+ "ui2d.talk.ask.hire": "Offers you work",
+ "ui2d.talk.hire.place": "Hire",
+ "ui2d.refused.answer_failed": "It did not work",
+ "ui2d.refused.answer_tried": "Already tried"
 }
