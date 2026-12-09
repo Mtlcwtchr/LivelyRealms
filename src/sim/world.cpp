@@ -606,6 +606,7 @@ Json World::toJson() const {
     }
     if (!fields_.empty() || !fields_.objectIntegrity.empty() || !fields_.pieceIntegrity.empty() || !fields_.weather.empty())
         out["fields"] = fields_.toJson(); // AL-115
+    if (!under_.empty()) out["underground"] = under_.toJson(); // LR-306
     if (sub_ != 0) out["sub"] = sub_;   // LR-209: saved between a tick's substeps
     return out;
 }
@@ -677,6 +678,8 @@ void World::loadJson(const Json& j) {
         for (auto it = j["modules"].begin(); it != j["modules"].end(); ++it) modules_[it.key()] = *it;
     fields_ = WorldFields{}; // AL-115
     if (j.contains("fields")) fields_.fromJson(j["fields"]);
+    under_ = Underground{}; // LR-306
+    if (j.contains("underground")) under_.fromJson(j["underground"]);
     migratePeoples(*this); // LR-166: an old save's kinds and cultures to today's ids
     // LR-210: a save from another calendar (before it, 360 days a year): the
     // day of the year and everyone's age in years are kept.
