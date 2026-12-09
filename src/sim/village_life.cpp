@@ -347,10 +347,7 @@ void marriedDaily(World& w, Character& c, const VillageLifeRules& r) {
 
 void betroth(World& w, Character& a, Character& b) {
     setPair(w, a, b, "betrothed", true);
-    memo(w, a, "betrothed", b.id, 0.6, 0.8);
-    memo(w, b, "betrothed", a.id, 0.6, 0.8);
-    moodlet(w, a, "in_love");
-    moodlet(w, b, "in_love");
+    // LR-294: what the pair keeps of it is the event node's (catalog/evt_life.json evt_life_betrothal)
     w.chronicle("betrothal", {a.id, b.id}, "chronicle.village.betrothal", {{"a", a.id}, {"b", b.id}});
 }
 
@@ -372,10 +369,7 @@ void wed(World& w, Character& a, Character& b, const VillageLifeRules& r) {
         moveToFamily(w, *mover, fam, stayer->status.role == "head" ? "spouse" : "kin");
         if (r.takeFamilyName) mover->name = withFamilyName(mover->name, w.families()[fam].name);
     }
-    memo(w, a, "married_to", b.id, 0.7, 0.9);
-    memo(w, b, "married_to", a.id, 0.7, 0.9);
-    moodlet(w, a, "in_love");
-    moodlet(w, b, "in_love");
+    // LR-294: the memories and the joy are the event node's (evt_life_wedding)
     w.chronicle("wedding", {a.id, b.id}, "chronicle.village.wedding",
                 {{"a", a.id}, {"b", b.id}, {"family", fam}, {"moved", mover->id}});
 }
@@ -510,9 +504,10 @@ bool onBirth(World& w, const Event& e) {
     Rng rng = w.rng(mother->id, "village:birth");
     memo(w, *mother, "gave_birth", kNone, 0.5, 0.8);
     if (rng.chance(r.stillbirth)) {
-        moodlet(w, *mother, "grieving");
-        if (father && father->body.alive) moodlet(w, *father, "grieving");
-        w.chronicle("stillbirth", {mother->id}, "chronicle.village.stillbirth",
+        // LR-294: the parents' grief is the event node's (evt_life_stillbirth)
+        std::vector<EntityId> parents{mother->id};
+        if (father) parents.push_back(father->id);
+        w.chronicle("stillbirth", parents, "chronicle.village.stillbirth",
                     {{"mother", mother->id}, {"father", e.b}});
     } else {
         const int n = rng.chance(r.twins) ? 2 : 1;
@@ -521,12 +516,7 @@ bool onBirth(World& w, const Event& e) {
             mother = w.character(e.a);
             father = e.b == kNone ? nullptr : w.character(e.b);
             const Character* child = w.character(cid);
-            memo(w, *mother, "child_born", cid, 0.8, 0.9);
-            moodlet(w, *mother, "new_parent");
-            if (father && father->body.alive) {
-                memo(w, *father, "child_born", cid, 0.8, 0.9);
-                moodlet(w, *father, "new_parent");
-            }
+            // LR-294: the parents' memory and joy are the event node's (evt_life_birth)
             w.chronicle("birth", {cid, mother->id, e.b}, "chronicle.village.birth",
                         {{"child", cid}, {"mother", mother->id}, {"father", e.b}, {"sex", std::string(1, child->body.sex)},
                          {"dynasty", child->status.dynasty}, {"twin", n > 1}});

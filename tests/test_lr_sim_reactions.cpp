@@ -153,3 +153,29 @@ TEST(lr_reactions_event_node_on_chronicle_is_remembered) {
     for (const auto& m : ps[0]->memory) kept |= m.type == "saw_omen";
     CHECK(kept);
 }
+
+// LR-294: what a pair or the parents keep of a wedding or a birth is the event node's roles
+// (content/ai/catalog/evt_life.json), not the daily pass's code: the memory is about the other one
+// (or the child), the mood comes with it.
+TEST(lr_reactions_life_events_give_roles_their_memory_and_mood) {
+    World w = realWorld();
+    auto ps = adults(w);
+    CHECK(ps.size() >= 3);
+    if (ps.size() < 3) return;
+    Character& a = *ps[0];
+    Character& b = *ps[1];
+    Character& kid = *ps[2];
+    auto aboutWhom = [](const Character& c, const std::string& type) {
+        for (auto it = c.memory.rbegin(); it != c.memory.rend(); ++it)
+            if (it->type == type) return it->who.empty() ? kNone : it->who.front();
+        return EntityId(kNone);
+    };
+    w.chronicle("wedding", {a.id, b.id}, "chronicle.village.wedding", {});
+    CHECK(aboutWhom(a, "married_to") == b.id);
+    CHECK(aboutWhom(b, "married_to") == a.id);
+    CHECK(a.hasMoodlet("in_love", w.now()) && b.hasMoodlet("in_love", w.now()));
+    w.chronicle("birth", {kid.id, a.id, b.id}, "chronicle.village.birth", {});
+    CHECK(aboutWhom(a, "child_born") == kid.id && aboutWhom(b, "child_born") == kid.id);
+    CHECK(aboutWhom(kid, "child_born") == kNone);
+    CHECK(a.hasMoodlet("new_parent", w.now()) && !kid.hasMoodlet("new_parent", w.now()));
+}
