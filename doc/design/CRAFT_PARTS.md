@@ -161,3 +161,33 @@ origin/owner партии, распознанный архетип, ключи �
   Куски — отдельные вещи в `OpResult::pieces` (`out` = первый). `butcher` ждёт тел существ (F7).
 - **join** (`sew`) — куски одной зоны + нить (`binder_tags`) → оболочка `shell` по обхвату зоны, вся ткань в ней,
   `joint` по прочности нити.
+
+## 8. F5: рецепты как шаблоны сборки (LR-281)
+
+Код: `src/sim/craft/part_recipe.*` (ядро без World), `src/sim/craft_parts_sim.*` (верстак, книга у персонажа, NPC).
+Данные: `content/ai/craft/part_recipes.json`, тексты `content/loc/*/part_recipes.json`. Тесты:
+`tests/test_lr_sim_part_recipe.cpp` (`lr_sim_tests lr_part_recipe`).
+
+- **Рецепт** (`PartRecipe`) = слоты в формате `assembly_patterns`: роль, виды частей, теги материала (any-of), размеры
+  (выученный слот: значение ± `size_tolerance`), число, операция крепления к более раннему слоту (`on`, поверхности,
+  точка, узор), теги связки. Id = хэш строения (роли, виды, крепления), без материалов: щит из дуба и из сосны —
+  один рецепт, теги слота при повторе расширяются.
+- **Учёба**: `PartWork` — ручная сборка (база + шаги OpInput). `learnPartRecipe` по §17: первый успех — последний
+  шаг и треть остальных, дальше по обрывку; целиком при мастерстве или после `recipe_book.hand_repeats` ручных
+  сборок. Fast-craft (`canFast`): игрок — только руками (LR-191), NPC — по мастерству.
+- **Повтор**: `fillRecipe` берёт куски «как есть», иначе формует сырьё в вид слота (`shape_from_raw`: время,
+  множитель качества, `kind_tags`, `yield`) — упрощение до F1b, затем `runPartRecipe` катит каждый шаг через `runOp`.
+  `planPartRecipe` — то же без бросков (прогноз и проверка ИИ), отдаёт будущий архетип и функции.
+- **Варианты**: слот с несколькими видами (голова: lump | spike | plate) даёт разные вещи; `kindVariants` /
+  `withVariant`, id вида `pr_head_on_shaft#s2=spike`.
+- **NPC**: стартовые шаблоны ремесла по навыку (`npc.skill_patterns`, мастерство = навык) видны без записи в книгу,
+  в книгу попадают при первом использовании. Акты: `craftp:<part form>` (GOAP, `has:<item>+1`, если архетип — вещь
+  сима; заказы находят его как производителя) и `craftp_fn:<fn>` (цель по функции, не GOAP: для HTN и задач).
+  Факторы `part_recipe:<form>` / `part_recipe:fn.<fn>` и `part_fn:<fn>`. Ответ кэшируется на тик.
+- **Котёл**: `MixRecipe` — слоты ингредиентов по тегам + шаги смеси (cut/grind/heat/soak/infuse/ferment/dry/calcine/
+  rest/strain/distill), `runMixRecipe` повторяет блюдо из подходящих материалов; команда `pot_fast`.
+- **Сим**: `CraftState.things` (вещи из частей, сохраняются), `parts`, `mixes`; верстак `work` не сохраняется.
+  Команды: `parts_begin {piece, role}`, `parts_step {op}`, `parts_finish`, `parts_cancel`, `parts_fast {recipe, count}`,
+  `parts_rename`, `pot_fast`. Куски: `inv:<item>`, `made:<n>`, `thing:<n>` (+ `kind`, `size`, `count`).
+- Не сделано: окно верстака (F4), настоящие преобразования вместо `shape_from_raw` (F1b), цель Utility «нужен block»
+  в goals.json (механизм есть, контент — отдельным решением, чтобы не менять поведение деревни).

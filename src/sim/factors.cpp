@@ -8,6 +8,7 @@
 
 #include "sim/building.hpp"
 #include "sim/combat_bridge.hpp"
+#include "sim/craft_parts_sim.hpp"
 #include "sim/need_tiers.hpp"
 #include "sim/news.hpp"
 #include "sim/village_life.hpp"
@@ -116,6 +117,18 @@ const std::vector<Entry>& table() {
         {def("knows", true, false, "skill", "1 with the knowledge"),
          [](const EvalCtx&, const Character& c, const std::string& k, const std::string&) -> double {
              return c.knowledge.count(k) ? 1.0 : 0.0;
+         }},
+        // LR-281: recipes as assembly templates (craft_parts_sim.hpp)
+        {def("part_recipe", true, false, "",
+             "1 when a fast-craftable template makes the part form (part_recipe:<form>) or a thing with "
+             "the function (part_recipe:fn.<fn>) from what is carried now"),
+         [](const EvalCtx& x, const Character& c, const std::string& k, const std::string&) -> double {
+             const bool byFn = k.rfind("fn.", 0) == 0;
+             return partRecipeFor(x.w, c, byFn ? k.substr(3) : k, byFn).empty() ? 0.0 : 1.0;
+         }},
+        {def("part_fn", true, false, "", "best value of the function among the things made from parts carried"),
+         [](const EvalCtx& x, const Character& c, const std::string& k, const std::string&) -> double {
+             return partFnHave(x.w, c, k);
          }},
         {def("reputation", true, false, "", "standing in the named reputation"),
          [](const EvalCtx&, const Character& c, const std::string& k, const std::string&) -> double {
