@@ -527,7 +527,24 @@
     "meadow": 0.6,
     "marsh": 0.0
    },
-   "settlement_scheme": "hamlet"
+   "settlement_scheme": "hamlet",
+   "proto": {
+    "values": {
+     "kinship": 0.2,
+     "piety": 0.15
+    },
+    "traditions": [
+     "hospitality"
+    ],
+    "orders": {
+     "rule": "elders",
+     "succession": "eldest_son",
+     "law_theft": "blood_price",
+     "law_murder": "feud",
+     "lineage": "patrilineal",
+     "residence": "patrilocal"
+    }
+   }
   },
   "greenwood": {
    "names": {
@@ -672,7 +689,24 @@
     "meadow": 0.6,
     "marsh": 0.0
    },
-   "settlement_scheme": "hamlet"
+   "settlement_scheme": "hamlet",
+   "proto": {
+    "values": {
+     "nature": 0.3,
+     "freedom": 0.15
+    },
+    "traditions": [
+     "ancestor_rites"
+    ],
+    "orders": {
+     "rule": "elders",
+     "succession": "elective_kin",
+     "law_theft": "blood_price",
+     "law_murder": "feud",
+     "lineage": "patrilineal",
+     "residence": "patrilocal"
+    }
+   }
   },
   "dales": {
    "names": {
@@ -821,7 +855,24 @@
     "meadow": 0.6,
     "marsh": 0.0
    },
-   "settlement_scheme": "hamlet"
+   "settlement_scheme": "hamlet",
+   "proto": {
+    "values": {
+     "hospitality": 0.25,
+     "kinship": 0.2
+    },
+    "traditions": [
+     "festive_gatherings"
+    ],
+    "orders": {
+     "rule": "elders",
+     "succession": "equal_heirs",
+     "law_theft": "blood_price",
+     "law_murder": "feud",
+     "lineage": "patrilineal",
+     "residence": "patrilocal"
+    }
+   }
   },
   "ironpeaks": {
    "names": {
@@ -978,7 +1029,24 @@
     "meadow": 0.6,
     "marsh": -0.3
    },
-   "settlement_scheme": "hamlet"
+   "settlement_scheme": "hamlet",
+   "proto": {
+    "values": {
+     "craft": 0.25,
+     "tradition": 0.2
+    },
+    "traditions": [
+     "craft_pride"
+    ],
+    "orders": {
+     "rule": "elders",
+     "succession": "seniority",
+     "law_theft": "blood_price",
+     "law_murder": "feud",
+     "lineage": "patrilineal",
+     "residence": "patrilocal"
+    }
+   }
   },
   "ashlands": {
    "names": {
@@ -1127,7 +1195,24 @@
     "forest": -0.6,
     "marsh": -0.6
    },
-   "settlement_scheme": "hamlet"
+   "settlement_scheme": "hamlet",
+   "proto": {
+    "values": {
+     "martial": 0.3,
+     "freedom": 0.15
+    },
+    "traditions": [
+     "raiding"
+    ],
+    "orders": {
+     "rule": "war_chief",
+     "succession": "elective_kin",
+     "law_theft": "blood_price",
+     "law_murder": "feud",
+     "lineage": "patrilineal",
+     "residence": "patrilocal"
+    }
+   }
   }
  },
  "overrides": {

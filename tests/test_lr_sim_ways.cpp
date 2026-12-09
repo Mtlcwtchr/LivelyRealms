@@ -8,6 +8,7 @@
 #include "framework.hpp"
 #include "sim/ai.hpp"
 #include "sim/culture.hpp"
+#include "sim/data_fs.hpp"
 #include "sim/governance.hpp"
 #include "sim/ways.hpp"
 #include "sim/worldgen.hpp"
@@ -142,5 +143,34 @@ TEST(lr_ways_save_keeps_the_back_story) {
             const auto* n = runtimeName("faith", it.key(), "ru");
             if (it.value().value("kind", std::string()) == "born") CHECK(n != nullptr && !n->empty());
         }
+    }
+}
+
+// LR-288: a setting's layer gives the history its own cultures, governments and proto kits:
+// the start out of the back-story works in the fantasy setting both ways
+TEST(lr_ways_fantasy_setting_starts_from_its_back_story) {
+    struct Unmount {
+        ~Unmount() {
+            data::mount("");
+            data::reload();
+        }
+    } um;
+    const std::string kContent = kRoot + "/content";
+    data::mount(kContent);
+    CHECK(data::setSetting("fantasy"));
+    data::reload();
+    const Content c = Content::load(kContent + "/ai");
+    for (const auto& [id, cd] : c.peoples.cultures) CHECK_EQ(canonOrders(c, id).size(), ordersDef(c).slots.size());
+    for (bool historic : {true, false}) {
+        Json cfg = loadJsonFile(kContent + "/sim/test_world.json");
+        cfg["historic_orders"] = historic;
+        cfg["history_years"] = 100;
+        World w = makeTestWorld(c, cfg, 31);
+        const HistoryStart hs = applyHistoryStart(w, cfg);
+        if (!hs.error.empty()) std::printf("  fantasy history: %s\n", hs.error.c_str());
+        CHECK(hs.ran);
+        const Settlement& s = home(w);
+        if (historic) CHECK(settlementOrders(w, s.id) == canonOrders(c, s.culture));
+        else CHECK(!settlementOrders(w, s.id).empty());
     }
 }

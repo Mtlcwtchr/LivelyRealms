@@ -62,5 +62,15 @@
    "respect": 0.4
   },
   "custom_hurt": 0.15
+ },
+ "orders": {
+  "rule": "assembly",
+  "succession": "equal_heirs",
+  "council": "elders",
+  "assembly": "heads",
+  "law_theft": "blood_price",
+  "law_murder": "blood_price",
+  "lineage": "patrilineal",
+  "residence": "patrilocal"
  }
 }

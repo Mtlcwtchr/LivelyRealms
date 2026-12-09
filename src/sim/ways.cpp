@@ -189,6 +189,44 @@ Json nameOf(const OJ& name, const OJ& kits, const OJ& gameCultures) {
 
 Json toJson(const OJ& o) { return Json::parse(o.dump()); }
 
+// a content file through the data layers (a setting, mods), in its own key order when the top
+// layer replaces the file (the history walks some objects in file order); a merged one by keys
+OJ readLayered(const std::string& path) {
+    std::string text;
+    if (data::readText(path, text) && text.find("\"_merge\"") == std::string::npos) return OJ::parse(text);
+    return OJ::parse(data::readJson(path).dump());
+}
+
+// the history's inputs out of the game's content as it is mounted (LR-288: the setting's layer)
+history::HistInput layeredInput(const std::string& root) {
+    history::HistInput in;
+    in.world = readLayered(root + "/history/world.json");
+    in.rules = readLayered(root + "/history/" + in.world.at("history").value("rules", std::string("history_rules.json")));
+    in.cultures = readLayered(root + "/history/cultures.json");
+    in.traits = readLayered(root + "/ai/traits.json");
+    in.knowledge = readLayered(root + "/ai/knowledge.json");
+    OJ g = OJ::object();
+    for (const char* k : {"cultures", "religions", "governments", "traditions"}) g[k] = OJ::object();
+    auto dir = [&](const std::string& d, const char* key) {
+        for (const auto& f : data::listFiles(root + "/" + d)) {
+            if (f.empty() || f[0] == '_') continue;
+            OJ j = readLayered(root + "/" + d + "/" + f);
+            const std::string id = j.contains("id") && j.at("id").is_string() ? j.at("id").get<std::string>() : fs::path(f).stem().string();
+            g[key][id] = std::move(j);
+        }
+    };
+    dir("species/cultures", "cultures");
+    dir("culture/religions", "religions");
+    dir("culture/government", "governments");
+    g["values"] = readLayered(root + "/culture/values.json").at("values");
+    const OJ tj = readLayered(root + "/culture/traditions.json");
+    for (const auto& t : tj.at("traditions")) g["traditions"][t.at("id").get<std::string>()] = t.value("values", OJ::object());
+    if (data::exists(root + "/culture/orders.json")) g["orders"] = readLayered(root + "/culture/orders.json");
+    in.game = std::move(g);
+    if (data::exists(root + "/ai/fate.json")) in.fate = readLayered(root + "/ai/fate.json");   // LR-289
+    return in;
+}
+
 // a faith of the history as a faith of the game: a sect or a blend starts from its base faith
 // (holy days, burial, clergy, magic), a born faith from nothing; the history's rites, sins,
 // values, zeal and tolerance over it
@@ -347,8 +385,7 @@ HistoryStart applyHistoryStart(World& w, const Json& cfg) {
     const std::string culture = home->culture;
     const std::string root = fs::path(w.content().dir).parent_path().string();
     try {
-        history::HistInput in = history::loadHistInput(root + "/history", root + "/ai/traits.json", root + "/ai/knowledge.json");
-        history::loadGameCultures(in, root);
+        history::HistInput in = layeredInput(root);
         const OJ& gc = in.game.at("cultures");
         if (!gc.contains(culture)) {
             res.error = "the history does not know " + culture;

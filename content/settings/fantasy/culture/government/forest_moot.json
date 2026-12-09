@@ -62,5 +62,15 @@
    "respect": 0.4
   },
   "custom_hurt": 0.15
+ },
+ "orders": {
+  "rule": "chief",
+  "succession": "elective_kin",
+  "council": "priests",
+  "assembly": "free",
+  "law_theft": "blood_price",
+  "law_murder": "blood_price",
+  "lineage": "patrilineal",
+  "residence": "patrilocal"
  }
 }

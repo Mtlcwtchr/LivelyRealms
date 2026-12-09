@@ -61,5 +61,15 @@
    "respect": 0.4
   },
   "custom_hurt": 0.15
+ },
+ "orders": {
+  "rule": "chief",
+  "succession": "eldest_son",
+  "council": "elders",
+  "assembly": "warriors",
+  "law_theft": "blood_price",
+  "law_murder": "feud",
+  "lineage": "patrilineal",
+  "residence": "patrilocal"
  }
 }
