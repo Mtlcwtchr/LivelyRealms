@@ -4,10 +4,14 @@
 // leader or the player's WASD - and join what the leader does.
 
 #include <algorithm>
+#include <filesystem>
+#include <fstream>
 #include <map>
 
 #include "framework.hpp"
 #include "sim/ai.hpp"
+#include "sim/bt.hpp"
+#include "sim/influences.hpp"
 #include "sim/social_chain.hpp"
 #include "sim/worldgen.hpp"
 
@@ -157,6 +161,50 @@ TEST(lr_sim_social_kiss_accepted_both_play_it) {
     CHECK(hasMoodlet(y, "kissed", w.now()));
     CHECK(!y.ai.social.active());
     CHECK(dist(x.pos, y.pos) <= 3.0);
+}
+
+// LR-269: the actor's side is its act's behaviour tree (bt.json "social", leaf duty:social); at the
+// end the act's effects and its influence nodes (reactions of others) fire once, with the target.
+TEST(lr_sim_social_chain_runs_as_the_actors_tree) {
+    const BtBook& book = btBook(realContent());
+    const auto tree = book.trees.find("social");
+    CHECK(tree != book.trees.end());
+    if (tree == book.trees.end()) return;
+    CHECK(tree->second.seq.size() == 1 && tree->second.seq.front().leaf == "duty:social");
+    Content ct = realContent();
+    const std::string dir = (std::filesystem::temp_directory_path() / "lr_social_bt").string();
+    std::filesystem::create_directories(dir);
+    std::ofstream(dir + "/reactions.json") << R"({"reactions": [{"id": "r_test_kiss_seen", "kind": "test_kiss_seen"}]})";
+    ct.influences = std::make_shared<const InfluenceGraph>(loadInfluences(dir, {}));
+    for (auto& [id, d] : ct.interactions)
+        if (id == "kiss") d.influences = {"r_test_kiss_seen"};
+    static int fired = 0;
+    static EntityId firedOn = kNone;
+    onInfluence("test_kiss_seen", [](World&, Character&, const InteractionDef& d, WorldObject*, Character* other,
+                                      const InfluenceNode& n) {
+        if (d.id == "kiss" && n.id == "r_test_kiss_seen") {
+            ++fired;
+            firedOn = other ? other->id : kNone;
+        }
+    });
+    static const Json cfg = loadJsonFile(std::string(LR_SIM_SOURCE_DIR) + "/content/sim/test_world.json");
+    World w = makeTestWorld(ct, cfg, 7);
+    installAi(w);
+    auto [a, b] = pair(w);
+    CHECK(a && b);
+    if (!a || !b) return;
+    const EntityId A = a->id, B = b->id;
+    calm(*a);
+    calm(*b);
+    fond(*b, *a, 1.0);
+    fond(*a, *b, 1.0);
+    b->pos = {a->pos.x + 3.0, a->pos.y};
+    std::string why;
+    CHECK(beginSocial(w, *a, *b, *w.content().interaction("kiss"), why));
+    runUntil(w, 8, [&] { return !w.character(A)->ai.social.active(); });
+    CHECK(hasMoodlet(*w.character(A), "kissed", w.now()));
+    CHECK_EQ(fired, 1);
+    CHECK(firedOn == B);
 }
 
 TEST(lr_sim_social_refusal_is_the_targets_act) {

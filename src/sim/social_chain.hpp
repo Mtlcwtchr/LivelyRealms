@@ -139,6 +139,11 @@ enum class SocialStep {
     Failed   // the actor's act failed: refused, broken, no place (why)
 };
 SocialStep tickSocial(World& w, Character& c, std::string& why);
+// LR-269: the leaf duty:social of the actor's tree (bt.json "social"): tickSocial of the actor's
+// side, Running/Success/Failure; socialDutyWhy() names the last failure for the plan's replan.
+enum class BtStatus;
+BtStatus socialDuty(World& w, Character& c);
+const std::string& socialDutyWhy();
 
 // Breaks the chain `c` is in (both sides). The actor side, when it is the
 // partner, fails with `why` at its next tick.

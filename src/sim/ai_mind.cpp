@@ -710,19 +710,28 @@ void thinkCharacter(World& w, Character& c) {
     // target and a follower wait on it); its end hands the act back to the plan.
     // LR-266: a talk circle holds the body of an NPC in it (its host drives it, also from a chain)
     const bool inCircle = tickCircle(w, c);
+    if (c.ai.social.active() && c.ai.social.role == "actor") {
+        // LR-269: the actor's side is its plan act's behaviour tree (bt.json "social", leaf duty:social)
+        const BtBook& book = btBook(w.content());
+        const auto tree = book.trees.find("social");
+        const BtStatus st = tree != book.trees.end() ? tickBt(w, c, tree->second) : socialDuty(w, c);
+        if (st == BtStatus::Running) return;
+        c.ai.fsm.btStep = 0;
+        const std::string why = socialDutyWhy();
+        if (st == BtStatus::Success && ai.goal.valid()) finishAction(w, c);
+        if (st == BtStatus::Failure && ai.goal.valid()) {
+            if (why.rfind("refused:", 0) == 0 && ai.goal.source == "player") dropGoal(w, c, why, true); // asked once
+            else replanStep(w, c, why);
+        }
+        return; // the next act starts at the next tick
+    }
     if (c.ai.social.active()) {
+        // the target and a follower are held by the actor's side (a reaction to being asked, not a plan of theirs)
         std::string why;
-        const bool actor = c.ai.social.role == "actor";
         // AL-73: one talked to over their work hears it and works on
         const bool aside = c.ai.social.role == "target" && c.ai.social.aside;
         const SocialStep st = tickSocial(w, c, why);
         if (st == SocialStep::Running && !aside) return;
-        if (actor && st == SocialStep::Done && ai.goal.valid()) finishAction(w, c);
-        if (actor && st == SocialStep::Failed && ai.goal.valid()) {
-            if (why.rfind("refused:", 0) == 0 && ai.goal.source == "player") dropGoal(w, c, why, true); // asked once
-            else replanStep(w, c, why);
-        }
-        if (actor) return; // the next act starts at the next tick
     }
     if (inCircle) return;
     if (c.controller.isPlayer()) playerThink(w, c);
