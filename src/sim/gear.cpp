@@ -11,6 +11,7 @@
 #include "sim/character.hpp"
 #include "sim/content.hpp"
 #include "sim/regional.hpp"
+#include "sim/taste.hpp"
 #include "sim/world.hpp"
 
 namespace lr::sim {
@@ -310,6 +311,7 @@ void dressTick(World& w) {
         if (!c.body.alive || c.isAnimal() || c.inventory.empty()) continue;
         if (c.controller.isPlayer() && !start) continue;   // the player dresses his person himself
         wearAll(*R, c);
+        tasteDress(w, c);   // LR-273: the liked of what is carried, the liked weapon in hand
     }
 }
 

@@ -38,6 +38,7 @@ struct Order {
     int price = 0, advance = 0, paid = 0;
     Tick posted = 0, due = 0;
     std::string status = "asked"; // asked | open | done | refused | broken
+    std::vector<std::string> wish; // LR-273: make: what the client asks of the thing ("blade+", "showy-")
 };
 
 // The catalog act `maker` can plan that yields `item` ("" = it cannot make it now).

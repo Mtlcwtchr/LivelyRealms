@@ -304,6 +304,15 @@ Json talkJson(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, E
             pj["what"] = t.name("item", pa->value("item", std::string())) + " x" + std::to_string(pa->value("n", 1)) + ", " +
                          std::to_string(pa->value("price", 0)) + " " + t.name("item", "coin");
         if (pa->contains("task") && !hire) pj["what"] = t.name("task", pa->value("task", std::string()));
+        if (const auto wi = pa->find("wish"); wi != pa->end() && wi->is_array() && !wi->empty()) {
+            std::string ws; // LR-273: what the client asks of the thing
+            for (const Json& x : *wi) {
+                const std::string a = x.is_string() ? x.get<std::string>() : std::string();
+                if (a.size() < 2) continue;
+                ws += (ws.empty() ? "" : ", ") + text(t, "taste.axis." + a.substr(0, a.size() - 1) + (a.back() == '-' ? ".neg" : ".pos"));
+            }
+            if (!ws.empty()) pj["what"] = pj.value("what", std::string()) + " (" + ws + ")";
+        }
         // LR-286: what the player's answers changed, and the answers open to the player's person
         if (pa->contains("due_days")) pj["due_days"] = pa->value("due_days", 0);
         if (pa->value("pay", 0) > 0) pj["pay"] = pa->value("pay", 0);
@@ -328,7 +337,15 @@ Json talkJson(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, E
                           {"paid", o.paid},
                           {"days_left", std::max<Tick>(0, (o.due - w.now() + kTicksPerDay - 1) / kTicksPerDay)},
                           {"mine", o.maker == me->id},
-                          {"can_deliver", o.maker == me->id && o.kind == "make" && me->has(o.item) >= o.n}});
+                          {"can_deliver", o.maker == me->id && o.kind == "make" && me->has(o.item) >= o.n},
+                          {"wish", [&] { // LR-273: what the client asked of the thing
+                               Json ws = Json::array();
+                               for (const auto& x : o.wish)
+                                   if (x.size() > 1)
+                                       ws.push_back(text(t, "taste.axis." + x.substr(0, x.size() - 1) +
+                                                                (x.back() == '-' ? ".neg" : ".pos")));
+                               return ws;
+                           }()}});
         }
         j["orders"] = os;
         Json can = Json::array();

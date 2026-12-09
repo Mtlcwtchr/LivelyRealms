@@ -9,6 +9,10 @@
 
 #include "framework.hpp"
 #include "sim/ai.hpp"
+#include "sim/combat_bridge.hpp"
+#include "sim/gear.hpp"
+#include "sim/orders.hpp"
+#include "sim/player_asks.hpp"
 #include "sim/taste.hpp"
 #include "sim/trade.hpp"
 #include "sim/worldgen.hpp"
@@ -318,7 +322,7 @@ TEST(lr_sim_taste_eat_in_the_world) {
 // --- T3: the tavern ---------------------------------------------------------------------
 
 namespace {
-std::string coinOf(const Content& ct) {
+std::string coinIdOf(const Content& ct) {
     for (const auto& [id, d] : ct.items)
         if (std::find(d.tags.begin(), d.tags.end(), "money") != d.tags.end()) return id;
     return "";
@@ -373,7 +377,7 @@ TEST(lr_sim_taste_tavern_choice_tip_and_knowledge) {
     CHECK(placeScore(w, *guest, a, 30.0) < before);
     guest->tasteLife.places.erase(a.id);
     // a meal of the loved dish: a tip in coin when it pleased enough, the place remembered
-    const std::string coin = coinOf(ct);
+    const std::string coin = coinIdOf(ct);
     guest->inventory[coin] = 20;
     b.inventory[coin] = 0;
     guest->tasteLife.recent.clear();
@@ -404,4 +408,238 @@ TEST(lr_sim_taste_tavern_choice_tip_and_knowledge) {
     CHECK(back.tasteLife.visits == guest->tasteLife.visits);
     Json jb = b;
     CHECK(jb.get<Character>().tasteLife.known == b.tasteLife.known);
+}
+
+// --- T4: gear and orders ------------------------------------------------------------------
+
+namespace {
+bool tracedT(const Character& c, const std::string& code) {
+    return std::any_of(c.ai.trace.begin(), c.ai.trace.end(), [&](const TraceEntry& e) { return e.code == code; });
+}
+} // namespace
+
+TEST(lr_sim_taste_gear_dress_and_wield) {
+    World w = realWorld();
+    const Content& ct = w.content();
+    const TasteRules* R = tasteRules(ct);
+    const GearRules* G = gearRules(ct);
+    CHECK(R && !R->gear.empty() && G);
+    if (!R || !G) return;
+    auto ps = people(w);
+    // worn layers: for some person and some layer two carried things that please differently
+    int swapped = 0;
+    for (Character* c : ps) {
+        for (const auto& s : G->slots)
+            for (const auto& l : s.layers) {
+                std::vector<std::pair<double, std::string>> v;
+                for (const auto& [id, g] : G->items) {
+                    if (g.slot != s.id || g.layer != l || !ct.items.count(id)) continue;
+                    bool has = false;
+                    const double lk = liking(w, *c, id, nullptr, &has);
+                    if (has) v.emplace_back(lk, id);
+                }
+                if (v.size() < 2) continue;
+                std::sort(v.begin(), v.end());
+                const auto& lo = v.front();
+                const auto& hi = v.back();
+                if (hi.first - lo.first <= R->g("keep", 0.1) + 1e-6) continue;
+                Character& p = *c;
+                p.inventory.clear();
+                p.worn.clear();
+                p.inventory[lo.second] = 1;
+                p.inventory[hi.second] = 1;
+                p.worn[s.id + ":" + l] = lo.second;
+                tasteDress(w, p);
+                const auto on = p.worn.find(s.id + ":" + l);
+                // the liked one goes on unless the slot's bulk forbids it (then the old stays)
+                CHECK(on != p.worn.end());
+                if (on != p.worn.end() && on->second == hi.second) ++swapped;
+                if (swapped >= 3) break;
+            }
+        if (swapped >= 3) break;
+    }
+    std::printf("  taste: swapped %d layers to the liked thing\n", swapped);
+    CHECK(swapped >= 1);
+    // the weapon in hand: the combat order bent by taste, by the formula
+    const CombatBridge* b = combatBridge(ct);
+    CHECK(b && b->weaponItems.size() >= 2);
+    if (!b || b->weaponItems.size() < 2) return;
+    int bent = 0;
+    for (Character* c : ps) {
+        Character& p = *c;
+        p.inventory.clear();
+        p.worn.clear();
+        std::vector<std::string> ws;
+        for (const auto& it : b->weaponItems)
+            if (ct.items.count(it)) ws.push_back(it), p.inventory[it] = 1;
+        std::string expect;
+        double bv = -1e9;
+        for (size_t i = 0; i < ws.size(); ++i) {
+            const double v = liking(w, p, ws[i]) - R->g("rank_k", 0.5) * static_cast<double>(i) +
+                             (i == 0 ? R->g("keep", 0.1) : 0.0);
+            if (v > bv) bv = v, expect = ws[i];
+        }
+        tasteDress(w, p);
+        if (expect == ws.front()) {
+            CHECK(wielded(p).empty()); // the combat data picks the first anyway
+        } else {
+            CHECK_EQ(wielded(p), expect);
+            ++bent;
+        }
+        // one weapon only: nothing taken in hand by taste
+        p.inventory.clear();
+        p.inventory[ws.back()] = 1;
+        tasteDress(w, p);
+        CHECK(wielded(p).empty());
+        // a thing taken in hand on purpose (not a weapon of the data) stays
+        p.inventory = {{ws[0], 1}, {ws[1], 1}, {"stone", 1}};
+        p.worn[kWieldKey] = "stone";
+        if (ct.items.count("stone") && !b->weaponOfItem.count("stone")) {
+            tasteDress(w, p);
+            CHECK_EQ(wielded(p), std::string("stone"));
+        }
+    }
+    std::printf("  taste: %d of %zu took a liked weapon over the first\n", bent, ps.size());
+    // the player's person is not dressed by taste
+    Character& pl = *ps[0];
+    pl.controller.kind = Controller::Kind::Player;
+    pl.inventory.clear();
+    pl.worn.clear();
+    for (const auto& it : b->weaponItems)
+        if (ct.items.count(it)) pl.inventory[it] = 1;
+    tasteDress(w, pl);
+    CHECK(wielded(pl).empty());
+}
+
+TEST(lr_sim_taste_gear_gain_wishes_and_order) {
+    World w = realWorld();
+    const Content& ct = w.content();
+    const TasteRules* R = tasteRules(ct);
+    const CombatBridge* b = combatBridge(ct);
+    CHECK(R && b);
+    if (!R || !b) return;
+    auto ps = people(w);
+    CHECK(ps.size() >= 2);
+    if (ps.size() < 2) return;
+    Character& c = *ps[0];
+    Character& m = *ps[1];
+    c.inventory.clear();
+    c.worn.clear();
+    // not gear: nothing to gain
+    CHECK(gearGain(w, c, "coin") < -1e6);
+    // gain against the best own weapon
+    std::vector<std::pair<double, std::string>> ws;
+    for (const auto& it : b->weaponItems)
+        if (ct.items.count(it)) ws.emplace_back(liking(w, c, it), it);
+    std::sort(ws.begin(), ws.end());
+    CHECK(ws.size() >= 2);
+    if (ws.size() < 2) return;
+    CHECK(std::abs(gearGain(w, c, ws.back().second) - ws.back().first) < 1e-9); // nothing own yet
+    c.inventory[ws.front().second] = 1;
+    CHECK(std::abs(gearGain(w, c, ws.back().second) - (ws.back().first - ws.front().first)) < 1e-9);
+    c.inventory[ws.back().second] = 1;
+    CHECK(std::abs(gearGain(w, c, ws.front().second) - (ws.front().first - ws.back().first)) < 1e-9);
+    // wishes: signed axes of the thing's domains, strong enough, the strongest first
+    const std::string item = ws.back().second;
+    const auto wish = tasteWishes(w, c, item);
+    const Taste t = tasteFor(w, c);
+    const auto doms = itemDomains(ct, item);
+    CHECK(wish.size() <= 3);
+    for (const auto& x : wish) {
+        const std::string id = x.substr(0, x.size() - 1);
+        const TasteAxis* a = R->axis(id);
+        CHECK(a != nullptr);
+        if (!a) continue;
+        CHECK(a->domain == "*" || std::find(doms.begin(), doms.end(), a->domain) != doms.end());
+        const double v = t.axes.at(id);
+        CHECK(std::abs(v) >= R->g("wish_at", 0.4));
+        CHECK((v > 0) == (x.back() == '+'));
+    }
+    std::printf("  taste: wishes for %s: %zu\n", item.c_str(), wish.size());
+    // the order handed over: liking plus what the wishes met; warmer or colder; the maker learns
+    c.relations.erase(m.id);
+    m.tasteLife = TasteLife{};
+    const double base = liking(w, c, item);
+    const double p = tasteOnOrder(w, c, m, item, {});
+    CHECK(std::abs(p - base) < 1e-9);
+    const double aff = c.relations[m.id].affinity;
+    if (p >= R->g("like_at", 0.25)) CHECK(aff > 0);
+    else if (p <= R->g("dislike_at", -0.3)) CHECK(aff < 0);
+    else CHECK(aff == 0);
+    CHECK(tracedT(c, "order.liked"));
+    // a wish the thing cannot meet lowers it by wish_k
+    const double p2 = tasteOnOrder(w, c, m, item, {"no_such_axis+"});
+    CHECK(std::abs(p2 - std::clamp(base - R->g("wish_k", 0.3), -1.0, 1.0)) < 1e-9);
+}
+
+TEST(lr_sim_taste_buys_liked_gear_and_orders_with_wishes) {
+    World w = realWorld();
+    const Content& ct = w.content();
+    const TasteRules* R = tasteRules(ct);
+    const CombatBridge* b = combatBridge(ct);
+    CHECK(R && b);
+    if (!R || !b) return;
+    // the NPC buyer and the player's person as a smith beside it
+    Character* npc = nullptr;
+    Character* me = nullptr;
+    std::string lo, hi;
+    for (Character* c : people(w)) {
+        if (!npc) {
+            std::vector<std::pair<double, std::string>> ws;
+            for (const auto& it : b->weaponItems)
+                if (ct.items.count(it)) ws.emplace_back(liking(w, *c, it), it);
+            std::sort(ws.begin(), ws.end());
+            if (ws.size() >= 2 && ws.back().first - ws.front().first >= R->g("buy_gain", 0.5) + 0.05)
+                npc = c, lo = ws.front().second, hi = ws.back().second;
+        } else if (c->status.family != npc->status.family) {
+            me = c;
+            break;
+        }
+    }
+    CHECK(npc && me);
+    if (!npc || !me) return;
+    me->status.settlement = npc->status.settlement;
+    Command tc;
+    tc.type = "take_control";
+    tc.args = {{"id", me->id}};
+    CHECK_EQ(w.applyNow(tc).result, std::string("ok"));
+    Command so;
+    so.type = "set_occupation";
+    so.args = {{"id", me->id}, {"role", "smith"}};
+    CHECK_EQ(w.applyNow(so).result, std::string("ok"));
+    const std::string coin = coinIdOf(ct);
+    me->inventory[hi] = 1;
+    npc->inventory.clear();
+    npc->worn.clear();
+    npc->inventory[lo] = 1;
+    npc->inventory[coin] = 400;
+    npc->ai.lastFailReason.clear();
+    me->pos = npc->pos;
+    std::printf("  taste: start gain %.2f price %d\n", gearGain(w, *npc, hi), askingPrice(w, *me, *npc, hi, 1));
+    const int steps = static_cast<int>(R->g("look_days", 3) * kTicksPerDay) + 12;
+    for (int i = 0; i < steps && !tracedT(*npc, "trade.liked"); ++i) {
+        npc->inventory = {{lo, 1}, {coin, 400}}; // what it picks up meanwhile does not count
+        npc->ai.lastFailReason.clear();
+        w.step();
+    }
+    std::printf("  taste: %s over %s, gain %.2f, npc has %zu things, last %s\n", hi.c_str(), lo.c_str(), gearGain(w, *npc, hi),
+                npc->inventory.size(), npc->ai.trace.empty() ? "" : npc->ai.trace.back().code.c_str());
+    CHECK(tracedT(*npc, "trade.liked"));
+    // an order with wishes keeps them through the saved list
+    Order o;
+    o.kind = "make";
+    o.item = hi;
+    o.price = 1;
+    o.due = w.now() + kTicksPerDay;
+    o.wish = {"blade+", "showy-"};
+    std::string why;
+    int id = 0;
+    npc->inventory[coin] = 400;
+    CHECK(placeOrder(w, *npc, *me, o, why, &id));
+    const auto got = orderById(w, id);
+    CHECK(got.has_value());
+    if (got) CHECK(got->wish == o.wish);
+    const Json* a = pendingAsk(w, *me, npc->id);
+    CHECK(a != nullptr);
+    if (a) CHECK(a->contains("wish"));
 }

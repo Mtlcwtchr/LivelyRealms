@@ -1145,6 +1145,7 @@ void buyWanted(World& w, const TradeRules& R, const std::vector<Character*>& sel
                 od.item = item;
                 od.price = askingPrice(w, *k, c, item, 1);
                 od.due = now + kTicksPerDay * 3;
+                od.wish = tasteWishes(w, c, item); // LR-273: what it asks of the thing
                 if (od.price > spare(c, coin)) continue;
                 std::string why;
                 if (placeOrder(w, c, *k, od, why)) break;
@@ -1158,6 +1159,57 @@ void buyWanted(World& w, const TradeRules& R, const std::vector<Character*>& sel
         std::string why;
         if (startTrade(w, c, *best, o, false, why))
             trace(w, c, 'E', "trade.want", {{"item", item}, {"target", best->id}, {"price", price}});
+    }
+}
+
+// LR-273: now and then one with coin to spare looks over what the sellers nearby have of
+// weapons, armour and clothes, and buys a thing it likes much better than its own
+// (taste.json gear: look_days, coin_keep, budget_share, buy_gain).
+void buyLiked(World& w, const std::vector<Character*>& sellers, Tick period) {
+    const TasteRules* T = tasteRules(w.content());
+    if (sellers.empty() || !T || T->gear.empty()) return;
+    const Content& C = w.content();
+    const std::string coin = coinItem(C);
+    const Tick now = w.now();
+    const Tick every = std::max<Tick>(period, static_cast<Tick>(T->g("look_days", 3) * kTicksPerDay));
+    for (auto& [id, c] : w.characters()) {
+        if (!person(&c) || c.controller.isPlayer() || c.body.stage() == "child") continue;
+        Json& last = c.deal["gear_look"];
+        if (!last.is_number_integer()) { // the first look spread over the period by person
+            last = now - static_cast<Tick>((static_cast<std::uint64_t>(id) * 7919u) % static_cast<std::uint64_t>(every));
+            continue;
+        }
+        if (now - last.get<Tick>() < every) continue;
+        const int budget = static_cast<int>((spare(c, coin) - T->g("coin_keep", 10)) * T->g("budget_share", 0.5));
+        if (budget <= 0) continue;
+        if (c.ai.social.active() || queuedTrade(w, c) || c.captivity.held() || c.body.downUntil > now) continue;
+        last = now;
+        Character* best = nullptr;
+        std::string bi;
+        double bg = T->g("buy_gain", 0.5), bd = 1e18;
+        int price = 0;
+        for (Character* k : sellers) {
+            const TradeRole* role = roleOf(w, *k);
+            if (k->id == c.id || !role || k->status.settlement != c.status.settlement) continue;
+            const double d = dist(k->pos, c.pos);
+            if (d > C.config.trackRadiusM) continue;
+            for (const auto& [item, n] : k->inventory) {
+                if (item == coin || spare(*k, item) <= 0 || !roleSells(C, *role, item)) continue;
+                const double g = gearGain(w, c, item);
+                if (g < bg || (g == bg && d >= bd)) continue;
+                const int p = askingPrice(w, *k, c, item, 1);
+                if (p > budget) continue;
+                best = k, bi = item, bg = g, bd = d, price = p;
+            }
+        }
+        if (!best) continue;
+        Offer o;
+        o.mode = "buy";
+        o.give[coin] = price;
+        o.take[bi] = 1;
+        std::string why;
+        if (startTrade(w, c, *best, o, false, why))
+            trace(w, c, 'E', "trade.liked", {{"item", bi}, {"target", best->id}, {"price", price}, {"gain", std::round(bg * 100) / 100}});
     }
 }
 
@@ -1182,6 +1234,7 @@ void tradeTick(World& w) {
     for (auto& [id, c] : w.characters())
         if (person(&c) && !c.occupation.empty() && roleOf(w, c) && c.body.stage() != "child") sellers.push_back(&c);
     buyWanted(w, *R, sellers);
+    buyLiked(w, sellers, period);
     for (Character* k : keepers) {
         const TradeRole* role = roleOf(w, *k);
         if (!role) continue;

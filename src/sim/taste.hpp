@@ -17,8 +17,9 @@
 //   age    - taste.json age.<stage> (children like sweet, elders warmth)
 //   own    - noise per axis from the seed (sigma): what makes two neighbours differ
 //
-// liking(person, thing) -1..1 is read by trade (worth, gifts, treats) now; food choice,
-// the tavern, gear choice and orders come in the next stages (design doc LR-273).
+// liking(person, thing) -1..1 is read by trade (worth, gifts, treats), food choice (T2),
+// the tavern (T3), worn and wielded gear, buying gear and orders (T4); fashion comes in T5
+// (design doc LR-273).
 
 #include <map>
 #include <string>
@@ -58,6 +59,11 @@ struct TasteRules {
     std::vector<std::string> legacyCategories;
     std::map<std::string, double> eat;    // taste.json eat: choice, boredom, pleasure, habit, aversion
     std::map<std::string, double> tavern; // taste.json tavern: choosing a seller, tips, learning
+    std::map<std::string, double> gear;   // taste.json gear: wearing, wielding, buying, orders (T4)
+    double g(const std::string& k, double def = 0.0) const {
+        auto it = gear.find(k);
+        return it == gear.end() ? def : it->second;
+    }
     double tv(const std::string& k, double def = 0.0) const {
         auto it = tavern.find(k);
         return it == tavern.end() ? def : it->second;
@@ -146,6 +152,23 @@ std::string learnTaste(const World& w, Character& viewer, const Character& other
 // What `viewer` knows of `other`'s taste: the strongest axes, only the known ones.
 std::vector<std::pair<std::string, double>> knownTaste(const World& w, const Character& viewer, const Character& other,
                                                        int n = 4);
+
+// --- T4: gear and orders ------------------------------------------------------------------
+// The liked one of what is carried for each worn layer goes on, and an NPC takes in hand the
+// carried weapon it likes, unless one ranked better by the combat data is worth more than the
+// taste (gear.rank_k per place in weapon_items). Called hourly from dressTick for NPCs.
+void tasteDress(World& w, Character& c);
+// How much better `item` pleases than the best of what `c` has for the same place (the same
+// worn layer, or the weapons): liking(item) - liking(best own). Not gear: a very low number.
+double gearGain(const World& w, const Character& c, const std::string& item);
+// What a client asks of a made thing: its strongest axes on the thing's domains, signed
+// ("blade+", "showy-"), at most n, no weaker than gear.wish_at.
+std::vector<std::string> tasteWishes(const World& w, const Character& c, const std::string& item, int n = 3);
+// The ordered thing handed over: the client weighs it (liking, the wishes the made thing meets),
+// warms or cools to the maker, and the maker learns the client's taste from the face.
+// Returns the client's liking.
+double tasteOnOrder(World& w, Character& client, Character& maker, const std::string& item,
+                    const std::vector<std::string>& wishes, const craft::Item* made = nullptr);
 
 // Unknown axes in age/taste_bias, unknown domains, empty reads.
 void validateTaste(const Content& c, ValidationReport& r);

@@ -8,6 +8,7 @@
 #include <mutex>
 #include <set>
 
+#include "sim/ai.hpp"
 #include "sim/character.hpp"
 #include "sim/content.hpp"
 #include "sim/combat_bridge.hpp"
@@ -15,6 +16,7 @@
 #include "sim/craft/craft.hpp"
 #include "sim/culture.hpp"
 #include "sim/data_fs.hpp"
+#include "sim/gear.hpp"
 #include "sim/influences.hpp"
 #include "sim/regional.hpp"
 #include "sim/world.hpp"
@@ -81,6 +83,7 @@ TasteRules parse(const Json& j) {
     r.legacyCategories = strs(j.value("legacy_categories", Json::array()));
     r.eat = nums(j.value("eat", Json::object()));
     r.tavern = nums(j.value("tavern", Json::object()));
+    r.gear = nums(j.value("gear", Json::object()));
     return r;
 }
 
@@ -647,6 +650,154 @@ std::vector<std::pair<std::string, double>> tasteTop(const World& w, const Chara
     });
     if (static_cast<int>(out.size()) > n) out.resize(static_cast<size_t>(n));
     return out;
+}
+
+// --- T4: gear and orders ------------------------------------------------------------------
+
+namespace {
+
+// The carried weapons the combat data knows, in its preference order (best first).
+std::vector<std::string> carriedWeapons(const Content& C, const Character& c) {
+    std::vector<std::string> out;
+    const CombatBridge* b = combatBridge(C);
+    if (!b || !b->data) return out;
+    for (const auto& item : b->weaponItems)
+        if (c.has(item) > 0) out.push_back(item);
+    return out;
+}
+
+bool isWeapon(const Content& C, const std::string& item) {
+    const CombatBridge* b = combatBridge(C);
+    return b && b->weaponOfItem.count(item);
+}
+
+} // namespace
+
+void tasteDress(World& w, Character& c) {
+    const Content& C = w.content();
+    const TasteRules* R = tasteRules(C);
+    const GearRules* G = gearRules(C);
+    if (!R || R->gear.empty() || !G || c.isAnimal() || c.controller.isPlayer()) return;
+    // worn layers: the liked one of what is carried for the layer
+    for (const auto& s : G->slots)
+        for (const auto& l : s.layers) {
+            const std::string key = s.id + ":" + l;
+            const auto on = c.worn.find(key);
+            const std::string cur = on == c.worn.end() ? std::string() : on->second;
+            std::vector<std::string> cand;
+            for (const auto& [k, n] : c.inventory) {
+                if (n <= 0) continue;
+                const GearItem& g = G->item(k);
+                if (g.slot == s.id && g.layer == l && (k == cur || n - wornCount(c, k) > 0)) cand.push_back(k);
+            }
+            if (cand.size() < 2 || cur.empty()) continue;
+            std::string best = cur;
+            double bv = liking(w, c, cur) + R->g("keep", 0.1); // no change for a hair's difference
+            for (const auto& k : cand) {
+                if (k == cur) continue;
+                const double v = liking(w, c, k);
+                if (v > bv) bv = v, best = k;
+            }
+            if (best == cur) continue;
+            c.worn.erase(key);
+            if (canWear(*G, c, best).empty()) c.worn[key] = best;
+            else c.worn[key] = cur;
+        }
+    // the weapon in hand: the combat order, bent by taste
+    const auto ws = carriedWeapons(C, c);
+    const std::string held = wielded(c);
+    if (!held.empty() && !isWeapon(C, held)) return; // a branch or a stone taken in hand on purpose
+    if (ws.size() < 2) { // nothing to choose: the combat data takes what there is
+        if (!held.empty()) c.worn.erase(kWieldKey);
+        return;
+    }
+    std::string best;
+    double bv = -1e9;
+    for (size_t i = 0; i < ws.size(); ++i) {
+        const double v = liking(w, c, ws[i]) - R->g("rank_k", 0.5) * static_cast<double>(i) +
+                         (ws[i] == (held.empty() ? ws.front() : held) ? R->g("keep", 0.1) : 0.0);
+        if (v > bv) bv = v, best = ws[i];
+    }
+    if (best == ws.front()) c.worn.erase(kWieldKey); // the combat data picks it anyway
+    else if (canWield(*G, c, best).empty()) c.worn[kWieldKey] = best;
+}
+
+double gearGain(const World& w, const Character& c, const std::string& item) {
+    const Content& C = w.content();
+    const GearRules* G = gearRules(C);
+    constexpr double kNo = -1e9;
+    if (!G || c.isAnimal()) return kNo;
+    bool has = false;
+    const double v = liking(w, c, item, nullptr, &has);
+    if (!has) return kNo;
+    double own = kNo;
+    if (isWeapon(C, item)) {
+        for (const auto& k : carriedWeapons(C, c)) own = std::max(own, liking(w, c, k));
+    } else {
+        const GearItem& g = G->item(item);
+        if (g.slot.empty()) return kNo;
+        for (const auto& [k, n] : c.inventory) {
+            const GearItem& o = G->item(k);
+            if (n > 0 && o.slot == g.slot && o.layer == g.layer) own = std::max(own, liking(w, c, k));
+        }
+    }
+    // nothing of the kind yet: only what it adds over going without (neutral 0)
+    return v - (own <= kNo ? 0.0 : own);
+}
+
+std::vector<std::string> tasteWishes(const World& w, const Character& c, const std::string& item, int n) {
+    std::vector<std::string> out;
+    const Content& C = w.content();
+    const TasteRules* R = tasteRules(C);
+    if (!R || c.isAnimal() || n <= 0) return out;
+    const auto doms = itemDomains(C, item);
+    if (doms.empty()) return out;
+    const Taste t = tasteFor(w, c);
+    std::vector<std::pair<double, std::string>> v;
+    for (const auto& a : R->axes) {
+        if (a.domain != "*" && std::find(doms.begin(), doms.end(), a.domain) == doms.end()) continue;
+        auto it = t.axes.find(a.id);
+        if (it == t.axes.end() || std::abs(it->second) < R->g("wish_at", 0.4)) continue;
+        v.emplace_back(std::abs(it->second) * a.weight, a.id + (it->second > 0 ? "+" : "-"));
+    }
+    std::stable_sort(v.begin(), v.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+    for (const auto& [s, id] : v) {
+        if (static_cast<int>(out.size()) >= n) break;
+        out.push_back(id);
+    }
+    return out;
+}
+
+double tasteOnOrder(World& w, Character& client, Character& maker, const std::string& item,
+                    const std::vector<std::string>& wishes, const craft::Item* made) {
+    const Content& C = w.content();
+    const TasteRules* R = tasteRules(C);
+    if (!R || R->gear.empty() || client.isAnimal()) return 0.0;
+    bool has = false;
+    double p = liking(w, client, item, made, &has);
+    if (!has) return 0.0;
+    if (!wishes.empty()) {
+        auto ax = itemAxes(C, item, made);
+        const double nat = nativeness(w, client, item);
+        for (const auto& a : R->axes)
+            if (a.read.count("native")) ax[a.id] = clamp1(a.read.at("native") * nat);
+        int met = 0;
+        for (const auto& wsh : wishes) {
+            if (wsh.size() < 2) continue;
+            const std::string id = wsh.substr(0, wsh.size() - 1);
+            const double sign = wsh.back() == '-' ? -1.0 : 1.0;
+            auto it = ax.find(id);
+            met += (it != ax.end() && sign * it->second >= R->g("wish_met", 0.2)) ? 1 : -1;
+        }
+        p = clamp1(p + R->g("wish_k", 0.3) * met / static_cast<double>(wishes.size()));
+    }
+    auto& rel = client.relations[maker.id];
+    if (p >= R->g("like_at", 0.25)) rel.affinity = std::clamp(rel.affinity + R->g("order_aff", 0.04), -1.0, 1.0);
+    else if (p <= R->g("dislike_at", -0.3))
+        rel.affinity = std::clamp(rel.affinity - R->g("order_aff", 0.04), -1.0, 1.0);
+    learnTaste(w, maker, client, item);
+    trace(w, client, 'E', "order.liked", {{"item", item}, {"who", maker.id}, {"liking", std::round(p * 100) / 100}});
+    return p;
 }
 
 void validateTaste(const Content& c, ValidationReport& r) {

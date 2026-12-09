@@ -816,7 +816,9 @@ void renderTalk(Ctx& c, Screens& s, Win& w, const ui::Rect& screen) {
         const long long oid = (long long)jnum(o, "id");
         Ctx* cp = &c;
         Win* wp = &w;
-        opts.push_back({c.L("ui2d.talk.order.deliver") + ": " + jstr(o, "what"), "", pal::dim, [cp, wp, oid]() {
+        std::string wish; // LR-273: what the client asked of the thing
+        for (const auto& x : jarr(o, "wish")) wish += (wish.empty() ? "" : ", ") + (x.is_string() ? x.get<std::string>() : std::string());
+        opts.push_back({c.L("ui2d.talk.order.deliver") + ": " + jstr(o, "what") + (wish.empty() ? "" : " (" + wish + ")"), "", pal::dim, [cp, wp, oid]() {
                             cp->cmdToast({{"op", "cmd"}, {"type", "order_deliver"}, {"args", {{"id", cp->meId()}, {"order", oid}}}});
                             loadTalk(*cp, *wp);
                         }});
