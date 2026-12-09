@@ -262,7 +262,7 @@ class CatalogTest(unittest.TestCase):
         g = index.Graph(CONTENT)
         g.build()
         sysid = {s["i"]: s["id"] for s in g.systems}
-        files = sorted((CONTENT / "ai" / "catalog").glob("*.json"))
+        files = sorted((CONTENT / "ai" / "catalog").glob("tpl_*.json"))  # evt_*.json - ноды событий (LR-289), не шаблоны
         self.assertGreaterEqual(len(files), 14)
         seen = set()
         for f in files:

@@ -35,12 +35,12 @@
    ],
    "rivals": [],
    "allies": [
-    "grimma"
+    "velda"
    ],
    "phase": 1
   },
   {
-   "id": "grimma",
+   "id": "velda",
    "power": "underworld",
    "also": [
     "hearth"
@@ -102,7 +102,7 @@
     "iron_bar"
    ],
    "epithets": [
-    "ledger"
+    "oathkeeper"
    ],
    "rivals": [],
    "allies": [],

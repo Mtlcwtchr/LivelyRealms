@@ -310,6 +310,10 @@ TEST(lr_sim_trade_npc_goes_to_tavern_when_hungry) {
     // of RimWorld's pace a far berry bush is a day off, so the tavern next door is the test
     guest.needs["hunger"] = 0.2;
     guest.pos = {keeper.pos.x + 25.0, keeper.pos.y};
+    // LR-272: and nothing at home: with a larder a walk off (GOAP plans the walk now, it no longer
+    // runs out of nodes on it) the person goes home to eat, which is not what is tested here
+    if (auto f = w.families().find(guest.status.family); f != w.families().end())
+        if (WorldObject* st = w.object(f->second.storage)) st->stock.clear();
     bool ate = false;
     for (int i = 0; i < 200 && !ate; ++i) {
         w.step();

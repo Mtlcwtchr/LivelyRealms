@@ -1210,4 +1210,15 @@ void recognizeAssembly(const CraftData& d, Assembly& a) {
     }
 }
 
+// --- LR-278: exports for the combat profile ---------------------------------------------
+
+double partMassKg(const CraftData& d, const Part& p) { return partMass(d, p); }
+
+double evalOnAssembly(const CraftData& d, const Assembly& a, const Expr& e, const std::map<std::string, double>& extra,
+                      double dflt) {
+    AsmCtx c(d, a);
+    c.extra = extra;
+    return e.eval(c, dflt);
+}
+
 } // namespace lr::sim::craft

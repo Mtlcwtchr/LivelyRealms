@@ -3,6 +3,7 @@
  "enabled": true,
  "intensity": 1.0,
  "crowd_ref": 30,
+ "realm_crowd_ref": 250,
  "defence_per_adult": 0.25,
  "dread_threat_km": 6,
  "pressures": [

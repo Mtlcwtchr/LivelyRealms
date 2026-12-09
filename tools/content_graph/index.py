@@ -214,7 +214,8 @@ class Graph:
                     self.errors.append({"file": "tools/content_graph/systems.json", "error": "%s: %s" % (rx, e)})
         counts = [0] * len(systems)
         for c in self.colls:
-            key = "%s#%s" % (c.file, c.kind)
+            # LR-288: settings/<сеттинг>/… повторяет раскладку content/ - система та же, что у оригинала
+            key = "%s#%s" % (re.sub(r"^settings/[^/]+/", "", c.file.replace("\\", "/")), c.kind)
             c.system = next((k for k, rx in pats if rx.search(key)), len(systems) - 1)
             counts[c.system] += c.count
         hidden = set(cat.get("hidden", []))

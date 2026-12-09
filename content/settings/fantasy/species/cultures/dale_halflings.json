@@ -8,22 +8,22 @@
    "Cobb",
    "Fennick",
    "Jasper",
-   "Milo",
+   "Hamlin",
    "Ned",
-   "Odo",
+   "Ambrose",
    "Perrin",
    "Tolly",
    "Wilbur"
   ],
   "f": [
-   "Bella",
+   "Dulcie",
    "Clover",
-   "Daisy",
+   "Lettice",
    "Hettie",
    "Marigold",
    "Pansy",
    "Poppy",
-   "Rosie",
+   "Mabel",
    "Tilly",
    "Myrtle"
   ]
@@ -116,11 +116,11 @@
  "place_names": [
   "Applecombe",
   "Bramblewick",
-  "Butterbur",
+  "Buttermere",
   "Honeyhill",
   "Little Fennick",
   "Tumbledown"
  ],
- "_doc": "LR-288: Норы в холмах, сады и пивоварни: шесть трапез в день, мэр на ярмарке и споры о меже на сто лет.",
+ "_doc": "LR-288: Норы в холмах, сады и пивоварни: общий стол на всю улицу, староста с ярмарочного схода и споры о меже на сто лет.",
  "desc": "culture.dale_halflings.desc"
 }

@@ -50,7 +50,7 @@ std::string settingView(const std::string& content, const std::string& id) {
     };
     for (const char* dir : {"history", "species/cultures", "culture/religions"})
         for (const auto& n : data::listFiles(content + "/" + dir)) copy(std::string(dir) + "/" + n);
-    for (const char* f : {"culture/values.json", "culture/traditions.json", "ai/traits.json", "ai/knowledge.json"}) copy(f);
+    for (const char* f : {"culture/values.json", "culture/traditions.json", "ai/traits.json", "ai/knowledge.json", "ai/fate.json"}) copy(f);
     return out.generic_string();
 }
 
@@ -60,6 +60,7 @@ int main(int argc, char** argv) {
     std::string root = LR_SIM_SOURCE_DIR;
     std::string data = root + "/content/history", ai = root + "/content/ai", content = root + "/content", preset, out, orders;
     long long seed = -1;
+    std::string settingId;   // LR-291: the fate reads it (fate.json "settings")
     int years = -1;
     bool selftest = false;
     for (int i = 1; i < argc; ++i) {
@@ -79,6 +80,7 @@ int main(int argc, char** argv) {
                 return 2;
             }
             content = view, data = view + "/history", ai = view + "/ai";
+            settingId = argv[i];
         }
         else if (std::strcmp(argv[i], "--selftest") == 0) selftest = true;
         else {
@@ -93,6 +95,7 @@ int main(int argc, char** argv) {
         loadFate(base, content);   // LR-289
     }
     if (!orders.empty()) base.world["history"]["orders"] = orders;   // LR-287
+    if (!settingId.empty()) base.world["history"]["setting"] = settingId;
     OJ presets = OJ::object();
     if (std::ifstream f(data + "/presets.json"); f) presets = OJ::parse(f);
     auto withPreset = [&](const std::string& name) {

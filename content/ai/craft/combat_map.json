@@ -1,0 +1,104 @@
+{
+ "_doc": "LR-278 (F2 крафта из частей): боевой профиль вещи из её метрик и функций (parts.json, recognizeAssembly). Боевое ядро читает только профиль, не дерево частей. Формулы — выражения над метриками (mass, length, com, grip_pos, head_mass, area, point, tip_point, edge_sharp, joint, layer_strength, coverage.<зона>, gap.<зона>), функциями (hold, block, edge, pierce, blunt, intimidate ...), свойствами частей по роли (<роль>.<свойство>) и входами профиля: striker.mass|hardness|toughness|edge|q|cond|aspect (бьющие части по striker_roles; aspect — ширина/толщина: клинок широк и тонок, шар и остриё круглы), lever (м, как далеко масса от руки), swing (масса × lever), reach (ступень 0..3, после weapon.reach), weight, dmg.<тип>, weapon/armor/shield (1, если блок есть). Числа сведены к weapons.json/armor.json/shields.json: эталоны копья, дубин, топора, ножа, щита и доспеха из частей дают близкие значения (тест lr_cmap_*). Профиль ложится на бой через ближайшую запись base с множителями (damageMult, durabilityMult, armorEff, armorGap), поэтому боевое ядро и golden не меняются.",
+ "striker_roles": ["head", "blade", "edge"],
+ "lo_ratio": 0.6,
+ "weapon": {
+  "_doc": "when: вещь — оружие (держится и бьёт). reach: ступень досягаемости 0..3 по длине. damage: верх диапазона урона по типу (низ = hi * lo_ratio); тип ниже min_hi не считается. dirs: какой тип у направления (первый из prefer, что есть у оружия). base: записи weapons.json, на которые ложится сделанное оружие.",
+  "when": "hold >= 1 and (edge + pierce + blunt >= 0.05 or has(head))",
+  "reach": "length < 0.15 ? 0 : (length < 0.6 ? 1 : (length < 1.5 ? 2 : 3))",
+  "damage": {
+   "slash": "edge * clamp((striker.aspect - 1.5) / 4, 0, 1) * (5.7 + 70 * sqrt(clamp(swing, 0, 3))) * (0.6 + 0.6 * striker.hardness)",
+   "thrust": "pierce * (10 + 16 * sqrt(clamp(mass, 0, 4)) + 12 * sqrt(clamp(head_mass, 0, 2))) * (0.55 + 0.6 * striker.toughness)",
+   "blunt": "clamp(1 - clamp((striker.aspect - 1.5) / 4, 0, 1) - tip_point, 0, 1) * (3 + 12 * sqrt(clamp(swing, 0, 3))) * (0.6 + 0.5 * striker.hardness) * (has(head) ? 1 : 0.5) + (reach >= 3 ? 3 : 0)"
+  },
+  "min_hi": 2.5,
+  "stamina": "2.5 + 1.6 * mass + (reach >= 3 ? 0 : 2 * sqrt(clamp(swing, 0, 4)))",
+  "speed": "reach >= 3 ? clamp(1.05 - 0.1 * max(0, mass - 1.5), 0.6, 1.1) : clamp(1.35 - 0.45 * sqrt(clamp(swing, 0, 4)), 0.6, 1.4)",
+  "durability": "(30 + 140 * striker.toughness * joint) * (0.5 + q)",
+  "balance": "com - grip_pos",
+  "pen": "max(edge, pierce) * q",
+  "reach_weight": 3,
+  "dirs": [
+   {"dir": "overhead", "prefer": ["slash", "blunt", "thrust"]},
+   {"dir": "left", "prefer": ["slash", "blunt", "thrust"]},
+   {"dir": "right", "prefer": ["slash", "blunt", "thrust"]},
+   {"dir": "under", "prefer": ["slash", "blunt"], "when": "reach <= 2"},
+   {"dir": "thrust", "prefer": ["thrust", "slash", "blunt"]}
+  ],
+  "base": ["dagger", "sword", "axe", "mace", "spear", "cudgel", "stake", "stone_club"]
+ },
+ "armor": {
+  "_doc": "when: вещь надевается и закрывает зоны тела. Зона считается закрытой от min_cover. Оболочка и её обтяжки — один слой брони, пластины — второй (с зазором gap.<зона>). Слой по тегам материала: cut — сколько режущего останавливает 1 мм (pen = 1 - exp(-сумма cut*мм*качество)), absorb — сколько удара гасит 1 мм (trans тупого = exp(-сумма absorb*мм*качество)); колющее: pen с долей thrust_share; trans рубящего/колющего = 1 - trans_cut_share*(1 - trans тупого). layer_q: множитель качества слоя (q, cond).",
+  "when": "max(cover_torso, cover_head, coverage.arm_l, coverage.arm_r, coverage.leg_l, coverage.leg_r) >= 0.3 and (wrap >= 0.6 or cover_head >= 0.5)",
+  "min_cover": 0.3,
+  "by_tag": [
+   {"tag": "metal", "cut": 0.95, "absorb": 0.1},
+   {"tag": "antler", "cut": 0.35, "absorb": 0.05},
+   {"tag": "horn", "cut": 0.35, "absorb": 0.05},
+   {"tag": "bone", "cut": 0.3, "absorb": 0.05},
+   {"tag": "hard_wood", "cut": 0.12, "absorb": 0.03},
+   {"tag": "wood", "cut": 0.08, "absorb": 0.03},
+   {"tag": "leather", "cut": 0.042, "absorb": 0.021},
+   {"tag": "hide", "cut": 0.035, "absorb": 0.02},
+   {"tag": "fiber", "cut": 0.06, "absorb": 0.016}
+  ],
+  "default": {"cut": 0.02, "absorb": 0.01},
+  "thrust_share": 0.7,
+  "trans_cut_share": 0.85,
+  "layer_q": "0.7 + 0.6 * q",
+  "stamina_pen": "clamp((mass - 2) * 0.15, 0, 3)",
+  "durability": "120 * (0.5 + q) * (1 + 0.25 * mass)",
+  "noise": "clamp(0.1 * layer.plate + 0.02 * mass, 0, 1)",
+  "base": ["hide", "aketon", "gambeson", "linen", "mail", "scale", "bronze_plate", "greaves", "helmet", "plate"]
+ },
+ "shield": {
+  "_doc": "Блок/щит: guard — множитель шанса попасть при верной защите (как shields.json guard_mult), от площади и прочности лица; stamina — цена блока; parry — окно парирования; bash — урон толчком (шипы point, масса); strength — прочность блока.",
+  "when": "block >= 0.3",
+  "strength": "clamp(layer_strength, 0, 1.5) * (0.5 + 0.5 * joint)",
+  "guard": "1 - (0.08 + 0.45 * sqrt(clamp(area, 0, 1))) * (0.6 + 0.4 * clamp(layer_strength, 0, 1)) * clamp(block / 0.5, 0, 1)",
+  "stamina": "1.2 + 0.45 * mass",
+  "parry": "clamp(1.2 - 0.08 * mass, 0.3, 1.2)",
+  "bash": "2 + 1.2 * sqrt(mass) + 10 * point",
+  "base": ["buckler", "round", "kite", "hoplon", "wicker"]
+ },
+ "tags": {
+  "can_block": "shield or block >= 0.4",
+  "can_pierce": "dmg.thrust >= 6",
+  "can_throw": "weapon and weight <= 2.5 and (reach >= 3 and dmg.thrust >= 6 or weight <= 1.2 and length <= 0.8)",
+  "heavy": "weight >= 3",
+  "two_handed": "weapon and (length >= 1.7 or weight >= 3.5)",
+  "scary": "intimidate >= 0.4"
+ },
+ "wear": {
+  "_doc": "Износ по частям и слоям. События боя (стоимость как wear.json: атака 1, парирование 1.5, удар в броню и т.п.) раздаются правилам: roles — части этих ролей теряют cond (amount*share/прочность части), joints — крепление части к родителю (Part::joint; ниже joint_lost часть отваливается вместе с тем, что на ней), layers+on — слои этих видов на этих поверхностях. cond 0 — часть сломана, слой протёрт; у части с count (8 клыков) остаётся ceil(count*cond). Урон сделанного оружия при изношенной бьющей части падает до dull_min. Ремонт — та же работа на повреждённой части: cond поднимается до repair.restore, на части остаётся местный изъян repair.flaw.",
+  "part_durability": "(20 + 160 * toughness + 60 * hardness) * (0.5 + q) * (0.5 + sqrt(clamp(mass, 0, 4)))",
+  "layer_durability": "(10 + 80 * toughness + 40 * hardness) * (0.5 + q) * (0.5 + thick_mm / 2)",
+  "joint_durability": "(40 + 160 * max(toughness, binder.toughness) + 40 * binder.tacky) * (0.5 + q) * (bound ? 1.5 : 1)",
+  "joint_lost": 0.05,
+  "dull_min": 0.6,
+  "events": {
+   "strike": [
+    {"roles": ["head", "blade", "edge"], "share": 1.0},
+    {"roles": ["shaft", "handle", "grip"], "share": 0.1},
+    {"joints": ["head", "blade", "edge", "trim"], "share": 0.4},
+    {"roles": ["trim"], "share": 0.3}
+   ],
+   "parry": [
+    {"roles": ["head", "blade", "edge", "shaft"], "share": 0.6},
+    {"joints": ["head", "blade", "edge"], "share": 0.3}
+   ],
+   "block": [
+    {"layers": ["cover", "plate", "coat"], "on": ["front", "outer"], "share": 1.0},
+    {"roles": ["body", "face", "rim"], "share": 0.3},
+    {"roles": ["trim"], "share": 0.4},
+    {"joints": ["trim", "strap", "handle", "grip"], "share": 0.25}
+   ],
+   "armor_hit": [
+    {"layers": ["plate", "cover", "coat"], "on": ["outer", "front"], "share": 1.0},
+    {"roles": ["body"], "share": 0.5},
+    {"joints": ["fastener", "strap", "trim"], "share": 0.15}
+   ]
+  },
+  "repair": {"restore": "max(cond, 0.4 + 0.6 * q)", "flaw": ""}
+ }
+}
