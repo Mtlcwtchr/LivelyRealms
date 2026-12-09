@@ -1005,6 +1005,24 @@ def check_parts(L):
 CHECKS["parts"] = check_parts  # LR-276
 
 
+# ---------------------------------------------------------------- mixtures (LR-282)
+def check_mixtures(L):
+    """LR-282: правила смесей (ai/craft/mixtures.json), см. tools/mixture_check.py."""
+    r = Report("mixtures")
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        import mixture_check
+    finally:
+        sys.path.pop(0)
+    if not L.get("ai"):
+        r.warn("нет ai, пропуск"); return r
+    r.errs, r.warns, r.info = mixture_check.check(L["root"])
+    return r
+
+
+CHECKS["mixtures"] = check_mixtures  # LR-282
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmds", nargs="*")
