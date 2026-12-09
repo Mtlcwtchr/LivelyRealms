@@ -565,11 +565,15 @@ FAITHS = {
         en=("the Wyrm's Hoard", "Wyrms honour Ignar, the First Flame they came from: their gold, their pride and nobody above them.",
             {"hoardday": "Hoard Day"})),
 }
+# LR-297: the doctrines of every faith (content/culture/doctrines.json)
+FAITH_DOCTRINES = {"blood_storm": {"violence": "glory_of_war", "cruelty": "pain_purifies", "wealth": "wealth_is_favor", "truth": "truth_sacred", "strangers": "unbelievers_are_prey", "pride": "pride_of_blood", "vengeance": "vengeance_duty", "flesh": "revelry", "dead": "honor_the_dead"}, "dawn_church": {"violence": "pacifism", "cruelty": "mercy", "wealth": "shared_bread", "truth": "truth_sacred", "strangers": "all_are_guests", "pride": "humility", "vengeance": "vengeance_duty", "flesh": "temperance", "dead": "honor_the_dead"}, "green_circle": {"violence": "just_war", "cruelty": "stern_justice", "wealth": "honest_gain", "truth": "cunning_honored", "strangers": "own_kind_first", "pride": "humility", "vengeance": "forgiveness", "flesh": "revelry", "dead": "honor_the_dead"}, "hungry_grin": {"violence": "glory_of_war", "cruelty": "pain_purifies", "wealth": "wealth_is_favor", "truth": "cunning_honored", "strangers": "unbelievers_are_prey", "pride": "humility", "vengeance": "forgiveness", "flesh": "revelry", "dead": "honor_the_dead"}, "old_gods": {"violence": "pacifism", "cruelty": "mercy", "wealth": "shared_bread", "truth": "truth_sacred", "strangers": "all_are_guests", "pride": "humility", "vengeance": "forgiveness", "flesh": "revelry", "dead": "honor_the_dead"}, "stone_fathers": {"violence": "just_war", "cruelty": "stern_justice", "wealth": "honest_gain", "truth": "truth_sacred", "strangers": "own_kind_first", "pride": "pride_of_blood", "vengeance": "vengeance_duty", "flesh": "temperance", "dead": "honor_the_dead"}, "wyrm_hoard": {"violence": "glory_of_war", "cruelty": "stern_justice", "wealth": "wealth_is_favor", "truth": "cunning_honored", "strangers": "own_kind_first", "pride": "humility", "vengeance": "forgiveness", "flesh": "revelry", "dead": "honor_the_dead"}}
 for fid, f in FAITHS.items():
     j = {"id": fid, "_doc": "LR-288: вера сеттинга фэнтези (формат content/culture/religions, LR-155/169).", "power": f["power"],
          "liks": f["liks"], "kind": f["kind"], "values": f["values"], "rites": f["rites"], "sins": f["sins"],
          "holy_days": [{"id": d, "day": n} for d, n in f["days"]], "burial": f["burial"], "clergy": f["clergy"],
          "sacred": f["sacred"], "magic": f["magic"], "zeal": f["zeal"], "tolerance": f["tolerance"], "goals": f["goals"]}
+    if FAITH_DOCTRINES.get(fid):
+        j["doctrines"] = FAITH_DOCTRINES[fid]
     put("culture/religions/%s.json" % fid, j)
     loc("faith.%s.name" % fid, f["ru"][0], f["en"][0])
     loc("faith.%s.desc" % fid, f["ru"][1], f["en"][1])
@@ -702,9 +706,10 @@ for gid, g in GOVS.items():
 # --- traditions (two of the age) ---------------------------------------------------------------------
 put("culture/traditions.json", {"_merge": True, "traditions": [
     {"id": "tourney", "kind": "festival", "practice": ["won_contest", "duel", "played_game"], "goals": {"have_fun": 0.06},
-     "values": {"honor": 0.15, "martial": 0.15}},
+     "values": {"honor": 0.15, "martial": 0.15}, "trait_views": {"brave": 0.3, "proud": 0.2, "cowardly": -0.3}},
     {"id": "guild_charter", "kind": "law", "practice": ["made_tool", "made_clothes", "judged"], "goals": {"offer_trade": 0.05},
-     "values": {"craft": 0.2, "order": 0.15, "wealth": 0.1}, "moodlet": "kept_custom"}]})
+     "values": {"craft": 0.2, "order": 0.15, "wealth": 0.1}, "moodlet": "kept_custom",
+     "trait_views": {"diligent": 0.3, "honest": 0.1, "lazy": -0.2}}]})
 loc("culture.trad.tourney.name", "Турнир", "Tourney")
 loc("culture.trad.tourney.desc", "Поединки и игры ради чести на праздник.", "Jousts and games for honour on feast days.")
 loc("culture.trad.guild_charter.name", "Цеховая хартия", "Guild charter")
@@ -799,6 +804,10 @@ hw["history"]["start_settlements"] = [{"culture": "crown_village", "founders": 4
 put("history/world.json", hw)
 hp = base("history/presets.json")
 hp["presets"]["border"]["history.start_settlements"] = [{"culture": "crown_village", "founders": 4}, {"culture": "warden_lodge", "founders": 4}]
+# LR-299: the big world of several states, with the peoples of this setting
+hp["presets"]["realms"]["history.cultures"] = ["crown_village", "mountain_hold", "orc_horde"]
+hp["presets"]["realms"]["history.start_settlements"] = [{"culture": c, "founders": f} for c in ("crown_village", "mountain_hold", "orc_horde")
+                                                        for f in (4, 4, 3, 3, 3, 3)]
 put("history/presets.json", hp)
 
 # --- regional things: the age's metal, clothes, arms ------------------------------------------------
