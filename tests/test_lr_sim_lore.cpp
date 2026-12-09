@@ -13,6 +13,7 @@
 #include "sim/loc.hpp"
 #include "sim/lore.hpp"
 #include "sim/news.hpp"
+#include "sim/rumors.hpp"
 #include "sim/ways.hpp"
 #include "sim/worldgen.hpp"
 
@@ -221,4 +222,79 @@ TEST(lr_lore_player_asks) {
     dump(said);
     CHECK(std::any_of(said.begin(), said.end(), [](const Said& s) { return s.act == "tell_legend"; }));
     for (const auto& s : said) CHECK(clean(s.text));
+}
+
+// LR-295: Russian names of the realm's places decline by the grammar's place_rules
+TEST(lr_lore_place_names_decline) {
+    const Loc& L = realLoc();
+    auto f = [&](const char* nm, const char* cs) { return L.placeNoun("ru", nm).value(cs, std::string()); };
+    CHECK_EQ(f("Эшфорд", "gen"), std::string("Эшфорда"));
+    CHECK_EQ(f("Эшфорд", "acc"), std::string("Эшфорд")); // a place is not alive
+    CHECK_EQ(f("Эшфорд", "pre"), std::string("Эшфорде"));
+    CHECK_EQ(f("Ак-Орда", "gen"), std::string("Ак-Орды"));
+    CHECK_EQ(f("Ак-Орда", "acc"), std::string("Ак-Орду"));
+    CHECK_EQ(f("Аркадия", "pre"), std::string("Аркадии"));
+    CHECK_EQ(f("Микены", "gen"), std::string("Микен"));
+    CHECK_EQ(L.placeNoun("ru", "Микены").value("g", std::string()), std::string("pl"));
+    CHECK_EQ(f("Берестье", "ins"), std::string("Берестьем"));
+    CHECK_EQ(f("Белоозеро", "pre"), std::string("Белоозере"));
+    CHECK_EQ(f("Ликей", "gen"), std::string("Ликея"));
+    CHECK_EQ(f("Бру-на-Бойне", "gen"), std::string("Бру-на-Бойне")); // foreign, does not decline
+    CHECK_EQ(f("Курган Синдри", "gen"), std::string("Курган Синдри")); // with a space: forms in data
+    CHECK_EQ(L.placeNoun("en", "Ashford").value("gen", std::string()), std::string("Ashford"));
+    CHECK_EQ(formatLoc("люди {p:gen}", Json{{"p", L.placeNoun("ru", "Эмберпик")}}, "ru"), std::string("люди Эмберпика"));
+}
+
+// LR-295: a told legend is a rumour (LR-262); one of another village who heard it tells it on
+// at home as hearsay, naming the village
+TEST(lr_lore_legend_goes_round) {
+    World w = started(true, 11);
+    auto p = adults(w, 3);
+    CHECK(p.size() >= 3);
+    if (p.size() < 3) return;
+    Character& a = *p[0];
+    Character& b = *p[1];
+    Character& c = *p[2];
+    const EntityId home = a.status.settlement;
+    EntityId other = kNone;
+    const Json* ws = static_cast<const World&>(w).moduleState("ways");
+    for (const auto& [id, s] : w.settlements())
+        if (id != home && !(ws && ws->contains("settlements") && (*ws)["settlements"].contains(std::to_string(id)))) {
+            other = id;
+            break;
+        }
+    if (other == kNone) other = home + 100000; // a village off the test map: no legends of its own
+    b.status.settlement = other; // a guest of another village
+    c.status.settlement = other;
+    const auto ls = legendsToTell(w, a, &b);
+    CHECK(!ls.empty());
+    if (ls.empty()) return;
+    CHECK(talkOverLore(w, a, b, "story", 0));
+    const EntityId fact = legendFact(w, ls.front().settlement, ls.front().index);
+    CHECK(fact != kNone);
+    EntityId sid = kNone;
+    size_t idx = 99;
+    CHECK(legendOfFact(w, fact, sid, idx));
+    CHECK_EQ(sid, ls.front().settlement);
+    CHECK_EQ(idx, ls.front().index);
+    const RumorBook book = loadRumors(w);
+    const Rumor* r = book.byFact(fact);
+    CHECK(r != nullptr);
+    if (r) CHECK_EQ(r->pred, std::string("legend"));
+    // b keeps it, and tells c of his own village as heard elsewhere
+    const auto heard = legendsToTell(w, b, &c);
+    CHECK(std::any_of(heard.begin(), heard.end(), [](const Legend& g) { return g.heard; }));
+    CHECK(talkOverLore(w, b, c, "story", 0));
+    const auto said = linesOf(w, b);
+    dump(said);
+    CHECK(std::any_of(said.begin(), said.end(), [](const Said& s) { return s.rule == "lore.tell.heard"; }));
+    for (const auto& s : said) CHECK(clean(s.text));
+    for (const auto& s : linesOf(w, b, "en")) CHECK(clean(s.text));
+    // the retelling went into the rumour's chronicle, one hop more
+    const RumorBook book2 = loadRumors(w);
+    const Rumor* r2 = book2.byFact(fact);
+    CHECK(r2 && r2->retellings >= 2);
+    // nobody tells a village its own legend as hearsay
+    const auto toHome = legendsToTell(w, b, &a);
+    CHECK(std::none_of(toHome.begin(), toHome.end(), [](const Legend& g) { return g.heard; }));
 }

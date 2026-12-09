@@ -56,6 +56,8 @@ public:
     // it first: the names of world generation are keys. Called with a typed name, it gives
     // the forms the rules suggest (a UI asking the player for the cases prefills them).
     Json personNoun(const std::string& lang, const std::string& name, char sex) const;
+    // LR-295: a place name declined by the grammar's place_rules, "g" its gender (m/f/n/pl)
+    Json placeNoun(const std::string& lang, const std::string& name) const;
     // A character: the forms the player gave (Character::nameForms) when there are any, else by name.
     Json personNoun(const std::string& lang, const Character& c) const;
     const Json* grammar(const std::string& lang) const;

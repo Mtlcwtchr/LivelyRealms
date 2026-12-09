@@ -148,5 +148,14 @@
  "say.lore.react.hero": [
   "We could use such defenders now.",
   "A glorious name, we won't forget it."
+ ],
+ "say.lore.tell.heard": [
+  "In {from:pre} they tell it, {listener}: {ago} {legend}.",
+  "I heard that in {from:pre} they remember: {ago} {legend}.",
+  "Folk told me that {ago} {legend}. That was in {from:pre}."
+ ],
+ "say.lore.react.heard": [
+  "Every village has its old tales.",
+  "The things people have lived through."
  ]
 }
