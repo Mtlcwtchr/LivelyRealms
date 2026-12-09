@@ -55,6 +55,7 @@ using socket_t = int;
 #include <sstream>
 #include <string>
 
+#include "client2d/under3d.hpp"
 #include "client2d/acts2d.hpp"
 #ifdef LR_GAME2D_NATIVE
 #include "native/window2d.hpp"
@@ -787,6 +788,11 @@ void dispatch(App& a, Reply& s, const std::string& method, const std::string& pa
             c2::paintCrops(*a.world, a.crops, grid);   // AL-112
             c2::paintRelief(*a.world, a.relief, grid); // LR-156
             respond(s, 200, "application/json", c2::toJson(grid).dump());
+        } else if (path.rfind("/api/under", 0) == 0) {
+            // LR-311: the dug underground round the view, a voxel box per 8 m column (src/client2d/under3d)
+            const int x = intParam(path, "x", 0), y = intParam(path, "y", 0);
+            const int w = std::clamp(intParam(path, "w", 64), 1, 256), h = std::clamp(intParam(path, "h", 64), 1, 256);
+            respond(s, 200, "application/json", lr::under3d::underJson(*a.world, x, y, x + w, y + h).dump());
         } else if (path.rfind("/api/fields", 0) == 0) {
             // AL-115: one field of the cells as bytes for an overlay (?f=heat&x=&y=&w=&h=)
             lr::sim::Field f = lr::sim::Field::heat;

@@ -86,10 +86,13 @@ Kit loadKit(const Json& j) {
     return k;
 }
 
-VoxBox snapshot(const sim::World& w, const sim::VoxPos& lo, const sim::VoxPos& hi) {
+VoxBox snapshot(const sim::World& w, const sim::VoxPos& lo, const sim::VoxPos& hi, int margin) {
     VoxBox b;
-    b.x0 = std::min(lo.x, hi.x), b.y0 = std::min(lo.y, hi.y), b.z0 = std::min(lo.z, hi.z);
-    b.nx = std::abs(hi.x - lo.x) + 1, b.ny = std::abs(hi.y - lo.y) + 1, b.nz = std::abs(hi.z - lo.z) + 1;
+    margin = std::max(0, margin);
+    b.margin = margin;
+    b.x0 = std::min(lo.x, hi.x) - margin, b.y0 = std::min(lo.y, hi.y) - margin, b.z0 = std::min(lo.z, hi.z) - margin;
+    b.nx = std::abs(hi.x - lo.x) + 1 + 2 * margin, b.ny = std::abs(hi.y - lo.y) + 1 + 2 * margin,
+    b.nz = std::abs(hi.z - lo.z) + 1 + 2 * margin;
     const sim::UnderConfig& cfg = sim::underConfig(w);
     for (std::size_t i = 0; i < cfg.materials.size(); ++i) {
         const sim::UnderMaterial& m = cfg.materials[i];
@@ -123,7 +126,7 @@ Json toJson(const VoxBox& b) {
         runs.push_back(int(n));
         i += n;
     }
-    return Json{{"at", {b.x0, b.y0, b.z0}}, {"size", {b.nx, b.ny, b.nz}}, {"names", b.names}, {"solid", b.solid},
+    return Json{{"at", {b.x0, b.y0, b.z0}}, {"size", {b.nx, b.ny, b.nz}}, {"margin", b.margin}, {"names", b.names}, {"solid", b.solid},
                 {"liquid", b.liquid}, {"climb", b.climb}, {"surf", b.surf}, {"mat", runs}};
 }
 
@@ -133,6 +136,7 @@ bool fromJson(const Json& j, VoxBox& b) {
     b.x0 = j["at"][0], b.y0 = j["at"][1], b.z0 = j["at"][2];
     b.nx = j["size"][0], b.ny = j["size"][1], b.nz = j["size"][2];
     if (b.nx <= 0 || b.ny <= 0 || b.nz <= 0 || b.nx > 1024 || b.ny > 1024 || b.nz > 1024) return false;
+    b.margin = std::max(0, j.value("margin", 0));
     b.names = j.value("names", std::vector<std::string>{});
     b.solid = j.value("solid", std::vector<char>{});
     b.liquid = j.value("liquid", std::vector<char>{});
@@ -251,7 +255,15 @@ struct Mesher {
         }
         for (std::uint32_t t : {0u, 1u, 2u, 0u, 2u, 3u}) p.idx.push_back(base + t);
         ++out.faces;
+        if (keep) recs.push_back({prim[m], c, n});
     }
+    struct Rec {
+        int mat;
+        std::array<std::array<double, 3>, 4> c;   // world metres from the box's corner
+        std::array<double, 3> n;
+    };
+    bool keep = false;
+    std::vector<Rec> recs;
 
     void run() {
         out.model.nodes.push_back({});
@@ -261,10 +273,10 @@ struct Mesher {
         out.model.roots = {0};
         out.model.meshes.push_back({});
         static const int d6[6][3] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
-        for (int y = b.y0; y < b.y0 + b.ny; ++y)
-            for (int x = b.x0; x < b.x0 + b.nx; ++x) {
-                const int top = std::min(cutAt(x, y), b.z0 + b.nz - 1);
-                for (int z = b.z0; z <= top; ++z) {
+        for (int y = b.y0 + b.margin; y < b.y0 + b.ny - b.margin; ++y)
+            for (int x = b.x0 + b.margin; x < b.x0 + b.nx - b.margin; ++x) {
+                const int top = std::min(cutAt(x, y), b.z0 + b.nz - 1 - b.margin);
+                for (int z = b.z0 + b.margin; z <= top; ++z) {
                     const int m = b.at(x, y, z);
                     const std::string& name = std::size_t(m) < b.names.size() ? b.names[std::size_t(m)] : std::string();
                     const double wx = (x - b.x0) * kVox, wy = (y - b.y0) * kVox, wz = (z - b.z0) * kVox;
@@ -309,18 +321,15 @@ struct Mesher {
     }
 };
 
-struct LitShader : pawn3d::Shader {
-    const Kit* k = nullptr;
-    const VoxBox* b = nullptr;
-    const Light* l = nullptr;
-    const std::vector<std::string>* mats = nullptr;
-    double daylight = 1;
-    Rgba colour(int material, const float p[3], const float n[3]) const override {
-        const std::string& id = (*mats)[std::size_t(std::clamp(material, 0, int(mats->size()) - 1))];
+// a point's colour: the material's tone there, lit by the light of the empty voxel the face looks into.
+// (wx, wy, wz) metres from the box's corner, (nx, ny, nz) the face's normal, world axes
+Rgba texel(const Kit& kk, const VoxBox& bb, const Light& ll, const std::string& id, double wx, double wy, double wz, double nx, double ny,
+           double nz, double daylight) {
+    const Kit* k = &kk;
+    const VoxBox* b = &bb;
+    const Light* l = &ll;
+    {
         const Material& m = matOf(*k, id);
-        // model -> world metres from the box corner: x = X, y = Z, z = Y
-        const double wx = p[0], wy = p[2], wz = p[1];
-        const double nx = n[0], ny = n[2], nz = n[1];
         const std::uint32_t sd = std::uint32_t(m.seed * 1000.0) + 11u;
         double v = fbm(wx * m.stretch[0] * m.scale, wy * m.stretch[1] * m.scale, wz * m.stretch[2] * m.scale, sd);
         double t = std::clamp((v - 0.5) * m.contrast + 0.5, 0.0, 0.9999);
@@ -336,15 +345,16 @@ struct LitShader : pawn3d::Shader {
             base = m.tones[std::size_t(t * double(m.tones.size()))];
         }
         if (id == "section") return base;
+        const double daylightK = daylight;
         // the light of the empty voxel this face looks into
         const int vx = b->x0 + int(std::floor((wx + nx * 0.25) / kVox)), vy = b->y0 + int(std::floor((wy + ny * 0.25) / kVox)),
                   vz = b->z0 + int(std::floor((wz + nz * 0.25) / kVox));
         double sky = 0, fire = 0;
         if (b->inside(vx, vy, vz)) {
-            sky = l->sky[b->index(vx, vy, vz)] * daylight;
+            sky = l->sky[b->index(vx, vy, vz)] * daylightK;
             fire = l->fire[b->index(vx, vy, vz)];
         } else if (nz > 0.5) {
-            sky = daylight;   // the open ground
+            sky = daylightK;   // the open ground
         }
         std::array<double, 3> lit;
         for (int c = 0; c < 3; ++c)
@@ -352,6 +362,19 @@ struct LitShader : pawn3d::Shader {
         const double r = ((base >> 16) & 255) * lit[0], g = ((base >> 8) & 255) * lit[1], bl = (base & 255) * lit[2];
         auto c8 = [](double x) { return std::uint32_t(std::clamp(x, 0.0, 255.0)); };
         return 0xff000000u | (c8(r) << 16) | (c8(g) << 8) | c8(bl);
+    }
+}
+
+struct LitShader : pawn3d::Shader {
+    const Kit* k = nullptr;
+    const VoxBox* b = nullptr;
+    const Light* l = nullptr;
+    const std::vector<std::string>* mats = nullptr;
+    double daylight = 1;
+    Rgba colour(int material, const float p[3], const float n[3]) const override {
+        const std::string& id = (*mats)[std::size_t(std::clamp(material, 0, int(mats->size()) - 1))];
+        // model -> world metres from the box corner: x = X, y = Z, z = Y
+        return texel(*k, *b, *l, id, p[0], p[2], p[1], n[0], n[2], n[1], daylight);
     }
 };
 
@@ -410,6 +433,83 @@ Picture render(const VoxBox& b, const Kit& k, const Light& l, const Cut& cut, do
     pic.w = im.w, pic.h = im.h, pic.px = im.px;
     pic.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     return pic;
+}
+
+build3d::House houseOf(const VoxBox& b, const Kit& k, const Light& l, const Cut& cut, double daylight, std::size_t maxFaces,
+                       std::size_t* dropped) {
+    build3d::House h;
+    Mesher m{b, k, cutHeights(b, cut), {}, {}};
+    m.keep = true;
+    m.run();
+    const int tile = std::max(2, int(std::lround(kVox * k.ppm)));
+    const std::size_t n = std::min(m.recs.size(), maxFaces);
+    if (dropped) *dropped = m.recs.size() - n;
+    if (n == 0) return h;
+    const int perRow = std::max(1, 2048 / tile);
+    const int rows = int((n + std::size_t(perRow) - 1) / std::size_t(perRow));
+    h.atlas.w = std::min<int>(int(n), perRow) * tile;
+    h.atlas.h = rows * tile;
+    h.atlas.rgba.assign(std::size_t(h.atlas.w) * std::size_t(h.atlas.h) * 4, 0);
+    const double bx = b.x0 * kVox, by = b.y0 * kVox, bz = b.z0 * kVox;
+    h.x0 = h.y0 = 1e30, h.x1 = h.y1 = -1e30, h.zTop = -1e30;
+    h.faces.reserve(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        const Mesher::Rec& r = m.recs[i];
+        const std::string& id = m.out.mats[std::size_t(r.mat)];
+        const int tx = int(i % std::size_t(perRow)) * tile, ty = int(i / std::size_t(perRow)) * tile;
+        // the tile: (u, v) over the quad c0 -> c1 (u) and c0 -> c3 (v)
+        for (int py = 0; py < tile; ++py)
+            for (int px = 0; px < tile; ++px) {
+                const double u = (px + 0.5) / tile, v = (py + 0.5) / tile;
+                double p[3];
+                for (int a = 0; a < 3; ++a)
+                    p[a] = r.c[0][std::size_t(a)] + (r.c[1][std::size_t(a)] - r.c[0][std::size_t(a)]) * u +
+                           (r.c[3][std::size_t(a)] - r.c[0][std::size_t(a)]) * v;
+                const Rgba c = texel(k, b, l, id, p[0], p[1], p[2], r.n[0], r.n[1], r.n[2], daylight);
+                const std::size_t o = (std::size_t(ty + py) * std::size_t(h.atlas.w) + std::size_t(tx + px)) * 4;
+                h.atlas.rgba[o] = std::uint8_t((c >> 16) & 255), h.atlas.rgba[o + 1] = std::uint8_t((c >> 8) & 255);
+                h.atlas.rgba[o + 2] = std::uint8_t(c & 255), h.atlas.rgba[o + 3] = 255;
+            }
+        build3d::Face f;
+        f.nx = float(r.n[0]), f.ny = float(r.n[1]), f.nz = float(r.n[2]);
+        const float u0 = float(tx) / float(h.atlas.w), u1 = float(tx + tile) / float(h.atlas.w);
+        const float v0 = float(ty) / float(h.atlas.h), v1 = float(ty + tile) / float(h.atlas.h);
+        const std::array<std::array<float, 2>, 4> uv{{{u0, v0}, {u1, v0}, {u1, v1}, {u0, v1}}};
+        for (int t : {0, 1, 2, 0, 2, 3}) {
+            const auto& q = r.c[std::size_t(t)];
+            build3d::Vtx vt{float(bx + q[0]), float(by + q[1]), float(bz + q[2]), uv[std::size_t(t)][0], uv[std::size_t(t)][1]};
+            f.tris.push_back(vt);
+            h.x0 = std::min(h.x0, double(vt.x)), h.x1 = std::max(h.x1, double(vt.x));
+            h.y0 = std::min(h.y0, double(vt.y)), h.y1 = std::max(h.y1, double(vt.y));
+            h.zTop = std::max(h.zTop, double(vt.z));
+        }
+        h.faces.push_back(std::move(f));
+    }
+    return h;
+}
+
+Json underJson(const sim::World& w, double x0, double y0, double x1, double y1) {
+    const sim::Underground& u = w.underground();
+    Json out = {{"v", u.version}, {"boxes", Json::array()}};
+    if (u.chunks.empty()) return out;
+    const int c = sim::kVoxChunk;
+    const double cm = c * kVox;
+    const int cx0 = int(std::floor(x0 / cm)), cx1 = int(std::floor((x1 - 1e-9) / cm));
+    const int cy0 = int(std::floor(y0 / cm)), cy1 = int(std::floor((y1 - 1e-9) / cm));
+    std::map<std::pair<int, int>, std::pair<int, int>> cols;   // (cx, cy) -> z chunks lo..hi
+    for (const auto& [key, ch] : u.chunks) {
+        if (ch.cx < cx0 || ch.cx > cx1 || ch.cy < cy0 || ch.cy > cy1) continue;
+        auto it = cols.find({ch.cx, ch.cy});
+        if (it == cols.end()) cols[{ch.cx, ch.cy}] = {ch.cz, ch.cz};
+        else it->second.first = std::min(it->second.first, ch.cz), it->second.second = std::max(it->second.second, ch.cz);
+    }
+    if (cols.size() > 64) return out;   // a view this wide is the world map's, not the underground's
+    for (const auto& [xy, zz] : cols) {
+        const sim::VoxPos lo{xy.first * c, xy.second * c, zz.first * c};
+        const sim::VoxPos hi{lo.x + c - 1, lo.y + c - 1, zz.second * c + c - 1};
+        out["boxes"].push_back(toJson(snapshot(w, lo, hi, 1)));
+    }
+    return out;
 }
 
 }   // namespace lr::under3d

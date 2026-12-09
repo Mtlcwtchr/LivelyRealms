@@ -20,6 +20,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "client2d/build3d.hpp"
 #include "client2d/pawn3d.hpp"
 
 namespace lr::sim {
@@ -53,6 +54,7 @@ Kit loadKit(const Json& j);
 // A box of voxels as the sim has them: material ids, and per id what it is.
 struct VoxBox {
     int x0 = 0, y0 = 0, z0 = 0, nx = 0, ny = 0, nz = 0;
+    int margin = 0;                       // a ring read for the faces and the light, not drawn (a neighbour box draws it)
     std::vector<std::uint8_t> mat;        // x fastest, then y, then z
     std::vector<std::string> names;       // id -> material id
     std::vector<char> solid, liquid, climb;   // per id
@@ -69,9 +71,16 @@ struct VoxBox {
         return m >= 0 && std::size_t(m) < solid.size() && solid[std::size_t(m)];
     }
     int surfAt(int x, int y) const { return surf[std::size_t(y - y0) * std::size_t(nx) + std::size_t(x - x0)]; }
+    bool core(int x, int y, int z) const {
+        return x >= x0 + margin && y >= y0 + margin && z >= z0 + margin && x < x0 + nx - margin && y < y0 + ny - margin &&
+               z < z0 + nz - margin;
+    }
 };
-// the box lo..hi (voxels, inclusive) of a world
-VoxBox snapshot(const sim::World& w, const sim::VoxPos& lo, const sim::VoxPos& hi);
+// the box lo..hi (voxels, inclusive) of a world, with `margin` voxels round it read but not drawn
+VoxBox snapshot(const sim::World& w, const sim::VoxPos& lo, const sim::VoxPos& hi, int margin = 0);
+// what the client asks for (/api/under): a box per 8 m column of the ground with dug or changed voxels under
+// [x0, x1) x [y0, y1) metres, a voxel of margin round each; "v" the underground's version (changes when anything does)
+Json underJson(const sim::World& w, double x0, double y0, double x1, double y1);
 // over the wire (the client's API): materials run-length coded
 Json toJson(const VoxBox& b);
 bool fromJson(const Json& j, VoxBox& b);
@@ -116,5 +125,11 @@ struct Picture {
 };
 // the whole way: mesh, light per pixel, rasterise, pixelize. daylight 0..1: the hour and the weather outside.
 Picture render(const VoxBox& b, const Kit& k, const Light& l, const Cut& cut = {}, double daylight = 1.0);
+
+// For the window: the same faces as a build3d::House (triangles in world metres, x east, y south, z up, and an atlas
+// of 32 px/m tiles, a tile a face, the material's tones and the light baked in), drawn the way the 3D houses are.
+// A face past maxFaces is left out (`dropped`).
+build3d::House houseOf(const VoxBox& b, const Kit& k, const Light& l, const Cut& cut = {}, double daylight = 1.0,
+                       std::size_t maxFaces = 16384, std::size_t* dropped = nullptr);
 
 }   // namespace lr::under3d

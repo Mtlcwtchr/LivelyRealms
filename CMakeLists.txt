@@ -904,6 +904,7 @@ if(ASR_BUILD_TESTS)
     target_sources(lr_sim_tests PRIVATE tests/test_lr_build3d.cpp)          # LR-242
     target_sources(lr_sim_tests PRIVATE tests/test_lr_pawn3d.cpp)           # LR-250
     target_sources(lr_sim_tests PRIVATE tests/test_lr_decor3d.cpp)          # LR-265
+    target_sources(lr_sim_tests PRIVATE tests/test_lr_under3d.cpp)          # LR-311
     target_sources(lr_sim_tests PRIVATE tests/test_lr_craft3d.cpp)          # LR-279
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_taste.cpp)        # LR-273
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_mixture.cpp)      # LR-282
