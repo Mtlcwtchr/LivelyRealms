@@ -366,5 +366,9 @@
  "trait.unscrupulous.desc": "Other people's things are fair game.",
  "trait.unscrupulous.name": "Unscrupulous",
  "moodlet.bored.name": "Bored",
- "moodlet.spellbound.name": "Spellbound"
+ "moodlet.spellbound.name": "Spellbound",
+ "goal.fight_fire.name": "Fight the fire",
+ "goal.fight_fire.thought": "Fire! It has to be put out.",
+ "task.fight_fire.name": "Fight the fire",
+ "method.douse_the_fire.thought": "Haul water and douse the flames."
 }

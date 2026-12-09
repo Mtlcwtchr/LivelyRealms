@@ -7567,6 +7567,20 @@
    "visibility": "secret",
    "goap": false,
    "_doc": "LR-171: шаг обряда (content/culture/rites). таинство для посвящённых по ступеням"
+  },
+  {
+   "id": "fight_fire",
+   "category": "household",
+   "target": "self",
+   "_doc": "AL-115 / LR-269: бежать к огню и сбивать пламя, пока зовут (дерево bt firefight, лист duty:firefight)",
+   "pre": [
+    "fire:crew>=1"
+   ],
+   "eff": [],
+   "duration": 240,
+   "cost": 1,
+   "fsm": "Work",
+   "bt": "firefight"
   }
  ]
 }

@@ -371,6 +371,8 @@ struct GoalDef {
     bool hasInterrupt = false;
     Condition interrupt;
     Tick cooldownOnFail = 12;
+    // LR-269: the wake_on event (fsm.json) by which the interrupt breaks a non-interruptible state ("fire")
+    std::string wake;
 };
 
 // --- Layer 2: HTN -----------------------------------------------------------
@@ -750,6 +752,8 @@ struct Content {
     const InteractionDef* interaction(const std::string& id) const;
     const HtnTask* task(const std::string& id) const;
     bool fsmInterruptible(const std::string& state) const;
+    // LR-269: whether `event` wakes a character out of `state` (wake_on of the state or its parents)
+    bool fsmWakes(const std::string& state, const std::string& event) const;
     std::string fsmRoot(const std::string& state) const;
 
     // Throws std::runtime_error with every problem found, if any.

@@ -11,6 +11,7 @@
 #include "sim/need_tiers.hpp"
 #include "sim/news.hpp"
 #include "sim/village_life.hpp"
+#include "sim/world_fields.hpp"
 
 namespace lr::sim {
 
@@ -140,6 +141,10 @@ const std::vector<Entry>& table() {
          [](const EvalCtx& x, const Character& c, const std::string& k, const std::string&) -> double {
              const Character& who = x.targetChar ? *x.targetChar : c;
              return who.status.verdicts.count(k) ? 1.0 : 0.0;
+         }},
+        {def("fire", false, false, "", "fire:crew = 1 when called to put out a fire near the village (AL-115)"),
+         [](const EvalCtx& x, const Character& c, const std::string& k, const std::string&) -> double {
+             return k == "crew" && x.w.fields().firefighters.count(c.id) ? 1.0 : 0.0;
          }},
         {def("news", false, true, "", "weight of fresh news to tell (AL-111)"),
          [](const EvalCtx& x, const Character& c, const std::string&, const std::string&) -> double {

@@ -1052,6 +1052,28 @@
    "min_ticks": 12,
    "cooldown_on_fail": 36,
    "_part": "build"
+  },
+  {
+   "id": "fight_fire",
+   "_doc": "AL-115 / LR-269: тушить пожар у деревни — через конвейер: кого позвали (fire:crew), тот бросает дело, а сон прерывается (wake fire в fsm.json)",
+   "task": "fight_fire",
+   "priority_class": "need",
+   "aggregate": "product",
+   "base": 3.0,
+   "considerations": [
+    {
+     "input": "fire:crew",
+     "curve": {
+      "type": "linear",
+      "m": 1.0,
+      "b": 0.0
+     }
+    }
+   ],
+   "min_ticks": 1,
+   "interrupt": "fire:crew>=1",
+   "wake": "fire",
+   "cooldown_on_fail": 2
   }
  ]
 }

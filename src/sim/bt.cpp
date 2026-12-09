@@ -15,7 +15,8 @@ namespace lr::sim {
 
 namespace {
 
-const std::set<std::string> kLeaves = {"move", "perform", "effects", "influences", "anim"};
+const std::set<std::string> kLeaves = {"move", "perform", "effects", "influences", "anim", "duty"};
+const std::set<std::string> kDuties = {"firefight"};
 
 std::string headOf(const std::string& leaf) { return leaf.substr(0, leaf.find(':')); }
 std::string argOf(const std::string& leaf) {
@@ -37,7 +38,10 @@ std::map<std::string, std::vector<InfluenceHandler>>& handlers() {
 
 } // namespace
 
-bool btLeafKnown(const std::string& leaf) { return kLeaves.count(headOf(leaf)) > 0; }
+bool btLeafKnown(const std::string& leaf) {
+    const std::string h = headOf(leaf);
+    return kLeaves.count(h) > 0 && (h != "duty" || kDuties.count(argOf(leaf)) > 0);
+}
 
 const BtTree* BtBook::treeFor(const InteractionDef* d, bool isGoto) const {
     auto find = [&](const std::string& id) -> const BtTree* {
@@ -118,6 +122,7 @@ BtStatus tickBt(World& w, Character& c, const BtTree& t) {
         if (head == "move") st = btMove(w, c);
         else if (head == "perform") st = btPerform(w, c);
         else if (head == "effects") st = btEffects(w, c);
+        else if (head == "duty") st = btDuty(w, c, argOf(s.leaf));
         else if (head == "influences") {
             const FsmState& f = c.ai.fsm;
             if (const InteractionDef* d = w.content().interaction(f.interaction))
@@ -167,18 +172,19 @@ void validateBt(const Content& c, ValidationReport& r) {
         const bool isGoto = id == b->gotoTree;
         if (isGoto && (count(t, "move") != 1 || count(t, "perform") || count(t, "effects")))
             r.errors.push_back(where + ": the goto tree walks (one move) and does no act");
-        if (!isGoto && (count(t, "perform") != 1 || count(t, "move")))
-            r.errors.push_back(where + ": an act tree performs the act once and does not walk");
+        if (!isGoto && (count(t, "perform") + count(t, "duty") != 1 || count(t, "move")))
+            r.errors.push_back(where + ": an act tree performs the act (or one duty) once and does not walk");
         if (!isGoto && count(t, "effects") > 1) r.errors.push_back(where + ": effects twice");
         // the act must be done before what follows from it
         if (!isGoto) {
             bool performed = false;
             for (const auto& s : t.seq) {
                 const std::string h = headOf(s.leaf);
-                if (h == "perform") performed = true;
+                if (h == "perform" || h == "duty") performed = true;
                 if ((h == "effects" || h == "influences") && !performed)
                     r.errors.push_back(where + ": '" + h + "' before perform");
-                if (h == "perform" && !s.when.empty()) r.errors.push_back(where + ": perform cannot be skipped");
+                if ((h == "perform" || h == "duty") && !s.when.empty())
+                    r.errors.push_back(where + ": " + h + " cannot be skipped");
             }
         }
     }

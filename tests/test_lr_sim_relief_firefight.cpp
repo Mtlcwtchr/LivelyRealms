@@ -192,16 +192,25 @@ TEST(lr_sim_firefight_the_village_puts_out_a_fire_near_it) {
         ignite(w, {at.x + 3.0 * k, at.y}, 255);
         ignite(alone, {at.x + 3.0 * k, at.y}, 255);
     }
-    int crew = 0;
+    int crew = 0, piped = 0, onGoal = 0;
     for (int t = 0; t < 36; ++t) {
         w.step();
         run(alone, 1);
         crew = std::max<int>(crew, static_cast<int>(w.fields().firefighters.size()));
+        // LR-269: the crew fights through the pipeline (goal -> HTN -> act -> BT duty), not a mind override
+        for (const auto& [id, cell] : w.fields().firefighters) {
+            const Character* f = w.character(id);
+            if (!f) continue;
+            ++piped; (void)cell;
+            if (f->ai.goal.id == "fight_fire" && f->ai.fsm.interaction == "fight_fire") ++onGoal;
+        }
         if (t % 4 == 0) std::printf("  t%d crew %zu burning %d/%d scorched %d/%d\n", t, w.fields().firefighters.size(), burningNear(w, at, 200.0),
                     burningNear(alone, at, 200.0), scorchedNear(w, at, 200.0), scorchedNear(alone, at, 200.0));
     }
     CHECK(chronicled(w, "chronicle.fire_alarm") == 1);
     CHECK(crew > 0 && crew <= fieldsConfig(w).firefight.crew);
+    std::printf("  crew on goal fight_fire %d/%d\n", onGoal, piped);
+    CHECK(onGoal * 2 >= piped);
     CHECK(scorchedNear(w, at, 200.0) < scorchedNear(alone, at, 200.0));
     // once it is out the people go back to their lives
     for (int t = 0; t < int(kTicksPerDay) && !w.fields().fireAlarm.empty(); ++t) w.step();

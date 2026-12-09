@@ -790,5 +790,9 @@
  "trait.unscrupulous.desc": "Чужое для него не святое.",
  "trait.unscrupulous.name": "Беспринципный",
  "moodlet.bored.name": "Заскучал",
- "moodlet.spellbound.name": "Заслушался"
+ "moodlet.spellbound.name": "Заслушался",
+ "goal.fight_fire.name": "Тушить пожар",
+ "goal.fight_fire.thought": "Горит! Надо тушить.",
+ "task.fight_fire.name": "Тушить пожар",
+ "method.douse_the_fire.thought": "Таскать воду и заливать огонь."
 }

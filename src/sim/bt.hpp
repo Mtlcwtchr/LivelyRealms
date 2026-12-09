@@ -18,6 +18,7 @@
 //   effects     the act's effects (or on_fail after a miss), trade, craft, conversation
 //   influences  the act's influence nodes (influences.hpp) to their kind's handler
 //   anim:<clip> the clip the client plays for the rest of the act
+//   duty:<name> in place of perform: a standing duty until released (duty:firefight)
 // A step whose `if` does not hold is skipped.
 
 #include <functional>
@@ -69,6 +70,8 @@ const BtBook& btBook(const Content& ct);
 BtStatus btMove(World& w, Character& c);
 BtStatus btPerform(World& w, Character& c);
 BtStatus btEffects(World& w, Character& c);
+// duty:<name> - a standing duty the body carries out until released (firefight: AL-115, firefight.cpp).
+BtStatus btDuty(World& w, Character& c, const std::string& duty);
 // A leaf name as written in bt.json (anim:<clip> by its head) is one of the leaves above.
 bool btLeafKnown(const std::string& leaf);
 

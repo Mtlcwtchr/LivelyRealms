@@ -1,6 +1,7 @@
 // AL-115: fighting fires (sim/firefight.hpp).
 
 #include "sim/firefight.hpp"
+#include "sim/bt.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -144,6 +145,13 @@ bool firefighting(World& w, Character& c) {
     douse(w, f, R.reachM, static_cast<int>(std::lround(R.douse * k)));
     c.body.fatigue = std::min(1.0, c.body.fatigue + R.fatigue);
     return true;
+}
+
+// LR-269: the duty leaf of the fight_fire act's tree (bt.json "firefight"): Running while the
+// person is of the crew and there is fire to fight, Success once released.
+BtStatus btDuty(World& w, Character& c, const std::string& duty) {
+    if (duty == "firefight") return firefighting(w, c) ? BtStatus::Running : BtStatus::Success;
+    return BtStatus::Failure;
 }
 
 } // namespace lr::sim
