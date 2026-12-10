@@ -17,5 +17,9 @@
  "news.trade.caravan_guard.m": "охранник каравана",
  "news.trade.caravan_guard.f": "охранница каравана",
  "news.trade.caravan_hand.m": "погонщик",
- "news.trade.caravan_hand.f": "погонщица"
+ "news.trade.caravan_hand.f": "погонщица",
+ "chronicle.caravan.river_trader.arrives_village": "К деревне пристала лодка торговца {who} из {pol:gen} с товаром",
+ "chronicle.caravan.merchant_ship.arrives_village": "К деревне пристал корабль {who} из {pol:gen}: {n} человек с товаром",
+ "caravan.kind.river_trader.name": "речной торговец",
+ "caravan.kind.merchant_ship.name": "торговый корабль"
 }

@@ -16,14 +16,16 @@
 #include "sim/expr.hpp"
 #include "sim/realm.hpp"
 #include "sim/trade.hpp"
+#include "sim/transport.hpp"
 #include "sim/world.hpp"
+#include "sim/worldmap.hpp"
 
 namespace fs = std::filesystem;
 
 namespace lr::sim {
 
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(Venture, id, leader, members, guards, beasts, home, from, to, then, depart,
-                                                arrive, state, marketUntil, kind, bought, sold, legs, stops)
+                                                arrive, state, marketUntil, kind, bought, sold, legs, stops, water, boat)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(CaravanState, on, nextId, ventures, markets, deposits, rest, stats)
 
 CaravanState loadCaravans(const World& w) {
@@ -411,17 +413,37 @@ struct RoutePlan {
     std::map<std::string, int> buy;
     double cost = 0.0, value = 0.0, profit = -1e9;
     int guards = 0, carriers = 0, beasts = 0, days = 1;
+    bool water = false;   // LR-335: by river and sea
 };
 
-double capacityFor(const Rules& r, int carriers, int guards, int beasts) {
+double capacityFor(const Rules& r, int carriers, int guards, int beasts, bool water = false) {
     PartyCtx pc(r);
-    pc.v = {{"carriers", carriers}, {"guards", guards}, {"beasts", beasts}, {"party", carriers + guards}};
+    pc.v = {{"carriers", carriers}, {"guards", guards}, {"beasts", beasts}, {"party", carriers + guards}, {"water", water ? 1.0 : 0.0}};
     return std::max(1.0, r.capacity.eval(pc, 35.0 * carriers));
 }
-double speedFor(const Rules& r, int party, int beasts) {
+double speedFor(const Rules& r, int party, int beasts, bool water = false) {
     PartyCtx pc(r);
-    pc.v = {{"party", party}, {"beasts", beasts}};
+    pc.v = {{"party", party}, {"beasts", beasts}, {"water", water ? 1.0 : 0.0}};
     return std::max(1.0, r.speed.eval(pc, 25.0));
+}
+
+// LR-335: the way a..b by land or, when quicker, by river and sea (worldmap.json rivers, the sea):
+// its days, and whether it goes by water.
+struct Way {
+    int days = 1;
+    bool water = false;
+};
+Way wayOf(const World& w, const Rules& r, Vec2 a, Vec2 b, int party, int beasts) {
+    Way out;
+    const double land = dkm(a, b) / speedFor(r, party, beasts);
+    out.days = std::max(1, static_cast<int>(std::ceil(land)));
+    const double reach = r.c("water_reach_km", 0.0);
+    if (reach <= 0.0) return out;
+    const double km = worldMapWaterKm(w, a, b, reach);
+    if (km < 0.0) return out;
+    const int wd = std::max(1, static_cast<int>(std::ceil(km / speedFor(r, party, beasts, true))));
+    if (wd < out.days) out.days = wd, out.water = true;
+    return out;
 }
 
 // The best load for the road home -> to: goods by margin per bulk while the purse and the backs allow.
@@ -448,7 +470,8 @@ RoutePlan planRoute(const Ctx& x, const Character& trader, const Settlement& hom
     const int beasts = std::min(static_cast<int>(x.r.c("beasts_max", 4)), static_cast<int>(purse * 0.25 / std::max(1.0, x.r.c("beast_price", 6))));
     const int carriers = 1 + std::min({static_cast<int>(x.r.c("max_carriers", 3)) - 1, std::max(0, menFree),
                                        static_cast<int>(purse / std::max(1.0, x.r.c("carriers_per_value", 220)))});
-    double room = capacityFor(x.r, carriers, 0, beasts);
+    const Way way = wayOf(x.w, x.r, home.km, to.km, carriers, beasts);   // LR-335: a boat's hold by water
+    double room = capacityFor(x.r, carriers, 0, beasts, way.water);
     double left = purse;
     // greedy by what a line would earn now with the room and coin left (the purse or the backs bind)
     std::vector<bool> used(lines.size(), false);
@@ -473,7 +496,6 @@ RoutePlan planRoute(const Ctx& x, const Character& trader, const Settlement& hom
         if (room < 0.5 || left < 0.5) break;
     }
     if (pl.buy.empty()) return pl;
-    const double km = dkm(home.km, to.km);
     // guards when the load is worth it and the road is bad
     const double risk = roadRisk(x, home.km, to.km);
     int guards = 0;
@@ -481,9 +503,12 @@ RoutePlan planRoute(const Ctx& x, const Character& trader, const Settlement& hom
         guards = std::min({static_cast<int>(x.r.c("max_guards", 6)), std::max(0, menFree - (carriers - 1)),
                            static_cast<int>(std::ceil(pl.value / x.r.c("value_per_guard", 45) * (0.5 + risk)))});
     const int party = carriers + guards;
-    pl.days = std::max(1, static_cast<int>(std::ceil(km / speedFor(x.r, party, beasts))));
+    const Way fw = wayOf(x.w, x.r, home.km, to.km, party, beasts);
+    pl.days = fw.days;
+    pl.water = fw.water;
     const double road = pl.days * 2.0 * (party * x.r.c("upkeep_per_day", 0.05) + guards * x.r.c("guard_wage_per_day", 0.15));
-    const double ambush = std::min(0.9, risk * x.r.c("ambush_per_day", 0.06) * pl.days) / (1.0 + guards * 0.5);
+    const double ambush = std::min(0.9, risk * (fw.water ? x.r.c("water_ambush_share", 0.3) : 1.0) * x.r.c("ambush_per_day", 0.06) * pl.days) /
+                          (1.0 + guards * 0.5);
     pl.profit = pl.value - pl.cost - road - ambush * pl.value * 0.6;
     pl.guards = guards;
     pl.carriers = carriers;
@@ -513,7 +538,8 @@ void classify(Ctx& x, Venture& v) {
             {"beasts", static_cast<double>(v.beasts)},
             {"value", cargoValue(x, *l, nullptr)},
             {"bulk", all},
-            {"food_share", all > 0 ? food / all : 0.0}};
+            {"food_share", all > 0 ? food / all : 0.0},
+            {"water", v.water ? 1.0 : 0.0}};
     for (const auto& k : x.r.kinds)
         if (k.when.eval(pc, 0.0) != 0.0) {
             v.kind = k.id;
@@ -578,12 +604,13 @@ void toRoad(Ctx& x, Venture& v, EntityId from, EntityId to, int days) {
         }
 }
 
-int legDays(const Ctx& x, const Venture& v, EntityId a, EntityId b) {
+Way legWay(const Ctx& x, const Venture& v, EntityId a, EntityId b) {
     const Settlement* pa = pol(x.w, a);
     const Settlement* pb = pol(x.w, b);
-    if (!pa || !pb) return 1;
-    return std::max(1, static_cast<int>(std::ceil(dkm(pa->km, pb->km) / speedFor(x.r, static_cast<int>(v.members.size()), v.beasts))));
+    if (!pa || !pb) return {};
+    return wayOf(x.w, x.r, pa->km, pb->km, static_cast<int>(v.members.size()), v.beasts);
 }
+int legDays(const Ctx& x, const Venture& v, EntityId a, EntityId b) { return legWay(x, v, a, b).days; }
 
 // Whether the road a..b passes the map's village close enough for a market day there.
 bool passesVillage(Ctx& x, const Venture& v, Vec2 a, Vec2 b) {
@@ -605,11 +632,15 @@ void travel(Ctx& x, Venture& v, EntityId from, EntityId to) {
     const Settlement* l = realmLocal(x.w);
     if (a && b && l && l->id != to && l->id != from && passesVillage(x, v, a->km, b->km)) {
         v.then = to;
-        toRoad(x, v, from, l->id, legDays(x, v, from, l->id));
+        const Way wy = legWay(x, v, from, l->id);
+        v.water = wy.water;
+        toRoad(x, v, from, l->id, wy.days);
         return;
     }
     v.then = kNone;
-    toRoad(x, v, from, to, legDays(x, v, from, to));
+    const Way wy = legWay(x, v, from, to);
+    v.water = wy.water;
+    toRoad(x, v, from, to, wy.days);
 }
 
 int setOut(Ctx& x, Character& leader, Settlement& home, EntityId forced) {
@@ -721,7 +752,17 @@ bool walkOn(Ctx& x, Venture& v, Settlement& at) {
         for (const auto& n : x.w.content().needs)
             if (c->need(n.id) < 0.5) c->needs[n.id] = 0.65;
         pay(x.w, *c, 0.0); // the purse into coin
-        if (first) base = edgePoint(x, at, from ? from->km : Vec2{1, 0}, v.leader), first = false;
+        if (first) {
+            base = edgePoint(x, at, from ? from->km : Vec2{1, 0}, v.leader), first = false;
+            // LR-335: by water the party puts in at the village's shore in its boat
+            if (Vec2 shore; v.water && waterNear(x.w, at.center, x.r.c("water_reach_km", 6) * 1000.0, shore)) {
+                base = shore;
+                const Character* l = x.w.character(v.leader);
+                v.boat = launchVessel(x.w, l ? l->status.family : kNone, shore,
+                                      v.members.size() >= 3 ? std::string("ship") : std::string("boat"));
+                if (v.boat == kNone) v.boat = launchVessel(x.w, l ? l->status.family : kNone, shore, "boat");
+            }
+        }
         Rng rng = x.w.rng(id, "caravan:place");
         c->pos = {base.x + rng.range(-3.0, 3.0), base.y + rng.range(-3.0, 3.0)};
         for (const auto& [oid, o] : x.w.objects())
@@ -742,6 +783,10 @@ bool canLeave(const World& w, const Character& c) {
 }
 
 void walkOff(Ctx& x, Venture& v) {
+    if (v.boat != kNone) {   // LR-335: the boat leaves with them
+        x.w.removeObject(v.boat);
+        v.boat = kNone;
+    }
     for (EntityId id : v.members) {
         Character* c = x.w.character(id);
         if (!c || !c->body.alive) continue;
@@ -854,6 +899,8 @@ bool ambush(Ctx& x, Venture& v, Settlement& camp) {
 }
 
 void roadDangers(Ctx& x, Venture& v) {
+    if (v.water && x.w.rng(static_cast<EntityId>(v.id), "caravan:river:" + std::to_string(x.day)).chance(1.0 - x.r.c("water_ambush_share", 0.3)))
+        return;   // LR-335: on the water the road's bands mostly cannot reach the boat
     const Vec2 at = ventureKm(x.w, v);
     for (auto& [id, p] : x.w.settlements()) {
         if (p.ruined || !p.tagged("outlaw") || dkm(at, p.km) > x.r.c("ambush_km", 22)) continue;
@@ -1029,7 +1076,7 @@ std::vector<std::string> checkCaravans(const Content& c) {
 std::vector<std::string> caravanLocKeys() {
     std::vector<std::string> k;
     for (const char* c : {"robbed", "fought_off", "turned_back", "leaves_village"}) k.push_back(std::string("chronicle.caravan.") + c);
-    for (const char* kind : {"peddler", "caravan", "supply_train"}) {
+    for (const char* kind : {"peddler", "caravan", "supply_train", "river_trader", "merchant_ship"}) {
         k.push_back(std::string("chronicle.caravan.") + kind + ".arrives_village");
         k.push_back(std::string("caravan.kind.") + kind + ".name");
     }

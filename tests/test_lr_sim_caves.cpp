@@ -173,6 +173,7 @@ TEST(lr_caves_a_creature_settles_in_a_hall) {
     AnimalTick tick;
     int under = 0;
     for (int i = 0; i < 300; ++i) {
+        if (i % 3 == 2) w.step();   // LR-335: new ticks (the wander roll is per tick: one tick alone is a coin toss on the id)
         animalThink(w, *s, tick);
         if (s->under) {
             ++under;

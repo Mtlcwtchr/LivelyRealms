@@ -223,6 +223,10 @@ struct FsmState {
     bool missed = false;
     // LR-309: the way of a walk under the ground, next point first (not saved: a load finds it again)
     std::vector<WayPoint> way;
+    // LR-335: a walk across water: the crossing was weighed (a boat taken, a ford chosen) and the
+    // ford walked to first (not saved: a load weighs it again)
+    bool crossPlanned = false;
+    std::vector<Vec2> crossVia;
 };
 
 // A social chain this character takes part in (sim/social_chain.hpp, AL-40):

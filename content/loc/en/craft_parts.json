@@ -225,5 +225,10 @@
  "part_form.improvised_trinket.name": "a trinket",
  "part_form.improvised_object.name": "an odd thing",
  "craft.parts.reason.too_small": "not big enough",
- "craft.parts.name.after": "{base}, {mods}"
+ "craft.parts.name.after": "{base}, {mods}",
+ "part_kind.deck.name": "deck",
+ "part_kind.hull.name": "hull",
+ "part_form.raft.name": "raft",
+ "part_form.boat.name": "boat",
+ "part_form.ship.name": "ship"
 }

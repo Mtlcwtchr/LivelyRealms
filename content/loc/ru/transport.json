@@ -142,5 +142,32 @@
  "ui2d.refused.vehicle_empty": "повозка пуста",
  "ui2d.refused.hands_full": "больше не унести",
  "ui2d.refused.too_far": "слишком далеко",
- "ui2d.refused.no_beast_near": "рядом нет своего тяглового зверя"
+ "ui2d.refused.no_beast_near": "рядом нет своего тяглового зверя",
+ "object.raft.name": {
+  "nom": "плот",
+  "gen": "плота",
+  "dat": "плоту",
+  "acc": "плот",
+  "ins": "плотом",
+  "pre": "плоту",
+  "g": "m"
+ },
+ "object.boat.name": {
+  "nom": "лодка",
+  "gen": "лодки",
+  "dat": "лодке",
+  "acc": "лодку",
+  "ins": "лодкой",
+  "pre": "лодке",
+  "g": "f"
+ },
+ "object.ship.name": {
+  "nom": "корабль",
+  "gen": "корабля",
+  "dat": "кораблю",
+  "acc": "корабль",
+  "ins": "кораблём",
+  "pre": "корабле",
+  "g": "m"
+ }
 }

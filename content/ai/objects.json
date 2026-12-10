@@ -549,6 +549,9 @@
   {"id": "cart", "owned": true, "stand_m": 1.5, "_doc": "LR-159: a vehicle (transport.json vehicles): moves with its driver, the cargo in stock"},
   {"id": "wagon", "owned": true, "stand_m": 1.5, "_doc": "LR-159: a vehicle (transport.json vehicles): moves with its driver, the cargo in stock"},
   {"id": "coach", "owned": true, "stand_m": 1.5, "_doc": "LR-159: a vehicle (transport.json vehicles): moves with its driver, the cargo in stock"},
-  {"id": "sled", "owned": true, "stand_m": 1.5, "_doc": "LR-159: a vehicle (transport.json vehicles): moves with its driver, the cargo in stock"}
+  {"id": "sled", "owned": true, "stand_m": 1.5, "_doc": "LR-159: a vehicle (transport.json vehicles): moves with its driver, the cargo in stock"},
+  {"id": "raft", "owned": true, "stand_m": 2.0, "_doc": "LR-335: a vessel (transport.json vehicles, medium water): goes on the water with her helmsman, the cargo in stock"},
+  {"id": "boat", "owned": true, "stand_m": 2.0, "_doc": "LR-335: a vessel (transport.json vehicles, medium water): goes on the water with her helmsman, the cargo in stock"},
+  {"id": "ship", "owned": true, "stand_m": 5.0, "_doc": "LR-335: a vessel (transport.json vehicles, medium water): goes on the water with her helmsman, the cargo in stock"}
  ]
 }
