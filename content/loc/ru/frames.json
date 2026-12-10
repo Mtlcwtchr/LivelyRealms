@@ -38,6 +38,15 @@
   "nominal": "{noun} {object?} {victim?} {victim_family?}",
   "about": "{noun:pre:prep|о} {victim?} {victim_family?}"
  },
+ "frame.breach": {
+  "verb": ["cheat", "break_word"],
+  "noun": "lex.noun.breach",
+  "roles": {"doer": "nom", "object": "с+ins", "victim": "acc", "victim_family": "acc"},
+  "clause": ["{doer} {time?} {verb:agree=doer} {victim?} {object?}",
+             "{time?} {doer} {verb:agree=doer} {victim?} {victim_family?}"],
+  "nominal": "{noun} {victim?}",
+  "about": "{noun:pre:prep|о} {victim?}"
+ },
  "frame.poaching": {
   "verb": ["shoot_game", "fell_game"],
   "noun": "lex.noun.poaching",

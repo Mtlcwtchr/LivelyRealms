@@ -34,7 +34,8 @@
    "theft": 1,
    "poaching": 3,
    "banditry": 8,
-   "trespass": 0
+   "trespass": 0,
+   "breach": 1
   }
  },
  "dampen": 0.95,

@@ -6,6 +6,7 @@
 
 #include "sim/outings.hpp"
 #include "sim/ask_answers.hpp"
+#include "sim/orders.hpp"
 #include "sim/reactions.hpp"
 #include "sim/topic_marks.hpp"
 #include "sim/bestiary.hpp"
@@ -585,6 +586,7 @@ ValidationReport validate(const Content& c) {
     validateExpansion(c, r);
     validateBackstories(c, r);
     validateAskAnswers(c, r); // LR-286
+    validateContracts(c, r);  // LR-323
     validateCreation(c, r); // AL-136
     return r;
 }
