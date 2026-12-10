@@ -45,6 +45,7 @@ std::string str(const Json& j, const char* k, const std::string& d) {
 
 void loadNumbers(PantheonRules& r, const Json& j) {
     if (j.contains("belts") && j["belts"].is_array()) r.belts = strs(j, "belts");
+    if (j.contains("any_aims") && j["any_aims"].is_array()) r.anyAims = strs(j, "any_aims");
     if (j.contains("culture_belts") && j["culture_belts"].is_object())
         for (auto it = j["culture_belts"].begin(); it != j["culture_belts"].end(); ++it)
             if (it->is_string()) r.cultureBelts[it.key()] = it->get<std::string>();
@@ -446,6 +447,7 @@ bool likServesAim(const Content& c, const std::string& lik, const std::string& a
     const PantheonRules& r = pantheonRules(c);
     const LikDef* l = r.lik(lik);
     if (!l) return false;
+    if (std::find(r.anyAims.begin(), r.anyAims.end(), aim) != r.anyAims.end()) return true;   // LR-318: thanks
     auto serves = [&](const std::string& p) {
         const PowerDef* pd = r.power(p);
         return pd && std::find(pd->aims.begin(), pd->aims.end(), aim) != pd->aims.end();
@@ -1183,6 +1185,13 @@ Prayer toRites(const PrayerAsk& a) {
 void installPantheon(World& w) {
     w.addCommandHandler(handlePantheon);
     // LR-171: the rites module asks the gods through its hook; a deferred grant comes back to it
+    // LR-318: one prays for what one's own gods hold (a faith with no gods here: anything)
+    setPrayerAimHook([](const World& world, const Character& c, const std::string& aim) {
+        if (!pantheonRules(world.content()).loaded) return true;
+        const auto liks = godsOf(world, c);
+        if (liks.empty()) return true;
+        return std::any_of(liks.begin(), liks.end(), [&](const std::string& l) { return likServesAim(world.content(), l, aim); });
+    });
     setPrayerAnswerHook([](World& world, const Prayer& p) {
         const DivineAnswer a = answerPrayer(world, fromRites(p));
         PrayerAnswer r;

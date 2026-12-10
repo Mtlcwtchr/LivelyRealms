@@ -18,6 +18,10 @@ struct ViewText {
     int player = 1;
     // kind.id.name when there is one, else the id
     std::string name(const std::string& kind, const std::string& id) const;
+    // LR-318: a family's name as shown (the names' table: never the Latin id); "" for none
+    std::string family(const sim::Family* f) const;
+    // LR-318: a settlement's name as shown
+    std::string place(const sim::World& w, sim::EntityId settlement) const;
 };
 
 // Every character (people and beasts): id, name, x/y (metres), alive/down/

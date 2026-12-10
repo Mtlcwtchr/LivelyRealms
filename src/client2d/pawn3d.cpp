@@ -716,4 +716,222 @@ Image bakeFit(const Model& m, const Pose& pose, Camera cam, const Style& st, con
     return Image{};
 }
 
+// ---- LR-320: procedural animations ---------------------------------------------------------------
+namespace {
+float num(const Json& a, std::size_t i, float dflt) {
+    return a.is_array() && a.size() > i && a[i].is_number() ? a[i].get<float>() : dflt;
+}
+// {"node": {"loc": [x, y, z], "rot": [deg x, y, z]}} -> deltas (rot in radians)
+void deltas(const Json& j, std::map<std::string, Delta>& out) {
+    if (!j.is_object()) return;
+    const float rad = float(kPi / 180);
+    for (const auto& [node, v] : j.items()) {
+        if (!v.is_object()) continue;
+        Delta& d = out[node];
+        const Json loc = v.value("loc", Json::array()), rot = v.value("rot", Json::array());
+        for (std::size_t k = 0; k < 3; ++k) d.dloc[k] = num(loc, k, 0.f), d.drot[k] = num(rot, k, 0.f) * rad;
+    }
+}
+// `word` (one or more words of the id) whole in a snake_case id: eat in grill_and_eat_fish, not in treat; sit not in
+// visit; bow not in bowl
+bool hasWord(const std::string& id, const std::string& word) {
+    if (word.empty()) return false;
+    for (std::size_t at = id.find(word); at != std::string::npos; at = id.find(word, at + 1)) {
+        const std::size_t end = at + word.size();
+        if ((at == 0 || id[at - 1] == '_') && (end == id.size() || id[end] == '_')) return true;
+    }
+    return false;
+}
+std::vector<std::pair<std::string, std::string>> rules(const Json& j) {
+    std::vector<std::pair<std::string, std::string>> out;
+    if (!j.is_array()) return out;
+    for (const auto& r : j)
+        if (r.is_array() && r.size() >= 2 && r[0].is_string() && r[1].is_string()) out.emplace_back(r[0].get<std::string>(), r[1].get<std::string>());
+    return out;
+}
+} // namespace
+
+const Anim* AnimSet::find(const std::string& id) const {
+    const auto it = anims.find(id);
+    return it == anims.end() ? nullptr : &it->second;
+}
+std::string AnimSet::actAnim(const std::string& act, const std::string& fallback) const {
+    if (!act.empty())
+        for (const auto& [part, anim] : acts)
+            if (hasWord(act, part) && anims.count(anim)) return anim;
+    return fallback;
+}
+std::string AnimSet::stateAnim(const std::string& state, const std::string& fallback) const {
+    const auto it = states.find(state);
+    return it != states.end() && anims.count(it->second) ? it->second : fallback;
+}
+std::string AnimSet::heldProp(const std::string& item) const {
+    if (!item.empty())
+        for (const auto& [part, prop] : held)
+            if (hasWord(item, part) && props.count(prop)) return prop;
+    return "";
+}
+
+AnimSet loadAnims(const Json& j) {
+    AnimSet s;
+    if (!j.is_object()) return s;
+    const Json jA = j.value("anims", Json::object());
+    for (const auto& [id, a] : jA.items()) {
+        if (!a.is_object()) continue;
+        Anim an;
+        an.ms = std::max(50.0, a.value("ms", an.ms));
+        an.frames = std::clamp(a.value("frames", an.frames), 1, 64);
+        an.loop = a.value("loop", an.loop);
+        an.prop = a.value("prop", std::string());
+        deltas(a.value("hold", Json::object()), an.hold);
+        for (const auto& k : a.value("keys", Json::array())) {
+            if (!k.is_object()) continue;
+            AnimKey key;
+            key.t = std::clamp(k.value("t", 0.f), 0.f, 1.f);
+            deltas(k.value("pose", Json::object()), key.d);
+            an.keys.push_back(std::move(key));
+        }
+        std::stable_sort(an.keys.begin(), an.keys.end(), [](const AnimKey& x, const AnimKey& y) { return x.t < y.t; });
+        s.anims[id] = std::move(an);
+    }
+    s.acts = rules(j.value("acts", Json::array()));
+    s.held = rules(j.value("held_props", Json::array()));
+    const Json jS = j.value("states", Json::object());
+    for (const auto& [st, an] : jS.items())
+        if (an.is_string()) s.states[st] = an.get<std::string>();
+    const Json jP = j.value("props", Json::object());
+    for (const auto& [id, p] : jP.items()) {
+        if (!p.is_object()) continue;
+        Prop pr;
+        pr.hand = p.value("hand", pr.hand);
+        for (const auto& b : p.value("boxes", Json::array())) {
+            if (!b.is_object()) continue;
+            PropBox x;
+            const Json sz = b.value("size", Json::array()), at = b.value("at", Json::array()), rot = b.value("rot", Json::array());
+            for (std::size_t k = 0; k < 3; ++k)
+                x.size[k] = std::max(0.002f, num(sz, k, x.size[k])), x.at[k] = num(at, k, 0.f), x.rot[k] = num(rot, k, 0.f);
+            x.col = hexRgba(b.value("col", std::string("#808080")));
+            pr.boxes.push_back(x);
+        }
+        s.props[id] = std::move(pr);
+    }
+    return s;
+}
+
+int animFrame(const Anim& a, double u) {
+    if (a.loop) u -= std::floor(u);
+    else u = std::clamp(u, 0.0, 1.0);
+    return std::min(a.frames - 1, int(u * a.frames));
+}
+
+Pose animPose(const Anim& a, double u) {
+    Pose p;
+    if (a.loop) u -= std::floor(u);
+    else u = std::clamp(u, 0.0, 1.0);
+    for (const auto& [n, d] : a.hold) p.d[n] = d;
+    if (a.keys.empty()) return p;
+    // the keys round u: the last at or before it and the next (the first again past the end of a loop)
+    std::size_t i = 0;
+    while (i + 1 < a.keys.size() && a.keys[i + 1].t <= u) ++i;
+    const AnimKey* k0 = &a.keys[i];
+    const AnimKey* k1 = nullptr;
+    double span = 0, at = 0;
+    if (u < a.keys.front().t) {   // before the first key: from the last (a loop) or the first held
+        k1 = &a.keys.front();
+        if (a.loop) k0 = &a.keys.back(), span = k1->t + 1 - k0->t, at = u + 1 - k0->t;
+        else k0 = k1;
+    } else if (i + 1 < a.keys.size()) {
+        k1 = &a.keys[i + 1], span = k1->t - k0->t, at = u - k0->t;
+    } else if (a.loop) {
+        k1 = &a.keys.front(), span = k1->t + 1 - k0->t, at = u - k0->t;
+    } else
+        k1 = k0;
+    const float w = span > 1e-6 ? float((1 - std::cos(std::clamp(at / span, 0.0, 1.0) * kPi)) / 2) : 0.f;
+    std::set<std::string> names;
+    for (const auto& [n, d] : k0->d) names.insert(n);
+    for (const auto& [n, d] : k1->d) names.insert(n);
+    for (const auto& n : names) {
+        const auto f0 = k0->d.find(n), f1 = k1->d.find(n);
+        const Delta z{};
+        const Delta& a0 = f0 == k0->d.end() ? z : f0->second;
+        const Delta& a1 = f1 == k1->d.end() ? z : f1->second;
+        Delta& o = p.d[n];
+        for (int k = 0; k < 3; ++k) {
+            o.dloc[k] += a0.dloc[k] + (a1.dloc[k] - a0.dloc[k]) * w;
+            o.drot[k] += a0.drot[k] + (a1.drot[k] - a0.drot[k]) * w;
+        }
+    }
+    return p;
+}
+
+Model withProp(const Model& m, const Prop& pr) {
+    const int hand = m.find(pr.hand);
+    if (hand < 0 || pr.boxes.empty()) return m;
+    Model o = m;
+    int mat = -1;
+    for (std::size_t i = 0; i < o.materials.size(); ++i)
+        if (o.materials[i] == "prop") mat = int(i);
+    if (mat < 0) mat = int(o.materials.size()), o.materials.push_back("prop");
+    Prim pm;
+    pm.material = mat;
+    const float rad = float(kPi / 180);
+    // a box: 6 faces of 4 corners each (flat normals), turned and moved in the hand's axes
+    static const int F[6][4][3] = {{{1, -1, -1}, {1, 1, -1}, {1, 1, 1}, {1, -1, 1}},   {{-1, -1, 1}, {-1, 1, 1}, {-1, 1, -1}, {-1, -1, -1}},
+                                   {{-1, 1, -1}, {-1, 1, 1}, {1, 1, 1}, {1, 1, -1}},   {{-1, -1, 1}, {-1, -1, -1}, {1, -1, -1}, {1, -1, 1}},
+                                   {{-1, -1, 1}, {1, -1, 1}, {1, 1, 1}, {-1, 1, 1}},   {{1, -1, -1}, {-1, -1, -1}, {-1, 1, -1}, {1, 1, -1}}};
+    static const float N[6][3] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+    for (const PropBox& b : pr.boxes) {
+        const float r[3] = {b.rot[0] * rad, b.rot[1] * rad, b.rot[2] * rad};
+        M4 t = euler(r);
+        for (int k = 0; k < 3; ++k) t[std::size_t(12 + k)] = b.at[k];
+        for (int f = 0; f < 6; ++f) {
+            const auto base = std::uint32_t(pm.pos.size() / 3);
+            float n[3];
+            applyDir(t, N[f], n);
+            for (int c = 0; c < 4; ++c) {
+                const float p[3] = {F[f][c][0] * b.size[0] / 2, F[f][c][1] * b.size[1] / 2, F[f][c][2] * b.size[2] / 2};
+                float w[3];
+                apply(t, p, w);
+                for (int k = 0; k < 3; ++k) pm.pos.push_back(w[k]), pm.nrm.push_back(n[k]);
+                pm.col.push_back(std::uint8_t(b.col >> 16)), pm.col.push_back(std::uint8_t(b.col >> 8)), pm.col.push_back(std::uint8_t(b.col));
+            }
+            for (std::uint32_t q : {0u, 1u, 2u, 0u, 2u, 3u}) pm.idx.push_back(base + q);
+        }
+    }
+    Node nd;
+    nd.name = "prop";
+    nd.local = ident();
+    nd.mesh = int(o.meshes.size());
+    nd.parent = hand;
+    o.meshes.push_back({std::move(pm)});
+    o.nodes.push_back(nd);
+    o.nodes[std::size_t(hand)].kids.push_back(int(o.nodes.size()) - 1);
+    return o;
+}
+
+bool posedBounds(const Model& m, const Pose& p, const std::string& node, float lo[3], float hi[3]) {
+    const Posed P = pose(m, p);
+    const int want = node.empty() ? -1 : m.find(node);
+    if (!node.empty() && want < 0) return false;
+    bool any = false;
+    for (int k = 0; k < 3; ++k) lo[k] = 1e9f, hi[k] = -1e9f;
+    for (std::size_t i = 0; i < m.nodes.size(); ++i) {
+        const Node& n = m.nodes[i];
+        if (n.mesh < 0 || P.hidden[i]) continue;
+        if (want >= 0) {   // the node or one under it
+            int a = int(i);
+            while (a >= 0 && a != want) a = m.nodes[std::size_t(a)].parent;
+            if (a != want) continue;
+        }
+        for (const Prim& pm : m.meshes[std::size_t(n.mesh)])
+            for (std::size_t v = 0; v + 2 < pm.pos.size(); v += 3) {
+                float w[3];
+                apply(P.world[i], &pm.pos[v], w);
+                for (int k = 0; k < 3; ++k) lo[k] = std::min(lo[k], w[k]), hi[k] = std::max(hi[k], w[k]);
+                any = true;
+            }
+    }
+    return any;
+}
+
 } // namespace lr::pawn3d

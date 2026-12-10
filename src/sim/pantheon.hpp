@@ -85,6 +85,7 @@ struct LawDef {
 struct PantheonRules {
     bool loaded = false;
     std::vector<std::string> belts;
+    std::vector<std::string> anyAims = {"thanks"};   // LR-318: aims every god hears (rules.json any_aims)
     std::map<std::string, std::string> cultureBelts; // fallback culture -> belt
     std::vector<std::string> powerOrder, likOrder, lawOrder;
     std::map<std::string, PowerDef> powers;

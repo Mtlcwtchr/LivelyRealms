@@ -2,7 +2,7 @@
  "id": "polis_hellene",
  "species": "hellene",
  "belt": "mediterranean",
- "names": {
+ "names": {"family": ["Alkmaionid", "Peisistratid", "Philaid", "Eumolpid", "Bakchiad", "Neleid", "Medontid", "Lykomid", "Butad", "Kodrid", "Aiakid", "Phytalid", "Euneid", "Praxiergid", "Kekropid", "Pelopid"], 
   "m": [
    "Odysseus",
    "Nikias",

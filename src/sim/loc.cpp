@@ -557,6 +557,8 @@ ValidationReport validateLoc(const Content& c, const Loc& loc) {
                         } else if (!it->is_string()) {
                             r.errors.push_back(where + ": 'pl' must be a string or case forms");
                         }
+                    } else if (it.key() == "f" && key.rfind("name.", 0) == 0) {   // a woman's forms of a surname
+                        if (!it->is_object()) r.errors.push_back(where + ": 'f' must be case forms");
                     } else if (it.key() == "g") {
                         const std::string g = it->is_string() ? it->get<std::string>() : "";
                         if (std::find(kGenders.begin(), kGenders.end(), g) == kGenders.end())
@@ -597,7 +599,12 @@ std::string reasonText(const Loc& loc, const std::string& lang, const std::strin
     const size_t colon = reason.find(':');
     const std::string head = reason.substr(0, colon);
     const std::string rest = colon == std::string::npos ? "" : reason.substr(colon + 1);
-    if (!loc.has(lang, "reason." + head)) return reason;
+    if (!loc.has(lang, "reason." + head)) {
+        // LR-318: a reason that is a loc key of its own (pantheon.refuse.*, rites.refuse.*)
+        if (colon == std::string::npos && loc.has(lang, reason + ".name")) return loc.text(lang, reason + ".name");
+        if (colon == std::string::npos && reason.find('.') != std::string::npos && loc.has(lang, reason)) return loc.text(lang, reason);
+        return reason;
+    }
     std::string detail = rest;
     if (rest.find(':') != std::string::npos) {
         detail = reasonText(loc, lang, rest);

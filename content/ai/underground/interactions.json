@@ -1,6 +1,9 @@
 {
  "_doc": "LR-308: копание (sim/underground_dig). Что и сколько вынимает акт, решает материал вокселя против инструмента в руках (underground.json dig.tools); добыча идёт в руки (materials[].yields).",
  "interactions": [
+  {"id": "go_down", "category": "travel", "target": "object:under_mouth", "pre": ["dig:under<1"], "eff": ["dig:down", "body:fatigue+0.01"], "duration": 1, "cost": 1, "fsm": "Move", "goap": false, "visibility": "public", "_doc": "LR-321: спуститься под землю устьем: встать на пол подземелья у входа"},
+  {"id": "go_down_dig", "category": "travel", "target": "object:dig_site", "pre": ["dig:under<1"], "eff": ["dig:down", "body:fatigue+0.01"], "duration": 1, "cost": 1, "fsm": "Move", "goap": false, "visibility": "public", "_doc": "LR-321: спуститься в свою копанку"},
+  {"id": "go_up", "category": "travel", "target": "self", "pre": ["dig:under>=1"], "eff": ["dig:up", "body:fatigue+0.02"], "duration": 1, "cost": 1, "fsm": "Move", "goap": false, "visibility": "public", "_doc": "LR-321: подняться наверх ближайшим устьем"},
   {
    "id": "dig_out",
    "category": "work",

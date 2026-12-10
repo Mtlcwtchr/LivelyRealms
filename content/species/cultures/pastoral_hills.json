@@ -2,7 +2,7 @@
  "id": "pastoral_hills",
  "species": "hellene",
  "belt": "mediterranean",
- "names": {
+ "names": {"family": ["Arkadid", "Lykaonid", "Azanid", "Pelasgid", "Aipytid", "Kleitorid", "Stymphalid", "Mantinid", "Tegeatid", "Pheneid"], 
   "m": [
    "Daphnis",
    "Tityros",

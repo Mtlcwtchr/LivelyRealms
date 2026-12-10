@@ -25,7 +25,7 @@
    "_doc": "во сне не падает: interaction sleep_* восстанавливает"
   },
   {
-   "id": "warmth",
+   "id": "warmth", "deprive": {"_doc": "LR-317: замерзание на нуле тепла", "health_per_day": 0.12, "cause": "cold"},
    "decay_per_day": 0.3,
    "critical": 0.15,
    "start": [
@@ -60,7 +60,7 @@
    "mvp": true
   },
   {
-   "id": "thirst",
+   "id": "thirst", "deprive": {"_doc": "LR-317: без воды тело слабеет за дни, до смерти от жажды", "health_per_day": 0.2, "cause": "thirst"},
    "decay_per_day": 1.2,
    "critical": 0.15,
    "start": [

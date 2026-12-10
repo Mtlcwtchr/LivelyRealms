@@ -15,6 +15,7 @@ Json loadJsonFile(const std::string& path);
 // Names as world generation makes them (AL-39: newborns and strangers): from the content's
 // names.json (AL-61, the loc translates them by name.<id>), else made of syllables.
 std::string randomPersonName(Rng& r, bool female, const Content* c = nullptr);
-std::string randomFamilyName(Rng& r, const Content* c = nullptr);
+// LR-318: `culture` with a family-name list of its own (names.family) draws from it.
+std::string randomFamilyName(Rng& r, const Content* c = nullptr, const std::string& culture = "");
 
 } // namespace lr::sim

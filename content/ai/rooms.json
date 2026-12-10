@@ -9,6 +9,8 @@
  "floor": "floor_plank",
  "pillar": "pillar_log",
  "roof_cover": 0.75,
+ "animals_in": ["byre"],
+ "_doc_animals_in": "LR-321: в каких закрытых комнатах может стоять скотина (хлев); из прочих (зал таверны, горница) звери выходят наружу, их стойло — у дома",
  "fallback": {"closed": "room", "open": "shelter"},
  "rooms": [
   {"id": "chapel", "priority": 95, "needs": [{"any": ["shrine"]}], "enclosure": "any",

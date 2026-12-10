@@ -426,7 +426,7 @@ std::string handleCmd(App& a, const Json& body) {
         const lr::sim::EntityId target = body.value("target", kNone);
         Json options = body.value("options", Json::object());
         if (!options.is_object() || options.empty())
-            options = c2::freeOptions(c2::talkJson(w, a.text, a.acts, a.talk, controlled(a), target, "", ""));
+            options = c2::freeOptionsFor(w, a.text, a.acts, a.talk, controlled(a), target);
         const std::string why = c2::llmSayFree(w, a.text, lr::sim::llm::broker(), controlled(a), target,
                                                body.value("words", std::string()), options);
         return why.empty() ? "ok" : "rejected:llm_" + why;

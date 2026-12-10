@@ -70,7 +70,13 @@ std::string makeName(Rng& r, bool female, const Content* c = nullptr) {
     return n;
 }
 
-std::string makeFamilyName(Rng& r, const Content* c = nullptr) {
+std::string makeFamilyName(Rng& r, const Content* c = nullptr, const std::string& culture = "") {
+    // LR-318: the culture's own houses (a Hellenic village has no Mossbarrows); the same two draws
+    if (c && !culture.empty())
+        if (const auto cu = c->peoples.cultures.find(culture); cu != c->peoples.cultures.end() && !cu->second.family.empty()) {
+            const int a = r.irange(0, 9), b = r.irange(0, 7);
+            return cu->second.family[static_cast<size_t>(a * 8 + b) % cu->second.family.size()];
+        }
     if (c && !c->familyNames.empty()) {
         const int a = r.irange(0, 9), b = r.irange(0, 7);
         return c->familyNames[static_cast<size_t>(a * 8 + b) % c->familyNames.size()];
@@ -222,9 +228,16 @@ World makeTestWorld(const Content& content, const Json& cfg, std::uint64_t seedO
     if (cfg.contains("village_centre")) center = cfg["village_centre"].get<Vec2>();
     Settlement& st = w.settlements()[w.newId()];
     st.id = w.settlements().rbegin()->first;
-    st.name = cfg.value("settlement_name", std::string("Emberford"));
     st.center = center;
     st.culture = mapCulture;    // AL-136: whose ways the village keeps, and whom it is drawn from
+    // LR-318: a village of a culture is named as its people name places (a stream of its own)
+    st.name = cfg.value("settlement_name", std::string());
+    if (st.name.empty())
+        if (const auto cu = content.peoples.cultures.find(mapCulture); cu != content.peoples.cultures.end() && !cu->second.placeNames.empty()) {
+            Rng nr = w.rng(st.id, "settlement:name");
+            st.name = cu->second.placeNames[static_cast<size_t>(nr.irange(0, static_cast<int>(cu->second.placeNames.size()) - 1))];
+        }
+    if (st.name.empty()) st.name = "Emberford";
     if (content.peoples.loaded) st.peoples = peoplesMix;
 
     // AL-8: a planned village (roads, a square, lots facing the roads, fields
@@ -577,7 +590,7 @@ World makeTestWorld(const Content& content, const Json& cfg, std::uint64_t seedO
     for (int f = 0; f < families; ++f) {
         Family fam;
         fam.id = w.newId();
-        fam.name = makeFamilyName(rng, &content);
+        fam.name = makeFamilyName(rng, &content, mapCulture);
         Dynasty dyn;
         dyn.id = w.newId();
         dyn.name = "House " + fam.name;
@@ -687,7 +700,13 @@ World makeTestWorld(const Content& content, const Json& cfg, std::uint64_t seedO
                 if (!c.race.empty()) {
                     kind = content.raceOf(c.race);
                     c.body.ageDays = raceAgeDays(*kind, ageYears + rr.uniform());
-                    if (const std::string n = cultureName(content, c.race, rr, sex == 'f', false); !n.empty())
+                    // LR-318: not a given name the village already has (as far as the names go round)
+                    auto takenHere = [&](const std::string& n) {
+                        for (const auto& [oid, o] : w.characters())
+                            if (!o.isAnimal() && o.status.settlement == st.id && o.name.substr(0, o.name.find(' ')) == n) return true;
+                        return false;
+                    };
+                    if (const std::string n = cultureName(content, c.race, rr, sex == 'f', false, takenHere); !n.empty())
                         c.name = n + " " + fam.name;
                 }
             }
@@ -978,6 +997,6 @@ World makeTestWorld(const Content& content, const Json& cfg, std::uint64_t seedO
 }
 
 std::string randomPersonName(Rng& r, bool female, const Content* c) { return makeName(r, female, c); }
-std::string randomFamilyName(Rng& r, const Content* c) { return makeFamilyName(r, c); }
+std::string randomFamilyName(Rng& r, const Content* c, const std::string& culture) { return makeFamilyName(r, c, culture); }
 
 } // namespace lr::sim

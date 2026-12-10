@@ -315,6 +315,7 @@ add_library(lr_sim STATIC
         src/sim/ask_answers.cpp
         src/sim/orders.cpp
         src/sim/ambitions.cpp
+        src/sim/outings.cpp
         src/sim/apprentice.cpp
         src/sim/transport.cpp
         src/sim/collide.cpp
@@ -877,7 +878,7 @@ if(ASR_BUILD_TESTS)
             tests/test_lr_sim_ecology.cpp
             tests/test_lr_sim_social.cpp
             tests/test_lr_sim_dialogue_memory.cpp tests/test_lr_sim_dialogue_lines.cpp
-            tests/test_lr_sim_trade.cpp tests/test_lr_sim_orders.cpp tests/test_lr_sim_apprentice.cpp tests/test_lr_sim_ambitions.cpp tests/test_lr_sim_answers.cpp tests/test_lr_sim_species.cpp
+            tests/test_lr_sim_trade.cpp tests/test_lr_sim_outings.cpp tests/test_lr_sim_orders.cpp tests/test_lr_sim_apprentice.cpp tests/test_lr_sim_ambitions.cpp tests/test_lr_sim_answers.cpp tests/test_lr_sim_species.cpp
             tests/test_lr_sim_dialogue_corpus.cpp tests/test_lr_client2d.cpp
             tests/test_lr_client2d_talk.cpp tests/test_lr_client2d_session.cpp tests/test_lr_client2d_net.cpp
             tests/test_lr_client2d_craft.cpp tests/test_lr_client2d_interior.cpp
@@ -914,6 +915,7 @@ if(ASR_BUILD_TESTS)
     target_sources(lr_sim_tests PRIVATE tests/test_lr_craft3d.cpp)          # LR-279
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_taste.cpp)        # LR-273
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_impressions.cpp)  # LR-313
+    target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_playtest_fixes.cpp)  # LR-316/317/318/321
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_mixture.cpp)      # LR-282
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_part_recipe.cpp)  # LR-281
     target_include_directories(lr_sim_tests PRIVATE src tests)

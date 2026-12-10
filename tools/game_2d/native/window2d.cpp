@@ -2240,6 +2240,8 @@ struct Window::Impl : Ctx {
     std::unordered_map<long long, std::string> p3Last;   // a pawn's last picture
     std::shared_ptr<const Pawn3dWorker::Look> p3Look = std::make_shared<Pawn3dWorker::Look>();
     lr::pawn3d::WalkCfg p3Walk;
+    lr::pawn3d::AnimSet p3Anims;   // LR-320: the procedural animations and props (pawns3d.json anims, acts, props)
+    std::map<std::string, std::shared_ptr<const lr::pawn3d::Model>> p3Props;   // model#prop -> the model with it in hand
     Pawn3dWorker p3Worker;
     int p3Gen = 0;
     void loadPawns3d() {
@@ -2253,7 +2255,9 @@ struct Window::Impl : Ctx {
         look->faces = lr::pawn3d::loadFaces(P3.value("faces", Json::object()));
         p3Look = look;
         p3Walk = lr::pawn3d::loadWalk(P3.value("walk", Json::object()));
+        p3Anims = lr::pawn3d::loadAnims(P3);
         p3Models.clear();
+        p3Props.clear();
     }
     // a model file changed on disk (a new export from Blender): read again
     bool p3ModelsChanged() const {
@@ -2266,6 +2270,7 @@ struct Window::Impl : Ctx {
         return false;
     }
     void p3Clear() {
+        p3Props.clear();   // a model read again: its copies with props too
         p3Atlas.clear();
         p3Pics.clear();
         p3Pending.clear();
@@ -2288,6 +2293,46 @@ struct Window::Impl : Ctx {
         if (lr::pawn3d::loadGltfFile(file.string(), *m, e) && m->height > 0) pm.m = m;
         else std::cerr << "pawns3d: " << mid << ": " << e << std::endl;
         return pm.m;
+    }
+    // LR-320: the model with a prop in hand (pawns3d.json props), made once
+    std::shared_ptr<const lr::pawn3d::Model> p3ModelWith(const std::string& mid, const std::string& prop) {
+        const auto m = p3Model(mid);
+        const auto pr = p3Anims.props.find(prop);
+        if (!m || prop.empty() || pr == p3Anims.props.end()) return m;
+        auto& slot = p3Props[mid + "#" + prop];
+        if (!slot) slot = std::make_shared<lr::pawn3d::Model>(lr::pawn3d::withProp(*m, pr->second));
+        return slot;
+    }
+    // LR-320: what a person does now as a 3D animation: "" walks (or stands) as walkPose, else an anim of
+    // pawns3d.json and how far into it (u, 0..1 of a cycle or a move); a fight's moves, a fall, lying, an act
+    struct P3Act {
+        std::string anim;
+        double u = 0;
+    };
+    P3Act p3ActOf(const Json& p, const Vis& v, long long id, bool inFight, const FightPose& fp, bool lying, bool riding) const {
+        auto has = [&](const std::string& a) { return p3Anims.find(a) != nullptr; };
+        auto cycle = [&](const std::string& a) {   // a loop by the clock, each person out of step by its id
+            const lr::pawn3d::Anim* an = p3Anims.find(a);
+            return P3Act{a, an ? std::fmod(nowMs() / an->ms + double((id * 37) % 101) / 101.0, 1.0) : 0.0};
+        };
+        if (inFight) {
+            if (fp.lie >= 1 && has("lie")) return {"lie", 0};
+            if (fp.lie > 0 && has("fall")) return {"fall", fp.lie};
+            if (!fp.act.empty() && has(fp.act)) return {fp.act, fp.actU};
+            if (fp.kneel > 0.5 && has("kneel")) return {"kneel", 0};
+            if (v.moving) return {};
+            return has("guard") ? cycle("guard") : P3Act{};
+        }
+        const std::string st = str(p, "st");
+        if (lying) {
+            const std::string a = flag(p, "alive") && st == "Sleep" ? "sleep" : "lie";
+            return has(a) ? cycle(a) : P3Act{};
+        }
+        if (riding) return has("sit") ? cycle("sit") : P3Act{};
+        if (v.moving) return {};
+        // the act's own move (chop, dig, eat...), else the body's state (Eat, Pray, Talk...), else idle
+        const std::string a = st == "Idle" || st == "Move" ? p3Anims.stateAnim("Idle", "") : p3Anims.actAnim(str(p, "ia"), p3Anims.stateAnim(st, "idle"));
+        return has(a) ? cycle(a) : P3Act{};
     }
     // the model a figure takes ("" none): its people in "peoples" (empty: any), not a child unless "children"
     std::string p3ModelOf(const FigureSpec& f) const {
@@ -2397,11 +2442,17 @@ struct Window::Impl : Ctx {
         if (p3Pics.size() > 4000) p3Clear();   // a long session: start the cache again
     }
     // the picture of a person drawn as a 3D model now, and the screen pixels per picture pixel; nullptr: not one
-    const P3Pic* pawn3dPic(const FigureSpec& f, const Json& p, const Vis& v, long long id, float sc, float& unit) {
+    const P3Pic* pawn3dPic(const FigureSpec& f, const Json& p, const Vis& v, long long id, float sc, float& unit, const P3Act& act) {
         if (!pawns3dOn()) return nullptr;
         const std::string mid = p3ModelOf(f);
         if (mid.empty()) return nullptr;
-        const auto m = p3Model(mid);
+        const auto base = p3Model(mid);
+        if (!base) return nullptr;
+        // LR-320: the anim (none: the walk) and the prop in hand: what is held, else the anim's own ("-": none)
+        const lr::pawn3d::Anim* an = act.anim.empty() ? nullptr : p3Anims.find(act.anim);
+        std::string prop = p3Anims.heldProp(str(p, "held"));
+        if (an && (an->prop == "-" || prop.empty())) prop = an->prop == "-" ? "" : an->prop;
+        const auto m = p3ModelWith(mid, prop);
         if (!m) return nullptr;
         // screen pixels per metre of this person; the render's ppm in steps (the cache), within the bounds
         const double want = P3.value("height_world_px", 21.0) / double(m->height) * heightK(p) * double(sc);
@@ -2418,10 +2469,12 @@ struct Window::Impl : Ctx {
         cam.turn = di * kTau / dirs;
         const int frames = std::max(1, P3.value("frames", 8));
         const double cyc = std::max(100.0, P3.value("walk_ms", 1100.0));
-        const int fr = v.moving ? int(std::fmod(nowMs() + double((id * 137) % 1000), cyc) / cyc * frames) % frames : -1;
+        const int fr = an ? lr::pawn3d::animFrame(*an, act.u)
+                          : v.moving ? int(std::fmod(nowMs() + double((id * 137) % 1000), cyc) / cyc * frames) % frames : -1;
         const bool bare = f.outfit.empty() && !hideNudity;
-        char key[200];
-        std::snprintf(key, sizeof key, "%s|%d|%d|%d|%d|%.0f|%.3f|%.3f", mid.c_str(), int(bare), di, fr, dirs, ppm, cam.pR, cam.pH);
+        char key[240];
+        std::snprintf(key, sizeof key, "%s|%s|%s|%d|%d|%d|%d|%.0f|%.3f|%.3f", mid.c_str(), act.anim.c_str(), prop.c_str(), int(bare), di, fr, dirs, ppm,
+                      cam.pR, cam.pH);
         auto shown = [&](const std::string& k) -> const P3Pic* {
             const auto it = p3Pics.find(k);
             if (it == p3Pics.end() || !it->second.sprite) return nullptr;
@@ -2434,7 +2487,9 @@ struct Window::Impl : Ctx {
             return pic;
         }
         if (!p3Pending.count(key) && p3Worker.waiting() < std::size_t(std::max(1, P3.value("queue_max", 64)))) {
-            lr::pawn3d::Pose pose = lr::pawn3d::walkPose(p3Walk, fr < 0 ? 0.0 : double(fr) / frames, fr >= 0);
+            // the frame's own pose (the middle of its slice of the cycle; a move played once: its slice's start..end)
+            lr::pawn3d::Pose pose = an ? lr::pawn3d::animPose(*an, an->loop ? (fr + 0.5) / an->frames : an->frames > 1 ? double(fr) / (an->frames - 1) : 0.0)
+                                       : lr::pawn3d::walkPose(p3Walk, fr < 0 ? 0.0 : double(fr) / frames, fr >= 0);
             if (bare)
                 for (const auto& h : P3["models"][mid].value("hide_bare", Json::array())) pose.hide.insert(h.get<std::string>());
             p3Pending.insert(key);
@@ -8199,20 +8254,21 @@ struct Window::Impl : Ctx {
             // LR-233: an LPC person plays the fight's moves (lpc2d.json poses); one with its own fall sheet falls
             // by it instead of the picture turned on its side
             // LR-250: a person with a 3D model (pawns3d.json), standing or walking: baked to pixels for this camera
-            if (!fallen && !(inFight && !fp.act.empty()))
-                if (float u = 1; const P3Pic* pic = pawn3dPic(fig, p, v, id, sc, u)) {
-                    const float fy = sy - lift * sc + float(fp.kneel * 4) * sc;
-                    const SDL_FRect r{sx - (float(pic->footX) + 0.5f) * u, fy - (float(pic->footY) + 0.5f) * u, float(pic->size) * u, float(pic->size) * u};
-                    blit(pic->sprite, r.x, r.y, r.w, r.h);
-                    if (inFight && fp.flash > 0) {
-                        SDL_SetTextureColorModFloat(pic->sprite.tex, fp.flashColour.r, fp.flashColour.g, fp.flashColour.b);
-                        SDL_SetTextureBlendMode(pic->sprite.tex, SDL_BLENDMODE_ADD);
-                        blit(pic->sprite, r.x, r.y, r.w, r.h, float(fp.flash) * 0.8f);
-                        SDL_SetTextureBlendMode(pic->sprite.tex, SDL_BLENDMODE_BLEND);
-                        SDL_SetTextureColorModFloat(pic->sprite.tex, 1, 1, 1);
-                    }
-                    return;
+            // LR-320: and every other pose too (a fight's moves, a fall, lying, sleep, the act's work) as a procedural
+            // animation of pawns3d.json: the old figure only where a person has no model
+            if (float u = 1; const P3Pic* pic = pawn3dPic(fig, p, v, id, sc, u, p3ActOf(p, v, id, inFight, fp, fallen, lift > 0))) {
+                const float fy = sy - lift * sc;
+                const SDL_FRect r{sx - (float(pic->footX) + 0.5f) * u, fy - (float(pic->footY) + 0.5f) * u, float(pic->size) * u, float(pic->size) * u};
+                blit(pic->sprite, r.x, r.y, r.w, r.h, alive ? 1.0f : 0.6f);
+                if (inFight && fp.flash > 0) {
+                    SDL_SetTextureColorModFloat(pic->sprite.tex, fp.flashColour.r, fp.flashColour.g, fp.flashColour.b);
+                    SDL_SetTextureBlendMode(pic->sprite.tex, SDL_BLENDMODE_ADD);
+                    blit(pic->sprite, r.x, r.y, r.w, r.h, float(fp.flash) * 0.8f);
+                    SDL_SetTextureBlendMode(pic->sprite.tex, SDL_BLENDMODE_BLEND);
+                    SDL_SetTextureColorModFloat(pic->sprite.tex, 1, 1, 1);
                 }
+                return;
+            }
             const bool lpcFall = fallen && lpcPlays(fig, "fall");
             const bool down = fallen && !lpcFall && (!inFight || fp.lie >= 1);
             PawnPose pose = down || inFight ? PawnPose{} : poseOf(p, v);
@@ -9773,7 +9829,8 @@ struct Window::Impl : Ctx {
         if (!withPerson) sub = ownerNote(menuOwner);   // LR-205: whose the thing is
         if (withPerson) {
             sub = std::to_string(int(num(*tp, "age")));
-            if (!str(*tp, "fam").empty()) sub += " · " + str(*tp, "fam");
+            const std::string famShown = str(*tp, "famName").empty() ? str(*tp, "fam") : str(*tp, "famName");   // LR-318
+            if (!famShown.empty()) sub += " · " + famShown;
             sub += " · " + actOf(*tp);
         }
         struct Row {
@@ -9811,7 +9868,10 @@ struct Window::Impl : Ctx {
             for (const Row& r : rows) need = std::max(need, r.indent + 40 * U + textW(r.name, 17 * U) + (r.hint.empty() ? 0 : textW(r.hint, 11 * U) + 8 * U) + 26 * U);
             w = std::round(std::clamp(need + 2 * pad, 340 * U, std::max(340 * U, float(W) * 0.4f)));
         }
-        const float headH = 30 * U + (sub.empty() ? 0 : 20 * U) + 10 * U;
+        // LR-321: the head's lines by the text's real height (a bigger text size set in the options
+        // pushed the name over the line under it at the old fixed 30 px)
+        const float nameH = std::max(28 * U, textH(21 * U)), subH = sub.empty() ? 0 : std::max(18 * U, textH(14 * U));
+        const float headH = 2 * U + nameH + (sub.empty() ? 0 : 2 * U + subH) + 10 * U;
         float listMax = float(H) - 40 * U - headH - 2 * pad;
         float h = std::round(headH + std::min(listMax, float(rows.size()) * rowH) + 2 * pad);
         // LR-197: a menu big enough for the culture's drawn frame keeps its rows inside the frame
@@ -9824,7 +9884,7 @@ struct Window::Impl : Ctx {
         const ui::Rect box{x, y, w, h};
         panel(box);
         head(x + pad + 4 * U, y + pad + 2 * U, ui.fit(menuTitle, w - 2 * pad, fs(21 * U), true), pal::text, 21 * U);
-        if (!sub.empty()) text(x + pad + 4 * U, y + pad + 30 * U, ui.fit(sub, w - 2 * pad - 8 * U, fs(14 * U)), pal::dim, 14 * U);
+        if (!sub.empty()) text(x + pad + 4 * U, y + pad + 4 * U + nameH, ui.fit(sub, w - 2 * pad - 8 * U, fs(14 * U)), pal::dim, 14 * U);
         fill(x + pad, y + pad + headH - 6 * U, w - 2 * pad, std::round(2 * U), pal::fd);
         const ui::Rect listR{x + pad, y + pad + headH, w - 2 * pad, h - headH - 2 * pad};
         const ui::Rect c = ui.beginScroll(ui::widgetId("menu2.rows"), listR);
