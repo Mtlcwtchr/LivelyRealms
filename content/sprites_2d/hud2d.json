@@ -763,6 +763,10 @@
  },
  "moodlets": [
   [
+   "ambition_kindled|ambition_achieved|ambition_overtaken|ambition_frustrated",
+   "hud_anvil"
+  ],
+  [
    "taste_delicious|taste_disgusting",
    "hud_bread"
   ],

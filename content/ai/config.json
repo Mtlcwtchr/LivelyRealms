@@ -40,6 +40,10 @@
   "over_talent_falloff": 25.0
  },
  "memory_types": {
+  "ambition_formed": 0.35,
+  "ambition_reached": 0.6,
+  "ambition_overtaken": 0.55,
+  "ambition_dropped": 0.25,
   "saw_crime": 0.5,
   "told_crime": 0.5,
   "rumor_crime": 0.35,

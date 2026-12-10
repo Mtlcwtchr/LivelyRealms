@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "sim/ambitions.hpp"
 #include "sim/apprentice.hpp"
 #include "sim/player_asks.hpp"
 #include "sim/orders.hpp"
@@ -872,7 +873,7 @@ void fineCharacter(World& w, Character& c) {
 }
 
 // The day's passes, in their order. LR-211: each on a substep of its own.
-static constexpr int kDailyPasses = 16;
+static constexpr int kDailyPasses = 17;
 static void dailyPass(World& world, int k) {
     switch (k) {
     case 0: { StepProf::Scope ps(world.prof, "animalsDaily"); animalsDaily(world); } break;
@@ -891,6 +892,7 @@ static void dailyPass(World& world, int k) {
     case 13: { StepProf::Scope ps(world.prof, "amendsDaily"); amendsDaily(world); } break;  // LR-263: a doer with a conscience goes to apologize
     case 14: { StepProf::Scope ps(world.prof, "impressionsDaily"); impressionsDaily(world); } break; // LR-313: long acquaintances seeded, unrenewed impressions fade
     case 15: { StepProf::Scope ps(world.prof, "apprenticeDaily"); apprenticeDaily(world); } break; // LR-319: youths seek masters, orphans taken in, wards adopted
+    case 16: { StepProf::Scope ps(world.prof, "ambitionsDaily"); ambitionsDaily(world); } break; // LR-338: ambitions grow out of the traits and the work
     default: break;
     }
 }
