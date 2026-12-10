@@ -1,0 +1,64 @@
+{
+ "id": "pt14_mercenary",
+ "_doc": "Отыгрыш 14: наёмник. Пленить врага ради выкупа и сдать за плату; найма самим собой и отряда с жалованьем нет.",
+ "playthrough": 14,
+ "setting": "средневековье (война)",
+ "archetype": {
+  "name": "циничный профессионал",
+  "style": "говорит коротко, считает плату, предателем себя не считает"
+ },
+ "seed": 11,
+ "start": {
+  "backstory": "ex_soldier"
+ },
+ "bind": {
+  "captive": {
+   "pick": "adult",
+   "not_of": "$me"
+  },
+  "lord": {
+   "pick": "adult",
+   "not_of": "$me",
+   "not": [
+    "$captive"
+   ]
+  }
+ },
+ "setup": [
+  {
+   "put": {
+    "near": "$captive",
+    "m": 1.2
+   }
+  }
+ ],
+ "steps": [
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "restrain",
+    "target": "$captive"
+   },
+   "result": "ok"
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "release_captive",
+    "target": "$captive"
+   },
+   "result": "ok"
+  },
+  {
+   "do": "hire_self",
+   "args": {
+    "lord": "$lord"
+   },
+   "result": "ok"
+  }
+ ],
+ "known_failure": {
+  "jira": "LR-331",
+  "why": "нанять себя в отряд (hire_self) и жалованье нельзя"
+ }
+}

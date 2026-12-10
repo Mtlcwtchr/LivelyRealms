@@ -1,0 +1,79 @@
+{
+ "id": "pt12_marriage_dynasty",
+ "_doc": "Отыгрыш 12: брачные союзы. Сватать ребёнка за ребёнка другого дома, назвать наследника; приданого и согласия сюзерена нет.",
+ "playthrough": 12,
+ "setting": "средневековье (лены)",
+ "archetype": {
+  "name": "расчётливый политик",
+  "style": "улыбчив, вежлив, всё взвешивает через пользу рода"
+ },
+ "seed": 11,
+ "start": {
+  "backstory": "peasant"
+ },
+ "bind": {
+  "bride": {
+   "pick": "adult",
+   "not_of": "$me",
+   "sex": "f"
+  },
+  "heir": {
+   "pick": "person",
+   "of": "$me",
+   "not": [
+    "$me",
+    "$me.spouse"
+   ]
+  }
+ },
+ "setup": [
+  {
+   "put": {
+    "near": "$bride",
+    "m": 1.2
+   }
+  }
+ ],
+ "steps": [
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "propose_marriage",
+    "target": "$bride"
+   },
+   "result": "ok"
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "name_heir",
+    "target": "$heir"
+   },
+   "result": "ok"
+  },
+  {
+   "until": [
+    {
+     "memory": "heir_named",
+     "who": "$me"
+    }
+   ],
+   "within_hours": 1
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "set_dowry",
+    "target": "$bride",
+    "params": {
+     "item": "coin"
+    }
+   },
+   "result": "ok"
+  }
+ ],
+ "known_failure": {
+  "jira": "LR-346",
+  "why": "приданого, выкупа и согласия сюзерена нет; слоя средневековья нет"
+ }
+}

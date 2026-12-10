@@ -78,3 +78,7 @@ lr_sim_runner --scenario path/to/file.json --scenario-out result.json
 - Сценарий короткий: весь набор крутится в слое fast (сейчас ~25 с). Долгое ожидание — `every` побольше.
 - Тест отыгрыша новой задачи эпика LR-324 кладём сюда же.
 - Старые черновики `content/ai/scenarios` (AL-эпоха, проверки по трассе ИИ) к этому харнесу не относятся.
+
+## Отыгрыши с архетипами (LR-345)
+
+Файлы 15..32 — по одному на длинный РП-отыгрыш (док «20 длинных РП-отыгрышей»). Доп. поля: `playthrough` (1–20), `setting`, `archetype{name,style}`. Сценарий проверяет первую ступень отыгрыша; недостающая механика — шаг с `known_failure` и ключом Jira. Фэнтези-сценарии (19, 20) лежат в `content/scenarios_fantasy/` и запускаются с `LR_SETTING=fantasy lr_sim_runner --scenario content/scenarios_fantasy`. Средневековье идёт на mythic (отдельного слоя нет).

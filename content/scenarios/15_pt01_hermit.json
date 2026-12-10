@@ -1,0 +1,67 @@
+{
+ "id": "pt01_hermit",
+ "_doc": "Отыгрыш 1: отшельник. Три дня одиночной жизни по своей воле и молитвы: герой жив, молится, и деревня замечает чужака (слух о нём доходит до жителей).",
+ "playthrough": 1,
+ "setting": "mythic (Эллада)",
+ "archetype": {
+  "name": "стоик-отшельник",
+  "style": "молчалив, самодостаточен, обращается к людям только в нужде и к богу ежедневно"
+ },
+ "seed": 11,
+ "start": {
+  "backstory": "vagrant"
+ },
+ "steps": [
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "pray_alone"
+   },
+   "result": "ok"
+  },
+  {
+   "do": "set_free_will",
+   "args": {
+    "on": true
+   }
+  },
+  {
+   "until": [
+    {
+     "need": "purpose",
+     "rise": true
+    }
+   ],
+   "within_hours": 6
+  },
+  {
+   "run_hours": 48
+  },
+  {
+   "expect": [
+    {
+     "alive": "$me"
+    },
+    {
+     "health": "$me",
+     ">=": 0.3
+    }
+   ]
+  },
+  {
+   "until": [
+    {
+     "memory": "heard_rumor",
+     "who": "any",
+     "about": "$me"
+    }
+   ],
+   "within_hours": 72,
+   "every": 6
+  }
+ ],
+ "known_failure": {
+  "jira": "LR-348",
+  "why": "о живущем один не ходят слухи"
+ }
+}

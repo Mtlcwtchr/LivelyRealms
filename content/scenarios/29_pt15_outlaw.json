@@ -1,0 +1,84 @@
+{
+ "id": "pt15_outlaw",
+ "_doc": "Отыгрыш 15: изгнанник и лесной атаман. Выселенный бродяга подбивает следовать за собой; банды с казной нет.",
+ "playthrough": 15,
+ "setting": "средневековье (лес)",
+ "archetype": {
+  "name": "обиженный бунтарь",
+  "style": "дерзок, злопамятен, щедр к бедным, с властью говорит сквозь зубы"
+ },
+ "seed": 11,
+ "start": {
+  "backstory": "vagrant"
+ },
+ "bind": {
+  "mark": {
+   "pick": "adult",
+   "not_of": "$me"
+  },
+  "a": {
+   "pick": "adult",
+   "not_of": "$me",
+   "nth": 1
+  }
+ },
+ "setup": [
+  {
+   "give": {
+    "who": "$mark",
+    "items": {
+     "berries": 3
+    }
+   }
+  },
+  {
+   "put": {
+    "near": "$mark",
+    "m": 1.2
+   }
+  },
+  {
+   "put": {
+    "who": "$a",
+    "near": "$mark",
+    "m": 2.0
+   }
+  }
+ ],
+ "steps": [
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "extort",
+    "target": "$mark",
+    "params": {
+     "item": "berries"
+    }
+   },
+   "result": "ok"
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "invite_follow",
+    "target": "$a"
+   },
+   "result": "ok"
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "found_band",
+    "target": "$a",
+    "params": {
+     "name": "band"
+    }
+   },
+   "result": "ok"
+  }
+ ],
+ "known_failure": {
+  "jira": "LR-332",
+  "why": "банды с атаманом, казной и делёжом нет (found_band)"
+ }
+}

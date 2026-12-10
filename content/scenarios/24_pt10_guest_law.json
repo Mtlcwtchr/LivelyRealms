@@ -1,0 +1,62 @@
+{
+ "id": "pt10_guest_law",
+ "_doc": "Отыгрыш 10: гостеприимство. Принять гостя, потом выдать/обидеть его: общество замечает нарушение обычая.",
+ "playthrough": 10,
+ "setting": "mythic (Эллада)",
+ "archetype": {
+  "name": "наивный законник",
+  "style": "честен до наивности, цитирует обычай, не умеет врать"
+ },
+ "seed": 11,
+ "start": {
+  "backstory": "peasant"
+ },
+ "bind": {
+  "guest": {
+   "pick": "adult",
+   "not_of": "$me"
+  }
+ },
+ "setup": [
+  {
+   "put": {
+    "near": "$guest",
+    "m": 1.2
+   }
+  }
+ ],
+ "steps": [
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "host_guest",
+    "target": "$guest"
+   },
+   "result": "ok"
+  },
+  {
+   "run_hours": 3
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "attack",
+    "target": "$guest"
+   },
+   "result": "ok"
+  },
+  {
+   "until": [
+    {
+     "memory": "saw_attack",
+     "who": "any"
+    }
+   ],
+   "within_hours": 6
+  }
+ ],
+ "known_failure": {
+  "jira": "LR-348",
+  "why": "нарушение гостеприимства без свидетелей не замечается"
+ }
+}

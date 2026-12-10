@@ -1,0 +1,71 @@
+{
+ "id": "pt18_monk_heretic",
+ "_doc": "Отыгрыш 18: монах-книжник и ересь. Рассказать иное учение; книг и знания как предмета нет, обвинение в ереси сработает через общий суд.",
+ "playthrough": 18,
+ "setting": "средневековье (монастырь)",
+ "archetype": {
+  "name": "умный сомневающийся",
+  "style": "спорит осторожно, вежлив, ссылается на тексты, избегает открытого конфликта"
+ },
+ "seed": 11,
+ "start": {
+  "backstory": "novice"
+ },
+ "bind": {
+  "abbot": {
+   "pick": "adult",
+   "not_of": "$me"
+  }
+ },
+ "setup": [
+  {
+   "put": {
+    "near": "$abbot",
+    "m": 1.2
+   }
+  }
+ ],
+ "steps": [
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "tell_story",
+    "target": "$abbot"
+   },
+   "result": "ok"
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "reveal_secret",
+    "target": "$abbot"
+   },
+   "result": "ok"
+  },
+  {
+   "until": [
+    {
+     "memory": "saw_accusation",
+     "who": "any"
+    }
+   ],
+   "within_hours": 24,
+   "every": 2
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "copy_book",
+    "target": "$abbot",
+    "params": {
+     "book": "codex"
+    }
+   },
+   "result": "ok"
+  }
+ ],
+ "known_failure": {
+  "jira": "LR-347",
+  "why": "книг, письма и знания как предмета нет (copy_book)"
+ }
+}

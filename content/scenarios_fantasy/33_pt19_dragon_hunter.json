@@ -1,0 +1,69 @@
+{
+ "id": "pt19_dragon_hunter",
+ "_doc": "Отыгрыш 19: охотник на дракона (LR_SETTING=fantasy). Сначала знамения доходят до людей, герой собирает и готовит отряд; дракона не навязываем, давит судьба мира.",
+ "playthrough": 19,
+ "setting": "fantasy",
+ "archetype": {
+  "name": "храбрый прямолинейный",
+  "style": "говорит прямо, идёт первым, не любит ждать"
+ },
+ "seed": 23,
+ "start": {
+  "backstory": "ex_soldier"
+ },
+ "world_cfg": {
+  "history": {
+   "fate_intensity": 2.0
+  }
+ },
+ "bind": {
+  "a": {
+   "pick": "adult",
+   "not_of": "$me"
+  }
+ },
+ "setup": [
+  {
+   "put": {
+    "near": "$a",
+    "m": 1.2
+   }
+  }
+ ],
+ "steps": [
+  {
+   "do": "set_free_will",
+   "args": {
+    "on": true
+   }
+  },
+  {
+   "run_hours": 72
+  },
+  {
+   "until": [
+    {
+     "memory": "heard_news",
+     "who": "$me"
+    }
+   ],
+   "within_hours": 24,
+   "every": 6
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "invite_follow",
+    "target": "$a"
+   },
+   "result": "ok"
+  },
+  {
+   "expect": [
+    {
+     "alive": "$me"
+    }
+   ]
+  }
+ ]
+}

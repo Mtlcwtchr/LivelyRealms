@@ -1,0 +1,56 @@
+{
+ "id": "pt11_cave_monster",
+ "_doc": "Отыгрыш 11: чудовище в пещере. Расспросить о звере; спуск в подземелье и бой с чудовищем пока недоступны игроку.",
+ "playthrough": 11,
+ "setting": "mythic (Эллада)",
+ "archetype": {
+  "name": "любопытный скептик",
+  "style": "расспрашивает, не верит слухам, идёт проверять сам"
+ },
+ "seed": 11,
+ "start": {
+  "backstory": "hunter"
+ },
+ "bind": {
+  "a": {
+   "pick": "adult",
+   "not_of": "$me"
+  }
+ },
+ "setup": [
+  {
+   "put": {
+    "near": "$a",
+    "m": 1.2
+   }
+  }
+ ],
+ "steps": [
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "gossip",
+    "target": "$a"
+   },
+   "result": "ok"
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "hunt_game"
+   },
+   "result": "ok"
+  },
+  {
+   "do": "descend",
+   "args": {
+    "to": "cave"
+   },
+   "result": "ok"
+  }
+ ],
+ "known_failure": {
+  "jira": "LR-305",
+  "why": "спуска в подземелье командой нет (descend)"
+ }
+}

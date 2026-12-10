@@ -1,0 +1,52 @@
+{
+ "id": "pt16_settler",
+ "_doc": "Отыгрыш 16: переселенец-основатель. Позвать семью на новое место и основать поселение; команды «основать» нет.",
+ "playthrough": 16,
+ "setting": "средневековье (распашка)",
+ "archetype": {
+  "name": "трудолюбивый упрямец",
+  "style": "работает молча, спорит о границах, не отступает от своего"
+ },
+ "seed": 11,
+ "start": {
+  "backstory": "peasant"
+ },
+ "bind": {
+  "family": {
+   "pick": "adult",
+   "not_of": "$me"
+  }
+ },
+ "setup": [
+  {
+   "put": {
+    "near": "$family",
+    "m": 1.2
+   }
+  }
+ ],
+ "steps": [
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "invite_to_settle",
+    "target": "$family"
+   },
+   "result": "ok"
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "found_settlement",
+    "params": {
+     "name": "new"
+    }
+   },
+   "result": "ok"
+  }
+ ],
+ "known_failure": {
+  "jira": "LR-334",
+  "why": "основать поселение игрок не может (found_settlement)"
+ }
+}
