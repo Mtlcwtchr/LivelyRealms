@@ -1,3 +1,4 @@
+#include "sim/outings.hpp"
 #include "sim/player_asks.hpp"
 
 #include <algorithm>
@@ -49,6 +50,11 @@ bool favorYes(World& w, Character& player, Character& from, const Json& ask, std
     if (!d) return why = "ask_no_act", false;
     if (!want.empty() && player.has(want) <= 0) return why = "ask_no_" + want, false;
     applyEffectList(w, player, d->eff, nullptr, &from, nullptr);
+    // LR-322: a guest's ask: the food set out is eaten, the guest counts as served
+    if (ask.value("consume", false) && !want.empty()) {
+        if (--player.inventory[want] <= 0) player.inventory.erase(want);
+    }
+    if (ask.value("guest", false)) guestServed(w, player, from);
     return true;
 }
 

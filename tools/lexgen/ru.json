@@ -75,6 +75,7 @@
                  "pl_forms": {"nom": "грабежи", "gen": "грабежей", "dat": "грабежам", "acc": "грабежи", "ins": "грабежами", "pre": "грабежах"}},
   "trespass":   {"nom": "вторжение", "g": "n", "decl": "n"},
   "poaching":   {"nom": "браконьерство", "g": "n", "decl": "n", "only_sg": true},
+  "inhospitality": {"nom": "негостеприимство", "g": "n", "decl": "n", "only_sg": true},
   "loss":       {"nom": "пропажа", "g": "f", "decl": "a", "gpl": "пропаж"},
   "insult":     {"nom": "оскорбление", "g": "n", "decl": "n"},
   "assault":    {"nom": "избиение", "g": "n", "decl": "n"},

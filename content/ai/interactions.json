@@ -7581,6 +7581,7 @@
    "cost": 1,
    "fsm": "Work",
    "bt": "firefight"
-  }
+  },
+  {"id": "host_guest", "category": "social", "target": "character", "pre": [], "eff": ["need:social+0.1", "t.need:hunger+0.35", "t.need:social+0.2", "rel_back:affinity+0.06", "rel_back:trust+0.03", "moodlet:good_company", "t.moodlet:good_company", "reputation:generosity+0.01"], "duration": 2, "cost": 2, "fsm": "Interact", "goap": false, "visibility": "public", "social": {"meaning": "generosity"}, "speech": ["offer"], "_doc": "LR-322: хозяин угощает гостя (просьба гостя к игроку, favor host_guest; еду снимает player_asks)."}
  ]
 }

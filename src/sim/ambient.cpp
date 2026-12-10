@@ -92,6 +92,14 @@ double mult(const std::map<std::string, double>& m, const std::string& k) {
 // The work a person is known for: occupation, else his best skill above the bar.
 std::string workOf(const Character& c, double minSkill) {
     if (!c.occupation.empty()) return c.occupation;
+    // LR-322: the work known by deeds (fame) before a mere skill
+    if (c.deal.is_object() && c.deal.contains("fame") && c.deal["fame"].is_object()) {
+        std::string fw;
+        double ff = 0.15;
+        for (auto it = c.deal["fame"].begin(); it != c.deal["fame"].end(); ++it)
+            if (it->is_number() && it->get<double>() > ff) ff = it->get<double>(), fw = it.key();
+        if (!fw.empty()) return fw;
+    }
     std::string best;
     double bv = minSkill;
     for (const auto& [id, v] : c.skills)

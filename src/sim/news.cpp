@@ -240,6 +240,14 @@ std::string lowerFirstLetter(std::string s) {
 
 // The skill a person is known for (its loc trade noun news.trade.<skill>), "" = none.
 std::string tradeOf(const Character& c) {
+    // LR-322: the work known by deeds (fame) before a mere skill
+    if (c.deal.is_object() && c.deal.contains("fame") && c.deal["fame"].is_object()) {
+        std::string fw;
+        double ff = 0.15;
+        for (auto it = c.deal["fame"].begin(); it != c.deal["fame"].end(); ++it)
+            if (it->is_number() && it->get<double>() > ff) ff = it->get<double>(), fw = it.key();
+        if (!fw.empty()) return fw;
+    }
     std::string best;
     double bv = 0.35;
     for (const auto& [id, v] : c.skills)

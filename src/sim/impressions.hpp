@@ -118,6 +118,10 @@ int observePerson(World& w, Character& obs, const Character& target, const std::
                   const std::vector<std::string>& skills = {}, bool force = false);
 // The teller passes on one belief of a third person to the listener. True when something passed.
 bool passImpression(World& w, Character& teller, Character& listener);
+// LR-322: `obs` learns the aspect of `target` straight (a deal seen, a sign, his own word):
+// the truth merged with weight `gain` under the source code `src` (told by `by`).
+void learnAspect(World& w, Character& obs, const Character& target, const std::string& aspect, double gain, char src,
+                 EntityId by = kNone);
 // The skills an act shows (its skill effects, its chance skill, its combat skills).
 std::vector<std::string> actSkills(const InteractionDef& d);
 // After an act (ai_eval.cpp): witnesses and the target learn of the doer and back.

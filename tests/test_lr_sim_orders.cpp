@@ -173,7 +173,7 @@ TEST(lr_sim_orders_npc_orders_what_nobody_sells) {
     Character& npc = *p[1];
     npc.status.settlement = me.status.settlement;
     CHECK_EQ(w.applyNow(cmdOf("take_control", {{"id", me.id}})).result, std::string("ok"));
-    CHECK_EQ(w.applyNow(cmdOf("set_occupation", {{"id", me.id}, {"role", "smith"}})).result, std::string("ok"));
+    setOccupation(w, me, "smith", false); // LR-322: a scenario's trade (a player earns one by deeds)
     me.inventory.erase("axe");
     npc.inventory["coin"] = 60;
     const Json* a = nullptr;

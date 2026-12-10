@@ -293,6 +293,28 @@
    "carry": 1.0
   },
   {
+   "id": "thing_shop_sign",
+   "slot": "thing",
+   "category": "furniture",
+   "makes": "shop_sign",
+   "cost": {
+    "plank": 1
+   },
+   "work": 1,
+   "carry": 1.0
+  },
+  {
+   "id": "thing_shop_sign_post",
+   "slot": "thing",
+   "category": "furniture",
+   "makes": "shop_sign_post",
+   "cost": {
+    "log": 1
+   },
+   "work": 1,
+   "carry": 1.0
+  },
+  {
    "id": "thing_counter",
    "slot": "thing",
    "category": "furniture",
