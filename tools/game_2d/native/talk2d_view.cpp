@@ -816,6 +816,8 @@ void renderTalk(Ctx& c, Screens& s, Win& w, const ui::Rect& screen) {
                     (jnum(pq["worth"], "take") > 0 ? " <-> " + std::to_string((long long)jnum(pq["worth"], "take")) : "");
         if (jnum(pq, "pay") > 0) head += " | " + c.L("ui2d.talk.answer.pay") + " " + std::to_string((long long)jnum(pq, "pay"));
         if (jnum(pq, "due_days") > 0) head += " | " + c.L("ui2d.talk.answer.days") + " " + std::to_string((long long)jnum(pq, "due_days"));
+        // LR-323: what they give for it (coin, a thing, a service in return, a pledge, an oath)
+        if (!jstr(pq, "offer").empty()) head += " | " + c.L("ui2d.talk.offer") + " " + jstr(pq, "offer");
         const long long from = w.data["id"].get<long long>();
         for (int k = 0; k < 2; ++k) {
             Ctx* cp = &c;
@@ -847,7 +849,7 @@ void renderTalk(Ctx& c, Screens& s, Win& w, const ui::Rect& screen) {
         Win* wp = &w;
         std::string wish; // LR-273: what the client asked of the thing
         for (const auto& x : jarr(o, "wish")) wish += (wish.empty() ? "" : ", ") + (x.is_string() ? x.get<std::string>() : std::string());
-        opts.push_back({c.L("ui2d.talk.order.deliver") + ": " + jstr(o, "what") + (wish.empty() ? "" : " (" + wish + ")"), "", pal::dim, [cp, wp, oid]() {
+        opts.push_back({(jstr(o, "deliver").empty() ? c.L("ui2d.talk.order.deliver") : jstr(o, "deliver")) + ": " + jstr(o, "what") + (wish.empty() ? "" : " (" + wish + ")"), "", pal::dim, [cp, wp, oid]() {
                             cp->cmdToast({{"op", "cmd"}, {"type", "order_deliver"}, {"args", {{"id", cp->meId()}, {"order", oid}}}});
                             loadTalk(*cp, *wp);
                         }});
@@ -887,6 +889,32 @@ void renderTalk(Ctx& c, Screens& s, Win& w, const ui::Rect& screen) {
         const std::string tag = std::to_string((long long)std::lround(jnum(o, "chance") * 100)) + "%";
         opts.push_back({jstr(o, "text"), tag, pal::dim, [cp, wp, type, cmdArgs]() {
                             cp->cmdToast({{"op", "cmd"}, {"type", type}, {"args", cmdArgs}});
+                            loadTalk(*cp, *wp);
+                        }});
+    }
+    // LR-323: ask them for a loan (the sum and what is given back in the text; the chance)
+    for (const auto& o : jarr(d, "loanable")) {
+        const long long maker = w.data["id"].get<long long>(), amount = (long long)jnum(o, "amount");
+        Ctx* cp = &c;
+        Win* wp = &w;
+        const std::string tag = std::to_string((long long)jnum(o, "days")) + " / " +
+                                std::to_string((long long)std::lround(jnum(o, "chance") * 100)) + "%";
+        opts.push_back({jstr(o, "text"), tag, pal::dim, [cp, wp, maker, amount]() {
+                            cp->cmdToast({{"op", "cmd"}, {"type", "order_place"},
+                                          {"args", {{"id", cp->meId()}, {"maker", maker}, {"kind", "loan"}, {"price", amount}}}});
+                            loadTalk(*cp, *wp);
+                        }});
+    }
+    // LR-323: ask them to teach a skill (a teach contract: price / chance)
+    for (const auto& o : jarr(d, "teachable")) {
+        const std::string skill = jstr(o, "skill");
+        const long long maker = w.data["id"].get<long long>(), price = (long long)jnum(o, "price");
+        Ctx* cp = &c;
+        Win* wp = &w;
+        const std::string tag = std::to_string(price) + " / " + std::to_string((long long)std::lround(jnum(o, "chance") * 100)) + "%";
+        opts.push_back({c.L("ui2d.talk.teach.place") + ": " + jstr(o, "name"), tag, pal::dim, [cp, wp, skill, maker, price]() {
+                            cp->cmdToast({{"op", "cmd"}, {"type", "order_place"},
+                                          {"args", {{"id", cp->meId()}, {"maker", maker}, {"kind", "teach"}, {"skill", skill}, {"price", price}}}});
                             loadTalk(*cp, *wp);
                         }});
     }

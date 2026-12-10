@@ -17,9 +17,7 @@
  "interaction.build_hut.phrase": "построить хижину",
  "interaction.bundle_thatch.phrase": "вязать снопы",
  "interaction.butcher_carcass.phrase": "разделать тушу",
- "interaction.call_council.phrase": "созвать совет",
  "interaction.chop_tree.phrase": "рубить дерево",
- "interaction.claim_object.phrase": "заявить права",
  "interaction.collect_debt.phrase": "потребовать долг",
  "interaction.comfort_ward.phrase": "утешить",
  "interaction.compliment.phrase": "сделать комплимент",
@@ -175,7 +173,6 @@
  "interaction.mow_hay.phrase": "косить сено",
  "interaction.name_heir.phrase": "назвать наследника",
  "interaction.observe_work.phrase": "смотреть, как работают",
- "interaction.pay_tax.phrase": "уплатить подать",
  "interaction.perform_rite.phrase": "провести обряд",
  "interaction.pet_goats.phrase": "погладить коз",
  "interaction.pet_hens.phrase": "погладить кур",
@@ -188,7 +185,6 @@
  "interaction.pray_alone.phrase": "помолиться",
  "interaction.pray_at_shrine.phrase": "молиться у камня предков",
  "interaction.press_cider.phrase": "надавить сидра",
- "interaction.propose_law.phrase": "предложить закон",
  "interaction.prove_innocence.phrase": "доказать невиновность",
  "interaction.punish.phrase": "наказать",
  "interaction.raid.phrase": "совершить набег",
@@ -278,7 +274,6 @@
  "interaction.till_field.phrase": "вскопать полосу",
  "interaction.treat_self.phrase": "перевязать себя",
  "interaction.twist_cord.phrase": "свить верёвку",
- "interaction.use_artifact.phrase": "применить артефакт",
  "interaction.vote.phrase": "проголосовать",
  "interaction.vouch.phrase": "поручиться",
  "interaction.wander.phrase": "бродить",
@@ -305,5 +300,6 @@
  "interaction.fight_fire.phrase": "тушить пожар",
  "interaction.dig_out.phrase": "копать",
  "interaction.shore_up.phrase": "ставить подпорку",
- "interaction.craft:pickaxe.phrase": "сделать кирку"
+ "interaction.craft:pickaxe.phrase": "сделать кирку",
+ "interaction.fish_from_boat.phrase": "рыбачить с лодки"
 }

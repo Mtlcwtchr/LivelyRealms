@@ -26,9 +26,12 @@
 #include "sim/craft_parts_sim.hpp"
 #include "sim/dialogue_memory.hpp"
 #include "sim/gear.hpp"
+#include "sim/governance.hpp"
 #include "sim/group_combat.hpp"
 #include "sim/magic_society.hpp"
 #include "sim/orders.hpp"
+#include "sim/realm.hpp"
+#include "sim/trade.hpp"
 #include "sim/rites.hpp"
 #include "sim/tones.hpp"
 #include "sim/village_life.hpp"
@@ -214,6 +217,7 @@ double consentChance(const World& w, const Character& actor, const Character& ta
         }
     // The player's tone (tones.json) moves the answer.
     if (const ToneRules* tr = toneRules(w.content()); tr && !tone.empty()) p += toneShift(*tr, tone, d, actor, target);
+    p += contractConsentBonus(w, actor, target, d.id); // LR-323: what was agreed on is welcome
     return std::clamp(p, 0.02, 0.98);
 }
 
@@ -240,7 +244,10 @@ void runConversation(World& w, Character& c, Character& other, const Json& param
         applyEffectList(w, c, {social}, nullptr, &other, nullptr);
     }
     if (intent == "ask_favor" && params.value("want", std::string()) == "meal" && asksPlayer(c, other)) {
-        postAsk(w, other, c, "favor", {{"want", "meal"}, {"act", "give_food"}}); // LR-274: the player answers, not the person's mind
+        // LR-274: the player answers, not the person's mind; LR-323: with what the asker gives for it
+        Json a = {{"want", "meal"}, {"act", "give_food"}};
+        if (const Json of = offerFor(w, c, other, baseValue(ct, "meal")); !of.empty()) a["offer"] = of;
+        postAsk(w, other, c, "favor", a);
     } else if (intent == "ask_favor" && params.value("want", std::string()) == "meal") {
         // The listener's mind decides; a yes is a promise to bring food.
         InteractionDef ask;
@@ -618,6 +625,21 @@ double legalPrice(const World& w, const Character& c, const std::string& tag, do
     return ct.config.legalBase * m * desperation;
 }
 
+namespace {
+// LR-127 / LR-328: the person goes away past the settlement's edge and is no longer of it
+// (exile: driven out; leave: of their own will). `salt` keeps the exile's roll as it was.
+void sendAway(World& w, Character& c, double far, const char* salt) {
+    Vec2 at = c.pos;
+    if (auto st = w.settlements().find(c.status.settlement); st != w.settlements().end()) at = st->second.center;
+    Rng r = w.rng(c.id, salt);
+    const double a = r.range(0.0, 6.28318530718);
+    const double sz = w.map().sizeM;
+    abortAction(w, c, std::string(salt) == "exile" ? "exiled" : salt);
+    c.pos = {std::clamp(at.x + std::cos(a) * far, 5.0, sz - 5.0), std::clamp(at.y + std::sin(a) * far, 5.0, sz - 5.0)};
+    c.status.settlement = kNone;
+}
+} // namespace
+
 void applyEffectList(World& w, Character& actor, const std::vector<Effect>& list, WorldObject* target,
                      Character* targetChar, const std::vector<EntityId>* witnesses) {
     LotFlow lots; // LR-283: whose carcass, whose tusk: the story of units passes through the act
@@ -743,19 +765,53 @@ void applyEffectList(World& w, Character& actor, const std::vector<Effect>& list
             // LR-127: t.exile - the target is driven out of the settlement: away past its edge,
             // no longer of it; the chronicle and the exiled remember it
             if (c.status.settlement != kNone) {
-                Vec2 at = c.pos;
-                if (auto st = w.settlements().find(c.status.settlement); st != w.settlements().end()) at = st->second.center;
-                Rng r = w.rng(c.id, "exile");
-                const double a = r.range(0.0, 6.28318530718);
-                const double far = std::max(600.0, e.value > 0 ? e.value : 900.0);
-                const double sz = w.map().sizeM;
-                abortAction(w, c, "exiled");
-                c.pos = {std::clamp(at.x + std::cos(a) * far, 5.0, sz - 5.0), std::clamp(at.y + std::sin(a) * far, 5.0, sz - 5.0)};
                 const EntityId from = c.status.settlement;
-                c.status.settlement = kNone;
+                sendAway(w, c, std::max(600.0, e.value > 0 ? e.value : 900.0), "exile");
                 w.remember(c, MemoryEntry{0, "exiled", {actor.id}, kNone, -0.8, 0.0, "seen", 1.0});
                 w.chronicle("exile", {actor.id, c.id}, "chronicle.exiled", {{"a", actor.id}, {"b", c.id}, {"settlement", from}});
             }
+        } else if (s == "leave") {
+            // LR-328: leave:settlement - the actor leaves the settlement of their own will (a
+            // wanderer, a hermit): away past its edge, no longer of it; the household stays
+            if (!e.onTarget && c.status.settlement != kNone) {
+                const EntityId from = c.status.settlement;
+                sendAway(w, c, std::max(600.0, e.value > 0 ? e.value : 900.0), "left");
+                w.remember(c, MemoryEntry{0, "left_home", {}, kNone, 0.0, 0.0, "seen", 1.0});
+                w.chronicle("left_settlement", {c.id}, "chronicle.left_settlement", {{"a", c.id}, {"settlement", from}});
+            }
+        } else if (s == "loot") {
+            // LR-328: loot:stock+N - up to N things taken by force from the target's stock, the
+            // most plentiful first (the store of another: the act's legal tags make it a crime)
+            if (!target) continue;
+            int left = std::max(1, static_cast<int>(dv > 0 ? dv : 1));
+            while (left > 0) {
+                std::string best;
+                int most = 0;
+                for (const auto& [k, n] : target->stock)
+                    if (n > most && k.rfind("work:", 0) != 0 && w.content().items.count(k)) best = k, most = n;
+                if (best.empty()) break;
+                const int take = std::min(left, most);
+                target->stock[best] -= take;
+                if (target->stock[best] <= 0) target->stock.erase(best);
+                lotsGained(w, c, best, take, nullptr, lots);
+                c.inventory[best] += take;
+                left -= take;
+            }
+        } else if (s == "gov") {
+            // LR-328: gov:back - vote yes on the target's open proposal; gov:seize - take the
+            // mandate from the target by force (governance.hpp)
+            if (!targetChar || targetChar->isAnimal()) continue;
+            std::string why;
+            bool ok = false;
+            if (e.key == "back") ok = govBack(w, actor, *targetChar, &why);
+            else if (e.key == "seize") ok = govSeize(w, actor, *targetChar, &why);
+            trace(w, actor, 'S', "gov." + e.key, {{"target", targetChar->id}, {"ok", ok}, {"why", why}});
+        } else if (s == "realm") {
+            // LR-328: realm:declare_war - the chief opens a war on the target's polity (realm.hpp)
+            if (!targetChar || targetChar->isAnimal()) continue;
+            std::string why;
+            const bool ok = e.key == "declare_war" && realmDeclareWar(w, actor, *targetChar, &why);
+            trace(w, actor, 'S', "realm." + e.key, {{"target", targetChar->id}, {"ok", ok}, {"why", why}});
         } else if (s == "help") {
             // LR-135: t.help - the one asked comes to help: with the asker's own task when there is
             // one, else with the asker's household (help_neighbours_task)
@@ -766,7 +822,11 @@ void applyEffectList(World& w, Character& actor, const std::vector<Effect>& list
                 if (task.empty() && ct.task("help_neighbours_task")) task = "help_neighbours_task";
                 // LR-274: the player's person is asked; the player says whether it helps
                 if (asksPlayer(actor, c)) {
-                    if (!task.empty()) postAsk(w, c, actor, "help", {{"task", task}, {"at", at}});
+                    if (!task.empty()) {
+                        Json a = {{"task", task}, {"at", at}};
+                        if (const Json of = offerFor(w, actor, c, helpWorth(w)); !of.empty()) a["offer"] = of; // LR-323
+                        postAsk(w, c, actor, "help", a);
+                    }
                     continue;
                 }
                 auto& q = c.ai.queue;
@@ -1022,6 +1082,8 @@ void applyEffectsInner(World& w, Character& c, const InteractionDef& d, WorldObj
     if (success && hiredFamily(c) != kNone)
         hiredActDone(c, target ? target->ownerFamily
                                : (targetChar && targetChar->isAnimal() ? targetChar->status.family : kNone));
+    // LR-323: a lesson given under a teach contract counts
+    if (success && targetChar && !targetChar->isAnimal()) contractActDone(w, c, d.id, targetChar);
     // AL-82: at the household's own larder (a store_* act), what else of food
     // keeps is put away too, but for a couple for the road: otherwise each
     // smoke-and-store leaves a fish in the satchel and the store runs dry while

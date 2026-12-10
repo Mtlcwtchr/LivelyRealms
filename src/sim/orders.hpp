@@ -14,6 +14,24 @@
 // NPC clients order what their work lacks when no seller has it (trade.cpp
 // buyWanted); the player orders and hires by command (the talk window).
 // Orders live in World moduleState("orders").
+//
+// LR-323: an order is the one contract of the sim (договор). Its kind (orders.json
+// kinds) names a subject the engine knows: make (a thing made and handed over),
+// give (a thing one has handed over), work (acts on the client's household), teach
+// (lessons: the kind's act on the client with the skill), keep (the client's thing
+// held and given back at the due day), silence (a fact not told until the due day), loan
+// (the maker lends the client coin, the client gives back more at the due day: here the client
+// is the one bound - its breach, its pledge, its oath; every loan is a deed of the lender's
+// work, a secret one where its faith frowns on usury).
+// New kinds are data over these subjects. Beside the coin price the client may add
+// terms (orders.json terms): item (a thing, before or on done), service (a contract
+// the other way, opened when this one is done: "teach me, I'll work for you"),
+// pledge (the maker's thing held by the client until done, kept on a breach) and
+// oath (sworn by a Power: a breach is a breach of the world law of oaths). A broken
+// contract is a deed (fact "breach", the client's memory contract_broken): it is
+// remembered, retold as a rumour, owed back and settled like any wrong (amends).
+// NPC asks of the player's person (favor, help) carry an offer (orders.json offers)
+// and become contracts when taken.
 
 #include <optional>
 #include <string>
@@ -26,6 +44,7 @@ namespace lr::sim {
 class World;
 struct Character;
 struct Content;
+struct ValidationReport;
 
 struct Order {
     int id = 0;
@@ -39,7 +58,43 @@ struct Order {
     Tick posted = 0, due = 0;
     std::string status = "asked"; // asked | open | done | refused | broken
     std::vector<std::string> wish; // LR-273: make: what the client asks of the thing ("blade+", "showy-")
+    // LR-323
+    std::string skill;          // teach: the skill taught
+    EntityId about = kNone;     // silence: the fact kept quiet
+    Json terms = Json::array(); // counter-terms beyond the price: [{t:item|service|pledge|oath, ...}]
+    int acts = 0;               // teach: lessons given so far
+    int parent = 0;             // a service owed for that contract
 };
+
+// LR-323: the subject the engine knows for a contract kind (orders.json kinds.<k>.subject;
+// make and work are their own subjects), "" = an unknown kind.
+std::string contractSubject(const Content& C, const std::string& kind);
+// The days a contract of that kind runs when none are named (kinds.<k>.days, else config).
+int contractDays(const Content& C, const std::string& kind);
+// loan: the sums one may ask (kinds.<k>.amounts) and what is given back for `o` (price + interest).
+std::vector<int> loanAmounts(const Content& C, const std::string& kind);
+int loanRepayOf(const World& w, const Order& o);
+// The worth of the subject to the maker (coin): what an NPC weighs the price and terms against.
+double contractWorth(const World& w, const Character& client, const Character& maker, const Order& o);
+// The coin worth of the counter-terms (items, services).
+double termsWorth(const World& w, const Character& client, const Character& maker, const Json& terms);
+// What an NPC asker offers in return for a favour or help worth `worth` (orders.json offers):
+// {coin:n} | {item, n} | {service:{kind, task, days}} | {} (nothing to offer).
+Json offerFor(const World& w, const Character& asker, const Character& other, double worth);
+// The worth of a day's help (the work price of a day): what help asked is weighed by.
+double helpWorth(const World& w);
+// True when an open contract between the two binds `actor` to do `actId` for `target`
+// (a teach lesson): the target consents more readily (orders.json config consent_bonus).
+double contractConsentBonus(const World& w, const Character& actor, const Character& target, const std::string& actId);
+// An act `c` finished well on `target` (ai_eval): counts lessons of teach contracts.
+void contractActDone(World& w, Character& c, const std::string& actId, Character* target);
+// `teller` told `fact` to someone (rumors): a silence contract of theirs about it breaks.
+void contractSpoke(World& w, EntityId teller, EntityId fact);
+// A favour taken (player_asks): the record of a give contract done at once, its offer paid.
+void favorContractDone(World& w, Character& giver, Character& asker, const std::string& item, int n, const Json& offer);
+// Help taken (player_asks): a work contract on the asker's household, the offer paid on done.
+bool helpContract(World& w, Character& helper, Character& asker, const std::string& task, const Json& offer,
+                  std::string& why);
 
 // The catalog act `maker` can plan that yields `item` ("" = it cannot make it now).
 std::string producerOf(const World& w, const Character& maker, const std::string& item);
@@ -87,6 +142,9 @@ struct HireOffer {
 };
 std::vector<HireOffer> hireOffers(const World& w, const Character& client, const Character& worker);
 
+// LR-323: orders.json: subjects known, the teach act parametric, terms and seek kinds known.
+void validateContracts(const Content& C, ValidationReport& r);
+
 // Every tick (cheap, by period): NPC makers deliver what is made, work is done, due orders break.
 void ordersTick(World& w);
 
@@ -94,6 +152,7 @@ void ordersTick(World& w);
 //   order_quote {id, maker, kind?, item|task, n?, price?, days?} -> "ok:<chance>:<price>"
 //   order_place {id, maker, kind?, item|task, n?, price?, days?}  the player's person asks
 //   order_deliver {id, order}                                     the player's person hands it over
+//   LR-323: order_quote/order_place also take skill (teach), about (silence), terms ([...])
 void installOrders(World& w);
 
 } // namespace lr::sim

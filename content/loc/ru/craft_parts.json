@@ -483,5 +483,25 @@
   "g": "f"
  },
  "craft.parts.reason.too_small": "не хватает размера",
- "craft.parts.name.after": "{base}, {mods}"
+ "craft.parts.name.after": "{base}, {mods}",
+ "part_kind.deck.name": {
+  "nom": "настил",
+  "g": "m"
+ },
+ "part_kind.hull.name": {
+  "nom": "корпус",
+  "g": "m"
+ },
+ "part_form.raft.name": {
+  "nom": "плот",
+  "g": "m"
+ },
+ "part_form.boat.name": {
+  "nom": "лодка",
+  "g": "f"
+ },
+ "part_form.ship.name": {
+  "nom": "корабль",
+  "g": "m"
+ }
 }

@@ -105,6 +105,10 @@
   }
  ],
  "moodlets": [
+  {"id": "ambition_kindled", "value": 0.05, "ttl": 48, "_part": "LR-338"},
+  {"id": "ambition_achieved", "value": 0.1, "ttl": 30, "_part": "LR-338"},
+  {"id": "ambition_frustrated", "value": -0.06, "ttl": 30, "_part": "LR-338"},
+  {"id": "ambition_overtaken", "value": -0.12, "ttl": 72, "_part": "LR-338"},
   {
    "id": "ate_meal",
    "value": 0.15,

@@ -3,10 +3,12 @@
 
 #include "sim/underground_dig.hpp"
 #include "sim/factors.hpp"
+#include "sim/transport.hpp"
 
 #include <algorithm>
 #include <unordered_map>
 
+#include "sim/ambitions.hpp"
 #include "sim/building.hpp"
 #include "sim/impressions.hpp"
 #include "sim/combat_bridge.hpp"
@@ -116,6 +118,11 @@ const std::vector<Entry>& table() {
              auto it = c.skills.find(k);
              return it == c.skills.end() ? 0.0 : it->second;
          }},
+        {def("ambition", true, false, "",
+             "LR-338: strength 0..1 of an ambition: ambition:any, ambition:<kind>, ambition:<kind>.<subject>"),
+         [](const EvalCtx&, const Character& c, const std::string& k, const std::string&) -> double {
+             return ambitionValue(c, k);
+         }},
         {def("knows", true, false, "skill", "1 with the knowledge"),
          [](const EvalCtx&, const Character& c, const std::string& k, const std::string&) -> double {
              return c.knowledge.count(k) ? 1.0 : 0.0;
@@ -139,6 +146,13 @@ const std::vector<Entry>& table() {
          }},
         {def("has", true, true, "item", "items carried"),
          [](const EvalCtx&, const Character& c, const std::string& k, const std::string&) -> double { return c.has(k); }},
+        {def("afloat", false, false, "", "afloat:any = 1 in a vessel on the water; afloat:<vessel type> in that kind (LR-335)"),
+         [](const EvalCtx& x, const Character& c, const std::string& k, const std::string&) -> double {
+             if (!afloat(x.w, c)) return 0.0;
+             if (k.empty() || k == "any") return 1.0;
+             const WorldObject* o = x.w.object(vehicleOf(x.w, c.id));
+             return o && o->type == k ? 1.0 : 0.0;
+         }},
         {def("arms", false, false, "", "arms:ranged = carries a bow, sling... with what it shoots (LR-234)"),
          [](const EvalCtx& x, const Character& c, const std::string& k, const std::string&) -> double {
              const CombatBridge* b = combatBridge(x.w.content());

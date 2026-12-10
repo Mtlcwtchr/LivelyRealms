@@ -25,6 +25,7 @@
  "influence": {"start": [10, 22, 30, 40], "daily": [0.2, 0.5, 0.8, 1.2], "cap": [40, 60, 80, 120]},
  "council_size": 7,
  "npc_every": 4,
+ "coup": {"_doc": "LR-328: переворот (seize_power, gov:seize): шанс в пунктах = base + coup культуры + (влияние захватчика - главы) * influence_k + склонность совета (средняя симпатия к захватчику минус к главе) * council_k, в пределах min..max", "base": 25, "min": 2, "max": 90, "influence_k": 0.5, "council_k": 40},
  "vote": {
   "days": 2, "base": 44, "min": 1, "max": 99,
   "influence_div": 3, "influence_cap": 15,

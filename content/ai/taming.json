@@ -1,0 +1,50 @@
+{
+ "_doc": "LR-337: приручение и дрессировка зверей (src/sim/taming.cpp). Связь «хозяин — зверь»: доверие 0..1 растёт от заботы (кормление с руки feed_trust × ease × (0.5 + навык), груминг, корм из амбара двора keeper_trust), падает от небрежения (после neglect_days, trust_decay_daily в день) и ударов (hit_trust); ниже runaway_below зверь уходит (дикий вид снова дикий). Дикий зверь при approach_at подпускает хозяина, при calm_at слушается, при tame_at (у вида) становится зверем двора и видом into (волчонок → собака). Детёныша ловят из дикой группы (catch_young) или, если группы на карте нет, в его земле (source: гнездо сокола). Команды учатся уроками (lessons, min_trust); работа требует выученной команды (work). NPC с навыком сами ловят и растят зверей у дома, учат их и ставят на работу по делу (охотник — охота, прочие — охрана). Рассказчика нет: только возможности.",
+ "_part": "LR-337",
+ "taming": {
+  "on": true,
+  "skill": "husbandry",
+  "care_range_m": 8,
+  "feed_trust": 0.06,
+  "groom_trust": 0.02,
+  "feeds_per_day": 3,
+  "keeper_trust": 0.01,
+  "trust_decay_daily": 0.02,
+  "neglect_days": 3,
+  "runaway_below": 0.05,
+  "hit_trust": -0.25,
+  "approach_at": 0.1,
+  "calm_at": 0.3,
+  "domestic_trust": 0.5,
+  "catch_trust": 0.15,
+  "catch_base": 0.35,
+  "lessons_per_day": 2,
+  "follow_m": 4,
+  "guard_m": 25,
+  "alarm_m": 60,
+  "hunt": {"_doc": "зверь на охоте: шанс в день daily × доверие × выученность, берёт голову дикой группы prey в prey_m, units мяса в амбар двора", "daily": 0.35, "prey_m": 700, "prey": ["deer", "boar", "hare"], "item": "meat", "units": 2},
+  "npc": {"tame_daily": 0.01, "min_skill": 0.4, "reach_m": 600, "max_beasts": 2, "hunter_skills": ["hunting"], "hunter_min": 0.3},
+  "commands": [
+   {"id": "follow", "min_trust": 0.3, "lessons": 2},
+   {"id": "stay", "min_trust": 0.3, "lessons": 2},
+   {"id": "guard", "min_trust": 0.5, "lessons": 4},
+   {"id": "hunt", "min_trust": 0.5, "lessons": 5},
+   {"id": "carry", "min_trust": 0.4, "lessons": 3},
+   {"id": "carry_message", "min_trust": 0.6, "lessons": 6}
+  ],
+  "work": {"follow": "follow", "stay": "stay", "guard": "guard", "hunt": "hunt", "carry": "carry"},
+  "beasts": [
+   {"species": "wolf", "ease": 0.5, "tame_at": 0.6, "into": "dog", "food": ["meat", "fish"], "commands": ["follow", "stay", "guard", "hunt"], "_doc": "волчонок из стаи растёт собакой"},
+   {"species": "dog", "ease": 1.2, "tame_at": 0.5, "food": ["meat", "fish", "bread"], "commands": ["follow", "stay", "guard", "hunt", "carry"], "carry_units": 4},
+   {"species": "boar", "ease": 0.4, "tame_at": 0.6, "into": "pig", "food": ["acorns", "grain"], "commands": ["follow", "stay"], "_doc": "поросёнок кабана — домашняя свинья"},
+   {"species": "horse", "ease": 0.9, "tame_at": 0.5, "food": ["hay", "grain"], "commands": ["follow", "stay", "carry"], "carry_units": 20},
+   {"species": "pony", "ease": 1.0, "tame_at": 0.5, "food": ["hay", "grain"], "commands": ["follow", "stay", "carry"], "carry_units": 12},
+   {"species": "donkey", "ease": 1.0, "tame_at": 0.5, "food": ["hay", "grain"], "commands": ["follow", "stay", "carry"], "carry_units": 15},
+   {"species": "mule", "ease": 0.9, "tame_at": 0.5, "food": ["hay", "grain"], "commands": ["follow", "stay", "carry"], "carry_units": 18},
+   {"species": "hunting_hawk", "ease": 0.6, "tame_at": 0.55, "food": ["meat"], "commands": ["follow", "hunt", "carry_message"], "catch_young": false, "source": {"biomes": ["forest", "mountain"], "chance": 0.3}, "_doc": "птенца берут из гнезда в лесу или горах"},
+   {"species": "griffin", "ease": 0.15, "min_skill": 0.6, "tame_at": 0.8, "food": ["meat"], "commands": ["follow", "stay", "guard", "carry_message"], "_doc": "грифон: только умелый, долго, остаётся грифоном"},
+   {"species": "varg", "ease": 0.2, "min_skill": 0.6, "tame_at": 0.75, "into": "war_wolf", "food": ["meat"], "commands": ["follow", "stay", "guard", "hunt", "carry"], "carry_units": 8, "_doc": "щенок варга растёт боевым волком"}
+  ],
+  "memory": {"tamed": "tamed_beast", "ran_away": "beast_ran_away", "alarm": "beast_alarm", "caught": "caught_beast"}
+ }
+}

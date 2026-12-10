@@ -28,5 +28,14 @@
  "news.trade.fence.f": "fence",
  "news.trade.smith.m": "smith",
  "news.trade.smith.f": "smith",
- "ui2d.sheet.occ.smith": "smith"
+ "ui2d.sheet.occ.smith": "smith",
+ "trade.role.lender": "lender",
+ "ui2d.sheet.occ.lender": "lender",
+ "news.trade.lender.m": "lender",
+ "news.trade.lender.f": "lender",
+ "trade.role.usurer": "usurer",
+ "ui2d.sheet.occ.usurer": "usurer",
+ "news.trade.usurer.m": "usurer",
+ "news.trade.usurer.f": "usurer",
+ "trace.work.loan": "Lent coin to {target}: name for the trade {fame}"
 }

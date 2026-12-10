@@ -1,6 +1,8 @@
 // LR-153: the world map (sim/worldmap.hpp, content/ai/worldmap.json).
 
 #include "sim/worldmap.hpp"
+
+#include <queue>
 #include "sim/bestiary.hpp"
 
 #include <algorithm>
@@ -549,6 +551,49 @@ std::string WorldMapState::kindAt(Vec2 km) const {
     if (i < 0 || j < 0 || i >= grid || j >= grid) return "";
     const int k = ground[static_cast<size_t>(j * grid + i)] - '0';
     return k >= 0 && k < static_cast<int>(kinds.size()) ? kinds[static_cast<size_t>(k)] : "";
+}
+
+double worldMapWaterKm(const WorldMapState& s, Vec2 a, Vec2 b, double reachKm) {
+    if (!s.inited || s.grid <= 0 || s.river.size() != s.ground.size()) return -1.0;
+    int sea = -1;
+    for (size_t i = 0; i < s.kinds.size(); ++i)
+        if (s.kinds[i] == "sea") sea = static_cast<int>(i);
+    const int n = s.grid;
+    auto wet = [&](int k) { return s.river[static_cast<size_t>(k)] == '1' || (sea >= 0 && s.ground[static_cast<size_t>(k)] - '0' == sea); };
+    auto centre = [&](int k) { return Vec2{s.origin.x + (k % n + 0.5) * s.cellKm, s.origin.y + (k / n + 0.5) * s.cellKm}; };
+    const double near = reachKm + s.cellKm * 0.5;
+    std::vector<double> best(static_cast<size_t>(n * n), 1e18);
+    using Q = std::pair<double, int>;
+    std::priority_queue<Q, std::vector<Q>, std::greater<Q>> q;
+    for (int k = 0; k < n * n; ++k)
+        if (wet(k)) {
+            const double d = dist(centre(k), a);
+            if (d <= near) best[static_cast<size_t>(k)] = d, q.push({d, k});
+        }
+    double out = -1.0;
+    while (!q.empty()) {
+        const auto [c, k] = q.top();
+        q.pop();
+        if (c > best[static_cast<size_t>(k)]) continue;
+        if (out >= 0.0 && c >= out) break;
+        if (const double db = dist(centre(k), b); db <= near && (out < 0.0 || c + db < out)) out = c + db;
+        const int x = k % n, y = k / n;
+        for (int dy = -1; dy <= 1; ++dy)
+            for (int dx = -1; dx <= 1; ++dx) {
+                const int nx = x + dx, ny = y + dy;
+                if ((!dx && !dy) || nx < 0 || ny < 0 || nx >= n || ny >= n) continue;
+                const int m = ny * n + nx;
+                if (!wet(m)) continue;
+                const double nc = c + s.cellKm * ((dx && dy) ? 1.41421356 : 1.0);
+                if (nc < best[static_cast<size_t>(m)]) best[static_cast<size_t>(m)] = nc, q.push({nc, m});
+            }
+    }
+    return out;
+}
+
+double worldMapWaterKm(const World& w, Vec2 a, Vec2 b, double reachKm) {
+    if (!w.moduleState("worldmap")) return -1.0;
+    return worldMapWaterKm(loadWorldMap(w), a, b, reachKm);
 }
 
 void to_json(Json& j, const WorldMapState& s) {

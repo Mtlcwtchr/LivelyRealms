@@ -314,10 +314,13 @@ add_library(lr_sim STATIC
         src/sim/player_asks.cpp
         src/sim/ask_answers.cpp
         src/sim/orders.cpp
+        src/sim/ambitions.cpp
         src/sim/outings.cpp
         src/sim/apprentice.cpp
         src/sim/duties.cpp
         src/sim/scenario.cpp
+        src/sim/taming.cpp
+        src/sim/messengers.cpp
         src/sim/transport.cpp
         src/sim/collide.cpp
         src/sim/act_info.cpp
@@ -865,7 +868,7 @@ if(ASR_BUILD_TESTS)
             tests/test_lr_sim_craft.cpp tests/test_lr_sim_craft_parts.cpp tests/test_lr_sim_craft_transform.cpp tests/test_lr_sim_craft_salvage.cpp tests/test_lr_sim_cuisine.cpp tests/test_lr_sim_worth.cpp tests/test_lr_sim_data.cpp tests/test_lr_sim_settings.cpp tests/test_lr_sim_stats.cpp tests/test_lr_sim_stamina.cpp tests/test_lr_sim_resources.cpp tests/test_lr_sim_alchemy.cpp
             tests/test_lr_sim_build.cpp tests/test_lr_sim_backstory.cpp tests/test_lr_sim_charcreate.cpp
             tests/test_lr_sim_collide.cpp tests/test_lr_sim_actinfo.cpp tests/test_lr_qa_al120.cpp tests/test_lr_scenarios.cpp tests/test_lr_sim_player_acts.cpp tests/test_lr_sim_reach.cpp
-            tests/test_lr_sim_gear.cpp tests/test_lr_sim_regional.cpp tests/test_lr_sim_transport.cpp tests/test_lr_sim_village.cpp tests/test_lr_sim_structures.cpp tests/test_lr_sim_rooms.cpp
+            tests/test_lr_sim_gear.cpp tests/test_lr_sim_regional.cpp tests/test_lr_sim_transport.cpp tests/test_lr_sim_boats.cpp tests/test_lr_sim_village.cpp tests/test_lr_sim_structures.cpp tests/test_lr_sim_rooms.cpp
             tests/test_lr_sim_consequences.cpp tests/test_lr_sim_dialogue_gen.cpp
             tests/test_lr_sim_dialogue_rules.cpp
             tests/test_lr_sim_rumor_noise.cpp tests/test_lr_sim_rumor_spread.cpp tests/test_lr_sim_rumors.cpp tests/test_lr_sim_fate.cpp tests/test_lr_sim_modules.cpp tests/test_lr_sim_dialogue_say.cpp tests/test_lr_sim_reactions.cpp tests/test_lr_sim_topic_marks.cpp
@@ -883,7 +886,7 @@ if(ASR_BUILD_TESTS)
             tests/test_lr_sim_ecology.cpp
             tests/test_lr_sim_social.cpp
             tests/test_lr_sim_dialogue_memory.cpp tests/test_lr_sim_dialogue_lines.cpp
-            tests/test_lr_sim_trade.cpp tests/test_lr_sim_outings.cpp tests/test_lr_sim_orders.cpp tests/test_lr_sim_apprentice.cpp tests/test_lr_sim_duties.cpp tests/test_lr_sim_answers.cpp tests/test_lr_sim_species.cpp
+            tests/test_lr_sim_trade.cpp tests/test_lr_sim_outings.cpp tests/test_lr_sim_orders.cpp tests/test_lr_sim_apprentice.cpp tests/test_lr_sim_duties.cpp tests/test_lr_sim_contracts.cpp tests/test_lr_sim_taming.cpp tests/test_lr_sim_ambitions.cpp tests/test_lr_sim_answers.cpp tests/test_lr_sim_species.cpp
             tests/test_lr_sim_dialogue_corpus.cpp tests/test_lr_client2d.cpp
             tests/test_lr_client2d_talk.cpp tests/test_lr_client2d_session.cpp tests/test_lr_client2d_net.cpp
             tests/test_lr_client2d_craft.cpp tests/test_lr_client2d_interior.cpp
@@ -894,6 +897,7 @@ if(ASR_BUILD_TESTS)
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_culture.cpp) # LR-155
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_theme.cpp)   # LR-177
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_governance.cpp)   # LR-186
+    target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_acts_lr328.cpp)   # LR-328
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_ways.cpp)   # LR-287
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_succession.cpp)   # LR-188
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_history.cpp)      # LR-238

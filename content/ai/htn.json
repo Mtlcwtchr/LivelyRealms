@@ -411,6 +411,7 @@
         "has:fish>=2"
        ],
        "allow": [
+        "fish_from_boat",
         "fish_with_line",
         "fish_by_hand"
        ]
@@ -1429,6 +1430,7 @@
         "has:fish>=3"
        ],
        "allow": [
+        "fish_from_boat",
         "fish_with_line",
         "fish_by_hand"
        ]

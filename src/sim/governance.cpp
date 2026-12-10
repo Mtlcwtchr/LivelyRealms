@@ -92,6 +92,13 @@ std::unique_ptr<GovRules> loadRules(const fs::path& dir) {
             V.voteNo = num(v, "vote_no", V.voteNo);
             V.stance = num(v, "stance", V.stance);
             V.showVoters = int(num(v, "show_voters", V.showVoters));
+            const Json cp = j.value("coup", Json::object());
+            GovCoupRules& C = r->coup;
+            C.base = num(cp, "base", C.base);
+            C.min = num(cp, "min", C.min);
+            C.max = num(cp, "max", C.max);
+            C.influenceK = num(cp, "influence_k", C.influenceK);
+            C.councilK = num(cp, "council_k", C.councilK);
             for (const auto& z : j.value("zone_types", Json::array()))
                 r->zoneTypes.push_back({str(z, "id"), str(z, "name"), str(z, "colour"), str(z, "action"), str(z, "owner"), strs(z, "kinds"),
                                         strs(z, "kinds_prefix"), strs(z, "rooms")});
@@ -109,6 +116,7 @@ std::unique_ptr<GovRules> loadRules(const fs::path& dir) {
             g.water = str(j, "water");
             g.customWhy = str(j, "custom_why");
             g.succession = j.value("succession", Json::object());   // LR-188
+            g.coup = num(j, "coup", 0.0);                          // LR-328
             g.belts = strs(j, "belts");
             g.cultures = strs(j, "cultures");
             g.offices = strs(j, "offices");
@@ -979,6 +987,86 @@ void governanceDaily(World& w) {
                        st.proposals.end());
     changed = changed || before != st.orders.size() + st.proposals.size();
     if (changed) saveGovState(w, st);
+}
+
+// --- acts (LR-328) -------------------------------------------------------------------------
+
+namespace {
+double affinityTo(const Character& c, EntityId other) {
+    auto it = c.relations.find(other);
+    return it == c.relations.end() ? 0.0 : it->second.affinity;
+}
+}  // namespace
+
+bool govBack(World& w, Character& voter, const Character& proposer, std::string* why) {
+    auto fail = [&](const char* k) {
+        if (why) *why = k;
+        return false;
+    };
+    const EntityId sid = voter.status.settlement;
+    if (sid == kNone || !w.settlements().count(sid)) return fail("no_settlement");
+    GovState st = govState(w);
+    GovProposal* p = nullptr;
+    for (auto& q : st.proposals)
+        if (q.state == "open" && q.by == proposer.id && q.settlement == sid && (!p || q.id > p->id)) p = &q;
+    if (!p) return fail("no_proposal");
+    GovProposal probe = *p;
+    probe.votes.clear();
+    bool may = false;
+    for (const auto& v : govVoters(w, probe)) may = may || v.id == voter.id;
+    if (!may) return fail("not_a_voter");
+    p->votes[voter.id] = 1;
+    saveGovState(w, st);
+    return true;
+}
+
+double govCoupChance(const World& w, const Character& doer, const Character& chief, std::vector<GovFactor>* factors) {
+    const GovRules& r = govRules(w.content());
+    const GovCoupRules& C = r.coup;
+    auto sit = w.settlements().find(chief.status.settlement);
+    if (sit == w.settlements().end()) return 0.0;
+    const GovCulture& g = govCulture(w, sit->second);
+    auto add = [&](const char* key, double v) {
+        if (factors && std::abs(v) >= 0.5) factors->push_back({key, std::round(v), Json::object()});
+        return v;
+    };
+    double s = add("gov.f.coup_base", C.base);
+    s += add("gov.f.coup_custom", g.coup);
+    s += add("gov.f.coup_influence", (govInfluence(w, doer.id) - govInfluence(w, chief.id)) * C.influenceK);
+    double lean = 0;
+    int n = 0;
+    for (EntityId id : govCouncil(w, sit->first)) {
+        if (id == doer.id || id == chief.id) continue;
+        const Character* m = w.character(id);
+        if (!m || !m->body.alive) continue;
+        lean += std::clamp(affinityTo(*m, doer.id) - affinityTo(*m, chief.id), -1.0, 1.0);
+        ++n;
+    }
+    if (n > 0) s += add("gov.f.coup_council", lean / n * C.councilK);
+    return std::clamp(s, C.min, C.max) / 100.0;
+}
+
+bool govSeize(World& w, Character& doer, Character& chief, std::string* why) {
+    const EntityId sid = doer.status.settlement;
+    auto sit = w.settlements().find(sid);
+    if (sit == w.settlements().end() || sit->second.chief != chief.id || chief.id == doer.id) {
+        if (why) *why = "not_chief";
+        return false;
+    }
+    const double p = govCoupChance(w, doer, chief);
+    Rng rng = w.rng(doer.id, "coup");
+    if (rng.uniform() >= p) {
+        if (why) *why = "failed";
+        w.remember(chief, MemoryEntry{0, "coup_foiled", {doer.id}, kNone, -0.6, 0.0, "seen", 1.0});
+        w.chronicle("coup_failed", {doer.id, chief.id}, "chronicle.coup_failed", {{"a", doer.id}, {"b", chief.id}, {"settlement", sid}});
+        return false;
+    }
+    for (const auto& r : w.content().config.rights) chief.status.rights.erase(r);
+    sit->second.chief = doer.id;
+    for (const auto& r : w.content().config.rights) doer.status.rights.insert(r);
+    w.remember(chief, MemoryEntry{0, "deposed", {doer.id}, kNone, -0.9, 0.0, "seen", 1.0});
+    w.chronicle("coup", {doer.id, chief.id}, "chronicle.coup", {{"a", doer.id}, {"b", chief.id}, {"settlement", sid}});
+    return true;
 }
 
 void installGovernance(World& w) {

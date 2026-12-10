@@ -205,7 +205,8 @@
      },
      "legal": {
       "theft": 1.4,
-      "extortion": 1.6
+      "extortion": 1.6,
+      "usury": 1.6
      },
      "norms": {
       "theft": 0.7
@@ -228,6 +229,9 @@
      },
      "sins": {
       "stole": 0.04
+     },
+     "legal": {
+      "usury": 1.2
      }
     },
     {
@@ -249,7 +253,8 @@
      },
      "legal": {
       "extortion": 0.7,
-      "theft": 0.9
+      "theft": 0.9,
+      "usury": 0.7
      },
      "norms": {
       "theft": 1.2,

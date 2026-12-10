@@ -128,9 +128,7 @@
      "id": "council",
      "interactions": [
       "invite_to_settle",
-      "call_council",
       "vote",
-      "propose_law",
       "swear_fealty",
       "appoint_office"
      ]

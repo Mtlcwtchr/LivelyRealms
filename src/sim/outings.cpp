@@ -835,6 +835,12 @@ void workAfterDeal(World& w, Character& a, Character& b, const Offer& o) {
     }
 }
 
+void workDeed(World& w, Character& doer, Character& other, const std::string& work, const std::string& kind, int n,
+              const std::string& item) {
+    if (!rules(w.content()).loaded) return;
+    deed(w, doer, other, work, kind, n, item);
+}
+
 void workAfterOrder(World& w, Character& maker, Character& client, const std::string& item, int n) {
     const Rules& R = rules(w.content());
     if (!R.loaded) return;
