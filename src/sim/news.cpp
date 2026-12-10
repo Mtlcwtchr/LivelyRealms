@@ -417,6 +417,8 @@ std::vector<NewsItem> newsToTell(const World& w, const Character& teller, const 
         if (hearerKnows(it.index)) continue;
         // one's own quarrels and scandals are not spread by oneself
         if (it.kind.mood == "spicy" && newsInvolves(w.chronicleLog()[it.index], teller.id)) continue;
+        // LR-316: nor news of oneself in the third person ("the newcomer Benedict will keep a house")
+        if (const auto& who = w.chronicleLog()[it.index].who; !who.empty() && who.front() == teller.id) continue;
         out.push_back(it);
         if (out.size() >= max) break;
     }

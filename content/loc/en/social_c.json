@@ -44,5 +44,7 @@
  "moodlet.injured.name": "Injured",
  "moodlet.sick.name": "Sick",
  "moodlet.cursed.name": "Cursed",
- "reputation.entertainer.name": "entertainer"
+ "reputation.entertainer.name": "entertainer",
+ "cause.thirst.name": "thirst",
+ "cause.cold.name": "cold"
 }

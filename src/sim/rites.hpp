@@ -77,6 +77,10 @@ struct PrayerAnswer {
 using PrayerAnswerFn = std::function<PrayerAnswer(World&, const Prayer&)>;
 // The pantheon registers its answer (the god's choice, favor, debt, standing, the laws).
 void setPrayerAnswerHook(PrayerAnswerFn f);
+// LR-318: which aims a person's gods hear at all (the pantheon registers it): one does not
+// pray for what none of one's gods holds (a hearth goddess is not asked for a lover).
+using PrayerAimFn = std::function<bool(const World&, const Character&, const std::string& aim)>;
+void setPrayerAimHook(PrayerAimFn f);
 // Fulfils the aim of a prayer (the effects of prayers.json, scaled by strength); the
 // pantheon calls it when a deferred prayer comes due.
 void fulfillPrayer(World& w, const Prayer& p, double strength);

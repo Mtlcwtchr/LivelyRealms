@@ -2,7 +2,7 @@
  "id": "slav_village",
  "species": "woodfolk",
  "belt": "forest",
- "names": {
+ "names": {"family": ["Dobrynich", "Mikulich", "Ratiborich", "Vyshatich", "Putyatich", "Stavrovich", "Gordyatich", "Chudinich", "Tverdislavich", "Zhiroslavich"], 
   "m": [
    "Dobrynya",
    "Mikula",

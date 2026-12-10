@@ -24,11 +24,11 @@
  "household_role.kin.name": "родня",
  "household_role.servant.name": "слуга",
  "household_role.ward.name": "воспитанник",
- "cause.starvation.name": "голод",
- "cause.combat.name": "бой",
- "cause.illness.name": "болезнь",
- "cause.old_age.name": "старость",
- "cause.execution.name": "казнь",
+ "cause.starvation.name": {"nom": "голод", "gen": "голода", "dat": "голоду", "acc": "голод", "ins": "голодом", "pre": "голоде"},
+ "cause.combat.name": {"nom": "бой", "gen": "боя", "dat": "бою", "acc": "бой", "ins": "боем", "pre": "бое"},
+ "cause.illness.name": {"nom": "болезнь", "gen": "болезни", "dat": "болезни", "acc": "болезнь", "ins": "болезнью", "pre": "болезни"},
+ "cause.old_age.name": {"nom": "старость", "gen": "старости", "dat": "старости", "acc": "старость", "ins": "старостью", "pre": "старости"},
+ "cause.execution.name": {"nom": "казнь", "gen": "казни", "dat": "казни", "acc": "казнь", "ins": "казнью", "pre": "казни"},
  "commitment.wedding.name": "свадьба",
  "commitment.repay_debt.name": "вернуть долг",
  "commitment.promise.name": "обещание",
@@ -39,5 +39,7 @@
  "commitment.keep_secret.name": "хранить тайну",
  "risk.caught_illness.name": "заразиться",
  "risk.hunting_injury.name": "пострадать на охоте",
- "reputation.entertainer.name": "слава рассказчика"
+ "reputation.entertainer.name": "слава рассказчика",
+ "cause.thirst.name": {"nom": "жажда", "gen": "жажды", "dat": "жажде", "acc": "жажду", "ins": "жаждой", "pre": "жажде"},
+ "cause.cold.name": {"nom": "холод", "gen": "холода", "dat": "холоду", "acc": "холод", "ins": "холодом", "pre": "холоде"}
 }

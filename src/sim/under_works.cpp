@@ -1,3 +1,4 @@
+#include "sim/underground_dig.hpp"
 #include "sim/under_works.hpp"
 
 #include <algorithm>
@@ -369,6 +370,7 @@ void underWorksDaily(World& w) {
         Rng r(hashCombine(hashCombine(w.seed(), sid), hashStr("crypt")));
         cutCrypt(w, sid, st, form->second, r);
     }
+    underMouths(w);   // LR-321: their ways in, marked on the surface
 }
 
 bool underCutCrypt(World& w, EntityId settlement, const std::string& form) {

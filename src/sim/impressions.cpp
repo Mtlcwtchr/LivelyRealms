@@ -127,6 +127,9 @@ ImpressionRules ImpressionRules::fromJson(const Json& j) {
     r.seedMin = num(sd, "min_familiarity", r.seedMin);
     r.seedLooks = static_cast<int>(num(sd, "looks", r.seedLooks));
     r.seedSources = strs(sd, "sources", r.seedSources);
+    const Json aq = j.value("talk_acquaint", Json::object());
+    r.acqStep = std::clamp(num(aq, "familiarity", r.acqStep), 0.0, 1.0);
+    r.acqMin = std::clamp(num(aq, "min", r.acqMin), 0.0, 1.0);
     const Json fg = j.value("forget", Json::object());
     r.forgetGraceDays = static_cast<int>(num(fg, "grace_days", r.forgetGraceDays));
     r.forgetPerDay = num(fg, "per_day", r.forgetPerDay);
@@ -468,6 +471,16 @@ void impressionsAfterAct(World& w, Character& doer, const InteractionDef& d, Cha
     }
     observePerson(w, *tc, doer, src, skills);
     observePerson(w, doer, *tc, "glance");
+}
+
+void acquaintByTalk(World& w, Character& a, Character& b) {
+    if (&a == &b || a.isAnimal() || b.isAnimal() || !a.body.alive || !b.body.alive) return;
+    const ImpressionRules& R = impressionRules(w.content());
+    for (auto [x, y] : {std::pair<Character*, Character*>{&a, &b}, {&b, &a}}) {
+        double& f = x->relations[y->id].familiarity;
+        f = std::clamp(std::max(f, R.acqMin) + R.acqStep, 0.0, 1.0);
+        observePerson(w, *x, *y, "talk");
+    }
 }
 
 int seedImpressions(World& w, Character& obs, const Character& t) {

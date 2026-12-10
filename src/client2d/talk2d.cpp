@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 
+#include "sim/impressions.hpp"
 #include "sim/ask_answers.hpp"
 #include "sim/ambient.hpp"
 #include "sim/dialogue_say.hpp"
@@ -538,6 +539,7 @@ std::string sayTopic(World& w, EntityId meId, EntityId targetId, int index, bool
     if (dist(me->pos, them->pos) > w.content().config.talkRangeM) return "out_of_range";
     const MenuTopic& tp = topics[std::size_t(index)];
     if (ledTalkWith(*me) == them->id) keepLedTalk(w, *me); // LR-157: the talk goes on
+    acquaintByTalk(w, *me, *them);   // LR-321: talked with face to face: known to each other ("Inspect")
     if (isAmbientTopic(tp.act)) { // LR-259: small talk on the world around, and answers to theirs
         sayAmbientTopic(w, *me, *them, tp);
         return "";

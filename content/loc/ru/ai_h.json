@@ -150,8 +150,8 @@
   "pre": "звере",
   "g": "m"
  },
- "cause.hunted.name": "охота",
- "cause.prey.name": "хищники",
+ "cause.hunted.name": {"nom": "охота", "gen": "охоты", "dat": "охоте", "acc": "охоту", "ins": "охотой", "pre": "охоте"},
+ "cause.prey.name": {"nom": "хищники", "gen": "хищников", "dat": "хищникам", "acc": "хищников", "ins": "хищниками", "pre": "хищниках"},
  "method.fish_and_eat.thought": "Наловлю рыбы и сварю.",
  "method.cook_stored_grain.thought": "Сварю каши из запасов.",
  "method.fish_and_smoke.thought": "Закопчу рыбы впрок.",

@@ -25,6 +25,10 @@ namespace fs = std::filesystem;
 
 namespace {
 
+PrayerAimFn& aimFn() {
+    static PrayerAimFn f;
+    return f;
+}
 PrayerAnswerFn& answerFn() {
     static PrayerAnswerFn f;
     return f;
@@ -931,6 +935,7 @@ const RitesRules& ritesRules(const Content& c) {
 }
 
 void setPrayerAnswerHook(PrayerAnswerFn f) { answerFn() = std::move(f); }
+void setPrayerAimHook(PrayerAimFn f) { aimFn() = std::move(f); }
 void setRiteDoneHook(RiteDoneFn f) { riteDoneFn() = std::move(f); }
 
 // --- prayers -----------------------------------------------------------------------------
@@ -942,6 +947,7 @@ std::string prayerAimOf(World& w, const Character& c, EntityId* forWhom) {
     for (const auto& d : r.aims) {
         const double v = evalWhen(d.when, c, a);
         if (v <= 0.0) continue;
+        if (aimFn() && !aimFn()(w, c, d.id)) continue;   // LR-318: none of one's gods holds it
         opts.push_back({&d, v * d.pick});
         total += v * d.pick;
     }

@@ -142,7 +142,7 @@
    "offered": "{target} предлагает: {give} ×{gn} за {get} ×{tn}",
    "offered_gift": "{target} предлагает: {give} ×{gn}",
    "weigh": "{who} прикидывает: получит на {gain} мон., отдаст на {loss} мон. (наценка ×{keep})",
-   "done": "Сделка с {target}: отдано {give} ×{gn}, получено {get} ×{tn}",
+   "done": "Сделка с {target:ins}: отдано {give} ×{gn}, получено {get} ×{tn}",
    "gift_like": "{who} рад{who:g||а} подарку ({give}): отношение +{delta}",
    "gift_neutral": "{who} принял{who:g||а} подарок ({give}): отношение +{delta}",
    "gift_dislike": "{who} не любит такое ({give}): отношение {delta}",

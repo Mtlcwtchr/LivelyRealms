@@ -802,6 +802,61 @@ def check_icons(L):
 CHECKS["icons"] = check_icons  # LR-161
 
 
+# LR-326: ни одного сырого кода в отказе: условия действий и причины отказов читаются словами
+REFUSE_SUBJECTS_IN_CODE = {"has", "knows", "skill", "target_stock", "age", "kin", "status_pair", "status_pair_any",
+                           "trait", "moodlet", "right", "verdict", "body", "need", "home", "rel"}  # acts2d Words::condition
+
+
+def check_refusals(L):
+    """LR-326: у каждого условия pre действий каталога есть слова отказа (свои в acts2d или
+    hud.req.<subject>[.<key>[.<op>]] в loc), у каждой причины reason=X в dialogue_rules есть reason.X во всех языках."""
+    r = Report("refusals")
+    ai = L.get("ai")
+    if not ai or not L["loc"]:
+        r.warn("нет ai/ или loc/, пропуск"); return r
+    langs = {}
+    for base in L["loc"]:
+        for d in base.iterdir():
+            if not d.is_dir(): continue
+            keys = langs.setdefault(d.name, set())
+            for f in d.glob("*.json"):
+                try: keys.update(flatten(jload(f)))
+                except Exception: pass
+    ops = [(">=", "ge"), ("<=", "le"), ("!=", "ne"), (">", "gt"), ("<", "lt"), ("=", "eq")]
+    n_pre = n_reason = 0
+    for f in sorted(ai.rglob("*.json")):
+        try: d = jload(f)
+        except Exception: continue
+        if not isinstance(d, dict): continue
+        for it in d.get("interactions", []) if isinstance(d.get("interactions"), list) else []:
+            for pre in it.get("pre", []) if isinstance(it, dict) else []:
+                if not isinstance(pre, str): continue
+                n_pre += 1
+                c = pre.lstrip("!")
+                if c.startswith("t."): c = c[2:]
+                op = next(((o, n) for o, n in ops if o in c), ("", "is"))
+                head = c.split(op[0])[0] if op[0] else c
+                subj, _, key = head.partition(":")
+                if subj in REFUSE_SUBJECTS_IN_CODE: continue
+                cands = [f"hud.req.{subj}.{key}.{op[1]}", f"hud.req.{subj}.{key}", f"hud.req.{subj}"]
+                for lang, keys in langs.items():
+                    if not any(k in keys for k in cands):
+                        r.err(f"{f.name} {it.get('id')}: условие «{pre}» без слов в loc/{lang} (нужен один из {cands})")
+        for rule in d.get("rules", []) if "dialogue_rules" in f.as_posix() and isinstance(d.get("rules"), list) else []:
+            for w in rule.get("when", []) if isinstance(rule, dict) else []:
+                m = re.match(r"reason=(\w+)$", w) if isinstance(w, str) else None
+                if not m: continue
+                n_reason += 1
+                for lang, keys in langs.items():
+                    if f"reason.{m.group(1)}" not in keys:
+                        r.err(f"{f.name} {rule.get('id')}: причина «{m.group(1)}» без reason.{m.group(1)} в loc/{lang}")
+    r.info = f"условий {n_pre}, причин {n_reason}, языков {len(langs)}"
+    return r
+
+
+CHECKS["refusals"] = check_refusals  # LR-326
+
+
 
 def check_figures(L):
     """LR-165: 48x64-фигуры (sprites_2d/figures2d.json): народы, наряды культур, причёски, бороды, инструменты ссылаются друг на друга;

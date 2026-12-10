@@ -2,7 +2,7 @@
  "id": "isle_sailor",
  "species": "hellene",
  "belt": "mediterranean",
- "names": {
+ "names": {"family": ["Phaiakid", "Minyad", "Triopid", "Glaukid", "Aiolid", "Nauplid", "Kephallenid", "Telchinid", "Proteid", "Danaid"], 
   "m": [
    "Nauklos",
    "Ladon",

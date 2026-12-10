@@ -318,7 +318,7 @@ Json inspectJson(const World& w, const ViewText& t, EntityId viewer, EntityId ta
     if (open("age")) fields["age"] = o->body.ageDays / kDaysPerYear;
     if (open("house")) {
         if (const Family* f = w.familyOf(*o)) fields["house"] = t.loc ? t.loc->personNoun(t.lang, f->name, 'm').value("nom", f->name) : f->name;
-        if (auto st = w.settlements().find(homeOf(w, *o)); st != w.settlements().end()) fields["home"] = st->second.name;
+        if (auto st = w.settlements().find(homeOf(w, *o)); st != w.settlements().end()) fields["home"] = t.place(w, st->first);   // LR-318: shown, not the Latin id
     }
     if (open("occupation")) {
         std::string role = textOr(t, "ui2d.sheet.role." + o->status.role + "." + std::string(1, o->body.sex), textOr(t, "household_role." + o->status.role + ".name", ""));

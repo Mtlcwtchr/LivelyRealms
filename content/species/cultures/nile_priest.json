@@ -2,7 +2,7 @@
  "id": "nile_priest",
  "species": "nilote",
  "belt": "nile",
- "names": {
+ "names": {"family": ["Iunu", "Waset", "Abdju", "Mennefer", "Khemenu", "Djedu", "Nekhen", "Zawty", "Iunet", "Tjebu"], 
   "m": [
    "Khaemwaset",
    "Amenmose",

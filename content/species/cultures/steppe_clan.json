@@ -2,7 +2,7 @@
  "id": "steppe_clan",
  "species": "steppe_folk",
  "belt": "steppe",
- "names": {
+ "names": {"family": ["Paralat", "Avkhat", "Katiar", "Trasp", "Agathyrs", "Gelon", "Budin", "Satarkh", "Iazyg", "Roxolan"], 
   "m": [
    "Skilur",
    "Ariant",
