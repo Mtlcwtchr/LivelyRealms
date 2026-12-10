@@ -1,0 +1,65 @@
+{
+ "_doc": "LR-338: амбиции из характера и занятий (src/sim/ambitions.hpp). Цели «подняться» нет: никто никого не подталкивает, можно быть хоть отшельником. Амбиция складывается сама, медленно: из того, чем персонаж занимается (рабочее умение, которое он практикует и в котором хорош; торговая роль), и из напора характера (drive: сумма весов черт; гордый, заносчивый, завистливый толкают вверх, скромный, аскет, ленивый вниз). Ниже drive.min амбиций нет вовсе: непритязательный живёт без них. Пока источник есть, росток растёт каждый день на seed_per_day × напор; на form_at амбиция сложилась (память, о которой можно рассказать, короткий мудлет). Ступени (stages) вида: top_share = какая доля соседей по поселению может быть впереди (0 = лучший), min_drive = напор, нужный, чтобы метить так высоко. Достиг ступени: гордость (мудлет, пока держится) и следующая ступень, если хватает напора. Обошли: уязвлённая гордость и соперник (отношения). Долго без продвижения: досада. Бросил дело на lose_days: амбиция угасает. У NPC цели его дела (goals) тянут сильнее (goal_mult +goal_boost × сила); у персонажа игрока только настроение, память и разговоры, никаких задач и подсказок. works: работа, за которую персонажа знают (знак дома deal.sign, слава deal.fame из LR-322) → умение; торговые работы (trader, tavernkeeper, fence) становятся занятием и дают амбицию достатка (у скупщика она тайная: о ней не рассказывают как о ремесле).",
+ "on": true,
+ "drive": {
+  "base": 0.0,
+  "min": 0.2,
+  "traits": {
+   "ambitious": 0.45, "proud": 0.35, "arrogant": 0.35, "competitive": 0.3, "envious": 0.2, "perfectionist": 0.2,
+   "jealous": 0.15, "diligent": 0.15, "greedy": 0.1, "stubborn": 0.1, "born_leader": 0.1, "curious": 0.05, "dutiful": 0.05,
+   "humble": -0.4, "modest": -0.4, "ascetic": -0.35, "lazy": -0.3, "easygoing": -0.3, "flaky": -0.2, "fickle": -0.15,
+   "slob": -0.1, "careless": -0.1
+  }
+ },
+ "form": {"seed_per_day": 0.15, "seed_decay": 0.1, "form_at": 1.0, "lose_days": 21, "stall_days": 14},
+ "goal_boost": 0.25,
+ "moodlets": {"kindled": "ambition_kindled", "achieved": "ambition_achieved", "frustrated": "ambition_frustrated", "overtaken": "ambition_overtaken", "hours": 30},
+ "memories": {"formed": "ambition_formed", "reached": "ambition_reached", "overtaken": "ambition_overtaken", "dropped": "ambition_dropped"},
+ "rival": {"rel": {"respect": 0.05, "enmity": 0.04}, "envious_rel": {"affinity": -0.06}, "envious_trait": "envious"},
+ "kinds": [
+  {
+   "id": "mastery",
+   "_doc": "Мастерство в своём деле: стал кузнецом — со временем хочется стать хорошим кузнецом, потом лучшим.",
+   "from": "skill",
+   "min_skill": 0.3,
+   "practice_days": 10,
+   "traits": {"diligent": 0.1, "perfectionist": 0.1, "handy": 0.1, "nimble_fingers": 0.05, "gifted": 0.05},
+   "skills": ["smithing", "armorer", "toolmaking", "knapping", "fletching", "carpentry", "masonry", "building", "pottery", "basketry",
+              "weaving", "spinning", "sewing", "tanning", "leatherwork", "fiber_working", "farming", "gardening", "husbandry",
+              "animal_husbandry", "shepherding", "beekeeping", "brewing", "baking", "cooking", "milling", "herbalism", "medicine",
+              "alchemy", "hunting", "fishing", "trapping", "mining", "woodcutting", "charcoal_burning", "music", "singing",
+              "poetry", "dancing", "eloquence", "theology", "history_lore", "combat", "archery"],
+   "works": {"smith": "smithing", "tavernkeeper": "cooking", "potter": "pottery", "weaver": "weaving", "tailor": "sewing", "baker": "baking",
+             "brewer": "brewing", "healer": "medicine", "carpenter": "carpentry", "mason": "masonry", "hunter": "hunting",
+             "tanner": "tanning", "herbalist": "herbalism", "cook": "cooking"},
+   "goals": {
+    "smithing": ["make_axe"], "toolmaking": ["make_axe"], "knapping": ["make_axe"],
+    "sewing": ["make_clothes"], "weaving": ["make_clothes"], "spinning": ["make_clothes"], "tanning": ["make_clothes"], "leatherwork": ["make_clothes"],
+    "farming": ["tend_fields"], "gardening": ["tend_garden"],
+    "husbandry": ["tend_livestock"], "animal_husbandry": ["tend_livestock"], "shepherding": ["tend_livestock"], "beekeeping": ["tend_livestock"],
+    "brewing": ["brew"], "herbalism": ["stock_herbs"], "medicine": ["stock_herbs"],
+    "hunting": ["stock_food"], "fishing": ["stock_food"], "trapping": ["stock_food"],
+    "woodcutting": ["stock_firewood"], "charcoal_burning": ["stock_firewood"],
+    "carpentry": ["build"], "masonry": ["build"], "building": ["build"], "mining": ["dig"],
+    "theology": ["pray"]
+   },
+   "stages": [
+    {"id": "good", "top_share": 0.5, "min_drive": 0.2},
+    {"id": "best", "top_share": 0.0, "min_drive": 0.45}
+   ]
+  },
+  {
+   "id": "wealth",
+   "_doc": "Достаток торговца: кто живёт торговлей и жаден, хочет быть богаче соседей.",
+   "from": "trade",
+   "occupations": ["trader", "tavernkeeper", "fence"],
+   "item": "coin",
+   "traits": {"greedy": 0.35, "thrifty": 0.1, "hoarder": 0.1},
+   "goals": {"coin": ["offer_trade"]},
+   "stages": [
+    {"id": "comfortable", "top_share": 0.5, "min_drive": 0.2},
+    {"id": "richest", "top_share": 0.0, "min_drive": 0.5}
+   ]
+  }
+ ]
+}

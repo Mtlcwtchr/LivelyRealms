@@ -184,6 +184,8 @@ struct MapGrid {
     std::vector<std::string> biomeNames;
     std::vector<std::uint8_t> biome;
     std::vector<std::uint8_t> water;
+    // LR-335: shallows across the water where one wades at a walk (worldgen, transport.json water)
+    std::vector<std::uint8_t> ford;
     // LR-156: the settings the relief was made with (sim/relief.hpp; saved) and its
     // heights, made again from them on load (not saved). Empty: a flat world.
     Json relief = Json::object();
@@ -191,6 +193,7 @@ struct MapGrid {
     int cellIndex(Vec2 p) const;
     const std::string& biomeAt(Vec2 p) const;
     bool waterAt(Vec2 p) const;
+    bool fordAt(Vec2 p) const;   // LR-335: water one wades at a walk
 };
 
 struct Event {

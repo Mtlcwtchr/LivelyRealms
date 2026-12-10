@@ -1,5 +1,6 @@
 // LR-281: recipes as assembly templates in the life-sim (see craft_parts_sim.hpp).
 #include "sim/craft_parts_sim.hpp"
+#include "sim/transport.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -110,6 +111,15 @@ int keepThing(World& w, Character& c, Assembly a, std::string* itemOut) {
     const std::string item = itemOfForm(w.content(), a.form);
     if (!item.empty()) c.inventory[item] += 1;
     if (itemOut) *itemOut = item;
+    // LR-335: a raft, a boat, a ship is not carried: she goes on the nearest water, her hold what she floats
+    if (const std::string vessel = vesselOfForm(w.content(), a.form); !vessel.empty()) {
+        const auto b = a.fn.find("buoyancy");
+        const TransportRules* R = transportRules(w.content());
+        const double cap = R && R->vehicle(vessel) ? R->vehicle(vessel)->capacityKg : 0.0;
+        const EntityId v = launchVessel(w, c.status.family, c.pos, vessel, b != a.fn.end() && b->second > 0 ? std::min(cap, b->second) : 0.0);
+        c.knownObjects.insert(v);
+        if (itemOut) *itemOut = "";
+    }
     c.craft.things.push_back(std::move(a));
     return static_cast<int>(c.craft.things.size()) - 1;
 }

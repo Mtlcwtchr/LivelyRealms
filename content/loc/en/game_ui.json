@@ -1,4 +1,6 @@
 {
+ "hud.req.afloat.any": "be afloat in a boat or raft",
+ "hud.req.afloat": "be afloat in a boat or raft",
  "hud.req.other": "a special condition",
  "hud.req.arms.ranged.ge": "a ranged weapon in hand",
  "hud.req.dig.under.lt": "be above ground",

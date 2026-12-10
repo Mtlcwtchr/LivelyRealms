@@ -55,6 +55,8 @@ struct Venture {
     double bought = 0.0, sold = 0.0;    // coin over the whole venture
     int legs = 0;
     int stops = 0;                      // market days kept on the map this venture
+    bool water = false;                 // LR-335: this leg goes by river and sea (worldmap rivers, the sea)
+    EntityId boat = kNone;              // LR-335: the vessel it put in with at the map's village (gone when it leaves)
 };
 
 struct CaravanState {

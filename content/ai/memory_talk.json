@@ -64,6 +64,10 @@
   }
  },
  "types": {
+  "ambition_formed": {"kind": "craft", "mood": "proud", "interest": 0.45, "shareable": false},
+  "ambition_reached": {"kind": "craft", "mood": "proud", "interest": 0.7, "shareable": false},
+  "ambition_overtaken": {"kind": "contest", "mood": "sad", "interest": 0.6, "shareable": false},
+  "ambition_dropped": {"kind": "craft", "mood": "neutral", "interest": 0.3, "shareable": false},
   "starved": {
    "kind": "hunger",
    "mood": "sad",

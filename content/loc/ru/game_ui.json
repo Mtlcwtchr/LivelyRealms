@@ -1,4 +1,6 @@
 {
+ "hud.req.afloat.any": "быть в лодке или на плоту",
+ "hud.req.afloat": "быть в лодке или на плоту",
  "hud.req.other": "особое условие",
  "hud.req.arms.ranged.ge": "в руках оружие для стрельбы",
  "hud.req.dig.under.lt": "быть на поверхности",

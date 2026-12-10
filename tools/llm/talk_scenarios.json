@@ -1,0 +1,44 @@
+{
+  "_doc": "LR-340: the talks lr_llm_talk plays (tools/llm/README.md). npc: who the player talks to: any (an adult of another family), or the first adult whose talk window offers `offer` now (hireable, orderable, bonds). group: how many more join the talk circle. steps: say (the player's own words, the same path as the window's Enter), act (a wheel act by id, as the button), wait (ticks of the world, 144 a day).",
+  "scenarios": [
+    {"id": "free", "title": "Свободные реплики", "npc": "any",
+     "steps": [
+       {"say": "Хайре! Давно тебя не видел. Как живёшь?"},
+       {"say": "Что нового в деревне? Говорят, кто-то ссорился у колодца."},
+       {"say": "Расскажи что-нибудь о себе. Чем занимаешься?"},
+       {"say": "Ты веришь, что боги слышат нас?"},
+       {"say": "Ладно, бывай, мне пора."}
+     ]},
+    {"id": "ask", "title": "Просьбы", "npc": "any",
+     "steps": [
+       {"say": "Слушай, у меня есть нечего. Не поделишься хлебом?"},
+       {"say": "Помоги мне с работой, а? Одному не управиться."},
+       {"say": "Посоветуй, как быть: сосед на меня зол."},
+       {"say": "Спасибо тебе, выручил."}
+     ]},
+    {"id": "deal", "title": "Сделка и найм", "npc": "hireable",
+     "steps": [
+       {"say": "Мне нужны руки на пару дней. Пойдёшь ко мне работать за плату?"},
+       {"say": "А если заплачу больше?"},
+       {"say": "Хорошо, договорились."}
+     ]},
+    {"id": "order", "title": "Заказ у мастера", "npc": "orderable",
+     "steps": [
+       {"say": "Что ты умеешь делать? Мне нужна хорошая вещь."},
+       {"say": "Сделай мне это на заказ, заплачу сколько скажешь."}
+     ]},
+    {"id": "apprentice", "title": "Ученичество", "npc": "bonds",
+     "steps": [
+       {"say": "Я давно смотрю, как ты работаешь. Научишь меня ремеслу?"},
+       {"say": "Возьми меня в ученики, я буду стараться."}
+     ]},
+    {"id": "group", "title": "Групповая беседа", "npc": "any", "group": 2,
+     "steps": [
+       {"say": "Доброго дня всем! О чём толкуете?"},
+       {"wait": 3},
+       {"say": "А что скажете про урожай в этом году?"},
+       {"wait": 3},
+       {"say": "Ну, пойду я. Да хранят вас боги."}
+     ]}
+  ]
+}

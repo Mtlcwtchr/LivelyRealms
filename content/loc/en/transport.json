@@ -46,5 +46,8 @@
  "ui2d.refused.vehicle_empty": "the vehicle is empty",
  "ui2d.refused.hands_full": "cannot carry more",
  "ui2d.refused.too_far": "too far",
- "ui2d.refused.no_beast_near": "no draught beast of yours near"
+ "ui2d.refused.no_beast_near": "no draught beast of yours near",
+ "object.raft.name": "raft",
+ "object.boat.name": "boat",
+ "object.ship.name": "ship"
 }

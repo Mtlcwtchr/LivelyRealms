@@ -1,0 +1,21 @@
+{
+ "_doc": "LR-338: ambitions from character and work (src/sim/ambitions.cpp, content/ai/ambitions.json).",
+ "moodlet.ambition_kindled.name": "Fired up about the work",
+ "moodlet.ambition_achieved.name": "Best at the craft",
+ "moodlet.ambition_frustrated.name": "Getting nowhere",
+ "moodlet.ambition_overtaken.name": "Outdone",
+ "memory.ambition_formed.text": "I want to get further in my work.",
+ "memory.ambition_reached.text": "I made it: in my work I am as good as I meant to be.",
+ "memory.ambition_overtaken.text": "Someone outdid me at my own work.",
+ "memory.ambition_dropped.text": "I gave up my old dreams.",
+ "memory.moment.ambition_formed": "I set my heart on mastering my work",
+ "memory.moment.ambition_reached": "I made it, nobody outdoes me at my work now",
+ "memory.moment.ambition_overtaken": "someone outdid me at my own work",
+ "memory.moment.ambition_dropped": "I gave up my old dreams",
+ "ambition.mastery.name": "Mastery",
+ "ambition.mastery.good": "to be as good as anyone at the work",
+ "ambition.mastery.best": "to be the best at the work",
+ "ambition.wealth.name": "Wealth",
+ "ambition.wealth.comfortable": "to live no poorer than the neighbours",
+ "ambition.wealth.richest": "to be the richest of all"
+}

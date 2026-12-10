@@ -7,8 +7,11 @@
 #include <algorithm>
 #include <cmath>
 
+#include "sim/ambitions.hpp"
 #include "sim/apprentice.hpp"
 #include "sim/outings.hpp"
+#include "sim/messengers.hpp"
+#include "sim/taming.hpp"
 #include "sim/player_asks.hpp"
 #include "sim/orders.hpp"
 #include "sim/ways.hpp"
@@ -312,19 +315,26 @@ BtStatus btMove(World& w, Character& c) {
         f.dest = {tc->pos.x + (c.pos.x - tc->pos.x) * reach / dd, tc->pos.y + (c.pos.y - tc->pos.y) * reach / dd};
         f.timer = std::max<Tick>(f.timer, 2 * w.substeps());
     }
-    const double d = dist(c.pos, f.dest);
     // AL-115: mud, ice and steep ground slow the step; the walk takes the ticks it needs
     // LR-159: a long walk on one's own beast; riding or driving, the step is the mount's / the team's
     if (w.now() - f.started <= 1) autoRideStart(w, c, f.dest);
+    // LR-335: across water a boat of one's own or the ford, if that is quicker than wading
+    const Vec2 aim = crossingAim(w, c, f.dest, f.crossPlanned, f.crossVia);
+    const double d = dist(c.pos, aim);
     // LR-209: the walk goes on at every substep, a substep's share of the tick's metres
     const double walkT = walkOf(w, c);
     const double perSub = walkT / w.substeps();
-    const double step = perSub * stepMoveFactor(w, c.pos, f.dest, walkT) * transportSpeedMult(w, c);
+    double wet = waterMoveFactor(w, c, c.pos, aim, perSub * transportSpeedMult(w, c));
+    if (wet <= 0.0 || (!c.controller.isPlayer() && vesselAshoreAhead(w, c, aim))) {   // the boat touched the shore: out of her and on foot
+        stepAshore(w, c);
+        wet = waterMoveFactor(w, c, c.pos, aim, perSub);
+    }
+    const double step = perSub * stepMoveFactor(w, c.pos, aim, walkT) * transportSpeedMult(w, c) * wet;
     if (d <= step || (f.timer <= 1 && step >= perSub)) {
-        c.pos = f.dest;
+        c.pos = aim;
     } else {
-        c.pos.x += (f.dest.x - c.pos.x) * step / d;
-        c.pos.y += (f.dest.y - c.pos.y) * step / d;
+        c.pos.x += (aim.x - c.pos.x) * step / d;
+        c.pos.y += (aim.y - c.pos.y) * step / d;
         if (f.timer <= 1) f.timer = 2;
     }
     --f.timer;
@@ -873,7 +883,7 @@ void fineCharacter(World& w, Character& c) {
 }
 
 // The day's passes, in their order. LR-211: each on a substep of its own.
-static constexpr int kDailyPasses = 16;
+static constexpr int kDailyPasses = 19;
 static void dailyPass(World& world, int k) {
     switch (k) {
     case 0: { StepProf::Scope ps(world.prof, "animalsDaily"); animalsDaily(world); } break;
@@ -892,6 +902,9 @@ static void dailyPass(World& world, int k) {
     case 13: { StepProf::Scope ps(world.prof, "amendsDaily"); amendsDaily(world); } break;  // LR-263: a doer with a conscience goes to apologize
     case 14: { StepProf::Scope ps(world.prof, "impressionsDaily"); impressionsDaily(world); workDaily(world); } break; // LR-313: long acquaintances seeded, unrenewed impressions fade; LR-322: fame fades, occupations follow deeds
     case 15: { StepProf::Scope ps(world.prof, "apprenticeDaily"); apprenticeDaily(world); } break; // LR-319: youths seek masters, orphans taken in, wards adopted
+    case 16: { StepProf::Scope ps(world.prof, "tamingDaily"); tamingDaily(world); } break; // LR-337: beasts' trust by care, hunting, NPCs raise young
+    case 17: { StepProf::Scope ps(world.prof, "messagesDaily"); messagesDaily(world); } break; // LR-337: messages travel, get lost, read, delivered
+    case 18: { StepProf::Scope ps(world.prof, "ambitionsDaily"); ambitionsDaily(world); } break; // LR-338: ambitions grow out of the traits and the work
     default: break;
     }
 }
@@ -979,6 +992,8 @@ void installAi(World& w) {
     installPlayerAsks(w);
     installOrders(w);
     installApprentice(w); // LR-319: apprentice_* and adopt commands
+    installTaming(w);     // LR-337: beast_* commands
+    installMessengers(w); // LR-337: message_send, kin sent the news
     installRealm(w);
     installWorldMap(w);   // LR-153: the world map (fealty at the start, battlefields)
     installCaravans(w); // LR-154: caravans, peddlers, supply trains

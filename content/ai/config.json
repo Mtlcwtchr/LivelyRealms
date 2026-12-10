@@ -40,6 +40,18 @@
   "over_talent_falloff": 25.0
  },
  "memory_types": {
+  "ambition_formed": 0.35,
+  "ambition_reached": 0.6,
+  "ambition_overtaken": 0.55,
+  "ambition_dropped": 0.25,
+  "tamed_beast": 0.3,
+  "beast_ran_away": 0.3,
+  "beast_alarm": 0.2,
+  "caught_beast": 0.2,
+  "message_received": 0.35,
+  "read_message": 0.25,
+  "message_tampered": 0.3,
+  "carried_message": 0.15,
   "saw_crime": 0.5,
   "told_crime": 0.5,
   "rumor_crime": 0.35,
