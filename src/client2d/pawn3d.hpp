@@ -69,6 +69,53 @@ WalkCfg loadWalk(const nlohmann::json& j);
 // t in [0, 1): the phase of the walk cycle; walking=false: standing, only the head tipped to the camera
 Pose walkPose(const WalkCfg& w, double t, bool walking);
 
+// ---- LR-320: procedural animations as data (pawns3d.json "anims", "acts", "props") ------------------------
+// An animation is keys over its cycle u in [0, 1): each key sets nodes' deltas (loc metres in the parent's axes,
+// rot degrees XYZ about the node's pivot); between keys a smooth (cosine) blend, after the last key back to the
+// first (loop) or held (once). "hold": deltas added to every key (the head tipped to the camera). No legs: the
+// body stands or floats as in RimWorld; lying is the body turned about its pivot down onto the ground.
+struct AnimKey {
+    float t = 0;
+    std::map<std::string, Delta> d;
+};
+struct Anim {
+    double ms = 1000;               // the cycle (a loop) or the whole move (once)
+    int frames = 8;                 // pictures a cycle (the cache)
+    bool loop = true;
+    std::string prop;               // the prop in hand when nothing is held ("" none, "-" none even when held)
+    std::map<std::string, Delta> hold;
+    std::vector<AnimKey> keys;      // sorted by t
+};
+struct PropBox {
+    float size[3] = {0.03f, 0.03f, 0.3f}, at[3] = {0, 0, 0}, rot[3] = {0, 0, 0};   // metres, degrees (in the hand's axes)
+    Rgba col = 0xff808080u;
+};
+struct Prop {
+    std::string hand = "hand_r";    // the node it is held by
+    std::vector<PropBox> boxes;
+};
+struct AnimSet {
+    std::map<std::string, Anim> anims;
+    std::vector<std::pair<std::string, std::string>> acts;   // the act id has the word(s) [0] whole -> anim [1]; first wins
+    std::vector<std::pair<std::string, std::string>> held;   // the held item has the word [0] -> prop [1]
+    std::map<std::string, Prop> props;
+    std::map<std::string, std::string> states;               // the body's state (fsm.json: Eat, Pray, Sleep...) -> anim
+    const Anim* find(const std::string& id) const;
+    std::string actAnim(const std::string& act, const std::string& fallback) const;   // no rule -> fallback
+    std::string stateAnim(const std::string& state, const std::string& fallback) const;
+    std::string heldProp(const std::string& item) const;                              // "" none
+};
+AnimSet loadAnims(const nlohmann::json& pawns3d);
+// the pose of `a` at u (0..1 of its cycle)
+Pose animPose(const Anim& a, double u);
+// the frame of a cycle at u: 0..frames-1 (u wraps for a loop, clamps for a move played once)
+int animFrame(const Anim& a, double u);
+// the model with the prop hung on its hand (a new node of boxes, material "prop"); the model as it is if the
+// hand is not there
+Model withProp(const Model& m, const Prop& p);
+// the posed model's box in model axes (metres): `node` and what hangs on it ("" every drawn node); false: nothing
+bool posedBounds(const Model& m, const Pose& pose, const std::string& node, float lo[3], float hi[3]);
+
 // ---- the camera ----------------------------------------------------------------------------
 struct Camera {
     double turn = 0;              // the model's front against the camera, radians: 0 faces the viewer, +pi/2 faces screen right
