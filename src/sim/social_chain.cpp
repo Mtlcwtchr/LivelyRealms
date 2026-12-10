@@ -1,6 +1,7 @@
 // Social chains (AL-40): see social_chain.hpp.
 
 #include "sim/social_chain.hpp"
+#include "sim/orders.hpp"
 #include "sim/social_talk.hpp"
 #include "sim/talk_circle.hpp"
 #include "sim/data_fs.hpp"
@@ -534,6 +535,7 @@ double socialAcceptChance(const World& w, const Character& actor, const Characte
     for (const auto& [trait, k] : A.traits)
         if (target.hasTrait(trait)) p += k;
     if (const ToneRules* tr = toneRules(w.content()); tr && !tone.empty()) p += toneShift(*tr, tone, d, actor, target);
+    p += contractConsentBonus(w, actor, target, d.id); // LR-323: what was agreed on is welcome
     return std::clamp(p, A.min, A.max);
 }
 

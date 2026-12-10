@@ -1,7 +1,7 @@
 {
  "_doc": "Слухи как объекты мира (LR-262, src/sim/rumors.cpp). Слух = молва об одном факте реестра правды (World::facts): проступок или событие/наблюдение (погода, урожай, обвал крыши). Текста нет: на карте каждый пересказ пишется в хронику коротким id (смысл Prop, если исказился), вне фокуса игрока доля поселения, слышавшая слух, считается статистически. Человек из «счётного» поселения, вышедший на карту, получает память со смыслом, искажённым тем же шумом (rumor_noise.json) за число переходов. Текст рождается только при пересказе вслух.",
- "heat": {"default": 0.45, "theft": 0.8, "trespass": 0.45, "poaching": 0.55, "banditry": 0.9, "assault": 0.9, "murder": 1.0, "insult": 0.5, "weather": 0.25, "harvest": 0.35, "roof_leak": 0.3, "caravan_came": 0.5, "stores_low": 0.4, "sickness": 0.4, "legend": 0.3},
- "half_life_days": {"default": 6, "murder": 20, "banditry": 12, "assault": 8, "theft": 7, "weather": 1.5, "harvest": 5, "roof_leak": 3, "caravan_came": 3, "stores_low": 4, "sickness": 4, "legend": 10},
+ "heat": {"default": 0.45, "theft": 0.8, "trespass": 0.45, "poaching": 0.55, "banditry": 0.9, "assault": 0.9, "murder": 1.0, "insult": 0.5, "breach": 0.6, "weather": 0.25, "harvest": 0.35, "roof_leak": 0.3, "caravan_came": 0.5, "stores_low": 0.4, "sickness": 0.4, "legend": 0.3},
+ "half_life_days": {"default": 6, "murder": 20, "banditry": 12, "assault": 8, "theft": 7, "breach": 8, "weather": 1.5, "harvest": 5, "roof_leak": 3, "caravan_came": 3, "stores_low": 4, "sickness": 4, "legend": 10},
  "retell_heat": 0.15,
  "heat_min": 0.05,
  "quiet_days": 14,
@@ -22,7 +22,7 @@
   "_doc": "Тип памяти, которую получает человек из счётного поселения: проступки как rumor_crime, прочие события как heard_rumor (по pred можно задать свой).",
   "default": "heard_rumor",
   "deed": "rumor_crime",
-  "deed_preds": ["theft", "trespass", "poaching", "banditry", "assault", "murder"],
+  "deed_preds": ["theft", "trespass", "poaching", "banditry", "assault", "murder", "breach"],
   "by_pred": {"legend": "heard_legend"}
  },
  "caps": {"rumors": 256, "log": 1024, "carriers": 32, "rolled": 256}

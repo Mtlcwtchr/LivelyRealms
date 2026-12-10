@@ -357,8 +357,12 @@ Json talkJson(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, E
             return a;
         };
         const std::string kind = pa->value("kind", std::string());
-        const bool hire = kind == "order" && pa->value("order_kind", std::string()) == "work";   // LR-286
-        Json pj = {{"kind", kind}, {"text", text(t, hire ? "ui2d.talk.ask.hire" : "ui2d.talk.ask." + kind)}};
+        const std::string okind = pa->value("order_kind", std::string());
+        const bool hire = kind == "order" && okind == "work";   // LR-286
+        // LR-323: a contract of another kind (teach, give, keep, silence) says what it is
+        const bool other = kind == "order" && !okind.empty() && okind != "make" && okind != "work";
+        Json pj = {{"kind", kind},
+                   {"text", text(t, hire ? "ui2d.talk.ask.hire" : other ? "ui2d.talk.ask.contract." + okind : "ui2d.talk.ask." + kind)}};
         if (hire) pj["what"] = t.name("task", pa->value("task", std::string())) + ", " +
                                std::to_string(pa->value("price", 0)) + " " + t.name("item", "coin");
         if (kind == "trade") {
@@ -370,7 +374,38 @@ Json talkJson(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, E
         if (!pa->value("item", std::string()).empty())
             pj["what"] = t.name("item", pa->value("item", std::string())) + " x" + std::to_string(pa->value("n", 1)) + ", " +
                          std::to_string(pa->value("price", 0)) + " " + t.name("item", "coin");
-        if (pa->contains("task") && !hire) pj["what"] = t.name("task", pa->value("task", std::string()));
+        if (pa->contains("task") && !hire && !pa->value("task", std::string()).empty())
+            pj["what"] = t.name("task", pa->value("task", std::string()));
+        if (!pa->value("skill", std::string()).empty())   // LR-323: teach
+            pj["what"] = t.name("knowledge", pa->value("skill", std::string())) + ", " + std::to_string(pa->value("price", 0)) +
+                         " " + t.name("item", "coin");
+        // LR-323: what the asker gives for it beside coin (offer of a favour or help, terms of a contract)
+        auto termText = [&](const Json& x) -> std::string {
+            if (!x.is_object()) return "";
+            if (x.contains("coin")) return std::to_string(x.value("coin", 0)) + " " + t.name("item", "coin");
+            const std::string tt = x.value("t", std::string());
+            if (x.contains("item") && (tt.empty() || tt == "item"))
+                return t.name("item", x.value("item", std::string())) + " x" + std::to_string(x.value("n", 1));
+            if (tt == "pledge")
+                return text(t, "ui2d.talk.term.pledge") + " " + t.name("item", x.value("item", std::string())) + " x" +
+                       std::to_string(x.value("n", 1));
+            if (tt == "oath") return text(t, "ui2d.talk.term.oath");
+            const Json sv = tt == "service" ? x : x.value("service", Json());
+            if (sv.is_object() && !sv.empty()) {
+                const std::string sk = sv.value("kind", std::string("work"));
+                std::string w2 = text(t, "ui2d.talk.term.service." + sk);
+                if (!sv.value("task", std::string()).empty()) w2 += " (" + t.name("task", sv.value("task", std::string())) + ")";
+                if (!sv.value("skill", std::string()).empty()) w2 += " (" + t.name("knowledge", sv.value("skill", std::string())) + ")";
+                return w2;
+            }
+            return "";
+        };
+        {
+            std::string offer = termText(pa->value("offer", Json()));
+            for (const Json& x : pa->value("terms", Json::array()))
+                if (const std::string s2 = termText(x); !s2.empty()) offer += (offer.empty() ? "" : ", ") + s2;
+            if (!offer.empty()) pj["offer"] = offer;
+        }
         if (const Character* ward = kind == "adopt" ? w.character(pa->value("ward", kNone)) : nullptr)   // LR-319
             pj["what"] = sideJson(w, t, *ward, *me).value("name", ward->name);
         if (const auto wi = pa->find("wish"); wi != pa->end() && wi->is_array() && !wi->empty()) {
@@ -400,7 +435,10 @@ Json talkJson(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, E
             if (o.status != "open" || (o.maker != them->id && o.client != them->id)) continue;
             os.push_back({{"id", o.id},
                           {"kind", o.kind},
-                          {"what", o.kind == "make" ? t.name("item", o.item) : t.name("task", o.task)},
+                          {"what", !o.skill.empty()  ? t.name("knowledge", o.skill)
+                                   : !o.item.empty() ? t.name("item", o.item)
+                                                     : t.name("task", o.task)},
+                          {"acts", o.acts},   // LR-323: lessons given
                           {"n", o.n},
                           {"price", o.price},
                           {"paid", o.paid},
@@ -444,6 +482,30 @@ Json talkJson(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, E
                 hire.push_back({{"task", h.task}, {"name", t.name("task", h.task)}, {"price", h.price}, {"days", h.days},
                                 {"chance", r2(h.chance)}});
         j["hireable"] = hire;
+        // LR-323: what they could teach the player's person (a teach contract): skill, price, chance
+        Json teach = Json::array();
+        if (!them->controller.isPlayer() && !contractSubject(w.content(), "teach").empty()) {
+            std::vector<std::pair<double, std::string>> best;
+            for (const auto& [sk, v] : them->skills) {
+                const double mine = me->skills.count(sk) ? me->skills.at(sk) : 0.0;
+                if (v > mine + 0.1) best.push_back({v - mine, sk});
+            }
+            std::sort(best.rbegin(), best.rend());
+            for (const auto& [gap, sk] : best) {
+                if (teach.size() >= 4) break;
+                Order o;
+                o.kind = "teach";
+                o.skill = sk;
+                o.client = me->id;
+                o.maker = them->id;
+                o.due = w.now() + static_cast<Tick>(contractDays(w.content(), "teach")) * kTicksPerDay;
+                o.price = static_cast<int>(std::lround(contractWorth(w, *me, *them, o)));
+                const double p = orderChance(w, *me, *them, o);
+                if (p <= 0.0) continue;
+                teach.push_back({{"skill", sk}, {"name", t.name("knowledge", sk)}, {"price", o.price}, {"chance", r2(p)}});
+            }
+        }
+        j["teachable"] = teach;
     }
     // LR-319: apprenticeship and taking into the house, each with the chance they agree
     {

@@ -141,8 +141,15 @@ bool answerAsk(World& w, Character& player, bool accept, std::string& why, Entit
     if (kind == "trade") ok = tradeAskAnswered(w, player, *f, ask, accept, why);
     else if (kind == "order") ok = orderAskAnswered(w, player, *f, ask, accept, why);
     else if (kind == "apology") apologyAnswered(w, player, *f, accept, ask.value("chance", 0.5));
-    else if (accept && kind == "favor") ok = favorYes(w, player, *f, ask, why);
-    else if (accept && kind == "help") ok = helpYes(w, player, *f, ask, why);
+    else if (accept && kind == "favor") {
+        ok = favorYes(w, player, *f, ask, why);
+        // LR-323: a favour done is a give contract kept: the asker's offer is paid
+        if (ok) favorContractDone(w, player, *f, ask.value("want", std::string()), 1, ask.value("offer", Json::object()));
+    } else if (accept && kind == "help") {
+        ok = helpYes(w, player, *f, ask, why);
+        // LR-323: help promised is work for the asker's household, the offer paid when done
+        if (ok) ok = helpContract(w, player, *f, ask.value("task", std::string()), ask.value("offer", Json::object()), why);
+    }
     else if (kind == "apprentice" || kind == "adopt") ok = apprenticeAskAnswered(w, player, *f, ask, accept, why); // LR-319
     if (!ok) return false;   // a yes that cannot be done: the ask stays, the player may say no
     // LR-286: a pay the player asked for and got (ask_answers ask_pay) is handed over with the yes

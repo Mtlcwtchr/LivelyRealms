@@ -1,5 +1,5 @@
 {
- "_doc": "LR-274: заказы и наём (src/sim/orders.cpp). Один шаблон для всех: заказчик просит исполнителя сделать вещь (kind make) или поработать на него (kind work, задача HTN или действие каталога) за плату, с авансом (advance_share от цены) и сроком. NPC-исполнитель отвечает по своим весам (chance: цена к его цене вещи, отношение к заказчику, занятость, умеет ли сделать вообще), персонаж игрока — по ответу игрока (окно разговора). Взятый заказ: аванс переходит, NPC ставит в очередь действие, дающее вещь (входы планирует GOAP), и несёт вещь заказчику (сделка sell на остаток). Не сделан к сроку — нарушен: on_breach, аванс остаётся долгом. NPC заказывают то, чего не хватает для работы, когда никто это не продаёт; игрок — командой order_place. LR-286: наём (kind work) — наёмник до срока считает хозяйство нанимателя своим для работы (поля, стройки, скот, склады: target_owner family), каждое удачное действие над его вещами засчитывается; к сроку work_min_acts действий — оплата, иначе нарушен. work_tasks: за что нанимают (task HTN), когда у нанимателя есть нужда (when — условия на нанимателе), какой навык нужен работнику (skill ≥ min), на сколько дней. hire: NPC раз в сутки (at_tick) с шансом chance_per_day нанимает лучшего по навыку и приязни в радиусе range_m, игрока тоже (он отвечает в окне разговора); игрок нанимает сам из окна разговора.",
+ "_doc": "LR-274: заказы и наём (src/sim/orders.cpp). Один шаблон для всех: заказчик просит исполнителя сделать вещь (kind make) или поработать на него (kind work, задача HTN или действие каталога) за плату, с авансом (advance_share от цены) и сроком. NPC-исполнитель отвечает по своим весам (chance: цена к его цене вещи, отношение к заказчику, занятость, умеет ли сделать вообще), персонаж игрока — по ответу игрока (окно разговора). Взятый заказ: аванс переходит, NPC ставит в очередь действие, дающее вещь (входы планирует GOAP), и несёт вещь заказчику (сделка sell на остаток). Не сделан к сроку — нарушен: on_breach, аванс остаётся долгом. NPC заказывают то, чего не хватает для работы, когда никто это не продаёт; игрок — командой order_place. LR-286: наём (kind work) — наёмник до срока считает хозяйство нанимателя своим для работы (поля, стройки, скот, склады: target_owner family), каждое удачное действие над его вещами засчитывается; к сроку work_min_acts действий — оплата, иначе нарушен. work_tasks: за что нанимают (task HTN), когда у нанимателя есть нужда (when — условия на нанимателе), какой навык нужен работнику (skill ≥ min), на сколько дней. hire: NPC раз в сутки (at_tick) с шансом chance_per_day нанимает лучшего по навыку и приязни в радиусе range_m, игрока тоже (он отвечает в окне разговора); игрок нанимает сам из окна разговора. LR-323: заказ = общий договор сима. kinds.<k>.subject — предмет, который знает движок: make (сделать и отдать вещь), give (отдать вещь, что есть), work (работа на хозяйство), teach (уроки: act над учеником с навыком, lessons уроков к сроку; учитель skill >= min_skill и выше ученика), keep (хранить вещь заказчика и вернуть к сроку), silence (не рассказывать факт about до срока). Новые виды договора = данные поверх этих предметов. Цена: price_per_day x дней или price_base (или цена вещи для make/give); advance_share вида перекрывает config. terms — встречные условия помимо монет: item (вещь от заказчика, when advance|done), service (ответная услуга: договор в обратную сторону, открывается, когда этот исполнен: «учи меня — отработаю»), pledge (залог исполнителя у заказчика до исполнения, при нарушении остаётся у заказчика), oath (клятва Силой by: нарушение — нарушение вселенского закона oath). chance у терминов — прибавка к шансу, что NPC согласится. breach: нарушенный договор — проступок (факт fact, память обманутого memory, слух rumor), долг идёт через возмещение (amends.json debt.by_tag.breach). offers: что NPC предлагает за просьбу (одолжение, помощь): монеты share x цена услуги (черты двигают), иначе вещь из запасов, иначе ответную услугу service. seek: NPC сами ищут договоры: teach — взрослый ищет учителя навыка, в котором сосед сильнее на gap, раз в сутки с шансом chance_per_day в радиусе range_m (игрока тоже: он отвечает).",
  "config": {
   "period_ticks": 6,
   "advance_share": 0.3,
@@ -8,7 +8,8 @@
   "work_price_per_day": 6,
   "deliver_range_m": 3.0,
   "keep_closed_days": 28,
-  "work_min_acts": 2
+  "work_min_acts": 2,
+  "consent_bonus": 0.45
  },
  "chance": {
   "_doc": "шанс NPC взять заказ: base + price_k*(цена/его цена - 1) + affinity*привязанность + trust*доверие - enmity*вражда + busy_per_order*открытых заказов; min..max",
@@ -32,7 +33,8 @@
     "rel_back:trust-0.2",
     "rel_back:affinity-0.05",
     "reputation:honesty-0.03"
-   ]
+   ],
+   "subject": "make"
   },
   "work": {
    "on_done": [
@@ -42,6 +44,69 @@
    "on_breach": [
     "rel_back:trust-0.15",
     "reputation:honesty-0.02"
+   ],
+   "subject": "work"
+  },
+  "give": {
+   "subject": "give",
+   "label": "ui2d.talk.contract.give",
+   "on_done": [
+    "rel_back:trust+0.04",
+    "rel_back:affinity+0.03"
+   ],
+   "on_breach": [
+    "rel_back:trust-0.15",
+    "reputation:honesty-0.02"
+   ]
+  },
+  "teach": {
+   "subject": "teach",
+   "label": "ui2d.talk.contract.teach",
+   "act": "teach_skill",
+   "min_skill": 0.4,
+   "lessons": 3,
+   "days": 4,
+   "price_per_day": 4,
+   "advance_share": 0.3,
+   "on_done": [
+    "rel_back:trust+0.05",
+    "rel_back:respect+0.05",
+    "reputation:honesty+0.01"
+   ],
+   "on_breach": [
+    "rel_back:trust-0.2",
+    "reputation:honesty-0.03"
+   ]
+  },
+  "keep": {
+   "subject": "keep",
+   "label": "ui2d.talk.contract.keep",
+   "days": 7,
+   "price_per_day": 1,
+   "advance_share": 1.0,
+   "on_done": [
+    "rel_back:trust+0.06",
+    "reputation:honesty+0.01"
+   ],
+   "on_breach": [
+    "rel_back:trust-0.35",
+    "rel_back:enmity+0.15",
+    "reputation:honesty-0.05"
+   ]
+  },
+  "silence": {
+   "subject": "silence",
+   "label": "ui2d.talk.contract.silence",
+   "days": 28,
+   "price_base": 8,
+   "advance_share": 1.0,
+   "on_done": [
+    "rel_back:trust+0.05"
+   ],
+   "on_breach": [
+    "rel_back:trust-0.4",
+    "rel_back:enmity+0.2",
+    "reputation:honesty-0.04"
    ]
   }
  },
@@ -78,6 +143,56 @@
    "skill": "carpentry",
    "min": 0.1,
    "days": 2
+  }
+ ],
+ "breach": {
+  "fact": "breach",
+  "memory": "contract_broken",
+  "rumor": true,
+  "valence": -0.4
+ },
+ "terms": {
+  "item": {
+   "chance": 0.0,
+   "when": "done"
+  },
+  "service": {
+   "chance": 0.05,
+   "value_share": 1.0
+  },
+  "pledge": {
+   "chance": 0.15
+  },
+  "oath": {
+   "chance": 0.2,
+   "law": "oath",
+   "weight": 1.0
+  }
+ },
+ "offers": {
+  "share": 0.8,
+  "traits": {
+   "generous": 0.4,
+   "greedy": -0.4,
+   "thrifty": -0.25,
+   "hoarder": -0.2
+  },
+  "min": 1,
+  "keep_coin": 2,
+  "service": {
+   "kind": "work",
+   "task": "help_neighbours_task",
+   "days": 1
+  }
+ },
+ "seek": [
+  {
+   "kind": "teach",
+   "gap": 0.3,
+   "own_min": 0.05,
+   "chance_per_day": 0.08,
+   "range_m": 80.0,
+   "at_tick": 40
   }
  ]
 }

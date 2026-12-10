@@ -298,6 +298,15 @@
     "nom": "shame",
     "acc": "shame",
     "g": "n"
+   },
+   "breach": {
+    "nom": "deceit",
+    "acc": "deceit",
+    "g": "n",
+    "pl": {
+     "nom": "deceits",
+     "acc": "deceits"
+    }
    }
   }
  }
