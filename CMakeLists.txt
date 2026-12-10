@@ -316,6 +316,7 @@ add_library(lr_sim STATIC
         src/sim/orders.cpp
         src/sim/outings.cpp
         src/sim/apprentice.cpp
+        src/sim/duties.cpp
         src/sim/transport.cpp
         src/sim/collide.cpp
         src/sim/act_info.cpp
@@ -473,7 +474,7 @@ endif()
 
 # AL-95: the 2D client (gdd/ui/client_2d): src/client2d reads the sim (snapshot ->
 # 1 m cells, people), lr_game_2d serves the page tools/game_2d/web. Windows and Linux.
-add_library(lr_client2d STATIC src/client2d/grid2d.cpp src/client2d/view2d.cpp src/client2d/acts2d.cpp src/client2d/talk2d.cpp src/client2d/llm2d.cpp
+add_library(lr_client2d STATIC src/client2d/grid2d.cpp src/client2d/view2d.cpp src/client2d/acts2d.cpp src/client2d/talk2d.cpp src/client2d/duties2d.cpp src/client2d/llm2d.cpp
             src/client2d/session2d.cpp src/client2d/craft2d.cpp
             src/client2d/build2d.cpp)
 target_include_directories(lr_client2d PUBLIC src)
@@ -675,7 +676,7 @@ if(ASR_BUILD_CLIENT OR ASR_BUILD_ENGINE_EDITOR)
     # AL-94: the 2D client in its own window (tools/game_2d/native): SDL3's GPU renderer (D3D12)
     # and the engine's interface; --web keeps the page. The sim-only tree builds the server alone.
     target_sources(lr_game_2d PRIVATE tools/game_2d/native/window2d.cpp tools/game_2d/native/pixels2d.cpp tools/game_2d/native/figure2d.cpp tools/game_2d/native/lpc2d.cpp
-            tools/game_2d/native/screens2d.cpp tools/game_2d/native/menu2d_view.cpp tools/game_2d/native/talk2d_view.cpp tools/game_2d/native/sheet2d_view.cpp tools/game_2d/native/dynasty2d_view.cpp tools/game_2d/native/culture2d_view.cpp tools/game_2d/native/hud2d_view.cpp tools/game_2d/native/settle2d_view.cpp
+            tools/game_2d/native/screens2d.cpp tools/game_2d/native/menu2d_view.cpp tools/game_2d/native/talk2d_view.cpp tools/game_2d/native/sheet2d_view.cpp tools/game_2d/native/dynasty2d_view.cpp tools/game_2d/native/duties2d_view.cpp tools/game_2d/native/culture2d_view.cpp tools/game_2d/native/hud2d_view.cpp tools/game_2d/native/settle2d_view.cpp
             tools/game_2d/native/worldmap2d_view.cpp
             tools/game_2d/native/craft2d_view.cpp tools/game_2d/native/build2d_view.cpp tools/game_2d/native/atmos2d.cpp
             tools/game_2d/native/create2d_view.cpp tools/game_2d/native/fight2d.cpp tools/game_2d/native/settings2d_view.cpp
@@ -877,7 +878,7 @@ if(ASR_BUILD_TESTS)
             tests/test_lr_sim_ecology.cpp
             tests/test_lr_sim_social.cpp
             tests/test_lr_sim_dialogue_memory.cpp tests/test_lr_sim_dialogue_lines.cpp
-            tests/test_lr_sim_trade.cpp tests/test_lr_sim_outings.cpp tests/test_lr_sim_orders.cpp tests/test_lr_sim_apprentice.cpp tests/test_lr_sim_answers.cpp tests/test_lr_sim_species.cpp
+            tests/test_lr_sim_trade.cpp tests/test_lr_sim_outings.cpp tests/test_lr_sim_orders.cpp tests/test_lr_sim_apprentice.cpp tests/test_lr_sim_duties.cpp tests/test_lr_sim_answers.cpp tests/test_lr_sim_species.cpp
             tests/test_lr_sim_dialogue_corpus.cpp tests/test_lr_client2d.cpp
             tests/test_lr_client2d_talk.cpp tests/test_lr_client2d_session.cpp tests/test_lr_client2d_net.cpp
             tests/test_lr_client2d_craft.cpp tests/test_lr_client2d_interior.cpp

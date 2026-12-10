@@ -288,6 +288,7 @@ void openSettle(Ctx& c, Screens& s);                                            
 void openWorldMap(Ctx& c, Screens& s);                                             // worldmap2d_view.cpp (LR-153)
 void openCulture(Ctx& c, Screens& s, long long id);                                // culture2d_view.cpp (LR-162)
 void openInspect(Ctx& c, Screens& s, long long target);                            // culture2d_view.cpp (LR-162)
+void openDuties(Ctx& c, Screens& s);                                               // duties2d_view.cpp (LR-325)
 void openBuild(Ctx& c, Screens& s);                                                // build2d_view.cpp
 bool buildActive(const Screens& s);
 void buildDrawWorld(Ctx& c, Screens& s);
