@@ -166,7 +166,7 @@ TEST(lr_sim_v03_status_pairs_and_witnesses) {
         {"id": "slap", "category": "social", "target": "character", "legal": ["assault"], "visibility": "public",
          "eff": ["w.moodlet:shocked"]},
         {"id": "whisper", "category": "social", "target": "character", "visibility": "private", "eff": ["w.memory:heard"]},
-        {"id": "court", "category": "social", "target": "character", "eff": [],
+        {"id": "court", "category": "social", "target": "character", "eff": ["rel:attraction+0.01"],
          "chance": {"base": 0.1, "add": [{"input": "rel:attraction", "k": 0.5}], "min": 0.0, "max": 0.95}}]})");
     const Json config = Json::parse(R"({"memory_types": {"saw_wedding": 0.4, "heard": 0.2}})");
     const Content c = Content::fromJson(items, Json::object(), needs, Json::object(), Json::object(), Json::object(),

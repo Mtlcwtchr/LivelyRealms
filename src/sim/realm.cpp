@@ -3782,6 +3782,29 @@ bool realmCommand(World& w, Command& cmd) {
 
 void installRealm(World& w) { w.addCommandHandler(realmCommand); }
 
+bool realmDeclareWar(World& w, const Character& chief, const Character& target, std::string* why) {
+    auto fail = [&](const char* k) {
+        if (why) *why = k;
+        return false;
+    };
+    const RealmRules& r = realmRules(w.content());
+    RealmState s = loadRealm(w);
+    if (!r.loaded || !s.inited) return fail("no_realm");
+    Ctx x{w, s, r, w.day()};
+    Settlement* local = nullptr;
+    Settlement* other = nullptr;
+    for (auto& [id, p] : w.settlements()) {
+        if (p.chief == chief.id) local = &p;
+        if (p.chief == target.id) other = &p;
+    }
+    if (!local) return fail("no_mandate");
+    if (!other) other = pol(x, target.status.settlement);
+    if (!other || other->ruined || other->id == local->id || warBetween(x, local->id, other->id)) return fail("bad_target");
+    startWar(x, *local, *other, "chief");
+    saveRealm(w, s);
+    return true;
+}
+
 // --- checks and loc --------------------------------------------------------------------
 
 std::vector<std::string> checkRealm(const Content& c) {

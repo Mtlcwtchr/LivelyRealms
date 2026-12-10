@@ -362,7 +362,7 @@
     "guile"
    ],
    "interactions": [
-    "call_council",
+    "vote",
     "eavesdrop",
     "boast"
    ],
