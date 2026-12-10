@@ -44,6 +44,21 @@
      "buy_stolen": 0.15,
      "sell_stolen": 0.08
     }
+   },
+   "lender": {
+    "sell_tags": [],
+    "signals": [],
+    "deeds": {
+     "loan": 0.12
+    }
+   },
+   "usurer": {
+    "sell_tags": [],
+    "signals": [],
+    "secret": true,
+    "deeds": {
+     "loan": 0.12
+    }
    }
   },
   "decay_per_day": 0.01,

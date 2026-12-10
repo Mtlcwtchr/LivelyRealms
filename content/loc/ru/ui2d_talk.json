@@ -107,5 +107,10 @@
  "ui2d.talk.term.service.give": "отдать в ответ",
  "ui2d.talk.term.service.keep": "сберечь вещь",
  "ui2d.talk.term.service.silence": "смолчать",
- "ui2d.talk.teach.place": "Попросить научить"
+ "ui2d.talk.teach.place": "Попросить научить",
+ "ui2d.talk.ask.contract.loan": "Просит в долг",
+ "ui2d.talk.contract.loan": "Ссуда",
+ "ui2d.talk.loan.ask": "Попросить в долг",
+ "ui2d.talk.loan.repay": "Вернуть долг",
+ "ui2d.talk.term.service.loan": "дать в долг"
 }

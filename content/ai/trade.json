@@ -111,6 +111,14 @@
    "_doc": "LR-322: скупщик краденого — роль не раздаётся, а вытекает из дел (outings.json work fence, тайное ремесло)",
    "keep": 1.45, "taste": 0.2, "ignores_need": true, "auto": 0, "stock": {}
   },
+  "lender": {
+   "_doc": "LR-323: заимодавец — роль из дел (ссуды под процент, outings.json work lender)",
+   "keep": 1.45, "taste": 0.2, "ignores_need": true, "auto": 0, "stock": {}
+  },
+  "usurer": {
+   "_doc": "LR-323: ростовщик там, где вера порицает лихву — тайное ремесло (outings.json work usurer)",
+   "keep": 1.45, "taste": 0.2, "ignores_need": true, "auto": 0, "stock": {}
+  },
   "smith": {
    "_doc": "LR-274: кузнец продаёт орудия, оружие, броню; роль получает тот, у кого навык smithing >= pick_skill_min (или игрок командой set_occupation)",
    "keep": 1.25, "taste": 0.2, "ignores_need": true, "sells_tags": ["tool", "weapon", "armor"], "auto": 1,

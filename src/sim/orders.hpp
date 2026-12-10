@@ -19,7 +19,10 @@
 // kinds) names a subject the engine knows: make (a thing made and handed over),
 // give (a thing one has handed over), work (acts on the client's household), teach
 // (lessons: the kind's act on the client with the skill), keep (the client's thing
-// held and given back at the due day), silence (a fact not told until the due day).
+// held and given back at the due day), silence (a fact not told until the due day), loan
+// (the maker lends the client coin, the client gives back more at the due day: here the client
+// is the one bound - its breach, its pledge, its oath; every loan is a deed of the lender's
+// work, a secret one where its faith frowns on usury).
 // New kinds are data over these subjects. Beside the coin price the client may add
 // terms (orders.json terms): item (a thing, before or on done), service (a contract
 // the other way, opened when this one is done: "teach me, I'll work for you"),
@@ -68,6 +71,9 @@ struct Order {
 std::string contractSubject(const Content& C, const std::string& kind);
 // The days a contract of that kind runs when none are named (kinds.<k>.days, else config).
 int contractDays(const Content& C, const std::string& kind);
+// loan: the sums one may ask (kinds.<k>.amounts) and what is given back for `o` (price + interest).
+std::vector<int> loanAmounts(const Content& C, const std::string& kind);
+int loanRepayOf(const World& w, const Order& o);
 // The worth of the subject to the maker (coin): what an NPC weighs the price and terms against.
 double contractWorth(const World& w, const Character& client, const Character& maker, const Order& o);
 // The coin worth of the counter-terms (items, services).

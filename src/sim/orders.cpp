@@ -1,5 +1,6 @@
 #include "sim/outings.hpp"
 #include "sim/orders.hpp"
+#include "sim/culture.hpp"
 // LR-323: the one contract of the sim (orders.hpp): subjects, terms, breach as a deed.
 
 #include <algorithm>
@@ -37,12 +38,17 @@ struct OrderKind {
     std::string subject, label, act;
     double minSkill = 0.4, pricePerDay = 0.0, priceBase = 0.0, advanceShare = -1.0;
     int lessons = 3, days = 0;
+    // loan
+    double interest = 0.0, interestPerDay = 0.0, frownAt = 1.05, frownChance = 0.0;
+    std::string work, workFrowned, frownTag;
+    std::vector<int> amounts;
 };
 
 struct SeekRule {
     std::string kind;
     double gap = 0.3, ownMin = 0.05, chance = 0.08, range = 80.0;
     Tick at = 40;
+    int coinBelow = 2, amount = 15; // loan
 };
 
 struct WorkTask {
@@ -138,6 +144,15 @@ const OrderRules* rulesOf(const Content& c) {
             ok.advanceShare = kj.value("advance_share", -1.0);
             ok.lessons = std::max(1, kj.value("lessons", ok.lessons));
             ok.days = kj.value("days", 0);
+            ok.interest = kj.value("interest", 0.0);
+            ok.interestPerDay = kj.value("interest_per_day", 0.0);
+            ok.work = kj.value("work", std::string());
+            ok.workFrowned = kj.value("work_frowned", std::string());
+            ok.frownTag = kj.value("frown_tag", std::string());
+            ok.frownAt = kj.value("frown_at", ok.frownAt);
+            ok.frownChance = kj.value("frown_chance", 0.0);
+            for (const Json& a : kj.value("amounts", Json::array()))
+                if (a.is_number_integer()) ok.amounts.push_back(a.get<int>());
             r->kinds[k] = std::move(ok);
         }
         const Json br = j.value("breach", Json::object());
@@ -165,6 +180,8 @@ const OrderRules* rulesOf(const Content& c) {
             x.chance = sj.value("chance_per_day", x.chance);
             x.range = sj.value("range_m", x.range);
             x.at = static_cast<Tick>(sj.value("at_tick", 40));
+            x.coinBelow = sj.value("coin_below", x.coinBelow);
+            x.amount = sj.value("amount", x.amount);
             if (!x.kind.empty()) r->seek.push_back(x);
         }
         r->hire = nums(j.value("hire", Json::object()));
@@ -361,7 +378,11 @@ void breachDeed(World& w, const OrderRules& R, const Order& o, Character& client
     if (client.status.family != kNone) f.roles["victim_family"] = client.status.family;
     f.place = maker.pos;
     f.tags = {"deed", "breach", o.kind};
-    if (o.paid > 0) f.goods[coinOf(w.content())] += o.paid;
+    if (subj(w, o) == "loan") {
+        if (o.n > o.paid) f.goods[coinOf(w.content())] += o.n - o.paid; // what was not given back
+    } else if (o.paid > 0) {
+        f.goods[coinOf(w.content())] += o.paid;
+    }
     if (subj(w, o) == "keep" && !o.item.empty()) f.goods[o.item] += o.n;
     const EntityId fact = w.addFact(f).id;
     MemoryEntry m{0, R.breachMemory, {maker.id}, kNone, R.breachValence, 0.0, "seen", 1.0};
@@ -369,6 +390,21 @@ void breachDeed(World& w, const OrderRules& R, const Order& o, Character& client
     m.goods = f.goods;
     w.remember(client, std::move(m));
     if (R.breachRumor) rumorOfFact(w, fact, client.id);
+}
+
+// LR-323 loan: the borrower (client) is the one bound; the lender (maker) gives the coin.
+bool clientBound(const World& w, const Order& o) { return subj(w, o) == "loan"; }
+
+int loanRepay(const OrderRules* R, const World& w, const Order& o) {
+    const OrderKind* k = R ? R->kind(o.kind) : nullptr;
+    const double days = static_cast<double>(std::max<Tick>(1, (o.due - w.now() + kTicksPerDay / 2) / kTicksPerDay));
+    const double rate = k ? k->interest + k->interestPerDay * days : 0.0;
+    return std::max(o.price, static_cast<int>(std::lround(o.price * (1.0 + rate))));
+}
+
+// The work a loan is a deed of: the open one, or the secret one where the lender's faith frowns on usury.
+bool usuryFrowned(const World& w, const OrderKind& k, const Character& lender) {
+    return !k.frownTag.empty() && faithLegalMult(w, lender, k.frownTag) >= k.frownAt;
 }
 
 // Taken: the advance and the terms due now change hands, an NPC maker sets to work.
@@ -379,12 +415,24 @@ bool open(World& w, Order& o, Character& client, Character& maker, std::string& 
     if (client.has(coin) < o.advance) return why = "no_means", false;
     if (!termItemsReady(R, o, client, "advance")) return why = "no_terms", false;
     const Json* pledge = termOf(o, "pledge");
-    if (pledge && maker.has(pledge->value("item", std::string())) < pledge->value("n", 1)) return why = "no_pledge", false;
+    Character& bound = s == "loan" ? client : maker;   // who promises (and pledges)
+    Character& owed = s == "loan" ? maker : client;
+    if (pledge && bound.has(pledge->value("item", std::string())) < pledge->value("n", 1)) return why = "no_pledge", false;
     if (s == "keep" && client.has(o.item) < o.n) return why = "no_" + o.item, false;
+    if (s == "loan" && maker.has(coin) < o.price) return why = "no_means", false;
     o.status = "open";
     o.paid = std::min(o.advance, o.paid + pay(client, maker, coin, o.advance));
     payTermItems(R, o, client, maker, "advance");
-    if (pledge) moveItem(maker, client, pledge->value("item", std::string()), pledge->value("n", 1)); // held until done
+    if (pledge) moveItem(bound, owed, pledge->value("item", std::string()), pledge->value("n", 1)); // held until done
+    if (s == "loan") {
+        // the lender gives the coin; every loan is a deed of its work (a secret one where usury is a sin)
+        pay(maker, client, coin, o.price);
+        o.paid = 0;   // given back so far
+        if (const OrderKind* k = R ? R->kind(o.kind) : nullptr) {
+            const std::string work = usuryFrowned(w, *k, maker) && !k->workFrowned.empty() ? k->workFrowned : k->work;
+            if (!work.empty()) workDeed(w, maker, client, work, "loan", 1, coin);
+        }
+    }
     if (s == "keep") moveItem(client, maker, o.item, o.n);
     if (s == "work") // LR-286: the hand works for the client's household until the due day
         maker.deal["hired"] = {{"family", client.status.family}, {"order", o.id}, {"acts", 0}};
@@ -432,29 +480,37 @@ void finish(World& w, Order& o, Character& client, Character& maker, bool done) 
     o.status = done ? "done" : "broken";
     if (maker.deal.is_object() && maker.deal.contains("hired") && maker.deal["hired"].value("order", 0) == o.id)
         maker.deal.erase("hired");
+    // who promised (the maker; a loan's borrower) and to whom
+    const bool loan = clientBound(w, o);
+    Character& bound = loan ? client : maker;
+    Character& owed = loan ? maker : client;
     if (R)
         if (const OrderKind* k = R->kind(o.kind))
-            applyEffectList(w, maker, done ? k->onDone : k->onBreach, nullptr, &client, nullptr);
+            applyEffectList(w, bound, done ? k->onDone : k->onBreach, nullptr, &owed, nullptr);
     const Json* pledge = termOf(o, "pledge");
     if (done) {
         payTermItems(R, o, client, maker, "done");
-        if (pledge) moveItem(client, maker, pledge->value("item", std::string()), pledge->value("n", 1));
+        if (pledge) moveItem(owed, bound, pledge->value("item", std::string()), pledge->value("n", 1));
         for (const Json& t : o.terms)
             if (termType(t) == "service") openService(w, o, t, client, maker);
     } else {
-        if (o.paid > 0) maker.relations[client.id].debt += o.paid; // the advance is owed back
+        if (loan) {
+            if (o.n > o.paid) client.relations[maker.id].debt += o.n - o.paid; // the loan still owed
+        } else if (o.paid > 0) {
+            maker.relations[client.id].debt += o.paid; // the advance is owed back
+        }
         if (const Json* oath = termOf(o, "oath")) {
             Breach b;
             b.law = R ? R->oathLaw : "oath";
-            b.doer = maker.id;
-            b.victim = client.id;
+            b.doer = bound.id;
+            b.victim = owed.id;
             b.weight = R ? R->term("oath", "weight", 1.0) : 1.0;
-            b.sworn = oathBy(w, maker, *oath);
+            b.sworn = oathBy(w, bound, *oath);
             b.why = "contract";
             reportBreach(w, b);
         }
-        if (R) breachDeed(w, *R, o, client, maker);
-        else w.remember(client, MemoryEntry{0, "order_broken", {maker.id}, kNone, -0.4, 0.0, "seen", 1.0});
+        if (R) breachDeed(w, *R, o, owed, bound);
+        else w.remember(owed, MemoryEntry{0, "order_broken", {bound.id}, kNone, -0.4, 0.0, "seen", 1.0});
     }
     Json t = traceOf(o);
     t["who"] = client.id;
@@ -587,10 +643,12 @@ double orderChance(const World& w, const Character& client, const Character& mak
         if (o.skill.empty() || ts < (k ? k->minSkill : 0.4) || ts <= skillOf(client, o.skill)) return 0.0;
     }
     const Json* pledge = termOf(o, "pledge");
-    if (pledge && maker.has(pledge->value("item", std::string())) < pledge->value("n", 1)) return 0.0;
+    const Character& bound = sj == "loan" ? client : maker;
+    if (pledge && bound.has(pledge->value("item", std::string())) < pledge->value("n", 1)) return 0.0;
+    if (sj == "loan" && maker.has(coinOf(w.content())) < o.price) return 0.0;   // has not that much
     // LR-323: the coin and the terms against what the subject is worth to the maker
     const double worth = contractWorth(w, client, maker, o);
-    const double offered = o.price + termsWorth(w, client, maker, o.terms);
+    const double offered = (sj == "loan" ? std::max(o.n, loanRepay(R, w, o)) : o.price) + termsWorth(w, client, maker, o.terms);
     const double ratio = offered / std::max(1.0, worth);
     double p = R->ch("base", 0.4) + R->ch("price_k", 0.5) * (ratio - 1.0);
     auto rel = maker.relations.find(client.id);
@@ -601,6 +659,8 @@ double orderChance(const World& w, const Character& client, const Character& mak
     }
     p += R->ch("busy_per_order", -0.15) * openCount(w, maker.id);
     for (const Json& t : o.terms) p += R->term(termType(t), "chance", 0.0);
+    if (sj == "loan")
+        if (const OrderKind* k = R->kind(o.kind); k && usuryFrowned(w, *k, maker)) p += k->frownChance; // a sin to it
     if (sj == "work") {
         if (hiredFamily(maker) != kNone) return 0.0; // works for someone already
         for (const WorkTask& t : R->work)
@@ -619,6 +679,7 @@ bool placeOrder(World& w, Character& client, Character& maker, Order o, std::str
     if (sj == "work" && !w.content().task(o.task) && !w.content().interaction(o.task)) return why = "no_task", false;
     if (sj == "teach" && (o.skill.empty() || !w.content().knowledge.count(o.skill))) return why = "no_skill", false;
     if (sj == "silence" && o.about == kNone) return why = "no_fact", false;
+    if (sj == "loan" && o.price <= 0) return why = "no_amount", false;
     if (sj == "keep" && client.has(o.item) < o.n) return why = "no_" + o.item, false;
     for (const Json& t : o.terms) {
         const std::string tt = termType(t);
@@ -631,7 +692,11 @@ bool placeOrder(World& w, Character& client, Character& maker, Order o, std::str
     const std::string coin = coinOf(w.content());
     const OrderKind* K = R->kind(o.kind);
     const double share = K && K->advanceShare >= 0.0 ? K->advanceShare : R->c("advance_share", 0.3);
-    o.advance = static_cast<int>(std::lround(o.price * share));
+    o.advance = sj == "loan" ? 0 : static_cast<int>(std::lround(o.price * share));
+    if (sj == "loan") {
+        o.item = coin;
+        if (o.n <= 1) o.n = loanRepay(R, w, o);
+    }
     if (client.has(coin) < o.advance) return why = "no_means", false;
     if (!termItemsReady(R, o, client, "advance")) return why = "no_terms", false;
     if (sj == "make" && !maker.controller.isPlayer()) o.via = producerOf(w, maker, o.item);
@@ -688,6 +753,17 @@ bool deliverOrder(World& w, Character& maker, int orderId, std::string& why) {
     if (!j) return why = "no_order", false;
     Order o = fromJson(*j);
     const std::string sj = subj(w, o);
+    if (sj == "loan") { // LR-323: the borrower gives the loan back (all it can of the rest)
+        Character& borrower = maker;
+        Character* lender = w.character(o.maker);
+        if (o.status != "open" || o.client != borrower.id || !person(lender)) return why = "no_order", false;
+        const int k = pay(borrower, *lender, coinOf(w.content()), o.n - o.paid);
+        if (k <= 0) return why = "no_means", false;
+        o.paid += k;
+        if (o.paid >= o.n) finish(w, o, borrower, *lender, true);
+        save(w, o);
+        return true;
+    }
     if (o.status != "open" || o.maker != maker.id || (sj != "make" && sj != "give" && sj != "keep")) return why = "no_order", false;
     Character* client = w.character(o.client);
     if (!person(client)) return why = "no_client", false;
@@ -793,6 +869,43 @@ void hireTick(World& w, const OrderRules& R) {
 // LR-323: once a day a grown person may look for a teacher of a skill it works at,
 // one nearby (not of its household) who is much better at it: a teach contract asked
 // (an NPC teacher answers by its weights, the player's person by the player).
+// LR-323: once a day one with (almost) no coin may ask a loan of the richest nearby (not of its
+// household): an NPC lender answers by its weights, the player's person by the player.
+static void seekLoanTick(World& w, const OrderRules& R, const SeekRule& sr) {
+    const std::string coin = coinOf(w.content());
+    std::set<EntityId> busy;
+    if (const Json& st = w.moduleState("orders"); st.is_object() && st.contains("list"))
+        for (const Json& j : st["list"]) {
+            const std::string status = j.value("status", std::string());
+            if ((status == "asked" || status == "open") && contractSubject(w.content(), j.value("kind", std::string())) == "loan")
+                busy.insert(j.value("client", kNone));
+        }
+    std::vector<EntityId> needy;
+    for (const auto& [id, c] : w.characters())
+        if (person(&c) && !c.controller.isPlayer() && c.body.stage() == "adult" && !busy.count(id) && c.has(coin) < sr.coinBelow)
+            needy.push_back(id);
+    for (EntityId nid : needy) {
+        Rng r = agentRng(w.seed(), nid, w.now(), "seek:" + sr.kind);
+        if (r.uniform() >= sr.chance) continue;
+        Character* c = w.character(nid);
+        if (!c) continue;
+        Character* best = nullptr;
+        for (auto& [hid, h] : w.characters()) {
+            if (!person(&h) || h.id == c->id || h.body.stage() != "adult" || h.has(coin) < 2 * sr.amount) continue;
+            if (h.status.family != kNone && h.status.family == c->status.family) continue;
+            if (dist(h.pos, c->pos) > sr.range) continue;
+            if (!best || h.has(coin) > best->has(coin)) best = &h;
+        }
+        if (!best) continue;
+        Order o;
+        o.kind = sr.kind;
+        o.price = sr.amount;
+        o.due = w.now() + static_cast<Tick>(contractDays(w.content(), sr.kind)) * kTicksPerDay;
+        std::string why;
+        if (placeOrder(w, *c, *best, o, why)) trace(w, *c, 'S', "order.seek", {{"who", best->id}, {"kind", sr.kind}, {"price", sr.amount}});
+    }
+}
+
 static void seekTick(World& w, const OrderRules& R, const SeekRule& sr) {
     const OrderKind* K = R.kind(sr.kind);
     if (!K || K->subject != "teach") return;
@@ -845,7 +958,10 @@ void ordersTick(World& w) {
     if (!R) return;
     if (w.now() > 0 && w.now() % kTicksPerDay == static_cast<Tick>(R->hireAt())) hireTick(w, *R);
     for (const SeekRule& sr : R->seek)
-        if (w.now() > 0 && w.now() % kTicksPerDay == sr.at) seekTick(w, *R, sr);
+        if (w.now() > 0 && w.now() % kTicksPerDay == sr.at) {
+            if (contractSubject(w.content(), sr.kind) == "loan") seekLoanTick(w, *R, sr);
+            else seekTick(w, *R, sr);
+        }
     const Tick period = std::max<Tick>(1, static_cast<Tick>(R->c("period_ticks", 6)));
     if (w.now() == 0 || w.now() % period != 0) return;
     Json* s = w.moduleState("orders").is_object() ? &w.moduleState("orders") : nullptr;
@@ -898,6 +1014,11 @@ void ordersTick(World& w) {
             } else if (sj == "keep" && w.now() >= o.due) {
                 // the kept thing comes back at the due day; gone = the trust broken
                 if (!giveBack(w, o, *maker, *client)) finish(w, o, *client, *maker, false);
+            } else if (sj == "loan" && w.now() >= o.due) {
+                // LR-323: an NPC borrower gives back what it can; the player's person by its own
+                // hand (order_deliver) before the day. Short of it = broken, the rest a debt.
+                if (!client->controller.isPlayer()) o.paid += pay(*client, *maker, coin, o.n - o.paid);
+                finish(w, o, *client, *maker, o.paid >= o.n);
             } else if (sj == "silence" && w.now() >= o.due) {
                 payRest(*client, *maker, coin, o.price - o.paid); // kept quiet the whole time
                 o.paid = o.price;
@@ -987,7 +1108,7 @@ bool orderAskAnswered(World& w, Character& maker, Character& client, const Json&
 // --- LR-323: the contract -------------------------------------------------------------------
 
 std::string contractSubject(const Content& C, const std::string& kind) {
-    static const std::set<std::string> known = {"make", "give", "work", "teach", "keep", "silence"};
+    static const std::set<std::string> known = {"make", "give", "work", "teach", "keep", "silence", "loan"};
     const OrderRules* R = rulesOf(C);
     if (!R) return kind == "make" || kind == "work" ? kind : std::string();
     const OrderKind* k = R->kind(kind);
@@ -998,6 +1119,14 @@ std::string contractSubject(const Content& C, const std::string& kind) {
 int contractDays(const Content& C, const std::string& kind) {
     return std::max(1, defaultDays(rulesOf(C), kind, contractSubject(C, kind)));
 }
+
+std::vector<int> loanAmounts(const Content& C, const std::string& kind) {
+    const OrderRules* R = rulesOf(C);
+    const OrderKind* k = R ? R->kind(kind) : nullptr;
+    return k ? k->amounts : std::vector<int>{};
+}
+
+int loanRepayOf(const World& w, const Order& o) { return loanRepay(rulesOf(w.content()), w, o); }
 
 double contractWorth(const World& w, const Character& client, const Character& maker, const Order& o) {
     const OrderRules* R = rulesOf(w.content());
@@ -1010,6 +1139,7 @@ double contractWorth(const World& w, const Character& client, const Character& m
     if (sj == "teach") return perDay * days * (0.5 + skillOf(maker, o.skill));
     if (sj == "keep") return perDay * days;
     if (sj == "silence") return (K ? K->priceBase : 0.0) + (K && K->pricePerDay > 0.0 ? K->pricePerDay * days : 0.0);
+    if (sj == "loan") return o.price * (1.0 + (K ? K->interest + K->interestPerDay * days : 0.0));
     return 0.0;
 }
 
@@ -1175,11 +1305,12 @@ bool helpContract(World& w, Character& helper, Character& asker, const std::stri
 void validateContracts(const Content& C, ValidationReport& r) {
     const OrderRules* R = rulesOf(C);
     if (!R) return;
-    static const std::set<std::string> subjects = {"make", "give", "work", "teach", "keep", "silence"};
+    static const std::set<std::string> subjects = {"make", "give", "work", "teach", "keep", "silence", "loan"};
     for (const auto& [id, k] : R->kinds) {
         const std::string where = "orders.json kinds." + id;
         if (!subjects.count(k.subject)) r.errors.push_back(where + ": unknown subject '" + k.subject + "'");
         if (!k.label.empty() && k.label.rfind("ui2d.", 0) != 0) r.errors.push_back(where + ": label is not a loc key");
+        if (k.subject == "loan" && k.work.empty()) r.errors.push_back(where + ": a loan names the work it is a deed of");
         if (k.subject == "teach") {
             const std::string act = k.act.empty() ? "teach_skill" : k.act;
             const InteractionDef* d = C.interaction(act);
@@ -1189,8 +1320,8 @@ void validateContracts(const Content& C, ValidationReport& r) {
     for (const auto& [t, v] : R->terms)
         if (t != "item" && t != "service" && t != "pledge" && t != "oath") r.errors.push_back("orders.json terms: unknown term '" + t + "'");
     for (const SeekRule& s2 : R->seek)
-        if (!R->kind(s2.kind) || R->kind(s2.kind)->subject != "teach")
-            r.errors.push_back("orders.json seek: kind '" + s2.kind + "' is not a teach contract");
+        if (!R->kind(s2.kind) || (R->kind(s2.kind)->subject != "teach" && R->kind(s2.kind)->subject != "loan"))
+            r.errors.push_back("orders.json seek: kind '" + s2.kind + "' is not a teach or loan contract");
     if (R->offerService.is_object() && !R->offerService.empty() &&
         !R->kind(R->offerService.value("kind", std::string("work"))))
         r.errors.push_back("orders.json offers.service: unknown kind");

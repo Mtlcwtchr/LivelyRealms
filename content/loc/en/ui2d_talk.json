@@ -107,5 +107,10 @@
  "ui2d.talk.term.service.give": "give in return",
  "ui2d.talk.term.service.keep": "keep a thing",
  "ui2d.talk.term.service.silence": "keep silent",
- "ui2d.talk.teach.place": "Ask to teach"
+ "ui2d.talk.teach.place": "Ask to teach",
+ "ui2d.talk.ask.contract.loan": "Asks for a loan",
+ "ui2d.talk.contract.loan": "Loan",
+ "ui2d.talk.loan.ask": "Ask for a loan",
+ "ui2d.talk.loan.repay": "Pay back",
+ "ui2d.talk.term.service.loan": "lend in return"
 }

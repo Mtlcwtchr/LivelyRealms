@@ -436,7 +436,8 @@ Json talkJson(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, E
             if (o.status != "open" || (o.maker != them->id && o.client != them->id)) continue;
             os.push_back({{"id", o.id},
                           {"kind", o.kind},
-                          {"what", !o.skill.empty()  ? t.name("knowledge", o.skill)
+                          {"what", o.kind == "loan"   ? std::to_string(o.n - o.paid) + " " + t.name("item", o.item)
+                                   : !o.skill.empty() ? t.name("knowledge", o.skill)
                                    : !o.item.empty() ? t.name("item", o.item)
                                                      : t.name("task", o.task)},
                           {"acts", o.acts},   // LR-323: lessons given
@@ -445,7 +446,9 @@ Json talkJson(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, E
                           {"paid", o.paid},
                           {"days_left", std::max<Tick>(0, (o.due - w.now() + kTicksPerDay - 1) / kTicksPerDay)},
                           {"mine", o.maker == me->id},
-                          {"can_deliver", o.maker == me->id && o.kind == "make" && me->has(o.item) >= o.n},
+                          {"can_deliver", (o.maker == me->id && o.kind == "make" && me->has(o.item) >= o.n) ||
+                                              (o.kind == "loan" && o.client == me->id && me->has(o.item) > 0)},
+                          {"deliver", o.kind == "loan" ? text(t, "ui2d.talk.loan.repay") : std::string()},
                           {"wish", [&] { // LR-273: what the client asked of the thing
                                Json ws = Json::array();
                                for (const auto& x : o.wish)
@@ -507,6 +510,24 @@ Json talkJson(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, E
             }
         }
         j["teachable"] = teach;
+        // LR-323: a loan they could give (the sum, what is given back, the days, the chance)
+        Json loans = Json::array();
+        if (!them->controller.isPlayer() && contractSubject(w.content(), "loan") == "loan")
+            for (int amount : loanAmounts(w.content(), "loan")) {
+                Order o;
+                o.kind = "loan";
+                o.price = amount;
+                o.client = me->id;
+                o.maker = them->id;
+                o.due = w.now() + static_cast<Tick>(contractDays(w.content(), "loan")) * kTicksPerDay;
+                const double p = orderChance(w, *me, *them, o);
+                if (p <= 0.0) continue;
+                const int back = loanRepayOf(w, o);
+                loans.push_back({{"amount", amount}, {"repay", back}, {"days", contractDays(w.content(), "loan")}, {"chance", r2(p)},
+                                 {"text", text(t, "ui2d.talk.loan.ask") + ": " + std::to_string(amount) + " -> " + std::to_string(back) +
+                                              " " + t.name("item", "coin")}});
+            }
+        j["loanable"] = loans;
     }
     // LR-319: apprenticeship and taking into the house, each with the chance they agree
     {

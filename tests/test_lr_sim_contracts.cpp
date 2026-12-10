@@ -10,6 +10,8 @@
 #include "framework.hpp"
 #include "sim/ai.hpp"
 #include "sim/amends.hpp"
+#include "sim/culture.hpp"
+#include "sim/outings.hpp"
 #include "sim/orders.hpp"
 #include "sim/pantheon.hpp"
 #include "sim/player_asks.hpp"
@@ -351,4 +353,113 @@ TEST(lr_sim_contracts_npc_seeks_teacher) {
                 if (o.kind == "teach" && o.client == id) sought = true;
     }
     CHECK(sought);
+}
+
+// A loan at interest: the lender gives the coin, the borrower gives back more by the due day
+// (the player's person by its own hand); every loan is a deed of the lender's work.
+TEST(lr_sim_contracts_loan_player_borrows_and_pays_back) {
+    World w = realWorld();
+    auto p = adults(w, 2);
+    Character& me = *p[0];
+    Character& lender = *p[1];
+    CHECK_EQ(w.applyNow(cmdOf("take_control", {{"id", me.id}})).result, std::string("ok"));
+    lender.inventory["coin"] = 200;
+    // one who has not the sum cannot lend it
+    const Command q0 = w.applyNow(cmdOf("order_quote", {{"id", me.id}, {"maker", lender.id}, {"kind", "loan"}, {"price", 500}}));
+    CHECK(q0.result.rfind("ok:0:", 0) == 0);
+    const int id = placeUntilTaken(w, {{"id", me.id}, {"maker", lender.id}, {"kind", "loan"}, {"price", 25}});
+    CHECK(id > 0 && orderById(w, id)->status == "open");
+    if (!id || orderById(w, id)->status != "open") return;
+    const Order o = *orderById(w, id);
+    CHECK_EQ(me.has("coin"), 25);
+    CHECK(o.n > 25);   // given back with interest
+    CHECK(workFame(lender, "lender") > 0.0 || workFame(lender, "usurer") > 0.0);
+    // given back in two goes (all it has, then the rest)
+    CHECK_EQ(w.applyNow(cmdOf("order_deliver", {{"id", me.id}, {"order", id}})).result, std::string("ok"));
+    CHECK_EQ(orderById(w, id)->status, std::string("open"));
+    me.inventory["coin"] = 40;
+    CHECK_EQ(w.applyNow(cmdOf("order_deliver", {{"id", me.id}, {"order", id}})).result, std::string("ok"));
+    CHECK_EQ(orderById(w, id)->status, std::string("done"));
+    CHECK_EQ(me.has("coin"), 40 - (o.n - 25));
+}
+
+// An NPC borrower that cannot give it back breaks the loan: its debt, its deed.
+TEST(lr_sim_contracts_loan_npc_defaults) {
+    World w = realWorld();
+    auto p = adults(w, 2);
+    Character& me = *p[0];
+    Character& npc = *p[1];
+    CHECK_EQ(w.applyNow(cmdOf("take_control", {{"id", me.id}})).result, std::string("ok"));
+    me.inventory["coin"] = 50;
+    Order o;
+    o.kind = "loan";
+    o.price = 10;
+    o.due = w.now() + kTicksPerDay;
+    std::string why;
+    int id = 0;
+    CHECK(placeOrder(w, npc, me, o, why, &id));
+    const Json* a = pendingAsk(w, me, npc.id);
+    CHECK(a && a->value("order_kind", std::string()) == "loan");
+    CHECK_EQ(w.applyNow(cmdOf("answer_ask", {{"id", me.id}, {"accept", true}, {"from", npc.id}})).result, std::string("ok"));
+    CHECK_EQ(me.has("coin"), 40);
+    npc.inventory.erase("coin");   // spent it all
+    const int owed = orderById(w, id)->n;
+    for (Tick i = 0; i < 2 * kTicksPerDay && orderById(w, id)->status == "open"; ++i) {
+        npc.inventory.erase("coin");
+        w.step();
+    }
+    CHECK_EQ(orderById(w, id)->status, std::string("broken"));
+    CHECK(npc.relations[me.id].debt >= owed);
+    bool deed = false;
+    for (const Fact& f : w.facts()) deed = deed || (f.pred == "breach" && f.role("doer") == npc.id && f.role("victim") == me.id);
+    CHECK(deed);
+}
+
+// Where the lender's faith frowns on usury the loan is a deed of a secret work.
+TEST(lr_sim_contracts_loan_secret_where_usury_is_a_sin) {
+    World w = realWorld();
+    Character* frowned = nullptr;
+    Character* free = nullptr;
+    for (auto& [id, c] : w.characters()) {
+        if (c.isAnimal() || !c.body.alive || c.body.stage() != "adult") continue;
+        const double m = faithLegalMult(w, c, "usury");
+        if (m >= 1.05 && !frowned) frowned = &c;
+        if (m < 1.05 && !free) free = &c;
+    }
+    if (!frowned)   // a faith that shares its bread (doctrines wealth.shared_bread) frowns on usury
+        for (auto& [id, c] : w.characters()) {
+            if (c.isAnimal() || !c.body.alive || c.body.stage() != "adult" || &c == free) continue;
+            c.faith = "hearth_faith";
+            if (faithLegalMult(w, c, "usury") >= 1.05) frowned = &c;
+            break;
+        }
+    std::printf("  frowned %s, free %s\n", frowned ? "found" : "none", free ? "found" : "none");
+    CHECK(frowned != nullptr && free != nullptr);
+    Character* borrower = nullptr;
+    for (auto& [id, c] : w.characters())
+        if (!c.isAnimal() && c.body.alive && c.body.stage() == "adult" && &c != frowned && &c != free) borrower = &c;
+    CHECK(borrower != nullptr);
+    if (!borrower) return;
+    for (Character* lender : {frowned, free}) {
+        if (!lender) continue;
+        lender->inventory["coin"] = 500;
+        lender->deal = Json::object();
+        Order o;
+        o.kind = "loan";
+        o.price = 10;
+        o.due = w.now() + 3 * kTicksPerDay;
+        // asked until it lends (its own roll each day)
+        for (int i = 0; i < 30 && workFame(*lender, "lender") == 0.0 && workFame(*lender, "usurer") == 0.0; ++i) {
+            std::string why;
+            placeOrder(w, *borrower, *lender, o, why);
+            w.step();
+        }
+        if (lender == frowned) {
+            CHECK(workFame(*lender, "usurer") > 0.0);
+            CHECK_EQ(workFame(*lender, "lender"), 0.0);
+        } else {
+            CHECK(workFame(*lender, "lender") > 0.0);
+            CHECK_EQ(workFame(*lender, "usurer"), 0.0);
+        }
+    }
 }

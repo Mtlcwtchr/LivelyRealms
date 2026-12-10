@@ -421,6 +421,10 @@ Json freeOptions(const Json& talk) {
               {{"id", meId}, {"maker", themId}, {"kind", "work"}, {"task", od.value("task", std::string())}, {"price", od.value("price", 0)},
                {"days", od.value("days", 0)}},
               od.value("chance", 0.0));
+    for (const auto& ld : talk.value("loanable", Json::array()))   // LR-323: a loan at interest
+        offer("ask a loan of " + std::to_string(ld.value("amount", 0)) + ", give back " + std::to_string(ld.value("repay", 0)) +
+                  " in " + std::to_string(ld.value("days", 0)) + " days",
+              "order_place", {{"id", meId}, {"maker", themId}, {"kind", "loan"}, {"price", ld.value("amount", 0)}}, ld.value("chance", 0.0));
     for (const auto& td : talk.value("teachable", Json::array()))   // LR-323: a teach contract for a fee
         offer("ask to be taught: " + td.value("name", std::string()) + ", price " + std::to_string(td.value("price", 0)), "order_place",
               {{"id", meId}, {"maker", themId}, {"kind", "teach"}, {"skill", td.value("skill", std::string())}, {"price", td.value("price", 0)}},
