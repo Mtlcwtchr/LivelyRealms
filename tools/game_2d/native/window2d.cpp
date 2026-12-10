@@ -525,6 +525,7 @@ struct Window::Impl : Ctx {
     Atlas bigAtlas{102};   // LR-165: the 96x96 figures
     Atlas p3Atlas{130};    // LR-250: the 3D pawns baked to pixels (up to 128 px)
     Atlas d3Atlas{130}, d3BigAtlas{258};   // LR-265: the land's stones, bushes, trees built in code (decor3d.json)
+    Atlas d3HugeAtlas{512};                 // LR-335: a ship (up to 510 px a side)
     Atmos atmos;             // AL-110: light, shadows, weather
     Host* host = nullptr;
     float U = 1.0f;          // the interface's scale (the display's)
@@ -1150,7 +1151,7 @@ struct Window::Impl : Ctx {
     float spK(const Sprite& sp) const {
         if (!sp.tex) return 1.0f;
         if (sp.tex == artTex || sp.tex == artSnowTex) return float(T / artPpm);
-        if (d3Atlas.owns(sp.tex) || d3BigAtlas.owns(sp.tex)) return float(T / d3Kit->ppm);
+        if (d3Atlas.owns(sp.tex) || d3BigAtlas.owns(sp.tex) || d3HugeAtlas.owns(sp.tex)) return float(T / d3Kit->ppm);
         return 1.0f;
     }
     // LR-185: the painted land at a point is snow
@@ -1938,11 +1939,26 @@ struct Window::Impl : Ctx {
     }
     static int trFrame(const Vis& v) { return v.moving ? (int(std::floor(v.walked * 1.5)) & 1) : 0; }
     // draws the beast or vehicle `sp` with its feet / wheels at (sx, sy); false: no such sprite
-    bool drawTr(const std::string& sp, char face, int frame, float sx, float sy, float sc) {
+    bool drawTr(const std::string& sp, char face, int frame, float sx, float sy, float sc, double id = 0) {
         int n = 16;
         const Sprite t = trSprite(sp, face, frame, n);
-        if (!t) return false;
+        if (!t) return drawVessel(sp, face, sx, sy, sc, id);
         blit(t, sx - float(n) / 2 * sc, sy - float(n - 3) * sc, float(n) * sc, float(n) * sc);
+        return true;
+    }
+    // LR-335: a vessel with no drawn sprite is a decor3d kind (decor3d.json "vessel": raft, boat, ship) built
+    // side-on, bow east (mirrored for the west), a variant by the vessel's id; its keel at (sx, sy)
+    static std::string vesselName(const std::string& sp, double id, int variants) {
+        return "p3:" + sp + "#" + std::to_string(int(std::llround(std::max(0.0, id))) % std::max(1, variants));
+    }
+    bool drawVessel(const std::string& sp, char face, float sx, float sy, float sc, double id) {
+        if (!d3Kit->has(sp)) return false;
+        const Sprite s = d3Sprite(vesselName(sp, id, d3Kit->variantsOf(sp)));
+        if (!s) return true;   // baking: nothing yet, but nothing else either
+        const float k = spK(s) * sc, w = s.src.w * k, h = s.src.h * k;
+        const SDL_FRect d{sx - w / 2, sy - h + k, w, h};
+        ui.ink({d.x, d.y, d.w, d.h});
+        SDL_RenderTextureRotated(ren, s.tex, &s.src, &d, 0.0, nullptr, face == 'W' ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
         return true;
     }
     void blit(const Sprite& s, float x, float y, float w, float h, float alpha = 1.0f, double angle = 0) {
@@ -2359,7 +2375,7 @@ struct Window::Impl : Ctx {
         d3Clear();
     }
     void d3Clear() {
-        d3Atlas.clear(), d3BigAtlas.clear();
+        d3Atlas.clear(), d3BigAtlas.clear(), d3HugeAtlas.clear();
         d3Pending.clear();
         ++d3Gen, ++d3Done;   // pictures still being baked for the old data are dropped
     }
@@ -2382,6 +2398,7 @@ struct Window::Impl : Ctx {
         const std::string key = snow ? name + "~snow" : name;
         if (const Sprite* s = d3Atlas.find(key)) return *s;
         if (const Sprite* s = d3BigAtlas.find(key)) return *s;
+        if (const Sprite* s = d3HugeAtlas.find(key)) return *s;
         std::string kind;
         int v = 0;
         if (!lr::decor3d::parseName(name, kind, v) || !d3Kit->has(kind)) return {};
@@ -2412,7 +2429,8 @@ struct Window::Impl : Ctx {
             d3Pending.erase(d.name);
             Pixels px;
             px.size = d.pic.size, px.px = std::move(d.pic.px);
-            if (px.size > 128) d3BigAtlas.put(d.name, px);
+            if (px.size > 256) d3HugeAtlas.put(d.name, px);
+            else if (px.size > 128) d3BigAtlas.put(d.name, px);
             else d3Atlas.put(d.name, px);
             if (prof.on) prof.ms["d3.bake"] += d.pic.ms, ++prof.n["d3.bake"];
             ++d3Done;
@@ -2573,7 +2591,7 @@ struct Window::Impl : Ctx {
         atlas.attach(ren);
         bigAtlas.attach(ren);
         p3Atlas.attach(ren);
-        d3Atlas.attach(ren), d3BigAtlas.attach(ren);
+        d3Atlas.attach(ren), d3BigAtlas.attach(ren), d3HugeAtlas.attach(ren);
         atmos.attach(ren);
         ui.init(ren);
         // LR-199: the body face (hud_v2.json ui.body_font, Noto Sans: OFL, full Cyrillic, dense and
@@ -8223,7 +8241,7 @@ struct Window::Impl : Ctx {
                 blit(a, d.x, d.y, d.w, d.h, alive ? 1.0f : 0.6f);
                 return;
             }
-            if (drawTr(sp, trFace(p, v), trFrame(v), sx, sy, sc)) return;
+            if (drawTr(sp, trFace(p, v), trFrame(v), sx, sy, sc, num(p, "id"))) return;
             if (const Sprite b = beastArt(sp, v.face == 'W' ? 'W' : 'E', n)) {   // LR-170
                 const SDL_FRect d = beastArtRect(n, sx, sy, sc);
                 blit(b, d.x, d.y, d.w, d.h, alive ? 1.0f : 0.6f);
@@ -8242,7 +8260,7 @@ struct Window::Impl : Ctx {
         } else if (!lying && p.contains("seat") && p["seat"].is_object() && flag(p["seat"], "driver")) {
             const Json& s = p["seat"];
             const char f = trFace(p, v);
-            if (drawTr(str(s, "sp"), f, trFrame(v), sx, sy, sc)) lift = float(num(s, "dy", 4)), side = f;
+            if (drawTr(str(s, "sp"), f, trFrame(v), sx, sy, sc, num(s, "veh"))) lift = float(num(s, "dy", 4)), side = f;
         }
         // LR-152: in a fight being played the pawn falls, kneels and flashes as the rounds say
         FightPose fp;

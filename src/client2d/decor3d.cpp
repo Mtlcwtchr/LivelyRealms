@@ -417,6 +417,139 @@ void buildTree(Builder& B, const Json& p, Rng& r, std::uint32_t seed) {
 }
 
 // ---- the materials per pixel ---------------------------------------------------------------------
+// ---- LR-335: vessels (raft, boat, ship) -------------------------------------------------------------
+// a box from its centre, half sizes and a yaw about z
+Mesh boxMesh(V3 c, V3 h, double yaw = 0) {
+    Mesh m;
+    const double cy = std::cos(yaw), sy = std::sin(yaw);
+    for (int i = 0; i < 8; ++i) {
+        const V3 q{(i & 1 ? 1 : -1) * h.x, (i & 2 ? 1 : -1) * h.y, (i & 4 ? 1 : -1) * h.z};
+        m.v.push_back(c + V3{q.x * cy - q.y * sy, q.x * sy + q.y * cy, q.z});
+    }
+    m.t = {{0, 2, 3}, {0, 3, 1}, {4, 5, 7}, {4, 7, 6}, {0, 1, 5}, {0, 5, 4}, {2, 6, 7}, {2, 7, 3}, {0, 4, 6}, {0, 6, 2}, {1, 3, 7}, {1, 7, 5}};
+    return m;
+}
+
+// a hull along x: sections across it (a round-bottomed U), the sheer rising to the ends; `inner` the inside
+// (the planking seen over the gunwale). Length L, beam B, depth D, sheer S (how far the ends rise).
+void hullMesh(double L, double Bm, double D, double S, double fill, Mesh& outer, Mesh& inner) {
+    const int nx = 18, nk = 9;
+    auto sec = [&](int i, int k, bool in) {
+        const double t = double(i) / nx, u = double(k) / (nk - 1);   // u: 0 one gunwale .. 1 the other
+        const double xs = (t - 0.5) * L;
+        const double w = 0.5 * Bm * std::pow(std::max(0.0, std::sin(kPi * t)), fill) * (in ? 0.88 : 1.0);
+        const double ang = kPi * u;                                      // 0..pi round the bottom
+        const double top = D + S * std::pow(2 * std::abs(t - 0.5), 2.2);
+        const double bottom = in ? D * 0.18 : 0.0;
+        const double y = -std::cos(ang) * w;
+        const double z = top - (top - bottom) * std::pow(std::sin(ang), 0.7) * std::min(1.0, 0.25 + 4 * w / std::max(1e-6, Bm));
+        return V3{xs, y, z};
+    };
+    for (Mesh* m : {&outer, &inner}) {
+        const bool in = m == &inner;
+        for (int i = 0; i <= nx; ++i)
+            for (int k = 0; k < nk; ++k) m->v.push_back(sec(i, k, in));
+        for (int i = 0; i < nx; ++i)
+            for (int k = 0; k + 1 < nk; ++k) {
+                const std::uint32_t a = std::uint32_t(i * nk + k), b = a + 1, c = a + nk, d = c + 1;
+                if (in) m->t.push_back({a, d, b}), m->t.push_back({a, c, d});
+                else m->t.push_back({a, b, d}), m->t.push_back({a, d, c});
+            }
+    }
+}
+
+void buildVessel(Builder& B, const Json& p, Rng& r) {
+    const std::string form = str(p, "form", "boat");
+    const double k = range(p, "size", 1.0, r);
+    const int wood = B.mat(str(p, "material", "hull_wood")), dark = B.mat(str(p, "trim", "hull_dark"));
+    if (form == "raft") {
+        // logs side by side, two cross logs and lashings over them
+        const int n = int(std::lround(range(p, "logs", 6, r)));
+        const double L = range(p, "length", 3.2, r) * k, rad = 0.13 * k;
+        const int bark = B.mat(str(p, "bark", "bark"));
+        for (int i = 0; i < n; ++i) {
+            const double y = (i - (n - 1) / 2.0) * rad * 2.02, l = L * r.u(0.9, 1.05), dx = r.u(-0.08, 0.08) * k;
+            B.smooth(bark, tubeMesh({{-l / 2 + dx, y, rad}, {l / 2 + dx, y, rad}}, rad, {1, r.u(0.85, 1.0)}, 8));
+        }
+        const double half = n * rad;
+        for (double x : {-0.3 * L, 0.3 * L}) {
+            B.smooth(wood, tubeMesh({{x, -half - 0.05, 2.6 * rad}, {x, half + 0.05, 2.6 * rad}}, rad * 0.55, {1, 1}, 6));
+            for (int i = 0; i < n; i += 2)
+                B.flat(dark, boxMesh({x, (i - (n - 1) / 2.0) * rad * 2.02, 2.3 * rad}, {0.04 * k, 0.05 * k, rad * 0.9}));
+        }
+        if (num(p, "pole", 1) > 0)   // a pole lying across
+            B.smooth(wood, tubeMesh({{-0.45 * L, -half * 0.4, 3.4 * rad}, {0.5 * L, half * 0.6, 3.3 * rad}}, 0.025 * k, {1, 1}, 5));
+        return;
+    }
+    const bool ship = form == "ship";
+    const double L = range(p, "length", ship ? 12.0 : 4.2, r) * k, Bm = range(p, "beam", ship ? 3.0 : 1.2, r) * k;
+    const double D = range(p, "depth", ship ? 1.5 : 0.5, r) * k, S = range(p, "sheer", ship ? 1.2 : 0.3, r) * k;
+    Mesh outer, inner;
+    hullMesh(L, Bm, D, S, num(p, "fill", ship ? 0.45 : 0.55), outer, inner);
+    B.smooth(wood, outer);
+    B.smooth(dark, inner);
+    // the gunwale's rail
+    std::vector<V3> railL, railR;
+    for (int i = 1; i < 18; ++i) {
+        const double t = i / 18.0, w = 0.5 * Bm * std::pow(std::sin(kPi * t), num(p, "fill", ship ? 0.45 : 0.55));
+        const double z = D + S * std::pow(2 * std::abs(t - 0.5), 2.2);
+        railL.push_back({(t - 0.5) * L, w, z}), railR.push_back({(t - 0.5) * L, -w, z});
+    }
+    B.smooth(dark, tubeMesh(railL, 0.035 * k * (ship ? 2 : 1), {}, 5));
+    B.smooth(dark, tubeMesh(railR, 0.035 * k * (ship ? 2 : 1), {}, 5));
+    if (!ship) {
+        for (double x : {-0.15 * L, 0.18 * L})   // thwarts
+            B.flat(wood, boxMesh({x, 0, D * 0.75}, {0.1 * k, 0.5 * Bm * 0.85, 0.025 * k}));
+        for (int s : {-1, 1})                     // the oars shipped along the sides
+            B.smooth(dark, tubeMesh({{-0.4 * L, s * 0.32 * Bm, D * 0.95}, {0.35 * L, s * 0.36 * Bm, D * 0.98}}, 0.025 * k, {1, 1}, 5));
+        return;
+    }
+    // a ship: a deck, a stem post curling up, a mast with a yard and a square sail, oars along her side
+    B.flat(wood, boxMesh({0, 0, D * 0.85}, {0.38 * L, 0.5 * Bm * 0.82, 0.04 * k}));
+    std::vector<V3> stem;
+    for (int i = 0; i <= 8; ++i) {
+        const double a = i / 8.0 * kPi * 0.9;
+        stem.push_back({0.5 * L + 0.35 * k * std::sin(a), 0, D + S + 0.6 * k * (1 - std::cos(a))});
+    }
+    B.smooth(dark, tubeMesh(stem, 0.09 * k, {}, 6));
+    const double mastH = range(p, "mast", 7.0, r) * k;
+    B.smooth(dark, tubeMesh({{0.05 * L, 0, D * 0.8}, {0.05 * L, 0, D + mastH}}, 0.1 * k, {1, 0.7}, 8));
+    const double yard = 0.45 * Bm + 1.6 * k, sailTop = D + mastH * 0.92, sailLow = D + mastH * 0.3;
+    B.smooth(dark, tubeMesh({{0.05 * L + 0.15 * k, -yard, sailTop}, {0.05 * L + 0.15 * k, yard, sailTop}}, 0.06 * k, {}, 6));
+    Mesh sail;
+    const int sw = 8, sh = 6;
+    for (int j = 0; j <= sh; ++j)
+        for (int i = 0; i <= sw; ++i) {
+            const double u = double(i) / sw, v = double(j) / sh;
+            const double belly = 0.6 * k * std::sin(kPi * u) * std::sin(kPi * (0.15 + 0.85 * v));
+            sail.v.push_back({0.05 * L + 0.2 * k + belly, -yard + 2 * yard * u, sailTop - (sailTop - sailLow) * v});
+        }
+    for (int j = 0; j < sh; ++j)
+        for (int i = 0; i < sw; ++i) {
+            const std::uint32_t a = std::uint32_t(j * (sw + 1) + i), b = a + 1, c = a + std::uint32_t(sw + 1), d = c + 1;
+            sail.t.push_back({a, c, d}), sail.t.push_back({a, d, b});
+            sail.t.push_back({a, d, c}), sail.t.push_back({a, b, d});   // both faces show
+        }
+    B.smooth(B.mat(str(p, "sail", "sail")), sail);
+    const int oars = int(std::lround(range(p, "oars", 6, r)));
+    for (int s : {-1, 1})
+        for (int i = 0; i < oars; ++i) {
+            const double x = (-0.3 + 0.6 * i / std::max(1, oars - 1)) * L;
+            const double w = 0.5 * Bm * std::pow(std::sin(kPi * (x / L + 0.5)), 0.45);
+            B.smooth(dark, tubeMesh({{x, s * (w - 0.1 * k), D + 0.05 * k}, {x - 0.4 * k, s * (w + 1.9 * k), 0.05 * k}}, 0.035 * k, {1, 1}, 4));
+        }
+    // round shields along the rail
+    const int sm = B.mat(str(p, "shield", "shield"));
+    for (int s : {-1, 1})
+        for (int i = 0; i < oars; ++i) {
+            const double x = (-0.27 + 0.6 * i / std::max(1, oars - 1)) * L;
+            const double w = 0.5 * Bm * std::pow(std::sin(kPi * (x / L + 0.5)), 0.45);
+            Mesh d = icosphere(1);
+            for (V3& v : d.v) v = V3{x, s * (w + 0.04 * k), D + 0.12 * k} + V3{v.x * 0.32 * k, v.y * 0.05 * k, v.z * 0.32 * k};
+            B.smooth(sm, d);
+        }
+}
+
 struct MatShader : pawn3d::Shader {
     const std::vector<const Material*>* mats = nullptr;
     V3 off;   // the instance's own shift of the patterns
@@ -492,7 +625,8 @@ Kit loadKit(const Json& j) {
         kd.type = str(v, "type", "");
         kd.p = v;
         kd.variants = std::clamp(int(num(v, "variants", 0)), 0, 1024);
-        if (kd.type == "rock" || kd.type == "scatter" || kd.type == "bush" || kd.type == "tree") k.kinds[name] = std::move(kd);
+        if (kd.type == "rock" || kd.type == "scatter" || kd.type == "bush" || kd.type == "tree" || kd.type == "vessel")
+            k.kinds[name] = std::move(kd);
     }
     return k;
 }
@@ -507,6 +641,7 @@ bool build(const Kit& kit, const std::string& kind, std::uint32_t seed, Built& o
     if (k.type == "rock") buildRock(B, k.p, r);
     else if (k.type == "scatter") buildScatter(B, k.p, r);
     else if (k.type == "bush") buildBush(B, k.p, r, seed);
+    else if (k.type == "vessel") buildVessel(B, k.p, r);   // LR-335
     else buildTree(B, k.p, r, seed);
     out = Built{};
     out.turn = num(k.p, "turn", 1.0) > 0 ? r.u(0, 2 * kPi) : 0.0;

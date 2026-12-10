@@ -42,7 +42,7 @@ TEST(lr_decor3d_every_kind_builds_and_bakes) {
         CHECK(b.triangles() > 50);
         const d3::Picture p = d3::bake(kit(), name, d3::variantSeed(name, 0), cam());
         CHECK(p.size > 4);
-        CHECK(p.size <= (k.type == "tree" ? 254 : 128));   // the client's atlas cells
+        CHECK(p.size <= (k.type == "vessel" ? 510 : k.type == "tree" ? 254 : 128));   // the client's atlas cells (LR-335: a ship 512)
         CHECK(opaque(p) > 8);
         if (p.size <= 4) std::cerr << "decor3d: " << name << " baked nothing\n";
     }
@@ -153,4 +153,46 @@ TEST(lr_decor3d_snowy_pictures_and_sway) {
     }
     CHECK(d3::sways(kit(), "oak") && d3::sways(kit(), "bush_myrtle") && d3::sways(kit(), "spruce"));
     CHECK(!d3::sways(kit(), "boulder") && !d3::sways(kit(), "pebbles") && !d3::sways(kit(), "nothing"));
+}
+
+// LR-335: raft, boat and ship (decor3d.json type "vessel"): every variant fits the client's atlas cells (a raft
+// and a boat the big one, a ship the huge one), sizes follow the data, side-on (turn 0: longer than tall for the
+// small ones, the bow east), each variant its own.
+TEST(lr_decor3d_vessels) {
+    const p3::Camera c = cam();
+    for (const char* name : {"raft", "boat", "ship"}) {
+        CHECK(kit().has(name));
+        CHECK(kit().kinds.at(name).type == "vessel");
+        std::set<std::vector<p3::Rgba>> seen;
+        const int V = kit().variantsOf(name);
+        for (int v = 0; v < V; ++v) {
+            d3::Built b;
+            CHECK(d3::build(kit(), name, d3::variantSeed(name, v), b));
+            CHECK(b.turn == 0.0);   // side-on: the client mirrors her for the west
+            const d3::Picture p = d3::bake(kit(), name, d3::variantSeed(name, v), c);
+            CHECK(p.size > 8);
+            CHECK(p.size <= (std::string(name) == "ship" ? 510 : 256));
+            seen.insert(p.px);
+            int x0 = p.size, x1 = -1, y0 = p.size;
+            for (int y = 0; y < p.size; ++y)
+                for (int x = 0; x < p.size; ++x)
+                    if (p.px[std::size_t(y) * std::size_t(p.size) + std::size_t(x)] >> 24) x0 = std::min(x0, x), x1 = std::max(x1, x), y0 = std::min(y0, y);
+            const double wide = double(x1 - x0 + 1) / kit().ppm, tall = double(p.size - y0) / kit().ppm;
+            if (std::string(name) == "raft") CHECK(wide > 2.4 && wide < 4.2 && tall < 1.6);
+            if (std::string(name) == "boat") CHECK(wide > 3.2 && wide < 5.4 && tall < 2.2);
+            if (std::string(name) == "ship") CHECK(wide > 10 && wide < 16 && tall > 6 && tall < 14);   // the mast
+            if (std::string(name) != "ship") CHECK(wide > tall);
+        }
+        CHECK(int(seen.size()) == V);
+    }
+    // the ship's stem curls up at her bow, east: the highest opaque pixel right of the mast's column
+    d3::Built b;
+    CHECK(d3::build(kit(), "ship", d3::variantSeed("ship", 0), b));
+    float bowZ = -1, sternZ = -1;
+    for (const auto& pr : b.model.meshes[0])
+        for (std::size_t i = 0; i + 2 < pr.pos.size(); i += 3) {
+            if (pr.pos[i] > 4) bowZ = std::max(bowZ, pr.pos[i + 1]);   // glTF: y up
+            if (pr.pos[i] < -4) sternZ = std::max(sternZ, pr.pos[i + 1]);
+        }
+    CHECK(bowZ > sternZ + 0.3f);
 }
