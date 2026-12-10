@@ -55,6 +55,8 @@ struct Kit {
     double ppm = 32;                // pixels per metre of the pictures (the art's scale)
     double pitchDeg = 38;           // the camera when the client has no 3D view of its own
     int variants = 32;              // pictures per kind (a place picks one by its hash)
+    int impostorGrid = 16;          // LR-359: the free camera's frames, n x n over the hemisphere (impostor2d)
+    int impostorMax = 3000;         // LR-359: baked frames kept before the cache starts again
     std::vector<Rgba> snow;         // the snowy pictures: these tones lie where the surface faces up (+ noise)
     double snowThr = 0.3;
     bool has(const std::string& kind) const { return kinds.count(kind) != 0; }

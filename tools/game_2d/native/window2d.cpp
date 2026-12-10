@@ -52,6 +52,7 @@
 #include "client2d/build3d.hpp"
 #include "client2d/control2d.hpp"
 #include "client2d/nature_place.hpp"
+#include "client2d/impostor2d.hpp"
 #include "client2d/tight2d.hpp"
 #include "engine/ui/font.hpp"
 #include "engine/ui/ui.hpp"
@@ -1315,6 +1316,7 @@ struct Window::Impl : Ctx {
         SDL_RenderTexture(ren, menuBg, nullptr, &d);
     }
     bool dragging = false;
+    bool orbiting = false;   // LR-359: Alt + the middle button: the free camera turns and tilts
     float dragX = 0, dragY = 0;
     double dragCamX = 0, dragCamY = 0;
     bool clickedWorld = false, rclickedWorld = false;
@@ -1631,6 +1633,12 @@ struct Window::Impl : Ctx {
     // once a frame before drawing the map: the camera's ground and the heights round it
     void frame3d(double dt) {
         if (v3.step(dt)) { /* turning */ }
+        if (v3.freeCam && use3d() && !ui.typing()) {   // LR-359: the free camera's held keys
+            const bool* ks = SDL_GetKeyboardState(nullptr);
+            const int turnDir = int(ks[SDL_SCANCODE_PERIOD]) - int(ks[SDL_SCANCODE_COMMA]);
+            const int tiltDir = int(ks[SDL_SCANCODE_PAGEUP]) - int(ks[SDL_SCANCODE_PAGEDOWN]);
+            if (turnDir || tiltDir) v3.freeHold(turnDir, tiltDir, dt);
+        }
         if (heights.empty()) return;
         const double want = [&] {
             const auto it = heights.find((long long)int(std::floor(camX / CH)) * 65536 + int(std::floor(camY / CH)));
@@ -2425,6 +2433,7 @@ struct Window::Impl : Ctx {
     void d3Clear() {
         d3Atlas.clear(), d3BigAtlas.clear(), d3HugeAtlas.clear();
         d3Pending.clear();
+        d3Last.clear();
         ++d3Gen, ++d3Done;   // pictures still being baked for the old data are dropped
     }
     bool d3Has(const std::string& n) const {
@@ -2442,19 +2451,35 @@ struct Window::Impl : Ctx {
         if (use3d()) cam.pR = v3.pR, cam.pH = v3.pH, cam.dR = v3.dR, cam.dH = v3.dH;   // the 3D view's own projection
         return cam;
     }
-    Sprite d3Sprite(const std::string& name, bool snow = false) {
-        const std::string key = snow ? name + "~snow" : name;
-        if (const Sprite* s = d3Atlas.find(key)) return *s;
-        if (const Sprite* s = d3BigAtlas.find(key)) return *s;
-        if (const Sprite* s = d3HugeAtlas.find(key)) return *s;
+    // LR-359: the impostor frame the camera looks from now (impostor2d): its turn and its screen pitch; the flat
+    // view has one frame (-1, the camera as it is)
+    // a mirrored place shows the mirror of the frame from the other side, so it turns the right way too
+    int d3Frame(bool mirrored = false) const {
+        if (!use3d()) return -1;
+        return lr::impostor::frameOf({d3Kit->impostorGrid}, mirrored ? v3.yaw : -v3.yaw, lr::impostor::screenPitch(d3Camera()));
+    }
+    std::unordered_map<std::string, Sprite> d3Last;   // LR-359: a picture's last frame shown (while the new one bakes)
+    Sprite d3Sprite(const std::string& name, bool snow = false, bool mirrored = false) {
+        const std::string base = snow ? name + "~snow" : name;
+        const int f = d3Frame(mirrored);
+        const std::string key = f < 0 ? base : base + "@" + std::to_string(f);
+        auto found = [&](const Sprite& s) {
+            d3Last[base + (mirrored ? "~m" : "")] = s;
+            return s;
+        };
+        if (const Sprite* s = d3Atlas.find(key)) return found(*s);
+        if (const Sprite* s = d3BigAtlas.find(key)) return found(*s);
+        if (const Sprite* s = d3HugeAtlas.find(key)) return found(*s);
         std::string kind;
         int v = 0;
         if (!lr::decor3d::parseName(name, kind, v) || !d3Kit->has(kind)) return {};
         if (!d3Pending.count(key)) {
             d3Pending.insert(key);
-            d3Worker.post({key, kind, d3Gen, lr::decor3d::variantSeed(kind, v), d3Kit, d3Camera(), snow});
+            const lr::pawn3d::Camera cam = f < 0 ? d3Camera() : lr::impostor::frameCamera({d3Kit->impostorGrid}, f, d3Camera());
+            d3Worker.post({key, kind, d3Gen, lr::decor3d::variantSeed(kind, v), d3Kit, cam, snow});
         }
-        return snow ? d3Sprite(name, false) : Sprite{};   // the snowy one baking: the bare one meanwhile
+        if (const auto it = d3Last.find(base + (mirrored ? "~m" : "")); it != d3Last.end()) return it->second;   // the frame before, until this one is baked
+        return snow ? d3Sprite(name, false, mirrored) : Sprite{};   // the snowy one baking: the bare one meanwhile
     }
     static bool isD3(const std::string& n) { return n.rfind("p3:", 0) == 0; }
     // LR-268: bushes and trees of decor3d sway in the wind like the drawn ones; stones do not
@@ -2464,10 +2489,13 @@ struct Window::Impl : Ctx {
         return isD3(n) && lr::decor3d::parseName(n, kind, v) && lr::decor3d::sways(*d3Kit, kind);
     }
     void d3Take() {
-        // the view's pitch changed: every picture is baked again for it
+        // the view's scale changed (LR-359: not its turn or tilt, those are the impostor frames): every picture
+        // is baked again; the flat view keys its one camera whole
         KeyMix ck;
         const lr::pawn3d::Camera cam = d3Camera();
-        ck.d(cam.pR).d(cam.pH).d(cam.dR).d(cam.dH);
+        if (use3d()) ck.d(std::hypot(cam.pR, cam.pH)).d(std::hypot(cam.dR, cam.dH)) << std::uint64_t(d3Kit->impostorGrid);
+        else ck.d(cam.pR).d(cam.pH).d(cam.dR).d(cam.dH);
+        if (d3Atlas.count() + d3BigAtlas.count() + d3HugeAtlas.count() > std::size_t(d3Kit->impostorMax)) d3Clear();   // a long session
         if (ck.k != d3CamKey) {
             if (d3CamKey) d3Clear();
             d3CamKey = ck.k;
@@ -2527,6 +2555,7 @@ struct Window::Impl : Ctx {
         // the camera: the 3D view's own numbers (pawns, relief and houses in one projection), else a pitch
         lr::pawn3d::Camera cam = lr::pawn3d::Camera::pitch(P3.value("camera", Json::object()).value("pitch_deg", 56.0), ppm);
         if (use3d()) cam.pR = v3.pR, cam.pH = v3.pH, cam.dR = v3.dR, cam.dH = v3.dH;
+        if (use3d()) cam = lr::impostor::snapPitch(cam, P3.value("pitch_step_deg", 5.0));   // LR-359: the free tilt in steps (the cache)
         const double c = use3d() ? v3.c : 1.0, s = use3d() ? v3.s : 0.0;
         const double fx = v.hx * c - v.hy * s, fy = v.hx * s + v.hy * c;   // the heading on the screen (as sideOf)
         const int dirs = std::max(4, P3.value("dirs", 16));
@@ -4817,6 +4846,10 @@ struct Window::Impl : Ctx {
         v3.oblGround = j.value("ground_px", 0.0) / T, v3.oblHeight = j.value("height_px", 0.0) / T;   // LR-180: the oblique view
         v3.stepDeg = j.value("turn_step_deg", d.stepDeg);
         v3.turnDegS = j.value("turn_speed_deg_s", d.turnDegS);
+        v3.freeCam = j.value("free_camera", d.freeCam);   // LR-359
+        v3.pitchMinDeg = j.value("pitch_min_deg", d.pitchMinDeg), v3.pitchMaxDeg = j.value("pitch_max_deg", d.pitchMaxDeg);
+        v3.tiltDegS = j.value("tilt_speed_deg_s", d.tiltDegS), v3.orbitDegPx = j.value("orbit_deg_px", d.orbitDegPx);
+        if (!v3.freeCam) v3.tilt = -1;
         v3.ambient = j.value("ambient", d.ambient);
         v3.diffuse = j.value("diffuse", d.diffuse);
         v3.shadeMin = j.value("shade_min", d.shadeMin);
@@ -6157,7 +6190,7 @@ struct Window::Impl : Ctx {
                 } else {
                     const std::string& nm = *it.decor->sprite;
                     const bool d3 = isD3(nm);
-                    Sprite sp = d3 ? d3Sprite(nm, it.decor->snow || seasonSnow) : sprite(nm);   // LR-268
+                    Sprite sp = d3 ? d3Sprite(nm, it.decor->snow || seasonSnow, it.decor->flip) : sprite(nm);   // LR-268
                     if ((it.decor->snow || seasonSnow) && sp.tex == artTex && artSnowTex) sp.tex = artSnowTex;
                     const SDL_FRect d = uprightRect(sp, fx, fy, float(sc) * it.decor->scale);
                     const SDL_FRect dd{d.x, d.y + float(sc) - float(sc) * it.decor->scale, d.w, d.h};   // the foot stays where it was
@@ -6570,7 +6603,7 @@ struct Window::Impl : Ctx {
                 }
             } else {
                 const bool d3 = isD3(*d.sprite);
-                Sprite sp = d3 ? d3Sprite(*d.sprite, d.snow || seasonSnow) : sprite(*d.sprite);   // LR-268: a snowy picture of its own
+                Sprite sp = d3 ? d3Sprite(*d.sprite, d.snow || seasonSnow, d.flip) : sprite(*d.sprite);   // LR-268: a snowy picture of its own
                 if (!sp.tex) continue;
                 const bool art = sp.tex == artTex || sp.tex == artSnowTex;
                 if ((d.snow || seasonSnow) && sp.tex == artTex && artSnowTex) sp.tex = artSnowTex;
@@ -10291,8 +10324,12 @@ struct Window::Impl : Ctx {
         case SDL_SCANCODE_F3: glyphs = !glyphs; return true;
         case SDL_SCANCODE_V:                                          // LR-178: 3D / flat (V is the rail's settlement in HUD v2)
         case SDL_SCANCODE_F4: v3.enabled = !v3.enabled; return true;
-        case SDL_SCANCODE_COMMA: v3.turn(-1); return true;              // LR-178: turn the camera
-        case SDL_SCANCODE_PERIOD: v3.turn(1); return true;
+        case SDL_SCANCODE_COMMA:                                        // LR-178: turn the camera (LR-359: free - held, frame3d)
+            if (!v3.freeCam) v3.turn(-1);
+            return true;
+        case SDL_SCANCODE_PERIOD:
+            if (!v3.freeCam) v3.turn(1);
+            return true;
         case SDL_SCANCODE_F: follow = lr::client2d::cameraFollowAfter(follow, lr::client2d::CamEvent::Toggle, selId >= 0 || me >= 0); return true;
         case SDL_SCANCODE_F11: toggleFullscreen(); return true;
         case SDL_SCANCODE_ESCAPE:
@@ -10418,7 +10455,10 @@ struct Window::Impl : Ctx {
             case SDL_EVENT_MOUSE_MOTION:
                 in.mouseX = e.motion.x * mouseK;
                 in.mouseY = e.motion.y * mouseK;
-                if (dragging) {
+                if (orbiting) {   // LR-359: Alt + the middle button turns and tilts the free camera
+                    v3.freeMove((in.mouseX - dragX) * v3.orbitDegPx, (in.mouseY - dragY) * v3.orbitDegPx);
+                    dragX = in.mouseX, dragY = in.mouseY;
+                } else if (dragging) {
                     double dx = (in.mouseX - dragX) / tilePx(), dy = (in.mouseY - dragY) / tilePx();
                     if (use3d()) v3.screenDirToWorld(dx, dy / v3.sp, dx, dy);   // LR-178: the turned, tilted camera
                     camX = dragCamX - dx;
@@ -10442,14 +10482,15 @@ struct Window::Impl : Ctx {
                     else rclickedWorld = true, clickX = mx, clickY = my;
                 } else if (e.button.button == SDL_BUTTON_MIDDLE) {
                     in.middleDown = true;
-                    startDrag(mx, my);
+                    if (altDown && v3.freeCam && use3d()) orbiting = true, dragX = mx, dragY = my;
+                    else startDrag(mx, my);
                 }
                 break;
             }
             case SDL_EVENT_MOUSE_BUTTON_UP:
                 if (e.button.button == SDL_BUTTON_LEFT) in.down = false, in.released = true;
                 if (e.button.button == SDL_BUTTON_RIGHT) in.rightDown = false, dragging = false;
-                if (e.button.button == SDL_BUTTON_MIDDLE) in.middleDown = false, dragging = false;
+                if (e.button.button == SDL_BUTTON_MIDDLE) in.middleDown = false, dragging = false, orbiting = false;
                 break;
             case SDL_EVENT_MOUSE_WHEEL: in.wheel += e.wheel.y; break;
             default: break;
