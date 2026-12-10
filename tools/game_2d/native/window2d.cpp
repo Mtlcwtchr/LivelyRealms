@@ -3397,7 +3397,13 @@ struct Window::Impl : Ctx {
         atlas.clear();
         bigAtlas.clear();
         tileStones.clear();
-        for (auto& [k, c] : chunks) repaint(c);
+        // LR-355: a chunk's decor points into the scatter rules just reloaded (the setting's own sprites_2d,
+        // a hot reload): it is laid out again, never drawn (its shadows, its trees) from the old rules
+        for (auto& [k, c] : chunks) {
+            repaint(c);
+            c.decor.clear(), c.critters.clear(), c.grass.clear();
+            c.scattered = false;
+        }
         std::cout << "window: data reloaded" << std::endl;
     }
 
