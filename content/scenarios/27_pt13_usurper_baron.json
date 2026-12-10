@@ -1,0 +1,51 @@
+{
+ "id": "pt13_usurper_baron",
+ "_doc": "Отыгрыш 13: мятежник-барон. Агитация, подкуп голосов и переворот: власть должна перейти по голосам и силе.",
+ "playthrough": 13,
+ "setting": "средневековье (замок)",
+ "archetype": {
+  "name": "амбициозный интриган",
+  "style": "льстит, подкупает, избегает прямого боя, ждёт момента"
+ },
+ "seed": 19,
+ "start": {
+  "backstory": "ex_soldier"
+ },
+ "bind": {
+  "ruler": {
+   "pick": "adult",
+   "not_of": "$me"
+  }
+ },
+ "setup": [
+  {
+   "put": {
+    "near": "$ruler",
+    "m": 1.2
+   }
+  }
+ ],
+ "steps": [
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "seize_power",
+    "target": "$ruler"
+   },
+   "result": "ok"
+  },
+  {
+   "until": [
+    {
+     "chronicle": "chronicle.gov.coup"
+    }
+   ],
+   "within_hours": 24,
+   "every": 2
+  }
+ ],
+ "known_failure": {
+  "jira": "LR-348",
+  "why": "переворот одиночки без поддержки не даёт хроники"
+ }
+}

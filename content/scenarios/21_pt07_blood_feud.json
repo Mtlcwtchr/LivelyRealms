@@ -1,0 +1,90 @@
+{
+ "id": "pt07_blood_feud",
+ "_doc": "Отыгрыш 7: кровная месть. Публично обвинить и напасть; род отвечает. Тайно выследить нельзя.",
+ "playthrough": 7,
+ "setting": "mythic (Север)",
+ "archetype": {
+  "name": "гордый мститель",
+  "style": "немногословен, помнит обиды, не прощает при свидетелях"
+ },
+ "seed": 11,
+ "start": {
+  "backstory": "hunter"
+ },
+ "bind": {
+  "killer": {
+   "pick": "adult",
+   "not_of": "$me"
+  }
+ },
+ "setup": [
+  {
+   "put": {
+    "near": "$killer",
+    "m": 1.2
+   }
+  }
+ ],
+ "steps": [
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "accuse_publicly",
+    "target": "$killer"
+   },
+   "result": "ok"
+  },
+  {
+   "until": [
+    {
+     "memory": "saw_accusation",
+     "who": "any"
+    }
+   ],
+   "within_hours": 1
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "attack",
+    "target": "$killer"
+   },
+   "result": "ok"
+  },
+  {
+   "until": [
+    {
+     "memory": "attacked",
+     "who": "any"
+    }
+   ],
+   "within_hours": 1
+  },
+  {
+   "until": [
+    {
+     "tally": "raid",
+     ">=": 1
+    },
+    {
+     "tally": "attack",
+     ">=": 2
+    }
+   ],
+   "within_hours": 72,
+   "every": 6
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "stalk",
+    "target": "$killer"
+   },
+   "result": "ok"
+  }
+ ],
+ "known_failure": {
+  "jira": "LR-327",
+  "why": "скрытных действий (выследить: stalk) нет"
+ }
+}

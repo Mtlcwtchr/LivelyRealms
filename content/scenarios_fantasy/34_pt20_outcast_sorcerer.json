@@ -1,0 +1,40 @@
+{
+ "id": "pt20_outcast_sorcerer",
+ "_doc": "Отыгрыш 20: колдун-изгой (LR_SETTING=fantasy). Магия, обучение ученика; общество судит по законам культуры.",
+ "playthrough": 20,
+ "setting": "fantasy",
+ "archetype": {
+  "name": "скрытный любознательный",
+  "style": "говорит уклончиво, подмечает чужие слабости, о себе не рассказывает"
+ },
+ "seed": 29,
+ "start": {
+  "backstory": "herbalist"
+ },
+ "steps": [
+  {
+   "do": "magic_learn",
+   "args": {},
+   "result": "ok"
+  },
+  {
+   "do": "magic_cast",
+   "args": {},
+   "result": "ok"
+  },
+  {
+   "until": [
+    {
+     "memory": "used_magic",
+     "who": "$me"
+    }
+   ],
+   "within_hours": 6,
+   "every": 1
+  }
+ ],
+ "known_failure": {
+  "jira": "LR-348",
+  "why": "колдуну-изгою не у кого учиться: magic_learn rejected:cannot_learn, нужен путь самоучки"
+ }
+}

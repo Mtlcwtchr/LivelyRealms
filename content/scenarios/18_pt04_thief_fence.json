@@ -1,0 +1,109 @@
+{
+ "id": "pt04_thief_fence",
+ "_doc": "Отыгрыш 4: вор и скупщик. Кража на глазах у свидетеля; ответ мира: дело, обвинение. Подбросить улику сопернику нельзя.",
+ "playthrough": 4,
+ "setting": "mythic (Эллада, порт)",
+ "archetype": {
+  "name": "азартный авантюрист",
+  "style": "быстр на руку, любит риск, врёт без дрожи, жалеет только о прошлой неудаче"
+ },
+ "seed": 11,
+ "start": {
+  "backstory": "vagrant"
+ },
+ "bind": {
+  "mark": {
+   "pick": "adult",
+   "not_of": "$me"
+  }
+ },
+ "setup": [
+  {
+   "give": {
+    "who": "$mark",
+    "items": {
+     "berries": 3
+    }
+   }
+  },
+  {
+   "set_skill": {
+    "stealth": 1.0
+   }
+  },
+  {
+   "bind": {
+    "witness": {
+     "pick": "adult",
+     "not_of": "$me",
+     "not": [
+      "$mark"
+     ],
+     "near": "$mark"
+    }
+   }
+  },
+  {
+   "put": {
+    "near": "$mark",
+    "m": 1.2
+   }
+  },
+  {
+   "put": {
+    "who": "$witness",
+    "near": "$mark",
+    "m": -2.0
+   }
+  }
+ ],
+ "steps": [
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "pickpocket",
+    "target": "$mark",
+    "params": {
+     "item": "berries"
+    }
+   },
+   "result": "ok"
+  },
+  {
+   "until": [
+    {
+     "fact": "theft",
+     "doer": "$me",
+     "victim": "$mark",
+     "witnessed": true
+    }
+   ],
+   "within_hours": 1
+  },
+  {
+   "until": [
+    {
+     "tally": "accuse_publicly",
+     ">=": 1
+    }
+   ],
+   "within_hours": 72,
+   "every": 6
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "plant_evidence",
+    "target": "$witness",
+    "params": {
+     "item": "berries"
+    }
+   },
+   "result": "ok"
+  }
+ ],
+ "known_failure": {
+  "jira": "LR-327",
+  "why": "подбросить улику (plant_evidence) нельзя; скрытных действий нет"
+ }
+}

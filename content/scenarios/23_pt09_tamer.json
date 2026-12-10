@@ -1,0 +1,21 @@
+{
+ "id": "pt09_tamer",
+ "_doc": "Отыгрыш 9: дрессировщик. Поймать детёныша, кормить с руки, выучить команду.",
+ "playthrough": 9,
+ "setting": "mythic (степь)",
+ "archetype": {
+  "name": "терпеливый наблюдатель",
+  "style": "подолгу молчит рядом со зверем, не повышает голос"
+ },
+ "seed": 17,
+ "start": {
+  "backstory": "hunter"
+ },
+ "steps": [
+  {
+   "do": "beast_catch_quote",
+   "args": {},
+   "result": "ok"
+  }
+ ]
+}

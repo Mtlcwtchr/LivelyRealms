@@ -1,0 +1,123 @@
+{
+ "id": "pt05_prophet",
+ "_doc": "Отыгрыш 5: пророк. Рассказать, благословить, позвать трёх за собой; общины с уставом нет.",
+ "playthrough": 5,
+ "setting": "mythic (Нил)",
+ "archetype": {
+  "name": "харизматичный фанатик",
+  "style": "говорит пророчески, зовёт за собой, все несогласные для него слепцы"
+ },
+ "seed": 11,
+ "start": {
+  "backstory": "novice"
+ },
+ "bind": {
+  "a": {
+   "pick": "adult",
+   "not_of": "$me"
+  },
+  "b": {
+   "pick": "adult",
+   "not_of": "$me",
+   "not": [
+    "$a"
+   ]
+  },
+  "c": {
+   "pick": "adult",
+   "not_of": "$me",
+   "not": [
+    "$a",
+    "$b"
+   ]
+  }
+ },
+ "setup": [
+  {
+   "put": {
+    "near": "$a",
+    "m": 1.2
+   }
+  },
+  {
+   "put": {
+    "who": "$b",
+    "near": "$a",
+    "m": 2.0
+   }
+  },
+  {
+   "put": {
+    "who": "$c",
+    "near": "$a",
+    "m": -2.0
+   }
+  }
+ ],
+ "steps": [
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "tell_story",
+    "target": "$a"
+   },
+   "result": "ok"
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "bless",
+    "target": "$a"
+   },
+   "result": "ok"
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "invite_follow",
+    "target": "$a"
+   },
+   "result": "ok"
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "invite_follow",
+    "target": "$b"
+   },
+   "result": "ok"
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "invite_follow",
+    "target": "$c"
+   },
+   "result": "ok"
+  },
+  {
+   "until": [
+    {
+     "tally": "invite_follow",
+     ">=": 3
+    }
+   ],
+   "within_hours": 1
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "found_order",
+    "target": "$a",
+    "params": {
+     "name": "order"
+    }
+   },
+   "result": "ok"
+  }
+ ],
+ "known_failure": {
+  "jira": "LR-332",
+  "why": "сущности «община/культ» с уставом и казной нет (found_order)"
+ }
+}

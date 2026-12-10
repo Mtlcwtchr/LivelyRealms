@@ -1,0 +1,82 @@
+{
+ "id": "pt02_ambitious_smith",
+ "_doc": "Отыгрыш 2: амбициозный кузнец. Подсмотреть приём у мастера и тренироваться; навык растёт. Хода «наняться к мастеру» нет в каталоге (LR-331).",
+ "playthrough": 2,
+ "setting": "mythic (Двуречье)",
+ "archetype": {
+  "name": "перфекционист-карьерист",
+  "style": "упрям, горд, подсматривает приёмы, сравнивает себя с лучшим мастером"
+ },
+ "seed": 11,
+ "start": {
+  "backstory": "smith_apprentice"
+ },
+ "bind": {
+  "master": {
+   "pick": "adult",
+   "not_of": "$me",
+   "skill": "smithing"
+  }
+ },
+ "setup": [
+  {
+   "put": {
+    "near": "$master",
+    "m": 1.2
+   }
+  }
+ ],
+ "steps": [
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "observe_work",
+    "target": "$master",
+    "params": {
+     "skill": "smithing"
+    }
+   },
+   "result": "ok"
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "practice_skill",
+    "params": {
+     "skill": "smithing"
+    }
+   },
+   "result": "ok"
+  },
+  {
+   "until": [
+    {
+     "skill": "smithing",
+     "rise": true
+    }
+   ],
+   "within_hours": 24,
+   "every": 2,
+   "each": [
+    {
+     "put": {
+      "near": "$master",
+      "m": 1.2
+     }
+    }
+   ]
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "offer_labor",
+    "target": "$master"
+   },
+   "result": "ok"
+  }
+ ],
+ "known_failure": {
+  "jira": "LR-331",
+  "why": "хода «предложить себя в работники» (offer_labor) в каталоге нет"
+ }
+}

@@ -1,0 +1,79 @@
+{
+ "id": "pt08_bard",
+ "_doc": "Отыгрыш 8: бард-странник. Рассказывать, шутить, хвалить; хода «играть и петь за монету» нет.",
+ "playthrough": 8,
+ "setting": "mythic (леса)",
+ "archetype": {
+  "name": "весёлый болтун-артист",
+  "style": "шутит, перебивает, преувеличивает, любит публику"
+ },
+ "seed": 11,
+ "start": {
+  "backstory": "peasant"
+ },
+ "bind": {
+  "a": {
+   "pick": "adult",
+   "not_of": "$me"
+  }
+ },
+ "setup": [
+  {
+   "put": {
+    "near": "$a",
+    "m": 1.2
+   }
+  }
+ ],
+ "steps": [
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "tell_story",
+    "target": "$a"
+   },
+   "result": "ok"
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "joke",
+    "target": "$a"
+   },
+   "result": "ok"
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "compliment",
+    "target": "$a"
+   },
+   "result": "ok"
+  },
+  {
+   "until": [
+    {
+     "memory": "good_chat",
+     "who": "$a",
+     "about": "$me"
+    }
+   ],
+   "within_hours": 2
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "perform_song",
+    "target": "$a",
+    "params": {
+     "item": "lyre"
+    }
+   },
+   "result": "ok"
+  }
+ ],
+ "known_failure": {
+  "jira": "LR-336",
+  "why": "действий «играть/петь» и награды за выступление нет"
+ }
+}

@@ -1,0 +1,41 @@
+{
+ "id": "pt06_orphan_heir",
+ "_doc": "Отыгрыш 6: сирота-ученик. Попроситься в подмастерья; мастер принимает, ученик учится.",
+ "playthrough": 6,
+ "setting": "mythic (Эллада)",
+ "archetype": {
+  "name": "робкий старательный",
+  "style": "тихий, угождает, терпеливо учится, боится потерять место"
+ },
+ "seed": 13,
+ "start": {
+  "backstory": "peasant"
+ },
+ "bind": {
+  "master": {
+   "pick": "adult",
+   "not_of": "$me",
+   "skill": "pottery"
+  }
+ },
+ "setup": [
+  {
+   "put": {
+    "near": "$master",
+    "m": 1.2
+   }
+  }
+ ],
+ "steps": [
+  {
+   "do": "apprentice_ask",
+   "args": {
+    "master": "$master"
+   },
+   "result": "ok"
+  },
+  {
+   "run_hours": 6
+  }
+ ]
+}

@@ -1,0 +1,93 @@
+{
+ "id": "pt03_moneylender",
+ "_doc": "Отыгрыш 3: ростовщик. Дать в долг, взыскать; у должника растёт неприязнь. Залога и расписки с условиями нет.",
+ "playthrough": 3,
+ "setting": "mythic (Нил)",
+ "archetype": {
+  "name": "холодный расчётливый",
+  "style": "говорит спокойно, считает, давит условиями, не повышает голос"
+ },
+ "seed": 11,
+ "start": {
+  "backstory": "trader"
+ },
+ "bind": {
+  "debtor": {
+   "pick": "adult",
+   "not_of": "$me"
+  }
+ },
+ "setup": [
+  {
+   "give": {
+    "items": {
+     "coin": 40
+    }
+   }
+  },
+  {
+   "put": {
+    "near": "$debtor",
+    "m": 1.2
+   }
+  }
+ ],
+ "steps": [
+  {
+   "run_ticks": 1
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "lend",
+    "target": "$debtor",
+    "params": {
+     "item": "coin"
+    }
+   },
+   "result": "ok"
+  },
+  {
+   "until": [
+    {
+     "tally": "lend",
+     ">=": 1
+    }
+   ],
+   "within_hours": 1
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "collect_debt",
+    "target": "$debtor"
+   },
+   "result": "ok"
+  },
+  {
+   "until": [
+    {
+     "memory": "unpaid_debt",
+     "who": "any"
+    }
+   ],
+   "within_hours": 168,
+   "every": 12
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "take_pledge",
+    "target": "$debtor",
+    "params": {
+     "item": "axe"
+    }
+   },
+   "result": "ok"
+  }
+ ],
+ "known_failure": {
+  "jira": "LR-333",
+  "why": "залога и расписки нет: take_pledge не существует"
+ }
+}

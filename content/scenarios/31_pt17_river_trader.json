@@ -1,0 +1,54 @@
+{
+ "id": "pt17_river_trader",
+ "_doc": "Отыгрыш 17: торговец по воде. Торг, затем груз на лодке; лодок и водных путей в данных нет.",
+ "playthrough": 17,
+ "setting": "средневековье (река)",
+ "archetype": {
+  "name": "деловой оптимист",
+  "style": "приветлив, везде видит выгоду, берёт в долг и всегда отдаёт"
+ },
+ "seed": 11,
+ "start": {
+  "backstory": "trader"
+ },
+ "bind": {
+  "a": {
+   "pick": "adult",
+   "not_of": "$me"
+  }
+ },
+ "setup": [
+  {
+   "put": {
+    "near": "$a",
+    "m": 1.2
+   }
+  }
+ ],
+ "steps": [
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "trade_barter",
+    "target": "$a"
+   },
+   "result": "ok"
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "fish_from_boat"
+   },
+   "result": "ok"
+  },
+  {
+   "do": "build_boat",
+   "args": {},
+   "result": "ok"
+  }
+ ],
+ "known_failure": {
+  "jira": "LR-335",
+  "why": "лодок и водных путей игроку не хватает (build_boat)"
+ }
+}
