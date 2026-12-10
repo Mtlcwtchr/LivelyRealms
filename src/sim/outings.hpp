@@ -58,6 +58,10 @@ bool knowsWork(const World& w, const Character& buyer, const Character& seller, 
 void workAfterDeal(World& w, Character& a, Character& b, const Offer& o);
 // An order made and handed over (orders.cpp finish): a deed of the maker's work.
 void workAfterOrder(World& w, Character& maker, Character& client, const std::string& item, int n);
+// LR-323: a deed of `work` by `doer` with `other` of the deed kind (outings.json works.<w>.deeds),
+// e.g. a loan given (orders.cpp): fame, the other learns of it, onlookers unless the work is secret.
+void workDeed(World& w, Character& doer, Character& other, const std::string& work, const std::string& kind, int n,
+              const std::string& item);
 // In a talk (social_chain talkBeat): the teller says what he does.
 void workInTalk(World& w, Character& teller, Character& hearer);
 

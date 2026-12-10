@@ -1,0 +1,21 @@
+{
+ "_doc": "LR-338: амбиции из характера и занятий (src/sim/ambitions.cpp, content/ai/ambitions.json).",
+ "moodlet.ambition_kindled.name": "Загорелся своим делом",
+ "moodlet.ambition_achieved.name": "Лучший в своём деле",
+ "moodlet.ambition_frustrated.name": "Дело не идёт",
+ "moodlet.ambition_overtaken.name": "Обошли",
+ "memory.ambition_formed.text": "Захотел{self:g||а} добиться большего в своём деле.",
+ "memory.ambition_reached.text": "Добил{self:g|ся|ась} своего: в деле я не хуже других.",
+ "memory.ambition_overtaken.text": "Меня обошли в моём же деле.",
+ "memory.ambition_dropped.text": "Оставил{self:g||а} былые мечты.",
+ "memory.moment.ambition_formed": "я задумал{self:g||а} стать мастером своего дела",
+ "memory.moment.ambition_reached": "я своего добил{self:g|ся|ась}, теперь меня в деле не обойти",
+ "memory.moment.ambition_overtaken": "меня в моём же деле обошли",
+ "memory.moment.ambition_dropped": "я свои мечты оставил{self:g||а}",
+ "ambition.mastery.name": "Мастерство",
+ "ambition.mastery.good": "быть не хуже других в своём деле",
+ "ambition.mastery.best": "стать лучшим в своём деле",
+ "ambition.wealth.name": "Достаток",
+ "ambition.wealth.comfortable": "жить не беднее соседей",
+ "ambition.wealth.richest": "стать богаче всех"
+}

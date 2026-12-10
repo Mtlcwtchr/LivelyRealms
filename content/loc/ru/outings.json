@@ -28,5 +28,14 @@
  "news.trade.fence.f": "скупщица",
  "news.trade.smith.m": "кузнец",
  "news.trade.smith.f": "кузнец",
- "ui2d.sheet.occ.smith": "кузнец"
+ "ui2d.sheet.occ.smith": "кузнец",
+ "trade.role.lender": "заимодавец",
+ "ui2d.sheet.occ.lender": "заимодавец",
+ "news.trade.lender.m": "заимодавец",
+ "news.trade.lender.f": "заимодавица",
+ "trade.role.usurer": "ростовщик",
+ "ui2d.sheet.occ.usurer": "ростовщик",
+ "news.trade.usurer.m": "ростовщик",
+ "news.trade.usurer.f": "ростовщица",
+ "trace.work.loan": "Дал в долг {target}: слава ремесла {fame}"
 }

@@ -31,6 +31,7 @@
 #include "sim/magic_society.hpp"
 #include "sim/orders.hpp"
 #include "sim/realm.hpp"
+#include "sim/trade.hpp"
 #include "sim/rites.hpp"
 #include "sim/tones.hpp"
 #include "sim/village_life.hpp"
@@ -216,6 +217,7 @@ double consentChance(const World& w, const Character& actor, const Character& ta
         }
     // The player's tone (tones.json) moves the answer.
     if (const ToneRules* tr = toneRules(w.content()); tr && !tone.empty()) p += toneShift(*tr, tone, d, actor, target);
+    p += contractConsentBonus(w, actor, target, d.id); // LR-323: what was agreed on is welcome
     return std::clamp(p, 0.02, 0.98);
 }
 
@@ -242,7 +244,10 @@ void runConversation(World& w, Character& c, Character& other, const Json& param
         applyEffectList(w, c, {social}, nullptr, &other, nullptr);
     }
     if (intent == "ask_favor" && params.value("want", std::string()) == "meal" && asksPlayer(c, other)) {
-        postAsk(w, other, c, "favor", {{"want", "meal"}, {"act", "give_food"}}); // LR-274: the player answers, not the person's mind
+        // LR-274: the player answers, not the person's mind; LR-323: with what the asker gives for it
+        Json a = {{"want", "meal"}, {"act", "give_food"}};
+        if (const Json of = offerFor(w, c, other, baseValue(ct, "meal")); !of.empty()) a["offer"] = of;
+        postAsk(w, other, c, "favor", a);
     } else if (intent == "ask_favor" && params.value("want", std::string()) == "meal") {
         // The listener's mind decides; a yes is a promise to bring food.
         InteractionDef ask;
@@ -817,7 +822,11 @@ void applyEffectList(World& w, Character& actor, const std::vector<Effect>& list
                 if (task.empty() && ct.task("help_neighbours_task")) task = "help_neighbours_task";
                 // LR-274: the player's person is asked; the player says whether it helps
                 if (asksPlayer(actor, c)) {
-                    if (!task.empty()) postAsk(w, c, actor, "help", {{"task", task}, {"at", at}});
+                    if (!task.empty()) {
+                        Json a = {{"task", task}, {"at", at}};
+                        if (const Json of = offerFor(w, actor, c, helpWorth(w)); !of.empty()) a["offer"] = of; // LR-323
+                        postAsk(w, c, actor, "help", a);
+                    }
                     continue;
                 }
                 auto& q = c.ai.queue;
@@ -1073,6 +1082,8 @@ void applyEffectsInner(World& w, Character& c, const InteractionDef& d, WorldObj
     if (success && hiredFamily(c) != kNone)
         hiredActDone(c, target ? target->ownerFamily
                                : (targetChar && targetChar->isAnimal() ? targetChar->status.family : kNone));
+    // LR-323: a lesson given under a teach contract counts
+    if (success && targetChar && !targetChar->isAnimal()) contractActDone(w, c, d.id, targetChar);
     // AL-82: at the household's own larder (a store_* act), what else of food
     // keeps is put away too, but for a couple for the road: otherwise each
     // smoke-and-store leaves a fish in the satchel and the store runs dry while

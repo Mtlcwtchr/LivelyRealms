@@ -1,6 +1,7 @@
 // Localization tables, the placeholder formatter, the loc validator and the
 // output-time assembly of trace / report text (doc/design/LOC_FORMAT.md).
 
+#include "sim/ambitions.hpp"
 #include "sim/apprentice.hpp"
 #include "sim/messengers.hpp"
 #include "sim/taming.hpp"
@@ -516,6 +517,7 @@ std::vector<std::string> requiredLocKeys(const Content& c) {
         k.insert(mk);
     for (const auto& vk : villageLifeLocKeys()) k.insert(vk); // AL-39
     for (const auto& ak : apprenticeLocKeys(c)) k.insert(ak); // LR-319
+    for (const auto& ak : ambitionLocKeys(c)) k.insert(ak);   // LR-338
     for (const auto& tk : tamingLocKeys(c)) k.insert(tk);     // LR-337
     for (const auto& mk : messageLocKeys(c)) k.insert(mk);    // LR-337
     if (realmLoaded(c))

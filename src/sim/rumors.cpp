@@ -1,6 +1,7 @@
 // Rumours as objects of the world (rumors.hpp, LR-262).
 
 #include "sim/rumors.hpp"
+#include "sim/orders.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -419,6 +420,7 @@ std::uint64_t recordRetelling(World& w, EntityId fact, EntityId from, EntityId t
     pushLog(b, R, std::move(t));
     const std::uint64_t id = b.log.back().id;
     saveRumors(w, b);
+    contractSpoke(w, from, fact); // LR-323: one who promised silence told it
     return id;
 }
 

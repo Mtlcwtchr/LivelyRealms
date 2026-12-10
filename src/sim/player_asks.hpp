@@ -7,8 +7,9 @@
 // Kinds and what a yes does:
 //   trade    {mode, give, take}  the deal is carried out (trade.cpp)
 //   apology  {}                  the wrong is forgiven as an NPC forgives (amends.cpp)
-//   favor    {want}              the player's person hands the thing over now
-//   help     {task, at}          the task goes into the player's own orders
+//   favor    {want, offer?}      the player's person hands the thing over now (LR-323: the offer paid)
+//   help     {task, at, offer?}  the task goes into the player's own orders: a work contract on the
+//                                asker's household, the offer paid when done (orders.hpp)
 //   order    {order, ...}        the player's person takes the order (orders.cpp)
 //   apprentice {}                the asker becomes the pupil of the player's person (apprentice.cpp)
 //   adopt    {ward}              the ward joins the player's household and dynasty (apprentice.cpp)
