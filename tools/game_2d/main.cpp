@@ -421,9 +421,14 @@ std::string handleCmd(App& a, const Json& body) {
         } else llmnet::stopLocalServer();
         return cfg.problem().empty() || !on ? "ok" : "rejected:llm_" + cfg.problem();
     } else if (op == "llm_free") {
-        // LR-298: the player's own words in the talk, mapped by the model to one of the window's options
-        const std::string why = c2::llmSayFree(w, a.text, lr::sim::llm::broker(), controlled(a), body.value("target", kNone),
-                                               body.value("words", std::string()), body.value("options", Json::object()));
+        // LR-298: the player's own words in the talk; LR-316: said as they are, the model only reads what
+        // they mean among what the talk window can do now (given, or taken from the talk itself)
+        const lr::sim::EntityId target = body.value("target", kNone);
+        Json options = body.value("options", Json::object());
+        if (!options.is_object() || options.empty())
+            options = c2::freeOptionsFor(w, a.text, a.acts, a.talk, controlled(a), target);
+        const std::string why = c2::llmSayFree(w, a.text, lr::sim::llm::broker(), controlled(a), target,
+                                               body.value("words", std::string()), options);
         return why.empty() ? "ok" : "rejected:llm_" + why;
     } else if (op == "say_topic") {
         // AL-98: the player's person brings a topic of the talk window up

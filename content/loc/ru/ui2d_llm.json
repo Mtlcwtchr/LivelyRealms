@@ -17,5 +17,7 @@
  "ui2d.set.llm_state.problem.no_url": "Не задан адрес модели.",
  "ui2d.set.llm_state.problem.no_model": "Не задано имя модели.",
  "ui2d.set.llm_state.problem.no_key": "Нужен ключ API.",
- "ui2d.set.llm_state.problem.bad_kind": "Неизвестный провайдер."
+ "ui2d.set.llm_state.problem.bad_kind": "Неизвестный провайдер.",
+ "ui2d.talk.llm.reply_wait": "…",
+ "ui2d.talk.free.hint": "Скажите своими словами… (Enter — сказать)"
 }

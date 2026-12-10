@@ -6,6 +6,7 @@
 #include <cstdlib>
 
 #include "client2d/talk2d.hpp"
+#include "sim/ai.hpp"
 #include "sim/character.hpp"
 #include "sim/content.hpp"
 #include "sim/impressions.hpp"
@@ -154,7 +155,7 @@ llm::ProviderConfig llmConfig(const llm::Rules& R, const Json& S, bool* enabled)
 }
 
 Json llmContext(const World& w, const ViewText& t, const llm::Rules& R, const Character& sp, const Character& li,
-                const std::vector<TalkLine>& talk, const std::string& draft) {
+                const std::vector<TalkLine>& talk, const std::string& draft, const std::vector<EntityId>& present) {
     Json j = {{"lang", t.lang}, {"speaker", personCard(w, t, sp)}, {"listener", personCard(w, t, li, &sp)}};
     Json rel = Json::object();
     const auto ri = sp.relations.find(li.id);
@@ -164,10 +165,21 @@ Json llmContext(const World& w, const ViewText& t, const llm::Rules& R, const Ch
     j["memories"] = memoriesOf(w, t, R, sp, li);
     Json tk = Json::array();
     const size_t from = talk.size() > size_t(std::max(0, R.lines)) ? talk.size() - size_t(R.lines) : 0;
-    for (size_t i = from; i < talk.size(); ++i)
-        tk.push_back({{"who", talk[i].who == sp.id ? "speaker" : "listener"}, {"text", talk[i].text}});
+    auto whoOf = [&](EntityId id) -> std::string {
+        if (id == sp.id) return "speaker";
+        if (id == li.id) return "listener";
+        const Character* c = w.character(id);
+        return c ? nameText(t, *c) : std::string("someone");
+    };
+    for (size_t i = from; i < talk.size(); ++i) tk.push_back({{"who", whoOf(talk[i].who)}, {"text", talk[i].text}});
     j["talk"] = tk;
     if (!draft.empty()) j["draft"] = draft;
+    // LR-316: the others of the talk circle hear every word (never "while we are alone")
+    Json others = Json::array();
+    for (const EntityId id : present)
+        if (id != sp.id && id != li.id)
+            if (const Character* c = w.character(id)) others.push_back(nameText(t, *c));
+    if (!others.empty()) j["others_present"] = others;
     Json allowed = Json::object();
     for (const auto& ir : R.intents) {
         if (ir.id == "want") allowed["want"] = ir.acts;
@@ -213,6 +225,15 @@ void llmVoiceLines(World& w, const ViewText& t, llm::Broker& b, EntityId me, Jso
         const std::string key = ln["_lk"].get<std::string>();
         const EntityId who = ln.value("who", kNone);
         const Character* sp = w.character(who);
+        // LR-316: the line's own listener (in a circle one of the others), the rest of it present
+        const Character* li = w.character(ln.value("_li", me));
+        if (!li || li == sp) li = mc;
+        std::vector<EntityId> present{me};
+        for (const auto& l : lines) {
+            const EntityId a = l.value("who", kNone), c = l.value("_li", kNone);
+            for (const EntityId id : {a, c})
+                if (id != kNone && std::find(present.begin(), present.end(), id) == present.end()) present.push_back(id);
+        }
         if (sp && !b.asked(key)) {
             // the talk up to the line, the line itself is the draft
             std::vector<TalkLine> before;
@@ -222,17 +243,22 @@ void llmVoiceLines(World& w, const ViewText& t, llm::Broker& b, EntityId me, Jso
             job.kind = "line";
             job.key = key;
             job.speaker = sp->id;
-            job.listener = me;
+            job.listener = li->id;
             job.tick = ln.value("tick", Tick(0));
             job.cfg = b.config();
-            const Json ctx = llmContext(w, t, R, *sp, *mc, before, ln.value("text", std::string()));
+            const std::string draft = ln.value("_nodraft", false) ? std::string() : ln.value("text", std::string());
+            const Json ctx = llmContext(w, t, R, *sp, *li, before, draft, present);
             job.req = llm::buildRequest(job.cfg, llmMessages(R, t.lang, ctx));
             job.meta = {{"draft", ln.value("text", std::string())}};
             b.submit(std::move(job), R.pendingMax);
         }
         if (!b.line(key)) ln["llm_wait"] = true;
     }
-    for (auto& ln : lines) ln.erase("_lk");
+    for (auto& ln : lines) {
+        ln.erase("_lk");
+        ln.erase("_li");
+        ln.erase("_nodraft");
+    }
 }
 
 int llmApplyDone(World& w, const ViewText& t, llm::Broker& b) {
@@ -270,6 +296,24 @@ int llmApplyDone(World& w, const ViewText& t, llm::Broker& b) {
                     const std::string why = sayTopic(w, sp->id, li->id, idx);
                     result = why.empty() ? "topic" : "rejected:" + why;
                 }
+            } else if (!turn.pickOffer.empty()) {
+                // LR-329: an offer of the talk, the same command its button sends (the sim's own checks)
+                int k = -1;
+                try {
+                    k = std::stoi(turn.pickOffer);
+                } catch (...) {
+                }
+                for (const auto& x : opt.value("offers", Json::array()))
+                    if (x.value("k", -2) == k) {
+                        Command c;
+                        c.source = "player:" + std::to_string(t.player);
+                        c.type = x.value("cmd", std::string());
+                        c.args = x.value("args", Json::object());
+                        c.args["id"] = sp->id;
+                        const Command r = w.applyNow(c);
+                        result = r.result.empty() || r.result == "ok" || r.result.rfind("ok:", 0) == 0 ? "offer" : r.result;
+                        st["offer"] = turn.pickOffer;
+                    }
             } else if (!turn.pickAct.empty()) {
                 bool offered = false;
                 for (const auto& a : opt.value("acts", Json::array())) offered |= a.value("act", std::string()) == turn.pickAct;
@@ -286,8 +330,15 @@ int llmApplyDone(World& w, const ViewText& t, llm::Broker& b) {
                     result = r.result.empty() || r.result == "ok" ? "act" : r.result;
                 }
             }
+            // LR-316: words that carry none of the options are answered by the listener themself:
+            // a line of theirs the model writes with no draft (talk2d: key llm.reply)
+            if (result == "none" && li->body.alive && !li->isAnimal()) {
+                const Json params = {{"speaker", li->id}, {"listener", sp->id}, {"key", "llm.reply"}, {"act", "reply"}};
+                trace(w, *li, 'S', "say.line", params);
+                trace(w, *sp, 'S', "say.line", params);
+            }
             st["status"] = "ok";
-            st["line"] = llm::cleanLine(turn.line.empty() ? st.value("words", std::string()) : turn.line, R.maxLineChars);
+            st["line"] = st.value("words", std::string());   // the player's words stay theirs
             st["result"] = result;
             if (!turn.pickTopic.empty()) st["topic"] = turn.pickTopic;
             if (!turn.pickAct.empty()) st["act"] = turn.pickAct;
@@ -319,19 +370,108 @@ int llmApplyDone(World& w, const ViewText& t, llm::Broker& b) {
     return n;
 }
 
+namespace {
+// LR-329: an act the words may do, as the button would: only one that can be done now; a
+// parametric one (give, ask for food...) as its choices that can, each its own act
+void addFreeAct(Json& o, const Json& a) {
+    const std::string id = a.value("id", std::string());
+    if (id.empty() || id.rfind("transport.", 0) == 0) return;
+    for (const auto& x : o["acts"])
+        if (x.value("act", std::string()) == id) return;
+    if (a.contains("choices") && a["choices"].is_array() && !a["choices"].empty()) {
+        for (const auto& ch : a["choices"])
+            if (ch.value("can", false))
+                addFreeAct(o, {{"id", ch.value("id", std::string())},
+                               {"name", a.value("name", std::string()) + ": " + ch.value("name", std::string())}, {"can", true}});
+        return;
+    }
+    if (a.value("can", true)) o["acts"].push_back({{"act", id}, {"name", a.value("name", std::string())}});
+}
+} // namespace
+
+Json freeOptions(const Json& talk) {
+    Json o = {{"topics", Json::array()}, {"acts", Json::array()}, {"tones", Json::array()}, {"talk", Json::array()}};
+    if (!talk.is_object()) return o;
+    for (const auto& tp : talk.value("topics", Json::array()))
+        o["topics"].push_back({{"i", tp.value("i", -1)}, {"label", tp.value("label", std::string())}, {"act", tp.value("act", std::string())}});
+    for (const auto& sp : talk.value("spheres", Json::array()))
+        for (const auto& a : sp.value("acts", Json::array())) addFreeAct(o, a);
+    for (const auto& tn : talk.value("tones", Json::array()))
+        if (tn.is_object()) o["tones"].push_back(tn.value("id", std::string()));
+    // LR-329: the talk's offers the buttons make (each a command with its args): hand over an
+    // order, order a thing, hire for work, apprenticeship and taking in (with the chance they agree)
+    Json offers = Json::array();
+    const long long themId = talk.value("them", Json::object()).value("id", (long long)kNone);
+    const long long meId = talk.value("me", Json::object()).value("id", (long long)kNone);
+    auto offer = [&](const std::string& text, const std::string& cmd, const Json& args, double chance) {
+        Json x = {{"k", int(offers.size())}, {"text", text}, {"cmd", cmd}, {"args", args}};
+        if (chance >= 0) x["chance"] = chance;
+        offers.push_back(std::move(x));
+    };
+    for (const auto& od : talk.value("orders", Json::array()))
+        if (od.value("can_deliver", false))
+            offer("hand over the order: " + od.value("what", std::string()), "order_deliver", {{"id", meId}, {"order", od.value("id", 0LL)}}, -1);
+    for (const auto& od : talk.value("orderable", Json::array()))
+        offer("order to be made: " + od.value("name", std::string()) + ", price " + std::to_string(od.value("price", 0)), "order_place",
+              {{"id", meId}, {"maker", themId}, {"item", od.value("item", std::string())}}, od.value("chance", 0.0));
+    for (const auto& od : talk.value("hireable", Json::array()))
+        offer("hire for work: " + od.value("name", std::string()) + ", price " + std::to_string(od.value("price", 0)) + ", days " +
+                  std::to_string(od.value("days", 0)),
+              "order_place",
+              {{"id", meId}, {"maker", themId}, {"kind", "work"}, {"task", od.value("task", std::string())}, {"price", od.value("price", 0)},
+               {"days", od.value("days", 0)}},
+              od.value("chance", 0.0));
+    for (const auto& bd : talk.value("bonds", Json::array()))
+        offer(bd.value("text", std::string()), bd.value("cmd", std::string()), bd.value("args", Json::object()), bd.value("chance", 0.0));
+    o["offers"] = offers;
+    const long long me = talk.value("me", Json::object()).value("id", (long long)kNone);
+    const std::string them = talk.value("them", Json::object()).value("name", std::string());
+    const Json& ls = talk.value("lines", Json::array());
+    for (size_t i = ls.size() > 8 ? ls.size() - 8 : 0; i < ls.size(); ++i) {
+        const Json& l = ls[i];
+        if (l.value("sys", false)) continue;
+        const bool mine = l.value("who", (long long)kNone) == me;
+        o["talk"].push_back({{"who", mine ? std::string("player") : l.value("who_name", them)}, {"text", l.value("text", std::string())}});
+    }
+    return o;
+}
+
+Json freeOptionsFor(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, EntityId me, EntityId target) {
+    Json o = freeOptions(talkJson(w, t, acts, cat, me, target, "", ""));
+    // LR-329: the acts beyond the wheel (free_speech.extra_acts), checked as the button checks them
+    const llm::Rules& R = llm::rules(w.content());
+    if (!R.freeActs.empty()) {
+        ActCatalog more;
+        more.personActs = R.freeActs;
+        for (const auto& a : actsJson(w, t, more, me, target)) addFreeAct(o, a);
+    }
+    return o;
+}
+
 std::string llmSayFree(World& w, const ViewText& t, llm::Broker& b, EntityId me, EntityId target, const std::string& words,
-                       const Json& options) {
+                       const Json& optionsIn) {
     if (!b.enabled()) return "off";
-    const Character* mc = w.character(me);
-    const Character* tc = w.character(target);
-    if (!mc || !tc) return "no_target";
+    Character* mc = w.character(me);
+    Character* tc = w.character(target);
+    if (!mc || !tc || mc == tc) return "no_target";
     const std::string said = llm::cleanLine(words, 400);
     if (said.empty()) return "empty";
     const llm::Rules& R = llm::rules(w.content());
+    Json options = optionsIn.is_object() ? optionsIn : Json::object();
+    const Json talk = options.value("talk", Json::array());
+    options.erase("talk");
+    Json shown = options;   // LR-329: the model sees an offer's words and chance, not its command
+    for (auto& x : shown["offers"]) {
+        x.erase("cmd");
+        x.erase("args");
+    }
+    if (shown.contains("offers") && shown["offers"].empty()) shown.erase("offers");
     Json ctx = llmContext(w, t, R, *mc, *tc, {}, "");
     ctx.erase("allowed");   // the player's person wishes nothing on their own
+    ctx.erase("memories");
+    ctx["talk"] = talk;
     ctx["words"] = said;
-    ctx["options"] = options;
+    ctx["options"] = shown;
     llm::Job job;
     job.kind = "free";
     job.key = "free:" + std::to_string(me) + ":" + std::to_string(target) + ":" + std::to_string(w.now()) + ":" + said;
@@ -342,6 +482,10 @@ std::string llmSayFree(World& w, const ViewText& t, llm::Broker& b, EntityId me,
     job.req = llm::buildRequest(job.cfg, llmMessages(R, t.lang, ctx, true));
     job.meta = {{"options", options}};
     if (!b.submit(std::move(job), R.pendingMax)) return "busy";
+    // LR-316: the words are said as they are, now (the talk shows them; no ready line in their place)
+    const Json params = {{"speaker", me}, {"listener", target}, {"key", "llm.free"}, {"act", "free"}, {"said", said}};
+    trace(w, *mc, 'S', "say.line", params);
+    trace(w, *tc, 'S', "say.line", params);
     b.setFree(me, target, {{"status", "wait"}, {"words", said}, {"tick", w.now()}});
     return {};
 }

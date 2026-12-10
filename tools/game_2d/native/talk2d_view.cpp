@@ -753,11 +753,38 @@ void renderTalk(Ctx& c, Screens& s, Win& w, const ui::Rect& screen) {
     }
     float y = group ? circleHead(c, w, d, in4, hy, closeR) : hy + fsz + 12 * U;
     y += c.ornament(in4.x + 2 * U, y, in4.w - 8 * U);
-    // the foot: how to answer
-    const float footH = 10 * U + c.textH(12 * U) + 14 * U;
+    // the foot: how to answer; LR-316: with the language model on, a line for the player's own words
+    // (Enter takes it, Enter says it as typed: the model only reads what it means)
+    const bool llmOn = d.contains("llm") && d["llm"].is_object();
+    const float fieldH = std::max(c.minHit(), c.textH(14 * U) + 12 * U);
+    const float footH = 10 * U + c.textH(12 * U) + 14 * U + (llmOn ? fieldH + 8 * U : 0);
     const float footY = P.h - footH;
     c.fill(in4.x, footY, in4.w, 3 * U, pal::fd);
-    c.text(in4.x + 24 * U, footY + 10 * U, c.fit(c.L(group ? "ui2d.talk.circle.hint" : "ui2d.talk.hint"), in4.w - 48 * U, 12 * U), pal::dim, 12 * U);
+    float fy = footY + 10 * U;
+    if (llmOn) {
+        const ui::Rect fr{in4.x + 24 * U, fy, in4.w - 48 * U, fieldH};
+        c.layoutHit(fr);
+        const std::uint64_t fid = ui::widgetId("talk.free");
+        if (jflag(w.data, "freeOpen") && !in.enter) {   // not on the Enter that asked for it (it would leave at once)
+            g.focus(fid);
+            w.data.erase("freeOpen");
+        }
+        const bool wasTyping = jflag(w.data, "freeTyping"), enter = in.enter, esc = in.escape;
+        std::string v = jstr(w.data, "free");
+        if (g.textField(fid, fr, v, c.L("ui2d.talk.free.hint"), 400)) w.data["free"] = v;
+        const bool typing = g.typing();
+        if (wasTyping && !typing) {
+            if (enter && v.find_first_not_of(" \t") != std::string::npos) {
+                c.cmdToast({{"op", "llm_free"}, {"target", talkId}, {"words", v}});
+                w.data["free"] = "";
+                w.data["at"] = 0;   // the talk again at once: the words are in it
+            } else if (esc) w.data["free"] = "";
+        }
+        w.data["freeTyping"] = typing;
+        fy += fieldH + 8 * U;
+    }
+    const char* hint = group ? (llmOn ? "ui2d.talk.circle.hint_llm" : "ui2d.talk.circle.hint") : (llmOn ? "ui2d.talk.hint_llm" : "ui2d.talk.hint");
+    c.text(in4.x + 24 * U, fy, c.fit(c.L(hint), in4.w - 48 * U, 12 * U), pal::dim, 12 * U);
     // the answers
     std::vector<TalkOpt> opts;
     if (d.contains("ask") && d["ask"].is_object()) {
@@ -848,6 +875,18 @@ void renderTalk(Ctx& c, Screens& s, Win& w, const ui::Rect& screen) {
         opts.push_back({c.L("ui2d.talk.hire.place") + ": " + jstr(o, "name"), tag, pal::dim, [cp, wp, task, maker, price, days]() {
                             cp->cmdToast({{"op", "cmd"}, {"type", "order_place"},
                                           {"args", {{"id", cp->meId()}, {"maker", maker}, {"kind", "work"}, {"task", task}, {"price", price}, {"days", days}}}});
+                            loadTalk(*cp, *wp);
+                        }});
+    }
+    // LR-319: ask to learn, take a pupil, take into the house (the chance they agree)
+    for (const auto& o : jarr(d, "bonds")) {
+        const Json cmdArgs = o.contains("args") ? o["args"] : Json::object();
+        const std::string type = jstr(o, "cmd");
+        Ctx* cp = &c;
+        Win* wp = &w;
+        const std::string tag = std::to_string((long long)std::lround(jnum(o, "chance") * 100)) + "%";
+        opts.push_back({jstr(o, "text"), tag, pal::dim, [cp, wp, type, cmdArgs]() {
+                            cp->cmdToast({{"op", "cmd"}, {"type", type}, {"args", cmdArgs}});
                             loadTalk(*cp, *wp);
                         }});
     }
@@ -1344,6 +1383,12 @@ void openTalk(Ctx& c, Screens& s, long long target, bool trade) {
             }
             if (sc == SDL_SCANCODE_SPACE) {
                 w.data["wheelKey"] = true;
+                return true;
+            }
+            // LR-316: Enter: the player's own words (with the language model on)
+            if ((sc == SDL_SCANCODE_RETURN || sc == SDL_SCANCODE_KP_ENTER) && w.data.contains("d") && w.data["d"].is_object() &&
+                w.data["d"].contains("llm") && !w.data.contains("wheel")) {
+                w.data["freeOpen"] = true;
                 return true;
             }
             if (sc == SDL_SCANCODE_TAB) {   // LR-266: the next one in the circle to speak to

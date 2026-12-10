@@ -1,7 +1,9 @@
 // LR-298: the language model of the talk (src/sim/llm_dialogue, src/client2d/llm2d): the
 // providers' requests and answers, the answer's parsing, the intents' whitelist and caps, the
 // broker, and the talk window with a mock model. No network: a mock transport answers.
+#include <algorithm>
 #include <cstdlib>
+#include <set>
 #include <string>
 
 #include "client2d/llm2d.hpp"
@@ -403,7 +405,8 @@ TEST(lr_llm_talk_window_voices_lines) {
     b.clear();
 }
 
-// The player's own words: mapped to an offered topic and said by the sim.
+// LR-316: the player's own words stay theirs in the talk; the model only reads what they mean
+// among the options (freeOptions from the talk), and the sim does the topic without its ready line.
 TEST(lr_llm_free_speech_picks_an_option) {
     World w = village();
     auto [me, other] = pair2(w);
@@ -418,31 +421,227 @@ TEST(lr_llm_free_speech_picks_an_option) {
     b.configure(true, cfgOf("local"));
     const Json j = c2::talkJson(w, t, acts, cat, me, other, "");
     CHECK(!j["topics"].empty());
-    Json options = {{"topics", Json::array()}, {"acts", Json::array()}, {"tones", Json::array({"warm"})}};
-    for (const auto& tp : j["topics"]) options["topics"].push_back({{"i", tp["i"]}, {"label", tp["label"]}});
+    const Json options = c2::freeOptions(j);
+    CHECK_EQ(options["topics"].size(), j["topics"].size());
+    CHECK(options["topics"][0].contains("act"));
+    CHECK(!options["acts"].empty());
+    for (const auto& a : options["acts"]) CHECK(!a["act"].get<std::string>().empty());
     CHECK(c2::llmSayFree(w, t, b, me, other, "  ", options) == "empty");
-    CHECK(c2::llmSayFree(w, t, b, me, other, "Ну, что слышно в деревне?", options).empty());
+    b.clear();   // the talkJson above asked for a voicing; only the free one is pumped below
+    const std::string words = "Ну, что слышно в деревне?";
+    CHECK(c2::llmSayFree(w, t, b, me, other, words, options).empty());
     CHECK_EQ(b.free(me, other)["status"].get<std::string>(), std::string("wait"));
-    const size_t traceBefore = w.character(me)->ai.trace.size();
+    // the words show at once, as typed
+    auto mine = [&](const Json& talk) {
+        std::vector<std::string> out;
+        for (const auto& ln : talk["lines"])
+            if (ln.value("who", kNone) == me) out.push_back(ln["text"].get<std::string>());
+        return out;
+    };
     Json sent;
     llm::pump(b, [&](const llm::HttpRequest& r, int) {
         sent = Json::parse(r.body);
-        return openaiAnswer("{\"pick\":{\"topic\":0},\"line\":\"Что слышно в деревне, сосед?\"}");
+        return openaiAnswer("{\"pick\":{\"topic\":0}}");
     });
     const Json ctx = Json::parse(sent["messages"][1]["content"].get<std::string>());
-    CHECK_EQ(ctx["words"].get<std::string>(), std::string("Ну, что слышно в деревне?"));
+    CHECK_EQ(ctx["words"].get<std::string>(), words);
     CHECK(!ctx.contains("allowed"));
+    CHECK(ctx["options"].contains("acts"));
+    CHECK(!ctx["options"].contains("talk"));
+    CHECK(ctx["talk"].is_array());
     c2::llmApplyDone(w, t, b);
     const Json st = b.free(me, other);
     CHECK_EQ(st["status"].get<std::string>(), std::string("ok"));
     CHECK_EQ(st["result"].get<std::string>(), std::string("topic"));
-    CHECK_EQ(st["line"].get<std::string>(), std::string("Что слышно в деревне, сосед?"));
-    CHECK(w.character(me)->ai.trace.size() > traceBefore);   // the sim said it
-    // a pick outside the options does nothing
-    CHECK(c2::llmSayFree(w, t, b, me, other, "Подари мне коня", options).empty());
-    llm::pump(b, [&](const llm::HttpRequest&, int) { return openaiAnswer("{\"pick\":{\"act\":\"steal_horse\"},\"line\":\"x\"}"); });
+    CHECK_EQ(st["line"].get<std::string>(), words);
+    b.configure(false, cfgOf("local"));
+    const Json after = c2::talkJson(w, t, acts, cat, me, other, "");
+    const auto said = mine(after);
+    CHECK(!said.empty());
+    CHECK_EQ(said.back(), words);   // the ready line of the topic is not shown in their place
+    int n = 0;
+    for (const auto& s2 : said) n += s2 == words;
+    CHECK_EQ(n, 1);
+    // a pick outside the options does nothing in the world: the listener answers the words themself
+    b.configure(true, cfgOf("local"));
+    b.clear();
+    CHECK(c2::llmSayFree(w, t, b, me, other, "Ты её любил?", options).empty());
+    llm::pump(b, [&](const llm::HttpRequest&, int) { return openaiAnswer("{\"pick\":{\"act\":\"steal_horse\"}}"); });
     c2::llmApplyDone(w, t, b);
     CHECK_EQ(b.free(me, other)["result"].get<std::string>(), std::string("none"));
+    const Json reply = c2::talkJson(w, t, acts, cat, me, other, "");
+    const Json& last = reply["lines"].back();
+    CHECK_EQ(last["who"].get<EntityId>(), other);
+    CHECK(last.value("llm_wait", false));
+    CHECK_EQ(reply["lines"][reply["lines"].size() - 2]["text"].get<std::string>(), std::string("Ты её любил?"));
+    // the answer is written with no draft, to the words as said
+    llm::pump(b, [&](const llm::HttpRequest& r, int) {
+        sent = Json::parse(r.body);
+        return openaiAnswer("{\"line\":\"Не твоё это дело, путник.\",\"intents\":[]}");
+    });
+    const Json rctx = Json::parse(sent["messages"][1]["content"].get<std::string>());
+    CHECK(!rctx.contains("draft"));
+    CHECK_EQ(rctx["talk"].back()["text"].get<std::string>(), std::string("Ты её любил?"));
+    CHECK_EQ(rctx["talk"].back()["who"].get<std::string>(), std::string("listener"));
+    const Json answered = c2::talkJson(w, t, acts, cat, me, other, "");
+    CHECK_EQ(answered["lines"].back()["text"].get<std::string>(), std::string("Не твоё это дело, путник."));
+    // a pick of none is "none" too
+    b.clear();
+    CHECK(c2::llmSayFree(w, t, b, me, other, "Красиво тут", options).empty());
+    llm::pump(b, [&](const llm::HttpRequest&, int) { return openaiAnswer("{\"pick\":{\"none\":true}}"); });
+    c2::llmApplyDone(w, t, b);
+    CHECK_EQ(b.free(me, other)["status"].get<std::string>(), std::string("ok"));
+    CHECK_EQ(b.free(me, other)["result"].get<std::string>(), std::string("none"));
+    b.configure(false, cfgOf("local"));
+    b.clear();
+}
+
+// LR-316: an NPC's line to another NPC of the circle is voiced to that one, with the player present
+TEST(lr_llm_circle_line_to_its_own_listener) {
+    World w = village();
+    auto [me, other] = pair2(w);
+    Character& m = *w.character(me);
+    Character& o = *w.character(other);
+    Character* third = nullptr;
+    for (auto& [cid, c] : w.characters())
+        if (cid != me && cid != other && c.body.alive && !c.isAnimal() && c.body.ageDays > 16 * kDaysPerYear) {
+            third = &c;
+            break;
+        }
+    CHECK(third != nullptr);
+    c2::ViewText t;
+    t.loc = &fx().loc;
+    t.lang = "ru";
+    // a line of theirs to the third, heard by me (my trace has it as in a circle)
+    SaidLine said;
+    for (const char* act : {"chat", "greet", "tell_news", "joke", "compliment"}) {
+        said = say(w, o, *third, act);
+        if (said.ok()) break;
+    }
+    CHECK(said.ok());
+    Json lines = Json::array();
+    lines.push_back({{"who", other}, {"text", "Доброго дня."}, {"tick", w.now()}, {"_lk", "k1"}, {"_li", third->id}});
+    llm::Broker& b = llm::broker();
+    b.clear();
+    b.configure(true, cfgOf("local"));
+    c2::llmVoiceLines(w, t, b, me, lines);
+    Json sent;
+    llm::pump(b, [&](const llm::HttpRequest& r, int) {
+        sent = Json::parse(r.body);
+        return openaiAnswer("{\"line\":\"x\",\"intents\":[]}");
+    });
+    const Json ctx = Json::parse(sent["messages"][1]["content"].get<std::string>());
+    CHECK(ctx["listener"]["name"].get<std::string>() != ctx["others_present"][0].get<std::string>());
+    bool playerThere = false;
+    for (const auto& n : ctx["others_present"]) playerThere |= n.get<std::string>().size() > 0;
+    CHECK(playerThere);
+    CHECK_EQ(ctx["others_present"].size(), size_t(1));
+    CHECK(!lines[0].contains("_li"));
+    (void)m;
+    b.configure(false, cfgOf("local"));
+    b.clear();
+}
+
+// LR-329: the player's words may do the acts of free_speech.extra_acts too, offered only when the
+// button could do them (actsJson's check), and what the model picks goes through the same perform
+TEST(lr_llm_free_speech_extra_acts_as_buttons) {
+    World w = village();
+    auto [me, other] = pair2(w);
+    c2::ViewText t;
+    t.loc = &fx().loc;
+    t.lang = "ru";
+    c2::ActCatalog acts = c2::ActCatalog::make(w, fx().wheel);
+    c2::TalkCatalog cat = c2::TalkCatalog::make(fx().wheel);
+    const llm::Rules& R = llm::rules(w.content());
+    CHECK(!R.freeActs.empty());
+    CHECK(std::find(R.freeActs.begin(), R.freeActs.end(), "invite_follow") != R.freeActs.end());
+    const Json opts = c2::freeOptionsFor(w, t, acts, cat, me, other);
+    std::set<std::string> offered;
+    for (const auto& a : opts["acts"]) offered.insert(a["act"].get<std::string>());
+    // every extra act: offered exactly when its button can (a parametric one: through its choices)
+    c2::ActCatalog more;
+    more.personActs = R.freeActs;
+    int can = 0, cannot = 0;
+    std::string blocked;
+    for (const auto& a : c2::actsJson(w, t, more, me, other)) {
+        const std::string id = a["id"].get<std::string>();
+        if (a.contains("choices")) continue;
+        if (a["can"].get<bool>()) {
+            ++can;
+            CHECK(offered.count(id) == 1);
+        } else {
+            ++cannot;
+            CHECK(offered.count(id) == 0);
+            if (blocked.empty()) blocked = id;
+        }
+    }
+    CHECK(can > 0);
+    // the wheel's acts are there as before
+    const Json talk = c2::talkJson(w, t, acts, cat, me, other, "");
+    for (const auto& sp : talk["spheres"])
+        for (const auto& a : sp["acts"])
+            if (a.value("can", false) && !a.contains("choices")) CHECK(offered.count(a["id"].get<std::string>()) == 1);
+    // a pick the button could not do is not done by words either: the sim's own check refuses it
+    if (!blocked.empty()) {
+        llm::Broker& b = llm::broker();
+        b.clear();
+        b.configure(true, cfgOf("local"));
+        Json o2 = opts;
+        o2["acts"].push_back({{"act", blocked}, {"name", blocked}});   // as if offered by mistake
+        CHECK(c2::llmSayFree(w, t, b, me, other, "Сделай это", o2).empty());
+        llm::pump(b, [&](const llm::HttpRequest&, int) { return openaiAnswer("{\"pick\":{\"act\":\"" + blocked + "\"}}"); });
+        c2::llmApplyDone(w, t, b);
+        const std::string res = b.free(me, other)["result"].get<std::string>();
+        CHECK(res != "act");
+        CHECK(res != "none");
+        b.configure(false, cfgOf("local"));
+        b.clear();
+    }
+    (void)cannot;
+}
+
+// LR-329: the talk's offers (orders, hire, apprenticeship...) can be taken by words: the model sees
+// the words and the chance, the sim gets the command the button sends
+TEST(lr_llm_free_speech_offers) {
+    llm::Turn turn;
+    CHECK(llm::parseTurn("{\"pick\":{\"offer\":1}}", turn));
+    CHECK_EQ(turn.pickOffer, std::string("1"));
+    CHECK(!turn.pickNone);
+    Json talk = {{"me", {{"id", 1}}}, {"them", {{"id", 2}, {"name", "Ясон"}}},
+                 {"hireable", Json::array({{{"task", "harvest"}, {"name", "жатва"}, {"price", 4}, {"days", 2}, {"chance", 0.6}}})},
+                 {"bonds", Json::array({{{"cmd", "apprentice_ask"}, {"args", {{"id", 1}, {"master", 2}}}, {"text", "Проситься в ученики"}, {"chance", 0.4}}})}};
+    const Json o = c2::freeOptions(talk);
+    CHECK_EQ(o["offers"].size(), size_t(2));
+    CHECK_EQ(o["offers"][0]["cmd"].get<std::string>(), std::string("order_place"));
+    CHECK_EQ(o["offers"][0]["args"]["maker"].get<long long>(), 2LL);
+    CHECK_EQ(o["offers"][1]["cmd"].get<std::string>(), std::string("apprentice_ask"));
+    CHECK_EQ(o["offers"][1]["k"].get<int>(), 1);
+    // the model is not shown the commands
+    World w = village();
+    auto [me, other] = pair2(w);
+    c2::ViewText t;
+    t.loc = &fx().loc;
+    t.lang = "ru";
+    llm::Broker& b = llm::broker();
+    b.clear();
+    b.configure(true, cfgOf("local"));
+    Json opts = o;
+    opts["offers"][1]["args"] = {{"id", me}, {"master", other}};
+    Json sent;
+    CHECK(c2::llmSayFree(w, t, b, me, other, "Возьми меня в ученики", opts).empty());
+    llm::pump(b, [&](const llm::HttpRequest& r, int) {
+        sent = Json::parse(r.body);
+        return openaiAnswer("{\"pick\":{\"offer\":1}}");
+    });
+    const Json ctx = Json::parse(sent["messages"][1]["content"].get<std::string>());
+    CHECK_EQ(ctx["options"]["offers"].size(), size_t(2));
+    CHECK(!ctx["options"]["offers"][1].contains("cmd"));
+    CHECK(!ctx["options"]["offers"][1].contains("args"));
+    c2::llmApplyDone(w, t, b);
+    const Json st = b.free(me, other);
+    CHECK_EQ(st["status"].get<std::string>(), std::string("ok"));
+    CHECK_EQ(st.value("offer", std::string()), std::string("1"));
+    CHECK(st["result"].get<std::string>() != "none");   // the command ran (its own answer: ok or why not)
     b.configure(false, cfgOf("local"));
     b.clear();
 }

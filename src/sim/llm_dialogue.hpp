@@ -111,6 +111,9 @@ struct Rules {
     int queueTtlHours = 24;
     double memoryWeight = 0.4; // salience of a remembered llm.<kind>
     int pendingMax = 6;        // jobs waiting at most (older ones are dropped)
+    // LR-329: what the player's own words may do beyond the talk wheel (free_speech.extra_acts):
+    // interactions offered to the model with the same checks as a button (actsJson's "can")
+    std::vector<std::string> freeActs;
     const IntentRule* intent(const std::string& id) const;
     static Rules fromJson(const Json& j);
 };
@@ -136,6 +139,8 @@ struct Turn {
     // the player's free speech: what of the offered options it means
     std::string pickTopic;           // index of the topic as text ("" = none)
     std::string pickAct, pickTone;
+    std::string pickOffer;   // LR-329: an offer of the talk (a deal, an order, hire, apprenticeship), by its index
+    bool pickNone = false;   // LR-316: the words carry none of the options (the listener answers them)
 };
 
 // The model's answer as a Turn: the JSON object in the text (code fences, <think> blocks and
