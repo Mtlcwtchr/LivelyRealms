@@ -276,7 +276,7 @@ bool applyBackstory(World& w, Character& c, const BackstoryDef& b, std::string& 
         if (g == b.relations.end()) continue;
         for (const auto& [ax, v] : g->second) {
             for (Relation* rl : {&c.relations[id], &o.relations[c.id]})
-                if (double* p = rl->axis(ax)) *p = std::clamp(*p + v, -1.0, 1.0);
+                if (double* p = rl->axis(ax)) *p = std::clamp(*p + v, ax == "familiarity" ? 0.0 : -1.0, 1.0);   // LR-321: 0..1
         }
     }
     return true;

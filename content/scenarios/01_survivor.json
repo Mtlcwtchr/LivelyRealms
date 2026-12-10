@@ -1,0 +1,134 @@
+{
+ "id": "survivor",
+ "_doc": "Отыгрыш 1 (док «Свобода игрока»): бродяга-выживальщик. Камни руками у реки, хворост, свой костёр, ягоды от голода; деревня замечает чужака, когда он подходит поговорить.",
+ "roleplay": 1,
+ "seed": 7,
+ "start": {
+  "backstory": "vagrant"
+ },
+ "bind": {
+  "bank": {
+   "object": "riverbank",
+   "near": "$me"
+  },
+  "wood": {
+   "object": "deadwood",
+   "near": "$me"
+  }
+ },
+ "steps": [
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "gather_stones",
+    "target": "$bank"
+   },
+   "result": "ok"
+  },
+  {
+   "until": [
+    {
+     "inv": "stone",
+     ">=": 4
+    }
+   ],
+   "within_hours": 8
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "gather_firewood",
+    "target": "$wood"
+   },
+   "result": "ok"
+  },
+  {
+   "until": [
+    {
+     "inv": "firewood",
+     ">=": 3
+    }
+   ],
+   "within_hours": 8
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "build_campfire"
+   },
+   "result": "ok"
+  },
+  {
+   "until": [
+    {
+     "tally": "build_campfire",
+     ">=": 1
+    },
+    {
+     "inv": "stone",
+     "<=": 0
+    }
+   ],
+   "within_hours": 2
+  },
+  {
+   "set_need": {
+    "hunger": 0.2
+   }
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "eat_berries"
+   },
+   "result": "ok"
+  },
+  {
+   "until": [
+    {
+     "need": "hunger",
+     ">": 0.35
+    }
+   ],
+   "within_hours": 1
+  },
+  {
+   "bind": {
+    "local": {
+     "pick": "adult",
+     "not_of": "$me",
+     "near": "$me"
+    }
+   }
+  },
+  {
+   "put": {
+    "near": "$local",
+    "m": 1.5
+   }
+  },
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "chat",
+    "target": "$local"
+   },
+   "result": "ok"
+  },
+  {
+   "until": [
+    {
+     "tally": "chat",
+     ">=": 1
+    },
+    {
+     "memory": "",
+     "who": "$local",
+     "about": "$me",
+     "rise": true
+    }
+   ],
+   "within_hours": 2
+  }
+ ]
+}

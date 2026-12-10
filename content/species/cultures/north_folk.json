@@ -2,7 +2,7 @@
  "id": "north_folk",
  "species": "northman",
  "belt": "north",
- "names": {
+ "names": {"family": ["Skjoldung", "Yngling", "Volsung", "Hilding", "Budling", "Gjuking", "Hadding", "Ylfing", "Skilfing", "Hraeding"], 
   "m": [
    "Ragnar",
    "Sigurd",

@@ -74,6 +74,9 @@ struct ImpressionRules {
     double seedMin = 0.2;                  // familiarity from which a past is seeded
     int seedLooks = 8;                     // looks at familiarity 1
     std::vector<std::string> seedSources = {"glance", "talk", "work"};
+    // LR-321: a talk the player's person holds makes the two known to each other (familiarity
+    // up to at least acqMin, then + acqStep a line) and each takes the other in (source "talk")
+    double acqStep = 0.03, acqMin = 0.06;
     // forgetting
     int forgetGraceDays = 56;
     double forgetPerDay = 0.004;
@@ -118,11 +121,17 @@ int observePerson(World& w, Character& obs, const Character& target, const std::
                   const std::vector<std::string>& skills = {}, bool force = false);
 // The teller passes on one belief of a third person to the listener. True when something passed.
 bool passImpression(World& w, Character& teller, Character& listener);
+// LR-322: `obs` learns the aspect of `target` straight (a deal seen, a sign, his own word):
+// the truth merged with weight `gain` under the source code `src` (told by `by`).
+void learnAspect(World& w, Character& obs, const Character& target, const std::string& aspect, double gain, char src,
+                 EntityId by = kNone);
 // The skills an act shows (its skill effects, its chance skill, its combat skills).
 std::vector<std::string> actSkills(const InteractionDef& d);
 // After an act (ai_eval.cpp): witnesses and the target learn of the doer and back.
 void impressionsAfterAct(World& w, Character& doer, const InteractionDef& d, Character* targetChar, bool success,
                          const std::vector<EntityId>& witnesses);
+// LR-321: a line said face to face (the player's talk window): both know each other a little more.
+void acquaintByTalk(World& w, Character& a, Character& b);
 // "Inspect" of the player's person: a look (glance, cooldown) and the long acquaintance's seed.
 int impressionsLook(World& w, EntityId viewer, EntityId target);
 // Seeds the past of a long acquaintance once (familiarity >= seedMin). Returns the looks taken.

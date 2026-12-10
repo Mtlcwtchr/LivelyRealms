@@ -10,6 +10,10 @@
   "g": "f"
  },
  "interaction.dig_out.name": "Копать",
+ "interaction.go_down.name": "Спуститься",
+ "interaction.go_down_dig.name": "Спуститься",
+ "interaction.go_up.name": "Подняться наверх",
+ "object.under_mouth.name": {"nom": "вход под землю", "gen": "входа под землю", "dat": "входу под землю", "acc": "вход под землю", "ins": "входом под землю", "pre": "входе под землю", "g": "m"},
  "interaction.shore_up.name": "Поставить подпорку",
  "task.dig_task.name": "копка",
  "goal.dig.name": "Копать",
@@ -23,8 +27,8 @@
  "dig.kind.tunnel": "ход",
  "chronicle.under_collapse": "Под землёй обвалился свод",
  "chronicle.cave_in": "{who} попал{who:g||а} под обвал",
- "cause.cave_in.name": "обвал",
- "cause.buried.name": "засыпало заживо",
+ "cause.cave_in.name": {"nom": "обвал", "gen": "обвала", "dat": "обвалу", "acc": "обвал", "ins": "обвалом", "pre": "обвале"},
+ "cause.buried.name": {"nom": "погребение заживо", "gen": "погребения заживо", "dat": "погребению заживо", "acc": "погребение заживо", "ins": "погребением заживо", "pre": "погребении заживо"},
  "item.pickaxe.name": {
   "nom": "кирка",
   "gen": "кирки",

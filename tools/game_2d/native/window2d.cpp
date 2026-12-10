@@ -9829,7 +9829,8 @@ struct Window::Impl : Ctx {
         if (!withPerson) sub = ownerNote(menuOwner);   // LR-205: whose the thing is
         if (withPerson) {
             sub = std::to_string(int(num(*tp, "age")));
-            if (!str(*tp, "fam").empty()) sub += " · " + str(*tp, "fam");
+            const std::string famShown = str(*tp, "famName").empty() ? str(*tp, "fam") : str(*tp, "famName");   // LR-318
+            if (!famShown.empty()) sub += " · " + famShown;
             sub += " · " + actOf(*tp);
         }
         struct Row {
@@ -9867,7 +9868,10 @@ struct Window::Impl : Ctx {
             for (const Row& r : rows) need = std::max(need, r.indent + 40 * U + textW(r.name, 17 * U) + (r.hint.empty() ? 0 : textW(r.hint, 11 * U) + 8 * U) + 26 * U);
             w = std::round(std::clamp(need + 2 * pad, 340 * U, std::max(340 * U, float(W) * 0.4f)));
         }
-        const float headH = 30 * U + (sub.empty() ? 0 : 20 * U) + 10 * U;
+        // LR-321: the head's lines by the text's real height (a bigger text size set in the options
+        // pushed the name over the line under it at the old fixed 30 px)
+        const float nameH = std::max(28 * U, textH(21 * U)), subH = sub.empty() ? 0 : std::max(18 * U, textH(14 * U));
+        const float headH = 2 * U + nameH + (sub.empty() ? 0 : 2 * U + subH) + 10 * U;
         float listMax = float(H) - 40 * U - headH - 2 * pad;
         float h = std::round(headH + std::min(listMax, float(rows.size()) * rowH) + 2 * pad);
         // LR-197: a menu big enough for the culture's drawn frame keeps its rows inside the frame
@@ -9880,7 +9884,7 @@ struct Window::Impl : Ctx {
         const ui::Rect box{x, y, w, h};
         panel(box);
         head(x + pad + 4 * U, y + pad + 2 * U, ui.fit(menuTitle, w - 2 * pad, fs(21 * U), true), pal::text, 21 * U);
-        if (!sub.empty()) text(x + pad + 4 * U, y + pad + 30 * U, ui.fit(sub, w - 2 * pad - 8 * U, fs(14 * U)), pal::dim, 14 * U);
+        if (!sub.empty()) text(x + pad + 4 * U, y + pad + 4 * U + nameH, ui.fit(sub, w - 2 * pad - 8 * U, fs(14 * U)), pal::dim, 14 * U);
         fill(x + pad, y + pad + headH - 6 * U, w - 2 * pad, std::round(2 * U), pal::fd);
         const ui::Rect listR{x + pad, y + pad + headH, w - 2 * pad, h - headH - 2 * pad};
         const ui::Rect c = ui.beginScroll(ui::widgetId("menu2.rows"), listR);

@@ -356,7 +356,7 @@ bool applyCreation(World& w, Character& c, const Json& ch, std::string& why) {
             for (const auto& [ax, v] : rel.items()) {
                 if (!v.is_number()) continue;
                 for (Relation* rl : {&c.relations[id], &o.relations[c.id]})
-                    if (double* p = rl->axis(ax)) *p = std::clamp(*p + v.get<double>() * k, -1.0, 1.0);
+                    if (double* p = rl->axis(ax)) *p = std::clamp(*p + v.get<double>() * k, ax == "familiarity" ? 0.0 : -1.0, 1.0);   // LR-321: 0..1
             }
         }
     }

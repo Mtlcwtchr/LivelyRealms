@@ -35,6 +35,7 @@
  "conf_cap": 0.95,
  "obvious": ["undead", "lich", "mindless", "crippled"],
  "talk_categories": ["social", "family"],
+ "talk_acquaint": {"_doc": "LR-321: разговор персонажа игрока лицом к лицу (окно разговора): знакомство обоих не ниже min и + familiarity за реплику, и каждый присматривается к другому (источник talk)", "familiarity": 0.03, "min": 0.06},
  "seed": {"min_familiarity": 0.2, "looks": 8, "sources": ["glance", "talk", "work"]},
  "forget": {"grace_days": 56, "per_day": 0.004},
  "show": {"min_conf": 0.15, "sure_conf": 0.6, "attr_prior": 0.5, "levels": [0.2, 0.4, 0.6, 0.8]},

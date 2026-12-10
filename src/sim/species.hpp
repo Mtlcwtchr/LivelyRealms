@@ -19,6 +19,7 @@
 // trait `undead`, and the race's needs and ageing then do not apply.
 
 #include <map>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -189,7 +190,10 @@ std::string cultureBelt(const SpeciesCatalog& s, const std::string& culture);
 // culture. Run once after a snapshot is loaded; returns how many records changed.
 int migratePeoples(World& w);
 // A name from the kind's culture, "" when it uses the common pool.
-std::string cultureName(const Content& ct, const std::string& race, Rng& rng, bool female, bool withFamily);
+// LR-318: `taken` (a given name already borne near) makes it draw again, up to a dozen times:
+// four Iones in one village, a newborn named as the living.
+std::string cultureName(const Content& ct, const std::string& race, Rng& rng, bool female, bool withFamily,
+                        const std::function<bool(const std::string&)>& taken = nullptr);
 // Starting relations between kinds (relations_bias), for two people meeting the first time.
 double raceBias(const Content& ct, const std::string& from, const std::string& to);
 // The tag a settlement of these people gets: a kind's settlement_tag when it is

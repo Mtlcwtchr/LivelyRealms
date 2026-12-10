@@ -282,6 +282,8 @@ void World::updateBodies() {
             if (!raceBodyTick(*this, c, rd->sunSleep.on && sheltered(c, roofs))) continue;
         const std::string& biome = map_.biomeAt(c.pos);
         bool starving = false;
+        double deprived = 0.0;        // LR-317: health a tick lost to the other needs run out
+        std::string deprivedBy;
         for (const auto& n : content_->needs) {
             double rate = n.decayPerDay / static_cast<double>(kTicksPerDay);
             if (night) rate *= n.nightMult;
@@ -302,6 +304,11 @@ void World::updateBodies() {
             double& v = c.needs[n.id];
             v = clamp01(v - rate);
             if (n.id == "hunger" && v <= 0.0) starving = true;
+            else if (v <= 0.0 && n.depriveHealthPerDay > 0.0) {
+                const double loss = n.depriveHealthPerDay / static_cast<double>(kTicksPerDay);
+                if (loss > deprived) deprivedBy = n.depriveCause.empty() ? n.id : n.depriveCause;
+                deprived += loss;
+            }
         }
         // Moodlets expire.
         c.moodlets.erase(std::remove_if(c.moodlets.begin(), c.moodlets.end(),
@@ -312,14 +319,17 @@ void World::updateBodies() {
             c.body.health = clamp01(c.body.health - 1.0 / (kTicksPerDay * 12.0));
             ++c.ai.stats.starvingTicks;
             if (tick_ % kTicksPerDay == 0) remember(c, {0, "starved", {}, kNone, -0.6, 0.0, "seen", 1.0});
+        } else if (deprived > 0.0) {   // LR-317: thirst, cold: no mending while they last
+            c.body.health = clamp01(c.body.health - deprived);
         } else if (c.body.health < 1.0 && c.need("hunger") > 0.3 && c.wounds.empty()) {
             // (a wound gives its share of health back as it heals: wounds.cpp)
             c.body.health = clamp01(c.body.health + 1.0 / (kTicksPerDay * 20.0));
         }
         if (c.body.health <= 0.0) {
             c.body.alive = false;
-            c.body.causeOfDeath = "starvation";
-            chronicle("death", {c.id}, "chronicle.death", {{"who", c.id}, {"cause", "starvation"}});
+            const std::string cause = starving || deprivedBy.empty() ? "starvation" : deprivedBy;
+            c.body.causeOfDeath = cause;
+            chronicle("death", {c.id}, "chronicle.death", {{"who", c.id}, {"cause", cause}});
         }
     }
 }

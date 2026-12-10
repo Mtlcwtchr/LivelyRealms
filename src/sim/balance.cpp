@@ -27,6 +27,12 @@ const std::map<std::string, std::string>& metricDocs() {
         {"crafts_per_capita_day", "изготовлений вещей (craft:*) на человека в день"},
         {"long_aborts_per_capita_day", "брошенных недоделанными долгих работ (≥ 12 тиков) на человека в день"},
         {"lost_work_share", "доля времени долгих работ, выброшенного при срыве (keep_progress его не теряет)"},
+        {"tavern_sales_per_day", "LR-322: продаж еды и питья (ремесло tavernkeeper) за день на прогон"},
+        {"outings_per_capita_day", "LR-322: выходов в люди (корчма, в гости, симпосий, пир) на человека в день"},
+        {"tavern_outings_per_day", "LR-322: выходов к продавцу еды и питья (корчма) за день; tavern_none — выбрали, но некуда (никого не знают / нечего купить)"},
+        {"tavern_none_per_day", "LR-322: выбрали корчму, но некуда идти, за день"},
+        {"guests_served_per_day", "LR-322: угощений гостей и путников за день"},
+        {"hospitality_breaches", "LR-322: нарушений гостеприимства за прогон"},
         {"step_ms_avg", "средний шаг сима на день, мс на тик"},
         {"step_ms_max_day", "худший день, мс на тик"},
     };
@@ -171,6 +177,16 @@ BalanceRun BalanceProbe::finish(const World& w) const {
     m["crafts_per_capita_day"] = crafts / pd;
     m["long_aborts_per_capita_day"] = aborts / pd;
     if (longDone + lost > 0) m["lost_work_share"] = lost / (longDone + lost);
+    double outings = 0.0;
+    for (const auto& [id, n] : r.acts)
+        if (id.rfind("outing:", 0) == 0) outings += double(n);
+    const double dd = std::max(1, days_);
+    m["tavern_sales_per_day"] = act("work_sale:tavernkeeper") / dd;
+    m["outings_per_capita_day"] = outings / pd;
+    m["tavern_outings_per_day"] = act("outing:tavern") / dd;
+    m["tavern_none_per_day"] = act("outing_none:tavern") / dd;
+    m["guests_served_per_day"] = act("hospitality:served") / dd;
+    m["hospitality_breaches"] = act("hospitality:breach");
     m["step_ms_avg"] = days_ ? stepMsSum_ / days_ : 0.0;
     m["step_ms_max_day"] = stepMsMax_;
     return r;
@@ -225,7 +241,12 @@ Json balanceJson(const std::vector<BalanceRun>& runs, const std::vector<BalanceC
         for (const auto& [id, n] : r.acts) top.push_back({n, id});
         std::sort(top.rbegin(), top.rend());
         for (std::size_t i = 0; i < top.size() && i < 40; ++i) acts[top[i].second] = top[i].first;
-        rs.push_back({{"seed", r.seed}, {"days", r.days}, {"metrics", r.metrics}, {"deaths", r.deaths}, {"acts", acts}});
+        // LR-322: the social life's counters whole (outings, sales by work, hospitality)
+        Json social = Json::object();
+        for (const auto& [id, n] : r.acts)
+            if (id.rfind("outing", 0) == 0 || id.rfind("work_", 0) == 0 || id.rfind("hospitality:", 0) == 0) social[id] = n;
+        rs.push_back({{"seed", r.seed}, {"days", r.days}, {"metrics", r.metrics}, {"deaths", r.deaths}, {"acts", acts},
+                      {"social", social}});
     }
     j["runs"] = rs;
     Json cs = Json::array();

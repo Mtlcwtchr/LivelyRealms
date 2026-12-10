@@ -16,10 +16,24 @@
 #include "sim/transport.hpp"
 #include "sim/rites.hpp"
 #include "sim/magic_society.hpp"
+#include "sim/realm.hpp"
 
 namespace lr::client2d {
 
 using namespace lr::sim;
+
+std::string ViewText::family(const Family* f) const {
+    if (!f) return "";
+    return loc ? loc->personNoun(lang, f->name, 'm').value("nom", f->name) : f->name;
+}
+
+std::string ViewText::place(const World& w, EntityId settlement) const {
+    const auto it = w.settlements().find(settlement);
+    if (it == w.settlements().end()) return "";
+    if (!loc) return it->second.name;
+    const Json n = realmNoun(*loc, lang, w, settlement);
+    return n.is_object() && n.contains("nom") && n["nom"].is_string() ? n["nom"].get<std::string>() : it->second.name;
+}
 
 std::string ViewText::name(const std::string& kind, const std::string& id) const {
     if (id.empty() || !loc) return id;
@@ -193,6 +207,7 @@ Json peopleJson(const World& w, const ViewText& t, const Vec2* near, double beas
                   {"cul", c.culture},   // LR-165: the 2D figure's dress by culture
                   {"age", c.body.ageDays / kDaysPerYear},
                   {"fam", f ? f->name : ""},
+                  {"famName", t.family(f)},   // LR-318: shown (the id above is compared)
                   {"famId", f ? f->id : kNone},
                   {"st", c.ai.fsm.state},
                   {"ia", actId(c)},
@@ -296,6 +311,7 @@ Json personJson(const World& w, const ViewText& t, EntityId id) {
               {"sex", std::string(1, c.body.sex)},
               {"age", c.body.ageDays / kDaysPerYear},
               {"fam", f ? f->name : ""},
+              {"famName", t.family(f)},
               {"act", activityOf(t, c)},
               {"goal", goalOf(t, c)},
               {"hp", r2(c.body.health)},

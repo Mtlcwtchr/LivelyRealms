@@ -1,0 +1,102 @@
+{
+ "id": "thief_seen",
+ "_doc": "Отыгрыш 6: вор. Ловкий вор тянет ягоды из сумы соседа на глазах у другого: в реестре правды факт кражи со свидетелями, ягоды переходят к вору.",
+ "roleplay": 6,
+ "seed": 7,
+ "start": {
+  "backstory": "vagrant"
+ },
+ "bind": {
+  "mark": {
+   "pick": "adult",
+   "not_of": "$me"
+  }
+ },
+ "setup": [
+  {
+   "give": {
+    "who": "$mark",
+    "items": {
+     "berries": 3
+    }
+   }
+  },
+  {
+   "set_skill": {
+    "foraging": 1.0,
+    "stealth": 1.0
+   }
+  },
+  {
+   "bind": {
+    "witness": {
+     "pick": "adult",
+     "not_of": "$me",
+     "not": [
+      "$mark"
+     ],
+     "near": "$mark"
+    }
+   }
+  },
+  {
+   "put": {
+    "near": "$mark",
+    "m": 1.2
+   }
+  },
+  {
+   "put": {
+    "who": "$witness",
+    "near": "$mark",
+    "m": -2.0
+   }
+  }
+ ],
+ "steps": [
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "pickpocket",
+    "params": {
+     "item": "berries"
+    },
+    "target": "$mark"
+   },
+   "result": "ok"
+  },
+  {
+   "until": [
+    {
+     "fact": "theft",
+     "doer": "$me",
+     "victim": "$mark"
+    }
+   ],
+   "within_hours": 1
+  },
+  {
+   "expect": [
+    {
+     "fact": "theft",
+     "doer": "$me",
+     "witnessed": true
+    },
+    {
+     "inv": "berries",
+     "who": "$mark",
+     "fall": true
+    },
+    {
+     "inv": "berries",
+     "rise": true
+    },
+    {
+     "memory": "stole",
+     "who": "$me",
+     "about": "$mark"
+    }
+   ]
+  }
+ ]
+}

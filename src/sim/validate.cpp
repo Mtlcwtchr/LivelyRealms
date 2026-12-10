@@ -4,6 +4,7 @@
 #include <functional>
 #include <set>
 
+#include "sim/outings.hpp"
 #include "sim/ask_answers.hpp"
 #include "sim/reactions.hpp"
 #include "sim/topic_marks.hpp"
@@ -318,6 +319,7 @@ ValidationReport validate(const Content& c) {
     for (auto& e : checkWorldMap(c)) r.errors.push_back(e);  // LR-153 / LR-170
     validateStats(c, r);   // LR-141
     validateCulture(c, r); // LR-155
+    validateOutings(c, r); // LR-322
     validateRites(c, r);   // LR-171
     validatePantheon(c, r); // LR-169
     validateActChecks(c, r);

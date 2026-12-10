@@ -314,7 +314,9 @@ add_library(lr_sim STATIC
         src/sim/player_asks.cpp
         src/sim/ask_answers.cpp
         src/sim/orders.cpp
+        src/sim/outings.cpp
         src/sim/apprentice.cpp
+        src/sim/scenario.cpp
         src/sim/transport.cpp
         src/sim/collide.cpp
         src/sim/act_info.cpp
@@ -861,7 +863,7 @@ if(ASR_BUILD_TESTS)
             tests/test_lr_sim_craft.cpp tests/test_lr_sim_craft_parts.cpp tests/test_lr_sim_craft_combat.cpp tests/test_lr_sim_cuisine.cpp tests/test_lr_sim_worth.cpp tests/test_lr_sim_data.cpp tests/test_lr_sim_settings.cpp tests/test_lr_sim_stats.cpp tests/test_lr_sim_stamina.cpp tests/test_lr_sim_resources.cpp tests/test_lr_sim_alchemy.cpp
             tests/test_lr_sim_craft.cpp tests/test_lr_sim_craft_parts.cpp tests/test_lr_sim_craft_transform.cpp tests/test_lr_sim_craft_salvage.cpp tests/test_lr_sim_cuisine.cpp tests/test_lr_sim_worth.cpp tests/test_lr_sim_data.cpp tests/test_lr_sim_settings.cpp tests/test_lr_sim_stats.cpp tests/test_lr_sim_stamina.cpp tests/test_lr_sim_resources.cpp tests/test_lr_sim_alchemy.cpp
             tests/test_lr_sim_build.cpp tests/test_lr_sim_backstory.cpp tests/test_lr_sim_charcreate.cpp
-            tests/test_lr_sim_collide.cpp tests/test_lr_sim_actinfo.cpp tests/test_lr_qa_al120.cpp tests/test_lr_sim_player_acts.cpp tests/test_lr_sim_reach.cpp
+            tests/test_lr_sim_collide.cpp tests/test_lr_sim_actinfo.cpp tests/test_lr_qa_al120.cpp tests/test_lr_scenarios.cpp tests/test_lr_sim_player_acts.cpp tests/test_lr_sim_reach.cpp
             tests/test_lr_sim_gear.cpp tests/test_lr_sim_regional.cpp tests/test_lr_sim_transport.cpp tests/test_lr_sim_village.cpp tests/test_lr_sim_structures.cpp tests/test_lr_sim_rooms.cpp
             tests/test_lr_sim_consequences.cpp tests/test_lr_sim_dialogue_gen.cpp
             tests/test_lr_sim_dialogue_rules.cpp
@@ -880,7 +882,7 @@ if(ASR_BUILD_TESTS)
             tests/test_lr_sim_ecology.cpp
             tests/test_lr_sim_social.cpp
             tests/test_lr_sim_dialogue_memory.cpp tests/test_lr_sim_dialogue_lines.cpp
-            tests/test_lr_sim_trade.cpp tests/test_lr_sim_orders.cpp tests/test_lr_sim_apprentice.cpp tests/test_lr_sim_answers.cpp tests/test_lr_sim_species.cpp
+            tests/test_lr_sim_trade.cpp tests/test_lr_sim_outings.cpp tests/test_lr_sim_orders.cpp tests/test_lr_sim_apprentice.cpp tests/test_lr_sim_answers.cpp tests/test_lr_sim_species.cpp
             tests/test_lr_sim_dialogue_corpus.cpp tests/test_lr_client2d.cpp
             tests/test_lr_client2d_talk.cpp tests/test_lr_client2d_session.cpp tests/test_lr_client2d_net.cpp
             tests/test_lr_client2d_craft.cpp tests/test_lr_client2d_interior.cpp
@@ -917,6 +919,7 @@ if(ASR_BUILD_TESTS)
     target_sources(lr_sim_tests PRIVATE tests/test_lr_craft3d.cpp)          # LR-279
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_taste.cpp)        # LR-273
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_impressions.cpp)  # LR-313
+    target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_playtest_fixes.cpp)  # LR-316/317/318/321
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_mixture.cpp)      # LR-282
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_part_recipe.cpp)  # LR-281
     target_include_directories(lr_sim_tests PRIVATE src tests)
@@ -939,6 +942,10 @@ if(ASR_BUILD_TESTS)
     # catch the spikes of seconds (LR-208), not a few ms of noise between machines.
     add_test(NAME lr_sim_budget COMMAND lr_sim_runner --days 2 --seed 7 --budget-p99 50 --budget-max 100 --budget-sub-max 500)
     set_tests_properties(lr_sim_budget PROPERTIES TIMEOUT 120)
+    # LR-330: the roleplay scenarios (content/scenarios): the player's moves as commands, the world's
+    # answers as checks; a known failure carries its Jira task and is expected (an unexpected pass fails too)
+    add_test(NAME lr_scenarios COMMAND lr_sim_runner --scenario ${CMAKE_SOURCE_DIR}/content/scenarios)
+    set_tests_properties(lr_scenarios PROPERTIES TIMEOUT 300)
     # LR-340: the talk runner with its canned model (no network, no key)
     if(NOT WIN32)
         add_test(NAME lr_llm_talk_dry COMMAND lr_llm_talk --dry --scenario free,deal,apprentice,group --out ${CMAKE_BINARY_DIR}/llm_talk_dry)
