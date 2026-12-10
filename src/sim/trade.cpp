@@ -2,6 +2,7 @@
 #include "sim/player_asks.hpp"
 #include "sim/orders.hpp"
 #include "sim/amends.hpp"
+#include "sim/outings.hpp"
 #include "sim/data_fs.hpp"
 
 #include <algorithm>
@@ -417,10 +418,14 @@ double worthTo(const World& w, const Character& judge, const std::string& item, 
 int spare(const Character& c, const std::string& item) { return std::max(0, c.has(item) - wornCount(c, item)); }
 
 const TradeRole* roleOf(const World& w, const Character& c) {
-    if (c.occupation.empty()) return nullptr;
     const TradeRules* R = tradeRules(w.content());
     if (!R) return nullptr;
-    auto it = R->roles.find(c.occupation);
+    // LR-322: an occupation earned by deeds, else the work the house shows (a counter, an anvil)
+    std::string id = c.occupation;
+    if (!R->roles.count(id) && c.deal.is_object() && c.deal.contains("sign") && c.deal["sign"].is_string())
+        id = c.deal["sign"].get<std::string>();
+    if (id.empty()) return nullptr;
+    auto it = R->roles.find(id);
     return it == R->roles.end() ? nullptr : &it->second;
 }
 
@@ -714,6 +719,8 @@ void carryOut(World& w, Character& A, Character& Rp, const Offer& o, const DealE
     }
     // LR-274: a made order brought over and paid for
     for (const auto& [it, n] : o.give) orderDelivered(w, A, Rp, it, n);
+    // LR-322: the seller's name for the work grows, the buyer and those who saw learn of it
+    workAfterDeal(w, A, Rp, o);
     // a trade: fair dealing builds a little trust both ways
     addAxis(Rp, A.id, "trust", R.c("fair_trust", 0.01));
     addAxis(A, Rp.id, "trust", R.c("fair_trust", 0.01));
@@ -906,7 +913,7 @@ bool acceptCounter(World& w, Character& A, Character& Rp, std::string& why) {
 
 // ---------------------------------------------------------------------------
 
-void setOccupation(World& w, Character& c, const std::string& role) {
+void setOccupation(World& w, Character& c, const std::string& role, bool stock) {
     const TradeRules* R = tradeRules(w.content());
     if (role.empty()) {
         c.occupation.clear();
@@ -914,8 +921,11 @@ void setOccupation(World& w, Character& c, const std::string& role) {
     }
     if (!R || !R->roles.count(role)) throw std::runtime_error("unknown trade role '" + role + "'");
     c.occupation = role;
-    for (const auto& [it, n] : R->roles.at(role).stock)
-        if (w.content().items.count(it)) c.inventory[it] += n;
+    // LR-322: one given the trade (the world's start, a scenario) has long been known for it
+    setWorkFame(c, role, std::max(workFame(c, role), 0.6));
+    if (stock)
+        for (const auto& [it, n] : R->roles.at(role).stock)
+            if (w.content().items.count(it)) c.inventory[it] += n;
     trace(w, c, 'E', "trade.role." + role, {{"who", c.id}});
 }
 
@@ -1124,6 +1134,7 @@ void buyWanted(World& w, const TradeRules& R, const std::vector<Character*>& sel
             const TradeRole* role = roleOf(w, *k);
             if (k->id == c.id || !role || k->status.settlement != c.status.settlement) continue;
             if (spare(*k, item) <= 0 || !roleSells(C, *role, item)) continue;
+            if (!knowsWork(w, c, *k, sellingWork(w, *k))) continue; // LR-322: one goes to whom one knows of
             const double d = dist(k->pos, c.pos);
             if (d >= bd || d > C.config.trackRadiusM) continue;
             const int p = askingPrice(w, *k, c, item, 1);
@@ -1139,6 +1150,7 @@ void buyWanted(World& w, const TradeRules& R, const std::vector<Character*>& sel
                 const TradeRole* role = roleOf(w, *k);
                 if (k->id == c.id || !role || k->status.settlement != c.status.settlement || !roleSells(C, *role, item))
                     continue;
+                if (!knowsWork(w, c, *k, sellingWork(w, *k))) continue;
                 if (!k->controller.isPlayer() && producerOf(w, *k, item).empty()) continue;
                 Order od;
                 od.kind = "make";
@@ -1191,6 +1203,7 @@ void buyLiked(World& w, const std::vector<Character*>& sellers, Tick period) {
         for (Character* k : sellers) {
             const TradeRole* role = roleOf(w, *k);
             if (k->id == c.id || !role || k->status.settlement != c.status.settlement) continue;
+            if (!knowsWork(w, c, *k, sellingWork(w, *k))) continue;
             const double d = dist(k->pos, c.pos);
             if (d > C.config.trackRadiusM) continue;
             for (const auto& [item, n] : k->inventory) {
@@ -1219,27 +1232,30 @@ void tradeTick(World& w) {
     const TradeRules* R = tradeRules(w.content());
     if (!R) return;
     const Tick now = w.now();
-    if (R->autoAssign && (now == 1 || (now > 0 && now % kTicksPerDay == 0))) autoAssign(w, *R);
+    // LR-322: only the world's start hands trades out (the village's past: wares, a name); later a
+    // trade is what one does - the house's things (a counter, an anvil) and the deeds (outings.cpp)
+    if (R->autoAssign && now == 1) autoAssign(w, *R);
     const Tick period = std::max<Tick>(1, static_cast<Tick>(R->c("npc_period_ticks", 6)));
     if (now == 0 || now % period != 0) return;
     const Content& C = w.content();
     const double range = R->c("range_m", 6.0);
     const std::string coin = coinItem(C);
     // the tavernkeepers by settlement
-    std::vector<Character*> keepers;
-    for (auto& [id, c] : w.characters())
-        if (person(&c) && c.occupation == "tavernkeeper") keepers.push_back(&c);
-    // LR-274: whoever keeps a trade role sells, the player's person as anyone
+    // LR-274: whoever keeps a trade role sells, the player's person as anyone; LR-322: or whose
+    // house shows the work (a counter, an anvil: the name for it comes with the deeds)
     std::vector<Character*> sellers;
     for (auto& [id, c] : w.characters())
-        if (person(&c) && !c.occupation.empty() && roleOf(w, c) && c.body.stage() != "child") sellers.push_back(&c);
+        if (person(&c) && roleOf(w, c) && c.body.stage() != "child") sellers.push_back(&c);
+    std::vector<Character*> keepers; // those who fill the shelf from the household's store
+    for (Character* k : sellers)
+        if (const TradeRole* r = roleOf(w, *k); r && !r->restockTags.empty()) keepers.push_back(k);
     buyWanted(w, *R, sellers);
     buyLiked(w, sellers, period);
     for (Character* k : keepers) {
         const TradeRole* role = roleOf(w, *k);
         if (!role) continue;
         if (now % kTicksPerDay == 0) restock(w, *k, *role);
-        if (k->controller.isPlayer() || k->ai.social.active() || queuedTrade(w, *k)) continue;
+        if (k->controller.isPlayer() || k->ai.social.active() || queuedTrade(w, *k) || k->occupation != "tavernkeeper") continue;
         Rng r = w.rng(k->id, "trade.treat");
         if (!r.chance(R->c("npc_treat_chance", 0.15))) continue;
         // a friend within reach who could eat
@@ -1264,6 +1280,7 @@ void tradeTick(World& w) {
     if (food.empty()) return;
     for (auto& [id, c] : w.characters()) {
         if (!person(&c) || c.controller.isPlayer() || c.occupation == "tavernkeeper" || c.body.stage() == "child") continue;
+        if (c.deal.is_object() && c.deal.contains("outing")) continue; // LR-322: already out
         if (c.need("hunger") >= R->c("npc_hungry_below", 0.45) || spare(c, coin) <= 0 || hasFood(C, c)) continue;
         if (c.ai.social.active() || queuedTrade(w, c) || c.captivity.held() || c.body.downUntil > now) continue;
         // LR-273: the seller whose food the person likes best and remembers kindly, a walk's
@@ -1272,6 +1289,7 @@ void tradeTick(World& w) {
         double bs = -1e18;
         for (Character* k : food) {
             if (k->id == c.id || k->status.settlement != c.status.settlement || !hasFood(C, *k)) continue;
+            if (!knowsWork(w, c, *k, sellingWork(w, *k))) continue;
             const double d = dist(k->pos, c.pos);
             if (d > C.config.trackRadiusM) continue;
             const double sc = placeScore(w, c, *k, d);
@@ -1327,7 +1345,13 @@ bool handle(World& w, Command& cmd) {
     Character* c = w.character(cmd.args.at("id").get<EntityId>());
     if (!c) throw std::runtime_error("no such character");
     if (t == "set_occupation") {
-        setOccupation(w, *c, cmd.args.value("role", std::string()));
+        // LR-322: a scenario's / debug command, not a player's way into a trade: the player sets
+        // the house up (a counter, an anvil) and earns the name by deeds; no wares from the air
+        if (cmd.source.rfind("player:", 0) == 0 || cmd.args.contains("player")) {
+            cmd.result = "rejected:by_deeds";
+            return true;
+        }
+        setOccupation(w, *c, cmd.args.value("role", std::string()), !c->controller.isPlayer());
         return true;
     }
     Character* target = w.character(cmd.args.value("target", kNone));

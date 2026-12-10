@@ -158,8 +158,9 @@ int askingPrice(const World& w, const Character& seller, const Character& buyer,
 
 // --- roles ------------------------------------------------------------------------
 const TradeRole* roleOf(const World& w, const Character& c);
-// Gives the role (and its stock, said in the trace); "" role clears it.
-void setOccupation(World& w, Character& c, const std::string& role);
+// Gives the role (and its stock when `stock`, said in the trace); "" role clears it. LR-322: the
+// world's start and scenarios only - a trade is otherwise earned by deeds (outings.hpp).
+void setOccupation(World& w, Character& c, const std::string& role, bool stock = true);
 
 // --- acts --------------------------------------------------------------------------
 // The mode of a catalog act ("" = not a trade act).
@@ -182,7 +183,7 @@ void tradeTick(World& w);
 //   trade {id, target, mode, give?, take?}   the player's person offers (walks there first)
 //   trade_accept {id, target}                takes the target's counter
 //   trade_quote {id, target, mode, give?, take?} -> result "ok:<verdict>:<reason>:<gain>:<loss>"
-//   set_occupation {id, role}                trader | tavernkeeper | ""
+//   set_occupation {id, role}                trader | tavernkeeper | "" (scenario/debug; a player's is rejected: trades come by deeds)
 void installTrade(World& w);
 
 // Goods as {item: n} JSON and back (unknown items and n <= 0 dropped).

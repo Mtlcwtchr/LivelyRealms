@@ -1,5 +1,5 @@
 {
- "_doc": "LR-169: вселенский закон (сеттинг v0.3 §6.4): обязателен для всех, включая богов. watchers — Силы, что за ним бдят (их лики гневаются); facts — нарушения из World::facts (pred = юридический тег дела, when — условия: guest_or_host, victim_kin, at_sacred, near_grave, initiate); memories — типы памяти нарушителя; weight — вес нарушения; binds_gods — бог тоже под ним. Кары и сроки — content/pantheon/rules.json laws. Имя law.<id>.name/.desc.",
+ "_doc": "LR-169: вселенский закон (сеттинг v0.3 §6.4): обязателен для всех, включая богов. watchers — Силы, что за ним бдят (их лики гневаются); facts — нарушения из World::facts (pred = юридический тег дела, when — условия: guest_or_host, victim_kin, at_sacred, near_grave, initiate); memories — типы памяти нарушителя; weight — вес нарушения; binds_gods — бог тоже под ним. Кары и сроки — content/pantheon/rules.json laws. Имя law.<id>.name/.desc. LR-322: inhospitality — хозяин отказал гостю в угощении при еде в доме (src/sim/outings.cpp).",
  "id": "hospitality",
  "watchers": [
   "sky_storm",
@@ -18,7 +18,8 @@
     "theft",
     "banditry",
     "extortion",
-    "unlawful_detention"
+    "unlawful_detention",
+    "inhospitality"
    ],
    "when": [
     "guest_or_host"

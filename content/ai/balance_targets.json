@@ -1,13 +1,40 @@
 {
  "_doc": "LR-237: границы «здоровой» колонии для харнеса баланса (lr_sim_runner --balance N, sim/balance.hpp). Каждая метрика: min/max и agg — по чему из прогонов судить: median (медиана по сидам, по умолчанию), worst (худший сид со стороны границы), best. Что значит каждая метрика — в отчёте (--balance-md). Правки цифр баланса проверять прогоном, а не на глаз.",
  "targets": {
-  "alive_share": {"min": 0.85, "agg": "worst"},
-  "starved": {"max": 0, "agg": "worst"},
-  "hungry_share": {"max": 0.2},
-  "food_days_min": {"min": 2.0},
-  "planted_share": {"min": 0.75},
-  "prayers_per_capita_day": {"max": 2.0},
-  "lost_work_share": {"max": 0.25},
-  "long_aborts_per_capita_day": {"max": 1.0}
+  "alive_share": {
+   "min": 0.85,
+   "agg": "worst"
+  },
+  "starved": {
+   "max": 0,
+   "agg": "worst"
+  },
+  "hungry_share": {
+   "max": 0.2
+  },
+  "food_days_min": {
+   "min": 2.0
+  },
+  "planted_share": {
+   "min": 0.75
+  },
+  "prayers_per_capita_day": {
+   "max": 2.0
+  },
+  "lost_work_share": {
+   "max": 0.25
+  },
+  "long_aborts_per_capita_day": {
+   "max": 1.0
+  },
+  "tavern_sales_per_day": {
+   "min": 0.05
+  },
+  "outings_per_capita_day": {
+   "min": 0.1
+  },
+  "guests_served_per_day": {
+   "min": 0.5
+  }
  }
 }

@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "sim/outings.hpp"
 #include "sim/player_asks.hpp"
 #include "sim/orders.hpp"
 #include "sim/ways.hpp"
@@ -888,7 +889,7 @@ static void dailyPass(World& world, int k) {
     case 11: { StepProf::Scope ps(world.prof, "budgetDaily"); budgetDaily(world); } break;  // AL-83: each person keeps what his share of the memory budget allows
     case 12: { StepProf::Scope ps(world.prof, "rumorsDaily"); rumorsDaily(world); } break;  // LR-262: rumours cool, spread in counted settlements, reach newcomers
     case 13: { StepProf::Scope ps(world.prof, "amendsDaily"); amendsDaily(world); } break;  // LR-263: a doer with a conscience goes to apologize
-    case 14: { StepProf::Scope ps(world.prof, "impressionsDaily"); impressionsDaily(world); } break; // LR-313: long acquaintances seeded, unrenewed impressions fade
+    case 14: { StepProf::Scope ps(world.prof, "impressionsDaily"); impressionsDaily(world); workDaily(world); } break; // LR-313: long acquaintances seeded, unrenewed impressions fade; LR-322: fame fades, occupations follow deeds
     default: break;
     }
 }
@@ -915,6 +916,7 @@ void installAi(World& w) {
         { StepProf::Scope ps(world.prof, "pantheonTick"); pantheonTick(world); } // LR-208: answers to prayers over the day     // LR-171: the rites going on lead their steps
         { StepProf::Scope ps(world.prof, "undeadTick"); undeadTick(world); }    // AL-118: mindless undead follow their master, the unbound go for the living
         { StepProf::Scope ps(world.prof, "tradeTick"); tradeTick(world); }
+        { StepProf::Scope ps(world.prof, "outingsTick"); outingsTick(world); } // LR-322: going out in the evening, guests and hosts, signs of open houses
         ordersTick(world); // LR-274: makers bring made orders over, hired work is paid, due orders break
         asksTick(world);   // LR-274: asks of the player's person the player left unanswered lapse     // AL-75: roles, the tavern's hungry customers, treats among friends
         { StepProf::Scope ps(world.prof, "dressTick"); dressTick(world); }     // AL-109: people put on what they carry and can wear

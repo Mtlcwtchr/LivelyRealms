@@ -1,5 +1,6 @@
 // Social chains (AL-40): see social_chain.hpp.
 
+#include "sim/outings.hpp"
 #include "sim/social_chain.hpp"
 #include "sim/social_talk.hpp"
 #include "sim/talk_circle.hpp"
@@ -189,6 +190,7 @@ void talkBeat(World& w, Character& a, Character& t, const SocialChainDef& sc, in
     // what they believe of someone else (hearsay, with who told it)
     observePerson(w, hearer, teller, "talk");
     if (!hearerBusy) passImpression(w, teller, hearer);
+    workInTalk(w, teller, hearer); // LR-322: one says what one does (a trade, an open house)
     std::vector<MenuTopic> topics;
     if (sc.talk == "chat" || sc.talk == "gossip") topics = dialogueTopics(w, teller, hearer, 4);
     else if (sc.talk == "plain" && beat == 0) topics = newsTopics(w, teller, hearer, 1); // AL-111: fresh news first
