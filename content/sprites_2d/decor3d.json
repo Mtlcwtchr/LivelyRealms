@@ -138,6 +138,55 @@
     "#b22234"
    ],
    "seed": 8
+  },
+  "hull_wood": {
+   "tones": [
+    "#5a3f28",
+    "#6e4f33",
+    "#83613f",
+    "#957249"
+   ],
+   "scale": 5.0,
+   "stretch": [
+    0.12,
+    1,
+    1
+   ],
+   "seed": 21
+  },
+  "hull_dark": {
+   "tones": [
+    "#2f2218",
+    "#3d2c1f",
+    "#4d3826"
+   ],
+   "scale": 6.0,
+   "stretch": [
+    0.15,
+    1,
+    1
+   ],
+   "seed": 22
+  },
+  "sail": {
+   "tones": [
+    "#c4b393",
+    "#d2c3a2",
+    "#ddd0b0"
+   ],
+   "scale": 1.5,
+   "contrast": 0.8,
+   "seed": 23
+  },
+  "shield": {
+   "tones": [
+    "#7a2e22",
+    "#9c4a2c",
+    "#c08a3e"
+   ],
+   "scale": 9.0,
+   "contrast": 2.4,
+   "seed": 24
   }
  },
  "kinds": {
@@ -387,6 +436,84 @@
     1.15
    ],
    "variants": 16
+  },
+  "raft": {
+   "type": "vessel",
+   "form": "raft",
+   "turn": 0,
+   "size": [
+    0.9,
+    1.1
+   ],
+   "logs": [
+    5,
+    7
+   ],
+   "length": [
+    2.8,
+    3.6
+   ],
+   "variants": 8
+  },
+  "boat": {
+   "type": "vessel",
+   "form": "boat",
+   "turn": 0,
+   "size": [
+    0.9,
+    1.1
+   ],
+   "length": [
+    3.6,
+    4.6
+   ],
+   "beam": [
+    1.0,
+    1.3
+   ],
+   "depth": [
+    0.45,
+    0.55
+   ],
+   "sheer": [
+    0.2,
+    0.4
+   ],
+   "variants": 8
+  },
+  "ship": {
+   "type": "vessel",
+   "form": "ship",
+   "turn": 0,
+   "size": [
+    0.95,
+    1.05
+   ],
+   "length": [
+    11,
+    14
+   ],
+   "beam": [
+    2.8,
+    3.4
+   ],
+   "depth": [
+    1.3,
+    1.6
+   ],
+   "sheer": [
+    1.0,
+    1.4
+   ],
+   "mast": [
+    6.5,
+    8
+   ],
+   "oars": [
+    5,
+    7
+   ],
+   "variants": 4
   }
  }
 }

@@ -25,8 +25,8 @@
     "wagon":    { "team": [2, 4], "draft_need": 2.2, "capacity_kg": 1400, "seats": 2, "speed": 1.35, "cargo_slow": 0.4, "draft": ["horse", "mule", "ox", "riding_lizard"] },
     "coach":    { "team": [2, 4], "draft_need": 1.8, "capacity_kg": 220, "seats": 4, "speed": 2.1, "cargo_slow": 0.25, "seat_dy_px": 12, "draft": ["horse"] },
     "sled":     { "team": [1, 2], "draft_need": 0.6, "capacity_kg": 500, "seats": 1, "speed": 1.6, "cargo_slow": 0.3, "draft": ["horse", "pony", "mule", "war_wolf", "ox"], "seasons": ["winter"] },
-    "raft":     { "medium": "water", "part_form": "raft", "crew": 1, "capacity_kg": 400, "seats": 3, "speed": 1.4, "land_speed": 0.2, "cargo_slow": 0.3 },
-    "boat":     { "medium": "water", "part_form": "boat", "crew": 2, "capacity_kg": 350, "seats": 4, "speed": 2.4, "land_speed": 0.3, "cargo_slow": 0.25 },
+    "raft":     { "medium": "water", "part_form": "raft", "crew": 1, "capacity_kg": 400, "seats": 3, "speed": 1.4, "land_speed": 0.2, "cargo_slow": 0.3, "seat_dy_px": 3 },
+    "boat":     { "medium": "water", "part_form": "boat", "crew": 2, "capacity_kg": 350, "seats": 4, "speed": 2.4, "land_speed": 0.3, "cargo_slow": 0.25, "seat_dy_px": 2 },
     "ship":     { "medium": "water", "part_form": "ship", "crew": 6, "capacity_kg": 9000, "seats": 24, "speed": 3.2, "land_speed": 0.0, "cargo_slow": 0.2, "seat_dy_px": 14 }
   },
   "water": { "swim_mult": 0.2, "ford_mult": 0.75, "ford_every_m": 1500, "ford_max_m": 600, "boat_fetch_m": 60, "boat_min_m": 80, "launch_m": 800 },

@@ -177,7 +177,7 @@ static void transportJson(const World& w, const Character& c, Json& p) {
         }
     if (const EntityId v = sim::vehicleOf(w, c.id); v != kNone)
         if (const WorldObject* o = w.object(v))
-            if (const sim::VehicleDef* d = R->vehicle(o->type); d && d->teamMax > 0)   // a handcart is pushed, not sat on
+            if (const sim::VehicleDef* d = R->vehicle(o->type); d && (d->teamMax > 0 || d->water))   // a handcart is pushed, not sat on; LR-335: in a boat one sits
                 p["seat"] = {{"veh", v}, {"sp", o->type}, {"dy", d->seatDyPx >= 0 ? d->seatDyPx : R->seatDyPx},
                              {"driver", sim::driverOf(w, v) == c.id}};
     const double s = sim::transportSpeedMult(w, c);
@@ -288,7 +288,7 @@ Json peopleJson(const World& w, const ViewText& t, const Vec2* near, double beas
             for (EntityId b : sim::teamOf(w, id)) team.push_back(b);
             v["team"] = team;
             if (const EntityId d = sim::driverOf(w, id); d != kNone) {
-                if (R->vehicle(o.type)->teamMax > 0) v["driver"] = d;   // drawn with the driver
+                if (R->vehicle(o.type)->teamMax > 0 || R->vehicle(o.type)->water) v["driver"] = d;   // drawn with the driver
                 else v["pusher"] = d;                                  // a handcart draws itself, before the pusher
             }
             if (!o.stock.empty()) v["cargo"] = r2(sim::vehicleCargoKg(w, o) / std::max(1.0, sim::vehicleCapacityKg(w, o)));

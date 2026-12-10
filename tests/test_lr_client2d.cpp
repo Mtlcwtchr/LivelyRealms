@@ -275,3 +275,27 @@ TEST(lr_client2d_room_hint) {
     CHECK(seen > 0);
     CHECK(withNext > 0);
 }
+
+// LR-335: one in a boat sits in her (seat, as on a cart's box) and the boat is drawn with her helmsman
+TEST(lr_client2d_boat_seat) {
+    World w = makeTestWorld(content2d(), loadJsonFile(kRoot + "/content/sim/test_world.json"), 7);
+    installAi(w);
+    Character* c = nullptr;
+    for (auto& [id, ch] : w.characters())
+        if (!ch.isAnimal() && ch.body.alive && ch.status.family != kNone) {
+            c = &ch;
+            break;
+        }
+    CHECK(c != nullptr);
+    if (!c) return;
+    const EntityId b = launchVessel(w, c->status.family, c->pos, "boat");
+    CHECK(drive(w, *c, *w.object(b)).empty());
+    c2::ViewText t;
+    bool seat = false, drawnWith = false;
+    for (const auto& p : c2::peopleJson(w, t)) {
+        if (p["id"] == c->id && p.contains("seat")) seat = p["seat"]["sp"] == "boat" && p["seat"]["driver"] == true && p["seat"]["veh"] == b;
+        if (p["id"] == b && p.value("veh", false)) drawnWith = p.contains("driver") && p["driver"] == c->id && !p.contains("pusher");
+    }
+    CHECK(seat);
+    CHECK(drawnWith);
+}
