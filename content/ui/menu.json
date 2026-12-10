@@ -1,0 +1,5 @@
+{
+  "_doc": "LR-356: the main menu at start stands on this picture (path from content/ui), not on the live world: the map is not drawn until the first menu is left or a world is made or loaded. fill: the colour under it (and without a picture). The picture is our own: tools/ui/make_menu_bg.py.",
+  "background": "menu_bg.png",
+  "fill": "#14100c"
+}
