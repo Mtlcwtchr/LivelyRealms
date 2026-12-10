@@ -86,6 +86,23 @@
      "break_in"
     ]
    },
+   "cheat": {
+    "base": "cheat",
+    "past": "cheated",
+    "3s": "cheats",
+    "ing": "cheating",
+    "pp": "cheated",
+    "syn": [
+     "break_word"
+    ]
+   },
+   "break_word": {
+    "base": "let down",
+    "past": "let down",
+    "3s": "lets down",
+    "ing": "letting down",
+    "pp": "let down"
+   },
    "break_in": {
     "base": "intrude",
     "past": "intruded",

@@ -7,6 +7,7 @@
   {"id": "trespass", "roles": {"doer": "char", "object": ["object", "item", "text"], "victim": "char", "victim_family": "family"}, "required": ["doer"], "tags": ["trespass"]},
   {"id": "poaching", "roles": {"doer": "char", "object": ["char", "item", "text"], "victim_family": "family"}, "required": ["doer"], "tags": ["poaching"]},
   {"id": "lose", "roles": {"object": ["object", "item", "text"], "victim": "char", "victim_family": "family"}, "required": ["object"]},
+  {"id": "breach", "roles": {"doer": "char", "object": ["item", "text"], "victim": "char", "victim_family": "family"}, "required": ["doer"], "tags": ["breach"]},
   {"id": "insult", "roles": {"doer": "char", "victim": "char"}, "required": ["doer"], "tags": ["insult"], "scale": ["insult", "assault"]},
   {"id": "assault", "roles": {"doer": "char", "victim": "char"}, "required": ["doer"], "tags": ["assault"], "scale": ["insult", "assault", "murder"]},
   {"id": "murder", "roles": {"doer": "char", "victim": "char"}, "required": ["doer", "victim"], "tags": ["murder"], "scale": ["insult", "assault", "murder"]},
@@ -24,6 +25,7 @@
   {"type": "was_robbed", "pred": "theft", "roles": {"doer": "who0", "victim": "self"}},
   {"type": "saw_attack", "pred": "assault", "roles": {"doer": "who0", "victim": "who1"}},
   {"type": "saw_brawl", "pred": "assault", "roles": {"doer": "who0", "victim": "who1"}},
+  {"type": "contract_broken", "pred": "breach", "roles": {"doer": "who0", "victim": "self"}},
   {"type": "saw_insult", "pred": "insult", "roles": {"doer": "who0", "victim": "who1"}},
   {"type": "was_given_food", "pred": "give", "roles": {"doer": "who0", "beneficiary": "self"}},
   {"type": "was_comforted", "pred": "help", "roles": {"doer": "who0", "beneficiary": "self"}}
