@@ -5,6 +5,9 @@
 //                     [--balance N [--targets FILE] [--balance-out FILE.json] [--balance-md FILE.md]]
 //                     [--start-day DOY360]
 //                     [--speech FILE] [--fate PRESSURE=VALUE ...]
+//                     [--scenario FILE|DIR [--scenario-only ID] [--scenario-verbose] [--scenario-out FILE.json]]
+//   --scenario: LR-330, the roleplay scenarios (content/scenarios, sim/scenario.hpp): PASS/FAIL/XFAIL/XPASS per
+//   scenario, exit 1 on a FAIL, an XPASS (a known failure that passes: take the mark off) or a broken scenario.
 //   --speech: LR-291, what the people said day by day (key and journal line), as the game shows it;
 //   --module ID=on|off, --option MODULE.OPTION=VALUE: LR-296, the world modules (content/modules);
 //   --modules: print the modules of the setting with the choice and the independence check (exit 1 on errors)
@@ -22,6 +25,7 @@
 // are assembled in --lang (doc/design/LOC_FORMAT.md).
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <filesystem>
 #include <vector>
@@ -45,6 +49,7 @@
 #include "sim/speech_feed.hpp"
 #include "sim/caravan.hpp"
 #include "sim/balance.hpp"
+#include "sim/scenario.hpp"
 #include "sim/worldgen.hpp"
 #include "sim/ways.hpp"
 
@@ -215,6 +220,8 @@ int main(int argc, char** argv) {
     bool corpusGame = false;
     int balanceRuns = 0;
     int startDay = -1;
+    std::string scenarioPath, scenarioOnly, scenarioOut;   // LR-330
+    bool scenarioVerbose = false;
     std::string targetsFile = root + "/content/ai/balance_targets.json", balanceOut, balanceMd;
     for (int i = 1; i < argc; ++i) {
         auto next = [&]() -> std::string {
@@ -276,6 +283,10 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(argv[i], "--balance-out")) balanceOut = next();
         else if (!std::strcmp(argv[i], "--balance-md")) balanceMd = next();
         else if (!std::strcmp(argv[i], "--start-day")) startDay = std::stoi(next());
+        else if (!std::strcmp(argv[i], "--scenario")) scenarioPath = next();          // LR-330
+        else if (!std::strcmp(argv[i], "--scenario-only")) scenarioOnly = next();
+        else if (!std::strcmp(argv[i], "--scenario-out")) scenarioOut = next();
+        else if (!std::strcmp(argv[i], "--scenario-verbose")) scenarioVerbose = true;
         else {
             std::cerr << "unknown argument " << argv[i] << "\n";
             return 2;
@@ -352,6 +363,36 @@ int main(int argc, char** argv) {
                           << " interests, " << content.expansion.attributes.size() << " attributes, "
                           << content.expansion.temperaments.size() << " temperaments\n";
             return 0;
+        }
+        if (!scenarioPath.empty()) {   // LR-330: the roleplay scenarios
+            const std::vector<Json> list = loadScenarios(scenarioPath, scenarioOnly);
+            if (list.empty()) {
+                std::cerr << "no scenarios in " << scenarioPath << "\n";
+                return 1;
+            }
+            ScenarioOptions so;
+            so.sourceDir = root;
+            so.verbose = scenarioVerbose;
+            std::map<std::string, int> count;
+            Json out = Json::array();
+            for (const Json& sc : list) {
+                const ScenarioResult r = runScenario(content, sc, so);
+                ++count[r.status];
+                std::string tag = r.status;
+                std::transform(tag.begin(), tag.end(), tag.begin(), [](unsigned char ch) { return char(std::toupper(ch)); });
+                std::cout << tag << "  " << r.id << " (" << r.file << ", " << r.ticks << " ticks, " << int(r.seconds * 1000) << " ms)";
+                if (!r.jira.empty()) std::cout << " [" << r.jira << "]";
+                std::cout << "\n";
+                if (!r.why.empty() && r.status != "pass") std::cout << "      " << r.why << "\n";
+                if (r.status == "xpass") std::cout << "      passes now: take known_failure off the scenario\n";
+                for (const auto& l : r.log) std::cout << "      . " << l << "\n";
+                out.push_back({{"id", r.id}, {"file", r.file}, {"status", r.status}, {"why", r.why}, {"jira", r.jira},
+                               {"ticks", r.ticks}, {"ms", int(r.seconds * 1000)}});
+            }
+            std::cout << "scenarios: " << list.size() << ", pass " << count["pass"] << ", xfail " << count["xfail"]
+                      << ", fail " << count["fail"] << ", xpass " << count["xpass"] << ", error " << count["error"] << "\n";
+            if (!scenarioOut.empty()) std::ofstream(scenarioOut) << out.dump(1);
+            return count["fail"] + count["xpass"] + count["error"] ? 1 : 0;
         }
         Json worldCfg = loadJsonFile(worldFile);
         lr::sim::data::mergeJson(worldCfg, lr::sim::modules::worldCfg());   // LR-296: the modules' world options

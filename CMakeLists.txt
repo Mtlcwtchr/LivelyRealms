@@ -317,6 +317,7 @@ add_library(lr_sim STATIC
         src/sim/outings.cpp
         src/sim/apprentice.cpp
         src/sim/duties.cpp
+        src/sim/scenario.cpp
         src/sim/transport.cpp
         src/sim/collide.cpp
         src/sim/act_info.cpp
@@ -503,6 +504,10 @@ target_sources(lr_client2d PRIVATE src/client2d/craft3d.cpp) # LR-279: items mad
 add_executable(lr_llm_dataset tools/llm/llm_dataset.cpp)
 target_link_libraries(lr_llm_dataset PRIVATE lr_client2d asr_warnings)
 target_compile_definitions(lr_llm_dataset PRIVATE LR_SIM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+# LR-340: the player's talks with the live dialogue model, headless (curl; tools/llm/README.md)
+add_executable(lr_llm_talk tools/llm/llm_talk.cpp)
+target_link_libraries(lr_llm_talk PRIVATE lr_client2d asr_warnings)
+target_compile_definitions(lr_llm_talk PRIVATE LR_SIM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_executable(lr_game_2d tools/game_2d/main.cpp tools/game_2d/net2d.cpp tools/game_2d/llm_net.cpp)   # LR-160: net2d - the client side of multiplayer; LR-298: llm_net
 target_link_libraries(lr_game_2d PRIVATE lr_client2d asr_warnings)
 if(WIN32)
@@ -859,7 +864,7 @@ if(ASR_BUILD_TESTS)
             tests/test_lr_sim_craft.cpp tests/test_lr_sim_craft_parts.cpp tests/test_lr_sim_craft_combat.cpp tests/test_lr_sim_cuisine.cpp tests/test_lr_sim_worth.cpp tests/test_lr_sim_data.cpp tests/test_lr_sim_settings.cpp tests/test_lr_sim_stats.cpp tests/test_lr_sim_stamina.cpp tests/test_lr_sim_resources.cpp tests/test_lr_sim_alchemy.cpp
             tests/test_lr_sim_craft.cpp tests/test_lr_sim_craft_parts.cpp tests/test_lr_sim_craft_transform.cpp tests/test_lr_sim_craft_salvage.cpp tests/test_lr_sim_cuisine.cpp tests/test_lr_sim_worth.cpp tests/test_lr_sim_data.cpp tests/test_lr_sim_settings.cpp tests/test_lr_sim_stats.cpp tests/test_lr_sim_stamina.cpp tests/test_lr_sim_resources.cpp tests/test_lr_sim_alchemy.cpp
             tests/test_lr_sim_build.cpp tests/test_lr_sim_backstory.cpp tests/test_lr_sim_charcreate.cpp
-            tests/test_lr_sim_collide.cpp tests/test_lr_sim_actinfo.cpp tests/test_lr_qa_al120.cpp tests/test_lr_sim_player_acts.cpp tests/test_lr_sim_reach.cpp
+            tests/test_lr_sim_collide.cpp tests/test_lr_sim_actinfo.cpp tests/test_lr_qa_al120.cpp tests/test_lr_scenarios.cpp tests/test_lr_sim_player_acts.cpp tests/test_lr_sim_reach.cpp
             tests/test_lr_sim_gear.cpp tests/test_lr_sim_regional.cpp tests/test_lr_sim_transport.cpp tests/test_lr_sim_village.cpp tests/test_lr_sim_structures.cpp tests/test_lr_sim_rooms.cpp
             tests/test_lr_sim_consequences.cpp tests/test_lr_sim_dialogue_gen.cpp
             tests/test_lr_sim_dialogue_rules.cpp
@@ -938,6 +943,15 @@ if(ASR_BUILD_TESTS)
     # catch the spikes of seconds (LR-208), not a few ms of noise between machines.
     add_test(NAME lr_sim_budget COMMAND lr_sim_runner --days 2 --seed 7 --budget-p99 50 --budget-max 100 --budget-sub-max 500)
     set_tests_properties(lr_sim_budget PROPERTIES TIMEOUT 120)
+    # LR-330: the roleplay scenarios (content/scenarios): the player's moves as commands, the world's
+    # answers as checks; a known failure carries its Jira task and is expected (an unexpected pass fails too)
+    add_test(NAME lr_scenarios COMMAND lr_sim_runner --scenario ${CMAKE_SOURCE_DIR}/content/scenarios)
+    set_tests_properties(lr_scenarios PROPERTIES TIMEOUT 300)
+    # LR-340: the talk runner with its canned model (no network, no key)
+    if(NOT WIN32)
+        add_test(NAME lr_llm_talk_dry COMMAND lr_llm_talk --dry --scenario free,deal,apprentice,group --out ${CMAKE_BINARY_DIR}/llm_talk_dry)
+        set_tests_properties(lr_llm_talk_dry PROPERTIES TIMEOUT 300)
+    endif()
     # LR-203: the rooms' floors plain and seamless, the campfire and the drying rack with their own pictures
     find_package(Python3 QUIET COMPONENTS Interpreter)
     if(Python3_Interpreter_FOUND)

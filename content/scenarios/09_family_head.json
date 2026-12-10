@@ -1,0 +1,63 @@
+{
+ "id": "family_names_heir",
+ "_doc": "Отыгрыш 12: глава рода. Назвать наследником ребёнка в обход супруги; после смерти главы управление родом переходит к названному наследнику.",
+ "roleplay": 12,
+ "seed": 7,
+ "start": {
+  "backstory": "peasant"
+ },
+ "bind": {
+  "heir": {
+   "pick": "person",
+   "of": "$me",
+   "not": [
+    "$me",
+    "$me.spouse"
+   ]
+  }
+ },
+ "steps": [
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "name_heir",
+    "target": "$heir"
+   },
+   "result": "ok"
+  },
+  {
+   "until": [
+    {
+     "memory": "heir_named",
+     "who": "$me",
+     "about": "$heir"
+    }
+   ],
+   "within_hours": 1
+  },
+  {
+   "die": {
+    "cause": "old_age"
+   }
+  },
+  {
+   "until": [
+    {
+     "json": "/controller/playerId",
+     "who": "$heir",
+     "==": 1
+    }
+   ],
+   "within_hours": 2
+  },
+  {
+   "expect": [
+    {
+     "json": "/controller/playerId",
+     "who": "$me.spouse",
+     "==": 0
+    }
+   ]
+  }
+ ]
+}

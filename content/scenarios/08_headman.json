@@ -1,0 +1,12 @@
+{
+ "id": "headman_proposes",
+ "_doc": "Отыгрыш 10: староста-политик. Глава двора выносит предложение о полях на совет; через срок голосования мир решает его (принято или отклонено), и это в хронике.",
+ "roleplay": 10,
+ "seed": 7,
+ "start": {"backstory": "peasant"},
+ "steps": [
+  {"do": "gov_propose", "args": {"action": "fields"}, "result": "ok"},
+  {"expect": [{"chronicle": "chronicle.gov.proposed", "about": "$me"}]},
+  {"until": [{"any": [{"chronicle": "chronicle.gov.passed", "about": "$me"}, {"chronicle": "chronicle.gov.failed", "about": "$me"}]}], "within_hours": 80, "every": 6}
+ ]
+}

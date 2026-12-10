@@ -1,0 +1,102 @@
+{
+ "id": "hire_maker",
+ "_doc": "Отыгрыш 16: нанимающий. Заказать топор у соседа за хорошую цену: мастер берёт задаток, приносит вещь, получает остаток.",
+ "roleplay": 16,
+ "seed": 7,
+ "start": {
+  "backstory": "trader"
+ },
+ "bind": {
+  "maker": {
+   "pick": "adult",
+   "not_of": "$me",
+   "skill": "carpentry"
+  }
+ },
+ "setup": [
+  {
+   "give": {
+    "items": {
+     "coin": 100
+    }
+   }
+  },
+  {
+   "give": {
+    "who": "$maker",
+    "items": {
+     "axe": 1
+    }
+   }
+  },
+  {
+   "put": {
+    "near": "$maker",
+    "m": 1.2
+   }
+  }
+ ],
+ "steps": [
+  {
+   "do": "order_quote",
+   "args": {
+    "maker": "$maker",
+    "item": "axe",
+    "price": 90
+   },
+   "result": "ok:"
+  },
+  {
+   "do": "order_place",
+   "args": {
+    "maker": "$maker",
+    "item": "axe",
+    "price": 90
+   },
+   "result": "ok:"
+  },
+  {
+   "until": [
+    {
+     "inv": "coin",
+     "who": "$maker",
+     "rise": true
+    },
+    {
+     "inv": "coin",
+     "fall": true
+    }
+   ],
+   "within_hours": 2
+  },
+  {
+   "until": [
+    {
+     "inv": "axe",
+     ">=": 1
+    },
+    {
+     "inv": "axe",
+     "who": "$maker",
+     "fall": true
+    }
+   ],
+   "within_hours": 12,
+   "each": [
+    {
+     "put": {
+      "near": "$maker",
+      "m": 1.0
+     }
+    },
+    {
+     "do": "answer_ask",
+     "args": {
+      "accept": true,
+      "from": "$maker"
+     }
+    }
+   ]
+  }
+ ]
+}
