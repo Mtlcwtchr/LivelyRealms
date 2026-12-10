@@ -2444,54 +2444,6 @@
    "_part": "c"
   },
   {
-   "id": "pay_tax",
-   "category": "economy",
-   "target": "object:storage",
-   "pre": [
-    "target_owner:other"
-   ],
-   "duration": 1,
-   "cost": 1,
-   "fsm": "Interact",
-   "goap": true,
-   "legal": [],
-   "visibility": "public",
-   "social": null,
-   "speech": [
-    "inform",
-    "promise",
-    "request",
-    "command"
-   ],
-   "mvp": false,
-   "_doc": "Склад общины/собирателя; нужны obligation и params.item",
-   "_part": "c"
-  },
-  {
-   "id": "claim_object",
-   "category": "economy",
-   "target": "self",
-   "eff": [
-    "memory:claimed"
-   ],
-   "duration": 1,
-   "cost": 1,
-   "fsm": "Interact",
-   "goap": false,
-   "legal": [],
-   "visibility": "public",
-   "social": null,
-   "speech": [
-    "inform",
-    "promise",
-    "request",
-    "command"
-   ],
-   "mvp": false,
-   "_doc": "Заявить владение; при чужом владельце — тег usurpation. Цель — объект из params (расширение target:object:any)",
-   "_part": "c"
-  },
-  {
    "id": "invite_to_settle",
    "category": "politics",
    "target": "character",
@@ -2574,30 +2526,6 @@
    "_part": "c"
   },
   {
-   "id": "call_council",
-   "category": "politics",
-   "target": "character",
-   "pre": [
-    "right:appoint"
-   ],
-   "duration": 1,
-   "cost": 1,
-   "fsm": "Talk",
-   "goap": false,
-   "legal": [],
-   "visibility": "public",
-   "social": {
-    "meaning": "authority"
-   },
-   "speech": [
-    "command",
-    "request"
-   ],
-   "mvp": false,
-   "_doc": "target — глава/член совета; созывает событие",
-   "_part": "c"
-  },
-  {
    "id": "vote",
    "category": "politics",
    "target": "character",
@@ -2616,30 +2544,11 @@
     "bargain"
    ],
    "mvp": false,
-   "_part": "c"
-  },
-  {
-   "id": "propose_law",
-   "category": "politics",
-   "target": "character",
-   "pre": [
-    "right:appoint"
+   "_part": "c",
+   "eff": [
+    "gov:back"
    ],
-   "duration": 2,
-   "cost": 2,
-   "fsm": "Talk",
-   "goap": false,
-   "legal": [],
-   "visibility": "public",
-   "social": {
-    "meaning": "authority"
-   },
-   "speech": [
-    "persuade",
-    "request"
-   ],
-   "mvp": false,
-   "_part": "c"
+   "_doc": "LR-328: проголосовать «за» открытое предложение собеседника в своём поселении (gov:back, governance.hpp); не голосующий в этом органе ничего не меняет"
   },
   {
    "id": "vouch",
@@ -2678,7 +2587,8 @@
    "speech": [],
    "mvp": true,
    "_doc": "AL-55: обвинённый доказывает невиновность ссылкой на свидетеля; виновный при живом свидетеле пойман на лжи (src/sim/facts.cpp)",
-   "_part": "justice"
+   "_part": "justice",
+   "handler": "facts"
   },
   {
    "id": "judge_case",
@@ -2702,7 +2612,8 @@
     "bargain"
    ],
    "mvp": false,
-   "_part": "c"
+   "_part": "c",
+   "handler": "justice"
   },
   {
    "id": "punish",
@@ -2806,6 +2717,7 @@
    "category": "politics",
    "target": "character",
    "eff": [
+    "gov:seize",
     "memory:coup"
    ],
    "duration": 6,
@@ -2825,7 +2737,8 @@
     "threaten"
    ],
    "mvp": false,
-   "_part": "c"
+   "_part": "c",
+   "_doc": "LR-328: переворот: забрать мандат у главы своего поселения (gov:seize): шанс из влияния, склонности совета и закона культуры (coup в content/culture/government)"
   },
   {
    "id": "declare_war",
@@ -2835,6 +2748,7 @@
     "right:appoint"
    ],
    "eff": [
+    "realm:declare_war",
     "memory:war_declared"
    ],
    "duration": 1,
@@ -2851,7 +2765,8 @@
     "threaten"
    ],
    "mvp": false,
-   "_part": "c"
+   "_part": "c",
+   "_doc": "LR-328: глава объявляет войну державе собеседника (realm:declare_war → realm.cpp startWar)"
   },
   {
    "id": "make_peace",
@@ -3317,35 +3232,6 @@
    },
    "speech": [],
    "mvp": false,
-   "_part": "c"
-  },
-  {
-   "id": "use_artifact",
-   "category": "faith",
-   "target": "self",
-   "pre": [
-    "has:artifact>=1"
-   ],
-   "eff": [
-    "memory:used_magic"
-   ],
-   "duration": 3,
-   "cost": 6,
-   "fsm": "Cast",
-   "goap": false,
-   "legal": [
-    "forbidden_magic"
-   ],
-   "visibility": "public",
-   "social": null,
-   "speech": [
-    "inform",
-    "promise",
-    "request",
-    "command"
-   ],
-   "mvp": false,
-   "_doc": "Эффект задаёт сам артефакт (items.json/artifact_effect) — расширение",
    "_part": "c"
   },
   {
@@ -3827,6 +3713,7 @@
     "target_owner:other"
    ],
    "eff": [
+    "loot:stock+6",
     "memory:raid"
    ],
    "duration": 6,
@@ -3845,7 +3732,7 @@
     "command"
    ],
    "mvp": false,
-   "_doc": "Групповое действие — расширение group",
+   "_doc": "LR-328: взять силой до 6 вещей из чужого склада (loot), самое обильное первым; banditry",
    "_part": "c"
   },
   {
@@ -4127,11 +4014,12 @@
    "category": "travel",
    "target": "self",
    "eff": [
+    "leave:settlement",
     "memory:migrated"
    ],
-   "duration": 144,
-   "cost": 144,
-   "fsm": "Move",
+   "duration": 6,
+   "cost": 6,
+   "fsm": "Interact",
    "goap": false,
    "legal": [
     "flight_from_lord"
@@ -4145,7 +4033,7 @@
     "command"
    ],
    "mvp": false,
-   "_doc": "Домохозяйство меняет поселение; legal — если связан с господином",
+   "_doc": "LR-328: уйти из поселения своей волей (странник, отшельник): leave:settlement, семья остаётся; legal — если связан с господином",
    "_part": "c"
   },
   {
@@ -7053,7 +6941,8 @@
    ],
    "mvp": true,
    "_doc": "AL-75: Купить: монеты за вещь другого (sim/trade.cpp); что именно - намерение команды trade или выбор по умолчанию",
-   "_part": "AL-75"
+   "_part": "AL-75",
+   "handler": "trade"
   },
   {
    "id": "trade_sell",
@@ -7077,7 +6966,8 @@
    ],
    "mvp": true,
    "_doc": "AL-75: Продать свою вещь за монеты",
-   "_part": "AL-75"
+   "_part": "AL-75",
+   "handler": "trade"
   },
   {
    "id": "trade_barter",
@@ -7101,7 +6991,8 @@
    ],
    "mvp": true,
    "_doc": "AL-75: Обмен вещь на вещь",
-   "_part": "AL-75"
+   "_part": "AL-75",
+   "handler": "trade"
   },
   {
    "id": "trade_gift",
@@ -7125,7 +7016,8 @@
    ],
    "mvp": true,
    "_doc": "AL-75: Подарок: отношение растёт по вкусу получателя, нелюбимое - минус",
-   "_part": "AL-75"
+   "_part": "AL-75",
+   "handler": "trade"
   },
   {
    "id": "trade_treat",
@@ -7149,7 +7041,8 @@
    ],
    "mvp": true,
    "_doc": "AL-75: Угостить едой или питьём: съедается сразу",
-   "_part": "AL-75"
+   "_part": "AL-75",
+   "handler": "trade"
   },
   {
    "id": "trade_meal",
@@ -7173,7 +7066,8 @@
    ],
    "mvp": true,
    "_doc": "AL-75: Поесть за плату (у тавернщика): купить еду и съесть на месте",
-   "_part": "AL-75"
+   "_part": "AL-75",
+   "handler": "trade"
   },
   {
    "id": "cast_grow",

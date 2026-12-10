@@ -507,7 +507,7 @@ Content Content::fromJson(const Json& items, const Json& objects, const Json& ne
     for (const auto& j : interactions.value("interactions", Json::array())) {
         warnUnknown(j, {"id", "category", "target", "pre", "eff", "from_target", "duration", "cost", "fsm", "reserve",
                         "goap", "primitive", "legal", "visibility", "social", "speech", "continuous", "until", "params", "chance",
-                        "on_fail", "risk", "combat", "terms", "legal_if", "legal_unless", "consent", "mvp", "intents", "range_m", "craft", "check", "keep_progress", "influences", "bt"},
+                        "on_fail", "risk", "combat", "terms", "legal_if", "legal_unless", "consent", "mvp", "intents", "range_m", "craft", "check", "keep_progress", "influences", "bt", "handler"},
                     "interactions", W);
         InteractionDef d;
         d.id = j.at("id").get<std::string>();
@@ -610,6 +610,7 @@ Content Content::fromJson(const Json& items, const Json& objects, const Json& ne
         d.legal = strings(j, "legal");
         d.influences = strings(j, "influences");
         d.bt = opt<std::string>(j, "bt", "");
+        d.handler = opt<std::string>(j, "handler", ""); // LR-328
         auto legalRules = [&](const char* key, std::vector<LegalRule>& out) {
             for (const auto& lj : j.value(key, Json::array())) {
                 LegalRule r;

@@ -487,6 +487,7 @@ struct InteractionDef {
     std::string id;
     std::vector<std::string> influences; // LR-269: influence nodes the act brings about (influences.hpp)
     std::string bt;                      // LR-269: the behaviour tree that carries it out (bt.hpp); "" = by fsm / default
+    std::string handler;                 // LR-328: the system that carries it out by its id (trade | justice | facts | idle)
     std::string baseId; // "<base>@foreign" variants (consequences.hpp): the act they are made from
     std::string category;
     std::string target = "self"; // self | object:<type> | character

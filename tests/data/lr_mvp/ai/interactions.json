@@ -39,7 +39,7 @@
     { "id": "huddle", "category": "household", "target": "self", "eff": ["need:warmth+0.015"],
       "continuous": true, "until": "need:warmth>=0.7", "duration": 24, "cost": 2, "fsm": "Warm", "goap": false },
     { "id": "idle_wander", "category": "household", "target": "self", "duration": 3, "cost": 0, "fsm": "Loiter",
-      "goap": false },
+      "goap": false, "handler": "idle" },
     { "_doc": "Social catalog, interpreter stage 2: parsed and validated, run by the dialogue layer (step 4).",
       "id": "give_item", "category": "economy", "target": "character",
       "params": { "item": { "type": "item", "of": ["berries", "wood", "meal"] } },

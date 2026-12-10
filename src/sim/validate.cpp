@@ -33,16 +33,24 @@ const std::set<std::string> kEffSubjects = {"has",        "need",           "tar
                                             "skill",      "attr",           "body",           "moodlet",        "memory",
                                             "rel",        "rel_back",       "spawn",          "target_need",
                                             "reputation", "status_pair",    "household_join", "household_adopt",
-                                            "household_leave", "household_found", "commitment", "death", "captivity", "site", "dig", "exile", "help"};
+                                            "household_leave", "household_found", "commitment", "death", "captivity", "site", "dig", "exile", "help",
+                                            "leave", "loot", "gov", "realm"};
 const std::set<std::string> kTargetEffSubjects = {"need", "skill", "body", "moodlet", "has", "reputation", "death", "exile", "help",
                                                   "group", "home", "memory"};
 // Flag effects: subject:key with no operator.
 const std::set<std::string> kFlagEffects = {"moodlet",         "memory",          "spawn",           "household_join",
                                             "household_adopt", "household_leave", "household_found", "commitment",
-                                            "death", "captivity", "site", "dig", "exile", "help"};
+                                            "death", "captivity", "site", "dig", "exile", "help", "leave", "gov", "realm"};
 // Effects and conditions that need a target character.
 const std::set<std::string> kNeedsCharTarget = {"rel", "rel_back", "target_need", "status_pair", "household_join",
-                                                "household_adopt", "commitment", "captivity"};
+                                                "household_adopt", "commitment", "captivity", "gov", "realm"};
+// LR-328: the keys of the system effects (gov:<key>, realm:<key>, leave:<key>).
+const std::map<std::string, std::set<std::string>> kSystemEffKeys = {
+    {"gov", {"back", "seize"}}, {"realm", {"declare_war"}}, {"leave", {"settlement"}}};
+// LR-328: the systems that carry an act out by its id (their own data names the act), for an
+// act whose eff does nothing but remember: trade (trade.json acts), justice (judge/prove
+// tasks), facts (vouch/prove acts); idle - the act is the body's own state (loitering about).
+const std::set<std::string> kActHandlers = {"trade", "justice", "facts", "idle"};
 const std::set<std::string> kParamTypes = {"item", "skill", "place", "need", "trait"};
 
 bool contains(const std::vector<std::string>& v, const std::string& x) {
@@ -185,6 +193,18 @@ struct V {
             err(where + ": unknown commitment '" + e.key + "'");
         if (e.subject == "death" && !contains(c.config.deathCauses, e.key))
             err(where + ": unknown death cause '" + e.key + "'");
+        if (auto sk = kSystemEffKeys.find(e.subject); sk != kSystemEffKeys.end() && !sk->second.count(e.key))
+            err(where + ": unknown " + e.subject + " effect '" + e.key + "'");
+    }
+
+    // LR-328: an act must do something - an effect besides memory, or a tree, a craft, a fight,
+    // a check, terms, or a system that carries it out by its id. A remembered nothing is a dummy.
+    void notEmpty(const InteractionDef& d, const std::string& where) {
+        if (!d.handler.empty() && !kActHandlers.count(d.handler)) err(where + ": unknown handler '" + d.handler + "'");
+        for (const auto& e : d.eff)
+            if (e.subject != "memory") return;
+        if (!d.bt.empty() || !d.craft.empty() || d.combat.set || d.check.set || d.terms.set || !d.handler.empty()) return;
+        err(where + ": does nothing (eff empty or only memory, no bt/craft/combat/check/terms/handler)");
     }
 
     // Values allowed for a parameter type.
@@ -395,6 +415,7 @@ ValidationReport validate(const Content& c) {
         if (d.cost < 0.0) v.err(where + ": negative cost");
         if (!c.fsm.empty() && !c.fsm.count(d.fsm)) v.err(where + ": unknown fsm state '" + d.fsm + "'");
         v.interaction(d);
+        v.notEmpty(d, where);
     }
 
     // Dialogue (dialogue.json): speech acts and templates.

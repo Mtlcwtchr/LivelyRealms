@@ -130,6 +130,10 @@ std::vector<std::string> realmLocKeys();
 void realmDaily(World& w);
 // Installs the realm.* command handlers.
 void installRealm(World& w);
+// LR-328: the act declare_war (effect realm:declare_war) - `chief`, holding the mandate of a
+// polity, opens a war on the polity of `target` (where the target lives or which it leads).
+// Returns false (and why: no_realm | no_mandate | bad_target) when it cannot.
+bool realmDeclareWar(World& w, const Character& chief, const Character& target, std::string* why = nullptr);
 
 // A later module's part of the daily pass (magic, cults...): called after the realm's own.
 using RealmHook = std::function<void(World&, RealmState&)>;

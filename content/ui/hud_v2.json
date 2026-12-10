@@ -21,7 +21,7 @@
   {"icon": "jar", "acts": ["treat_self"], "name": "ui2d.hv.hot.salve"},
   {"icon": "torch", "acts": ["light_candlestick"], "name": "ui2d.hv.hot.torch"},
   {"icon": "horn", "acts": ["blow_whistle"], "name": "ui2d.hv.hot.horn"},
-  {"icon": "amulet", "acts": ["use_artifact"], "name": "ui2d.hv.hot.amulet"}
+  {"icon": "amulet", "acts": ["whisper_to_charm"], "name": "ui2d.hv.hot.amulet"}
  ],
  "speeds": [0, 1, 4],
  "normal_tps": 0.05,

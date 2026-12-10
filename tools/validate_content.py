@@ -1065,6 +1065,52 @@ def check_world_modules(L):
 CHECKS["world_modules"] = check_world_modules  # LR-296
 
 
+# ---------------------------------------------------------------- LR-328: no dummy acts
+ACT_HANDLERS = {"trade", "justice", "facts", "idle"}  # как kActHandlers в src/sim/validate.cpp
+
+
+def check_dummy_acts(L):
+    """LR-328: действие должно что-то делать: эффект кроме memory:, или дерево bt, craft, combat, check, terms,
+    или handler (система, исполняющая его по id: trade | justice | facts; idle — само состояние тела, слоняться). Пустышка «запомнил и всё» — ошибка.
+    Наследники шаблонов (extends/use) проверяет lr_sim (validate.cpp) после раскрытия. Плюс: меню игрока
+    (ui/wheel.json, ui/hud_v2.json hotbar) ссылается только на существующие действия."""
+    r = Report("dummy_acts")
+    root = L["root"]
+    files = sorted((root / "ai").rglob("interactions.json")) + [root / "creatures" / "_interactions.json"]
+    ids, n = set(), 0
+    for f in files:
+        if not f.exists(): continue
+        d = jload(f); lst = d.get("interactions", []) if isinstance(d, dict) else d
+        for x in lst:
+            if not isinstance(x, dict) or "id" not in x: continue
+            ids.add(x["id"]); n += 1
+            if x.get("abstract") or x.get("extends") or x.get("use"): continue
+            h = x.get("handler")
+            if h and h not in ACT_HANDLERS: r.err(f"{f.relative_to(root)}: {x['id']}: неизвестный handler {h}")
+            real = [e for e in (x.get("eff") or []) if isinstance(e, str) and not e.startswith("memory:")]
+            if real or h or any(x.get(k) for k in ("bt", "craft", "combat", "check", "terms")): continue
+            r.err(f"{f.relative_to(root)}: {x['id']}: пустое действие (eff пуст или только memory:, нет bt/craft/combat/check/terms/handler)")
+    menu = []
+    wf, hf = root / "ui" / "wheel.json", root / "ui" / "hud_v2.json"
+    def walk(v, where):
+        if isinstance(v, dict):
+            for k, vv in v.items():
+                if k == "interactions" and isinstance(vv, list): menu.extend((where, a) for a in vv if isinstance(a, str))
+                else: walk(vv, where)
+        elif isinstance(v, list):
+            for e in v: walk(e, where)
+    if wf.exists(): walk(jload(wf), "ui/wheel.json")
+    if hf.exists():
+        for slot in jload(hf).get("hotbar", []): menu.extend(("ui/hud_v2.json hotbar", a) for a in slot.get("acts", []))
+    for where, a in menu:
+        if a not in ids and a != "trade": r.err(f"{where}: действия {a} нет в каталоге")
+    r.info = f"действий {n}, в меню {len(menu)}"
+    return r
+
+
+CHECKS["dummy_acts"] = check_dummy_acts  # LR-328
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmds", nargs="*")

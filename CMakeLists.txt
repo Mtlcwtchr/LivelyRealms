@@ -887,6 +887,7 @@ if(ASR_BUILD_TESTS)
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_culture.cpp) # LR-155
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_theme.cpp)   # LR-177
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_governance.cpp)   # LR-186
+    target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_acts_lr328.cpp)   # LR-328
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_ways.cpp)   # LR-287
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_succession.cpp)   # LR-188
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_history.cpp)      # LR-238

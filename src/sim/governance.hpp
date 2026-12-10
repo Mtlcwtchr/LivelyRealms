@@ -57,6 +57,7 @@ struct GovCulture {
     std::vector<GovLock> locks;
     std::map<std::string, double> custom;
     Json succession;   // LR-188: the law of succession (sim/succession.hpp)
+    double coup = 0;   // LR-328: the culture's law on seizing the mandate by force (points to its chance)
     bool isDefault = false;
 };
 struct GovVoteRules {
@@ -64,6 +65,12 @@ struct GovVoteRules {
     double base = 44, min = 1, max = 99, influenceDiv = 3, influenceCap = 15, relationK = 20, novelty = -6;
     double agitateCost = 5, agitateGain = 7, agitateStamina = 0.1, giftCoins = 5, giftGain = 5, voteYes = 6, voteNo = -8, stance = 0.15;
     int showVoters = 8;
+};
+// LR-328: seizing the mandate (the act seize_power, effect gov:seize). Chance in points:
+// base + the culture's coup + (influence of the doer - of the chief) * influence_k
+// + the council's lean (mean affinity to the doer - to the chief) * council_k, clamped.
+struct GovCoupRules {
+    double base = 25, min = 2, max = 90, influenceK = 0.5, councilK = 40;
 };
 struct GovRules {
     std::vector<GovAction> actions;
@@ -74,6 +81,7 @@ struct GovRules {
     int orderCost = 8, decreeCost = 15, orderDays = 12, councilSize = 7;
     int npcEvery = 0;   // days between the council's own proposals (0: never)
     GovVoteRules vote;
+    GovCoupRules coup;
     std::map<std::string, GovCulture> cultures;
     std::string defaultCulture;
     const GovAction* action(const std::string& id) const;
@@ -163,6 +171,17 @@ struct GovVoter {
 double govChance(const World& w, const GovProposal& p, std::vector<GovFactor>* factors = nullptr);
 // Who votes on a proposal and how they lean.
 std::vector<GovVoter> govVoters(const World& w, const GovProposal& p);
+
+// --- acts (LR-328) -----------------------------------------------------------------------
+// gov:back - `voter` casts yes on the newest open proposal `proposer` made in the voter's
+// settlement (if the voter may vote on it). Returns false (and why) when there is none.
+bool govBack(World& w, Character& voter, const Character& proposer, std::string* why = nullptr);
+// The chance (0..1) `doer` takes the mandate of `chief` by force, and why (gov.f.* factors).
+double govCoupChance(const World& w, const Character& doer, const Character& chief, std::vector<GovFactor>* factors = nullptr);
+// gov:seize - `doer` tries to take the mandate from `chief` (the mandate holder of the doer's
+// settlement): one deterministic roll of govCoupChance; on success the mandate and the rights
+// pass to the doer. Returns false (and why: not_chief | failed) when it does not.
+bool govSeize(World& w, Character& doer, Character& chief, std::string* why = nullptr);
 
 void installGovernance(World& w);
 // The daily pass (influence, votes due, orders out of force); installGovernance hooks it in.
