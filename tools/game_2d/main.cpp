@@ -70,6 +70,7 @@ using socket_t = int;
 #include "client2d/culture2d.hpp"
 #include "client2d/sky2d.hpp"
 #include "client2d/talk2d.hpp"
+#include "client2d/duties2d.hpp"
 #include "client2d/llm2d.hpp"
 #include "llm_net.hpp"
 #include "client2d/session2d.hpp"
@@ -928,6 +929,15 @@ void dispatch(App& a, Reply& s, const std::string& method, const std::string& pa
         } else if (path.rfind("/api/llm", 0) == 0) {
             // LR-298: the talk's language model: on, provider, pending, failures, why it cannot run
             respond(s, 200, "application/json", lr::sim::llm::broker().status().dump());
+        } else if (path.rfind("/api/duties", 0) == 0) {
+            // LR-325: the journal of the player's person (or `id`; dynasty=1 its house): entries and the log, no goals
+            EntityId who = controlled(a);
+            try {
+                if (!queryParam(path, "id").empty()) who = EntityId(std::stoull(queryParam(path, "id")));
+            } catch (...) {
+            }
+            const bool dyn = queryParam(path, "dynasty") == "1";   // the journal's "Dynasty" box
+            respond(s, 200, "application/json", c2::dutiesJson(*a.world, a.text, who, dyn).dump());
         } else if (path.rfind("/api/talk", 0) == 0) {
             // AL-98: the talk window with a person
             EntityId target = kNone;

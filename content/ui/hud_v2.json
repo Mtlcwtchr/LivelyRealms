@@ -7,6 +7,7 @@
   {"id": "body", "icon": "hero", "key": "K", "screen": "sheet", "tab": "overview", "name": "ui2d.hv.rail.body"},
   {"id": "journal", "icon": "scroll", "key": "J", "drawer": "journal", "name": "ui2d.hv.rail.journal"},
   {"id": "kin", "icon": "tree", "key": "R", "screen": "dynasty", "name": "ui2d.hv.rail.kin"},
+  {"id": "duties", "icon": "scroll", "key": "L", "screen": "duties", "name": "ui2d.hv.rail.duties"},
   {"id": "gods", "icon": "altar", "key": "G", "drawer": "gods", "name": "ui2d.hv.rail.gods"},
   {"id": "build", "icon": "hammer", "key": "B", "screen": "build", "name": "ui2d.hv.rail.build"},
   {"id": "settle", "icon": "people", "key": "V", "screen": "settle", "name": "ui2d.hv.rail.settle"},
