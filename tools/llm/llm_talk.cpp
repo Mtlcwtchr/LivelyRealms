@@ -12,7 +12,19 @@
 // Out: <out>.md (the talks as read), <out>.jsonl (every call: kind, prompt, answer, ms, tokens).
 // --dry answers with a canned model (no network, no key): checks the run itself.
 #include <sys/stat.h>
+#ifdef _WIN32
+#include <process.h>
+#define LR_POPEN _popen
+#define LR_PCLOSE _pclose
+#define LR_GETPID _getpid
+#define LR_Q "\""
+#else
 #include <unistd.h>
+#define LR_POPEN ::popen
+#define LR_PCLOSE ::pclose
+#define LR_GETPID ::getpid
+#define LR_Q "'"
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -49,26 +61,28 @@ namespace {
 llm::HttpResponse curlSend(const llm::HttpRequest& r, int timeoutMs) {
     llm::HttpResponse out;
     const fs::path dir = fs::temp_directory_path();
-    const std::string tag = std::to_string(::getpid()) + "_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+    const std::string tag = std::to_string(LR_GETPID()) + "_" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
     const fs::path body = dir / ("lr_llm_body_" + tag), hdr = dir / ("lr_llm_hdr_" + tag), resp = dir / ("lr_llm_resp_" + tag);
     {
         std::ofstream f(body, std::ios::binary);
         f << r.body;
     }
     {
-        std::FILE* f = std::fopen(hdr.c_str(), "wb");
+        std::FILE* f = std::fopen(hdr.string().c_str(), "wb");
         if (!f) return out.error = "tmp", out;
+#ifndef _WIN32
         ::chmod(hdr.c_str(), 0600);
+#endif
         for (const auto& [k, v] : r.headers) std::fprintf(f, "%s: %s\n", k.c_str(), v.c_str());
         std::fclose(f);
     }
-    const std::string cmd = "curl -sS -X " + r.method + " -m " + std::to_string(std::max(1, timeoutMs / 1000)) + " -H @'" + hdr.string() +
-                            "' --data-binary @'" + body.string() + "' -o '" + resp.string() + "' -w '%{http_code}' '" + r.url + "' 2>&1";
+    const std::string cmd = "curl -sS -X " + r.method + " -m " + std::to_string(std::max(1, timeoutMs / 1000)) + " -H @" LR_Q + hdr.string() +
+                            LR_Q " --data-binary @" LR_Q + body.string() + LR_Q " -o " LR_Q + resp.string() + LR_Q " -w " LR_Q "%{http_code}" LR_Q " " LR_Q + r.url + LR_Q " 2>&1";
     std::string got;
-    if (std::FILE* p = ::popen(cmd.c_str(), "r")) {
+    if (std::FILE* p = LR_POPEN(cmd.c_str(), "r")) {
         char buf[512];
         while (std::fgets(buf, sizeof buf, p)) got += buf;
-        ::pclose(p);
+        LR_PCLOSE(p);
     }
     fs::remove(hdr);
     fs::remove(body);
