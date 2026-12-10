@@ -1267,6 +1267,44 @@ struct Window::Impl : Ctx {
     Json menuActs = Json::array();
     ui::Input in;
     std::unique_ptr<Screens> screens;
+    // LR-356: the main menu at start stands on a picture (content/ui/menu.json), not on the live world behind it:
+    // until the player leaves the first menu or a world is made or loaded, the map is not drawn at all
+    bool played = false;
+    SDL_Texture* menuBg = nullptr;
+    SDL_Color menuBgFill{20, 16, 12, 255};
+    void loadMenuBg() {
+        if (menuBg) SDL_DestroyTexture(menuBg), menuBg = nullptr;
+        const auto dir = root / "content/ui";
+        const Json j = parseOr(readText(dir / "menu.json"), Json::object());
+        if (!j.is_object()) return;
+        const std::string fill = j.value("fill", std::string());
+        if (fill.size() == 7 && fill[0] == '#') {
+            const unsigned v = unsigned(std::strtoul(fill.c_str() + 1, nullptr, 16));
+            menuBgFill = SDL_Color{Uint8(v >> 16 & 0xff), Uint8(v >> 8 & 0xff), Uint8(v & 0xff), 255};
+        }
+        const std::string img = j.value("background", std::string());
+        if (img.empty()) return;
+        if (SDL_Surface* sf = IMG_Load((dir / img).string().c_str())) {
+            menuBg = SDL_CreateTextureFromSurface(ren, sf);
+            SDL_DestroySurface(sf);
+            if (menuBg) SDL_SetTextureScaleMode(menuBg, SDL_SCALEMODE_LINEAR);
+        }
+    }
+    bool backdropOn() {
+        if (played) return false;
+        if (!screens || !screens->top()) return !(played = true);   // the first menu left: the world from now on
+        return true;
+    }
+    void drawBackdrop() {
+        SDL_SetRenderDrawColor(ren, menuBgFill.r, menuBgFill.g, menuBgFill.b, 255);
+        SDL_RenderClear(ren);
+        if (!menuBg) return;
+        float tw = 1, th = 1;
+        SDL_GetTextureSize(menuBg, &tw, &th);
+        const float k = std::max(float(W) / tw, float(H) / th);   // covers the screen, the middle kept
+        const SDL_FRect d{(float(W) - tw * k) / 2, (float(H) - th * k) / 2, tw * k, th * k};
+        SDL_RenderTexture(ren, menuBg, nullptr, &d);
+    }
     bool dragging = false;
     float dragX = 0, dragY = 0;
     double dragCamX = 0, dragCamY = 0;
@@ -1482,6 +1520,7 @@ struct Window::Impl : Ctx {
     void menuPause(bool on) override { cmdAsync({{"op", "pause"}, {"on", on}, {"menu", true}}); }
     // a new world in play: the map, the people, the camera start over
     void worldChanged(const Json& view) override {
+        played = true;   // LR-356
         ++callEpoch;   // LR-196: the answers on the way are the old world's
         waitPaintJobs();
         chunkAsked.clear(), pollAsked = barAsked = false;
@@ -3316,6 +3355,7 @@ struct Window::Impl : Ctx {
         for (const auto& [k, v] : strings.items())
             if (v.is_string()) UI[k] = v.get<std::string>();
         const auto dir = root / "content/sprites_2d";
+        loadMenuBg();   // LR-356
         sprites.load(parseOr(readText(dir / "sprites.json"), Json::object()));
         MAP = parseOr(readText(dir / "map2d.json"), Json::object());
         loadPawnParts();   // LR-139: hair, beards, ears, builds... as data
@@ -10854,18 +10894,20 @@ struct Window::Impl : Ctx {
             ui.begin(in, W, H);
             // LR-192: LR_2D_PERF=1 logs where the frame goes (the map, the HUD, the windows)
             const Uint64 pf0 = SDL_GetPerformanceCounter();
-            guard("map", [&] { drawMap(); });
+            const bool backdrop = backdropOn();   // LR-356: the first menu on its picture, no world drawn
+            if (backdrop) guard("backdrop", [&] { drawBackdrop(); });
+            else guard("map", [&] { drawMap(); });
             const Uint64 pf1 = SDL_GetPerformanceCounter();
             layoutScope("hud", {0, 0, float(W), float(H)});   // LR-197: the HUD lies inside the screen
-            guard("overlay", [&] { drawOverlay(); });
+            if (!backdrop) guard("overlay", [&] { drawOverlay(); });
             layoutScope("", {});
-            if (!useV2 && !hudOff) {
+            if (!backdrop && !useV2 && !hudOff) {
                 guard("side", [&] { drawSide(); });
                 guard("bar", [&] { drawBar(); });
             }
             const Uint64 pf2 = SDL_GetPerformanceCounter();
             guard("screens", [&] { screens->draw(); });
-            if (useV2 && !hudOff) guard("tip", [&] { drawTip(); });
+            if (!backdrop && useV2 && !hudOff) guard("tip", [&] { drawTip(); });
             ui.end();
             const Uint64 pf3 = SDL_GetPerformanceCounter();
             perfAdd(pf0, pf1, pf2, pf3);
