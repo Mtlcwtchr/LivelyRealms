@@ -1070,7 +1070,7 @@ ACT_HANDLERS = {"trade", "justice", "facts", "idle"}  # как kActHandlers в s
 
 
 def check_dummy_acts(L):
-    """LR-328: действие должно что-то делать: эффект кроме memory:, или дерево bt, craft, combat, check, terms,
+    """LR-328: действие должно что-то делать: эффект кроме memory:, или дерево bt, craft, combat, check, terms, on_fail, risk,
     или handler (система, исполняющая его по id: trade | justice | facts; idle — само состояние тела, слоняться). Пустышка «запомнил и всё» — ошибка.
     Наследники шаблонов (extends/use) проверяет lr_sim (validate.cpp) после раскрытия. Плюс: меню игрока
     (ui/wheel.json, ui/hud_v2.json hotbar) ссылается только на существующие действия."""
@@ -1088,8 +1088,8 @@ def check_dummy_acts(L):
             h = x.get("handler")
             if h and h not in ACT_HANDLERS: r.err(f"{f.relative_to(root)}: {x['id']}: неизвестный handler {h}")
             real = [e for e in (x.get("eff") or []) if isinstance(e, str) and not e.startswith("memory:")]
-            if real or h or any(x.get(k) for k in ("bt", "craft", "combat", "check", "terms")): continue
-            r.err(f"{f.relative_to(root)}: {x['id']}: пустое действие (eff пуст или только memory:, нет bt/craft/combat/check/terms/handler)")
+            if real or h or any(x.get(k) for k in ("bt", "craft", "combat", "check", "terms", "on_fail", "risk")): continue
+            r.err(f"{f.relative_to(root)}: {x['id']}: пустое действие (eff пуст или только memory:, нет bt/craft/combat/check/terms/on_fail/risk/handler)")
     menu = []
     wf, hf = root / "ui" / "wheel.json", root / "ui" / "hud_v2.json"
     def walk(v, where):

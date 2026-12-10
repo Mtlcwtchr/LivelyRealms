@@ -202,9 +202,11 @@ struct V {
     void notEmpty(const InteractionDef& d, const std::string& where) {
         if (!d.handler.empty() && !kActHandlers.count(d.handler)) err(where + ": unknown handler '" + d.handler + "'");
         for (const auto& e : d.eff)
-            if (e.subject != "memory") return;
-        if (!d.bt.empty() || !d.craft.empty() || d.combat.set || d.check.set || d.terms.set || !d.handler.empty()) return;
-        err(where + ": does nothing (eff empty or only memory, no bt/craft/combat/check/terms/handler)");
+            if (e.subject != "memory" || e.onWitnesses) return;   // w.memory: the witnesses carry it on
+        if (!d.bt.empty() || !d.craft.empty() || d.combat.set || d.check.set || d.terms.set || !d.handler.empty() ||
+            !d.onFail.empty() || !d.risk.empty())
+            return;
+        err(where + ": does nothing (eff empty or only memory, no bt/craft/combat/check/terms/on_fail/risk/handler)");
     }
 
     // Values allowed for a parameter type.
