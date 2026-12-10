@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 
+#include "sim/apprentice.hpp"
 #include "sim/impressions.hpp"
 #include "sim/ask_answers.hpp"
 #include "sim/ambient.hpp"
@@ -186,13 +187,20 @@ Json talkJson(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, E
         } else if (!((sp == me->id && li == them->id) || (sp == them->id && li == me->id))) continue;
         std::string line;
         Utterance u;
-        if (it->params.contains("utt") && fromJson(it->params["utt"], u))
+        const std::string lkey = it->params.value("key", std::string());
+        // LR-316: the player's own words as said; the listener's answer the model writes (none yet: "…")
+        if (it->params.contains("said") && it->params["said"].is_string()) line = it->params["said"].get<std::string>();
+        else if (lkey == "llm.reply") line = text(t, "ui2d.talk.llm.reply_wait");
+        else if (it->params.contains("utt") && fromJson(it->params["utt"], u))
             line = utteranceText(*t.loc, t.lang, w, u, it->params.value("key", std::string()));
         if (line.empty()) line = lineText(*t.loc, t.lang, w, it->params);
         if (line.empty()) continue;
         Json ln = {{"t", clockOf(it->tick)}, {"tick", it->tick}, {"who", sp}, {"text", line}};
-        // LR-298: the line's key for the language model (llmVoiceLines strips it)
-        ln["_lk"] = sim::llm::lineKey(it->tick, sp, li, it->params.value("key", std::string()));
+        // LR-298: the line's key for the language model (llmVoiceLines strips it); LR-316: to whom
+        ln["_lk"] = sim::llm::lineKey(it->tick, sp, li, lkey);
+        ln["_li"] = li;
+        if (lkey == "llm.free") ln["free"] = true;
+        if (lkey == "llm.reply") ln["_nodraft"] = true;
         if (li == me->id && sp != me->id && !u.topics.empty()) { // LR-260: the words I notice (an automatic check)
             Json marks = topicMarksJson(markTopics(w, *me, u));
             for (auto& m : marks) {
@@ -217,6 +225,24 @@ Json talkJson(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, E
         lines.push_back(std::move(ln));
     }
     std::reverse(lines.begin(), lines.end());
+    // LR-316: the player's own words stand for the ready line the sim then said for them (a topic,
+    // an act the model read in the words): the next line of the player's within the hour is not shown
+    {
+        std::vector<Json> kept;
+        Tick freeAt = -1;
+        for (auto& ln : lines) {
+            if (ln.value("who", kNone) == me->id && !ln.value("sys", false)) {
+                if (ln.value("free", false)) freeAt = ln.value("tick", Tick(0));
+                else if (freeAt >= 0) {
+                    const bool same = ln.value("tick", Tick(0)) - freeAt <= kTicksPerDay / 24;
+                    freeAt = -1;
+                    if (same) continue;
+                }
+            }
+            kept.push_back(std::move(ln));
+        }
+        lines = std::move(kept);
+    }
     // LR-298: with the toggle on the model voices the other side's lines (the rules' text is the draft)
     {
         sim::llm::Broker& lb = sim::llm::broker();
@@ -346,6 +372,8 @@ Json talkJson(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, E
             pj["what"] = t.name("item", pa->value("item", std::string())) + " x" + std::to_string(pa->value("n", 1)) + ", " +
                          std::to_string(pa->value("price", 0)) + " " + t.name("item", "coin");
         if (pa->contains("task") && !hire) pj["what"] = t.name("task", pa->value("task", std::string()));
+        if (const Character* ward = kind == "adopt" ? w.character(pa->value("ward", kNone)) : nullptr)   // LR-319
+            pj["what"] = sideJson(w, t, *ward, *me).value("name", ward->name);
         if (const auto wi = pa->find("wish"); wi != pa->end() && wi->is_array() && !wi->empty()) {
             std::string ws; // LR-273: what the client asks of the thing
             for (const Json& x : *wi) {
@@ -417,6 +445,15 @@ Json talkJson(World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, E
                 hire.push_back({{"task", h.task}, {"name", t.name("task", h.task)}, {"price", h.price}, {"days", h.days},
                                 {"chance", r2(h.chance)}});
         j["hireable"] = hire;
+    }
+    // LR-319: apprenticeship and taking into the house, each with the chance they agree
+    {
+        Json bs = Json::array();
+        for (Json b : bondOffers(w, *me, *them)) {
+            b["text"] = text(t, b.value("text", std::string()));
+            bs.push_back(std::move(b));
+        }
+        j["bonds"] = bs;
     }
     // LR-157: a talk they opened and the player took up: the player leads it from here
     j["led"] = ledTalkWith(*me) == them->id;

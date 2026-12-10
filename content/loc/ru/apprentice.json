@@ -1,0 +1,22 @@
+{
+ "_doc": "LR-319: ученичество, сироты, усыновление (src/sim/apprentice.cpp, content/ai/apprentice.json).",
+ "chronicle.apprentice.term": "{b} отучил{b:g|ся|ась} у {a:gen} положенный срок",
+ "chronicle.apprentice.graduated": "{b} выучил{b:g||а} всё, чему мог научить {a}",
+ "chronicle.apprentice.left": "{b} и {a} разошлись: ученичество окончено",
+ "chronicle.apprentice.death": "Ученичество {b:gen} у {a:gen} прервала смерть",
+ "chronicle.apprentice.orphan_kin": "Осиротевш{b:g|его|ую} {b:acc} взяла к себе родня",
+ "chronicle.apprentice.orphan_shelter": "Осиротевш{b:g|его|ую} {b:acc} приютил{a:g||а} {a}",
+ "chronicle.apprentice.adopted": "{a} принял{a:g||а} {b:acc} в семью",
+ "chronicle.apprentice.joined": "{b} вош{b:g|ёл|ла} в дом {a:gen}",
+ "memory.became_apprentice.text": "Я пош{self:g|ёл|ла} в ученики к {who:dat}.",
+ "memory.took_apprentice.text": "{who} теперь мо{who:g|й|я} учени{who:g|к|ца}.",
+ "memory.apprentice_done.text": "Ученичество у {who:gen} окончено.",
+ "memory.orphaned.text": "Я остал{self:g|ся|ась} сиротой.",
+ "ui2d.talk.bond.end": "Окончить ученичество",
+ "ui2d.talk.bond.ask_master": "Проситься в ученики",
+ "ui2d.talk.bond.take_pupil": "Взять в ученики",
+ "ui2d.talk.bond.join_house": "Принять в семью",
+ "ui2d.talk.bond.adopt": "Усыновить",
+ "ui2d.talk.ask.apprentice": "Просится к вам в ученики",
+ "ui2d.talk.ask.adopt": "Просит взять в семью сироту"
+}

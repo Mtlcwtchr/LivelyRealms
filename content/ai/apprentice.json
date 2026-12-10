@@ -1,0 +1,48 @@
+{
+ "_doc": "LR-319: ученичество и принятие в семью (src/sim/apprentice.cpp). Мастер учит тому, что знает хорошо (навык ≥ teach_min): сперва знание, которого у ученика нет (knows:<id>, learn_ticks из knowledge.json уроков; сам — self_ticks), потом навык к уровню мастера (до graduate_share от него). Урок идёт, пока оба рядом (range_m, раз в lesson_every тиков), и с каждым актом learn ученика у мастера (его длительность × learn_act_mult). Своя практика рядом с мастером ×practice_mult, рядом со старшим домочадцем, который знает лучше, ×household_mult. Ученик младше lives_in_under_years живёт у мастера; ученик работает на хозяйство мастера. Срок term_days; конец — срок, нечему учить, по воле любого, смерть. NPC-подросток (pupil_years), знающий меньше seek_until_knows ремёсел, раз в день с шансом seek_daily ищет мастера в поселении (у игрока — просьба apprentice). Согласие: accept.base + отношение решающего к другому (rel) + родня (kin); мастер смотрит на ученика (pupil_attrs, текущие статы − 0.5) и минус per_pupil за каждого ученика; ученик смотрит на мастерство (master_skill × лучший навык). adoption: сирота (младше child_under_years, дома нет живых взрослых) идёт к родне по династии, иначе в приют поселения — двор с объектом из shelter_objects (святилище, монастырь), иначе самый набожный двор (piety ≥ shelter_min_piety) — с ролью ward. Бездетная пара раз в день с шансом adopt_daily берёт воспитанника (нужно keeper_food_days еды); хранитель приюта просит и двор игрока (ask_player_daily, просьба adopt). Принятый входит в двор и династию (игрок может его вести), ребёнок берёт фамилию дома (rename_child). Шанс: ребёнка отдаёт хранитель (keeper_base + keeper_rel), взрослый решает сам (adult_base + adult_rel, женатый — нет).",
+ "apprentice": {
+  "on": true,
+  "teach_min": 0.35,
+  "graduate_share": 0.8,
+  "pupil_years": [8, 30],
+  "max_pupils": 2,
+  "term_days": 84,
+  "range_m": 40,
+  "lesson_every": 6,
+  "knowledge_mult": 1.0,
+  "skill_per_lesson": 0.02,
+  "start_skill": 0.1,
+  "practice_mult": 1.5,
+  "household_mult": 1.2,
+  "lives_in_under_years": 14,
+  "learn_act_mult": 1.0,
+  "seek_daily": 0.08,
+  "seek_until_knows": 2,
+  "pupil_priority": 0.45,
+  "accept": {
+   "base": 0.2,
+   "rel": {"affinity": 0.35, "respect": 0.2, "familiarity": 0.2, "trust": 0.15},
+   "kin": 0.25,
+   "pupil_attrs": {"intellect": 0.15, "memory": 0.1},
+   "master_skill": 0.3,
+   "per_pupil": 0.15,
+   "min": 0.02,
+   "max": 0.95
+  },
+  "done_rel": {"respect": 0.15, "affinity": 0.1}
+ },
+ "adoption": {
+  "on": true,
+  "child_under_years": 14,
+  "shelter_objects": ["shrine"],
+  "shelter_min_piety": 0.3,
+  "adopt_daily": 0.05,
+  "ask_player_daily": 0.03,
+  "rename_child": true,
+  "adult_base": 0.05,
+  "adult_rel": {"affinity": 0.45, "trust": 0.25, "respect": 0.15},
+  "keeper_base": 0.5,
+  "keeper_rel": {"trust": 0.3, "affinity": 0.2},
+  "keeper_food_days": 3.0
+ }
+}

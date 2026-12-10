@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "sim/apprentice.hpp"
 #include "sim/underground_dig.hpp"
 #include "sim/under_works.hpp"
 #include "sim/amends.hpp"
@@ -663,6 +664,7 @@ void applyEffectList(World& w, Character& actor, const std::vector<Effect>& list
                     if (c.body.ageDays < cf.skillMinAgeYears * kDaysPerYear) gain = 0.0;
                     else if (c.body.ageDays < cf.skillChildUntilYears * kDaysPerYear) gain *= cf.skillChildMult;
                     gain *= cf.skillGainMult;
+                    gain *= teacherPracticeMult(w, c, e.key); // LR-319: a teacher near: practice goes faster
                 }
                 practiceSkill(w, c, e.key, gain);
             } else {
@@ -674,6 +676,7 @@ void applyEffectList(World& w, Character& actor, const std::vector<Effect>& list
                                ? 0.0
                                : gain * cf.skillGainMult * std::pow(std::max(0.0, 1.0 - v), cf.skillGainCurve);
                     if (c.body.ageDays < cf.skillChildUntilYears * kDaysPerYear) gain *= cf.skillChildMult;
+                    gain *= teacherPracticeMult(w, c, e.key); // LR-319
                     gain *= raceLearnMult(w.content(), c, e.key); // AL-114: the kind's aptitude
                     const double talent = std::min(1.0, skillTalent(cf, c.id, e.key) * raceCapMult(w.content(), c, e.key));
                     if (v > talent) gain *= std::exp(-(v - talent) * cf.skillOverTalentFalloff);
@@ -728,6 +731,8 @@ void applyEffectList(World& w, Character& actor, const std::vector<Effect>& list
             }
         } else if (s == "status_pair") {
             if (targetChar) setPair(w, actor, *targetChar, e.key, e.op == 0 || e.value != 0.0);
+        } else if (s == "household_adopt") {   // LR-319: the target joins the actor's household and dynasty
+            if (targetChar && adoptChance(w, actor, *targetChar) > 0.0) adoptInto(w, actor, *targetChar, "adopted");
         } else if (s == "rel") {
             if (targetChar) addRel(actor, targetChar->id, e);
         } else if (s == "rel_back") {
@@ -1038,6 +1043,7 @@ void applyEffectsInner(World& w, Character& c, const InteractionDef& d, WorldObj
     impressionsAfterAct(w, c, d, targetChar, success, wit); // LR-313: who saw it learns of the doer, a talk of each other
     amendsAfterAct(w, c, d, targetChar, success); // LR-204: an apology weighed, a thing given toward a loss
     villageAfterAct(w, c, d, targetChar, success); // AL-39: courtship, wedding, conception, quarrels
+    apprenticeAfterAct(w, c, d, targetChar, success); // LR-319: a learn act is a lesson toward a knowledge
     magicAfterAct(w, c, d, target, targetChar, success); // AL-118: a work spell is cast at the place
     ritesAfterAct(w, c, d, target, targetChar, success); // LR-171: a prayer is answered, a rite step counts
     okOut = success;
