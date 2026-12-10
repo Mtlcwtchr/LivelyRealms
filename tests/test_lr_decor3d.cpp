@@ -12,6 +12,7 @@
 #include <string>
 
 #include "client2d/decor3d.hpp"
+#include "client2d/tight2d.hpp"
 #include "framework.hpp"
 
 namespace d3 = lr::decor3d;
@@ -195,4 +196,82 @@ TEST(lr_decor3d_vessels) {
             if (pr.pos[i] < -4) sternZ = std::max(sternZ, pr.pos[i + 1]);
         }
     CHECK(bowZ > sternZ + 0.3f);
+}
+
+// LR-358: the pictures are drawn by bands of their solid part (tight2d, tree.vert), not by the whole square.
+namespace {
+namespace t2 = lr::tight2d;
+// every screen pixel whose nearest texel is solid lies inside a band's quad (tree.vert's rounding, no wind)
+std::size_t lostPixels(const d3::Picture& p, const t2::Rows& t, double k, bool mirrored) {
+    const int S = p.size;
+    const double x0 = 3, y0 = 5, w = std::round(S * k), h = std::round(S * k);
+    std::size_t lost = 0;
+    for (int py = int(y0); py < int(y0 + h); ++py)
+        for (int px = int(x0); px < int(x0 + w); ++px) {
+            const double cx = px + 0.5, cy = py + 0.5;
+            int tx = std::min(S - 1, int(std::floor((cx - x0) / w * S)));
+            const int ty = std::min(S - 1, int(std::floor((cy - y0) / h * S)));
+            if (mirrored) tx = S - 1 - tx;
+            if (!(p.px[std::size_t(ty) * std::size_t(S) + std::size_t(tx)] >> 24)) continue;
+            bool in = false;
+            for (int q = 0; q < t2::kRows && !in; ++q) {
+                const t2::Quad b = t2::bandQuad(t, q, x0, y0, w, h, mirrored);
+                in = cx >= b.xl && cx < b.xr && cy >= b.ya && cy < b.yb;
+            }
+            lost += in ? 0 : 1;
+        }
+    return lost;
+}
+} // namespace
+
+TEST(lr_decor3d_tight_bands_cover_every_solid_pixel) {
+    std::size_t lost = 0, checked = 0;
+    for (const auto& [name, k] : kit().kinds)
+        for (int v = 0; v < 2; ++v) {
+            const d3::Picture p = d3::bake(kit(), name, d3::variantSeed(name, v), cam());
+            const t2::Rows t = t2::rowsOfPixels(p.size, p.px);
+            CHECK(t.ok);
+            for (double sc : {0.26, 0.37, 0.5, 0.73, 1.0, 1.29, 1.5, 2.0, 2.41, 3.0, 4.0})
+                for (bool m : {false, true}) {
+                    const std::size_t l = lostPixels(p, t, sc, m);
+                    if (l) std::cerr << "tight2d: " << name << " x" << sc << (m ? " mirrored" : "") << " lost " << l << " px\n";
+                    lost += l, ++checked;
+                }
+        }
+    CHECK(checked > 100);
+    CHECK_EQ(lost, std::size_t(0));
+}
+
+TEST(lr_decor3d_tight_bands_halve_the_filled_area) {
+    // the land's kinds (vessels aside): the bands fill well under half of the squares; each one no more than it
+    double square = 0, bands = 0;
+    for (const auto& [name, k] : kit().kinds) {
+        if (k.type == "vessel") continue;
+        for (int v = 0; v < 4; ++v) {
+            const d3::Picture p = d3::bake(kit(), name, d3::variantSeed(name, v), cam());
+            const t2::Rows t = t2::rowsOfPixels(p.size, p.px);
+            CHECK(t.area() <= 1.0 && t.area() > 0.05);
+            square += double(p.size) * p.size, bands += t.area() * p.size * p.size;
+        }
+    }
+    std::cerr << "tight2d: bands fill " << int(100 * bands / square) << "% of the squares\n";
+    CHECK(bands / square < 0.5);
+}
+
+TEST(lr_decor3d_tight_pack_matches_tree_vert) {
+    t2::Rows t;
+    CHECK(t.pack()[5] == 0u);   // not tight: the shader draws the whole square
+    std::vector<std::uint32_t> px(16 * 16, 0);
+    CHECK(!t2::rowsOfPixels(16, px).ok);
+    px[15 * 16 + 8] = 0xff000000u;   // one solid texel at the foot
+    t = t2::rowsOfPixels(16, px);
+    CHECK(t.ok && t.top > 200);
+    const auto p = t.pack();
+    CHECK_EQ(p[5] & 255u, std::uint32_t(t.top));
+    CHECK_EQ((p[5] >> 8) & 1u, 1u);
+    for (int q = 0; q < t2::kRows; ++q) {   // tree.vert: word q < 8 ? a_t0[q >> 1] : a_t1.x, shift (q & 1) * 16
+        const std::uint32_t word = p[std::size_t(q < 8 ? q >> 1 : 4)], sh = std::uint32_t(q & 1) * 16u;
+        CHECK_EQ((word >> sh) & 255u, std::uint32_t(t.lr[std::size_t(2 * q)]));
+        CHECK_EQ((word >> (sh + 8)) & 255u, std::uint32_t(t.lr[std::size_t(2 * q + 1)]));
+    }
 }

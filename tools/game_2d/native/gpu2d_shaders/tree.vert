@@ -7,6 +7,10 @@ layout(location = 1) in vec4 a_base;    // the foot on the screen with the camer
 layout(location = 2) in vec4 a_rect;    // left of the foot, top over the foot, width, height (m)
 layout(location = 3) in vec4 a_uv;      // u0, v0, u1, v1 (u0 > u1: mirrored)
 layout(location = 4) in vec4 a_extra;   // shade; suppleness; the whole tree's height (m); 1 = a crown's part
+// LR-358: a picture's tight outline (src/client2d/tight2d.hpp): 10 bands under its top, each its left/right as
+// bytes (fractions of the picture over 255), two bands a uint; a_t1.y = top | 1 << 8 (0: the whole square)
+layout(location = 5) in uvec4 a_t0;
+layout(location = 6) in uvec4 a_t1;
 layout(location = 0) out vec4 v_color;
 layout(location = 1) out vec2 v_uv;
 layout(location = 2) flat out int v_slot;
@@ -41,13 +45,30 @@ void main() {
     float x0 = round(foot.x + a_rect.x * tp), y0 = round(footY - a_rect.y * tp);
     float w = round(a_rect.z * tp), h = round(a_rect.w * tp);
     bool bent = u_tw2.z > 0.5 && mode != 0 && h >= (mode == 1 ? 4.0 : 6.0);
-    int rows = bent ? clamp(int(h / 6.0), 2, 10) : 1;
+    bool tight = mode != 1 && ((a_t1.y >> 8) & 1u) == 1u && w > 0.0 && h > 0.0;
+    int rows = tight ? 10 : bent ? clamp(int(h / 6.0), 2, 10) : 1;
     if (q >= rows) {
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         return;
     }
     int r = q + (corner >> 1);
     float f = float(r) / float(rows);
+    float bl = 0.0, br = 1.0;
+    if (tight) {
+        float t = float(a_t1.y & 255u) / 255.0;
+        f = t + (1.0 - t) * float(r) / 10.0;   // tight2d::bandEdge
+        uint word = q < 8 ? a_t0[q >> 1] : a_t1.x;
+        uint sh = uint(q & 1) * 16u;
+        bl = float((word >> sh) & 255u) / 255.0, br = float((word >> (sh + 8u)) & 255u) / 255.0;
+        if (a_uv.x > a_uv.z) {   // mirrored: the bands flip
+            float m = bl;
+            bl = 1.0 - br, br = 1.0 - m;
+        }
+        if (br <= bl) {
+            gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+            return;
+        }
+    }
     float y = y0 + h * f;
     float ox = 0.0;
     if (bent) {
@@ -71,6 +92,11 @@ void main() {
     float right = float(corner & 1);
     vec2 p = vec2(x0 + w * right + ox, round(y));
     float u = mix(a_uv.x, a_uv.z, right), vv = mix(a_uv.y, a_uv.w, f);
+    if (tight) {   // the band's own width; uv from the rounded place, as the whole square maps it
+        float xe = (corner & 1) == 1 ? ceil(x0 + w * br) : floor(x0 + w * bl);
+        p.x = xe + ox;
+        u = mix(a_uv.x, a_uv.z, (xe - x0) / w), vv = mix(a_uv.y, a_uv.w, (p.y - y0) / h);
+    }
     float z = clamp(0.5 - (a_base.z + u_off.z) * u_size.z, 0.0001, 0.9999);
     gl_Position = vec4(p.x * u_size.x - 1.0, 1.0 - p.y * u_size.y, z, 1.0);
     v_color = vec4(vec3(a_extra.x), 1.0);

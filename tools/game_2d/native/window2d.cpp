@@ -52,6 +52,7 @@
 #include "client2d/build3d.hpp"
 #include "client2d/control2d.hpp"
 #include "client2d/nature_place.hpp"
+#include "client2d/tight2d.hpp"
 #include "engine/ui/font.hpp"
 #include "engine/ui/ui.hpp"
 #include "native/atmos2d.hpp"
@@ -161,6 +162,7 @@ ui::Colour tone(double v) { return v < 0.3 ? kBad : v < 0.6 ? kMid : kGood; }
 struct Sprite {
     SDL_Texture* tex = nullptr;
     SDL_FRect src{};
+    lr::tight2d::Rows tight;   // LR-358: its solid outline (an atlas picture); drawn tight by tree.vert
     explicit operator bool() const { return tex != nullptr; }
 };
 
@@ -203,6 +205,7 @@ public:
         SDL_UpdateTexture(pages_.back(), &r, p.px.data(), p.size * 4);
         s.tex = pages_.back();
         s.src = {float(cx), float(cy), float(p.size), float(p.size)};
+        s.tight = lr::tight2d::rowsOfPixels(p.size, p.px);
         map_[key] = s;
         return s;
     }
@@ -6489,6 +6492,7 @@ struct Window::Impl : Ctx {
         float lx, ty, w, h;
         float u0, v0, u1, v1;
         float shade, kk, hm, crown;
+        std::uint32_t tight[8];   // LR-358: tight2d::Rows::pack (zero: the whole square)
     };
     G2Program* treeProg = nullptr;
     G2Program* treeDepthProg = nullptr;
@@ -6528,14 +6532,17 @@ struct Window::Impl : Ctx {
             const float dz = float((X * v3.s + Y * v3.c) * v3.dR + gh * v3.dH + kFootBias);
             const float phS = float(double(seed % 628) / 100.0);
             auto put = [&](SDL_Texture* tex, const SDL_FRect& src, bool flip, float lx, float ty, float w, float h, float mode, float phF, float shade,
-                           float kk, float hm, bool crown, bool inset) {
+                           float kk, float hm, bool crown, bool inset, const lr::tight2d::Rows& tight = {}) {
                 float tw = 1, th = 1;
                 SDL_GetTextureSize(tex, &tw, &th);
                 const float e = inset ? 0.01f : 0.0f;
                 float u0 = (src.x + e) / tw, u1 = (src.x + src.w - e) / tw;
                 if (flip) std::swap(u0, u1);
-                batch(tex).push_back({d.x, d.y, phS, phF, bx, by0, dz, mode, lx, ty, w, h, u0, (src.y + e) / th, u1, (src.y + src.h - e) / th, shade, kk, hm,
-                                      crown ? 1.0f : 0.0f});
+                TreeInst ti{d.x, d.y, phS, phF, bx, by0, dz, mode, lx, ty, w, h, u0, (src.y + e) / th, u1, (src.y + src.h - e) / th, shade, kk, hm,
+                            crown ? 1.0f : 0.0f, {}};
+                const auto tp8 = tight.pack();
+                std::copy(tp8.begin(), tp8.end(), ti.tight);
+                batch(tex).push_back(ti);
                 const float x0 = bx + lx * tp, y1 = by0 + footM * tp, y0 = y1 - ty * tp, mg = 8 + 0.3f * h * tp;
                 gm.tbx0 = std::min(gm.tbx0, x0 - mg), gm.tbx1 = std::max(gm.tbx1, x0 + w * tp + mg);
                 gm.tby0 = std::min(gm.tby0, y0 - 8), gm.tby1 = std::max(gm.tby1, y0 + h * tp + 8);
@@ -6564,7 +6571,8 @@ struct Window::Impl : Ctx {
                 const float km = d.scale * spK(sp) / float(T);   // metres a sprite pixel
                 const float w = sp.src.w * km, h = sp.src.h * km;
                 const bool wind = (art || d3Sways(*d.sprite)) && treeWind.on && !stillPicture(*d.sprite);
-                put(sp.tex, sp.src, (art || d3) && d.flip, -w / 2, h, w, h, wind ? 2.0f : 0.0f, float(seed % 97), 1.0f, 1.0f, h, false, wind);
+                put(sp.tex, sp.src, (art || d3) && d.flip, -w / 2, h, w, h, wind ? 2.0f : 0.0f, float(seed % 97), 1.0f, 1.0f, h, false, wind,
+                    d3 && !SDL_getenv("LR_2D_NO_TIGHT") ? sp.tight : lr::tight2d::Rows{});   // LR-358: the baked ones drawn tight
             }
         }
         for (auto& [tex, v] : by) {
@@ -6675,7 +6683,9 @@ struct Window::Impl : Ctx {
             d.attrs[2] = {2, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, int(offsetof(TreeInst, lx))};
             d.attrs[3] = {3, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, int(offsetof(TreeInst, u0))};
             d.attrs[4] = {4, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, int(offsetof(TreeInst, shade))};
-            d.numAttrs = 5;
+            d.attrs[5] = {5, SDL_GPU_VERTEXELEMENTFORMAT_UINT4, int(offsetof(TreeInst, tight))};
+            d.attrs[6] = {6, SDL_GPU_VERTEXELEMENTFORMAT_UINT4, int(offsetof(TreeInst, tight) + 16)};
+            d.numAttrs = 7;
             treeProg = g2_CreateProgram(ren, d);
             d.depthOnly = true;
             treeDepthProg = g2_CreateProgram(ren, d);
