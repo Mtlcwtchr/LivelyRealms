@@ -4466,6 +4466,37 @@
    "_part": "H"
   },
   {
+   "id": "fish_from_boat",
+   "category": "gather",
+   "target": "creature:fish_shoal",
+   "pre": [
+    "knows:fishing",
+    "afloat:any"
+   ],
+   "eff": [
+    "has:fish+4",
+    "t.group:heads-4",
+    "skill:fishing+0.02",
+    "body:fatigue+0.04",
+    "moodlet:good_catch"
+   ],
+   "duration": 6,
+   "cost": 2,
+   "range_m": 80,
+   "chance": {
+    "base": 0.4,
+    "skill": "fishing",
+    "per_skill": 0.4,
+    "min": 0.15,
+    "max": 0.9
+   },
+   "on_fail": [
+    "skill:fishing+0.01"
+   ],
+   "_doc": "LR-335: с лодки или плота — сетью и острогой на глубине, дальше от берега",
+   "_part": "H"
+  },
+  {
    "id": "cook_fish",
    "category": "household",
    "target": "object:hearth",

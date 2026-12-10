@@ -31,6 +31,11 @@ bool MapGrid::waterAt(Vec2 p) const {
     return i >= 0 && !water.empty() && water[static_cast<size_t>(i)] != 0;
 }
 
+bool MapGrid::fordAt(Vec2 p) const {
+    const int i = cellIndex(p);
+    return i >= 0 && !ford.empty() && static_cast<size_t>(i) < ford.size() && ford[static_cast<size_t>(i)] != 0;
+}
+
 World::World(const Content& content, std::uint64_t seed) : content_(&content), seed_(seed) {}
 
 bool World::isNight() const {
@@ -507,7 +512,7 @@ void from_json(const Json& j, Settlement& s) {
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ChronicleEntry, tick, type, who, code, params)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(Fact, id, tick, pred, roles, place, witnesses, evidence, tags, goods,
                                                 outcome)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MapGrid, sizeM, cellM, w, h, biomeNames, biome, water, relief)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MapGrid, sizeM, cellM, w, h, biomeNames, biome, water, ford, relief)
 
 void to_json(Json& j, const WorldObject& o) {
     j = Json{{"id", o.id},       {"type", o.type},   {"pos", o.pos},
