@@ -8,6 +8,8 @@
 #include <cmath>
 
 #include "sim/apprentice.hpp"
+#include "sim/messengers.hpp"
+#include "sim/taming.hpp"
 #include "sim/player_asks.hpp"
 #include "sim/orders.hpp"
 #include "sim/ways.hpp"
@@ -872,7 +874,7 @@ void fineCharacter(World& w, Character& c) {
 }
 
 // The day's passes, in their order. LR-211: each on a substep of its own.
-static constexpr int kDailyPasses = 16;
+static constexpr int kDailyPasses = 18;
 static void dailyPass(World& world, int k) {
     switch (k) {
     case 0: { StepProf::Scope ps(world.prof, "animalsDaily"); animalsDaily(world); } break;
@@ -891,6 +893,8 @@ static void dailyPass(World& world, int k) {
     case 13: { StepProf::Scope ps(world.prof, "amendsDaily"); amendsDaily(world); } break;  // LR-263: a doer with a conscience goes to apologize
     case 14: { StepProf::Scope ps(world.prof, "impressionsDaily"); impressionsDaily(world); } break; // LR-313: long acquaintances seeded, unrenewed impressions fade
     case 15: { StepProf::Scope ps(world.prof, "apprenticeDaily"); apprenticeDaily(world); } break; // LR-319: youths seek masters, orphans taken in, wards adopted
+    case 16: { StepProf::Scope ps(world.prof, "tamingDaily"); tamingDaily(world); } break; // LR-337: beasts' trust by care, hunting, NPCs raise young
+    case 17: { StepProf::Scope ps(world.prof, "messagesDaily"); messagesDaily(world); } break; // LR-337: messages travel, get lost, read, delivered
     default: break;
     }
 }
@@ -977,6 +981,8 @@ void installAi(World& w) {
     installPlayerAsks(w);
     installOrders(w);
     installApprentice(w); // LR-319: apprentice_* and adopt commands
+    installTaming(w);     // LR-337: beast_* commands
+    installMessengers(w); // LR-337: message_send, kin sent the news
     installRealm(w);
     installWorldMap(w);   // LR-153: the world map (fealty at the start, battlefields)
     installCaravans(w); // LR-154: caravans, peddlers, supply trains

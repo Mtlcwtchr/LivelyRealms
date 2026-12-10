@@ -25,6 +25,7 @@
 #include <cmath>
 
 #include "sim/ai.hpp"
+#include "sim/taming.hpp"
 #include "sim/cave_gen.hpp"
 #include "sim/world_reactions.hpp"
 #include "sim/elementals.hpp"
@@ -588,6 +589,7 @@ void animalThinkBody(World& w, Character& a, const AnimalTick& tick) {
     hunger = clamp01(hunger - s.hungerPerDay / static_cast<double>(kTicksPerDay));
     if (s.speedMPerTick <= 0.0) return; // fish: no movement drivers
     if (s.domestic && harnessed(w, a.id)) return; // LR-159: ridden or in a team, it goes where it is led
+    if (bondThink(w, a, s)) return; // LR-337: a beast its master has calmed follows the master's word
     if (s.domestic) return livestockThink(w, a, s);
     // AL-115: beasts run from fire, heat and poison in the cells' fields
     if (Vec2 away; !isElemental(w, a.species) && fieldDanger(w, a.pos, 60.0, &away)) {
