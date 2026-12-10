@@ -1,5 +1,5 @@
 {
- "_doc": "LR-154: караваны, бродячие торговцы и обозы (src/sim/caravan.cpp). Никакой особой сущности: это обычные люди (Character) одного поселения - торговец (occupation trader) и, если груз того стоит, охрана - которые везут товар туда, где он дороже. Что это за группа (коробейник, караван, обоз), классифицируется по её цифрам (kinds, первое совпадение), а не задаётся. Одно правило для поселений на карте (full) и вне её (stat): у stat-поселения рынок считается из его цифр (make/use - формулы expr на душу в год), у деревни на карте - из настоящих запасов дворов и карманов. На карте торговец торгует обычной торговлей (trade.json): жители и игрок покупают и продают ему сами. Зерно (food: true) - это запас еды поселения: обозы заменяют мгновенную grainTrade реалма. Транспорт (LR-159, content/ai/transport.json) подключается через формулы capacity/speed (переменные carriers, guards, beasts).",
+ "_doc": "LR-154: караваны, бродячие торговцы и обозы (src/sim/caravan.cpp). Никакой особой сущности: это обычные люди (Character) одного поселения - торговец (occupation trader) и, если груз того стоит, охрана - которые везут товар туда, где он дороже. Что это за группа (коробейник, караван, обоз), классифицируется по её цифрам (kinds, первое совпадение), а не задаётся. Одно правило для поселений на карте (full) и вне её (stat): у stat-поселения рынок считается из его цифр (make/use - формулы expr на душу в год), у деревни на карте - из настоящих запасов дворов и карманов. На карте торговец торгует обычной торговлей (trade.json): жители и игрок покупают и продают ему сами. Зерно (food: true) - это запас еды поселения: обозы заменяют мгновенную grainTrade реалма. Транспорт (LR-159, content/ai/transport.json) подключается через формулы capacity/speed (переменные carriers, guards, beasts). LR-335: водой (water = 1) — если от обоих поселений до реки или моря карты мира (worldmap.json) не дальше water_reach_km, вода между ними связна и так быстрее суши: скорость water_speed_km_day, лодка добавляет трюм boat_hold, засады с берега реже (water_ambush_share); виды merchant_ship / river_trader классифицируются по той же переменной water.",
  "enabled": true,
  "config": {
   "plan_every_days": 6,
@@ -45,12 +45,18 @@
   "stop_radius_km": 12,
   "stop_chance": 0.35,
   "beast_price": 6,
-  "beasts_max": 4
+  "beasts_max": 4,
+  "water_reach_km": 6,
+  "water_speed_km_day": 55,
+  "boat_hold": 300,
+  "water_ambush_share": 0.3
  },
  "traders": "pop * (0.004 + crafts * 0.05) + tag(trade) * 1.5",
- "capacity": "carriers * 35 + guards * 8 + beasts * 120",
- "speed": "cfg.speed_km_day",
+ "capacity": "carriers * 35 + guards * 8 + beasts * 120 + water * cfg.boat_hold",
+ "speed": "cfg.speed_km_day + water * (cfg.water_speed_km_day - cfg.speed_km_day)",
  "kinds": [
+  {"id": "merchant_ship", "when": "water and (party >= 3 or value >= 120)"},
+  {"id": "river_trader", "when": "water"},
   {"id": "supply_train", "when": "food_share >= 0.6 and party >= 2"},
   {"id": "caravan", "when": "party >= 3 or value >= 120"},
   {"id": "peddler", "when": "1"}

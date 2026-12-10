@@ -4,10 +4,13 @@
 #include <functional>
 #include <set>
 
+#include "sim/outings.hpp"
 #include "sim/ask_answers.hpp"
 #include "sim/reactions.hpp"
 #include "sim/topic_marks.hpp"
 #include "sim/bestiary.hpp"
+#include "sim/messengers.hpp"
+#include "sim/taming.hpp"
 #include "sim/worldmap.hpp"
 #include "sim/charcreate.hpp"
 #include "sim/content.hpp"
@@ -337,9 +340,12 @@ ValidationReport validate(const Content& c) {
     V v{c, r};
     validateSpecies(c, r); // AL-114
     for (auto& e : checkBestiary(c)) r.errors.push_back(e); // LR-170
+    for (auto& e : checkTaming(c)) r.errors.push_back(e);   // LR-337
+    for (auto& e : checkMessages(c)) r.errors.push_back(e); // LR-337
     for (auto& e : checkWorldMap(c)) r.errors.push_back(e);  // LR-153 / LR-170
     validateStats(c, r);   // LR-141
     validateCulture(c, r); // LR-155
+    validateOutings(c, r); // LR-322
     validateRites(c, r);   // LR-171
     validatePantheon(c, r); // LR-169
     validateActChecks(c, r);

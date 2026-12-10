@@ -9,6 +9,7 @@
 #include <mutex>
 #include <set>
 
+#include "sim/outings.hpp"
 #include "sim/character.hpp"
 #include "sim/content.hpp"
 #include "sim/data_fs.hpp"
@@ -127,6 +128,9 @@ ImpressionRules ImpressionRules::fromJson(const Json& j) {
     r.seedMin = num(sd, "min_familiarity", r.seedMin);
     r.seedLooks = static_cast<int>(num(sd, "looks", r.seedLooks));
     r.seedSources = strs(sd, "sources", r.seedSources);
+    const Json aq = j.value("talk_acquaint", Json::object());
+    r.acqStep = std::clamp(num(aq, "familiarity", r.acqStep), 0.0, 1.0);
+    r.acqMin = std::clamp(num(aq, "min", r.acqMin), 0.0, 1.0);
     const Json fg = j.value("forget", Json::object());
     r.forgetGraceDays = static_cast<int>(num(fg, "grace_days", r.forgetGraceDays));
     r.forgetPerDay = num(fg, "per_day", r.forgetPerDay);
@@ -167,6 +171,11 @@ double aspectTruth(const Character& c, const std::string& a) {
         return it == m.end() ? 0.0 : it->second;
     };
     if (a.rfind("skill.", 0) == 0) return pick(c.skills, 6);
+    // LR-322: what one is known for: the fame of the work (outings.cpp)
+    if (a.rfind("work.", 0) == 0) {
+        if (!c.deal.is_object() || !c.deal.contains("fame") || !c.deal["fame"].is_object()) return 0.0;
+        return c.deal["fame"].value(a.substr(5), 0.0);
+    }
     if (a.rfind("attr.", 0) == 0) {
         // the base (saved): attrsNow is not saved and refreshes on its own beat, so a loaded
         // world would read it otherwise than the one that went on
@@ -407,6 +416,7 @@ bool passImpression(World& w, Character& teller, Character& listener) {
         if (s > best) best = s, pick = k;
     }
     if (pick.empty()) return false;
+    if (!mayTellWork(w, teller, listener, pick)) return false; // LR-322: a secret trade only to the trusted
     const Impression& said = tp.of.at(pick);
     PersonImpressions& P = listener.impressions[about];
     const Tick now = w.now();
@@ -427,6 +437,17 @@ bool passImpression(World& w, Character& teller, Character& listener) {
     capAspects(P, R.capAspects);
     capPeople(listener, R.capPeople);
     return true;
+}
+
+void learnAspect(World& w, Character& obs, const Character& t, const std::string& aspect, double gain, char src, EntityId by) {
+    if (obs.id == t.id || obs.isAnimal() || t.isAnimal() || !obs.body.alive || gain <= 0.0) return;
+    if (knowsWhole(obs, t)) return;
+    const ImpressionRules& R = impressionRules(w.content());
+    PersonImpressions& P = obs.impressions[t.id];
+    merge(P.of[aspect], aspectTruth(t, aspect), gain, R.confCap, src, by, w.day());
+    P.day = w.day();
+    capAspects(P, R.capAspects);
+    capPeople(obs, R.capPeople);
 }
 
 std::vector<std::string> actSkills(const InteractionDef& d) {
@@ -468,6 +489,16 @@ void impressionsAfterAct(World& w, Character& doer, const InteractionDef& d, Cha
     }
     observePerson(w, *tc, doer, src, skills);
     observePerson(w, doer, *tc, "glance");
+}
+
+void acquaintByTalk(World& w, Character& a, Character& b) {
+    if (&a == &b || a.isAnimal() || b.isAnimal() || !a.body.alive || !b.body.alive) return;
+    const ImpressionRules& R = impressionRules(w.content());
+    for (auto [x, y] : {std::pair<Character*, Character*>{&a, &b}, {&b, &a}}) {
+        double& f = x->relations[y->id].familiarity;
+        f = std::clamp(std::max(f, R.acqMin) + R.acqStep, 0.0, 1.0);
+        observePerson(w, *x, *y, "talk");
+    }
 }
 
 int seedImpressions(World& w, Character& obs, const Character& t) {

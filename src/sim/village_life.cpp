@@ -455,8 +455,16 @@ EntityId bear(World& w, Character& mother, Character* father, Rng& rng, const Vi
         std::string kind = childRace(ct, mother.race, father ? father->race : mother.race, k.body.sex);
         if (kind.empty()) kind = mother.race;
         setRace(ct, k, kind);
-        Rng nr = w.rng(mother.id, "race:name");
-        if (const std::string n = cultureName(ct, k.race, nr, k.body.sex == 'f', false); !n.empty())
+        // LR-318: a stream of the child's own (the mother's gave every child of hers one name), and
+        // not the given name of anyone living in the village
+        Rng nr = w.rng(k.id, "race:name");
+        const EntityId home = mother.status.settlement;
+        auto takenHere = [&](const std::string& n) {
+            for (const auto& [oid, o] : w.characters())
+                if (!o.isAnimal() && o.body.alive && o.status.settlement == home && o.name.substr(0, o.name.find(' ')) == n) return true;
+            return false;
+        };
+        if (const std::string n = cultureName(ct, k.race, nr, k.body.sex == 'f', false, takenHere); !n.empty())
             k.name = n + (famName.empty() ? "" : " " + famName);
     }
     k.traits = inheritTraits(rng, ct, &mother, father, r);
@@ -730,7 +738,7 @@ void meetVillage(World& w, Character& s, const Settlement& st) {
 
 bool arrive(World& w, Settlement& st, Rng& rng, bool family, const VillageLifeRules& r, char lonely = 0) {
     const EntityId sid = st.id;
-    const std::string surname = randomFamilyName(rng, &w.content());
+    const std::string surname = randomFamilyName(rng, &w.content(), st.culture);
     if (!family) {
         // a lone wanderer: the household with most food to spare takes them in
         EntityId best = kNone;
@@ -1067,7 +1075,7 @@ bool refugeesArrive(World& w, EntityId settlement, const std::vector<EntityId>& 
     }
     const Character& head0 = *w.character(who[0]);
     const std::string surname = head0.name.find(' ') != std::string::npos ? head0.name.substr(head0.name.rfind(' ') + 1)
-                                                                          : randomFamilyName(rng, &w.content());
+                                                                          : randomFamilyName(rng, &w.content(), st.culture);
     Family fam;
     fam.id = w.newId();
     fam.name = surname;
@@ -1129,7 +1137,7 @@ EntityId newcomerArrives(World& w, EntityId settlement, char sex, int ageYears) 
     Settlement& st = it->second;
     const VillageLifeRules& r = R(w);
     Rng rng = w.rng(settlement, "village:newcomer:" + std::to_string(w.now()) + ":" + std::to_string(w.characters().size()));
-    const std::string surname = randomFamilyName(rng, &w.content());
+    const std::string surname = randomFamilyName(rng, &w.content(), st.culture);
     // a household of one, of a house of its own (LR-121: the player leads a dynasty of their own)
     Family fam;
     fam.id = w.newId();

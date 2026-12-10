@@ -2,7 +2,7 @@
  "id": "celtic_grove",
  "species": "woodfolk",
  "belt": "forest",
- "names": {
+ "names": {"family": ["MacLir", "MacNessa", "MacRoth", "MacDara", "MacFinn", "MacAirt", "MacCon", "MacEochaid", "MacCuill", "MacGreine"], 
   "m": [
    "Brennos",
    "Cathal",

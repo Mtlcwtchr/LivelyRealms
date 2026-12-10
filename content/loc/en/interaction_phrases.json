@@ -300,5 +300,6 @@
  "interaction.fight_fire.phrase": "fight the fire",
  "interaction.dig_out.phrase": "dig",
  "interaction.shore_up.phrase": "put up a prop",
- "interaction.craft:pickaxe.phrase": "make a pickaxe"
+ "interaction.craft:pickaxe.phrase": "make a pickaxe",
+ "interaction.fish_from_boat.phrase": "fish from a boat"
 }

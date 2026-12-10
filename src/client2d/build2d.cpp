@@ -447,7 +447,7 @@ Json colonyJson(const World& w, const ViewText& t, EntityId viewer) {
     if (it == w.settlements().end()) return nullptr;
     const Settlement& st = it->second;
     const BuildCatalog& cat = w.content().build;
-    Json j = {{"id", sid}, {"name", st.name}, {"x", st.center.x}, {"y", st.center.y}, {"chief", mandateHolder(w, sid)},
+    Json j = {{"id", sid}, {"name", t.place(w, sid)}, {"x", st.center.x}, {"y", st.center.y}, {"chief", mandateHolder(w, sid)},
               {"mode", st.mode}, {"me", viewer}};
     // households: members, the rooms of their buildings, their sites
     Json fams = Json::array();

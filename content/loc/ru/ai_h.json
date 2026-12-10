@@ -150,8 +150,8 @@
   "pre": "звере",
   "g": "m"
  },
- "cause.hunted.name": "охота",
- "cause.prey.name": "хищники",
+ "cause.hunted.name": {"nom": "охота", "gen": "охоты", "dat": "охоте", "acc": "охоту", "ins": "охотой", "pre": "охоте"},
+ "cause.prey.name": {"nom": "хищники", "gen": "хищников", "dat": "хищникам", "acc": "хищников", "ins": "хищниками", "pre": "хищниках"},
  "method.fish_and_eat.thought": "Наловлю рыбы и сварю.",
  "method.cook_stored_grain.thought": "Сварю каши из запасов.",
  "method.fish_and_smoke.thought": "Закопчу рыбы впрок.",
@@ -230,5 +230,6 @@
  "method.comfort_the_ward.thought": "Посижу рядом.",
  "trait.crippled.name": "Увечный",
  "trait.crippled.desc": "Покалечен: тяжёлой работы не потянет, за ним нужен уход.",
- "method.seed_corn_for_ward.thought": "Дети не доживут до весны… берём семена."
+ "method.seed_corn_for_ward.thought": "Дети не доживут до весны… берём семена.",
+ "interaction.fish_from_boat.name": "Рыбачить с лодки"
 }

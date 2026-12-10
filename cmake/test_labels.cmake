@@ -21,11 +21,15 @@ set(LR_SIM_SLOW_TESTS
         lr_balance_village_sows_and_prays_sanely  # LR-237, four days of a village (~8 s)
         lr_sim_rites_daily_schedules_by_calendar   # LR-171, twelve days of the rites calendar (~5 min)
         lr_stats_unused_skill_fades_used_one_stays # LR-177: ten days of the real world (~11 min)
+        lr_sim_taming_wolf_pup_caught_and_fed_becomes_dog # LR-337: days of feeding (~7 s)
+        lr_sim_taming_neglected_wild_beast_runs_off       # LR-337: days of neglect (~13 s)
+        lr_sim_messengers_letter_delivered                # LR-337: four days of a village (~8 s)
+        lr_sim_messengers_intercepted_by_enemy            # LR-337: a week of a village (~14 s)
         lr_hist_realms_grow_states                # LR-299: two 200-year worlds of 18 settlements (~8 s)
         lr_hist_matches_python_reference_all)       # LR-238: six more 200-year worlds against the reference
 
 # Tests in the fast layer; any other test is labelled full.
-set(LR_FAST_TESTS lr_sim lr_combat lr_combat_golden lr_floors lr_sim_budget)
+set(LR_FAST_TESTS lr_sim lr_combat lr_combat_golden lr_floors lr_sim_budget lr_scenarios)
 
 function(lr_add_sim_tests exe)
     set(excludes)

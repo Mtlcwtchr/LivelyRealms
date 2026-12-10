@@ -357,6 +357,10 @@ Content Content::fromJson(const Json& items, const Json& objects, const Json& ne
         d.seasonMult = opt(j, "season_mult", std::map<std::string, double>{});
         d.shelteredMult = opt(j, "sheltered_mult", 1.0);
         d.clothingMult = opt(j, "clothing_mult", std::map<std::string, double>{});
+        if (j.contains("deprive") && j["deprive"].is_object()) {   // LR-317
+            d.depriveHealthPerDay = std::max(0.0, j["deprive"].value("health_per_day", 0.0));
+            d.depriveCause = j["deprive"].value("cause", std::string());
+        }
         if (c.need(d.id)) err.add("needs: duplicate id " + d.id);
         c.needs.push_back(d);
     }
@@ -979,6 +983,7 @@ RoomCatalog parseRooms(const Json& j) {
     c.closedFallback = fb.value("closed", c.closedFallback);
     c.openFallback = fb.value("open", c.openFallback);
     c.roofCover = j.value("roof_cover", c.roofCover);
+    if (j.contains("animals_in") && j["animals_in"].is_array()) c.animalsIn = j["animals_in"].get<std::vector<std::string>>();
     std::set<std::string> types;
     for (const auto& r : j.value("rooms", Json::array())) {
         RoomRuleDef d;

@@ -73,6 +73,12 @@ int worldMapLairRaids(World& w, int day);
 // Registers the daily part with the realm (once).
 void installWorldMap(World& w);
 
+// LR-335: km by water from a to b (km points): from the nearest river or sea cell within reachKm
+// of a, along rivers and the sea, to one within reachKm of b (with the walks to and from the
+// water). -1: no water way (none near either end, or not joined; no map).
+double worldMapWaterKm(const WorldMapState& s, Vec2 a, Vec2 b, double reachKm);
+double worldMapWaterKm(const World& w, Vec2 a, Vec2 b, double reachKm);
+
 // The top of a settlement's liege chain (itself when free).
 EntityId worldMapDomainHead(const World& w, EntityId settlement);
 // The domain's title id by worldmap.json domains.titles (kingdom | lordship | hold | ... | free).

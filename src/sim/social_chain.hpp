@@ -76,6 +76,10 @@ struct CircleRules {
     double joinBase = 0.05, joinFamiliarity = 0.3, joinAffinity = 0.2, joinIdle = 0.15, joinMood = 0.05,
            joinMax = 0.6;
     std::map<std::string, double> joinTraits;
+    // LR-316: deep in the night (late_hours [from, to)) few join (late.join x the chance) and the
+    // members tire soon (late.patience x their patience): no crowds chatting at three in the morning
+    int lateFrom = 23, lateTo = 5;
+    double lateJoin = 0.1, latePatience = 0.3;
     // a member goes after its patience (+ traits) with this chance a beat, at once on a critical need
     Tick patience = 6;
     std::map<std::string, double> patienceTraits; // ticks more / fewer

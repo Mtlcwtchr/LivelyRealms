@@ -219,7 +219,7 @@
  "pantheon.refuse.against_fate.name": "так не суждено",
  "pantheon.refuse.no_favor.name": "бог не благоволит просящему",
  "pantheon.refuse.bound_elsewhere.name": "бог связан словом, данным другому",
- "pantheon.refuse.outside_domain.name": "это не в его власти",
+ "pantheon.refuse.outside_domain.name": "это вне власти этого лика",
  "pantheon.refuse.bound.name": "бог в оковах и не может ответить",
  "chronicle.pantheon.granted": "{god}: молитва {who:gen} услышана ({aim}).",
  "chronicle.pantheon.refused": "{god}: отказ {who:dat} ({aim}) — {refusal}.",

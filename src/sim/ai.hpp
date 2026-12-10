@@ -74,6 +74,8 @@ struct AnimalTick {
     std::vector<const Character*> predators; // alive groups of diet:prey species
 };
 void animalThink(World& w, Character& a, const AnimalTick& tick);
+// LR-321: puts a beast standing in a closed room not for beasts out to the ground nearest; true if moved.
+bool keepOutOfRooms(World& w, Character& a);
 void animalsDaily(World& w);
 void spawnAnimals(World& w, std::uint64_t seed);
 void loseHeads(World& w, Character& herd, int n, const std::string& cause);

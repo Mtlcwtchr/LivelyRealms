@@ -1,0 +1,115 @@
+{
+ "id": "craftsman_learns",
+ "_doc": "Отыгрыш 3: мастер-самоучка. Вещь собирается руками из сырья (скрутить нить), у вещи есть мастер и история шагов; повторы растят навык.",
+ "roleplay": 3,
+ "seed": 7,
+ "start": {
+  "take": {
+   "pick": "adult"
+  }
+ },
+ "setup": [
+  {
+   "give": {
+    "items": {
+     "fiber_raw": 16
+    }
+   }
+  }
+ ],
+ "steps": [
+  {
+   "do": "craft_attempt",
+   "args": {
+    "process": "twist",
+    "slots": {
+     "work": [
+      "inv:fiber_raw"
+     ]
+    },
+    "shape": "strand"
+   },
+   "result": "ok:"
+  },
+  {
+   "expect": [
+    {
+     "json": "/craft/items",
+     ">=": 1
+    },
+    {
+     "json": "/craft/items/0/trace",
+     ">=": 1
+    },
+    {
+     "inv": "fiber_raw",
+     "fall": true
+    }
+   ]
+  },
+  {
+   "do": "craft_attempt",
+   "args": {
+    "process": "twist",
+    "slots": {
+     "work": [
+      "inv:fiber_raw"
+     ]
+    },
+    "shape": "strand"
+   },
+   "result": "ok:"
+  },
+  {
+   "do": "craft_attempt",
+   "args": {
+    "process": "twist",
+    "slots": {
+     "work": [
+      "inv:fiber_raw"
+     ]
+    },
+    "shape": "strand"
+   },
+   "result": "ok:"
+  },
+  {
+   "do": "craft_attempt",
+   "args": {
+    "process": "twist",
+    "slots": {
+     "work": [
+      "inv:fiber_raw"
+     ]
+    },
+    "shape": "strand"
+   },
+   "result": "ok:"
+  },
+  {
+   "do": "craft_attempt",
+   "args": {
+    "process": "twist",
+    "slots": {
+     "work": [
+      "inv:fiber_raw"
+     ]
+    },
+    "shape": "strand"
+   },
+   "result": "ok:"
+  },
+  {
+   "expect": [
+    {
+     "json": "/craft/items",
+     ">=": 5
+    },
+    {
+     "skill": "spinning",
+     "rise": true
+    }
+   ]
+  }
+ ]
+}

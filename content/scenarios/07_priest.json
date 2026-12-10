@@ -1,0 +1,56 @@
+{
+ "id": "priest_prays",
+ "_doc": "Отыгрыш 8: жрец. Молитва с целью и приношением: боги отвечают (ответ, а не тишина), приношение уходит; обряд поселения начинается по зову.",
+ "roleplay": 8,
+ "seed": 7,
+ "start": {
+  "backstory": "novice"
+ },
+ "setup": [
+  {
+   "give": {
+    "items": {
+     "bread": 2
+    }
+   }
+  }
+ ],
+ "steps": [
+  {
+   "do": "pray",
+   "args": {
+    "aim": "harvest",
+    "offering": "bread",
+    "now": true
+   },
+   "result": "ok:"
+  },
+  {
+   "expect": [
+    {
+     "inv": "bread",
+     "fall": true
+    }
+   ]
+  },
+  {
+   "do": "start_rite",
+   "args": {
+    "settlement": "$me.settlement",
+    "rite": "hearth_offering",
+    "leader": "$me"
+   },
+   "result": "ok"
+  },
+  {
+   "until": [
+    {
+     "module": "rites",
+     "json": "/active",
+     ">=": 1
+    }
+   ],
+   "within_hours": 1
+  }
+ ]
+}

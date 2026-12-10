@@ -34,6 +34,11 @@
     "acc": "poaching",
     "g": "n"
    },
+   "inhospitality": {
+    "nom": "inhospitality",
+    "acc": "inhospitality",
+    "g": "n"
+   },
    "loss": {
     "nom": "loss",
     "acc": "loss",
