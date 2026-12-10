@@ -1292,7 +1292,13 @@ struct Window::Impl : Ctx {
     }
     bool backdropOn() {
         if (played) return false;
-        if (!screens || !screens->top()) return !(played = true);   // the first menu left: the world from now on
+        if (!screens || !screens->top()) {
+            if (me < 0) {   // LR-357: no world yet (the window starts without one): the menu again
+                if (screens) screens->start();
+                return true;
+            }
+            return !(played = true);   // the first menu left: the world from now on
+        }
         return true;
     }
     void drawBackdrop() {

@@ -1310,8 +1310,20 @@ int main(int argc, char** argv) {
         if (app.baseCfg.contains("size_m"))   // the world file's own size stays unless a size is picked
             app.game.size = app.baseCfg.value("size_m", 12000.0) <= 9000 ? "small" : app.baseCfg.value("size_m", 12000.0) >= 15000 ? "large" : "medium";
         app.game.season = season;
-        std::cout << "generating world, seed " << seed << "..." << std::endl;
-        {
+        // LR-357: the game's own window starts on its menu with an empty world (no map, nobody): a world is
+        // made by "New game" or a save loaded. The page, the server and the window's shot/layout runs (and
+        // LR_2D_BOOT_WORLD=1) start on the generated world as before.
+        bool bootWorld = true;
+#ifdef LR_GAME2D_NATIVE
+        if (window && !std::getenv("LR_2D_SHOT") && !std::getenv("LR_2D_LAYOUT_CHECK") && !std::getenv("LR_2D_BOOT_WORLD"))
+            bootWorld = false;
+#endif
+        if (!bootWorld) {
+            auto w = std::make_unique<World>(content, seed);
+            installAi(*w);
+            adopt(app, std::move(w));
+        } else {
+            std::cout << "generating world, seed " << seed << "..." << std::endl;
             Json cfg = app.baseCfg;
             if (!cfg.contains("village_site")) cfg["village_plan"] = true;   // roads, lots, houses of pieces
             if (!season.empty()) {
