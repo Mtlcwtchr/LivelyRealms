@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <unordered_map>
 
+#include "sim/ambitions.hpp"
 #include "sim/building.hpp"
 #include "sim/impressions.hpp"
 #include "sim/combat_bridge.hpp"
@@ -116,6 +117,11 @@ const std::vector<Entry>& table() {
          [](const EvalCtx&, const Character& c, const std::string& k, const std::string&) -> double {
              auto it = c.skills.find(k);
              return it == c.skills.end() ? 0.0 : it->second;
+         }},
+        {def("ambition", true, false, "",
+             "LR-338: strength 0..1 of an ambition: ambition:any, ambition:<kind>, ambition:<kind>.<subject>"),
+         [](const EvalCtx&, const Character& c, const std::string& k, const std::string&) -> double {
+             return ambitionValue(c, k);
          }},
         {def("knows", true, false, "skill", "1 with the knowledge"),
          [](const EvalCtx&, const Character& c, const std::string& k, const std::string&) -> double {

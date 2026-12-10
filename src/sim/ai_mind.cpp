@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "sim/ambitions.hpp"
 #include "sim/apprentice.hpp"
 #include "sim/outings.hpp"
 #include "sim/messengers.hpp"
@@ -882,7 +883,7 @@ void fineCharacter(World& w, Character& c) {
 }
 
 // The day's passes, in their order. LR-211: each on a substep of its own.
-static constexpr int kDailyPasses = 18;
+static constexpr int kDailyPasses = 19;
 static void dailyPass(World& world, int k) {
     switch (k) {
     case 0: { StepProf::Scope ps(world.prof, "animalsDaily"); animalsDaily(world); } break;
@@ -903,6 +904,7 @@ static void dailyPass(World& world, int k) {
     case 15: { StepProf::Scope ps(world.prof, "apprenticeDaily"); apprenticeDaily(world); } break; // LR-319: youths seek masters, orphans taken in, wards adopted
     case 16: { StepProf::Scope ps(world.prof, "tamingDaily"); tamingDaily(world); } break; // LR-337: beasts' trust by care, hunting, NPCs raise young
     case 17: { StepProf::Scope ps(world.prof, "messagesDaily"); messagesDaily(world); } break; // LR-337: messages travel, get lost, read, delivered
+    case 18: { StepProf::Scope ps(world.prof, "ambitionsDaily"); ambitionsDaily(world); } break; // LR-338: ambitions grow out of the traits and the work
     default: break;
     }
 }
