@@ -7,7 +7,7 @@
 // printed or written (it goes to curl through a 0600 temp file).
 //
 //   lr_llm_talk [--scenario all|free,ask,...] [--seed 7] [--lang ru] [--model claude-haiku-5-5]
-//               [--provider anthropic] [--out llm_talk] [--scenarios FILE] [--dry]
+//               [--provider anthropic] [--out llm_talk] [--scenarios FILE] [--dry] [--after TICKS]
 //
 // Out: <out>.md (the talks as read), <out>.jsonl (every call: kind, prompt, answer, ms, tokens).
 // --dry answers with a canned model (no network, no key): checks the run itself.
@@ -15,6 +15,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <cmath>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -188,7 +189,7 @@ struct Run {
 
 std::string lineKeyOf(const Json& ln, std::map<std::string, int>& ord) {
     const std::string base = std::to_string(ln.value("tick", Tick(0))) + "|" + std::to_string(ln.value("who", kNone)) + "|" +
-                             (ln.value("sys", false) ? ln.value("text", std::string()) : std::string());
+                             ln.value("text", std::string());   // LR-349: two lines of one speaker in one tick are two lines
     return base + "#" + std::to_string(ord[base]++);
 }
 
@@ -199,6 +200,7 @@ int main(int argc, char** argv) {
                                  .parent_path()
                                  .generic_string();
     std::uint64_t seed = 7;
+    int after = 1;   // ticks of the world after each said line (LR-349: the reaction to an act may need more than one)
     std::string lang = "ru", out = "llm_talk", which = "all", model, provider = "anthropic";
     std::string scenFile = std::string(LR_SIM_SOURCE_DIR) + "/tools/llm/talk_scenarios.json";
     bool dry = false;
@@ -212,6 +214,7 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(argv[i], "--model")) model = next();
         else if (!std::strcmp(argv[i], "--provider")) provider = next();
         else if (!std::strcmp(argv[i], "--dry")) dry = true;
+        else if (!std::strcmp(argv[i], "--after")) after = std::stoi(next());
         else {
             std::cerr << "unknown argument " << argv[i] << "\n";
             return 2;
@@ -248,7 +251,7 @@ int main(int argc, char** argv) {
         // a fresh village per talk: the talks do not leak into each other
         Json wcfg = loadJsonFile(root + "/content/sim/test_world.json");
         wcfg["village_plan"] = true;
-        World w = makeTestWorld(content, wcfg, seed);
+        World w = makeTestWorld(content, wcfg, sc.value("seed", seed));   // a playthrough may bring its own world
         installAi(w);
         for (Tick k = 0; k < kTicksPerDay / 2; ++k) w.step();   // half a day: the village has a past to talk of
         c2::ViewText t;
@@ -282,6 +285,11 @@ int main(int argc, char** argv) {
                 them = cid;
                 break;
             }
+            if (need.rfind("skill:", 0) == 0) {   // the best at a skill (LR-349: the smith for the smith's apprentice)
+                auto sv = [&](const Character& x) { auto it = x.skills.find(need.substr(6)); return it == x.skills.end() ? 0.0 : it->second; };
+                if (sv(c) > 0.0 && (them == kNone || sv(c) > sv(*w.character(them)))) them = cid;
+                continue;
+            }
             Vec2 p = m.pos;
             p.x += 1.0;
             c.pos = p;
@@ -294,6 +302,9 @@ int main(int argc, char** argv) {
             }
         }
         md << "## " << sc.value("title", id) << " (`" << id << "`)\n\n";
+        if (sc.contains("archetype"))   // who plays: the lines are written in this voice (LR-349)
+            md << "Архетип игрока: **" << sc["archetype"].value("name", std::string()) << "** (" << sc["archetype"].value("style", std::string())
+               << "), мир seed " << sc.value("seed", seed) << "\n\n";
         if (them == kNone) {   // nobody offers it now: the words go to anyone, the model may still read them right
             md << "_Сейчас никто в деревне не предлагает `" << need << "`: говорим с первым встречным._\n\n";
             for (auto& [cid, c] : w.characters())
@@ -354,6 +365,17 @@ int main(int argc, char** argv) {
             }
         };
         show(run.settle(me, them));
+        // LR-349: what the talk changed in the world: their view of the player, the player's marriage
+        static const char* kAxes[] = {"trust", "affinity", "respect", "fear", "enmity", "debt"};
+        auto relOf = [&] {
+            std::map<std::string, double> r;
+            const Character* o = w.character(them);
+            auto it = o ? o->relations.find(me) : decltype(o->relations.end()){};
+            for (const char* a : kAxes) r[a] = o && it != o->relations.end() ? it->second.get(a) : 0.0;
+            return r;
+        };
+        const auto relBefore = relOf();
+        const EntityId spouseBefore = m.status.spouse;
         for (const auto& st : sc.value("steps", Json::array())) {
             if (st.contains("wait")) {
                 for (int k = 0; k < st["wait"].get<int>(); ++k) w.step();
@@ -380,7 +402,7 @@ int main(int argc, char** argv) {
             run.pump();
             c2::llmApplyDone(w, t, b);
             const Json fr = b.free(me, them);
-            w.step();   // the sim's answer to what was done
+            for (int k = 0; k < std::max(1, sc.value("after", after)); ++k) w.step();   // the sim's answer to what was done
             show(run.settle(me, them));
             std::string res = fr.value("result", fr.value("status", std::string("?")));
             std::string what;
@@ -398,6 +420,21 @@ int main(int argc, char** argv) {
             md << "  - _ИИ понял как: " << res << (what.empty() ? "" : " (" + what + ")") << "; было на выбор: " << opts.value("topics", Json::array()).size()
                << " тем, " << opts.value("acts", Json::array()).size() << " действий, " << opts.value("offers", Json::array()).size()
                << " предложений" << (fr.contains("error") ? "; ошибка " + fr["error"].get<std::string>() : "") << "_\n";
+        }
+        {
+            const auto relAfter = relOf();
+            md << "\n_итог для мира: отношение собеседника к игроку";
+            for (const char* a : kAxes) {
+                const double d = relAfter.at(a) - relBefore.at(a);
+                if (std::abs(d) >= 0.005) {
+                    char buf[48];
+                    std::snprintf(buf, sizeof buf, " %s %+.2f", a, d);
+                    md << buf;
+                }
+            }
+            if (w.character(me) && w.character(me)->status.spouse != spouseBefore)
+                md << "; супруг игрока теперь: " << run.nameOf(w.character(me)->status.spouse);
+            md << "_\n";
         }
         md << "\n_вызовов " << run.calls << ", ошибок " << run.fails << ", ≈" << (run.calls ? int(run.ms / run.calls) : 0) << " мс на вызов, токены "
            << run.inTok << "/" << run.outTok << "_\n\n";
