@@ -1,0 +1,74 @@
+{
+ "id": "healer_treats",
+ "_doc": "Отыгрыш 7: целитель. Перевязать раненого соседа: здоровье растёт, раненый теплеет к лекарю.",
+ "roleplay": 7,
+ "seed": 7,
+ "start": {
+  "backstory": "herbalist"
+ },
+ "bind": {
+  "patient": {
+   "pick": "adult",
+   "not_of": "$me"
+  }
+ },
+ "setup": [
+  {
+   "give": {
+    "items": {
+     "bandage": 3
+    }
+   }
+  },
+  {
+   "set_skill": {
+    "medicine": 1.0
+   }
+  },
+  {
+   "set_body": {
+    "who": "$patient",
+    "health": 0.5
+   }
+  },
+  {
+   "put": {
+    "near": "$patient",
+    "m": 1.2
+   }
+  }
+ ],
+ "steps": [
+  {
+   "do": "perform",
+   "args": {
+    "interaction": "treat_wound",
+    "target": "$patient"
+   },
+   "result": "ok"
+  },
+  {
+   "until": [
+    {
+     "inv": "bandage",
+     "fall": true
+    }
+   ],
+   "within_hours": 2
+  },
+  {
+   "expect": [
+    {
+     "health": "$patient",
+     "rise": true
+    },
+    {
+     "rel": "affinity",
+     "from": "$patient",
+     "to": "$me",
+     "rise": true
+    }
+   ]
+  }
+ ]
+}

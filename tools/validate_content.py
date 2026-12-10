@@ -1065,6 +1065,50 @@ def check_world_modules(L):
 CHECKS["world_modules"] = check_world_modules  # LR-296
 
 
+def check_scenarios(L):
+    """LR-330: сценарии отыгрышей (content/scenarios): id уникальны, есть старт и шаги, шаги и проверки известного
+    вида, известный провал ссылается на задачу Jira (LR-N). Сами сценарии гоняет lr_sim_runner --scenario (ctest lr_scenarios)."""
+    r = Report("scenarios")
+    d = L["root"] / "scenarios"
+    steps_kinds = {"do", "run_ticks", "run_hours", "until", "expect", "give", "put", "rel", "bind", "set_need",
+                   "set_body", "set_skill", "set_trait", "die", "dump", "dump_tally"}
+    check_kinds = {"any", "inv", "tally", "chronicle", "fact", "memory", "rel", "skill", "need", "health", "alive", "cmd", "json"}
+    seen, n = set(), 0
+    for f in sorted(d.glob("*.json")) if d.is_dir() else []:
+        try:
+            data = jload(f)
+        except Exception as e:
+            r.err(f"{f.name}: {e}"); continue
+        for sc in (data.get("scenarios", []) if "scenarios" in data else [data]):
+            n += 1
+            sid = sc.get("id")
+            at = f"{f.name}:{sid}"
+            if not sid: r.err(f"{f.name}: нет id"); continue
+            if sid in seen: r.err(f"{at}: дубль id")
+            seen.add(sid)
+            st = sc.get("start", {})
+            if not ("backstory" in st or "take" in st): r.err(f"{at}: start без backstory/take")
+            if not sc.get("steps"): r.err(f"{at}: нет steps")
+            kf = sc.get("known_failure")
+            if kf is not None and not re.fullmatch(r"LR-\d+", str(kf.get("jira", ""))):
+                r.err(f"{at}: known_failure без задачи jira LR-N")
+
+            def checks(lst, where):
+                for c in lst:
+                    if not any(k in c for k in check_kinds): r.err(f"{at}: {where}: неизвестная проверка {c}")
+                    if "any" in c: checks(c["any"], where)
+            for i, s in enumerate(sc.get("setup", []) + sc.get("steps", [])):
+                kinds = [k for k in s if k in steps_kinds]
+                if not kinds and set(s) != {"_doc"}: r.err(f"{at}: шаг {i + 1}: неизвестный вид {sorted(s)}")
+                for k in ("until", "expect"):
+                    if k in s: checks(s[k], f"шаг {i + 1}")
+    r.info = f"сценариев {n}"
+    return r
+
+
+CHECKS["scenarios"] = check_scenarios  # LR-330
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmds", nargs="*")
