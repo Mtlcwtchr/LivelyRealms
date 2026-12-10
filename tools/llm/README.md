@@ -17,3 +17,16 @@
 ## Проверка без модели
 
 `lr_sim_tests llm` в облаке и на ПК: запросы и ответы провайдеров (local/OpenAI/Anthropic), разбор хода, белый список намерений и лимиты, брокер, окно разговора с мок-моделью, свободная речь.
+
+## Прогон разговоров без окна (LR-340, облако и ПК)
+
+`lr_llm_talk` играет разговоры игрока с NPC из `tools/llm/talk_scenarios.json` тем же путём, что окно: свои слова игрока (`llmSayFree` + `freeOptionsFor`), озвучка реплик NPC (`talkJson`), применение ответов (`llmApplyDone`). Транспорт curl, ключ только из переменной `LR_LLM_API_KEY` (в лог и вывод не попадает).
+
+```
+cmake --preset sim-linux && cmake --build --preset sim-linux --target lr_llm_talk
+cmake-build-sim/lr_llm_talk --out /tmp/talk                       # все сценарии, Haiku из llm_dialogue.json
+cmake-build-sim/lr_llm_talk --scenario free,group --seed 3 --out /tmp/talk
+cmake-build-sim/lr_llm_talk --dry --out /tmp/talk_dry              # без сети и ключа: проверка самого прогона
+```
+
+Выход: `<out>.md` (стенограмма: кто что сказал, `[шаблон]` = реплика осталась без модели, как ИИ понял слова игрока и что было на выбор) и `<out>.jsonl` (каждый вызов: промпт, контекст, ответ, мс, токены). Сценарии (свободные реплики, просьбы, найм, заказ, ученичество, круг беседы) правятся в JSON без пересборки; `npc` выбирает собеседника, у которого сейчас есть нужное предложение (`hireable`, `orderable`, `bonds`). Опции: `--model`, `--provider`, `--lang`, `--scenarios FILE`.

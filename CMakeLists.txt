@@ -501,6 +501,10 @@ target_sources(lr_client2d PRIVATE src/client2d/craft3d.cpp) # LR-279: items mad
 add_executable(lr_llm_dataset tools/llm/llm_dataset.cpp)
 target_link_libraries(lr_llm_dataset PRIVATE lr_client2d asr_warnings)
 target_compile_definitions(lr_llm_dataset PRIVATE LR_SIM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+# LR-340: the player's talks with the live dialogue model, headless (curl; tools/llm/README.md)
+add_executable(lr_llm_talk tools/llm/llm_talk.cpp)
+target_link_libraries(lr_llm_talk PRIVATE lr_client2d asr_warnings)
+target_compile_definitions(lr_llm_talk PRIVATE LR_SIM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_executable(lr_game_2d tools/game_2d/main.cpp tools/game_2d/net2d.cpp tools/game_2d/llm_net.cpp)   # LR-160: net2d - the client side of multiplayer; LR-298: llm_net
 target_link_libraries(lr_game_2d PRIVATE lr_client2d asr_warnings)
 if(WIN32)
@@ -935,6 +939,11 @@ if(ASR_BUILD_TESTS)
     # catch the spikes of seconds (LR-208), not a few ms of noise between machines.
     add_test(NAME lr_sim_budget COMMAND lr_sim_runner --days 2 --seed 7 --budget-p99 50 --budget-max 100 --budget-sub-max 500)
     set_tests_properties(lr_sim_budget PROPERTIES TIMEOUT 120)
+    # LR-340: the talk runner with its canned model (no network, no key)
+    if(NOT WIN32)
+        add_test(NAME lr_llm_talk_dry COMMAND lr_llm_talk --dry --scenario free,deal,apprentice,group --out ${CMAKE_BINARY_DIR}/llm_talk_dry)
+        set_tests_properties(lr_llm_talk_dry PROPERTIES TIMEOUT 300)
+    endif()
     # LR-203: the rooms' floors plain and seamless, the campfire and the drying rack with their own pictures
     find_package(Python3 QUIET COMPONENTS Interpreter)
     if(Python3_Interpreter_FOUND)
