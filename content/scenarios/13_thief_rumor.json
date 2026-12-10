@@ -1,0 +1,19 @@
+{
+ "id": "thief_rumor",
+ "_doc": "Отыгрыш 6, вторая половина: слух о краже. Кражу видели; за три дня молва о воре должна выйти за двор жертвы (у кого-то в деревне память rumor_crime о воре).",
+ "roleplay": 6,
+ "seed": 7,
+ "start": {"backstory": "vagrant"},
+ "bind": {"mark": {"pick": "adult", "not_of": "$me"}},
+ "setup": [
+  {"give": {"who": "$mark", "items": {"berries": 3}}},
+  {"set_skill": {"foraging": 1.0, "stealth": 1.0}},
+  {"put": {"near": "$mark", "m": 1.2}}
+ ],
+ "steps": [
+  {"do": "perform", "args": {"interaction": "pickpocket", "params": {"item": "berries"}, "target": "$mark"}, "result": "ok"},
+  {"until": [{"fact": "theft", "doer": "$me", "witnessed": true}], "within_hours": 1},
+  {"until": [{"memory": "rumor_crime", "who": "any", "about": "$me"}], "within_hours": 72, "every": 6}
+ ],
+ "known_failure": {"jira": "LR-339", "why": "слух о проступке идёт только через talk_acts (chat, gossip...), а NPC говорят через start_dialog и у костра: за двор жертвы молва не выходит"}
+}

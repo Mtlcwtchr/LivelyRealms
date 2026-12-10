@@ -29,7 +29,7 @@ set(LR_SIM_SLOW_TESTS
         lr_hist_matches_python_reference_all)       # LR-238: six more 200-year worlds against the reference
 
 # Tests in the fast layer; any other test is labelled full.
-set(LR_FAST_TESTS lr_sim lr_combat lr_combat_golden lr_floors lr_sim_budget)
+set(LR_FAST_TESTS lr_sim lr_combat lr_combat_golden lr_floors lr_sim_budget lr_scenarios)
 
 function(lr_add_sim_tests exe)
     set(excludes)

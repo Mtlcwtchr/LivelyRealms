@@ -23,6 +23,19 @@ std::string num(double v) {
     return b;
 }
 
+// LR-326: hud.req.<subject>.<key>.<op> picks the words for one side of a threshold (dig:under<1, dig:under>=1)
+const char* opName(Condition::Op op) {
+    switch (op) {
+    case Condition::Op::Ge: return "ge";
+    case Condition::Op::Le: return "le";
+    case Condition::Op::Gt: return "gt";
+    case Condition::Op::Lt: return "lt";
+    case Condition::Op::Eq: return "eq";
+    case Condition::Op::Ne: return "ne";
+    default: return "is";
+    }
+}
+
 std::string opText(Condition::Op op) {
     switch (op) {
     case Condition::Op::Ge: return ">=";
@@ -82,9 +95,18 @@ struct Words {
         else if (k.subject == "rel" && k.key == "debt") out = text("hud.req.owed");   // LR-131
         else if (k.subject == "rel")
             out = text("hud.req.rel", {{"axis", text("hud.axis." + k.key)}, {"op", opText(k.op)}, {"v", num(k.value)}});
-        else out = k.text;
+        else out = generic(k);
         if (k.negate) out = text("hud.req.not", {{"what", out}});
         return who + out;
+    }
+    // LR-326: any other subject reads from data: hud.req.<subject>.<key>.<op>, hud.req.<subject>.<key>,
+    // hud.req.<subject>; never the raw dig:under>=1
+    std::string generic(const Condition& k) const {
+        const Json a = {{"what", k.key}, {"op", opText(k.op)}, {"v", num(k.value)}};
+        const std::string base = "hud.req." + k.subject;
+        for (const std::string key : {base + "." + k.key + "." + opName(k.op), base + "." + k.key, base})
+            if (t.loc && t.loc->has(t.lang, key)) return text(key, a);
+        return text("hud.req.other");
     }
     std::string conditionWhy(const Condition& k, const WorldObject* obj) const {
         if (k.subject == "target_owner") {
@@ -455,6 +477,20 @@ std::string resultText(const ViewText& t, const std::string& result) {
     if (head == "gear") return W.text(rest == "too_heavy" ? "hud.why.too_heavy" : "hud.why.no_room");
     if (head == "missing" && rest.rfind("mat:", 0) == 0)
         return W.text("ui2d.refused.missing_mat", {{"what", W.name("material", rest.substr(4))}});
+    // LR-317: a condition of the act not met reads as words, never pre:knows:toolmaking
+    if (head == "pre" && !rest.empty()) {
+        const std::string subj = rest.substr(0, rest.find(':'));
+        std::string key = rest.size() > subj.size() ? rest.substr(subj.size() + 1) : "";
+        key = key.substr(0, key.find_first_of("<>=!"));
+        const std::string kind = subj == "knows" ? "knowledge" : subj == "has" ? "item" : subj == "skill" ? "knowledge" : subj == "need" ? "need" : "";
+        if (!kind.empty() && t.loc && t.loc->has(t.lang, "ui2d.refused.pre." + subj))
+            return W.text("ui2d.refused.pre." + subj, {{"what", W.name(kind, key)}});
+        // LR-326: any other condition reads as the act's requirement does in the menu
+        const Condition k = parseCondition(rest);
+        if (!k.subject.empty() && t.loc && t.loc->has(t.lang, "ui2d.refused.pre.cond"))
+            return W.text("ui2d.refused.pre.cond", {{"what", W.condition(k)}});
+        if (t.loc && t.loc->has(t.lang, "ui2d.refused.pre")) return W.text("ui2d.refused.pre");
+    }
     for (const std::string key : {"hud.why." + head, "ui2d.refused." + head})
         if (t.loc && t.loc->has(t.lang, key)) return W.text(key, {{"what", ""}});
     // LR-130: a workshop refusal (no_station:rack, missing_input:work) reads as the forecast does
@@ -468,7 +504,16 @@ std::string resultText(const ViewText& t, const std::string& result) {
         return W.text("craft.reason." + head, {{"station", station}, {"slot", slot}, {"tool", arg}, {"need", arg},
                                                {"level", arg}, {"mode", arg}, {"shape", named("shape." + arg + ".name", arg)}});
     }
-    return W.text("ui2d.refused", {{"code", r}});
+    // LR-326: a reason code the sim gave (reason.<code>, <code>.name) or plain "can't", never the raw code
+    if (t.loc) {
+        const std::string why = reasonText(*t.loc, t.lang, r);
+        const bool raw = std::all_of(why.begin(), why.end(), [](char c) {
+            return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '.' || c == ':';
+        });
+        if (why != r && !why.empty() && !raw && t.loc->has(t.lang, "ui2d.refused.why"))
+            return W.text("ui2d.refused.why", {{"why", why}});
+    }
+    return W.text("ui2d.refused");
 }
 
 } // namespace lr::client2d

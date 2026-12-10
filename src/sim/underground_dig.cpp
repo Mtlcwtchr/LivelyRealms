@@ -7,6 +7,8 @@
 
 #include "sim/data_fs.hpp"
 #include "sim/world.hpp"
+#include "sim/under_nav.hpp"
+#include "sim/under_works.hpp"
 
 namespace lr::sim {
 
@@ -181,6 +183,7 @@ bool shoreUp(World& w, Character& c, WorldObject& site) {
 }
 
 double digValue(const World& w, const Character& c, const std::string& key) {
+    if (key == "under") return c.under ? 1.0 : 0.0;   // LR-321
     const EntityId fam = c.status.family;
     if (fam == kNone) return 0.0;
     int sites = 0, work = 0;
@@ -198,6 +201,79 @@ double digValue(const World& w, const Character& c, const std::string& key) {
 void digEffect(World& w, Character& c, WorldObject& site, const std::string& key) {
     if (key == "work") digWork(w, c, site);
     else if (key == "shore") shoreUp(w, c, site);
+    else if (key == "down") underGoDown(w, c, site.pos);   // LR-321
+}
+
+namespace {
+constexpr const char* kMouth = "under_mouth";
+bool isMouth(const std::string& t) { return t == kMouth || t == "dig_site"; }
+// an object of `type` within r metres of p
+bool objectNear(const World& w, const std::string& type, Vec2 p, double r) {
+    for (const auto& [id, o] : w.objects())
+        if (o.type == type && dist(o.pos, p) <= r) return true;
+    return false;
+}
+EntityId addMouth(World& w, Vec2 at, EntityId settlement) {
+    WorldObject o;
+    o.type = kMouth;
+    o.pos = at;
+    const EntityId id = w.addObject(o).id;
+    for (auto& [cid, ch] : w.characters())
+        if (!ch.isAnimal() && (settlement == kNone || ch.status.settlement == settlement)) ch.knownObjects.insert(id);
+    return id;
+}
+} // namespace
+
+bool underFloorNear(const World& w, Vec2 at, VoxPos& out) {
+    constexpr int kR = 8, kDepth = 80;   // 4 m round, 40 m down
+    const VoxPos c = voxelOf(at, 0.0);
+    double best = 1e18;
+    for (int dy = -kR; dy <= kR; ++dy)
+        for (int dx = -kR; dx <= kR; ++dx) {
+            const int x = c.x + dx, y = c.y + dy;
+            const int sz = surfaceVoxZ(w, x, y);
+            for (int z = sz - 1; z >= sz - kDepth; --z) {
+                const VoxPos v{x, y, z};
+                if (!underFloor(w, v)) continue;
+                // the nearest across first, then the shallowest
+                const double score = std::hypot(dx, dy) * kVoxM + (sz - z) * kVoxM * 0.25;
+                if (score < best) best = score, out = v;
+                break;
+            }
+        }
+    return best < 1e17;
+}
+
+bool underGoDown(World& w, Character& c, Vec2 at) {
+    if (c.under) return false;
+    VoxPos v;
+    if (!underFloorNear(w, at, v)) return false;
+    c.pos = voxelCentreXY(v);
+    c.under = true;
+    c.floorZ = v.z * kVoxM;
+    return true;
+}
+
+bool underGoUp(World& w, Character& c) {
+    if (!c.under) return false;
+    const WorldObject* m = nullptr;
+    for (const auto& [id, o] : w.objects())
+        if (isMouth(o.type) && (!m || dist(o.pos, c.pos) < dist(m->pos, c.pos))) m = &o;
+    Vec2 out = m ? m->pos : c.pos;
+    std::vector<WayPoint> way;
+    if (m && underWay(w, placeOf(c), Place{m->pos, false, 0.0}, way) && !way.empty()) out = way.back().xy;
+    c.pos = out;
+    c.under = false;
+    c.floorZ = 0.0;
+    return true;
+}
+
+void underMouths(World& w) {
+    std::vector<std::pair<Vec2, EntityId>> want;
+    for (const UnderWork* u : underWorksOf(w, kNone))
+        if (u->mouthAt.x != 0.0 || u->mouthAt.y != 0.0) want.push_back({u->mouthAt, u->settlement});
+    for (const auto& [at, sid] : want)
+        if (!objectNear(w, kMouth, at, 3.0)) addMouth(w, at, sid);
 }
 
 void digTick(World& w) {
@@ -205,8 +281,15 @@ void digTick(World& w) {
     for (const auto& [id, d] : w.underground().digs)
         if (d.done >= d.total() || !w.object(id)) done.push_back(id);
     for (EntityId id : done) {
+        const auto d = w.underground().digs.find(id);
+        const bool dug = d != w.underground().digs.end() && d->second.done > 0;
         w.underground().digs.erase(id);
-        if (w.object(id)) w.removeObject(id);
+        if (const WorldObject* o = w.object(id)) {
+            // LR-321: a dug hollow keeps its way in
+            const Vec2 at = o->pos;
+            w.removeObject(id);
+            if (dug && !objectNear(w, kMouth, at, 1.0)) addMouth(w, at, kNone);
+        }
     }
 }
 

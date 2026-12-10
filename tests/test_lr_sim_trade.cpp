@@ -447,7 +447,8 @@ TEST(lr_sim_trade_player_order_walks_and_offers) {
     CHECK_EQ(me.has("honey"), 1);
     CHECK(traced(me, "trade.offer_gift"));
     // set_occupation from a command; a counter accepted by the player
-    CHECK_EQ(w.applyNow(cmdOf("set_occupation", {{"id", other.id}, {"role", "trader"}})).result, std::string("ok"));
+    setOccupation(w, other, "trader"); // LR-322: a scenario's trade
+    CHECK_EQ(w.applyNow(cmdOf("set_occupation", {{"id", other.id}, {"role", "trader"}})).result, std::string("rejected:by_deeds"));
     me.inventory["coin"] = 30;
     me.pos = other.pos;
     DealResult r = makeOffer(w, me, other, {"buy", {{"coin", 9}}, {{"axe", 1}}});
@@ -551,7 +552,7 @@ TEST(lr_sim_trade_npc_buys_what_its_work_lacks_from_player) {
     Character& npc = *p[1];
     npc.status.settlement = me.status.settlement;
     CHECK_EQ(w.applyNow(cmdOf("take_control", {{"id", me.id}})).result, std::string("ok"));
-    CHECK_EQ(w.applyNow(cmdOf("set_occupation", {{"id", me.id}, {"role", "smith"}})).result, std::string("ok"));
+    setOccupation(w, me, "smith", false); // LR-322: a scenario's trade (a player earns one by deeds)
     me.inventory["axe"] = 2;
     npc.inventory["coin"] = 40;
     npc.inventory.erase("axe");

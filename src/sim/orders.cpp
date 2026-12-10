@@ -1,3 +1,4 @@
+#include "sim/outings.hpp"
 #include "sim/orders.hpp"
 
 #include <algorithm>
@@ -241,6 +242,8 @@ void finish(World& w, Order& o, Character& client, Character& maker, bool done) 
     if (!done) w.remember(client, MemoryEntry{0, "order_broken", {maker.id}, kNone, -0.4, 0.0, "seen", 1.0});
     // LR-273: the client weighs the made thing by its taste and what it asked for
     if (done && o.kind == "make" && !client.controller.isPlayer()) tasteOnOrder(w, client, maker, o.item, o.wish);
+    // LR-322: an order made and handed over is a deed of the maker's work
+    if (done && o.kind == "make") workAfterOrder(w, maker, client, o.item, o.n);
 }
 
 // The made thing handed over within reach: the rest paid, the order done.

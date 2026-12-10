@@ -71,7 +71,11 @@ check_fast prints only the outcome and the first 20 errors; full logs are in
 - Main branch is `main`: branch from it, PRs into it. Jira key LR: task -> In Progress -> PR link -> Done + comment.
 - User's build is a single worktree D:\AlteraGame\altera-main; D:\AlteraGame\altera has others' uncommitted edits, don't touch.
 
-## graphify
+## graphify (required, user 09.12)
+
+**Use graphify whenever a question is about the code.** Don't read code blind with grep when the graph can answer.
+graphify-out/ is gitignored, so a fresh clone or worktree has no graph: build it first with `graphify update .`
+(AST-only, no API cost; if the command is missing: `pip install --user graphifyy`, the binary is `graphify`).
 
 This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
 

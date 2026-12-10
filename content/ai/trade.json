@@ -107,6 +107,10 @@
    "stock": {"coin": 10, "meal": 6, "ale": 6, "bread": 3},
    "restock_tags": ["cooked", "drink", "preserved"], "restock_max": 8
   },
+  "fence": {
+   "_doc": "LR-322: скупщик краденого — роль не раздаётся, а вытекает из дел (outings.json work fence, тайное ремесло)",
+   "keep": 1.45, "taste": 0.2, "ignores_need": true, "auto": 0, "stock": {}
+  },
   "smith": {
    "_doc": "LR-274: кузнец продаёт орудия, оружие, броню; роль получает тот, у кого навык smithing >= pick_skill_min (или игрок командой set_occupation)",
    "keep": 1.25, "taste": 0.2, "ignores_need": true, "sells_tags": ["tool", "weapon", "armor"], "auto": 1,

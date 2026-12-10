@@ -663,7 +663,8 @@ std::string childRace(const Content& ct, const std::string& mother, const std::s
     return raceForSex(ct, kind, sex);
 }
 
-std::string cultureName(const Content& ct, const std::string& race, Rng& rng, bool female, bool withFamily) {
+std::string cultureName(const Content& ct, const std::string& race, Rng& rng, bool female, bool withFamily,
+                        const std::function<bool(const std::string&)>& taken) {
     const RaceDef* r = ct.raceOf(race);
     if (!r) return {};
     auto cu = ct.peoples.cultures.find(r->cultureDefault);
@@ -671,6 +672,7 @@ std::string cultureName(const Content& ct, const std::string& race, Rng& rng, bo
     const auto& given = female ? cu->second.namesF : cu->second.namesM;
     if (given.empty()) return {};
     std::string name = given[static_cast<size_t>(rng.irange(0, static_cast<int>(given.size()) - 1))];
+    for (int t = 0; taken && t < 12 && taken(name); ++t) name = given[static_cast<size_t>(rng.irange(0, static_cast<int>(given.size()) - 1))];
     if (withFamily && !cu->second.family.empty())
         name += " " + cu->second.family[static_cast<size_t>(rng.irange(0, static_cast<int>(cu->second.family.size()) - 1))];
     return name;

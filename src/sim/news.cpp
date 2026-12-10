@@ -240,6 +240,14 @@ std::string lowerFirstLetter(std::string s) {
 
 // The skill a person is known for (its loc trade noun news.trade.<skill>), "" = none.
 std::string tradeOf(const Character& c) {
+    // LR-322: the work known by deeds (fame) before a mere skill
+    if (c.deal.is_object() && c.deal.contains("fame") && c.deal["fame"].is_object()) {
+        std::string fw;
+        double ff = 0.15;
+        for (auto it = c.deal["fame"].begin(); it != c.deal["fame"].end(); ++it)
+            if (it->is_number() && it->get<double>() > ff) ff = it->get<double>(), fw = it.key();
+        if (!fw.empty()) return fw;
+    }
     std::string best;
     double bv = 0.35;
     for (const auto& [id, v] : c.skills)
@@ -417,6 +425,8 @@ std::vector<NewsItem> newsToTell(const World& w, const Character& teller, const 
         if (hearerKnows(it.index)) continue;
         // one's own quarrels and scandals are not spread by oneself
         if (it.kind.mood == "spicy" && newsInvolves(w.chronicleLog()[it.index], teller.id)) continue;
+        // LR-316: nor news of oneself in the third person ("the newcomer Benedict will keep a house")
+        if (const auto& who = w.chronicleLog()[it.index].who; !who.empty() && who.front() == teller.id) continue;
         out.push_back(it);
         if (out.size() >= max) break;
     }

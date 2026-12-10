@@ -21,6 +21,13 @@ using namespace social_detail;
 
 namespace {
 
+// LR-316: the small hours (late_hours)
+bool lateNight(const World& w, const CircleRules& R) {
+    const int h = static_cast<int>((w.now() % kTicksPerDay) * 24 / kTicksPerDay);
+    return R.lateFrom > R.lateTo ? (h >= R.lateFrom || h < R.lateTo) : (h >= R.lateFrom && h < R.lateTo);
+}
+
+
 const SocialChainDef* talkOf(const World& w, const CircleRules& R) { return socialChain(w.content(), R.chain); }
 
 double relOf(const Character& who, EntityId toward, const char* axis) {
@@ -128,7 +135,7 @@ void hostTick(World& w, Character& host, const CircleRules& R) {
     // members whose patience ran out go (a chain in progress finishes first)
     for (Character* m : circleMembers(w, host.id)) {
         if (m->controller.isPlayer() || m->ai.social.active()) continue;
-        const double patience = static_cast<double>(R.patience) + traitSum(*m, R.patienceTraits);
+        const double patience = (static_cast<double>(R.patience) + traitSum(*m, R.patienceTraits)) * (lateNight(w, R) ? R.latePatience : 1.0);
         if (static_cast<double>(w.now() - m->ai.circle.joined) < patience) continue;
         Rng r = agentRng(w.seed(), m->id, w.now(), "circle:leave");
         if (r.uniform() < R.leaveChance) leaveCircle(w, *m, "patience", true);
@@ -222,6 +229,7 @@ double joinChance(const World& w, const Character& c, EntityId host, bool invite
                traitSum(c, R->joinTraits);
     if (c.ai.fsm.state == "Idle" && (!c.ai.goal.valid() || c.ai.goal.id == "idle")) p += R->joinIdle;
     if (invited) p += 0.35 + R->joinIdle;
+    if (!invited && lateNight(w, *R)) p *= R->lateJoin;   // LR-316
     return std::clamp(p, 0.0, invited ? 0.95 : R->joinMax);
 }
 

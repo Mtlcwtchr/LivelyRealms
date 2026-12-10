@@ -9,6 +9,8 @@
 #include <utility>
 #include <vector>
 
+#include "client2d/acts2d.hpp"
+#include "client2d/talk2d.hpp"
 #include "client2d/view2d.hpp"
 #include "sim/llm_dialogue.hpp"
 #include "sim/world.hpp"
@@ -56,6 +58,10 @@ int llmApplyDone(sim::World& w, const ViewText& t, sim::llm::Broker& b);
 // {topics: [{i, label, act}], acts: [{act, name}] (the wheel's that can be done), tones: [id],
 //  talk: [{who, text}] (the last lines, the player's own as "player")}.
 sim::Json freeOptions(const sim::Json& talk);
+// LR-329: freeOptions of the talk now, with the acts of free_speech.extra_acts that can be done
+// (the same check as a button); a parametric act is offered as its choices that can.
+sim::Json freeOptionsFor(sim::World& w, const ViewText& t, ActCatalog& acts, TalkCatalog& cat, sim::EntityId me,
+                         sim::EntityId target);
 
 // The player's own words to `target` (LR-316): said as they are (a "say.line" with "said": the
 // talk shows them, never a ready line in their place), and sent with `options` (freeOptions)

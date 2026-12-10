@@ -35,11 +35,20 @@
     }
   },
   "intents": [
-    {"id": "want", "acts": ["chat", "comfort", "joke", "compliment", "thank", "apologize", "insult", "share_meal", "ask_help", "help_with_task", "trade", "invite_follow"]},
+    {"id": "want", "acts": ["chat", "comfort", "joke", "compliment", "thank", "apologize", "insult", "share_meal", "ask_help", "help_with_task", "trade", "invite_follow",
+                            "tell_story", "gossip", "argue", "make_peace", "swear_friendship", "give_food", "ask_for_food", "hire", "invite_to_settle",
+                            "give_counsel", "teach_skill", "confide", "toast_health", "play_dice", "sing_together", "dance_together"]},
     {"id": "feel", "axes": ["affinity", "trust", "respect", "fear", "enmity"]},
     {"id": "remember", "kinds": ["promise", "grudge", "gratitude", "secret", "plan", "fondness"]},
     {"id": "end"}
   ],
+  "free_speech": {
+    "_doc": "LR-329: what the player's own words may do beyond the talk wheel; each is offered to the model only when it can be done now, with the same checks as its button (a parametric one as its choices). Threads that add person acts (deals, apprentices...) add their ids here.",
+    "extra_acts": ["invite_follow", "teach_skill", "give_counsel", "confide", "calm_down", "boast", "toast_health", "vouch", "stand_surety", "prove_innocence",
+                   "recite_lineage", "recite_poem", "serenade", "kiss", "dance_together", "sing_together", "play_dice", "play_tafl", "riddle_contest",
+                   "foot_race", "wrestle_for_fun", "play_with_child", "sing_lullaby", "scold_child",
+                   "give_bread_share", "give_meal_share", "give_dried_meat_share", "give_smoked_fish_share", "give_dried_berries_share", "give_hazelnuts_share"]
+  },
   "limits": {
     "memories": 6,
     "lines": 8,
@@ -67,8 +76,9 @@
       "Answer with one JSON object and nothing else: {\"line\": \"...\", \"intents\": [...]}; no intents: \"intents\": []. The line in {lang}."
     ],
     "system_free": [
-      "You read what a player says, in their own words, as {speaker} to {listener} in a mythic ancient world, and decide what it does in the game. The user message has the player's \"words\", the recent \"talk\" (\"player\" is them) and the \"options\" the game can do now: topics [{i, label, act}] (questions to ask, things to tell), acts [{act, name}] (deeds, requests, offers, deals), tones [id] (how it is said).",
-      "Pick the one option that the words clearly mean: {\"topic\": i} or {\"act\": id, \"tone\": id}. If the words only talk, ask or tell something that no option carries, pick {\"none\": true}: {listener} will answer the words themselves. Never pick an option that is only loosely related to the words.",
+      "You read what a player says, in their own words, as {speaker} to {listener} in a mythic ancient world, and decide what it does in the game. The user message has the player's \"words\", the recent \"talk\" (\"player\" is them) and the \"options\" the game can do now: topics [{i, label, act}] (questions to ask, things to tell), acts [{act, name}] (deeds, requests, offers, deals, gifts, threats, invitations; only those that can be done now), tones [id] (how it is said), and maybe offers [{k, text, chance}] (deals the talk can make now: an order, hiring, apprenticeship, taking into the house; chance = how likely they agree).",
+      "Words that ask {listener} to do something (follow, help, teach, give, hire, settle here, make peace) pick the act of that request; words that offer, give, threaten, flatter or deceive pick the act and the tone that carry it (with no act of its own, a threat is the hostile tone, flattery the polite or warm one, a plea the pleading one).",
+      "Pick the one option that the words clearly mean: {\"topic\": i}, {\"act\": id, \"tone\": id} or {\"offer\": k}. If the words only talk, ask or tell something that no option carries, pick {\"none\": true}: {listener} will answer the words themselves. Never pick an option that is only loosely related to the words.",
       "Do not rewrite, continue or answer the words; you only read their meaning.",
       "Adults only for any closeness; nothing sexual about anyone under age, ever.",
       "Answer with one JSON object and nothing else: {\"pick\": {...}}."

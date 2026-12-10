@@ -48,11 +48,21 @@ int digWork(World& w, Character& c, WorldObject& site, bool* blocked = nullptr);
 // A timber post at the site's last dug spot, floor to roof (one log a metre of height); false if none fits.
 bool shoreUp(World& w, Character& c, WorldObject& site);
 // The factor dig:<key>: work = the household has a dig its member can go on with, sites = how many.
+// LR-321: under = 1 while the person stands under the ground.
 double digValue(const World& w, const Character& c, const std::string& key);
 // A dig site's effect (the act's "dig:work" / "dig:shore").
 void digEffect(World& w, Character& c, WorldObject& site, const std::string& key);
-// Done digs leave the world (their site object goes).
+// Done digs leave the world (their site object goes; its mouth stays: an under_mouth object).
 void digTick(World& w);
+// LR-321: going down and up. The floor under the ground nearest a mouth at `at` (within 4 m
+// round it, 40 m down); false: none (nothing hollow there).
+bool underFloorNear(const World& w, Vec2 at, VoxPos& out);
+// The act "dig:down" at a mouth (an under_mouth or a dig site): one stands on the floor under it.
+bool underGoDown(World& w, Character& c, Vec2 at);
+// The act "dig:up": out by the nearest mouth (the way through the voxels when there is one).
+bool underGoUp(World& w, Character& c);
+// Every hollow people made has its mouth marked on the surface (under_mouth), once.
+void underMouths(World& w);
 // The command under_dig {x, y, depth_m, w_m, l_m, h_m, kind, family?}.
 void installDigging(World& w);
 
