@@ -1,0 +1,18 @@
+{
+ "id": "peasant_bakes",
+ "_doc": "Отыгрыш 2: крестьянин-хозяин. Глава двора печёт хлеб из своего зерна у своего очага; дрова берутся из запасов дома.",
+ "roleplay": 2,
+ "seed": 7,
+ "start": {"backstory": "peasant"},
+ "bind": {"hearth": {"object": "hearth", "of": "$me"}},
+ "setup": [
+  {"give": {"items": {"grain": 8}}},
+  {"give": {"who": "$me.storage", "items": {"firewood": 4}}},
+  {"put": {"near": "$hearth", "m": 1.0}}
+ ],
+ "steps": [
+  {"do": "perform", "args": {"interaction": "bake_bread", "target": "$hearth"}, "result": "ok"},
+  {"until": [{"tally": "bake_bread", ">=": 1}, {"inv": "grain", "fall": true}], "within_hours": 4},
+  {"expect": [{"any": [{"inv": "bread", "rise": true}, {"inv": "bread", "who": "$me.storage", "rise": true}]}]}
+ ]
+}
