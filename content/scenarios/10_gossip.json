@@ -1,0 +1,14 @@
+{
+ "id": "gossip_spreads",
+ "_doc": "Отыгрыш 15: сплетник. Посплетничать с соседкой: она теплеет и запоминает разговор.",
+ "roleplay": 15,
+ "seed": 7,
+ "start": {"backstory": "peasant"},
+ "bind": {"friend": {"pick": "adult", "not_of": "$me"}},
+ "setup": [{"put": {"near": "$friend", "m": 1.2}}],
+ "steps": [
+  {"do": "perform", "args": {"interaction": "gossip", "target": "$friend"}, "result": "ok"},
+  {"until": [{"tally": "gossip", ">=": 1}], "within_hours": 1},
+  {"expect": [{"rel": "affinity", "from": "$friend", "to": "$me", "rise": true}]}
+ ]
+}

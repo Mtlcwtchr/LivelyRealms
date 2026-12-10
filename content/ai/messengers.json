@@ -1,0 +1,19 @@
+{
+ "_doc": "LR-337: посыльные (src/sim/messengers.cpp). Сообщение — весть об одном факте (World::facts) с адресатом: слух-объект (LR-262), посланный нарочно. Письмо (отправитель знает letter_knowledge) или устное слово (его знает несущий). Несущие: сам, человек (needs_person), наёмный гонец, обученная птица (needs_command из taming.json), караван. В пути раз в день: потеря (lose_daily), перехват (intercept_daily: тот, у кого больше всех вражды к отправителю или адресату, иначе разбойники; читает, оставляет себе с intercept_keeps, иначе отпускает со сломанной печатью), несущий читает запечатанное письмо с reads_letter. Каждое прочтение — пересказ факта и память читающего. Поручение (ask {act, target}) NPC-адресат берёт в работу, персонаж игрока только узнаёт о нём. NPC сами шлют весть родне в других поселениях о событиях хроники npc.news_chronicle.",
+ "_part": "LR-337",
+ "messengers": {
+  "on": true,
+  "letter_knowledge": "literacy",
+  "intercept_keeps": 0.5,
+  "seal_broken_seen": 0.7,
+  "carriers": {
+   "self": {"km_day": 30, "lose_daily": 0.0, "intercept_daily": 0.005, "conf": 1.0},
+   "person": {"km_day": 35, "lose_daily": 0.004, "intercept_daily": 0.01, "reads_letter": 0.15, "conf": 0.9, "needs_person": true},
+   "courier": {"km_day": 60, "lose_daily": 0.003, "intercept_daily": 0.02, "reads_letter": 0.05, "conf": 0.85},
+   "bird": {"km_day": 250, "lose_daily": 0.03, "intercept_daily": 0.004, "max_km": 300, "letter_only": true, "needs_command": "carry_message"},
+   "caravan": {"km_day": 25, "lose_daily": 0.002, "intercept_daily": 0.015, "reads_letter": 0.1, "conf": 0.8}
+  },
+  "memory": {"received": "message_received", "read": "read_message", "seal_broken": "message_tampered", "carried": "carried_message"},
+  "npc": {"news_chronicle": ["death", "wedding"], "news_chance": 0.6, "news_max_kin": 2, "ask_priority": 0.5}
+ }
+}

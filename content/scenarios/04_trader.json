@@ -1,0 +1,75 @@
+{
+ "id": "trader_sells",
+ "_doc": "Отыгрыш 4: торговец. Пришлый торговец предлагает соль за монеты; селянин отвечает (берёт или торгуется), сделка меняет сумы.",
+ "roleplay": 4,
+ "seed": 7,
+ "start": {
+  "backstory": "trader"
+ },
+ "bind": {
+  "buyer": {
+   "pick": "adult",
+   "not_of": "$me"
+  }
+ },
+ "setup": [
+  {
+   "give": {
+    "who": "$buyer",
+    "items": {
+     "coin": 20
+    }
+   }
+  },
+  {
+   "put": {
+    "near": "$buyer",
+    "m": 1.5
+   }
+  }
+ ],
+ "steps": [
+  {
+   "do": "trade_quote",
+   "args": {
+    "target": "$buyer",
+    "mode": "barter",
+    "give": {
+     "salt": 2
+    },
+    "take": {
+     "coin": 2
+    }
+   },
+   "result": "ok:"
+  },
+  {
+   "do": "trade",
+   "args": {
+    "target": "$buyer",
+    "mode": "barter",
+    "give": {
+     "salt": 2
+    },
+    "take": {
+     "coin": 2
+    }
+   },
+   "result": "ok"
+  },
+  {
+   "until": [
+    {
+     "inv": "salt",
+     "fall": true
+    },
+    {
+     "inv": "salt",
+     "who": "$buyer",
+     "delta>=": 2
+    }
+   ],
+   "within_hours": 2
+  }
+ ]
+}
