@@ -413,7 +413,10 @@ bool handle(World& w, Command& cmd) {
             c->controller.steerTick = w.now();
             c->controller.steerUsed = 0.0;
         }
-        const double maxStep = std::min(kSteerMaxStepM * mult, std::max(0.0, kSteerMaxStepM * kSteerTickBudget * mult - c->controller.steerUsed));
+        // LR-335: wading slows the player too; a ship does not leave the water (the step stops at the shore)
+        const double wet = waterMoveFactor(w, *c, was, to, step);
+        const double maxStep = std::min(kSteerMaxStepM * mult * wet,
+                                        std::max(0.0, kSteerMaxStepM * kSteerTickBudget * mult * wet - c->controller.steerUsed));
         if (step > maxStep) {
             to = step > 1e-9 ? Vec2{was.x + (to.x - was.x) * maxStep / step, was.y + (to.y - was.y) * maxStep / step} : was;
             trace(w, *c, 'C', "control.steer_clamped", {{"asked_m", step}});

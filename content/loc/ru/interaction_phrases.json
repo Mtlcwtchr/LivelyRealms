@@ -305,5 +305,6 @@
  "interaction.fight_fire.phrase": "тушить пожар",
  "interaction.dig_out.phrase": "копать",
  "interaction.shore_up.phrase": "ставить подпорку",
- "interaction.craft:pickaxe.phrase": "сделать кирку"
+ "interaction.craft:pickaxe.phrase": "сделать кирку",
+ "interaction.fish_from_boat.phrase": "рыбачить с лодки"
 }

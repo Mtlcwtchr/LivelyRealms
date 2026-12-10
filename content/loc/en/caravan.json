@@ -17,5 +17,9 @@
  "news.trade.caravan_guard.m": "caravan guard",
  "news.trade.caravan_guard.f": "caravan guard",
  "news.trade.caravan_hand.m": "drover",
- "news.trade.caravan_hand.f": "drover"
+ "news.trade.caravan_hand.f": "drover",
+ "chronicle.caravan.river_trader.arrives_village": "A trader's boat, {who} of {pol}, put in at the village with wares",
+ "chronicle.caravan.merchant_ship.arrives_village": "A merchant ship of {who} from {pol} put in at the village: {n} people with wares",
+ "caravan.kind.river_trader.name": "river trader",
+ "caravan.kind.merchant_ship.name": "merchant ship"
 }
