@@ -602,6 +602,8 @@ Kit loadKit(const Json& j) {
     k.ppm = std::clamp(num(j, "ppm", k.ppm), 8.0, 128.0);
     k.pitchDeg = num(j, "pitch_deg", k.pitchDeg);
     k.variants = std::clamp(int(num(j, "variants", k.variants)), 1, 1024);
+    k.impostorGrid = std::clamp(int(num(j, "impostor_grid", k.impostorGrid)), 1, 64);   // LR-359
+    k.impostorMax = std::clamp(int(num(j, "impostor_max", k.impostorMax)), 64, 100000);
     k.style = pawn3d::loadStyle(j.value("style", Json::object()));
     const Json snow = j.value("snow", Json::object());
     k.snow = hexes(snow.value("tones", Json::array()));
@@ -675,7 +677,7 @@ Picture bake(const Kit& kit, const std::string& kind, std::uint32_t seed, pawn3d
     Picture pic;
     Built b;
     if (!build(kit, kind, seed, b)) return pic;
-    cam.ppm = kit.ppm, cam.turn = b.turn;
+    cam.ppm = kit.ppm, cam.turn += b.turn;   // LR-359: the camera's own turn (an impostor frame) on top of the thing's
     MatShader sh;
     sh.mats = &b.mats;
     if (snow) sh.snowKit = &kit;
