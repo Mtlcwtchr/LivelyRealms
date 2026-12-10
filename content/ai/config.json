@@ -40,6 +40,14 @@
   "over_talent_falloff": 25.0
  },
  "memory_types": {
+  "tamed_beast": 0.3,
+  "beast_ran_away": 0.3,
+  "beast_alarm": 0.2,
+  "caught_beast": 0.2,
+  "message_received": 0.35,
+  "read_message": 0.25,
+  "message_tampered": 0.3,
+  "carried_message": 0.15,
   "saw_crime": 0.5,
   "told_crime": 0.5,
   "rumor_crime": 0.35,
