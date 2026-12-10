@@ -460,6 +460,11 @@ const SocialRules* socialRules(const Content& c) {
             C.joinMood = jn.value("mood", C.joinMood);
             C.joinMax = jn.value("max", C.joinMax);
             C.joinTraits = jn.value("traits", C.joinTraits);
+            const Json lt = k.value("late", Json::object());
+            if (lt.contains("hours") && lt["hours"].is_array() && lt["hours"].size() == 2)
+                C.lateFrom = lt["hours"][0].get<int>(), C.lateTo = lt["hours"][1].get<int>();
+            C.lateJoin = lt.value("join", C.lateJoin);
+            C.latePatience = lt.value("patience", C.latePatience);
             const Json lv = k.value("leave", Json::object());
             C.patience = lv.value("patience_ticks", C.patience);
             C.patienceTraits = lv.value("traits", C.patienceTraits);

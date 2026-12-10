@@ -177,7 +177,8 @@ TEST(lr_news_chat_topics_and_ask_news) {
     Character& a = *p[0];
     Character& b = *p[1];
     Character& me = *p[2];
-    w.chronicle("betrothal", {a.id, b.id}, "chronicle.village.betrothal", {{"a", a.id}, {"b", b.id}});
+    // LR-316: b first (news led by oneself is not told by oneself in the third person)
+    w.chronicle("betrothal", {b.id, a.id}, "chronicle.village.betrothal", {{"a", b.id}, {"b", a.id}});
     const size_t i = lastIndex(w);
     w.run(kTicksPerDay / 4); // a knows, the village not yet
     if (newsKnown(w, me, i)) return; // heard it already on the first hours (village_delay_days from 0)

@@ -26,7 +26,7 @@
  "illness.fever.name": "лихорадка",
  "illness.flux.name": "кровавый понос",
  "illness.cough.name": "грудной кашель",
- "cause.childbirth.name": "роды",
+ "cause.childbirth.name": {"nom": "роды", "gen": "родов", "dat": "родам", "acc": "роды", "ins": "родами", "pre": "родах"},
  "moodlet.pregnant.name": "Ждёт ребёнка",
  "moodlet.in_love.name": "Влюбл{self:g|ён|ена}",
  "moodlet.new_parent.name": "Родился ребёнок",

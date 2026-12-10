@@ -225,6 +225,10 @@ struct NeedDef {
     std::map<std::string, double> seasonMult;
     double shelteredMult = 1.0;
     std::map<std::string, double> clothingMult; // item -> decay multiplier while carried
+    // LR-317: a need run out wears the body down (health a day at 0) and, at none left, kills by
+    // `depriveCause` (needs.json deprive {health_per_day, cause}); hunger keeps its own (starvation)
+    double depriveHealthPerDay = 0.0;
+    std::string depriveCause;
 };
 
 // LR-140: needs that do not fall by themselves - each is worked out from the
@@ -684,6 +688,7 @@ struct RoomCatalog {
     std::string closedFallback = "room", openFallback = "shelter";
     double roofCover = 0.75;         // an open space is a room when this share of it is roofed
     std::vector<std::string> thingTypes;   // every object type a rule reads
+    std::vector<std::string> animalsIn = {"byre"};   // LR-321: closed rooms beasts may stand in (rooms.json animals_in)
     const RoomRuleDef* find(const std::string& id) const {
         for (const auto& r : rules)
             if (r.id == id) return &r;

@@ -32,6 +32,7 @@
 #include "sim/group_combat.hpp"
 #include "sim/transport.hpp"
 #include "sim/bestiary.hpp"
+#include "sim/rooms.hpp"
 
 namespace lr::sim {
 
@@ -565,9 +566,35 @@ void animalThinkBody(World& w, Character& a, const AnimalTick& tick);
 } // namespace
 
 // LR-310: one that stays put at its den in a hollow lies down in it, under the ground
+// LR-321: a beast does not stand in a closed room that is not for beasts (rooms.json animals_in:
+// a byre is, a tavern hall or a home is not): it is put out to the nearest ground outside that no
+// closed room holds, and its stall (den), if it was in that room, moves out with it.
+bool keepOutOfRooms(World& w, Character& a) {
+    if (a.under || w.rooms().empty()) return false;
+    const Room* r = roomAt(w, a.pos, 0);
+    if (!r || !r->enclosed) return false;
+    const auto& ok = w.content().rooms.animalsIn;
+    if (std::find(ok.begin(), ok.end(), r->type) != ok.end()) return false;
+    const double cm = w.content().build.cellM;
+    Vec2 best = a.pos;
+    double bd = 1e18;
+    for (int y = r->y0 - 1; y <= r->y1; ++y)
+        for (int x = r->x0 - 1; x <= r->x1; ++x) {
+            if (x >= r->x0 && x < r->x1 && y >= r->y0 && y < r->y1) continue;
+            const Vec2 p{(x + 0.5) * cm, (y + 0.5) * cm};
+            if (const Room* o = roomAt(w, p, 0); o && o->enclosed) continue;
+            if (const double d = dist(p, a.pos); d < bd) bd = d, best = p;
+        }
+    if (bd >= 1e17) return false;
+    if (roomAt(w, a.den, 0) == r) a.den = best;
+    a.pos = best;
+    return true;
+}
+
 void animalThink(World& w, Character& a, const AnimalTick& tick) {
     const Vec2 before = a.pos;
     animalThinkBody(w, a, tick);
+    if (a.body.alive && (w.now() + a.id) % 6 == 0 && !harnessed(w, a.id)) keepOutOfRooms(w, a);   // LR-321
     if (a.denUnder && !a.under && a.body.alive && dist(a.pos, before) < 0.05 && dist(a.pos, a.den) < 5.0) {
         a.pos = a.den;
         a.under = true;
