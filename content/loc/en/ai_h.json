@@ -102,5 +102,6 @@
  "method.comfort_the_ward.thought": "I'll sit with them a while.",
  "trait.crippled.name": "Crippled",
  "trait.crippled.desc": "Crippled: no heavy work, needs looking after.",
- "method.seed_corn_for_ward.thought": "The children won't last till spring... the seed corn, then."
+ "method.seed_corn_for_ward.thought": "The children won't last till spring... the seed corn, then.",
+ "interaction.fish_from_boat.name": "Fish from a boat"
 }

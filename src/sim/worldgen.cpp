@@ -220,6 +220,7 @@ World makeTestWorld(const Content& content, const Json& cfg, std::uint64_t seedO
     }
     // AL-8: the world may name the village's place (the game picks it on the terrain).
     if (cfg.contains("village_centre")) center = cfg["village_centre"].get<Vec2>();
+    layFords(m, content, center); // LR-335: shallows across the water, one through the village's reach
     Settlement& st = w.settlements()[w.newId()];
     st.id = w.settlements().rbegin()->first;
     st.name = cfg.value("settlement_name", std::string("Emberford"));

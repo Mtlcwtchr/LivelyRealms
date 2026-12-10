@@ -230,5 +230,6 @@
  "method.comfort_the_ward.thought": "Посижу рядом.",
  "trait.crippled.name": "Увечный",
  "trait.crippled.desc": "Покалечен: тяжёлой работы не потянет, за ним нужен уход.",
- "method.seed_corn_for_ward.thought": "Дети не доживут до весны… берём семена."
+ "method.seed_corn_for_ward.thought": "Дети не доживут до весны… берём семена.",
+ "interaction.fish_from_boat.name": "Рыбачить с лодки"
 }

@@ -67,7 +67,8 @@ void tidy(World& w, EntityId v) {
     Json& veh = state(w)["veh"];
     const auto it = veh.find(key(v));
     if (it == veh.end()) return;
-    if ((*it)["team"].empty() && (*it)["pass"].empty() && (*it).value("driver", kNone) == kNone) veh.erase(it);
+    if ((*it)["team"].empty() && (*it)["pass"].empty() && (*it).value("driver", kNone) == kNone && !(*it).contains("cap_kg"))
+        veh.erase(it);
 }
 
 bool raceOk(const World& w, const Character& c, const std::vector<std::string>& races) {
@@ -170,7 +171,23 @@ const TransportRules* transportRules(const Content& c) {
             d.draft = strs(v, "draft");
             d.seasons = strs(v, "seasons");
             d.seatDyPx = v.value("seat_dy_px", -1);
+            d.water = v.value("medium", std::string("land")) == "water";
+            d.landSpeed = v.value("land_speed", 0.0);
+            if (v.contains("crew")) d.crewMin = v["crew"].get<int>();
+            d.partForm = v.value("part_form", std::string());
             r->vehicles[id] = d;
+        }
+        if (j.contains("water") && j["water"].is_object()) {
+            const Json& wj = j["water"];
+            WaterRules& W = r->water;
+            W.on = true;
+            W.swimMult = std::max(0.02, wj.value("swim_mult", W.swimMult));
+            W.fordMult = std::max(0.02, wj.value("ford_mult", W.fordMult));
+            W.fordEveryM = wj.value("ford_every_m", W.fordEveryM);
+            W.fordMaxM = wj.value("ford_max_m", W.fordMaxM);
+            W.boatFetchM = wj.value("boat_fetch_m", W.boatFetchM);
+            W.boatMinM = wj.value("boat_min_m", W.boatMinM);
+            W.launchM = wj.value("launch_m", W.launchM);
         }
         for (const auto& s : sj) {
             TransportStart t;
@@ -244,6 +261,19 @@ bool isVehicle(const World& w, const WorldObject& o) {
     return R && R->vehicle(o.type);
 }
 
+bool isVessel(const World& w, const WorldObject& o) {
+    const TransportRules* R = transportRules(w.content());
+    const VehicleDef* d = R ? R->vehicle(o.type) : nullptr;
+    return d && d->water;
+}
+
+bool afloat(const World& w, const Character& c) {
+    if (c.isAnimal()) return false;
+    const EntityId v = vehicleOf(w, c.id);
+    const WorldObject* o = v != kNone ? w.object(v) : nullptr;
+    return o && isVessel(w, *o) && w.map().waterAt(o->pos);
+}
+
 // --- numbers -----------------------------------------------------------------------------
 
 double teamDraft(const World& w, const WorldObject& v) {
@@ -260,7 +290,13 @@ double teamDraft(const World& w, const WorldObject& v) {
 double vehicleCapacityKg(const World& w, const WorldObject& v) {
     const TransportRules* R = transportRules(w.content());
     const VehicleDef* d = R ? R->vehicle(v.type) : nullptr;
-    return d ? d->capacityKg : 0.0;
+    if (!d) return 0.0;
+    if (const Json* s = vehState(w, v.id); s && s->contains("cap_kg")) return (*s)["cap_kg"].get<double>(); // LR-335: as built
+    return d->capacityKg;
+}
+
+int vesselCrew(const World& w, const WorldObject& v) {
+    return (driverOf(w, v.id) != kNone ? 1 : 0) + static_cast<int>(passengersOf(w, v.id).size());
 }
 
 double vehicleCargoKg(const World& w, const WorldObject& v) {
@@ -275,11 +311,14 @@ double vehicleSpeedMult(const World& w, const WorldObject& v) {
     const VehicleDef* d = R ? R->vehicle(v.type) : nullptr;
     if (!d) return 1.0;
     double pull = 1.0;
+    if (d->water && d->crewMin > 1)   // LR-335: fewer hands at the oars than she wants go slower
+        pull = std::clamp(static_cast<double>(vesselCrew(w, v)) / d->crewMin, R->minPull, 1.0);
     if (d->teamMax > 0) {
         if (static_cast<int>(teamOf(w, v.id).size()) < std::max(1, d->teamMin)) return 0.0;   // nothing pulls it
         pull = d->draftNeed > 0.0 ? std::clamp(teamDraft(w, v) / d->draftNeed, R->minPull, 1.0) : 1.0;
     }
-    const double load = d->capacityKg > 0.0 ? std::clamp(vehicleCargoKg(w, v) / d->capacityKg, 0.0, 1.0) : 0.0;
+    const double cap = vehicleCapacityKg(w, v);
+    const double load = cap > 0.0 ? std::clamp(vehicleCargoKg(w, v) / cap, 0.0, 1.0) : 0.0;
     double m = d->speed * pull * (1.0 - d->cargoSlow * load);
     if (!hasSeason(w, *d)) m *= 0.3;   // a sled on bare ground
     return std::max(0.05, m);
@@ -303,6 +342,7 @@ double transportTireMult(const World& w, const Character& c) {
     if (const EntityId v = vehicleOf(w, c.id); v != kNone) {
         const WorldObject* o = w.object(v);
         const VehicleDef* d = o ? R->vehicle(o->type) : nullptr;
+        if (d && d->water) return 1.0;   // LR-335: rowing and poling are work
         if (d && d->teamMax == 0) return 1.0 + 0.5 * std::clamp(vehicleCargoKg(w, *o) / std::max(1.0, d->capacityKg), 0.0, 1.0);
         return R->driverTire;
     }
@@ -394,7 +434,7 @@ std::string drive(World& w, Character& who, WorldObject& v) {
     if (d->teamMax > 0 && static_cast<int>(teamOf(w, v.id).size()) < std::max(1, d->teamMin)) return "rejected:no_team";
     Json& vs = vehStateM(w, v.id);
     vs["driver"] = who.id;
-    if (d->teamMax > 0) who.pos = v.pos;
+    if (d->teamMax > 0 || d->water) who.pos = v.pos;
     else {   // behind the handcart, facing the way it faces
         const double fx = vs.value("fx", 1.0), fy = vs.value("fy", 0.0);
         who.pos = {v.pos.x - fx * R->pushAheadM, v.pos.y - fy * R->pushAheadM};
@@ -564,6 +604,209 @@ std::string performTransport(World& w, Character& me, const std::string& act, En
     return "rejected:unknown_act";
 }
 
+// --- water (LR-335) ------------------------------------------------------------------------
+
+namespace {
+
+const VehicleDef* vesselDefOf(const World& w, const Character& c, const WorldObject** out = nullptr) {
+    const TransportRules* R = transportRules(w.content());
+    const EntityId v = R ? vehicleOf(w, c.id) : kNone;
+    const WorldObject* o = v != kNone ? w.object(v) : nullptr;
+    const VehicleDef* d = o ? R->vehicle(o->type) : nullptr;
+    if (!d || !d->water) return nullptr;
+    if (out) *out = o;
+    return d;
+}
+
+bool waterOn(const World& w, const TransportRules* R) { return R && R->water.on && !w.map().water.empty(); }
+
+} // namespace
+
+double waterOnWay(const World& w, Vec2 a, Vec2 b) {
+    const MapGrid& m = w.map();
+    if (m.water.empty()) return 0.0;
+    const double len = dist(a, b);
+    if (len < 1e-9) return 0.0;
+    const int k = std::clamp(static_cast<int>(std::ceil(len / (m.cellM * 0.25))), 1, 400);
+    int wet = 0;
+    for (int i = 0; i < k; ++i) {
+        const double t = (i + 0.5) / k;
+        const Vec2 p{a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t};
+        if (m.waterAt(p) && !m.fordAt(p)) ++wet;
+    }
+    return len * wet / k;
+}
+
+double waterMoveFactor(const World& w, const Character& c, Vec2 from, Vec2 to, double step) {
+    const TransportRules* R = transportRules(w.content());
+    if (c.isAnimal() || !waterOn(w, R)) return 1.0;
+    const MapGrid& m = w.map();
+    const WorldObject* vo = nullptr;
+    const VehicleDef* vd = vesselDefOf(w, c, &vo);
+    if (vd && driverOf(w, vo->id) != c.id) return 1.0;   // a passenger goes with the vessel
+    const double d = std::min(step, dist(from, to));
+    auto factor = [&](Vec2 p) {
+        const bool wet = m.waterAt(p);
+        if (vd) return wet ? 1.0 : (vd->speed > 0.0 ? vd->landSpeed / vd->speed : 0.0);
+        if (!wet) return 1.0;
+        return m.fordAt(p) ? R->water.fordMult : R->water.swimMult;
+    };
+    if (d < 1e-9) return factor(from);
+    const int k = std::clamp(static_cast<int>(std::ceil(d / (m.cellM * 0.25))), 1, 8);
+    double time = 0.0;
+    for (int i = 0; i < k; ++i) {
+        const double t = d * (i + 0.5) / k;
+        const Vec2 p{from.x + (to.x - from.x) / dist(from, to) * t, from.y + (to.y - from.y) / dist(from, to) * t};
+        const double f = factor(p);
+        if (f <= 0.0) return 0.0;   // a ship does not go on land
+        time += 1.0 / f;
+    }
+    return k / time;
+}
+
+bool vesselAshoreAhead(const World& w, const Character& c, Vec2 to) {
+    const WorldObject* vo = nullptr;
+    if (!vesselDefOf(w, c, &vo) || driverOf(w, vo->id) != c.id) return false;
+    const MapGrid& m = w.map();
+    if (!m.waterAt(vo->pos)) return false;
+    const double d = dist(c.pos, to);
+    if (d < 1e-6) return false;
+    const double a = std::min(d, 5.0);
+    return !m.waterAt({c.pos.x + (to.x - c.pos.x) / d * a, c.pos.y + (to.y - c.pos.y) / d * a});
+}
+
+void stepAshore(World& w, Character& c) {
+    const WorldObject* vo = nullptr;
+    if (!vesselDefOf(w, c, &vo)) return;
+    const Vec2 at = c.pos;
+    Json& vs = vehStateM(w, vo->id);
+    if (vs.value("driver", kNone) == c.id) vs["driver"] = kNone;
+    eraseId(vs["pass"], c.id);
+    c.pos = at;   // the vessel stays where she touched the shore
+    tidy(w, vo->id);
+}
+
+Vec2 crossingAim(World& w, Character& c, Vec2 dest, bool& planned, std::vector<Vec2>& via) {
+    const TransportRules* R = transportRules(w.content());
+    if (c.isAnimal() || !waterOn(w, R)) return dest;
+    if (!planned) {
+        planned = true;
+        via.clear();
+        if (vesselDefOf(w, c)) return dest;   // already in a boat: the water is the way
+        const double len = dist(c.pos, dest);
+        const double wet = waterOnWay(w, c.pos, dest);
+        if (wet < 1.0) return dest;
+        // a boat of one's own (or nobody's) at hand: to its helm
+        if (!c.controller.isPlayer() && wet >= R->water.boatMinM && rideOf(w, c.id) == kNone && vehicleOf(w, c.id) == kNone &&
+            c.body.ageDays >= 12 * kDaysPerYear) {
+            WorldObject* best = nullptr;
+            double bd = R->water.boatFetchM;
+            for (auto& [id, o] : w.objects()) {
+                const VehicleDef* d = R->vehicle(o.type);
+                if (!d || !d->water || !mayUse(w, c, o.ownerFamily) || driverOf(w, id) != kNone) continue;
+                if (d->landSpeed <= 0.0 && !w.map().waterAt(o.pos)) continue;
+                const double dd = dist(o.pos, c.pos);
+                if (dd > bd) continue;
+                bd = dd, best = &o;
+            }
+            if (best && drive(w, c, *best).empty()) {
+                c.pos = best->pos;
+                return dest;
+            }
+        }
+        // else across the nearest ford (in at its near end, out at the far one), when going round
+        // by it is quicker than wading straight
+        const MapGrid& m = w.map();
+        if (!m.ford.empty()) {
+            const double k = 1.0 / R->water.swimMult - 1.0;   // a wet metre's extra
+            auto leg = [&](Vec2 a, Vec2 b) { return dist(a, b) + waterOnWay(w, a, b) * k; };
+            double bestT = len + wet * k;
+            for (int y = 0; y < m.h; ++y)
+                for (int x = 0; x < m.w;) {
+                    if (!m.ford[static_cast<size_t>(y * m.w + x)]) {
+                        ++x;
+                        continue;
+                    }
+                    int e = x;
+                    while (e < m.w && m.ford[static_cast<size_t>(y * m.w + e)]) ++e;
+                    const double yc = (y + 0.5) * m.cellM;
+                    Vec2 in{x * m.cellM - 1.0, yc}, out{e * m.cellM + 1.0, yc};
+                    if (dist(c.pos, out) < dist(c.pos, in)) std::swap(in, out);
+                    const double t = leg(c.pos, in) + (e - x) * m.cellM / R->water.fordMult + leg(out, dest);
+                    if (t < bestT) bestT = t, via = {in, out};
+                    x = e;
+                }
+        }
+    }
+    while (!via.empty() && dist(c.pos, via.front()) < 1.0) via.erase(via.begin());
+    return via.empty() ? dest : via.front();
+}
+
+void layFords(MapGrid& m, const Content& c, Vec2 site) {
+    const TransportRules* R = transportRules(c);
+    m.ford.assign(m.water.size(), 0);
+    if (!R || !R->water.on || m.water.empty() || R->water.fordEveryM <= 0.0) return;
+    const int every = std::max(1, static_cast<int>(std::lround(R->water.fordEveryM / m.cellM)));
+    const int maxRun = std::max(1, static_cast<int>(std::floor(R->water.fordMaxM / m.cellM)));
+    const int row0 = std::clamp(static_cast<int>(site.y / m.cellM), 0, std::max(0, m.h - 1));
+    for (int y = 0; y < m.h; ++y) {
+        if (((y - row0) % every + every) % every != 0) continue;
+        for (int x = 0; x < m.w;) {
+            if (!m.water[static_cast<size_t>(y * m.w + x)]) {
+                ++x;
+                continue;
+            }
+            int e = x;
+            while (e < m.w && m.water[static_cast<size_t>(y * m.w + e)]) ++e;
+            if (e - x <= maxRun)
+                for (int i = x; i < e; ++i) m.ford[static_cast<size_t>(y * m.w + i)] = 1;
+            x = e;
+        }
+    }
+}
+
+std::string vesselOfForm(const Content& c, const std::string& form) {
+    const TransportRules* R = transportRules(c);
+    if (!R || form.empty()) return "";
+    for (const auto& [id, d] : R->vehicles)
+        if (d.water && d.partForm == form) return id;
+    return "";
+}
+
+bool waterNear(const World& w, Vec2 at, double reach, Vec2& shore) {
+    const MapGrid& m = w.map();
+    if (m.water.empty()) return false;
+    if (m.waterAt(at)) {
+        shore = at;
+        return true;
+    }
+    bool found = false;
+    double bd = reach;
+    for (int y = 0; y < m.h; ++y)
+        for (int x = 0; x < m.w; ++x) {
+            if (!m.water[static_cast<size_t>(y * m.w + x)]) continue;
+            const Vec2 p{std::clamp(at.x, x * m.cellM + 0.5, (x + 1) * m.cellM - 0.5),
+                         std::clamp(at.y, y * m.cellM + 0.5, (y + 1) * m.cellM - 0.5)};
+            if (const double dd = dist(p, at); dd <= bd) bd = dd, shore = p, found = true;
+        }
+    return found;
+}
+
+EntityId launchVessel(World& w, EntityId family, Vec2 at, const std::string& type, double capKg) {
+    const TransportRules* R = transportRules(w.content());
+    const VehicleDef* d = R ? R->vehicle(type) : nullptr;
+    if (!d) return kNone;
+    Vec2 put = at;
+    waterNear(w, at, R->water.launchM, put);
+    WorldObject o;
+    o.type = type;
+    o.pos = put;
+    o.ownerFamily = family;
+    const EntityId vid = w.addObject(std::move(o)).id;
+    if (capKg > 0.0) vehStateM(w, vid)["cap_kg"] = capKg;
+    return vid;
+}
+
 // --- spawning ----------------------------------------------------------------------------
 
 namespace {
@@ -626,6 +869,14 @@ void spawnTransport(World& w, std::uint64_t seed) {
             } else if (!s.vehicle.empty() && R->vehicle(s.vehicle)) {
                 if (s.needs == "draft" && draft < 1) continue;
                 if (s.needs == "draft2" && draft < 2) continue;
+                if (R->vehicle(s.vehicle)->water) {   // LR-335: a boat for a household by the water, at its edge
+                    Vec2 shore;
+                    if (!waterNear(w, store->pos, R->water.launchM, shore)) continue;
+                    const EntityId vid = launchVessel(w, fid, shore, s.vehicle);
+                    for (EntityId m : fam.members)
+                        if (Character* c = w.character(m)) c->knownObjects.insert(vid);
+                    continue;
+                }
                 WorldObject o;
                 o.type = s.vehicle;
                 o.pos = at;
@@ -697,7 +948,7 @@ void transportTick(World& w) {
                 else ++b;
         const EntityId d = vs.value("driver", kNone);
         const VehicleDef* vd = R->vehicle(o->type);
-        const bool pushed = vd && vd->teamMax == 0;
+        const bool pushed = vd && vd->teamMax == 0 && !vd->water;   // LR-335: a boat carries her helmsman
         if (d != kNone)
             if (Character* dc = w.character(d)) {
                 // the vehicle under the driver (a handcart a step before the one who pushes it)
@@ -739,7 +990,7 @@ void transportTick(World& w) {
             if (p) p->pos = o->pos;
             ++b;
         }
-        if (vs["team"].empty() && vs["pass"].empty() && vs.value("driver", kNone) == kNone) it = veh.erase(it);
+        if (vs["team"].empty() && vs["pass"].empty() && vs.value("driver", kNone) == kNone && !vs.contains("cap_kg")) it = veh.erase(it);
         else ++it;
     }
 }

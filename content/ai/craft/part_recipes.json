@@ -22,7 +22,7 @@
       "block": ["wood", "stone"],
       "bead": ["bone", "clay", "stone", "precious", "gem", "wood"],
       "ring": ["metal", "bone", "horn", "withy"],
-      "vessel": ["clay", "wood", "metal"]
+      "vessel": ["clay", "wood", "metal"], "deck": ["wood"], "hull": ["wood", "hide"]
     },
     "yield": {"spike": 4, "bead": 8, "cord": 4, "band": 2, "ring": 4, "plate": 2}
   },
