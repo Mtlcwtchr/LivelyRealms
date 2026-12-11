@@ -28,10 +28,11 @@
     ['knows', '7'], ['settle', '8'], ['dynasty', '9'], ['legend', '0']];
 
   const byId = id => state && (state.people || []).find(p => p.id === id);
-  function log(text, cls) {
+  function log(text, cls, who) {
     if (!text) return;
     const t = state ? (state.time || '') : '';
-    logLines.push(`<span class="dim">${esc(t)}</span> ` + (cls ? `<span class="${cls}">${esc(text)}</span>` : esc(text)));
+    logLines.push(`<span class="dim">${esc(t)}</span> ` + (who ? `<span class="name">${esc(who)}:</span> ` : '') +
+      (cls ? `<span class="${cls}">${esc(text)}</span>` : esc(text)));
     while (logLines.length > 200) logLines.shift();
     const el = $('log');
     el.innerHTML = logLines.join('\n');
@@ -86,17 +87,22 @@
   }
   // what stands at a character's square: the marks of the frame
   const marksAt = (c, r) => frame ? frame.marks.filter(m => m.c === c && m.r === r) : [];
+  // LR-370: what stands in a square, in colours: people by name, what they do dim, things plain
+  function lookHtml(c, r) {
+    const list = marksAt(c, r).map(m => {
+      const p = m.k !== 'thing' ? byId(m.id) : null;
+      const doing = p && (p.act || p.goal);
+      return `<span class="${m.k === 'thing' ? '' : m.id === me ? 'hi' : 'name'}">${esc(m.n)}</span>` + (doing ? ` <span class="dim">(${esc(doing)})</span>` : '');
+    });
+    return list.length ? list.join('; ') : `<span class="dim">${esc(L('ui2d.ascii.nothing'))}</span>`;
+  }
   function describeLook() {
     if (!frame) return;
     let c, r;
     if (look) { c = look.c; r = look.r; }
     else { const p = byId(sel) || byId(me); if (!p) { $('look').textContent = ''; return; } [c, r] = charOf(p.x, p.y); }
     const mx = frame.x0 + c * frame.s, my = frame.y0 + r * frame.s;
-    const list = marksAt(c, r).map(m => {
-      const p = m.k !== 'thing' ? byId(m.id) : null;
-      return m.n + (p && (p.act || p.goal) ? ' (' + (p.act || p.goal) + ')' : '');
-    });
-    $('look').textContent = `[${mx},${my}] ` + (list.length ? list.join('; ') : L('ui2d.ascii.nothing'));
+    $('look').innerHTML = `<span class="dim">[${mx},${my}]</span> ` + lookHtml(c, r);
   }
 
   // --- the top bar -----------------------------------------------------------------------------
@@ -105,17 +111,19 @@
     const p = byId(me);
     const who = p ? L('ui2d.ascii.you', { name: p.name }) : L('ui2d.ascii.watching');
     const W = state.weather;
-    const wx = (state.season ? ' ' + L('ui2d.season.' + state.season) : '') +
-      (W ? ' ' + L('ui2d.ascii.weather', { t: W.t, rain: W.rain }) : '');
     const run = state.paused ? L('ui2d.ascii.paused') : L('ui2d.ascii.speed', { tps: state.tps });
-    $('top').textContent = `${L('ui2d.ascii.day', { d: state.day != null ? state.day : '?' })} ${state.time || ''}${wx}  |  ${run}  |  ` +
-      `${who}  |  ${L('ui2d.ascii.scale', { s: view.s })}${view.follow ? '' : '  ' + L('ui2d.ascii.free_view')}  |  ${L('ui2d.ascii.help_key')}`;
+    // LR-370: the bar in colours: the clock, the season, the run state, who you lead, the view
+    const sp = (c, t) => `<span class="${c}">${esc(t)}</span>`, bar = sp('rule', '  │  ');
+    $('top').innerHTML = sp('hi', `${L('ui2d.ascii.day', { d: state.day != null ? state.day : '?' })} ${state.time || ''}`) +
+      (state.season ? ' ' + sp('season', L('ui2d.season.' + state.season)) : '') + (W ? ' ' + sp('dim', L('ui2d.ascii.weather', { t: W.t, rain: W.rain })) : '') +
+      bar + sp(state.paused ? 'bad' : 'good', run) + bar + sp(p ? 'name' : 'dim', who) + bar + sp('dim', L('ui2d.ascii.scale', { s: view.s })) +
+      (view.follow ? '' : '  ' + sp('warn', L('ui2d.ascii.free_view'))) + bar + sp('dim', L('ui2d.ascii.help_key'));
   }
 
   // --- the side panels -------------------------------------------------------------------------
   function drawTabs() {
-    $('tabs').innerHTML = TABS.map(([id, k]) => `<span data-tab="${id}" class="${tab === id ? 'on' : ''}">${k}:${esc(L('ui2d.ascii.tab.' + id))}</span>`).join('') +
-      (tab === 'talk' ? `<span class="on">T:${esc(L('ui2d.ascii.tab.talk'))}</span>` : '');
+    $('tabs').innerHTML = TABS.map(([id, k]) => `<span data-tab="${id}" class="${tab === id ? 'on' : ''}"><b class="key">${k}</b> ${esc(L('ui2d.ascii.tab.' + id))}</span>`).join('') +
+      (tab === 'talk' ? `<span class="on"><b class="key">T</b> ${esc(L('ui2d.ascii.tab.talk'))}</span>` : '');
     for (const s of $('tabs').querySelectorAll('[data-tab]')) s.onclick = () => setTab(s.dataset.tab);
   }
   function setTab(t) { tab = t; menu = null; drawTabs(); loadPanel(); }
@@ -156,7 +164,13 @@
   let menuPage = 0;
   const menuHtml = W => html(AP.menuPanel(L('ui2d.ascii.tab.acts'), menu || [], menuPage, 9, L, W));
   function bindPanel() {
-    for (const a of $('panel').querySelectorAll('[data-sel]')) a.onclick = () => { sel = Number(a.dataset.sel); view.follow = true; refresh(); };
+    for (const a of $('panel').querySelectorAll('[data-sel]')) {
+      a.onclick = () => { sel = Number(a.dataset.sel); view.follow = true; refresh(); };
+      a.oncontextmenu = e => { e.preventDefault(); openActs(Number(a.dataset.sel)); };   // LR-370: RMB on a name: acts on them
+    }
+    // LR-370: a click on a menu row picks it, as its digit does
+    for (const a of $('panel').querySelectorAll('[data-pick]'))
+      a.onclick = () => { if (menu && (tab === 'acts' || tab === 'talk')) { pickMenu(Number(a.dataset.pick)); loadPanel(); } };
   }
   function loadPanel() {
     const id = subject(), P = $('panel'), W = panelChars();
@@ -378,7 +392,69 @@
     }
   });
   function loadPanelMenu() { if (tab === 'talk') loadPanel(); else $('panel').innerHTML = menuHtml(panelChars()); }
+  // LR-370: the mouse on the map: drag pans (the camera stops following), the wheel zooms about the
+  // cursor, hovering names what stands there, a double click on someone starts a talk
+  const cellAt = e => {
+    const p = $('probe').getBoundingClientRect(), m = $('map').getBoundingClientRect();
+    return [Math.floor((e.clientX - m.left - 4) / p.width), Math.floor((e.clientY - m.top - 2) / p.height)];
+  };
+  let drag = null, dragged = false, dragLoad = false;
+  $('map').addEventListener('mousedown', e => {
+    if (e.button !== 0 || e.shiftKey) return;
+    drag = { x: e.clientX, y: e.clientY, cx: view.cx, cy: view.cy };
+    dragged = false;
+  });
+  window.addEventListener('mousemove', e => {
+    if (drag) {
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!dragged && Math.hypot(dx, dy) < 5) return;
+      if (!dragged) { dragged = true; $('map').classList.add('drag'); hideTip(); }
+      const p = $('probe').getBoundingClientRect();
+      view.follow = false;
+      view.cx = drag.cx - dx / p.width * view.s;
+      view.cy = drag.cy - dy / p.height * view.s;
+      if (!dragLoad) { dragLoad = true; loadMap().finally(() => { dragLoad = false; }); }
+      return;
+    }
+    if (e.target.closest && e.target.closest('#map')) showTip(e); else hideTip();
+  });
+  window.addEventListener('mouseup', () => {
+    if (drag && dragged) { $('map').classList.remove('drag'); drawTop(); loadMap(); }
+    drag = null;
+  });
+  $('map').addEventListener('mouseleave', hideTip);
+  function showTip(e) {
+    if (!frame) return;
+    const [c, r] = cellAt(e), tip = $('tip');
+    if (c < 0 || r < 0 || c >= frame.w || r >= frame.h || !marksAt(c, r).length) { hideTip(); return; }
+    tip.innerHTML = lookHtml(c, r);
+    tip.hidden = false;
+    const w = tip.offsetWidth;
+    tip.style.left = Math.min(window.innerWidth - w - 4, e.clientX + 14) + 'px';
+    tip.style.top = (e.clientY + 18) + 'px';
+  }
+  function hideTip() { $('tip').hidden = true; }
+  $('map').addEventListener('wheel', e => {
+    e.preventDefault();
+    if (!frame) return;
+    const i = SCALES.indexOf(view.s), ni = Math.max(0, Math.min(SCALES.length - 1, i + (e.deltaY > 0 ? 1 : -1)));
+    if (ni === i) return;
+    if (!view.follow) {   // keep the square under the cursor where it is
+      const [c, r] = cellAt(e), b = charBox(), s1 = SCALES[ni];
+      const wx = frame.x0 + (c + 0.5) * view.s, wy = frame.y0 + (r + 0.5) * view.s;
+      view.cx = wx - (c + 0.5) * s1 + b.w * s1 / 2;
+      view.cy = wy - (r + 0.5) * s1 + b.h * s1 / 2;
+    }
+    view.s = SCALES[ni];
+    drawTop();
+    loadMap();
+  }, { passive: false });
+  $('map').addEventListener('dblclick', e => {
+    const who = marksAt(...cellAt(e)).find(x => x.k === 'person' && x.id !== me);
+    if (who && me != null) { sel = who.id; talk.id = sel; talkTone = null; menuPage = 0; tab = 'talk'; drawTabs(); loadPanel(); }
+  });
   $('map').addEventListener('click', e => {
+    if (dragged) { dragged = false; return; }
     if (!frame) return;
     const p = $('probe').getBoundingClientRect(), m = $('map').getBoundingClientRect();
     const c = Math.floor((e.clientX - m.left - 4) / p.width), r = Math.floor((e.clientY - m.top - 2) / p.height);
@@ -399,7 +475,7 @@
   // --- the poll --------------------------------------------------------------------------------
   function hear(s) {
     const names = new Map((s.people || []).map(p => [p.id, p.name]));
-    for (const l of s.speech || []) if (!l.bark || l.who === me || l.to === me) log(`${names.get(l.who) || '?'}: ${l.full || l.line}`);
+    for (const l of s.speech || []) if (!l.bark || l.who === me || l.to === me) log(l.full || l.line, 'speech', names.get(l.who) || '?');
     for (const o of s.outcomes || []) {
       if (!outcomesPrimed) { seenOutcomes.add(o.key); continue; }
       if (!seenOutcomes.has(o.key)) { seenOutcomes.add(o.key); log(o.text, 'hi'); }

@@ -134,6 +134,8 @@
           const c = cell(raw);
           const s = this.seg(pad(c.t, ws[i], cols[i].align === 'r'), c.c || (kind === 'th' ? 'th' : ''), c.sel, c.col);
           s.ci = i;
+          if (c.pick != null) s.pick = c.pick;   // LR-370: a menu row a click picks
+          if (c.tip) s.tip = c.tip;               // LR-370: a hover hint (the title)
           segs.push(s);
           if (i < cols.length - 1) segs.push(this.seg(' '.repeat(gap)));
         });
@@ -164,7 +166,8 @@
       const from = page * perPage, list = items.slice(from, from + perPage);
       this.table([{ w: 2, align: 'r' }, { flex: 1 }, { w: 7, align: 'r' }],
         list.map((m, i) => ({
-          cells: [{ t: (i + 1) + ')', c: m.off ? 'dim' : 'hi' }, { t: m.label, c: m.off ? 'dim' : '' }, { t: m.note || '', c: 'dim' }],
+          cells: [{ t: (i + 1) + ')', c: m.off ? 'dim' : 'key', pick: i, tip: m.off ? m.why : m.sub },
+            { t: m.label, c: m.off ? 'dim pick' : 'pick', pick: i, tip: m.off ? m.why : m.sub }, { t: m.note || '', c: 'dim', pick: i }],
           sub: m.off && m.why ? m.why : m.sub, subC: m.off ? 'bad' : 'dim',
         })));
       return this;
@@ -177,7 +180,8 @@
     return doc.lines.map(l => l.segs.map(s => {
       const cls = (s.c ? s.c : '') + (s.sel != null ? ' a' : '');
       const st = s.col ? ` style="color:${esc(s.col)}"` : '';
-      return cls.trim() || st ? `<span${cls.trim() ? ` class="${cls.trim()}"` : ''}${st}${s.sel != null ? ` data-sel="${s.sel}"` : ''}>${esc(s.t)}</span>` : esc(s.t);
+      const data = (s.sel != null ? ` data-sel="${s.sel}"` : '') + (s.pick != null ? ` data-pick="${s.pick}"` : '') + (s.tip ? ` title="${esc(s.tip)}"` : '');
+      return cls.trim() || st || data ? `<span${cls.trim() ? ` class="${cls.trim()}"` : ''}${st}${data}>${esc(s.t)}</span>` : esc(s.t);
     }).join('')).join('\n');
   }
 
@@ -187,6 +191,8 @@
   const Lor = (L, k, fallback) => { const t = L(k); return t === k ? fallback : t; };
   const join = (a, sep) => (a || []).filter(nz).join(sep || ', ');
   const sexAge = (sex, age) => `${sex === 'f' ? '♀' : sex === 'm' ? '♂' : ''}${age != null ? Math.floor(age) : ''}`;
+  // LR-370: ♀/♂ coloured apart (.sex-f / .sex-m in ascii.css)
+  const sexC = sex => (sex === 'f' ? 'sex-f' : sex === 'm' ? 'sex-m' : 'dim');
   const AXES = ['affinity', 'trust', 'familiarity', 'respect', 'fear', 'enmity', 'attraction', 'debt'];
 
   // --- panels ------------------------------------------------------------------------------------
@@ -305,8 +311,10 @@
         const mem = (r.mem || []).slice(0, 2).map(x => '«' + x.text + '»');
         const doing = r.act || r.goal;
         return {
-          cells: [{ t: (r.alive === false ? '† ' : '') + r.name, c: r.alive === false ? 'dim' : 'name', sel: r.id }, { t: join(r.kin), c: 'dim' },
-            { t: signedBar(ax.affinity, bw), c: toneSigned(ax.affinity) }, { t: bar(ax.trust, bw), c: tone(ax.trust) }, { t: bar(ax.familiarity, bw), c: 'dim' }],
+          cells: [{ t: (r.alive === false ? '† ' : '') + r.name, c: r.alive === false ? 'dim' : 'name grp-' + g.g, sel: r.id }, { t: join(r.kin), c: 'dim' },
+            { t: signedBar(ax.affinity, bw), c: toneSigned(ax.affinity), tip: `${L('ui2d.ascii.ax.affinity')} ${num(ax.affinity)}` },
+            { t: bar(ax.trust, bw), c: tone(ax.trust), tip: `${L('ui2d.ascii.ax.trust')} ${num(ax.trust)}` },
+            { t: bar(ax.familiarity, bw), c: 'dim', tip: `${L('ui2d.ascii.ax.familiarity')} ${num(ax.familiarity)}` }],
           sub: join([doing ? '· ' + doing : '', join(extra), join(mem, ' ')], '  '),
         };
       }), { head });
@@ -351,7 +359,7 @@
     list.sort((a, b) => dist(a) - dist(b));
     doc.h(L('ui2d.ascii.tab.people'), String(list.length));
     doc.table([{ flex: 3, min: 10 }, { w: 3, align: 'r' }, { w: 5, align: 'r' }, { flex: 2, min: 6 }],
-      list.map(p => [{ t: (p.id === me ? '@ ' : '') + p.name, c: p.id === sel ? 'hi' : 'name', sel: p.id }, { t: sexAge(p.sex, p.age), c: 'dim' },
+      list.map(p => [{ t: (p.id === me ? '@ ' : '') + p.name, c: p.id === sel ? 'hi' : 'name', sel: p.id }, { t: sexAge(p.sex, p.age), c: sexC(p.sex) },
         { t: mp ? Math.round(dist(p)) + L('ui2d.ascii.m') : '', c: 'dim' }, { t: p.act || p.goal || L('ui2d.ascii.idle'), c: p.act || p.goal ? '' : 'dim' }]),
       { head: [L('ui2d.ascii.col.who'), '', L('ui2d.ascii.col.dist'), L('ui2d.ascii.doing')] });
     return doc;
@@ -466,14 +474,14 @@
     const bw = 6;
     doc.table([{ flex: 3, min: 12 }, { w: 3, align: 'r' }, { flex: 1, min: 6 }, { w: bw }, { flex: 2, min: 6 }],
       (d.members || []).map(m => [{ t: (m.id === d.me ? '@ ' : m.id === d.heir ? '♛ ' : '') + (m.alive ? '' : '† ') + m.name, c: m.alive ? 'name' : 'dim', sel: m.id },
-        { t: sexAge(m.sex, m.age), c: 'dim' }, { t: join(m.kin), c: 'dim' }, { t: bar(m.hp, bw), c: tone(m.hp) }, { t: m.act || m.goal || '', c: '', wrap: true }]),
+        { t: sexAge(m.sex, m.age), c: sexC(m.sex) }, { t: join(m.kin), c: 'dim' }, { t: bar(m.hp, bw), c: tone(m.hp) }, { t: m.act || m.goal || '', c: '', wrap: true }]),
       { head: [L('ui2d.ascii.col.who'), '', L('ui2d.ascii.col.kin'), L('ui2d.ascii.hp_s'), L('ui2d.ascii.doing')] });
     if (d.law) { doc.h(L('ui2d.ascii.sec.law')); doc.text(d.law.text, '', 1, 0); if (d.law.funeral) doc.kv(L('ui2d.ascii.funeral'), d.law.funeral, 11, 'dim'); }
     if ((d.candidates || []).length) {
       doc.h(L('ui2d.ascii.sec.heirs'));
       for (const c of d.candidates) {
         doc.table([{ flex: 2 }, { w: 3, align: 'r' }, { w: bw }, { w: 4, align: 'r' }],
-          [[{ t: c.name, c: c.standing === 'law' ? 'hi' : 'name', sel: c.id }, { t: sexAge(c.sex, c.age), c: 'dim' }, { t: bar(c.support, bw), c: tone(c.support) }, pct(c.support)]]);
+          [[{ t: c.name, c: c.standing === 'law' ? 'hi' : 'name', sel: c.id }, { t: sexAge(c.sex, c.age), c: sexC(c.sex) }, { t: bar(c.support, bw), c: tone(c.support) }, pct(c.support)]]);
         doc.text(join([c.kin, c.standingName], ' · '), 'dim', 2);
         for (const p of c.points || []) doc.table([{ w: 2 }, { w: 1 }, { flex: 1 }], [['', { t: p.m, c: p.tone === 'good' ? 'good' : p.tone === 'bad' ? 'bad' : 'magic' }, p.text]]);
       }
