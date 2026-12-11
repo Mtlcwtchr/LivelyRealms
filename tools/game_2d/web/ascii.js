@@ -28,8 +28,6 @@
     ['knows', '7'], ['settle', '8'], ['dynasty', '9'], ['legend', '0']];
 
   const byId = id => state && (state.people || []).find(p => p.id === id);
-  const bar = (v, n = 10) => { const k = Math.max(0, Math.min(n, Math.round((v || 0) * n))); return '[' + '#'.repeat(k) + '-'.repeat(n - k) + ']'; };
-  const pct = v => Math.round((v || 0) * 100) + '%';
   function log(text, cls) {
     if (!text) return;
     const t = state ? (state.time || '') : '';
@@ -122,157 +120,64 @@
   }
   function setTab(t) { tab = t; menu = null; drawTabs(); loadPanel(); }
   const subject = () => (sel != null ? sel : me);
-  // a JSON tree as indented text: the panels of routes without a renderer of their own
-  function tree(v, ind = '', depth = 0) {
-    if (v == null || v === '') return '';
-    if (typeof v !== 'object') return String(v);
-    if (depth > 4) return '…';
-    const out = [];
-    if (Array.isArray(v)) {
-      for (const x of v.slice(0, 40)) {
-        if (x && typeof x === 'object') {
-          const head = x.text || x.name || x.title || '';
-          const rest = Object.fromEntries(Object.entries(x).filter(([k]) => !['text', 'name', 'title', 'id'].includes(k)));
-          out.push(ind + '- ' + head + (Object.keys(rest).length && depth < 3 ? '\n' + tree(rest, ind + '    ', depth + 1) : ''));
-        } else out.push(ind + '- ' + x);
-      }
-      if (v.length > 40) out.push(ind + '  … +' + (v.length - 40));
-    } else {
-      for (const [k, x] of Object.entries(v)) {
-        if (x == null || x === '' || (Array.isArray(x) && !x.length)) continue;
-        if (typeof x === 'object') out.push(ind + k + ':\n' + tree(x, ind + '  ', depth + 1));
-        else out.push(ind + k + ': ' + x);
-      }
-    }
-    return out.filter(Boolean).join('\n');
+  // LR-369: the panels are laid out by ascii_panels.js (AsciiPanels) in fixed columns to the panel's
+  // width in characters; this file only fetches the data and shows the HTML.
+  const AP = window.AsciiPanels;
+  const PANEL_W = 'lr.ascii.panelW';
+  let panelW = Number(localStorage.getItem(PANEL_W)) || 52;
+  // the side panel `n` characters wide (padding and a scrollbar around it)
+  function sizeSide() {
+    panelW = Math.max(36, Math.min(120, panelW));
+    const pw = $('probe').getBoundingClientRect().width || 9;
+    $('side').style.width = $('side').style.minWidth = Math.ceil(panelW * pw + 8 + 16) + 'px';
   }
-  function personText(d) {
-    if (!d) return L('ui2d.ascii.no_one');
-    const o = [];
-    o.push(`<span class="hi">${esc(d.name)}</span>  ${esc(d.sex)} ${esc(d.age)}  ${esc(d.famName || d.famn || '')} ${esc(d.occn || '')} ${esc(d.roleName || '')}`);
-    if (!d.alive) o.push(`<span class="bad">${esc(L('ui2d.ascii.dead', { cause: d.cause || '' }))}</span>`);
-    o.push(`${L('ui2d.ascii.hp')}   ${bar(d.hp)} ${pct(d.hp)}   ${L('ui2d.ascii.mood')} ${bar((d.mood + 1) / 2)} ${d.mood}`);
-    o.push(`${L('ui2d.ascii.fatigue')} ${bar(d.fatigue)} ${pct(d.fatigue)}   ${L('ui2d.ascii.stamina')} ${bar(d.stamina_max ? d.stamina / d.stamina_max : 0)}`);
-    o.push('');
-    o.push(`${L('ui2d.ascii.doing')}: ${esc(d.act || '-')}   ${L('ui2d.ascii.goal')}: ${esc(d.goal || '-')}`);
-    if (d.plan && d.plan.length) o.push(`${L('ui2d.ascii.plan')}: ${esc(d.plan.join(' → '))}`);
-    o.push('');
-    o.push(`<span class="hi">${L('ui2d.ascii.needs')}</span>`);
-    const needs = new Map((d.needs || []).map(n => [n.id, n]));
-    for (const t of d.tiers || []) {
-      o.push(`  ${esc(t.name)} ${bar(t.sat, 6)}`);
-      for (const id of t.needs) {
-        const n = needs.get(id);
-        if (n) o.push(`    ${esc(n.name).padEnd(18)} ${bar(n.v, 8)} ${n.crit ? '<span class="bad">!</span>' : ''}`);
-      }
-    }
-    if (d.moodlets && d.moodlets.length) {
-      o.push(`<span class="hi">${L('ui2d.ascii.moodlets')}</span>`);
-      for (const m of d.moodlets.slice(0, 10)) o.push(`  <span class="${m.v >= 0 ? 'good' : 'bad'}">${m.v >= 0 ? '+' : ''}${m.v}</span> ${esc(m.name)}${m.h > 0 ? ' (' + m.h + L('ui2d.ascii.h') + ')' : ''}`);
-    }
-    if (d.wounds && d.wounds.length) o.push(`<span class="bad">${L('ui2d.ascii.wounds')}: ${esc(d.wounds.map(w => w.zone + ' ' + w.sev + (w.bleeding ? '!' : '')).join(', '))}</span>`);
-    if (d.traits && d.traits.length) o.push(`${L('ui2d.ascii.traits')}: ${esc(d.traits.join(', '))}`);
-    if (d.skills && d.skills.length) o.push(`${L('ui2d.ascii.skills')}: ${esc(d.skills.map(s => s.name + ' ' + s.v).join(', '))}`);
-    if (d.worn && d.worn.length) o.push(`${L('ui2d.ascii.worn')}: ${esc(d.worn.map(w => w.name).join(', '))}`);
-    if (d.inv && d.inv.length) o.push(`${L('ui2d.ascii.inv')}: ${esc(d.inv.map(i => i.name + (i.n > 1 ? '×' + i.n : '')).join(', '))}`);
-    return o.join('\n');
+  // how many characters a panel line may hold: the measured width, never more than the setting
+  function panelChars() {
+    const pw = $('probe').getBoundingClientRect().width || 9;
+    return Math.max(24, Math.min(panelW, Math.floor(($('panel').clientWidth - 8) / pw)));
   }
-  function mindText(m) {
-    if (!m) return L('ui2d.ascii.no_one');
-    const o = [`<span class="hi">${esc(m.name)}</span>`];
-    if (m.goal) o.push(`${L('ui2d.ascii.goal')}: ${esc(m.goal.name)}  [${esc(m.goal.source)}, ${L('ui2d.ascii.score')} ${m.goal.score}, ${L('ui2d.ascii.since')} ${esc(m.goal.started)}]` +
-      (m.goal.target ? ` → ${esc(m.goal.target)}` : ''));
-    else o.push(`${L('ui2d.ascii.goal')}: -`);
-    if (m.methods && m.methods.length) o.push(`${L('ui2d.ascii.methods')}: ${esc(m.methods.join(' / '))}`);
-    o.push(`${L('ui2d.ascii.fsm')}: ${esc(m.fsm.state)} ${esc(m.fsm.act || '')}${m.fsm.target ? ' → ' + esc(m.fsm.target) : ''}${m.suspended ? ' ' + L('ui2d.ascii.suspended') : ''}`);
-    if (m.plan.length) {
-      o.push(`<span class="hi">${L('ui2d.ascii.plan')}</span>`);
-      for (const a of m.plan) o.push(`  ${a.now ? '<span class="hi">▶</span>' : ' '} ${esc(a.name)}${a.target ? ' → ' + esc(a.target) : ''}`);
-    }
-    if (m.queue.length) {
-      o.push(`<span class="hi">${L('ui2d.ascii.queue')}</span>`);
-      for (const q of m.queue) o.push(`  ${esc(q.name)} (${q.priority}) ${esc(q.reason || '')} ${esc(q.source || '')}${q.target ? ' → ' + esc(q.target) : ''}`);
-    }
-    if (m.fail) o.push(`<span class="bad">${L('ui2d.ascii.fail')}: ${esc(m.fail)}</span>`);
-    o.push(`<span class="hi">${L('ui2d.ascii.trace')}</span>`);
-    for (const t of m.trace) o.push(`  <span class="dim">${esc(t.t)} ${esc(t.layer)}</span> ${esc(t.text)}`);
-    return o.join('\n');
+  const html = doc => AP.toHTML(doc);
+  function legendFixed() {
+    return L('ui2d.ascii.legend_fixed').split(' · ').map(x => ({ g: x.slice(0, 1), n: x.slice(2) }));
   }
-  function relText(d) {
-    if (!d) return L('ui2d.ascii.no_one');
-    const rel = (d.relations || []).slice().sort((a, b) => ((b.axes || {}).familiarity || 0) - ((a.axes || {}).familiarity || 0));
-    const o = [`<span class="hi">${esc(d.name)}</span>: ${L('ui2d.ascii.rel_n', { n: rel.length })}`];
-    for (const r of rel.slice(0, 30)) {
-      const ax = Object.entries(r.axes || {}).filter(([, v]) => Math.abs(v) >= 0.05).map(([k, v]) => k.slice(0, 4) + ' ' + (Math.round(v * 100) / 100)).join(' ');
-      o.push(`<span class="a" data-sel="${r.id}">${esc(r.name)}</span>${r.alive === false ? ' †' : ''} ${esc((r.kin || []).join(', '))} ${esc(r.act || r.goal || '')}`);
-      if (ax) o.push(`    <span class="dim">${esc(ax)}</span>`);
-      for (const m of (r.mem || []).slice(0, 2)) o.push(`    « ${esc(m.text)} »`);
-    }
-    return o.join('\n');
-  }
-  function peopleText() {
-    const list = (state && state.people || []).filter(p => !p.sp && p.alive);
-    const mp = byId(me);
-    const dist = p => mp ? Math.hypot(p.x - mp.x, p.y - mp.y) : 0;
-    list.sort((a, b) => dist(a) - dist(b));
-    const o = [L('ui2d.ascii.people_n', { n: list.length })];
-    for (const p of list) o.push(`<span class="a${p.id === sel ? ' hi' : ''}" data-sel="${p.id}">${esc(p.name)}</span> ${esc(p.age)} ${esc(p.sex)} ` +
-      `${mp ? Math.round(dist(p)) + L('ui2d.ascii.m') : ''} <span class="dim">${esc(p.act || p.goal || p.st || '')}</span>`);
-    return o.join('\n');
-  }
-  function chronText() {
-    return chron.slice(-60).reverse().map(e => `<span class="dim">${L('ui2d.ascii.day', { d: e.day })} ${esc(e.t)}</span> ${esc(e.text)}`).join('\n') || '-';
-  }
-  function legendText() {
-    const o = [`<span class="hi">${L('ui2d.ascii.legend')}</span>`];
-    if (frame) for (const g of frame.legend) o.push(`  <span style="color:${PAL[g.c] || '#fff'}">${esc(g.g)}</span> ${esc(g.n)}`);
-    o.push('', L('ui2d.ascii.legend_fixed'));
-    return o.join('\n');
-  }
-  function talkText(d) {
-    if (!d || !d.ok) return esc(d && d.reason ? d.reason : L('ui2d.ascii.no_talk'));
-    const o = [`<span class="hi">${esc(d.them.name)}</span>  ${L('ui2d.ascii.tone')}: ${esc((d.tones.find(t => t.id === d.tone) || {}).name || d.tone)}  ${L('ui2d.ascii.tone_keys')}`];
-    o.push(esc(Object.entries(d.rel || {}).map(([k, v]) => k + ' ' + v).join('  ')));
-    for (const l of (d.lines || []).slice(-8)) o.push(`  <span class="dim">${esc(l.t || '')}</span> ${esc(l.who === me ? L('ui2d.ascii.you_said') : d.them.name)}: ${esc(l.text)}`);
-    if (d.aside) o.push(`  <span class="dim">(${esc(d.aside)})</span>`);
+  function talkHtml(d, W) {
     menu = [];
-    for (const t of (d.topics || [])) menu.push({ label: (t.verb ? t.verb + ': ' : '') + t.label, run: () => cmd({ op: 'say_topic', target: d.them.id, index: t.i }).then(r => did(r)) });
-    for (const s of (d.spheres || []))
-      for (const a of s.acts) menu.push({ label: s.name + ' · ' + a.name + (a.chance != null ? ' ' + Math.round(a.chance * 100) + '%' : ''), off: !a.can, why: a.why,
-        run: () => cmd({ op: 'cmd', type: 'perform', args: { id: me, interaction: a.id, target: d.them.id, tone: d.tone } }).then(r => did(r, a.name)) });
-    o.push('', menuText());
-    talk.tones = d.tones.map(t => t.id);
-    talk.tone = d.tone;
-    return o.join('\n');
+    if (d && d.ok) {
+      for (const t of (d.topics || [])) menu.push({ label: (t.verb ? t.verb + ': ' : '') + t.label, run: () => cmd({ op: 'say_topic', target: d.them.id, index: t.i }).then(r => did(r)) });
+      for (const s of (d.spheres || []))
+        for (const a of s.acts) menu.push({ label: s.name + ' · ' + a.name, note: a.chance != null ? Math.round(a.chance * 100) + '%' : '', off: !a.can, why: a.why,
+          run: () => cmd({ op: 'cmd', type: 'perform', args: { id: me, interaction: a.id, target: d.them.id, tone: d.tone } }).then(r => did(r, a.name)) });
+      talk.tones = d.tones.map(t => t.id);
+      talk.tone = d.tone;
+    }
+    return html(AP.talk(d, menu, menuPage, 9, me, L, W));
   }
   const talk = { id: null, tones: [], tone: null };
   let menuPage = 0;
-  function menuText() {
-    if (!menu) return '';
-    const page = menu.slice(menuPage * 9, menuPage * 9 + 9);
-    const o = page.map((m, i) => `${m.off ? '<span class="dim">' : ''}${i + 1}) ${esc(m.label)}${m.off && m.why ? ' — ' + esc(m.why) : ''}${m.off ? '</span>' : ''}`);
-    if (menu.length > 9) o.push(L('ui2d.ascii.menu_pages', { p: menuPage + 1, n: Math.ceil(menu.length / 9) }));
-    return o.join('\n');
-  }
+  const menuHtml = W => html(AP.menuPanel(L('ui2d.ascii.tab.acts'), menu || [], menuPage, 9, L, W));
   function bindPanel() {
     for (const a of $('panel').querySelectorAll('[data-sel]')) a.onclick = () => { sel = Number(a.dataset.sel); view.follow = true; refresh(); };
   }
   function loadPanel() {
-    const id = subject(), P = $('panel');
-    const show = html => { P.innerHTML = html; bindPanel(); };
-    if (tab === 'person') show(personText(state && (sel != null ? state.sel : (state.me_card || state.sel))) || '');
-    else if (tab === 'mind') { if (id != null) getJson('/api/ascii/mind?id=' + id).then(m => show(mindText(m))); else show(L('ui2d.ascii.no_one')); }
-    else if (tab === 'rel') { if (id != null) getJson('/api/sheet?id=' + id).then(d => show(relText(d))); else show(L('ui2d.ascii.no_one')); }
-    else if (tab === 'duties') getJson('/api/duties' + (id != null ? '?id=' + id : '')).then(d => show(esc(tree({ duties: d.duties, log: (d.log || []).slice(0, 20) }))));
-    else if (tab === 'chron') show(chronText());
-    else if (tab === 'people') show(peopleText());
-    else if (tab === 'knows') { if (sel != null && sel !== me) getJson('/api/inspect?id=' + sel).then(d => show(esc(tree(d)))); else show(L('ui2d.ascii.knows_hint')); }
-    else if (tab === 'settle') getJson('/api/settle').then(d => show(esc(tree(d))));
-    else if (tab === 'dynasty') getJson('/api/dynasty').then(d => show(esc(tree(d))));
-    else if (tab === 'legend') show(legendText());
-    else if (tab === 'acts') show(menuText());
+    const id = subject(), P = $('panel'), W = panelChars();
+    const show = h => { P.innerHTML = h; bindPanel(); };
+    const none = () => show(html(new AP.Doc(W).text(L('ui2d.ascii.no_one'), 'dim')));
+    if (tab === 'person') show(html(AP.person(state && (sel != null ? state.sel : (state.me_card || state.sel)), L, W)));
+    else if (tab === 'mind') { if (id != null) getJson('/api/ascii/mind?id=' + id).then(m => show(html(AP.mind(m, L, W)))); else none(); }
+    else if (tab === 'rel') { if (id != null) getJson('/api/sheet?id=' + id).then(d => show(html(AP.relations(d, L, W)))); else none(); }
+    else if (tab === 'duties') getJson('/api/duties' + (id != null ? '?id=' + id : '')).then(d => show(html(AP.duties(d, L, W))));
+    else if (tab === 'chron') show(html(AP.chronicle(chron, L, W)));
+    else if (tab === 'people') show(html(AP.people(state, me, sel, L, W)));
+    else if (tab === 'knows') {
+      if (sel != null && sel !== me) getJson('/api/inspect?id=' + sel).then(d => show(html(AP.knows(d, L, W))));
+      else show(html(new AP.Doc(W).text(L('ui2d.ascii.knows_hint'), 'dim')));
+    }
+    else if (tab === 'settle') getJson('/api/settle').then(d => show(html(AP.settle(d, L, W))));
+    else if (tab === 'dynasty') getJson('/api/dynasty').then(d => show(html(AP.dynasty(d, L, W))));
+    else if (tab === 'legend') show(html(AP.legend(frame, legendFixed(), L, W, PAL)));
+    else if (tab === 'acts') show(menuHtml(W));
     else if (tab === 'talk' && talk.id != null)
-      getJson('/api/talk?target=' + talk.id + (talkTone ? '&tone=' + encodeURIComponent(talkTone) : '')).then(d => show(talkText(d)));
+      getJson('/api/talk?target=' + talk.id + (talkTone ? '&tone=' + encodeURIComponent(talkTone) : '')).then(d => show(talkHtml(d, W)));
   }
 
   // --- the act menu ----------------------------------------------------------------------------
@@ -282,8 +187,9 @@
       acts.sort((a, b) => b.can - a.can);
       menuPage = 0;
       menu = acts.map(a => ({
-        label: a.name + ' (' + (a.minutes >= 60 ? Math.round(a.minutes / 60) + L('ui2d.ascii.h') : a.minutes + L('ui2d.ascii.min')) + ')' +
-          (a.gains && a.gains.length ? ' +' + a.gains.join(', ') : '') + (a.legal && a.legal.length ? ' ⚖' + a.legal.join(', ') : ''),
+        label: a.name + (a.legal && a.legal.length ? ' ⚖' : ''),
+        sub: [(a.gains || []).join(', '), (a.legal || []).length ? '⚖ ' + a.legal.join(', ') : ''].filter(Boolean).join(' · '),
+        note: a.minutes >= 60 ? Math.round(a.minutes / 60) + L('ui2d.ascii.h') : a.minutes + L('ui2d.ascii.min'),
         off: !a.can, why: a.why,
         run: () => {
           if (a.choices) {   // LR-123: what to give / lend / trade first
@@ -467,10 +373,11 @@
       case 'c': sel = null; view.follow = true; refresh(); break;
       case '?': case 'h': help(); break;
       case 'n': startScreen(); break;
+      case '<': case '>': panelW += (e.key === '>' ? 4 : -4); localStorage.setItem(PANEL_W, panelW); sizeSide(); drawMap(); loadMap(); loadPanel(); break;
       default: return;
     }
   });
-  function loadPanelMenu() { if (tab === 'talk') loadPanel(); else $('panel').innerHTML = menuText(); }
+  function loadPanelMenu() { if (tab === 'talk') loadPanel(); else $('panel').innerHTML = menuHtml(panelChars()); }
   $('map').addEventListener('click', e => {
     if (!frame) return;
     const p = $('probe').getBoundingClientRect(), m = $('map').getBoundingClientRect();
@@ -536,6 +443,7 @@
     PAL = sprites.pal || {};
     size = st.size || 0;
     document.title = L('ui2d.ascii.title');
+    sizeSide();
     drawTabs();
     refresh().then(() => { if (!m.me) startScreen(); });
     setInterval(refresh, 400);
@@ -543,5 +451,5 @@
     pollChronicle();
     log(L('ui2d.ascii.hello'));
   });
-  window.addEventListener('resize', () => loadMap());
+  window.addEventListener('resize', () => { loadMap(); loadPanel(); });
 })();

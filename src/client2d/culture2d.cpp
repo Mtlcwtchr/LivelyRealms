@@ -412,6 +412,9 @@ Json inspectJson(const World& w, const ViewText& t, EntityId viewer, EntityId ta
     for (std::size_t i = 0; i < mems.size() && ma.size() < cap; ++i) {
         const Mem& m = mems[i];
         std::string text = t.name("memory", m.m->type);
+        // LR-369: an observation of the surroundings (obs.<id>, sim/ambient) reads as what was seen
+        if (m.m->type.rfind("obs.", 0) == 0 && t.loc && t.loc->has(t.lang, "ambient.what." + m.m->type.substr(4)))
+            text = t.loc->text(t.lang, "ambient.what." + m.m->type.substr(4));
         const std::string key = "memory." + m.m->type + ".text";
         if (t.loc && t.loc->has(t.lang, key)) {
             Json p = Json::object();
