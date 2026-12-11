@@ -30,7 +30,7 @@ check_fast prints only the outcome and the first 20 errors; full logs are in
 | Dir | What | How |
 |-----|------|-----|
 | `cmake-build-sim` | sim only (`LR_SIM_ONLY=ON`): lr_sim, lr_combat, lr_sim_runner, lr_combat_tables, lr_sim_tests, lr_combat_tests, lr_sim_view. No fetches, engine, D3D12, shaders, assets. One per worktree. | `cmake --preset sim`, `cmake --build --preset sim`, `ctest --preset sim-fast` |
-| `cmake-build-windows` | full client/editor (CLion, preset `windows` in CMakeUserPresets.json). Shared, heavy: one build at a time. | `cmake --build cmake-build-windows --target <target>` |
+| `cmake-build-windows` | full client/editor (CLion, preset `windows` in CMakeUserPresets.json). Shared, heavy: one build at a time. | `cmake --build cmake-build-windows --target <target>`; the player's build (LivelyRealms-main): `tools\build_player.bat` (close game, pull main, build lr_game_2d; deps in `..\_deps`) |
 | Linux/cloud | the same sim-only build | `cmake --preset sim-linux && cmake --build --preset sim-linux && ctest --preset sim-linux-fast` |
 
 - Build only the targets you need (`--target`), never the whole full tree without a reason.
