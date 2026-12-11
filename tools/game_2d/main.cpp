@@ -788,10 +788,31 @@ void serveClient(App& a, socket_t s, bool loopback) {
 //   /api/v1/chunk?l=&cx=&cy=       a chunk of the land (level l, chunk cx, cy of that level)
 //   /api/v1/frame?ack=&fx=&fy=     the entity stream since the frame acked, round the focus (metres)
 // Commands go through /api/cmd as for every client.
+// LR-363: a UE client that leads nobody on connect (another client came first and took the village
+// head, LR-160) leads a free person: the one an away player's left to its own life, else the head
+// of the village if no player leads them. Nobody if neither is free (the sim refuses a taken one).
+void leadSomeoneFree(App& a, int player) {
+    World& w = *a.world;
+    if (player <= 0 || c2::controlledBy(w, player) != kNone) return;
+    auto take = [&](EntityId id) {
+        if (id == kNone) return false;
+        Command c;
+        c.source = "player:" + std::to_string(player);
+        c.type = "take_control";
+        c.args = {{"id", id}, {"player", player}};
+        return w.applyNow(c).result.empty();
+    };
+    for (const auto& p : a.lobby.all())
+        if (p.id != player && p.released && take(p.lastLed)) return;
+    for (const auto& [sid, st] : w.settlements())
+        if (st.mode == "full" && take(mandateHolder(w, sid))) return;
+}
+
 void serveView(App& a, Reply& s, const std::string& path) {
     const std::string bin = "application/octet-stream";
     const int player = a.text.player;
     if (path.rfind("/api/v1/hello", 0) == 0) {
+        leadSomeoneFree(a, player);
         // the pace of x1 (hud_v2.json normal_tps, as the window reads it): the client's walk scales from it
         static const float normalTps = [&a] {
             try {
