@@ -110,3 +110,9 @@ UI крафта по выбору пользователя (`gdd/ui/CRAFT_UI_VAR
 клиента. Глифы и цвета в данных: `content/sprites_2d/map2d.json` (`glyph_ground`, `objects[].glyph/colour`,
 блок `ascii`), строки `content/loc/*/ui2d_ascii.json`; страница `tools/game_2d/web/ascii.*` читается с
 диска на каждый запрос. Клавиши: `?` на странице. Тест: `lr_sim_tests lr_client2d_ascii`.
+
+LR-369: панели раскладывает `tools/game_2d/web/ascii_panels.js` (чистый JS, без DOM) колонками фиксированной
+ширины в символах: заголовки секций с линейкой, таблицы с шапкой, шкалы `█░` (знаковые с `│`), тона
+good/warn/bad. Ширина панели `< >` (36–120 символов, запоминается). Вмещаемость и выравнивание проверяет
+`node tests/ascii_panels_test.js .` (ctest `lr_ascii_panels`, слой fast) на снимках `tests/data/ascii/*.json`
+при ширинах 36–100, ru и en; новые данные панели — пересними снимок с живого сервера.
