@@ -96,6 +96,15 @@ for (const lang of ['ru', 'en']) {
       talk: checkDoc('talk', P.talk(talk, talkItems, 0, 9, me, L, W), W),
       empty: checkDoc('empty', P.person(null, L, W), W) + checkDoc('empty mind', P.mind(null, L, W), W),
     };
+    // LR-370: every menu row on the page carries its index for a click, the first page 0..8
+    {
+      const html = P.toHTML(P.menuPanel(L('ui2d.ascii.tab.acts'), actItems, 0, 9, L, W));
+      const picks = new Set([...html.matchAll(/data-pick="(\d+)"/g)].map(m => Number(m[1])));
+      const want = Math.min(9, actItems.length);
+      check(picks.size === want && [...picks].every(i => i >= 0 && i < want), `acts: ${picks.size} clickable rows of ${want} at W=${W}`);
+      const off = actItems.slice(0, 9).find(m => m.off && m.why);
+      if (off) check(html.includes(`title="${off.why.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}"`), `acts: a closed act tells why on hover`);
+    }
     if (W === 100 && lang === 'ru') {
       // what the data holds is on screen (wide enough that nothing is cut)
       const flat = s => s.replace(/\s+/g, ' ');
