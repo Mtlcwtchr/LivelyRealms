@@ -44,7 +44,7 @@ v::Frame decoded(const std::string& bytes) {
 
 TEST(lr_view_proto_roundtrip) {
     v::Hello h;
-    h.worldSizeM = 12000, h.seed = 42, h.tick = 1234567, h.ticksPerDay = 144, h.minutesPerTick = 10;
+    h.worldSizeM = 12000, h.seed = 42, h.tick = 1234567, h.ticksPerDay = 144, h.minutesPerTick = 10, h.normalTicksPerSecond = 0.05f;
     h.setting = "dark", h.playerId = 3, h.me = 77, h.groundNames = {"grass", "road"};
     const std::string hb = v::encodeHello(h);
     v::Hello h2;
@@ -53,6 +53,7 @@ TEST(lr_view_proto_roundtrip) {
     CHECK_EQ(h2.tick, h.tick);
     CHECK_EQ(h2.setting, h.setting);
     CHECK_EQ(h2.me, h.me);
+    CHECK(std::fabs(h2.normalTicksPerSecond - 0.05f) < 1e-6f);
     CHECK_EQ(h2.groundNames.size(), std::size_t(2));
 
     v::Chunk c;

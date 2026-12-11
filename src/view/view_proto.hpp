@@ -61,6 +61,7 @@ struct Hello {
     std::uint64_t tick = 0;
     std::uint32_t ticksPerDay = 0;
     float minutesPerTick = 0;
+    float normalTicksPerSecond = 0;   // the pace of x1: a client scales its walk by now / this
     std::string setting;
     std::uint32_t playerId = 0, me = 0;
     std::vector<std::string> groundNames;   // index = the ground byte of a chunk
@@ -243,6 +244,7 @@ inline std::string encodeHello(const Hello& h) {
     w.var(h.tick);
     w.var(h.ticksPerDay);
     w.f32(h.minutesPerTick);
+    w.f32(h.normalTicksPerSecond);
     w.str(h.setting);
     w.var(h.playerId);
     w.var(h.me);
@@ -263,6 +265,7 @@ inline bool decodeHello(const std::uint8_t* p, std::size_t n, Hello& h) {
     h.tick = r.var();
     h.ticksPerDay = std::uint32_t(r.var());
     h.minutesPerTick = r.f32();
+    h.normalTicksPerSecond = r.f32();
     h.setting = r.str();
     h.playerId = std::uint32_t(r.var());
     h.me = std::uint32_t(r.var());

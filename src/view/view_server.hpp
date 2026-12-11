@@ -53,7 +53,7 @@ public:
 
     StreamLod lod;
 
-    Hello hello(const sim::World& w, int playerId) const;
+    Hello hello(const sim::World& w, int playerId, float normalTicksPerSecond) const;
     // A chunk's bytes (cached). Level 0 has heights, ground, nature; higher levels heights and ground.
     const std::string& chunk(const sim::World& w, const LandRules& rules, int level, int cx, int cy);
     // One frame for a player whose client applied frame `ack` and looks at (fx, fy).

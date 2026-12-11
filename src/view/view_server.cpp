@@ -60,13 +60,14 @@ std::uint32_t ViewServer::intern(const std::string& s) {
     return id;
 }
 
-Hello ViewServer::hello(const World& w, int playerId) const {
+Hello ViewServer::hello(const World& w, int playerId, float normalTicksPerSecond) const {
     Hello h;
     h.worldSizeM = float(w.map().sizeM);
     h.seed = w.seed();
     h.tick = w.now();
     h.ticksPerDay = std::uint32_t(sim::kTicksPerDay);
     h.minutesPerTick = 24.0f * 60.0f / float(sim::kTicksPerDay);
+    h.normalTicksPerSecond = normalTicksPerSecond;
     h.setting = sim::data::setting();
     h.playerId = std::uint32_t(std::max(0, playerId));
     h.me = client2d::controlledBy(w, playerId);

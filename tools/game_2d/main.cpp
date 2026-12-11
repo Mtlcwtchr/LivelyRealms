@@ -792,7 +792,15 @@ void serveView(App& a, Reply& s, const std::string& path) {
     const std::string bin = "application/octet-stream";
     const int player = a.text.player;
     if (path.rfind("/api/v1/hello", 0) == 0) {
-        respond(s, 200, bin, lr::view::encodeHello(a.view.hello(*a.world, player)));
+        // the pace of x1 (hud_v2.json normal_tps, as the window reads it): the client's walk scales from it
+        static const float normalTps = [&a] {
+            try {
+                return float(lr::sim::loadJsonFile(a.root + "/content/ui/hud_v2.json").value("normal_tps", 0.05));
+            } catch (...) {
+                return 0.05f;
+            }
+        }();
+        respond(s, 200, bin, lr::view::encodeHello(a.view.hello(*a.world, player, normalTps)));
     } else if (path.rfind("/api/v1/chunk", 0) == 0) {
         if (!a.viewNature) a.viewNature = std::make_unique<c2::NatureLandSource>(a.spritesDir);
         lr::view::LandRules rules;
