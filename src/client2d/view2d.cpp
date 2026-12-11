@@ -477,4 +477,7 @@ void needsJson(const World& w, const ViewText& t, const Character& c, Json& need
     }
 }
 
+std::string actIdOf(const Character& c) { return actId(c); }
+std::string heldItemOf(const World& w, const Character& c) { return heldOf(w, c); }
+
 } // namespace lr::client2d

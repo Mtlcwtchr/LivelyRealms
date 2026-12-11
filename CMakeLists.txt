@@ -512,8 +512,12 @@ target_compile_definitions(lr_llm_dataset PRIVATE LR_SIM_SOURCE_DIR="${CMAKE_SOU
 add_executable(lr_llm_talk tools/llm/llm_talk.cpp)
 target_link_libraries(lr_llm_talk PRIVATE lr_client2d asr_warnings)
 target_compile_definitions(lr_llm_talk PRIVATE LR_SIM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+# LR-363 (U1): the view protocol for the UE client (src/view: view_proto.hpp is header-only, read by LRBridge)
+add_library(lr_view STATIC src/view/view_server.cpp)
+target_include_directories(lr_view PUBLIC src)
+target_link_libraries(lr_view PUBLIC lr_client2d PRIVATE asr_warnings)
 add_executable(lr_game_2d tools/game_2d/main.cpp tools/game_2d/net2d.cpp tools/game_2d/llm_net.cpp)   # LR-160: net2d - the client side of multiplayer; LR-298: llm_net
-target_link_libraries(lr_game_2d PRIVATE lr_client2d asr_warnings)
+target_link_libraries(lr_game_2d PRIVATE lr_client2d lr_view asr_warnings)
 if(WIN32)
     target_link_libraries(lr_game_2d PRIVATE ws2_32 winhttp)
 endif()
@@ -931,7 +935,8 @@ if(ASR_BUILD_TESTS)
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_mixture.cpp)      # LR-282
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_part_recipe.cpp)  # LR-281
     target_include_directories(lr_sim_tests PRIVATE src tests)
-    target_link_libraries(lr_sim_tests PRIVATE lr_sim lr_client2d asr_warnings)
+    target_link_libraries(lr_sim_tests PRIVATE lr_sim lr_client2d lr_view asr_warnings)
+    target_sources(lr_sim_tests PRIVATE tests/test_lr_view_proto.cpp)   # LR-363: the view protocol for the UE client
     target_compile_definitions(lr_sim_tests PRIVATE LR_SIM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     # The suite is split by test name: the long multi-year worlds (cmake/test_labels.cmake)
     # run as lr_sim_slow, label "full"; the rest is lr_sim, label "fast".

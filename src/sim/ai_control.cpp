@@ -27,7 +27,7 @@ namespace lr::sim {
 namespace {
 
 constexpr double kSteerMaxStepM = 25.0; // a hard sprint for a few seconds of real time
-constexpr double kSteerTickBudget = 2.0; // LR-128: steps of kSteerMaxStepM a tick may hold in all
+constexpr double kSteerTickBudget = 6.0; // LR-128: steps of kSteerMaxStepM a tick may hold in all; LR-363: 150 m = a sprint of ~7 m/s through the 20 s of a tick at x1
 
 int playerOf(const Command& cmd) {
     if (cmd.args.contains("player")) return cmd.args["player"].get<int>();

@@ -1,0 +1,216 @@
+// LR-363 (U1): the view protocol for the UE client (src/view): messages read back as written, a
+// reader refuses broken bytes, chunks carry the relief's heights at every level, the entity stream
+// sends a keyframe first and then only what changed, drops what went out of reach, starts over when
+// a frame was lost, and stays within its time budget.
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <string>
+
+#include "client2d/grid2d.hpp"
+#include "framework.hpp"
+#include "sim/relief.hpp"
+#include "sim/worldgen.hpp"
+#include "view/view_proto.hpp"
+#include "view/view_server.hpp"
+
+using namespace lr::sim;
+namespace v = lr::view;
+namespace c2 = lr::client2d;
+
+namespace {
+
+const std::string kRoot = LR_SIM_SOURCE_DIR;
+
+const std::uint8_t* bytesOf(const std::string& s) { return reinterpret_cast<const std::uint8_t*>(s.data()); }
+
+World& viewWorld() {
+    static const Content content = Content::load(kRoot + "/content/ai");
+    static World w = [] {
+        Json cfg = loadJsonFile(kRoot + "/content/sim/test_world.json");
+        cfg["village_plan"] = true;
+        return makeTestWorld(content, cfg, 7);
+    }();
+    return w;
+}
+
+v::Frame decoded(const std::string& bytes) {
+    v::Frame f;
+    CHECK(v::decodeFrame(bytesOf(bytes), bytes.size(), f));
+    return f;
+}
+
+} // namespace
+
+TEST(lr_view_proto_roundtrip) {
+    v::Hello h;
+    h.worldSizeM = 12000, h.seed = 42, h.tick = 1234567, h.ticksPerDay = 144, h.minutesPerTick = 10;
+    h.setting = "dark", h.playerId = 3, h.me = 77, h.groundNames = {"grass", "road"};
+    const std::string hb = v::encodeHello(h);
+    v::Hello h2;
+    CHECK(v::decodeHello(bytesOf(hb), hb.size(), h2));
+    CHECK_EQ(h2.seed, h.seed);
+    CHECK_EQ(h2.tick, h.tick);
+    CHECK_EQ(h2.setting, h.setting);
+    CHECK_EQ(h2.me, h.me);
+    CHECK_EQ(h2.groundNames.size(), std::size_t(2));
+
+    v::Chunk c;
+    c.level = 2, c.cx = -3, c.cy = 5;
+    c.heights.resize(std::size_t(v::kChunkSamples) * v::kChunkSamples);
+    for (std::size_t i = 0; i < c.heights.size(); ++i) c.heights[i] = 100.0f + float(i % 97) * 0.37f;
+    c.ground.assign(std::size_t(v::kChunkCells) * v::kChunkCells, 3);
+    c.natureArt = {"tree_a", "rock_b"};
+    c.nature = {{0, 1.25f, 63.5f, 1.5f, 1}, {1, 32.0f, 0.0f, 0.75f, 2}};
+    const std::string cb = v::encodeChunk(c);
+    v::Chunk c2;
+    CHECK(v::decodeChunk(bytesOf(cb), cb.size(), c2));
+    CHECK_EQ(c2.level, c.level);
+    CHECK_EQ(c2.cx, c.cx);
+    CHECK_EQ(c2.cy, c.cy);
+    CHECK_EQ(c2.heights.size(), c.heights.size());
+    for (std::size_t i = 0; i < c.heights.size(); ++i) CHECK(std::fabs(c2.heights[i] - c.heights[i]) <= 0.006f);
+    CHECK(c2.ground == c.ground);
+    CHECK_EQ(c2.nature.size(), std::size_t(2));
+    CHECK(std::fabs(c2.nature[0].y - 63.5f) < 0.011f);
+    CHECK(std::fabs(c2.nature[1].scale - 0.75f) < 0.02f);
+    CHECK_EQ(c2.natureArt[c2.nature[1].art], std::string("rock_b"));
+
+    v::Frame f;
+    f.seq = 9, f.keyframe = true, f.tick = 55, f.ticksPerSecond = 0.5f, f.me = 4, f.landEpoch = 2;
+    f.stringsBase = 0, f.strings = {"", "human", "Walk"};
+    v::EntityRecord e;
+    e.id = 4, e.fields = v::fieldAll, e.species = 1, e.sex = 'f', e.age = 30, e.worn = {1, 2};
+    e.x = 1000.5f, e.y = 2000.25f, e.z = 33.0f, e.yaw = 1.0f, e.state = 2, e.progress = 0.5f;
+    e.flags = v::flagAlive | v::flagMe, e.health = 0.8f;
+    v::EntityRecord gone;
+    gone.id = 8, gone.removed = true;
+    f.entities = {e, gone};
+    const std::string fb = v::encodeFrame(f);
+    const v::Frame f2 = decoded(fb);
+    CHECK_EQ(f2.seq, f.seq);
+    CHECK(f2.keyframe);
+    CHECK_EQ(f2.strings.size(), std::size_t(3));
+    CHECK_EQ(f2.entities.size(), std::size_t(2));
+    CHECK_EQ(f2.entities[0].worn.size(), std::size_t(2));
+    CHECK(std::fabs(f2.entities[0].yaw - 1.0f) < 0.001f);
+    CHECK(std::fabs(f2.entities[0].health - 0.8f) < 0.01f);
+    CHECK(f2.entities[1].removed);
+
+    // broken bytes are refused, never read past the end
+    for (std::size_t cut = 0; cut < fb.size(); cut += 3) {
+        v::Frame bad;
+        CHECK(!v::decodeFrame(bytesOf(fb), cut, bad));
+    }
+    std::string garbage = fb;
+    garbage[0] = 'X';
+    v::Frame bad;
+    CHECK(!v::decodeFrame(bytesOf(garbage), garbage.size(), bad));
+    std::string huge = fb.substr(0, 5) + std::string(1, char(0xFF)) + std::string(9, char(0xFF));
+    CHECK(!v::decodeFrame(bytesOf(huge), huge.size(), bad));
+}
+
+TEST(lr_view_chunks_follow_the_relief) {
+    World& w = viewWorld();
+    v::ViewServer server;
+    const c2::GroundRules ground = c2::GroundRules::defaults();
+    v::LandRules rules;
+    rules.ground = &ground;
+    const Relief* rel = relief(w);
+    const int mid = int(w.map().sizeM / 2 / v::kChunkCells);
+    for (int level : {0, 3}) {
+        const auto t0 = std::chrono::steady_clock::now();
+        const std::string& bytes = server.chunk(w, rules, level, mid >> level, mid >> level);
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        std::printf("  chunk level %d: %zu bytes, %.2f ms\n", level, bytes.size(), ms);
+        v::Chunk c;
+        CHECK(v::decodeChunk(bytesOf(bytes), bytes.size(), c));
+        CHECK_EQ(c.heights.size(), std::size_t(v::kChunkSamples) * v::kChunkSamples);
+        CHECK_EQ(c.ground.size(), std::size_t(v::kChunkCells) * v::kChunkCells);
+        const int step = 1 << level;
+        const double x0 = double(c.cx) * v::kChunkCells * step, y0 = double(c.cy) * v::kChunkCells * step;
+        for (int i : {0, 17, 64}) {
+            const double want = rel ? rel->heightAt({x0 + i * step, y0 + (64 - i) * step}) : 0.0;
+            CHECK(std::fabs(c.heights[std::size_t((64 - i) * v::kChunkSamples + i)] - want) < 0.05);
+        }
+        for (auto g : c.ground) CHECK(g < c2::groundNames().size());
+    }
+    // asked again: the same bytes from the cache
+    const std::string& again = server.chunk(w, rules, 3, mid >> 3, mid >> 3);
+    CHECK(!again.empty());
+    CHECK_EQ(server.cachedChunks(), std::size_t(2));
+}
+
+TEST(lr_view_stream_sends_changes_only) {
+    World& w = viewWorld();
+    v::ViewServer server;
+    CHECK(!w.characters().empty());
+    if (w.characters().empty()) return;
+    // look at the first person: they and their neighbours are in reach
+    const Vec2 focus = w.characters().begin()->second.pos;
+
+    auto t0 = std::chrono::steady_clock::now();
+    v::Frame k = decoded(v::encodeFrame(server.frame(w, 1, 0, focus.x, focus.y, 1.0f)));
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    std::printf("  keyframe: %zu entities, %zu strings, %.2f ms\n", k.entities.size(), k.strings.size(), ms);
+    CHECK(k.keyframe);
+    CHECK(!k.entities.empty());
+    CHECK_EQ(k.stringsBase, 0u);
+    for (const auto& e : k.entities) {
+        CHECK(!e.removed);
+        CHECK_EQ(e.fields, std::uint32_t(v::fieldAll));
+        CHECK(e.species < k.strings.size());
+    }
+
+    // nothing happened: the next frame says nothing
+    v::Frame quiet = decoded(v::encodeFrame(server.frame(w, 1, k.seq, focus.x, focus.y, 1.0f)));
+    CHECK(!quiet.keyframe);
+    CHECK_EQ(quiet.entities.size(), std::size_t(0));
+    CHECK_EQ(quiet.strings.size(), std::size_t(0));
+
+    // someone near walks a few metres and turns: only their place and facing go out
+    Character& walker = w.characters().begin()->second;
+    walker.pos.x += 3.0;
+    walker.facing = {-walker.facing.y, walker.facing.x};
+    v::Frame moved = decoded(v::encodeFrame(server.frame(w, 1, quiet.seq, focus.x, focus.y, 1.0f)));
+    CHECK(!moved.keyframe);
+    std::size_t partial = 0;
+    for (const auto& e : moved.entities)
+        if (!e.removed && e.fields != v::fieldAll) ++partial;
+    CHECK_EQ(moved.entities.size(), std::size_t(1));
+    CHECK_EQ(partial, std::size_t(1));
+    if (!moved.entities.empty()) {
+        CHECK(moved.entities[0].fields & v::fieldPos);
+        CHECK(!(moved.entities[0].fields & v::fieldLook));
+    }
+
+    // the focus goes far away: everything sent is removed
+    v::Frame away = decoded(v::encodeFrame(server.frame(w, 1, moved.seq, focus.x + 5000, focus.y + 5000, 1.0f)));
+    std::size_t removed = 0;
+    for (const auto& e : away.entities) removed += e.removed ? 1 : 0;
+    CHECK(removed > 0);
+
+    // a lost frame (the client acks an old one): a keyframe again, strings from the start
+    v::Frame lost = decoded(v::encodeFrame(server.frame(w, 1, moved.seq, focus.x, focus.y, 1.0f)));
+    CHECK(lost.keyframe);
+    CHECK_EQ(lost.stringsBase, 0u);
+
+    // another player has a session of their own
+    v::Frame other = decoded(v::encodeFrame(server.frame(w, 2, 0, focus.x, focus.y, 1.0f)));
+    CHECK(other.keyframe);
+
+    // budget: the frame asked 10 times a second (a delta) well under a millisecond; a keyframe
+    // (a client joins or lost a frame) a few
+    std::uint64_t seq = server.frame(w, 3, 0, focus.x, focus.y, 1.0f).seq;
+    t0 = std::chrono::steady_clock::now();
+    for (int i = 0; i < 50; ++i) seq = server.frame(w, 3, seq, focus.x, focus.y, 1.0f).seq;
+    const double delta = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() / 50.0;
+    t0 = std::chrono::steady_clock::now();
+    for (int i = 0; i < 10; ++i) server.frame(w, 4, 0, focus.x, focus.y, 1.0f);
+    const double key = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() / 10.0;
+    std::printf("  frame build: delta %.3f ms, keyframe %.3f ms (%zu people, %zu things in the world)\n", delta, key,
+                w.characters().size(), w.objects().size());
+    CHECK(delta < 5.0);
+    CHECK(key < 30.0);
+}
+
