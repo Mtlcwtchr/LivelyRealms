@@ -1,6 +1,6 @@
 """AL-68: Skyrim trees and bushes as dev stand-ins for the terrain core's foliage.
 
-    python foliage.py [--data <Skyrim SE Data>] [--repo D:/AlteraGame/altera]
+    python foliage.py [--data <Skyrim SE Data>] [--repo D:/Projects/LivelyRealms/LivelyRealms]
 
 For every model content/config/terrain_core/foliage.json scatters, takes a
 vanilla Skyrim tree or plant (LAYERS below, cycled over the layer's models),
@@ -165,7 +165,7 @@ def build(lib, nif_path, height, tint):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', default='D:/Steam/steamapps/common/Skyrim Special Edition/Data')
-    ap.add_argument('--repo', default='D:/AlteraGame/altera')
+    ap.add_argument('--repo', default='D:/Projects/LivelyRealms/LivelyRealms')
     a = ap.parse_args()
     cfg = json.load(open(os.path.join(a.repo, 'content/config/terrain_core/foliage.json'), encoding='utf-8'))
     src = os.path.join(a.repo, 'assets', 'terrain_core', 'foliage')

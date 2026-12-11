@@ -1,6 +1,6 @@
 """AL-70: dev-only Skyrim people on Skyrim's OWN skeleton, skinning and animations.
 
-    python people_native.py [--data <Skyrim SE Data>] [--repo D:/AlteraGame/altera] [--weight 0.4]
+    python people_native.py [--data <Skyrim SE Data>] [--repo D:/Projects/LivelyRealms/LivelyRealms] [--weight 0.4]
 
 Why: AL-11 (actors.py) bent the Skyrim meshes onto our UAL rig. Every Skyrim bone was
 turned to lie along the UAL bone; the pelvis bone of Skyrim points almost backwards
@@ -433,7 +433,7 @@ def write_aanim(path, nj, table, blob):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', default='D:/Steam/steamapps/common/Skyrim Special Edition/Data')
-    ap.add_argument('--repo', default='D:/AlteraGame/altera')
+    ap.add_argument('--repo', default='D:/Projects/LivelyRealms/LivelyRealms')
     ap.add_argument('--weight', type=float, default=0.4, help='Skyrim NPC weight: 0 thin, 1 heavy')
     ap.add_argument('--no-clips', action='store_true')
     ap.add_argument('--only-clips', default='', help='comma list of clip names (debug)')

@@ -1,6 +1,6 @@
 """AL-11: dev-only Skyrim people and beasts on OUR rigs, so the baked clips play on them.
 
-    python actors.py [--data <Skyrim SE Data>] [--repo D:/AlteraGame/altera] [--only people|hens|...]
+    python actors.py [--data <Skyrim SE Data>] [--repo D:/Projects/LivelyRealms/LivelyRealms] [--only people|hens|...]
 
 The game's clips (people.aanim, beasts/<sp>.aanim) are made for our skeletons, so a
 Skyrim body cannot bring its own rig. Each stand-in is moved onto the rig of the
@@ -538,7 +538,7 @@ def preview(sets, path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', default='D:/Steam/steamapps/common/Skyrim Special Edition/Data')
-    ap.add_argument('--repo', default='D:/AlteraGame/altera')
+    ap.add_argument('--repo', default='D:/Projects/LivelyRealms/LivelyRealms')
     ap.add_argument('--only', default='')
     a = ap.parse_args()
     here = os.path.dirname(os.path.abspath(__file__))

@@ -1,6 +1,6 @@
 """AL-68: Skyrim grass as a dev stand-in for the terrain core's grass sprites.
 
-    python grass.py [--data <Skyrim SE Data>] [--repo D:/AlteraGame/altera]
+    python grass.py [--data <Skyrim SE Data>] [--repo D:/Projects/LivelyRealms/LivelyRealms]
 
 The grass cover (src/terrain_core/grass.cpp) draws 18 sprites, 14 grass then 4
 flowering, tinted by the ground's colour in the shader, so they are wanted
@@ -65,7 +65,7 @@ def sprite(lib, tex, part, S=256):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', default='D:/Steam/steamapps/common/Skyrim Special Edition/Data')
-    ap.add_argument('--repo', default='D:/AlteraGame/altera')
+    ap.add_argument('--repo', default='D:/Projects/LivelyRealms/LivelyRealms')
     a = ap.parse_args()
     out = os.path.join(a.repo, 'assets', 'terrain_core', 'grass', 'skyrim')
     os.makedirs(out, exist_ok=True)

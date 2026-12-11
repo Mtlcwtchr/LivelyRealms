@@ -6,7 +6,7 @@ Writes assets/lr_game/ui/icons.png (CELL px cells in a row) and icons.json {name
 import json, math, os, re, sys
 from PIL import Image, ImageDraw
 
-REPO = sys.argv[1] if len(sys.argv) > 1 else 'D:/AlteraGame/altera'
+REPO = sys.argv[1] if len(sys.argv) > 1 else 'D:/Projects/LivelyRealms/LivelyRealms'
 OUT = os.path.join(REPO, 'assets/lr_game/ui')
 CELL, SS = 48, 4   # cell px, supersampling
 

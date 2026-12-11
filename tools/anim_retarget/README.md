@@ -5,7 +5,7 @@ Animation Library rig (the rig of our characters) and writes one GLB per clip to
 `content/animations/humanoid_ual/clips/`, plus `manifest.json` and `GAPS.md` there.
 No engine code; Blender 5.2 headless.
 
-Sources (unpacked to a work folder, e.g. `D:/AlteraGame/_anim_src`, from the zips in Downloads):
+Sources (unpacked to a work folder, e.g. `D:/Projects/LivelyRealms/_anim_src`, from the zips in Downloads):
 
 | family | packs | how it is read |
 |---|---|---|

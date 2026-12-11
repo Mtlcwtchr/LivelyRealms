@@ -1,6 +1,6 @@
 """AL-11: dev-only Skyrim textures for the build kit, the ground and the sky.
 
-    python world_tex.py [--data <Skyrim SE Data>] [--repo D:/AlteraGame/altera]
+    python world_tex.py [--data <Skyrim SE Data>] [--repo D:/Projects/LivelyRealms/LivelyRealms]
 
 Writes (all git-ignored, read in place of ours when present, so deleting them
 brings our own art back):
@@ -223,7 +223,7 @@ def sky(lib, repo, report):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', default='D:/Steam/steamapps/common/Skyrim Special Edition/Data')
-    ap.add_argument('--repo', default='D:/AlteraGame/altera')
+    ap.add_argument('--repo', default='D:/Projects/LivelyRealms/LivelyRealms')
     ap.add_argument('--only', default='kit,ground,sky', help='comma list of kit, ground, sky')
     a = ap.parse_args()
     lib = Library(a.data)

@@ -77,7 +77,7 @@ def draw(a, look, P, uvcol, view, size=360):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('out')
-    ap.add_argument('--repo', default='D:/AlteraGame/altera')
+    ap.add_argument('--repo', default='D:/Projects/LivelyRealms/LivelyRealms')
     ap.add_argument('--clips', default='')
     ap.add_argument('--looks', default='0,4')
     ap.add_argument('--t', default='0.0')
