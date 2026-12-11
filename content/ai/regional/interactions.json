@@ -1823,6 +1823,282 @@
    ],
    "duration": 1,
    "cost": 1
+  },
+  {
+   "id": "make_steel_bar",
+   "category": "work",
+   "target": "object:forge",
+   "pre": [
+    "knows:smithing",
+    "has:hammer",
+    "has:iron_bar>=2",
+    "has:charcoal>=3"
+   ],
+   "eff": [
+    "has:iron_bar-2",
+    "has:charcoal-3",
+    "has:steel_bar+1",
+    "skill:smithing+0.02",
+    "moodlet:made_something"
+   ],
+   "duration": 16,
+   "cost": 16,
+   "fsm": "Work",
+   "legal": [],
+   "visibility": "public",
+   "from_target": true,
+   "reserve": true
+  },
+  {
+   "id": "make_longsword",
+   "category": "work",
+   "target": "object:forge",
+   "pre": [
+    "knows:smithing",
+    "knows:craft_steel",
+    "has:hammer",
+    "has:steel_bar>=3",
+    "has:charcoal>=2"
+   ],
+   "eff": [
+    "has:steel_bar-3",
+    "has:charcoal-2",
+    "has:longsword+1",
+    "skill:smithing+0.03",
+    "moodlet:made_something"
+   ],
+   "duration": 26,
+   "cost": 26,
+   "fsm": "Work",
+   "legal": [],
+   "visibility": "public",
+   "from_target": true,
+   "reserve": true
+  },
+  {
+   "id": "make_warhammer",
+   "category": "work",
+   "target": "object:forge",
+   "pre": [
+    "knows:smithing",
+    "knows:craft_steel",
+    "has:hammer",
+    "has:steel_bar>=2",
+    "has:charcoal>=2"
+   ],
+   "eff": [
+    "has:steel_bar-2",
+    "has:charcoal-2",
+    "has:warhammer+1",
+    "skill:smithing+0.03",
+    "moodlet:made_something"
+   ],
+   "duration": 22,
+   "cost": 22,
+   "fsm": "Work",
+   "legal": [],
+   "visibility": "public",
+   "from_target": true,
+   "reserve": true
+  },
+  {
+   "id": "make_halberd",
+   "category": "work",
+   "target": "object:forge",
+   "pre": [
+    "knows:smithing",
+    "knows:craft_steel",
+    "has:hammer",
+    "has:steel_bar>=2",
+    "has:charcoal>=2"
+   ],
+   "eff": [
+    "has:steel_bar-2",
+    "has:charcoal-2",
+    "has:halberd+1",
+    "skill:smithing+0.03",
+    "moodlet:made_something"
+   ],
+   "duration": 22,
+   "cost": 22,
+   "fsm": "Work",
+   "legal": [],
+   "visibility": "public",
+   "from_target": true,
+   "reserve": true
+  },
+  {
+   "id": "make_great_helm",
+   "category": "work",
+   "target": "object:forge",
+   "pre": [
+    "knows:smithing",
+    "knows:craft_steel",
+    "has:hammer",
+    "has:steel_bar>=2",
+    "has:charcoal>=2"
+   ],
+   "eff": [
+    "has:steel_bar-2",
+    "has:charcoal-2",
+    "has:great_helm+1",
+    "skill:smithing+0.03",
+    "moodlet:made_something"
+   ],
+   "duration": 22,
+   "cost": 22,
+   "fsm": "Work",
+   "legal": [],
+   "visibility": "public",
+   "from_target": true,
+   "reserve": true
+  },
+  {
+   "id": "make_plate_armour",
+   "category": "work",
+   "target": "object:forge",
+   "pre": [
+    "knows:smithing",
+    "knows:craft_steel",
+    "has:hammer",
+    "has:steel_bar>=6",
+    "has:charcoal>=2"
+   ],
+   "eff": [
+    "has:steel_bar-6",
+    "has:charcoal-2",
+    "has:plate_armour+1",
+    "skill:smithing+0.03",
+    "moodlet:made_something"
+   ],
+   "duration": 38,
+   "cost": 38,
+   "fsm": "Work",
+   "legal": [],
+   "visibility": "public",
+   "from_target": true,
+   "reserve": true
+  },
+  {
+   "id": "make_kirtle",
+   "category": "work",
+   "target": "self",
+   "pre": [
+    "knows:weaving",
+    "has:cloth>=2"
+   ],
+   "eff": [
+    "has:cloth-2",
+    "has:kirtle+1",
+    "skill:weaving+0.02",
+    "moodlet:made_something"
+   ],
+   "duration": 10,
+   "cost": 10,
+   "fsm": "Work",
+   "legal": [],
+   "visibility": "private"
+  },
+  {
+   "id": "make_surcoat",
+   "category": "work",
+   "target": "self",
+   "pre": [
+    "knows:weaving",
+    "has:cloth>=2"
+   ],
+   "eff": [
+    "has:cloth-2",
+    "has:surcoat+1",
+    "skill:weaving+0.02",
+    "moodlet:made_something"
+   ],
+   "duration": 10,
+   "cost": 10,
+   "fsm": "Work",
+   "legal": [],
+   "visibility": "private"
+  },
+  {
+   "id": "make_hooded_cloak",
+   "category": "work",
+   "target": "self",
+   "pre": [
+    "knows:weaving",
+    "has:cloth>=3"
+   ],
+   "eff": [
+    "has:cloth-3",
+    "has:hooded_cloak+1",
+    "skill:weaving+0.02",
+    "moodlet:made_something"
+   ],
+   "duration": 10,
+   "cost": 10,
+   "fsm": "Work",
+   "legal": [],
+   "visibility": "private"
+  },
+  {
+   "id": "make_kite_shield",
+   "category": "work",
+   "target": "self",
+   "pre": [
+    "knows:carpentry",
+    "knows:craft_steel",
+    "has:plank>=2",
+    "has:leather>=1"
+   ],
+   "eff": [
+    "has:plank-2",
+    "has:leather-1",
+    "has:kite_shield+1",
+    "skill:carpentry+0.02",
+    "moodlet:made_something"
+   ],
+   "duration": 12,
+   "cost": 12,
+   "fsm": "Work",
+   "legal": [],
+   "visibility": "private"
+  },
+  {
+   "id": "make_candle",
+   "category": "work",
+   "target": "self",
+   "pre": [
+    "has:beeswax>=1"
+   ],
+   "eff": [
+    "has:beeswax-1",
+    "has:candle+2",
+    "moodlet:made_something"
+   ],
+   "duration": 4,
+   "cost": 4,
+   "fsm": "Work",
+   "legal": [],
+   "visibility": "private"
+  },
+  {
+   "id": "make_holy_symbol",
+   "category": "work",
+   "target": "self",
+   "pre": [
+    "knows:carpentry",
+    "has:log>=1"
+   ],
+   "eff": [
+    "has:log-1",
+    "has:holy_symbol+1",
+    "skill:carpentry+0.01",
+    "moodlet:made_something"
+   ],
+   "duration": 6,
+   "cost": 6,
+   "fsm": "Work",
+   "legal": [],
+   "visibility": "private"
   }
  ]
 }

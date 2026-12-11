@@ -1,0 +1,122 @@
+{
+ "_doc": "LR-366: лики Сил (формат content/pantheon/liks): Старая кровь.",
+ "belt": "fenmarch",
+ "liks": [
+  {
+   "id": "vyrna",
+   "power": "underworld",
+   "also": [
+    "fate",
+    "harvest",
+    "love"
+   ],
+   "character": {
+    "wrath": 0.6,
+    "mercy": 0.3,
+    "pride": 0.5,
+    "jealousy": 0.7,
+    "generosity": 0.4,
+    "cunning": 0.7,
+    "aloof": 0.7
+   },
+   "loves": [
+    "buried",
+    "rite",
+    "gave_food"
+   ],
+   "hates": [
+    "prayed_to_rival"
+   ],
+   "wants": [
+    "bread",
+    "honey",
+    "meat"
+   ],
+   "epithets": [
+    "bogmother"
+   ],
+   "rivals": [
+    "unfading"
+   ],
+   "allies": [
+    "rogach"
+   ],
+   "phase": 1
+  },
+  {
+   "id": "rogach",
+   "power": "wild",
+   "also": [
+    "moon_hunt"
+   ],
+   "character": {
+    "wrath": 0.7,
+    "mercy": 0.3,
+    "pride": 0.6,
+    "jealousy": 0.4,
+    "generosity": 0.4,
+    "cunning": 0.6,
+    "aloof": 0.6
+   },
+   "loves": [
+    "good_hunt",
+    "rite"
+   ],
+   "hates": [
+    "woodcutting"
+   ],
+   "wants": [
+    "meat",
+    "honey"
+   ],
+   "epithets": [
+    "horned"
+   ],
+   "rivals": [
+    "unfading"
+   ],
+   "allies": [
+    "vyrna"
+   ],
+   "phase": 1
+  },
+  {
+   "id": "groman",
+   "power": "sky_storm",
+   "also": [
+    "war",
+    "sea"
+   ],
+   "character": {
+    "wrath": 0.8,
+    "mercy": 0.2,
+    "pride": 0.7,
+    "jealousy": 0.5,
+    "generosity": 0.4,
+    "cunning": 0.3,
+    "aloof": 0.5
+   },
+   "loves": [
+    "oath",
+    "duel",
+    "rite"
+   ],
+   "hates": [
+    "lied",
+    "surrendered"
+   ],
+   "wants": [
+    "meat",
+    "ale"
+   ],
+   "epithets": [
+    "thunderer"
+   ],
+   "rivals": [
+    "unfading"
+   ],
+   "allies": [],
+   "phase": 1
+  }
+ ]
+}

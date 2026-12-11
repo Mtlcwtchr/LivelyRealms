@@ -5,7 +5,9 @@
  "base": "hellenic",
  "name": "ui2d.theme.forest",
  "belts": [
-  "forest"
+  "heartvale",
+  "highmark",
+  "fenmarch"
  ],
  "cultures": [],
  "words": {

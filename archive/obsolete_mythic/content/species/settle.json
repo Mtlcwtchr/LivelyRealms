@@ -1,0 +1,44 @@
+{
+ "_doc": "Какие виды живут где на старте мира (AL-114, AL-136). Состав задаёт культура: map и realm_templates ссылаются на культуру {culture, kind?, peoples?} — берётся cultures/<id>.json peoples[kind] (иначе peoples.default, иначе её вид), peoples здесь перекрывает доли. Можно и прямо {вид: доля}. map: деревня карты (kind village; мир может дать свой culture). Один вид на двор; новые жители и дети потом наследуют вид родителей (полукровки по interbreed). Как культура принимает чужаков — welcome в её файле. LR-166: пояса и их поселения — content/world/belts.json (если он есть, realm раскладывается по поясам; realm_templates здесь — запасной состав шаблона без культуры). default_race human — только база людских народов (settles: false). kin_child: чей народ у ребёнка двух людских народов (father | mother).",
+ "default_race": "human",
+ "map": {
+  "culture": "polis_hellene",
+  "kind": "village"
+ },
+ "realm_templates": {
+  "village": {
+   "culture": "polis_hellene"
+  },
+  "town": {
+   "culture": "polis_hellene"
+  },
+  "keep": {
+   "culture": "polis_hellene"
+  },
+  "monastery": {
+   "culture": "polis_hellene"
+  },
+  "bandit_camp": {
+   "culture": "polis_hellene"
+  },
+  "dwarf_hold": {
+   "culture": "dwarf_hold"
+  },
+  "elf_grove": {
+   "culture": "forest_elf"
+  },
+  "orc_hold": {
+   "culture": "steppe_rider"
+  },
+  "goblin_warren": {
+   "culture": "port_kobal"
+  },
+  "troll_den": {
+   "culture": "troll_fell"
+  },
+  "dragon_lair": {
+   "culture": "draconic"
+  }
+ },
+ "kin_child": "father"
+}

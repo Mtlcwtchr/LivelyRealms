@@ -102,87 +102,723 @@
   ]
  },
  "items": {
-  "sacrificial_cake": {"kg": 0.2, "size": [1, 1]},
-  "gold_plaque": {"kg": 0.05, "size": [1, 1]},
-  "obereg": {"kg": 0.05, "size": [1, 1]},
-  "rune_charm": {"kg": 0.05, "size": [1, 1]},
-  "arm_ring": {"kg": 0.15, "size": [1, 1]},
-  "silver_torc": {"kg": 0.3, "size": [1, 1]},
-  "scarab_amulet": {"kg": 0.05, "size": [1, 1]},
-  "kyphi": {"kg": 0.1, "size": [1, 1]},
-  "votive_figurine": {"kg": 0.2, "size": [1, 1]},
-  "kobyz": {"kg": 1.2, "size": [1, 3]},
-  "gusli": {"kg": 1.5, "size": [2, 2]},
-  "lyre": {"kg": 1.0, "size": [2, 2]},
-  "wormwood": {"kg": 0.1, "size": [1, 1]},
-  "henbane": {"kg": 0.1, "size": [1, 1]},
-  "mistletoe": {"kg": 0.1, "size": [1, 1]},
-  "mandrake": {"kg": 0.2, "size": [1, 1]},
-  "silphium": {"kg": 0.1, "size": [1, 1]},
-  "myrrh": {"kg": 0.1, "size": [1, 1]},
-  "frankincense": {"kg": 0.1, "size": [1, 1]},
-  "natron": {"kg": 1.0, "size": [1, 1]},
-  "amber": {"kg": 0.05, "size": [1, 1]},
-  "sable_fur": {"kg": 0.3, "size": [1, 2]},
-  "felt": {"kg": 0.8, "size": [2, 2]},
-  "papyrus": {"kg": 0.1, "size": [1, 1]},
-  "purple_dye": {"kg": 0.1, "size": [1, 1]},
-  "drinking_horn": {"kg": 0.3, "size": [1, 2]},
-  "kylix": {"kg": 0.3, "size": [1, 1]},
-  "amphora": {"kg": 4.0, "size": [2, 3]},
-  "kvass": {"kg": 1.0, "size": [1, 2]},
-  "kumis": {"kg": 1.0, "size": [1, 2]},
-  "barley_beer": {"kg": 1.0, "size": [1, 2]},
-  "flatbread": {"kg": 0.3, "size": [1, 1]},
-  "dates": {"kg": 0.3, "size": [1, 1]},
-  "figs": {"kg": 0.3, "size": [1, 1]},
-  "grapes": {"kg": 0.4, "size": [1, 1]},
-  "olive_oil": {"kg": 1.0, "size": [1, 2]},
-  "olives": {"kg": 0.3, "size": [1, 1]},
-  "iron_bar": {"kg": 1.0, "size": [1, 1]},
-  "bronze_ingot": {"kg": 1.0, "size": [1, 1]},
-  "composite_bow": {"kg": 0.7, "size": [1, 3]},
-  "sagaris": {"kg": 1.2, "size": [1, 3]},
-  "akinakes": {"kg": 0.6, "size": [1, 2]},
-  "bearded_axe": {"kg": 1.6, "size": [1, 3]},
-  "seax": {"kg": 0.5, "size": [1, 2]},
-  "khopesh": {"kg": 1.3, "size": [1, 3]},
-  "sling": {"kg": 0.1, "size": [1, 1]},
-  "kopis": {"kg": 1.2, "size": [1, 3]},
-  "xiphos": {"kg": 0.9, "size": [1, 3]},
-  "dory": {"kg": 2.4, "size": [1, 4]},
-  "wicker_shield": {"kg": 2.0, "size": [2, 3]},
-  "oval_shield": {"kg": 4.5, "size": [2, 3]},
-  "round_shield": {"kg": 4.0, "size": [3, 3]},
-  "hoplon": {"kg": 7.0, "size": [3, 3]},
-  "pointed_helm": {"kg": 1.6, "size": [2, 2], "wear": {"slot": "head", "layer": "helm", "bulk": 1}},
-  "nasal_helm": {"kg": 1.8, "size": [2, 2], "wear": {"slot": "head", "layer": "helm", "bulk": 1}},
-  "scale_armour": {"kg": 9.0, "size": [2, 3], "wear": {"slot": "torso", "layer": "armour", "bulk": 2}, "warmth": 0.1},
-  "crested_helm": {"kg": 2.2, "size": [2, 2], "wear": {"slot": "head", "layer": "helm", "bulk": 1}},
-  "bronze_greaves": {"kg": 2.5, "size": [2, 2], "wear": {"slot": "legs", "layer": "armour", "bulk": 1}},
-  "bronze_cuirass": {"kg": 8.0, "size": [2, 3], "wear": {"slot": "torso", "layer": "armour", "bulk": 2}},
-  "linothorax": {"kg": 4.0, "size": [2, 3], "wear": {"slot": "torso", "layer": "armour", "bulk": 2}, "warmth": 0.1},
-  "soft_boots": {"kg": 0.8, "size": [2, 2], "wear": {"slot": "feet", "layer": "shoes", "bulk": 1}, "warmth": 0.25},
-  "riding_trousers": {"kg": 0.6, "size": [2, 2], "wear": {"slot": "legs", "layer": "under", "bulk": 1}, "warmth": 0.35},
-  "felt_hood": {"kg": 0.3, "size": [1, 1], "wear": {"slot": "head", "layer": "cap", "bulk": 1}, "warmth": 0.45},
-  "kaftan": {"kg": 1.4, "size": [2, 3], "wear": {"slot": "torso", "layer": "over", "bulk": 1}, "warmth": 0.65},
-  "brooch": {"kg": 0.05, "size": [1, 1]},
-  "apron_dress": {"kg": 1.0, "size": [2, 2], "wear": {"slot": "torso", "layer": "over", "bulk": 1}, "warmth": 0.45},
-  "fur_hat": {"kg": 0.4, "size": [1, 1], "wear": {"slot": "head", "layer": "cap", "bulk": 1}, "warmth": 0.5},
-  "fur_cloak": {"kg": 2.5, "size": [2, 3], "wear": {"slot": "torso", "layer": "over", "bulk": 1}, "warmth": 0.95},
-  "flower_wreath": {"kg": 0.1, "size": [1, 1], "wear": {"slot": "head", "layer": "cap", "bulk": 1}},
-  "plaid_cloak": {"kg": 1.5, "size": [2, 3], "wear": {"slot": "torso", "layer": "over", "bulk": 1}, "warmth": 0.7},
-  "bast_shoes": {"kg": 0.3, "size": [2, 1], "wear": {"slot": "feet", "layer": "shoes", "bulk": 1}, "warmth": 0.1},
-  "sarafan": {"kg": 0.9, "size": [2, 3], "wear": {"slot": "torso", "layer": "over", "bulk": 1}, "warmth": 0.45},
-  "broad_collar": {"kg": 0.4, "size": [2, 1]},
-  "kalasiris": {"kg": 0.5, "size": [2, 2], "wear": {"slot": "torso", "layer": "under", "bulk": 1}, "warmth": 0.15},
-  "shendyt": {"kg": 0.3, "size": [2, 1], "wear": {"slot": "legs", "layer": "under", "bulk": 1}, "warmth": 0.05},
-  "petasos": {"kg": 0.3, "size": [2, 1], "wear": {"slot": "head", "layer": "cap", "bulk": 1}, "warmth": 0.05},
-  "sandals": {"kg": 0.4, "size": [2, 1], "wear": {"slot": "feet", "layer": "shoes", "bulk": 1}, "warmth": 0.05},
-  "chlamys": {"kg": 0.8, "size": [2, 2], "wear": {"slot": "torso", "layer": "over", "bulk": 1}, "warmth": 0.4},
-  "himation": {"kg": 1.2, "size": [2, 3], "wear": {"slot": "torso", "layer": "over", "bulk": 1}, "warmth": 0.55},
-  "peplos": {"kg": 0.7, "size": [2, 2], "wear": {"slot": "torso", "layer": "under", "bulk": 1}, "warmth": 0.3},
-  "chiton": {"kg": 0.5, "size": [2, 2], "wear": {"slot": "torso", "layer": "under", "bulk": 1}, "warmth": 0.25},
+  "sacrificial_cake": {
+   "kg": 0.2,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "gold_plaque": {
+   "kg": 0.05,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "obereg": {
+   "kg": 0.05,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "rune_charm": {
+   "kg": 0.05,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "arm_ring": {
+   "kg": 0.15,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "silver_torc": {
+   "kg": 0.3,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "scarab_amulet": {
+   "kg": 0.05,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "kyphi": {
+   "kg": 0.1,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "votive_figurine": {
+   "kg": 0.2,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "kobyz": {
+   "kg": 1.2,
+   "size": [
+    1,
+    3
+   ]
+  },
+  "gusli": {
+   "kg": 1.5,
+   "size": [
+    2,
+    2
+   ]
+  },
+  "lyre": {
+   "kg": 1.0,
+   "size": [
+    2,
+    2
+   ]
+  },
+  "wormwood": {
+   "kg": 0.1,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "henbane": {
+   "kg": 0.1,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "mistletoe": {
+   "kg": 0.1,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "mandrake": {
+   "kg": 0.2,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "silphium": {
+   "kg": 0.1,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "myrrh": {
+   "kg": 0.1,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "frankincense": {
+   "kg": 0.1,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "natron": {
+   "kg": 1.0,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "amber": {
+   "kg": 0.05,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "sable_fur": {
+   "kg": 0.3,
+   "size": [
+    1,
+    2
+   ]
+  },
+  "felt": {
+   "kg": 0.8,
+   "size": [
+    2,
+    2
+   ]
+  },
+  "papyrus": {
+   "kg": 0.1,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "purple_dye": {
+   "kg": 0.1,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "drinking_horn": {
+   "kg": 0.3,
+   "size": [
+    1,
+    2
+   ]
+  },
+  "kylix": {
+   "kg": 0.3,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "amphora": {
+   "kg": 4.0,
+   "size": [
+    2,
+    3
+   ]
+  },
+  "kvass": {
+   "kg": 1.0,
+   "size": [
+    1,
+    2
+   ]
+  },
+  "kumis": {
+   "kg": 1.0,
+   "size": [
+    1,
+    2
+   ]
+  },
+  "barley_beer": {
+   "kg": 1.0,
+   "size": [
+    1,
+    2
+   ]
+  },
+  "flatbread": {
+   "kg": 0.3,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "dates": {
+   "kg": 0.3,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "figs": {
+   "kg": 0.3,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "grapes": {
+   "kg": 0.4,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "olive_oil": {
+   "kg": 1.0,
+   "size": [
+    1,
+    2
+   ]
+  },
+  "olives": {
+   "kg": 0.3,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "iron_bar": {
+   "kg": 1.0,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "bronze_ingot": {
+   "kg": 1.0,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "composite_bow": {
+   "kg": 0.7,
+   "size": [
+    1,
+    3
+   ]
+  },
+  "sagaris": {
+   "kg": 1.2,
+   "size": [
+    1,
+    3
+   ]
+  },
+  "akinakes": {
+   "kg": 0.6,
+   "size": [
+    1,
+    2
+   ]
+  },
+  "bearded_axe": {
+   "kg": 1.6,
+   "size": [
+    1,
+    3
+   ]
+  },
+  "seax": {
+   "kg": 0.5,
+   "size": [
+    1,
+    2
+   ]
+  },
+  "khopesh": {
+   "kg": 1.3,
+   "size": [
+    1,
+    3
+   ]
+  },
+  "sling": {
+   "kg": 0.1,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "kopis": {
+   "kg": 1.2,
+   "size": [
+    1,
+    3
+   ]
+  },
+  "xiphos": {
+   "kg": 0.9,
+   "size": [
+    1,
+    3
+   ]
+  },
+  "dory": {
+   "kg": 2.4,
+   "size": [
+    1,
+    4
+   ]
+  },
+  "wicker_shield": {
+   "kg": 2.0,
+   "size": [
+    2,
+    3
+   ]
+  },
+  "oval_shield": {
+   "kg": 4.5,
+   "size": [
+    2,
+    3
+   ]
+  },
+  "round_shield": {
+   "kg": 4.0,
+   "size": [
+    3,
+    3
+   ]
+  },
+  "hoplon": {
+   "kg": 7.0,
+   "size": [
+    3,
+    3
+   ]
+  },
+  "pointed_helm": {
+   "kg": 1.6,
+   "size": [
+    2,
+    2
+   ],
+   "wear": {
+    "slot": "head",
+    "layer": "helm",
+    "bulk": 1
+   }
+  },
+  "nasal_helm": {
+   "kg": 1.8,
+   "size": [
+    2,
+    2
+   ],
+   "wear": {
+    "slot": "head",
+    "layer": "helm",
+    "bulk": 1
+   }
+  },
+  "scale_armour": {
+   "kg": 9.0,
+   "size": [
+    2,
+    3
+   ],
+   "wear": {
+    "slot": "torso",
+    "layer": "armour",
+    "bulk": 2
+   },
+   "warmth": 0.1
+  },
+  "crested_helm": {
+   "kg": 2.2,
+   "size": [
+    2,
+    2
+   ],
+   "wear": {
+    "slot": "head",
+    "layer": "helm",
+    "bulk": 1
+   }
+  },
+  "bronze_greaves": {
+   "kg": 2.5,
+   "size": [
+    2,
+    2
+   ],
+   "wear": {
+    "slot": "legs",
+    "layer": "armour",
+    "bulk": 1
+   }
+  },
+  "bronze_cuirass": {
+   "kg": 8.0,
+   "size": [
+    2,
+    3
+   ],
+   "wear": {
+    "slot": "torso",
+    "layer": "armour",
+    "bulk": 2
+   }
+  },
+  "linothorax": {
+   "kg": 4.0,
+   "size": [
+    2,
+    3
+   ],
+   "wear": {
+    "slot": "torso",
+    "layer": "armour",
+    "bulk": 2
+   },
+   "warmth": 0.1
+  },
+  "soft_boots": {
+   "kg": 0.8,
+   "size": [
+    2,
+    2
+   ],
+   "wear": {
+    "slot": "feet",
+    "layer": "shoes",
+    "bulk": 1
+   },
+   "warmth": 0.25
+  },
+  "riding_trousers": {
+   "kg": 0.6,
+   "size": [
+    2,
+    2
+   ],
+   "wear": {
+    "slot": "legs",
+    "layer": "under",
+    "bulk": 1
+   },
+   "warmth": 0.35
+  },
+  "felt_hood": {
+   "kg": 0.3,
+   "size": [
+    1,
+    1
+   ],
+   "wear": {
+    "slot": "head",
+    "layer": "cap",
+    "bulk": 1
+   },
+   "warmth": 0.45
+  },
+  "kaftan": {
+   "kg": 1.4,
+   "size": [
+    2,
+    3
+   ],
+   "wear": {
+    "slot": "torso",
+    "layer": "over",
+    "bulk": 1
+   },
+   "warmth": 0.65
+  },
+  "brooch": {
+   "kg": 0.05,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "apron_dress": {
+   "kg": 1.0,
+   "size": [
+    2,
+    2
+   ],
+   "wear": {
+    "slot": "torso",
+    "layer": "over",
+    "bulk": 1
+   },
+   "warmth": 0.45
+  },
+  "fur_hat": {
+   "kg": 0.4,
+   "size": [
+    1,
+    1
+   ],
+   "wear": {
+    "slot": "head",
+    "layer": "cap",
+    "bulk": 1
+   },
+   "warmth": 0.5
+  },
+  "fur_cloak": {
+   "kg": 2.5,
+   "size": [
+    2,
+    3
+   ],
+   "wear": {
+    "slot": "torso",
+    "layer": "over",
+    "bulk": 1
+   },
+   "warmth": 0.95
+  },
+  "flower_wreath": {
+   "kg": 0.1,
+   "size": [
+    1,
+    1
+   ],
+   "wear": {
+    "slot": "head",
+    "layer": "cap",
+    "bulk": 1
+   }
+  },
+  "plaid_cloak": {
+   "kg": 1.5,
+   "size": [
+    2,
+    3
+   ],
+   "wear": {
+    "slot": "torso",
+    "layer": "over",
+    "bulk": 1
+   },
+   "warmth": 0.7
+  },
+  "bast_shoes": {
+   "kg": 0.3,
+   "size": [
+    2,
+    1
+   ],
+   "wear": {
+    "slot": "feet",
+    "layer": "shoes",
+    "bulk": 1
+   },
+   "warmth": 0.1
+  },
+  "sarafan": {
+   "kg": 0.9,
+   "size": [
+    2,
+    3
+   ],
+   "wear": {
+    "slot": "torso",
+    "layer": "over",
+    "bulk": 1
+   },
+   "warmth": 0.45
+  },
+  "broad_collar": {
+   "kg": 0.4,
+   "size": [
+    2,
+    1
+   ]
+  },
+  "kalasiris": {
+   "kg": 0.5,
+   "size": [
+    2,
+    2
+   ],
+   "wear": {
+    "slot": "torso",
+    "layer": "under",
+    "bulk": 1
+   },
+   "warmth": 0.15
+  },
+  "shendyt": {
+   "kg": 0.3,
+   "size": [
+    2,
+    1
+   ],
+   "wear": {
+    "slot": "legs",
+    "layer": "under",
+    "bulk": 1
+   },
+   "warmth": 0.05
+  },
+  "petasos": {
+   "kg": 0.3,
+   "size": [
+    2,
+    1
+   ],
+   "wear": {
+    "slot": "head",
+    "layer": "cap",
+    "bulk": 1
+   },
+   "warmth": 0.05
+  },
+  "sandals": {
+   "kg": 0.4,
+   "size": [
+    2,
+    1
+   ],
+   "wear": {
+    "slot": "feet",
+    "layer": "shoes",
+    "bulk": 1
+   },
+   "warmth": 0.05
+  },
+  "chlamys": {
+   "kg": 0.8,
+   "size": [
+    2,
+    2
+   ],
+   "wear": {
+    "slot": "torso",
+    "layer": "over",
+    "bulk": 1
+   },
+   "warmth": 0.4
+  },
+  "himation": {
+   "kg": 1.2,
+   "size": [
+    2,
+    3
+   ],
+   "wear": {
+    "slot": "torso",
+    "layer": "over",
+    "bulk": 1
+   },
+   "warmth": 0.55
+  },
+  "peplos": {
+   "kg": 0.7,
+   "size": [
+    2,
+    2
+   ],
+   "wear": {
+    "slot": "torso",
+    "layer": "under",
+    "bulk": 1
+   },
+   "warmth": 0.3
+  },
+  "chiton": {
+   "kg": 0.5,
+   "size": [
+    2,
+    2
+   ],
+   "wear": {
+    "slot": "torso",
+    "layer": "under",
+    "bulk": 1
+   },
+   "warmth": 0.25
+  },
   "berries": {
    "kg": 0.03,
    "size": [
@@ -220,19 +856,31 @@
   },
   "stick": {
    "kg": 0.3,
-   "size": [1, 2]
+   "size": [
+    1,
+    2
+   ]
   },
   "sharp_stick": {
    "kg": 0.4,
-   "size": [1, 3]
+   "size": [
+    1,
+    3
+   ]
   },
   "stone_hammer": {
    "kg": 1.2,
-   "size": [1, 2]
+   "size": [
+    1,
+    2
+   ]
   },
   "stone_club": {
    "kg": 1.4,
-   "size": [1, 3]
+   "size": [
+    1,
+    3
+   ]
   },
   "branch": {
    "kg": 0.4,
@@ -1275,5 +1923,118 @@
     1
    ]
   }
+ },
+ "steel_bar": {
+  "kg": 1.0,
+  "size": [
+   1,
+   1
+  ]
+ },
+ "kirtle": {
+  "kg": 0.6,
+  "size": [
+   2,
+   2
+  ],
+  "wear": {
+   "slot": "torso",
+   "layer": "cloth",
+   "bulk": 1
+  },
+  "warmth": 0.3
+ },
+ "surcoat": {
+  "kg": 0.7,
+  "size": [
+   2,
+   2
+  ],
+  "wear": {
+   "slot": "torso",
+   "layer": "over",
+   "bulk": 1
+  },
+  "warmth": 0.2
+ },
+ "hooded_cloak": {
+  "kg": 1.2,
+  "size": [
+   2,
+   2
+  ],
+  "wear": {
+   "slot": "back",
+   "layer": "cloak",
+   "bulk": 1
+  },
+  "warmth": 0.4
+ },
+ "plate_armour": {
+  "kg": 16.0,
+  "size": [
+   2,
+   3
+  ],
+  "wear": {
+   "slot": "torso",
+   "layer": "armour",
+   "bulk": 2
+  },
+  "warmth": 0.1
+ },
+ "great_helm": {
+  "kg": 2.5,
+  "size": [
+   2,
+   2
+  ],
+  "wear": {
+   "slot": "head",
+   "layer": "helm",
+   "bulk": 1
+  }
+ },
+ "kite_shield": {
+  "kg": 5.0,
+  "size": [
+   2,
+   3
+  ]
+ },
+ "longsword": {
+  "kg": 1.4,
+  "size": [
+   1,
+   4
+  ]
+ },
+ "warhammer": {
+  "kg": 1.8,
+  "size": [
+   1,
+   3
+  ]
+ },
+ "halberd": {
+  "kg": 3.0,
+  "size": [
+   1,
+   5
+  ]
+ },
+ "candle": {
+  "kg": 0.1,
+  "size": [
+   1,
+   1
+  ]
+ },
+ "holy_symbol": {
+  "kg": 0.1,
+  "size": [
+   1,
+   1
+  ]
  }
 }

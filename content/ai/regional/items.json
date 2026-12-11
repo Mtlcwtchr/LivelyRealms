@@ -1080,6 +1080,198 @@
    ],
    "nutrition": 0.2,
    "spoil_days": 10
+  },
+  {
+   "id": "steel_bar",
+   "tags": [
+    "metal",
+    "craft_raw",
+    "trade_good"
+   ],
+   "stack": 20,
+   "value": 8,
+   "belts": [
+    "heartvale",
+    "highmark",
+    "sunreach",
+    "fenmarch",
+    "northreach"
+   ],
+   "material": "steel"
+  },
+  {
+   "id": "kirtle",
+   "tags": [
+    "clothing"
+   ],
+   "stack": 1,
+   "value": 7,
+   "belts": [
+    "heartvale",
+    "highmark",
+    "sunreach",
+    "fenmarch",
+    "northreach"
+   ],
+   "warmth": 0.3
+  },
+  {
+   "id": "surcoat",
+   "tags": [
+    "clothing"
+   ],
+   "stack": 1,
+   "value": 9,
+   "belts": [
+    "heartvale",
+    "highmark",
+    "sunreach",
+    "fenmarch",
+    "northreach"
+   ],
+   "warmth": 0.2
+  },
+  {
+   "id": "hooded_cloak",
+   "tags": [
+    "clothing"
+   ],
+   "stack": 1,
+   "value": 8,
+   "belts": [
+    "heartvale",
+    "highmark",
+    "sunreach",
+    "fenmarch",
+    "northreach"
+   ],
+   "warmth": 0.4
+  },
+  {
+   "id": "plate_armour",
+   "tags": [
+    "armour"
+   ],
+   "stack": 1,
+   "value": 60,
+   "belts": [
+    "heartvale",
+    "highmark",
+    "sunreach",
+    "fenmarch",
+    "northreach"
+   ],
+   "warmth": 0.1
+  },
+  {
+   "id": "great_helm",
+   "tags": [
+    "armour"
+   ],
+   "stack": 1,
+   "value": 18,
+   "belts": [
+    "heartvale",
+    "highmark",
+    "sunreach",
+    "fenmarch",
+    "northreach"
+   ]
+  },
+  {
+   "id": "kite_shield",
+   "tags": [
+    "shield",
+    "weapon"
+   ],
+   "stack": 1,
+   "value": 14,
+   "belts": [
+    "heartvale",
+    "highmark",
+    "sunreach",
+    "fenmarch",
+    "northreach"
+   ]
+  },
+  {
+   "id": "longsword",
+   "tags": [
+    "weapon"
+   ],
+   "stack": 1,
+   "value": 30,
+   "belts": [
+    "heartvale",
+    "highmark",
+    "sunreach",
+    "fenmarch",
+    "northreach"
+   ]
+  },
+  {
+   "id": "warhammer",
+   "tags": [
+    "weapon"
+   ],
+   "stack": 1,
+   "value": 20,
+   "belts": [
+    "heartvale",
+    "highmark",
+    "sunreach",
+    "fenmarch",
+    "northreach"
+   ]
+  },
+  {
+   "id": "halberd",
+   "tags": [
+    "weapon"
+   ],
+   "stack": 1,
+   "value": 22,
+   "belts": [
+    "heartvale",
+    "highmark",
+    "sunreach",
+    "fenmarch",
+    "northreach"
+   ]
+  },
+  {
+   "id": "candle",
+   "tags": [
+    "offering",
+    "offering_votive",
+    "craft"
+   ],
+   "stack": 20,
+   "value": 1,
+   "belts": [
+    "heartvale",
+    "highmark",
+    "sunreach",
+    "fenmarch",
+    "northreach"
+   ]
+  },
+  {
+   "id": "holy_symbol",
+   "tags": [
+    "offering",
+    "offering_votive",
+    "craft"
+   ],
+   "stack": 10,
+   "value": 4,
+   "belts": [
+    "heartvale",
+    "highmark",
+    "sunreach",
+    "fenmarch",
+    "northreach"
+   ]
   }
  ],
  "annotate": [

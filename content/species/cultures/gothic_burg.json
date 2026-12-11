@@ -1,0 +1,119 @@
+{
+ "id": "gothic_burg",
+ "species": "human",
+ "belt": "highmark",
+ "names": {
+  "m": [
+   "Konrad",
+   "Ulrich",
+   "Wolfram",
+   "Dietrich",
+   "Gottfried",
+   "Lutger",
+   "Eckhart",
+   "Hartmut",
+   "Reinmar",
+   "Volkmar",
+   "Bertolt",
+   "Anselm"
+  ],
+  "f": [
+   "Adelheid",
+   "Gertrud",
+   "Hildegard",
+   "Kunigunde",
+   "Mechthild",
+   "Irmgard",
+   "Walburga",
+   "Richenza",
+   "Ottilie",
+   "Gisela",
+   "Hedwig",
+   "Liutgard"
+  ]
+ },
+ "speech": "blunt",
+ "build_style": "gothic",
+ "teach_aspects": [
+  "fire",
+  "earth",
+  "metal",
+  "light"
+ ],
+ "forbid_aspects": [
+  "death",
+  "blood",
+  "shadow"
+ ],
+ "norms": {
+  "necromancy": "crime",
+  "witchcraft": "crime",
+  "heresy": "crime",
+  "theft": "crime",
+  "trespass": "crime",
+  "vagrancy": "crime"
+ },
+ "intimacy": {
+  "adults_only": true,
+  "min_age_years": 18,
+  "marriage": "monogamy",
+  "courtship": "families",
+  "premarital": "frowned",
+  "adultery": "crime",
+  "divorce": "forbidden",
+  "dowry": true
+ },
+ "peoples": {
+  "default": {
+   "human": 1.0
+  }
+ },
+ "welcome": {
+  "human": 1.0
+ },
+ "welcome_other": 0.3,
+ "faith": "lumen_church",
+ "values": {
+  "order": 0.6,
+  "piety": 0.5,
+  "craft": 0.5,
+  "tradition": 0.3,
+  "wealth": 0.2,
+  "freedom": -0.3,
+  "hospitality": -0.2
+ },
+ "traditions": [
+  "guild_charter",
+  "craft_pride",
+  "daily_prayer",
+  "oath_keeping",
+  "festive_gatherings"
+ ],
+ "rites": {
+  "coming_of_age": "temple_naming",
+  "marriage": "oath_binding",
+  "burial": "inter"
+ },
+ "food": {
+  "likes": [
+   "bread",
+   "ale",
+   "sausage",
+   "cabbage",
+   "meat"
+  ],
+  "avoids": []
+ },
+ "place_names": [
+  "Rabenfels",
+  "Dornwald",
+  "Kaltbrunn",
+  "Grauhafen",
+  "Totenfurt",
+  "Schwarzach",
+  "Eulenstein",
+  "Galgenberg"
+ ],
+ "_doc": "LR-366: Каменные бурги под шпилями соборов: цеха, хартии, князь-епископ, колесо на площади и чёрный лес за стеной, куда ночью не ходят.",
+ "desc": "culture.gothic_burg.desc"
+}

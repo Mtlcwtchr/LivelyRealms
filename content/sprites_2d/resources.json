@@ -1449,6 +1449,92 @@
    "glyph": "%",
    "colour": "t",
    "pack": "regional"
+  },
+  "steel_bar": {
+   "sprite": "it_ingot",
+   "recolour": {},
+   "glyph": "≡",
+   "colour": "M",
+   "pack": "regional"
+  },
+  "kirtle": {
+   "sprite": "it_tunic",
+   "recolour": {},
+   "glyph": "Ѧ",
+   "colour": "r",
+   "pack": "regional"
+  },
+  "surcoat": {
+   "sprite": "it_tunic",
+   "recolour": {},
+   "glyph": "Ѧ",
+   "colour": "b",
+   "pack": "regional"
+  },
+  "hooded_cloak": {
+   "sprite": "it_cloak",
+   "recolour": {},
+   "glyph": "Ѧ",
+   "colour": "n",
+   "pack": "regional"
+  },
+  "plate_armour": {
+   "sprite": "it_mail",
+   "recolour": {},
+   "glyph": "Ѫ",
+   "colour": "M",
+   "pack": "regional"
+  },
+  "great_helm": {
+   "sprite": "it_helmet",
+   "recolour": {},
+   "glyph": "Ω",
+   "colour": "M",
+   "pack": "regional"
+  },
+  "kite_shield": {
+   "sprite": "ic_shield",
+   "recolour": {},
+   "glyph": "†",
+   "colour": "t",
+   "pack": "regional"
+  },
+  "longsword": {
+   "sprite": "it_sword",
+   "recolour": {},
+   "glyph": "†",
+   "colour": "m",
+   "pack": "regional"
+  },
+  "warhammer": {
+   "sprite": "it_hammer",
+   "recolour": {
+    "n": "N"
+   },
+   "glyph": "†",
+   "colour": "m",
+   "pack": "regional"
+  },
+  "halberd": {
+   "sprite": "it_spear",
+   "recolour": {},
+   "glyph": "†",
+   "colour": "m",
+   "pack": "regional"
+  },
+  "candle": {
+   "sprite": "it_candle",
+   "recolour": {},
+   "glyph": "і",
+   "colour": "y",
+   "pack": "regional"
+  },
+  "holy_symbol": {
+   "sprite": "it_charm",
+   "recolour": {},
+   "glyph": "✝",
+   "colour": "y",
+   "pack": "regional"
   }
  }
 }

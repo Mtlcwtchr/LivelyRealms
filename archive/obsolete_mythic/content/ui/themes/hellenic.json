@@ -1,0 +1,65 @@
+{
+ "_doc": "LR-177: культурная тема 2D-клиента (дизайн Game v2, gdd/ui/client_2d/design_v2/aq.js). Читает src/client2d/theme2d.cpp, горячая перезагрузка. colours: токены рамок и текста; frame: толщины в пикселях макета 1920x1080; ornament: полоса узора буквами rows и цветом каждой буквы; texture: плитка w x h из прямоугольников [x,y,w,h,цвет] поверх panel; fonts.head: шрифт заголовков из assets/fonts; words: слова культуры ключами локализации; belts/cultures: кто её носит (культура важнее пояса).",
+ "kind": "culture_theme",
+ "id": "hellenic",
+ "name": "ui2d.theme.hellenic",
+ "belts": [
+  "mediterranean"
+ ],
+ "cultures": [],
+ "colours": {
+  "panel": "#1f1813",
+  "panel2": "#2c221b",
+  "ink": "#f0e4cc",
+  "dim": "#b8a384",
+  "fd": "#0d0907",
+  "fl": "#c4683d",
+  "acc": "#e08a52",
+  "acc2": "#e8d7b0",
+  "on_acc": "#140e0b",
+  "good": "#9cbf6e",
+  "bad": "#e0614a",
+  "warn": "#e6b450",
+  "magic": "#9fc7e8"
+ },
+ "frame": {
+  "border": 4,
+  "inner": 3,
+  "seam": 3,
+  "shadow": 8,
+  "shadow_alpha": 0.45
+ },
+ "fonts": {
+  "head": "Forum-Regular.ttf",
+  "head_spacing": 0.06,
+  "label": "Tiny5-Regular.ttf"
+ },
+ "ornament": {
+  "scale": 3,
+  "rows": [
+   "##########",
+   "..........",
+   ".######.#.",
+   ".#....#.#.",
+   ".#.##.#.#.",
+   ".#.#..#.#.",
+   ".#.####.#.",
+   ".#......#.",
+   ".########.",
+   "..........",
+   "##########"
+  ],
+  "colours": {
+   "#": "#140e0b",
+   ".": "#c4683d"
+  }
+ },
+ "words": {
+  "house": "ui2d.word.hellenic.house",
+  "settlement": "ui2d.word.hellenic.settlement",
+  "ruler": "ui2d.word.hellenic.ruler",
+  "council": "ui2d.word.hellenic.council",
+  "glory": "ui2d.word.hellenic.glory"
+ },
+ "art": "hellenic"
+}

@@ -1,229 +1,168 @@
 {
- "_doc": "LR-166: пояса сборного мира (gdd/setting/LIVELYREALMS_SETTING_v0.3_MYTHIC_WORLD_PROPOSAL.md §2). Континент в единицах поясов (at: [x, y], север = +y), belt_km км на единицу. Деревня карты стоит в своём поясе (home или world cfg \"belt\"; её культура map_culture), её пояс раскладывает поселения realm кольцом вокруг неё (realm.json region_km), остальные пояса — в своих центрах в радиусе radius_km. layout: [{template (realm.json templates), culture, n}]. cultures: какие культуры живут в поясе (пантеон, вещи и монстры берут пояс культуры из поля belt культуры). Нагрузка realm: ~6–8 поселений на пояс.",
- "home": "mediterranean",
- "belt_km": 70,
+ "_doc": "LR-366: земли континента дарк фэнтези (формат LR-166). Мир маленький: пять земель, у каждой одна культура людей.",
+ "home": "heartvale",
+ "belt_km": 60,
  "belts": {
-  "mediterranean": {
+  "heartvale": {
    "order": 1,
    "at": [
     0,
     0
    ],
-   "radius_km": 26,
-   "map_culture": "polis_hellene",
-   "climate": "warm",
+   "radius_km": 24,
+   "map_culture": "court_vale",
+   "climate": "temperate",
    "cultures": [
-    "polis_hellene",
-    "isle_sailor",
-    "pastoral_hills",
-    "labyrinth",
-    "grove_nymph",
-    "satyr_vine",
-    "smith_cyclops",
-    "port_kobal"
+    "court_vale"
    ],
    "layout": [
     {
      "template": "town",
-     "culture": "polis_hellene"
+     "culture": "court_vale"
     },
     {
      "template": "village",
-     "culture": "isle_sailor"
+     "culture": "court_vale"
     },
     {
      "template": "village",
-     "culture": "pastoral_hills"
+     "culture": "court_vale"
     },
     {
      "template": "keep",
-     "culture": "polis_hellene"
+     "culture": "court_vale"
     },
     {
      "template": "monastery",
-     "culture": "grove_nymph"
-    },
-    {
-     "template": "village",
-     "culture": "satyr_vine"
-    },
-    {
-     "template": "dwarf_hold",
-     "culture": "smith_cyclops"
-    },
-    {
-     "template": "orc_hold",
-     "culture": "labyrinth"
-    },
-    {
-     "template": "bandit_camp",
-     "culture": "port_kobal"
+     "culture": "court_vale"
     }
    ]
   },
-  "forest": {
+  "highmark": {
    "order": 2,
    "at": [
-    0,
-    1
+    0.6,
+    0.8
    ],
-   "radius_km": 26,
-   "map_culture": "slav_village",
-   "climate": "temperate",
+   "radius_km": 22,
+   "map_culture": "gothic_burg",
+   "climate": "cold",
    "cultures": [
-    "slav_village",
-    "celtic_grove",
-    "forest_elf",
-    "vila_glade"
+    "gothic_burg"
    ],
    "layout": [
     {
      "template": "town",
-     "culture": "slav_village"
+     "culture": "gothic_burg"
     },
     {
      "template": "village",
-     "culture": "slav_village"
+     "culture": "gothic_burg"
     },
     {
      "template": "village",
-     "culture": "celtic_grove"
+     "culture": "gothic_burg"
+    },
+    {
+     "template": "keep",
+     "culture": "gothic_burg"
     },
     {
      "template": "monastery",
-     "culture": "celtic_grove"
-    },
-    {
-     "template": "elf_grove",
-     "culture": "forest_elf"
-    },
-    {
-     "template": "elf_grove",
-     "culture": "vila_glade"
-    },
-    {
-     "template": "bandit_camp",
-     "culture": "slav_village"
+     "culture": "gothic_burg"
     }
    ]
   },
-  "north": {
+  "sunreach": {
    "order": 3,
    "at": [
     -0.2,
-    2.1
+    -0.9
    ],
-   "radius_km": 28,
-   "map_culture": "north_folk",
-   "climate": "cold",
+   "radius_km": 22,
+   "map_culture": "sun_city",
+   "climate": "warm",
    "cultures": [
-    "north_folk",
-    "dwarf_hold",
-    "alv_hall",
-    "jotun_hold",
-    "troll_fell",
-    "draconic"
+    "sun_city"
    ],
    "layout": [
     {
      "template": "town",
-     "culture": "north_folk"
+     "culture": "sun_city"
+    },
+    {
+     "template": "town",
+     "culture": "sun_city"
     },
     {
      "template": "village",
-     "culture": "north_folk"
+     "culture": "sun_city"
     },
     {
      "template": "keep",
-     "culture": "north_folk"
-    },
-    {
-     "template": "dwarf_hold",
-     "culture": "dwarf_hold"
-    },
-    {
-     "template": "elf_grove",
-     "culture": "alv_hall"
-    },
-    {
-     "template": "orc_hold",
-     "culture": "jotun_hold"
-    },
-    {
-     "template": "goblin_warren",
-     "culture": "troll_fell"
-    },
-    {
-     "template": "dragon_lair",
-     "culture": "draconic"
+     "culture": "sun_city"
     }
    ]
   },
-  "steppe": {
+  "fenmarch": {
    "order": 4,
    "at": [
-    1.5,
-    0.9
+    1.4,
+    0.1
    ],
-   "radius_km": 30,
-   "map_culture": "steppe_clan",
-   "climate": "dry",
+   "radius_km": 22,
+   "map_culture": "fen_folk",
+   "climate": "cold",
    "cultures": [
-    "steppe_clan",
-    "steppe_rider"
+    "fen_folk"
    ],
    "layout": [
     {
-     "template": "town",
-     "culture": "steppe_clan"
+     "template": "village",
+     "culture": "fen_folk"
     },
     {
      "template": "village",
-     "culture": "steppe_clan"
+     "culture": "fen_folk"
     },
     {
      "template": "village",
-     "culture": "steppe_clan"
-    },
-    {
-     "template": "orc_hold",
-     "culture": "steppe_rider"
-    },
-    {
-     "template": "orc_hold",
-     "culture": "steppe_rider"
+     "culture": "fen_folk"
     },
     {
      "template": "bandit_camp",
-     "culture": "steppe_rider"
+     "culture": "fen_folk"
     }
    ]
   },
-  "nile": {
+  "northreach": {
    "order": 5,
    "at": [
-    1.1,
-    -1.0
+    0.1,
+    1.7
    ],
-   "radius_km": 24,
-   "map_culture": "nile_priest",
-   "climate": "hot",
-   "phase": 2,
+   "radius_km": 22,
+   "map_culture": "north_clan",
+   "climate": "cold",
    "cultures": [
-    "nile_priest"
+    "north_clan"
    ],
    "layout": [
     {
-     "template": "town",
-     "culture": "nile_priest"
+     "template": "village",
+     "culture": "north_clan"
     },
     {
      "template": "village",
-     "culture": "nile_priest"
+     "culture": "north_clan"
     },
     {
-     "template": "monastery",
-     "culture": "nile_priest"
+     "template": "village",
+     "culture": "north_clan"
+    },
+    {
+     "template": "keep",
+     "culture": "north_clan"
     }
    ]
   }

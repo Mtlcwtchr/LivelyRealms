@@ -1,0 +1,76 @@
+{
+ "_doc": "LR-366: правление дарк фэнтези (формат content/culture/government, LR-186).",
+ "kind": "government",
+ "id": "fen_elders",
+ "belts": [
+  "fenmarch"
+ ],
+ "cultures": [],
+ "gov_type": "gov.fen_elders.gov_type",
+ "about": "gov.fen_elders.about",
+ "ruler": "gov.fen_elders.ruler",
+ "council": "gov.fen_elders.council",
+ "assembly": "gov.fen_elders.assembly",
+ "offices": [
+  "gov.fen_elders.office0",
+  "gov.fen_elders.office1",
+  "gov.fen_elders.office2",
+  "gov.fen_elders.office3"
+ ],
+ "sphere": [
+  "fields",
+  "graze"
+ ],
+ "decree": [
+  "feast",
+  "militia"
+ ],
+ "locks": [],
+ "water": "gov.fen_elders.water",
+ "custom": {
+  "feast": 3
+ },
+ "custom_why": "gov.fen_elders.custom",
+ "succession": {
+  "id": "fen_elders",
+  "law": "gov.succ.law.fen_elders",
+  "order": [
+   "named",
+   "children",
+   "spouse",
+   "siblings",
+   "kin"
+  ],
+  "children": "all",
+  "minors": true,
+  "majority": 16,
+  "regent": [
+   "mother",
+   "widow",
+   "uncle",
+   "eldest_kin"
+  ],
+  "funeral": "gov.succ.funeral.fen_elders",
+  "council": {
+   "pass": 0.5,
+   "size": 7,
+   "law": 0.3,
+   "custom": -0.3,
+   "adult": 0.1,
+   "minor": -0.15,
+   "affinity": 0.6,
+   "respect": 0.4
+  },
+  "custom_hurt": 0.15
+ },
+ "orders": {
+  "rule": "elders",
+  "succession": "seniority",
+  "council": "priests",
+  "assembly": "heads",
+  "law_theft": "blood_price",
+  "law_murder": "feud",
+  "lineage": "patrilineal",
+  "residence": "patrilocal"
+ }
+}

@@ -1,0 +1,75 @@
+{
+ "_doc": "LR-366: правление дарк фэнтези (формат content/culture/government, LR-186).",
+ "kind": "government",
+ "id": "signoria",
+ "belts": [
+  "sunreach"
+ ],
+ "cultures": [],
+ "gov_type": "gov.signoria.gov_type",
+ "about": "gov.signoria.about",
+ "ruler": "gov.signoria.ruler",
+ "council": "gov.signoria.council",
+ "assembly": "gov.signoria.assembly",
+ "offices": [
+  "gov.signoria.office0",
+  "gov.signoria.office1",
+  "gov.signoria.office2",
+  "gov.signoria.office3"
+ ],
+ "sphere": [
+  "store"
+ ],
+ "decree": [
+  "store",
+  "feast"
+ ],
+ "locks": [],
+ "water": "gov.signoria.water",
+ "custom": {
+  "feast": 2
+ },
+ "custom_why": "gov.signoria.custom",
+ "succession": {
+  "id": "signoria",
+  "law": "gov.succ.law.signoria",
+  "order": [
+   "named",
+   "children",
+   "spouse",
+   "siblings",
+   "kin"
+  ],
+  "children": "all",
+  "minors": true,
+  "majority": 18,
+  "regent": [
+   "mother",
+   "widow",
+   "uncle",
+   "eldest_kin"
+  ],
+  "funeral": "gov.succ.funeral.signoria",
+  "council": {
+   "pass": 0.5,
+   "size": 7,
+   "law": 0.3,
+   "custom": -0.3,
+   "adult": 0.1,
+   "minor": -0.15,
+   "affinity": 0.6,
+   "respect": 0.4
+  },
+  "custom_hurt": 0.15
+ },
+ "orders": {
+  "rule": "council",
+  "succession": "equal_heirs",
+  "council": "nobles",
+  "assembly": "free",
+  "law_theft": "punish",
+  "law_murder": "blood_price",
+  "lineage": "patrilineal",
+  "residence": "patrilocal"
+ }
+}

@@ -1,0 +1,81 @@
+{
+ "id": "old_blood",
+ "_doc": "LR-366: вера дарк фэнтези (формат content/culture/religions, LR-155/169/297).",
+ "power": "underworld",
+ "liks": {
+  "*": [
+   "vyrna",
+   "rogach",
+   "groman"
+  ]
+ },
+ "kind": "cult",
+ "values": {
+  "kinship": 0.4,
+  "tradition": 0.5,
+  "nature": 0.5,
+  "freedom": 0.2
+ },
+ "rites": {
+  "rite": 0.07,
+  "buried": 0.05,
+  "good_hunt": 0.03,
+  "gave_food": 0.02,
+  "told_stories": 0.02
+ },
+ "sins": {
+  "woodcutting": 0.02,
+  "prayed_to_rival": 0.05,
+  "lied": 0.02
+ },
+ "holy_days": [
+  {
+   "id": "kupala",
+   "day": 120
+  },
+  {
+   "id": "blood_harvest",
+   "day": 200
+  },
+  {
+   "id": "deadnight",
+   "day": 300
+  },
+  {
+   "id": "thaw",
+   "day": 30
+  }
+ ],
+ "burial": "barrow",
+ "clergy": "witch",
+ "sacred": [
+  "shrine"
+ ],
+ "magic": {
+  "blessed": [
+   "life",
+   "blood",
+   "shadow",
+   "water"
+  ],
+  "forbidden": [
+   "light"
+  ]
+ },
+ "zeal": 0.35,
+ "tolerance": 0.5,
+ "goals": {
+  "pray": 0.05
+ },
+ "doctrines": {
+  "violence": "just_war",
+  "cruelty": "pain_purifies",
+  "wealth": "honest_gain",
+  "truth": "cunning_honored",
+  "strangers": "own_kind_first",
+  "pride": "pride_of_blood",
+  "vengeance": "vengeance_duty",
+  "flesh": "revelry",
+  "dead": "speak_with_dead"
+ }
+}

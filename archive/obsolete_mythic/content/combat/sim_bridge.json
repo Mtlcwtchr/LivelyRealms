@@ -1,0 +1,24 @@
+{
+  "_doc": "Мост между lr_sim и боевым ядром: как персонаж симуляции становится бойцом (навык, оружие из инвентаря, броня) и как итог боя возвращается в симуляцию (здоровье, память, хроника). Блок combat в interactions.json остаётся быстрой формой: attack_skill/defense_skill, lethal и outcomes берутся оттуда; damage используется только без боевых данных.",
+  "skill_scale": 100,
+  "default_skill": 0.2,
+  "weapon_items": ["dory", "xiphos", "kopis", "khopesh", "seax", "bearded_axe", "akinakes", "sagaris", "spear", "axe", "stone_blade"],
+  "weapon_of_item": { "branch": "cudgel", "stick": "cudgel", "sharp_stick": "stake", "stone": "hand_stone", "stone_club": "stone_club", "spear": "spear", "axe": "axe", "stone_blade": "dagger", "dory": "spear", "xiphos": "sword", "kopis": "sword", "khopesh": "sword", "seax": "dagger", "bearded_axe": "axe", "akinakes": "dagger", "sagaris": "axe" },
+  "armor_of_item": { "gambeson": "gambeson", "leather_armour": "hide", "mail_shirt": "mail", "helmet": "helmet", "linothorax": "linen", "bronze_cuirass": "bronze_plate", "bronze_greaves": "greaves", "crested_helm": "helmet", "scale_armour": "scale", "nasal_helm": "helmet", "pointed_helm": "helmet" },
+  "shield_of_item": { "hoplon": "hoplon", "round_shield": "round", "oval_shield": "kite", "wicker_shield": "wicker" },
+  "_doc_ranged": "LR-234: стрелковое оружие при себе -> ranged_weapons.json; ranged_ammo: чем стреляет (нет записи — ничего не нужно). Кто несёт лук со стрелами и стоит дальше melee_range_m, сначала стреляет, пока противник сближается (Engine::rangedDuel), затем ближний бой. В weapon_items не добавлять: ближний бой NPC и golden не меняются.",
+  "ranged_of_item": { "short_bow": "shortbow", "composite_bow": "longbow", "longbow": "longbow", "sling": "sling" },
+  "ranged_ammo": { "shortbow": "arrows", "longbow": "arrows" },
+  "animal": { "weapon": "fangs", "skill_key": "fighting", "default_skill": 0.4 },
+  "health_min_after": 0.05,
+  "memory": { "win": "won_fight", "lose": "lost_fight", "draw": "fought_draw", "flee": "fled_fight" },
+  "memory_valence": { "win": 0.2, "lose": -0.5, "draw": -0.1, "flee": -0.3 },
+  "chronicle": "chronicle.combat",
+  "lod": {
+    "_doc": "LOD боя (COMBAT_CORE_SPEC §7): бои дальше full_radius_m от любого игрока, без игрока и без старых ран решаются таблицей исходов того же ядра (samples боёв на клетку, навык по сетке skill_step с интерполяцией). Иначе полный цикл раундов.",
+    "enabled": true,
+    "full_radius_m": 300,
+    "samples": 800,
+    "skill_step": 10
+  }
+}

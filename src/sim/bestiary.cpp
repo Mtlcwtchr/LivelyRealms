@@ -29,7 +29,7 @@ std::vector<std::string> strs(const Json& j, const char* key) {
 
 struct Rules {
     std::map<std::string, std::string> beltOfCulture;
-    std::string defaultBelt = "forest";
+    std::string defaultBelt = "heartvale"; // LR-366: the home land of the base world
     std::set<std::string> belts;
 };
 

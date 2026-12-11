@@ -62,9 +62,9 @@
  "_doc": "Болотные утопцы: выходят к броду и одиночкам у воды.",
  "mythic": {
   "belts": [
-   "forest",
-   "north",
-   "mediterranean"
+   "fenmarch",
+   "heartvale",
+   "highmark"
   ]
  }
 }

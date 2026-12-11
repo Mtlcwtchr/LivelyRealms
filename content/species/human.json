@@ -24,13 +24,7 @@
   "elder_years": 60,
   "lifespan_years": 60,
   "fertility": 1.0,
-  "interbreed": {
-   "elf": "half_elf",
-   "orc": "half_orc",
-   "half_elf": "half_elf",
-   "half_orc": "half_orc",
-   "satyr": "satyr"
-  }
+  "interbreed": {}
  },
  "needs": {},
  "diet": [
@@ -41,26 +35,18 @@
  "traits_pool": {},
  "resist": {},
  "weak": {},
- "culture_default": "polis_hellene",
- "relations_bias": {
-  "elf": 0.0,
-  "dwarf": 0.05,
-  "orc": -0.2,
-  "goblin": -0.25,
-  "ogre": -0.1,
-  "troll": -0.35,
-  "dragon": -0.5,
-  "centaur": 0.0,
-  "satyr": 0.05,
-  "nymph": 0.1,
-  "vila": 0.0,
-  "minotaur": -0.3,
-  "cyclops": -0.3,
-  "alv": 0.0
- },
+ "culture_default": "court_vale",
+ "relations_bias": {},
  "gifted_chance": 0.05,
  "settlement_tag": "human",
- "_doc": "LR-166: база людских народов (эллины, северяне, люди лесов, степи, Нила: base human). Сам в мир не селится (settles: false): старые сейвы переводятся в народ по культуре (migrate.json). Числа эталонные: множители 1, взросление 14, старость 60.",
- "settles": false,
- "region": []
+ "_doc": "LR-366: люди — пока единственный народ мира (остальные расы в archive/races_later).",
+ "settles": true,
+ "region": [
+  "heartvale",
+  "highmark",
+  "sunreach",
+  "fenmarch",
+  "northreach"
+ ],
+ "desc": "species.human.desc"
 }
