@@ -1,6 +1,6 @@
 """AL-10: preview pictures of the build pieces for the build catalog.
 
-    python tools/game_assets/make_build_previews.py [--repo D:/AlteraGame/altera]
+    python tools/game_assets/make_build_previews.py [--repo <repo>]
 
 Renders every piece of content/ai/build.json from our kit bake
 (assets/lr_game/buildings/buildings.astm, see bake_buildings.py) in a three
@@ -107,7 +107,7 @@ def render(V, I, layers, fi, ic, size):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--repo', default='D:/AlteraGame/altera')
+    ap.add_argument('--repo', default=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
     a = ap.parse_args()
     meshes, V, I, layers = read_astm(os.path.join(a.repo, 'assets/lr_game/buildings/buildings.astm'))
     build = json.load(open(os.path.join(a.repo, 'content/ai/build.json'), encoding='utf-8'))

@@ -10,8 +10,9 @@ set(SDLSHADERCROSS_DXC ON CACHE BOOL "" FORCE)
 set(HLSL_SUPPORT_QUERY_GIT_COMMIT_INFO OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(SDL3_shadercross
         GIT_REPOSITORY https://github.com/libsdl-org/SDL_shadercross.git
+        # LR-371: a full clone: a shallow clone cannot check out a pinned commit hash (only a branch
+        # or a tag), so the fetch failed on a fresh build tree
         GIT_TAG 1ff05bec573988a98ef9e0260b4da44f512b8367
-        GIT_SHALLOW TRUE
         EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(SDL3_shadercross)
 

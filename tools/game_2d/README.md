@@ -98,3 +98,21 @@ UI крафта по выбору пользователя (`gdd/ui/CRAFT_UI_VAR
 - Сим: `src/sim/governance.*` — должности (3 глава с мандатом, 2 совет старейших глав дворов, 1 назначенный, 0 общинник), влияние, предложения с голосованием органа власти, наказы и указы в силе, зоны с владельцем. Команды `gov_order`, `gov_propose`, `gov_zone`, `gov_vote`, `gov_agitate`, `gov_gift`, `gov_withdraw`, `gov_appoint`.
 - Данные: `content/culture/government/_rules.json` (дела, общие запреты обычая, влияние по должности, правила голосования, типы зон, запасы) и файл на культуру (`hellenic`, `assyrian`, `egyptian`, `steppe`, `northern`, `forest`: правитель, совет, собрание или его нет, должности, сфера, указы, свои запреты); замыслы и утварь `content/ai/blueprints.json`. Строки `content/loc/<lang>/government.json`, `ui2d_settle.json`.
 - Кадр: `LR_2D_OPEN=settle`, `LR_2D_TAB=overview|rights|zones|orders|build`, `LR_2D_GOV=<культура>` (правление культуры для кадра, вместе с `LR_2D_THEME`). Тест: `lr_sim_tests governance`, `lr_sim_tests settle_window`.
+
+## ASCII-клиент (LR-362)
+
+Самый дешёвый клиент для обкатки сима: `http://127.0.0.1:8766/ascii` у того же `lr_game_2d` (в облаке:
+`lr_game_2d --no-browser --port P`). Карта символами в духе первого Dwarf Fortress (`/api/ascii`,
+`src/client2d/ascii2d`: 1–8 м на символ, человек побеждает зверя, зверь вещь, вещь стену, стена землю),
+справа текстовые панели: персона, разум ИИ (`/api/ascii/mind`: цель с оценкой и источником, методы HTN,
+план с текущим шагом, очередь, последний срыв, трасса ИИ), связи, журнал, хроника, люди, что знаю,
+поселение, династия, легенда; разговор (t) и действия (e / ПКМ) через те же маршруты, что у тайлового
+клиента. Глифы и цвета в данных: `content/sprites_2d/map2d.json` (`glyph_ground`, `objects[].glyph/colour`,
+блок `ascii`), строки `content/loc/*/ui2d_ascii.json`; страница `tools/game_2d/web/ascii.*` читается с
+диска на каждый запрос. Клавиши: `?` на странице. Тест: `lr_sim_tests lr_client2d_ascii`.
+
+LR-369: панели раскладывает `tools/game_2d/web/ascii_panels.js` (чистый JS, без DOM) колонками фиксированной
+ширины в символах: заголовки секций с линейкой, таблицы с шапкой, шкалы `█░` (знаковые с `│`), тона
+good/warn/bad. Ширина панели `< >` (36–120 символов, запоминается). Вмещаемость и выравнивание проверяет
+`node tests/ascii_panels_test.js .` (ctest `lr_ascii_panels`, слой fast) на снимках `tests/data/ascii/*.json`
+при ширинах 36–100, ru и en; новые данные панели — пересними снимок с живого сервера.

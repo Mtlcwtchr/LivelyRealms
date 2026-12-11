@@ -7,7 +7,7 @@ they are decomposed into possibilities that the sandbox uses itself (gdd/PLAYABL
 doc/PROJECT_STATE.md). The old 3D client (game_view), Campfire RTS, terrain lab/terrain_core and the Altera
 megalith/cliff/biome work are REMOVED (LR-241): they live only in git history and the shared
 folder archive process/archive/altera_legacy/. The height generator stayed: src/sim/terrain_gen.
-Several threads work in one working copy and in worktrees (D:/AlteraGame/altera-wt/*).
+Several threads work in one working copy and in worktrees (`../wt/*` beside the main repo folder).
 
 ## Check layers (cheapest first; stop at the first one that answers the question)
 
@@ -33,7 +33,7 @@ check_fast prints only the outcome and the first 20 errors; full logs are in
 | Dir | What | How |
 |-----|------|-----|
 | `cmake-build-sim` | sim only (`LR_SIM_ONLY=ON`): lr_sim, lr_combat, lr_sim_runner, lr_combat_tables, lr_sim_tests, lr_combat_tests, lr_sim_view. No fetches, engine, D3D12, shaders, assets. One per worktree. | `cmake --preset sim`, `cmake --build --preset sim`, `ctest --preset sim-fast` |
-| `cmake-build-windows` | full client/editor (CLion, preset `windows` in CMakeUserPresets.json). Shared, heavy: one build at a time. | `cmake --build cmake-build-windows --target <target>` |
+| `cmake-build-windows` | full client/editor (CLion, preset `windows` in CMakeUserPresets.json). Shared, heavy: one build at a time. | `cmake --build cmake-build-windows --target <target>`; the player's build (LivelyRealms-main): `tools\build_player.bat` (close game, pull main, build lr_game_2d; deps in `..\_deps`) |
 | Linux/cloud | the same sim-only build | `cmake --preset sim-linux && cmake --build --preset sim-linux && ctest --preset sim-linux-fast` |
 
 - Build only the targets you need (`--target`), never the whole full tree without a reason.
@@ -81,7 +81,7 @@ check_fast prints only the outcome and the first 20 errors; full logs are in
 - Full test suite, full-tree builds and frames/screenshots only when the user asks.
 - Answer in Russian; times in UTC+2 or none.
 - Main branch is `main`: branch from it, PRs into it. Jira key LR: task -> In Progress -> PR link -> Done + comment.
-- User's build is a single worktree D:\AlteraGame\altera-main; D:\AlteraGame\altera has others' uncommitted edits, don't touch.
+- User's build is a single worktree `LivelyRealms-main` beside the main repo folder; the main repo folder has others' uncommitted edits, don't touch.
 
 ## graphify (required, user 09.12)
 
@@ -95,3 +95,7 @@ This project has a knowledge graph at graphify-out/ with god nodes, community st
 - If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
 - Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
 - After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
+
+## Project spec
+
+Start with [doc/PROJECT_SPEC.md](doc/PROJECT_SPEC.md): what the game is, pillars, architecture, directory map, data flow, content layers, build/tests, what is obsolete, current directions.

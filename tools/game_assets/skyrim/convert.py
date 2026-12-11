@@ -1,6 +1,6 @@
 """AL-11: the dev-only Skyrim stand-ins -> assets/lr_game/props/props.astm.
 
-    python convert.py --data "D:/Steam/steamapps/common/Skyrim Special Edition/Data" --repo D:/AlteraGame/altera
+    python convert.py --data "D:/Steam/steamapps/common/Skyrim Special Edition/Data" --repo <repo>
 
 Reads registry.json (sim object type / building piece -> a vanilla mesh), pulls
 the meshes and their diffuse textures out of the game's archives (bsa.py, nif.py),
@@ -54,7 +54,7 @@ def tex_layer(lib, path, cache, layers, cutout=False):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', default='D:/Steam/steamapps/common/Skyrim Special Edition/Data')
-    ap.add_argument('--repo', default='D:/AlteraGame/altera')
+    ap.add_argument('--repo', default=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..')))
     a = ap.parse_args()
     here = os.path.dirname(os.path.abspath(__file__))
     reg = json.load(open(os.path.join(here, 'registry.json'), encoding='utf-8'))

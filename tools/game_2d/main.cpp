@@ -66,6 +66,7 @@ using socket_t = int;
 #include "client2d/build2d.hpp"
 #include "client2d/settle2d.hpp"
 #include "client2d/grid2d.hpp"
+#include "client2d/ascii2d.hpp"   // LR-362: the ASCII client
 #include "client2d/sheet2d.hpp"
 #include "client2d/culture2d.hpp"
 #include "client2d/sky2d.hpp"
@@ -104,6 +105,7 @@ struct App {
     World* world = nullptr;
     c2::ViewText text;
     c2::GroundRules ground = c2::GroundRules::defaults();
+    c2::AsciiRules ascii;   // LR-362: the ASCII client's glyphs (map2d.json glyph_ground, objects, ascii)
     c2::CropRules crops;   // AL-112: fields and gardens (content/sprites_2d/crops2d.json)
     c2::ReliefRules relief;   // LR-156: cliffs (content/sprites_2d/cliffs2d.json)
     bool paused = false;
@@ -782,6 +784,8 @@ void dispatch(App& a, Reply& s, const std::string& method, const std::string& pa
     try {
         if (path == "/" || path.rfind("/?", 0) == 0) {
             serveFile(s, a.webDir, "index.html");
+        } else if (path == "/ascii" || path.rfind("/ascii?", 0) == 0) {
+            serveFile(s, a.webDir, "ascii.html");   // LR-362: the ASCII client
         } else if (path.rfind("/web/", 0) == 0) {
             serveFile(s, a.webDir, path.substr(5));
         } else if (path.rfind("/sprites/", 0) == 0) {
@@ -795,6 +799,15 @@ void dispatch(App& a, Reply& s, const std::string& method, const std::string& pa
             c2::paintCrops(*a.world, a.crops, grid);   // AL-112
             c2::paintRelief(*a.world, a.relief, grid); // LR-156
             respond(s, 200, "application/json", c2::toJson(grid).dump());
+        } else if (path.rfind("/api/ascii/mind", 0) == 0) {
+            // LR-362: the ASCII client's "why" panel of one character
+            respond(s, 200, "application/json", c2::mindJson(*a.world, a.text, EntityId(std::max(0, intParam(path, "id", 0)))).dump());
+        } else if (path.rfind("/api/ascii", 0) == 0) {
+            // LR-362: the ASCII client's map: w x h characters of s x s metres from (x, y)
+            respond(s, 200, "application/json",
+                    c2::asciiJson(*a.world, a.text, a.ascii, a.ground, intParam(path, "x", 0), intParam(path, "y", 0),
+                                  intParam(path, "w", 80), intParam(path, "h", 40), intParam(path, "s", 1))
+                        .dump());
         } else if (path.rfind("/api/under", 0) == 0) {
             // LR-311: the dug underground round the view, a voxel box per 8 m column (src/client2d/under3d)
             const int x = intParam(path, "x", 0), y = intParam(path, "y", 0);
@@ -1044,6 +1057,7 @@ void loadClientData(App& app) {
     const std::string rulesText = readFile(app.spritesDir + "/map2d.json", &haveRules);
     app.ground = haveRules ? c2::GroundRules::fromJson(Json::parse(rulesText).value("ground", Json::object()))
                            : c2::GroundRules::defaults();
+    app.ascii = haveRules ? c2::AsciiRules::fromJson(Json::parse(rulesText)) : c2::AsciiRules{};
     bool haveSky = false;
     const std::string skyText = readFile(app.spritesDir + "/sky2d.json", &haveSky);
     app.sky = haveSky ? Json::parse(skyText) : Json::object();

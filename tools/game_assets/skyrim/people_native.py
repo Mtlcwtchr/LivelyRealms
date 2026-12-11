@@ -1,6 +1,6 @@
 """AL-70: dev-only Skyrim people on Skyrim's OWN skeleton, skinning and animations.
 
-    python people_native.py [--data <Skyrim SE Data>] [--repo D:/AlteraGame/altera] [--weight 0.4]
+    python people_native.py [--data <Skyrim SE Data>] [--repo <repo>] [--weight 0.4]
 
 Why: AL-11 (actors.py) bent the Skyrim meshes onto our UAL rig. Every Skyrim bone was
 turned to lie along the UAL bone; the pelvis bone of Skyrim points almost backwards
@@ -433,7 +433,7 @@ def write_aanim(path, nj, table, blob):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', default='D:/Steam/steamapps/common/Skyrim Special Edition/Data')
-    ap.add_argument('--repo', default='D:/AlteraGame/altera')
+    ap.add_argument('--repo', default=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..')))
     ap.add_argument('--weight', type=float, default=0.4, help='Skyrim NPC weight: 0 thin, 1 heavy')
     ap.add_argument('--no-clips', action='store_true')
     ap.add_argument('--only-clips', default='', help='comma list of clip names (debug)')
@@ -441,7 +441,7 @@ def main():
     here = os.path.dirname(os.path.abspath(__file__))
     reg = json.load(open(os.path.join(here, 'registry.json'), encoding='utf-8'))
     cfg = reg['actors']
-    lib = A.Lib(a.data, cfg.get('extra_archives', []))
+    lib = A.Lib(a.data, [os.path.join(a.repo, p) for p in cfg.get('extra_archives', [])])
     anims = Bsa(os.path.join(a.data, 'Skyrim - Animations.bsa'))
     pc = cfg['people']
     hk = {'m': 'meshes/actors/character/character assets/skeleton.hkx',
