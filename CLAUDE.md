@@ -55,10 +55,19 @@ check_fast prints only the outcome and the first 20 errors; full logs are in
 | `CMakeLists.txt`, `CMakePresets.json`, `cmake/`, `tools/check_fast.bat`, `CLAUDE.md` | build setup | keep edits small, own hunks only |
 | `doc/`, `assets/source` | project | doc/PROJECT_STATE.md is the map; keep docs about the current direction only |
 
+## Пайплайн: задача → ветка → автотест → PR → плейтест владельца
+
+В `main` напрямую не коммитим. Задача LR-NN (Jira) → In Progress → ветка `LR-NN-short-name` от `main` (worktree
+только при параллельных тредах) → код по [Docs/CodingRules.md](Docs/CodingRules.md) (коммит и push в свою ветку без
+спроса) → быстрый автотест: компиляция + только узкий тест задачи, без сборки плеера, полного набора тестов и
+отдельных прогонов ради скриншотов; звук в тестах выключен → PR «LR-NN: ...» по `.github/pull_request_template.md`
+с «Как проверить» → лёгкий отчёт-артефакт, ссылка в задачу Jira → владелец сам тестирует и даёт правки → по его
+«ок» squash merge, задача Done с комментарием (итог, номер PR). Код-ревью отдельным Claude не делаем — вместо него
+чек-лист Docs/CodingRules.md.
+
 ## Rules
 
-- **Pipeline parallel-agent-dev-workflow (user, 20.11)**: own branch/worktree -> commit -> push -> PR ->
-  self-merge are allowed by default, no need to ask. No GitHub Actions.
+- **Pipeline (user, 11.12)**: see the block below and Docs/CodingRules.md. No GitHub Actions.
   Never force-push or rewrite others' history; never `reset --hard`, `clean -fd`, `rm -rf`, `del /s`.
 - **Don't touch others' uncommitted edits**: `git status` shows many modified files from
   parallel threads. Stage only your own files/hunks (`git add <file>`, or `git apply --cached`

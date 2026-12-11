@@ -1,7 +1,15 @@
 # Lively Realms - rules for coding agents
 
 The full working rules are in [CLAUDE.md](CLAUDE.md): build trees, check layers, directory ownership,
-pipeline (own branch -> PR -> self-merge, no force-push, no GitHub Actions), Jira key LR. Read it first.
+pipeline, Jira key LR. Read it first. Code rules and the pre-PR checklist: [Docs/CodingRules.md](Docs/CodingRules.md).
+
+## Pipeline: task -> branch -> autotest -> PR -> owner's playtest
+
+No direct commits to `main`. Jira task LR-NN -> In Progress -> branch `LR-NN-short-name` from `main` -> code by
+Docs/CodingRules.md (commit and push to your branch without asking) -> fast autotest: compile + only the task's
+narrow test (no player build, no full suite, no screenshot runs; sound off) -> PR "LR-NN: ..." with "Как проверить"
+-> the owner playtests and asks for fixes -> squash merge only on the owner's "ок". No separate code review: the
+checklist in Docs/CodingRules.md replaces it. No force-push, no GitHub Actions.
 
 ## graphify (required)
 
