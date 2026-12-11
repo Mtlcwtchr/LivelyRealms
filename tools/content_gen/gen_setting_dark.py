@@ -26,7 +26,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 BASE = ROOT / "content"
-ARCH = ROOT / "archive" / "obsolete_mythic" / "content"
+ARCH = ROOT / "archive" / "obsolete_mythic" / "settings" / "mythic"   # a setting of the mod folder archive/obsolete_mythic
 FILES = {}      # path relative to content/ -> json
 RU, EN = {}, {}
 LOC_FILE = "world_dark.json"
@@ -546,9 +546,9 @@ put("history/presets.json", hp)
 # --- regional things: the age's metal, clothes, arms -------------------------------------------------------
 ITEMS = [
     ("steel_bar", ["metal", "craft_raw", "trade_good"], 8, None, (1.0, [1, 1], None), ("стальной брусок", "стального бруска", "m"), "steel bar", {"material": "steel", "stack": 20}),
-    ("kirtle", ["clothing"], 7, 0.3, (0.6, [2, 2], {"slot": "torso", "layer": "cloth", "bulk": 1}), ("котта", "котты", "f"), "kirtle", {}),
+    ("kirtle", ["clothing"], 7, 0.3, (0.6, [2, 2], {"slot": "torso", "layer": "under", "bulk": 1}), ("котта", "котты", "f"), "kirtle", {}),
     ("surcoat", ["clothing"], 9, 0.2, (0.7, [2, 2], {"slot": "torso", "layer": "over", "bulk": 1}), ("сюрко", "сюрко", "n"), "surcoat", {}),
-    ("hooded_cloak", ["clothing"], 8, 0.4, (1.2, [2, 2], {"slot": "back", "layer": "cloak", "bulk": 1}), ("плащ с капюшоном", "плаща с капюшоном", "m"), "hooded cloak", {}),
+    ("hooded_cloak", ["clothing"], 8, 0.4, (1.2, [2, 3], {"slot": "torso", "layer": "over", "bulk": 1}), ("плащ с капюшоном", "плаща с капюшоном", "m"), "hooded cloak", {}),
     ("plate_armour", ["armour"], 60, 0.1, (16.0, [2, 3], {"slot": "torso", "layer": "armour", "bulk": 2}), ("латы", "лат", "pl"), "plate armour", {}),
     ("great_helm", ["armour"], 18, None, (2.5, [2, 2], {"slot": "head", "layer": "helm", "bulk": 1}), ("топфхелм", "топфхелма", "m"), "great helm", {}),
     ("kite_shield", ["shield", "weapon"], 14, None, (5.0, [2, 3], None), ("миндалевидный щит", "миндалевидного щита", "m"), "kite shield", {}),
@@ -641,7 +641,8 @@ for v in ou["outings"]["venues"]:
 put("ai/outings.json", ou)
 for rel in ("world/underground.json", "world/caves.json"):
     j = orig(rel)
-    j["belts"] = rekey(j["belts"], FROM_BELT)
+    # the fens lie on soft sandstone and peat, with few hollows: the old steppe's rock
+    j["belts"] = rekey(j["belts"], dict(FROM_BELT, fenmarch="steppe"))
     put(rel, j)
 cal = orig("ai/expansion/calendar.json")
 cal["culture_profiles"] = rekey(cal["culture_profiles"], dict(FROM_CULT, _template="_template"))
@@ -719,7 +720,9 @@ put("ai/regional/regions.json", {
     "cultures": {c: {"belt": d["belt"]} for c, d in CULTURES.items()},
     "races": {k: v for k, v in reg.get("races", {}).items() if k == "human"}})
 gj = orig("ai/gear.json")
-gj.update(gear)
+for k in gear:          # the old fantasy layer wrote them at the top, where nobody reads them
+    gj.pop(k, None)
+gj["items"].update(gear)
 put("ai/gear.json", gj)
 sb = orig("combat/sim_bridge.json")
 sb["weapon_items"] = sb["weapon_items"] + [w for w in ["longsword", "warhammer", "halberd"] if w not in sb["weapon_items"]]
@@ -976,7 +979,8 @@ def archive():
     # a base file this script rewrites keeps its old self in the archive too
     for rel in FILES:
         src, dst = BASE / rel, ARCH / rel
-        if src.exists() and not dst.exists():
+        was = subprocess.run(["git", "cat-file", "-e", "main:content/" + rel], cwd=ROOT, capture_output=True).returncode == 0
+        if was and src.exists() and not dst.exists():
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dst)
     return moved
@@ -1019,6 +1023,16 @@ def strip_loc(lang, keys):
         f.write_text(text if ok else dump(want), encoding="utf-8")
 
 
+def mythic_setting():
+    """The archive as a setting: its files over the base, the dark world's own files hidden."""
+    hide = sorted(rel for rel in FILES if not (ARCH / rel).exists() and not rel.startswith("settings/"))
+    hide += ["loc/ru/" + LOC_FILE, "loc/en/" + LOC_FILE]
+    j = {"_doc": "LR-366: мифическая античность в архиве — сеттинг мод-папки archive/obsolete_mythic (игра его не грузит). "
+                 "Его файлы — прежняя база; hide прячет файлы мира дарк фэнтези. Тесты механик нелюдей: tests/mythic_layer.hpp.",
+         "name": "setting.mythic.name", "desc": "setting.mythic.desc", "order": 9, "tech_level": "bronze", "hide": hide}
+    (ARCH / "setting.json").write_text(dump(j), encoding="utf-8")
+
+
 def main():
     check = "--check" in sys.argv
     out = {}
@@ -1039,6 +1053,7 @@ def main():
             print("differs:", b)
         sys.exit(1 if bad else 0)
     moved = archive()
+    mythic_setting()
     for lang, d in (("ru", RU), ("en", EN)):
         strip_loc(lang, set(d.keys()))
     for p, text in out.items():

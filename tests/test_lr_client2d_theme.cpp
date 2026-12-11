@@ -79,34 +79,6 @@ TEST(lr_client2d_theme_file_and_base) {
     CHECK(book.find("edge") == nullptr);
 }
 
-TEST(lr_client2d_theme_shipped) {
-    const Json regions = readFile(kRoot + "/content/ai/regional/regions.json");
-    const c2::ThemeBook book = c2::ThemeBook::make(shippedThemes(), regions);
-    for (const char* id : {"hellenic", "assyrian", "egyptian", "steppe", "northern", "forest"}) {
-        const c2::Theme2d* t = book.find(id);
-        CHECK(t != nullptr);
-        if (!t) continue;
-        for (const char* tok : {"panel", "panel2", "ink", "dim", "fd", "fl", "acc", "acc2", "on_acc", "good", "bad", "warn", "magic"})
-            CHECK(t->colours.count(tok) == 1);
-        CHECK(t->ornamentW() > 0);
-        CHECK(!t->headFont.empty());
-        CHECK(std::filesystem::exists(kRoot + "/assets/fonts/" + t->labelFont));
-        for (const char* w : {"house", "settlement", "ruler", "council", "glory"}) CHECK(t->words.count(w) == 1);
-        for (const auto& row : t->ornament)
-            for (char ch : row) CHECK(t->ornamentColours.count(ch) == 1 || ch == '.');
-    }
-    // the Egyptian panel is light, its ink dark: the tokens are the theme's, not the wood's
-    CHECK(book.find("egyptian")->colour("panel") == 0xebdfbdffu);
-    // by culture's belt; an unknown culture: the fallback (hellenic)
-    CHECK_EQ(book.forCulture("polis_hellene")->id, std::string("hellenic"));
-    CHECK_EQ(book.forCulture("nile_priest")->id, std::string("egyptian"));
-    CHECK_EQ(book.forCulture("steppe_clan")->id, std::string("steppe"));
-    CHECK_EQ(book.forCulture("north_folk")->id, std::string("northern"));
-    CHECK_EQ(book.forCulture("slav_village")->id, std::string("forest"));
-    CHECK_EQ(book.forCulture("no_such_people")->id, std::string("hellenic"));
-    CHECK_EQ(book.forCulture("")->id, std::string("hellenic"));
-}
-
 // LR-193: a theme's drawn art: the parser, and every shipped theme that names art has a whole
 // frame, its parts inside the atlas image, and the widgets the window draws
 namespace {

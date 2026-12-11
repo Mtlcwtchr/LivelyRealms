@@ -46,46 +46,6 @@ Character fresh(World& w, const std::string& culture, char sex, const std::strin
 
 } // namespace
 
-TEST(lr_sim_regional_belt_of_culture) {
-    const Content& c = regContent();
-    CHECK_EQ(regionalBelt(c, "polis_hellene"), std::string("mediterranean"));
-    CHECK_EQ(regionalBelt(c, "north_folk"), std::string("north"));
-    CHECK_EQ(regionalBelt(c, "steppe_rider"), std::string("steppe"));
-    CHECK_EQ(regionalBelt(c, "no_such_culture"), std::string());
-}
-
-TEST(lr_sim_regional_clothes_and_crafts_of_the_belt) {
-    World w = regWorld();
-    Character m = fresh(w, "polis_hellene", 'm');
-    giveBaseClothes(w, m);
-    CHECK_EQ(m.worn["torso:under"], std::string("chiton"));
-    CHECK_EQ(m.worn["feet:shoes"], std::string("sandals"));
-    CHECK(m.knowledge.count("craft_mediterranean") == 1);
-    Character f = fresh(w, "polis_hellene", 'f');
-    giveBaseClothes(w, f);
-    CHECK_EQ(f.worn["torso:under"], std::string("peplos"));
-    Character s = fresh(w, "steppe_clan", 'm');
-    giveBaseClothes(w, s);
-    CHECK_EQ(s.worn["legs:under"], std::string("riding_trousers"));
-    CHECK_EQ(s.worn["feet:shoes"], std::string("soft_boots"));
-    CHECK(s.knowledge.count("craft_steppe") == 1);
-    CHECK(s.knowledge.count("craft_mediterranean") == 0);
-    // a culture's own over its belt's
-    Character c = fresh(w, "celtic_grove", 'm');
-    giveBaseClothes(w, c);
-    CHECK_EQ(c.worn["torso:over"], std::string("plaid_cloak"));
-}
-
-TEST(lr_sim_regional_centaur_has_no_trousers) {
-    World w = regWorld();
-    Character k = fresh(w, "steppe_rider", 'm', "steppe_centaur");
-    giveBaseClothes(w, k);
-    CHECK(!k.worn.count("legs:under"));
-    CHECK(!k.worn.count("feet:shoes"));
-    CHECK(k.inventory.count("riding_trousers") == 0);
-    CHECK(k.worn.count("torso:under") == 1);
-}
-
 TEST(lr_sim_regional_shield_goes_into_the_fight) {
     World w = regWorld();
     const CombatBridge* b = combatBridge(w.content());

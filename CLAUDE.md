@@ -11,6 +11,9 @@ Several threads work in one working copy and in worktrees (D:/AlteraGame/altera-
 
 ## Check layers (cheapest first; stop at the first one that answers the question)
 
+Test kinds, their scope and what to run when: Docs/TestingRules.md (mechanics tests never use ids or counts from
+content/; content tests check only the current content/; scenarios only when the task needs one).
+
 1. **Compile only what you touched**: `tools\check_fast.bat build` (sim-only tree).
 2. **Fast layer, default**: `tools\check_fast.bat` - builds cmake-build-sim and runs the
    ctest label `fast` (the sim's quick tests, combat, combat golden). About a minute.

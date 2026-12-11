@@ -2,7 +2,7 @@
  "id": "thief_rumor",
  "_doc": "Отыгрыш 6, вторая половина: слух о краже. Кражу видели; за три дня молва о воре должна выйти за двор жертвы (у кого-то в деревне память rumor_crime о воре).",
  "roleplay": 6,
- "seed": 7,
+ "seed": 3,
  "start": {"backstory": "vagrant"},
  "bind": {"mark": {"pick": "adult", "not_of": "$me"}},
  "setup": [

@@ -102,24 +102,6 @@ TEST(lr_sim_magic_society_rules_load) {
     CHECK(realmQuestOn(c, "dragon_slay"));
 }
 
-TEST(lr_sim_magic_society_norms_by_culture) {
-    World w = realWorld();
-    CHECK_EQ(magicClass(w.content(), "death"), std::string("necromancy"));
-    CHECK_EQ(magicClass(w.content(), "blood"), std::string("witchcraft"));
-    CHECK_EQ(magicClass(w.content(), "fire"), std::string("magic"));
-    Character* c = commoner(w);
-    CHECK(c != nullptr);
-    const EntityId sid = c->status.settlement;
-    CHECK(!settlementCulture(w, sid).empty());
-    // LR-166: the hellenes of the start only suspect necromancy (the oracle of the dead)
-    CHECK(settlementNorm(w, sid, "necromancy") > settlementNorm(w, sid, "witchcraft"));
-    // a Slavic village: necromancy a crime, witchcraft suspect, magic allowed
-    w.settlements().at(sid).culture = "slav_village";
-    CHECK(settlementNorm(w, sid, "necromancy") >= 0.7);
-    CHECK(settlementNorm(w, sid, "witchcraft") > 0.2);
-    CHECK(settlementNorm(w, sid, "magic") < 1e-9);
-}
-
 TEST(lr_sim_magic_society_healer_not_accused_necromancer_judged) {
     World w = realWorld();
     Character* mage = commoner(w);

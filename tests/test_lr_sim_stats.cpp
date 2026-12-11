@@ -48,28 +48,6 @@ double oddsOf(const std::vector<std::pair<std::string, double>>& odds, const std
 
 } // namespace
 
-TEST(lr_stats_content_loads) {
-    const Content& c = real();
-    const StatRules* r = statRules(c);
-    CHECK(r != nullptr);
-    CHECK_EQ(r->stats.size(), size_t(16));
-    CHECK(r->errors.empty());
-    CHECK_EQ(c.expansion.attributes.size(), size_t(16));
-    for (const char* s : {"agility", "dexterity", "voice", "composure", "willpower", "appearance", "attunement"})
-        CHECK(r->has(s));
-    const RaceDef* dragon = c.raceOf("dragon");
-    CHECK(dragon != nullptr);
-    CHECK(dragon->statMods.at("strength") > 1.0); // superhuman by kind
-    const RaceDef* half = c.raceOf("half_orc");
-    CHECK(half != nullptr);
-    CHECK(std::abs(half->statMods.at("strength") - 0.09) < 1e-9); // the blend halves the orc's shift
-    // the social skills are their own skills now
-    for (const char* k : {"eloquence", "persuasion", "guile", "menace", "courtship", "insight", "empathy", "leadership",
-                          "trade", "etiquette", "tricks"})
-        CHECK(c.knowledge.count(k));
-    for (const char* k : {"storytelling", "deception", "intimidation", "diplomacy"}) CHECK(!c.knowledge.count(k));
-}
-
 TEST(lr_stats_growth_slows_by_divisions_past_soft_start) {
     GrowthCurve g; // 0.8, 0.1, x0.5
     CHECK(std::abs(g.mult(0.5) - 1.0) < 1e-12);
@@ -142,26 +120,6 @@ TEST(lr_stats_old_save_filled_skills_renamed_state_shifts) {
     c.body.ageDays = 6 * kDaysPerYear;
     refreshStats(real(), c);
     CHECK(c.attrsNow["strength"] < grown * 0.8);
-}
-
-TEST(lr_stats_kind_shifts_current_value) {
-    World w = realWorld();
-    Character& c = *people(w).front();
-    c.body.ageDays = 30 * kDaysPerYear;
-    setAll(c, 0.5);
-    c.traits.clear();
-    c.moodlets.clear();
-    c.body.fatigue = 0.0;
-    c.body.health = 1.0;
-    for (auto& [k, v] : c.needs) v = 1.0;
-    setRace(real(), c, "human");
-    refreshStats(real(), c);
-    const double human = c.attrsNow["strength"];
-    setRace(real(), c, "ogre");
-    c.body.ageDays = (c.body.adultYears + (c.body.elderYears - c.body.adultYears) / 2) * kDaysPerYear;
-    refreshStats(real(), c);
-    CHECK(c.attrsNow["strength"] > 1.0); // a grown ogre is past human
-    CHECK(c.attrsNow["strength"] > human + 0.5);
 }
 
 TEST(lr_stats_unused_skill_fades_used_one_stays) {

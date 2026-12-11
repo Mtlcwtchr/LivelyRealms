@@ -1,6 +1,6 @@
 // LR-288: settings. A setting is a data layer content/settings/<id>/ over the base: it hides the
 // base folders it replaces whole, its own files and "_merge" files go over the rest. The game picks
-// one per world (new game, save). The fantasy setting must load, validate and run like the base.
+// one per world (new game, save). LR-366: the base (dark fantasy of men) must load, validate and run.
 
 #include <filesystem>
 #include <fstream>
@@ -85,32 +85,36 @@ TEST(lr_data_setting_layer_hides_and_overlays) {
     CHECK(data::exists((d / "content/species/elf.json").string()));
 }
 
-TEST(lr_sim_settings_list_the_two) {
+// LR-366: the base world is the dark fantasy of men; the mythic antiquity is an archive setting (a mod
+// folder the game never mounts), the fantasy of many kinds waits in archive/races_later.
+TEST(lr_content_one_dark_base_setting) {
     Unmount um;
     data::mount(kContent);
     CHECK(data::setSetting(""));
-    CHECK_EQ(data::setting(), std::string("mythic"));
+    CHECK_EQ(data::setting(), std::string("dark"));
     std::set<std::string> ids;
     for (const Json& m : data::listSettings()) ids.insert(m.value("id", std::string()));
-    CHECK(ids.count("mythic") && ids.count("fantasy"));
+    CHECK(ids.count("dark") && !ids.count("mythic") && !ids.count("fantasy"));
 }
 
-TEST(lr_sim_fantasy_setting_validates_and_lives) {
+TEST(lr_content_dark_base_validates_and_lives) {
     Unmount um;
     data::mount(kContent);
-    CHECK(data::setSetting("fantasy"));
+    CHECK(data::setSetting(""));
     data::reload();
     const Content c = Content::load(kContent + "/ai");
     const ValidationReport r = validate(c);
     for (const auto& e : r.errors) std::cerr << "    " << e << "\n";
     CHECK(r.ok());
-    // its peoples and cultures, none of the base's
-    CHECK(c.peoples.races.count("halfling") && c.peoples.races.count("gnome"));
-    CHECK(!c.peoples.races.count("hellene"));
-    CHECK(c.peoples.cultures.count("crown_village") && !c.peoples.cultures.count("polis_hellene"));
-    CHECK_EQ(c.peoples.homeBelt, std::string("heartland"));
+    // men only: five cultures of five lands, two faiths
+    CHECK_EQ(c.peoples.races.size(), size_t(1));
+    CHECK(c.peoples.races.count("human"));
+    for (const char* cul : {"court_vale", "gothic_burg", "sun_city", "fen_folk", "north_clan"}) CHECK(c.peoples.cultures.count(cul));
+    CHECK_EQ(c.peoples.cultures.size(), size_t(5));
+    CHECK(!c.peoples.cultures.count("polis_hellene"));
+    CHECK_EQ(c.peoples.homeBelt, std::string("heartvale"));
     CHECK(c.items.count("longsword") && c.items.count("steel_bar"));
-    // a world of it lives a few days: the village is of the kingdoms' culture
+    // a world of it lives a few days: men of the crown's vale
     Json cfg = loadJsonFile(kContent + "/sim/test_world.json");
     cfg["village_plan"] = true;
     World w = makeTestWorld(c, cfg, 11);
@@ -119,9 +123,8 @@ TEST(lr_sim_fantasy_setting_validates_and_lives) {
     for (const auto& [id, s] : w.settlements()) cultures.insert(s.culture);
     for (const auto& [id, ch] : w.characters())
         if (!ch.isAnimal()) races.insert(ch.race.empty() ? c.peoples.defaultRace : ch.race);
-    CHECK(cultures.count("crown_village"));
-    CHECK(!cultures.count("polis_hellene"));
-    CHECK(!races.count("hellene"));
+    for (const auto& cul : cultures) CHECK(c.peoples.cultures.count(cul));
+    CHECK(races.size() == 1 && races.count("human"));
     w.run(Tick(2 * kTicksPerDay));
     int alive = 0;
     for (const auto& [id, ch] : w.characters()) alive += !ch.isAnimal() && ch.body.alive;

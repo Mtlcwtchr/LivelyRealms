@@ -2,6 +2,7 @@
 
 The full working rules are in [CLAUDE.md](CLAUDE.md): build trees, check layers, directory ownership,
 pipeline, Jira key LR. Read it first. Code rules and the pre-PR checklist: [Docs/CodingRules.md](Docs/CodingRules.md).
+Test kinds, scope and what to run when: [Docs/TestingRules.md](Docs/TestingRules.md).
 
 ## Pipeline: task -> branch -> autotest -> PR -> owner's playtest
 
