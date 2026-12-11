@@ -4,7 +4,7 @@ and fish (proc_beasts.py), each species its own set (mesh, skeleton, its own cli
 of bake_people.py (ASKN v1 / AANM v1, see there), flat-coloured materials as cells of a
 small atlas.
 
-blender -b --factory-startup -P bake_animals.py -- --src D:/AlteraGame/_asset_src/animals --repo D:/AlteraGame/altera
+blender -b --factory-startup -P bake_animals.py -- --src ../_asset_src/animals --repo <repo>
 
 Writes assets/lr_game/beasts/<species>.askin, .aanim, _anim.json (Quaternius, CC0)."""
 import bpy, sys, os, json, struct, math
@@ -14,8 +14,8 @@ from mathutils import Vector, Matrix
 a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 def opt(k, d=None):
     return a[a.index(k) + 1] if k in a else d
-SRC = opt('--src', 'D:/AlteraGame/_asset_src/animals')
-REPO = opt('--repo', 'D:/AlteraGame/altera')
+SRC = opt('--src', os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', '_asset_src', 'animals')))
+REPO = opt('--repo', os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
 OUT = REPO + '/assets/lr_game/beasts'
 os.makedirs(OUT, exist_ok=True)
 UAA = SRC + '/UAA/Ultimate Animated Animals - July 2021/glTF/'

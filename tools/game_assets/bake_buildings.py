@@ -2,7 +2,7 @@
 fantasy_european kit (kit_fe.py: MegaKit walls, doors, windows, floors, procedural logs,
 thatch roofs) and a few procedural pieces (hearths, fire, shrine stones, beds, field rows).
 
-blender -b --factory-startup -P bake_buildings.py -- --repo D:/AlteraGame/altera
+blender -b --factory-startup -P bake_buildings.py -- --repo <repo>
 
 Writes assets/lr_game/buildings/buildings.astm and a preview of every piece.
 ASTM v1 (little endian), read by src/game_view/statics.cpp:
@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit_fe as K
 
 a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-REPO = a[a.index('--repo') + 1] if '--repo' in a else 'D:/AlteraGame/altera'
+REPO = a[a.index('--repo') + 1] if '--repo' in a else os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 OUT = REPO + '/assets/lr_game/buildings'
 os.makedirs(OUT, exist_ok=True)
 LS = 128

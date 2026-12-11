@@ -1,7 +1,7 @@
 """Bake the game's people: Quaternius base heads + fantasy outfits + hair on the UAL rig,
 and the retargeted UAL clips the sim's states and interactions play.
 
-blender -b --factory-startup -P bake_people.py -- --src D:/AlteraGame/_asset_src/chr --repo D:/AlteraGame/altera
+blender -b --factory-startup -P bake_people.py -- --src ../_asset_src/chr --repo <repo>
         [--clips-only | --mesh-only] [--max-clips N]
 
 Writes
@@ -28,8 +28,8 @@ from mathutils import Matrix, Vector
 a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 def opt(k, d=None):
     return a[a.index(k) + 1] if k in a else d
-SRC = opt('--src', 'D:/AlteraGame/_asset_src/chr')
-REPO = opt('--repo', 'D:/AlteraGame/altera')
+SRC = opt('--src', os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', '_asset_src', 'chr')))
+REPO = opt('--repo', os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
 MAXC = int(opt('--max-clips', '100000'))
 DO_MESH = '--clips-only' not in a
 DO_CLIPS = '--mesh-only' not in a
