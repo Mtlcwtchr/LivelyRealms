@@ -219,7 +219,9 @@ Frame ViewServer::frame(const World& w, int playerId, std::uint64_t ack, double 
         const double dx = c.pos.x - fx, dy = c.pos.y - fy, d2 = dx * dx + dy * dy;
         const auto known = s.sent.find(id);
         const bool isKnown = known != s.sent.end();
-        if (d2 > (isKnown ? drop2 : mid2)) continue;
+        // the person the player leads is always sent, however far the focus (the client's camera
+        // starts away from them and finds them by this)
+        if (id != f.me && d2 > (isKnown ? drop2 : mid2)) continue;
         const bool due = d2 <= near2 || (f.seq + id) % midPhase == 0 || id == f.me;
         if (isKnown && !due) {
             seen[id] = 1;

@@ -191,6 +191,26 @@ TEST(lr_view_stream_sends_changes_only) {
     for (const auto& e : away.entities) removed += e.removed ? 1 : 0;
     CHECK(removed > 0);
 
+    // the person the player leads comes in the frame however far the focus is
+    {
+        const EntityId led = walker.id;
+        Command take;
+        take.source = "player:5";
+        take.type = "take_control";
+        take.args = {{"id", led}, {"player", 5}};
+        w.applyNow(take);
+        v::Frame far = decoded(v::encodeFrame(server.frame(w, 5, 0, focus.x + 5000, focus.y + 5000, 1.0f)));
+        CHECK_EQ(far.me, led);
+        bool found = false;
+        for (const auto& e : far.entities) found = found || (e.id == led && !e.removed && (e.flags & v::flagMe));
+        CHECK(found);
+        Command release;
+        release.source = "player:5";
+        release.type = "release_control";
+        release.args = {{"player", 5}};
+        w.applyNow(release);
+    }
+
     // a lost frame (the client acks an old one): a keyframe again, strings from the start
     v::Frame lost = decoded(v::encodeFrame(server.frame(w, 1, moved.seq, focus.x, focus.y, 1.0f)));
     CHECK(lost.keyframe);
