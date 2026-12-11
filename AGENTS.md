@@ -22,3 +22,7 @@ Use graphify for every question about the code, before reading files:
 - After changing code, run `graphify update .` again.
 - Don't read code blind with grep when the graph can answer; grep only to find the exact line after the graph
   pointed to the file.
+
+## Project spec
+
+Start with [doc/PROJECT_SPEC.md](doc/PROJECT_SPEC.md): what the game is, pillars, architecture, directory map, data flow, content layers, build/tests, what is obsolete, current directions.
