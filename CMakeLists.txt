@@ -498,6 +498,7 @@ target_sources(lr_client2d PRIVATE src/client2d/build3d.cpp) # LR-242: procedura
 target_sources(lr_client2d PRIVATE src/client2d/pawn3d.cpp) # LR-250: 3D pawns as pixel art
 target_sources(lr_client2d PRIVATE src/client2d/decor3d.cpp) # LR-265: procedural nature baked to pixels
 target_sources(lr_client2d PRIVATE src/client2d/interior2d.cpp) # LR-303: entering an enclosed space
+target_sources(lr_client2d PRIVATE src/client2d/ascii2d.cpp) # LR-362: the ASCII client
 target_sources(lr_client2d PRIVATE src/client2d/under3d.cpp) # LR-311: the underground drawn (voxels -> pixel art)
 add_executable(lr_under_probe tools/under_probe/main.cpp)   # LR-311: pictures of dug places, no window
 target_link_libraries(lr_under_probe PRIVATE lr_client2d asr_warnings)
@@ -910,6 +911,7 @@ if(ASR_BUILD_TESTS)
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_worldmap.cpp)   # LR-153
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_bestiary.cpp)   # LR-170
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_sky.cpp)     # AL-110
+    target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_ascii.cpp)   # LR-362
     target_sources(lr_sim_tests PRIVATE tests/test_lr_sim_nature.cpp)       # LR-200
     target_sources(lr_sim_tests PRIVATE tests/test_lr_survival.cpp)         # LR-212..217
     target_sources(lr_sim_tests PRIVATE tests/test_lr_balance.cpp)          # LR-237/LR-218

@@ -27,6 +27,21 @@
   "grass": [".", "l"], "meadow": [",", "l"], "forest": ["\"", "G"], "marsh": ["~", "G"], "water": ["≈", "U"],
   "sand": [".", "t"], "dirt": [".", "e"], "road": ["·", "m"], "field": ["=", "y"], "floor": ["+", "n"], "rock": ["^", "W"], "snow": ["*", "w"]
  },
+ "ascii": {
+  "_doc": "LR-362: the ASCII client (page /ascii, src/client2d/ascii2d): walls on cell lines, people and beasts as [glyph, palette letter of sprites.json pal]. Ground and things take glyph_ground and objects[].glyph. priority: what wins a character's square.",
+  "edges": {"wall": ["#", "g"], "door": ["'", "o"], "window": ["¦", "U"]},
+  "person": ["☺", "w"],
+  "player": ["@", "F"],
+  "dead": ["%", "R"],
+  "beast": ["b", "o"],
+  "beasts": {
+   "deer": ["d", "o"], "boar": ["b", "n"], "hare": ["r", "t"], "wolf": ["w", "W"], "war_wolf": ["W", "W"],
+   "fish_shoal": ["f", "U"], "hens": ["h", "y"], "goats": ["g", "w"], "pig": ["p", "s"], "horse": ["H", "n"],
+   "pony": ["h", "n"], "donkey": ["D", "g"], "mule": ["M", "e"], "ox": ["O", "e"], "dog": ["c", "t"],
+   "hunting_hawk": ["v", "T"], "riding_lizard": ["L", "G"]
+  },
+  "priority": {"ground": 0, "edge": 1, "thing": 2, "beast": 3, "person": 4}
+ },
  "objects": {
   "tree": {"sprite": "ob_tree", "glyph": "♣", "colour": "G"},
   "pine_tree": {"sprite": "ob_pine", "glyph": "♠", "colour": "D"},
