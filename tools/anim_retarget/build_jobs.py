@@ -1,6 +1,6 @@
 """Build the job list for retarget_ual.py from the unpacked sources.
 
-python -I build_jobs.py --src D:/Projects/LivelyRealms/_anim_src --cmu-index cmu_index.json
+python -I build_jobs.py --src ../_anim_src --cmu-index cmu_index.json
                         --out-dir <repo>/content/animations/humanoid_ual/clips --jobs jobs.json
 
 Clip ids: <pack>__<slug>. Packs: ual1, ual2 (Quaternius, same rig, copied),

@@ -1,6 +1,6 @@
 """AL-68: HUD portraits of the Skyrim stand-in people (people_sky.askin).
 
-    python portraits.py [--repo D:/Projects/LivelyRealms/LivelyRealms]
+    python portraits.py [--repo <repo>]
 
 The HUD's portraits (src/game_view/hud.cpp) were rendered by bake_people.py
 from our own people; the Skyrim stand-ins (actors.py) had none, so the HUD
@@ -104,7 +104,7 @@ def render(a, look):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--repo', default='D:/Projects/LivelyRealms/LivelyRealms')
+    ap.add_argument('--repo', default=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..')))
     a = ap.parse_args()
     d = os.path.join(a.repo, 'assets', 'lr_game', 'people')
     sk = Askin.read(os.path.join(d, 'people_sky.askin'))

@@ -7,7 +7,7 @@ they are decomposed into possibilities that the sandbox uses itself (gdd/PLAYABL
 doc/PROJECT_STATE.md). The old 3D client (game_view), Campfire RTS, terrain lab/terrain_core and the Altera
 megalith/cliff/biome work are REMOVED (LR-241): they live only in git history and the shared
 folder archive process/archive/altera_legacy/. The height generator stayed: src/sim/terrain_gen.
-Several threads work in one working copy and in worktrees (D:/Projects/LivelyRealms/wt/*).
+Several threads work in one working copy and in worktrees (`../wt/*` beside the main repo folder).
 
 ## Check layers (cheapest first; stop at the first one that answers the question)
 
@@ -78,7 +78,7 @@ check_fast prints only the outcome and the first 20 errors; full logs are in
 - Full test suite, full-tree builds and frames/screenshots only when the user asks.
 - Answer in Russian; times in UTC+2 or none.
 - Main branch is `main`: branch from it, PRs into it. Jira key LR: task -> In Progress -> PR link -> Done + comment.
-- User's build is a single worktree D:\Projects\LivelyRealms\LivelyRealms-main; D:\Projects\LivelyRealms\LivelyRealms has others' uncommitted edits, don't touch.
+- User's build is a single worktree `LivelyRealms-main` beside the main repo folder; the main repo folder has others' uncommitted edits, don't touch.
 
 ## graphify (required, user 09.12)
 

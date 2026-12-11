@@ -1661,7 +1661,7 @@
   "_doc": "AL-11 people and beasts (tools/game_assets/skyrim/actors.py): Skyrim meshes moved onto our rigs so our clips play on them. Every entry is a dev stand-in: replace_before_prod. kind: skin (klass 1, tinted by skin tone), hair (klass 2, greyed and tinted by hair colour), cloth (klass 3, tinted by the family colour), else plain.",
   "replace_before_prod": true,
   "extra_archives": [
-   "D:/Projects/LivelyRealms/_asset_src/skymods/fac/Data/FarmBirds.bsa"
+   "../_asset_src/skymods/fac/Data/FarmBirds.bsa"
   ],
   "people": {
    "skeleton_m": "actors/character/character assets/skeleton.nif",
