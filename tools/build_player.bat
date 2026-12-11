@@ -15,12 +15,9 @@ for %%P in ("%ROOT%\..") do set "DEPS=%%~fP\_deps"
 set "BUILD=%ROOT%\cmake-build-windows"
 set "LOG=%BUILD%\build_player.log"
 
-rem --- the game's exe and DLLs are locked while it runs: close it first
-tasklist /fi "imagename eq lr_game_2d.exe" 2>nul | find /i "lr_game_2d.exe" >nul && (
-    echo closing lr_game_2d.exe
-    taskkill /im lr_game_2d.exe /f >nul 2>&1
-    timeout /t 2 /nobreak >nul
-)
+rem --- the game's exe and DLLs are locked while it runs: close this tree's copy only (a game run
+rem from another worktree stays)
+powershell -NoProfile -Command "$p = Get-Process lr_game_2d -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq '%BUILD%\lr_game_2d.exe' }; if ($p) { Write-Output 'closing lr_game_2d.exe'; $p | Stop-Process -Force; Start-Sleep -Seconds 2 }"
 
 if /i not "%~1"=="nopull" (
     git -C "%ROOT%" pull --ff-only origin main
@@ -45,14 +42,15 @@ if errorlevel 1 (
 where cmake >nul 2>&1
 if errorlevel 1 (echo build_player: cmake not found & exit /b 2)
 
-rem --- configure once: the user's preset "windows" when there is one, else the same settings by hand
+rem --- configure once: the user's preset "windows" when there is one, else the player's settings by
+rem hand (no tests, no editor, no scene-model preparation: only what lr_game_2d needs)
 if not exist "%BUILD%\CMakeCache.txt" (
     if not exist "%BUILD%" mkdir "%BUILD%"
     echo configuring %BUILD% ^(dependencies in %DEPS%^)
     if exist "%ROOT%\CMakeUserPresets.json" (
         cmake --preset windows -DFETCHCONTENT_BASE_DIR="%DEPS%" > "%LOG%" 2>&1
     ) else (
-        cmake -S "%ROOT%" -B "%BUILD%" -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DFETCHCONTENT_BASE_DIR="%DEPS%" > "%LOG%" 2>&1
+        cmake -S "%ROOT%" -B "%BUILD%" -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DASR_BUILD_TESTS=OFF -DASR_BUILD_ENGINE_EDITOR=OFF -DASR_PREPARE_SCENE_MODELS=OFF -DFETCHCONTENT_BASE_DIR="%DEPS%" > "%LOG%" 2>&1
     )
     if errorlevel 1 goto failed
 )
