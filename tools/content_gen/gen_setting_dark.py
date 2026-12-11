@@ -594,8 +594,84 @@ for iid, tags, val, warm, (kg, size, wear), ru, en, extra in ITEMS:
     gear[iid] = g
     RU["item.%s.name" % iid] = {"nom": ru[0], "gen": ru[1], "g": ru[2]}
     EN["item.%s.name" % iid] = en
+# the old regional things that fit the new lands move there; the antique rest keeps its old belts and so never shows up
+ITEM_BELTS = {"sarafan": ["fenmarch"], "bast_shoes": ["fenmarch"], "plaid_cloak": ["highmark", "northreach"],
+              "flower_wreath": ["fenmarch", "heartvale"], "fur_cloak": ["northreach", "fenmarch"], "fur_hat": ["northreach", "fenmarch"],
+              "apron_dress": ["northreach"], "brooch": ["northreach", "highmark"], "nasal_helm": ["northreach", "highmark"],
+              "round_shield": ["northreach", "fenmarch"], "oval_shield": ["heartvale", "highmark"], "seax": ["northreach"],
+              "bearded_axe": ["northreach"], "bronze_ingot": ALL_BELTS, "iron_bar": ALL_BELTS, "kvass": ["fenmarch"],
+              "drinking_horn": ["northreach"], "sable_fur": ["fenmarch", "northreach"], "grapes": ["sunreach", "heartvale"],
+              "olives": ["sunreach"], "olive_oil": ["sunreach"], "figs": ["sunreach"], "purple_dye": ["sunreach"], "sling": ["fenmarch"],
+              "felt": ["highmark", "fenmarch"], "sandals": ["sunreach"]}
+for it in reg_items["items"]:
+    if it.get("id") in ITEM_BELTS:
+        it["belts"] = ITEM_BELTS[it["id"]]
 reg_items["items"] = merge_by_id(reg_items["items"], items)
 put("ai/regional/items.json", reg_items)
+ro = orig("ai/regional/objects.json")
+OBJ_BELTS = {"olive_grove": ["sunreach"], "grapevine": ["sunreach", "heartvale"], "fig_tree": ["sunreach"]}
+for o in ro.get("objects", []):
+    if o.get("id") in OBJ_BELTS:
+        o["belts"] = OBJ_BELTS[o["id"]]
+put("ai/regional/objects.json", ro)
+
+# --- tables keyed by culture, faith or land: the new ids take the values of their nearest old kin ----------
+FROM_CULT = {"court_vale": "pastoral_hills", "gothic_burg": "slav_village", "sun_city": "polis_hellene", "fen_folk": "slav_village",
+             "north_clan": "north_folk"}
+FROM_BELT = {"heartvale": "forest", "highmark": "forest", "sunreach": "mediterranean", "fenmarch": "forest", "northreach": "north"}
+
+
+def rekey(d, src_of):
+    """Keeps the "_" keys and the new ids (copied from their old kin where they are missing); drops the old ids."""
+    out = {k: v for k, v in d.items() if k.startswith("_")}
+    for new, old in src_of.items():
+        if new in d:
+            out[new] = d[new]
+        elif old in d:
+            out[new] = copy.deepcopy(d[old])
+    return out
+
+
+ou = orig("ai/outings.json")
+for v in ou["outings"]["venues"]:
+    if isinstance(v.get("cultures"), dict):
+        v["cultures"] = rekey(v["cultures"], FROM_CULT)
+        if v.get("id") == "symposium":   # a feast of talk and wine: the merchant princes of the south
+            v["cultures"] = {"sun_city": 1.4}
+put("ai/outings.json", ou)
+for rel in ("world/underground.json", "world/caves.json"):
+    j = orig(rel)
+    j["belts"] = rekey(j["belts"], FROM_BELT)
+    put(rel, j)
+cal = orig("ai/expansion/calendar.json")
+cal["culture_profiles"] = rekey(cal["culture_profiles"], dict(FROM_CULT, _template="_template"))
+put("ai/expansion/calendar.json", cal)
+sp_ = orig("ai/expansion/social_position.json")
+gn = sp_["gender_norms"]
+gn["strength"] = rekey(gn["strength"], FROM_CULT)
+gn["guild"]["exclusion_strength"] = rekey(gn["guild"]["exclusion_strength"], FROM_CULT)
+put("ai/expansion/social_position.json", sp_)
+sv = orig("ai/craft/salvage.json")
+FAITH_FROM = {"green_covenant": "old_blood", "moon_mother": "old_blood", "sky_blood": None, "many_spirits": None}
+reg_out, seen = [], set()
+for r in sv.get("regard", []):
+    r = copy.deepcopy(r)
+    if "faith" in r and r["faith"] not in FAITHS:
+        r["faith"] = FAITH_FROM.get(r["faith"])
+        if not r["faith"]:
+            continue
+    if "culture" in r and r["culture"] not in CULTURES:
+        continue
+    key = json.dumps({k: v for k, v in r.items() if k not in ("v", "_doc")}, sort_keys=True)
+    if key in seen:
+        continue
+    seen.add(key)
+    reg_out.append(r)
+reg_out += [x for x in [{"faith": "lumen_church", "creature_tags": ["undead", "monster"], "v": 0.7},
+                        {"culture": "north_clan", "creature_tags": ["beast", "monster", "predator"], "v": 0.6}]
+            if json.dumps({k: v for k, v in x.items() if k != "v"}, sort_keys=True) not in seen]
+sv["regard"] = reg_out
+put("ai/craft/salvage.json", sv)
 STEEL_ARMS = {"longsword": 3, "warhammer": 2, "halberd": 2, "great_helm": 2, "plate_armour": 6}
 inter = [{"id": "make_steel_bar", "category": "work", "target": "object:forge",
           "pre": ["knows:smithing", "has:hammer", "has:iron_bar>=2", "has:charcoal>=3"],
@@ -717,7 +793,11 @@ for fs in FOUNDERS.values():
 put("ui/new_lineage.json", nl)
 cc = orig("ai/character_creation.json")
 cc["races"] = ["human"]
+cc["look"]["skins"] = ["human"]
 put("ai/character_creation.json", cc)
+p3 = orig("sprites_2d/pawns3d.json")
+p3["peoples"] = ["human"]
+put("sprites_2d/pawns3d.json", p3)
 lp = orig("sprites_2d/lpc2d.json")
 if isinstance(lp.get("peoples"), dict):
     lp["peoples"] = {k: v for k, v in lp["peoples"].items() if k == "human"} or {"human": {}}
@@ -748,6 +828,121 @@ put("sprites_2d/resources.json", rs)
 # --- write --------------------------------------------------------------------------------------------
 def dump(j):
     return json.dumps(j, ensure_ascii=False, indent=1) + "\n"
+
+
+_DEC = json.JSONDecoder()
+
+
+def _ws(t, i):
+    while i < len(t) and t[i] in " \t\r\n":
+        i += 1
+    return i
+
+
+def _members(t, i):
+    """The members of the JSON object that starts at t[i] == '{': [(key, value_start, value_end)], end."""
+    out, i = [], _ws(t, i + 1)
+    while t[i] != "}":
+        key, i = _DEC.raw_decode(t, i)
+        i = _ws(t, i)
+        assert t[i] == ":"
+        vs = _ws(t, i + 1)
+        _, ve = _DEC.raw_decode(t, vs)
+        out.append((key, vs, ve))
+        i = _ws(t, ve)
+        if t[i] == ",":
+            i = _ws(t, i + 1)
+    return out, i + 1
+
+
+def _elements(t, i):
+    """The elements of the JSON array that starts at t[i] == '[': [(start, end)], end."""
+    out, i = [], _ws(t, i + 1)
+    while t[i] != "]":
+        _, e = _DEC.raw_decode(t, i)
+        out.append((i, e))
+        i = _ws(t, e)
+        if t[i] == ",":
+            i = _ws(t, i + 1)
+    return out, i + 1
+
+
+def _inline(v):
+    return json.dumps(v, ensure_ascii=False, separators=(", ", ": "))
+
+
+def patch_text(t, new):
+    """The text t (a JSON object) changed to hold `new`, touching only the values that differ: the file keeps its layout."""
+    if json.loads(t) == new:
+        return t
+
+    def rec(i, old, new):   # -> the new text of the value at t[i:], its end
+        _, end = _DEC.raw_decode(t, i)
+        if isinstance(old, list) and isinstance(new, list) and len(new) >= len(old) > 0:
+            els, end = _elements(t, i)
+            pieces, pos = [], i
+            for (es, ee), o, n in zip(els, old, new):
+                if o != n:
+                    txt, _ = rec(es, o, n)
+                    pieces.append(t[pos:es] + txt)
+                    pos = ee
+            last = els[-1][1]
+            pieces.append(t[pos:last])
+            if len(new) > len(old):
+                ls, _ = els[-1]
+                ln = t.rfind("\n", i, ls)
+                sep = (",\n" + t[ln + 1:ls]) if ln >= 0 and "\n" in t[els[0][0] - 50 if False else i:ls] else ", "
+                pieces.append("".join(sep + _inline(x) for x in new[len(old):]))
+            return "".join(pieces) + t[last:end], end
+        if not (isinstance(old, dict) and isinstance(new, dict)):
+            v = _inline(new)
+            return (v if len(v) <= 110 else json.dumps(new, ensure_ascii=False, indent=1)), end
+        mem, end = _members(t, i)
+        if [k for k in old if k in new] == [k for k in new if k in old] and set(new) == set(old):
+            pieces, pos = [], i
+            for key, vs, ve in mem:
+                if old[key] != new[key]:
+                    txt, _ = rec(vs, old[key], new[key])
+                    pieces.append(t[pos:vs] + txt)
+                    pos = ve
+            return "".join(pieces) + t[pos:end], end
+        # keys come or go: the object is set anew, its members keep their own text
+        body = t[i:end]
+        multi = "\n" in body
+        if mem:
+            ks = t.rfind('"', i, mem[0][1] - 1)
+            ks = t.rfind('"', i, ks)
+            line0 = t.rfind("\n", i, ks)
+            ind = t[line0 + 1:ks] if multi and line0 >= 0 else " "
+        else:
+            ind = " "
+        close_ind = ""
+        if multi:
+            ln = t.rfind("\n", i, end - 1)
+            close_ind = t[ln + 1:end - 1] if ln >= 0 else ""
+        span = {k: (vs, ve) for k, vs, ve in mem}
+        parts = []
+        for k, v in new.items():
+            if k in span and old.get(k) == v:
+                vt = t[span[k][0]:span[k][1]]
+            elif k in span:
+                vt, _ = rec(span[k][0], old[k], v)
+            else:
+                vt = _inline(v)
+            parts.append(json.dumps(k, ensure_ascii=False) + ": " + vt)
+        if multi:
+            return "{\n" + ",\n".join(ind + p_ for p_ in parts) + "\n" + close_ind + "}", end
+        return "{" + ", ".join(parts) + "}", end
+
+    i = _ws(t, 0)
+    txt, end = rec(i, json.loads(t), new)
+    res = t[:i] + txt + t[end:]
+    try:
+        if json.loads(res) == new:
+            return res
+    except ValueError:
+        pass
+    return dump(new)
 
 
 def git_mv(src, dst):
@@ -826,7 +1021,13 @@ def strip_loc(lang, keys):
 
 def main():
     check = "--check" in sys.argv
-    out = {BASE / rel: dump(j) for rel, j in FILES.items()}
+    out = {}
+    for rel, j in FILES.items():
+        src = ARCH / rel if (ARCH / rel).exists() else BASE / rel
+        if (BASE / rel).exists() and src.exists() and not str(rel).startswith(("species/", "culture/religions/", "culture/government/", "pantheon/liks/", "settings/")):
+            out[BASE / rel] = patch_text(src.read_text(encoding="utf-8"), j)
+        else:
+            out[BASE / rel] = dump(j)
     for lang, d in (("ru", RU), ("en", EN)):
         out[BASE / "loc" / lang / LOC_FILE] = dump(dict({"_doc": "LR-366: тексты мира дарк фэнтези (tools/content_gen/gen_setting_dark.py)."},
                                                         **dict(sorted(d.items()))))

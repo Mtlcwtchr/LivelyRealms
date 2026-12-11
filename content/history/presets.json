@@ -41,67 +41,67 @@
     "north_clan"
    ],
    "history.start_settlements": [
-    {
-     "culture": "court_vale",
-     "founders": 4
-    },
-    {
-     "culture": "court_vale",
-     "founders": 4
-    },
-    {
-     "culture": "court_vale",
-     "founders": 3
-    },
-    {
-     "culture": "gothic_burg",
-     "founders": 4
-    },
-    {
-     "culture": "gothic_burg",
-     "founders": 4
-    },
-    {
-     "culture": "gothic_burg",
-     "founders": 3
-    },
-    {
-     "culture": "sun_city",
-     "founders": 4
-    },
-    {
-     "culture": "sun_city",
-     "founders": 4
-    },
-    {
-     "culture": "sun_city",
-     "founders": 3
-    },
-    {
-     "culture": "fen_folk",
-     "founders": 4
-    },
-    {
-     "culture": "fen_folk",
-     "founders": 4
-    },
-    {
-     "culture": "fen_folk",
-     "founders": 3
-    },
-    {
-     "culture": "north_clan",
-     "founders": 4
-    },
-    {
-     "culture": "north_clan",
-     "founders": 4
-    },
-    {
-     "culture": "north_clan",
-     "founders": 3
-    }
-   ]
+ {
+  "culture": "court_vale",
+  "founders": 4
+ },
+ {
+  "culture": "court_vale",
+  "founders": 4
+ },
+ {
+  "culture": "court_vale",
+  "founders": 3
+ },
+ {
+  "culture": "gothic_burg",
+  "founders": 4
+ },
+ {
+  "culture": "gothic_burg",
+  "founders": 4
+ },
+ {
+  "culture": "gothic_burg",
+  "founders": 3
+ },
+ {
+  "culture": "sun_city",
+  "founders": 4
+ },
+ {
+  "culture": "sun_city",
+  "founders": 4
+ },
+ {
+  "culture": "sun_city",
+  "founders": 3
+ },
+ {
+  "culture": "fen_folk",
+  "founders": 4
+ },
+ {
+  "culture": "fen_folk",
+  "founders": 4
+ },
+ {
+  "culture": "fen_folk",
+  "founders": 3
+ },
+ {
+  "culture": "north_clan",
+  "founders": 4
+ },
+ {
+  "culture": "north_clan",
+  "founders": 4
+ },
+ {
+  "culture": "north_clan",
+  "founders": 3
+ }
+]
   }
  }
 }

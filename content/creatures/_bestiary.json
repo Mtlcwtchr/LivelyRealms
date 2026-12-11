@@ -1,12 +1,8 @@
 {
  "_doc": "LR-170: общие правила бестиария (sim/bestiary.hpp). Пояса мира (id как в content/world/belts.json, LR-166). Пояс поселения берётся из поля культуры belt; belt_of_culture — запасная карта для культур без этого поля (старые id до LR-166). default_belt — пояс карты, когда ничего не известно. Существо без mythic.belts живёт везде.",
- "belts": [
-  "heartvale",
-  "highmark",
-  "sunreach",
-  "fenmarch",
-  "northreach"
- ],
+ "belts": ["heartvale", "highmark", "sunreach", "fenmarch", "northreach"],
  "default_belt": "heartvale",
- "belt_of_culture": {}
+ "belt_of_culture": {
+
+ }
 }

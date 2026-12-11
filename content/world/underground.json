@@ -46,11 +46,11 @@
  },
  "belts": {
   "_doc": "пояс сеттинга заменяет коренную породу (кроме гор, если mountain_too=false)",
-  "mediterranean": {"bedrock": "limestone", "mountain_too": false},
-  "nile":          {"bedrock": "sandstone", "mountain_too": true},
-  "steppe":        {"bedrock": "sandstone", "mountain_too": false},
-  "forest":        {"bedrock": "shale",     "mountain_too": false},
-  "north":         {"bedrock": "granite",   "mountain_too": true}
+  "heartvale": {"bedrock": "shale", "mountain_too": false},
+  "highmark": {"bedrock": "shale", "mountain_too": false},
+  "sunreach": {"bedrock": "limestone", "mountain_too": false},
+  "fenmarch": {"bedrock": "shale", "mountain_too": false},
+  "northreach": {"bedrock": "granite", "mountain_too": true}
  },
  "_doc_veins": "жилы и линзы: 3D-шум масштаба scale_m выше threshold (0..1) в коренной породе (host) на глубине от depth_m[0] до depth_m[1]; belts пусто = везде. Видны только разведкой (U2).",
  "veins": [

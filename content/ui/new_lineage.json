@@ -1,108 +1,21 @@
 {
- "_doc": "LR-189 (LR-177): экран «Новый род» по дизайну gdd/ui/client_2d/design_v2/Menu.dc.html. Читают src/client2d/session2d.cpp (варианты в /api/menu options.lineage, мир и начало рода) и tools/game_2d/native/menu2d_view.cpp. founders: предок из предания по поясу (content/world/belts.json): дар и проклятие — черты (content/ai/traits.json), которые получают все живые родичи дома в начале; имя и описание ключами ui2d.nl.founder.<id>.name/.desc. regions: место очага — правки настроек генерации мира (world config: river и др.). harshness: суровость — правки тех же настроек (carryover_share: доля запасов до урожая). blurb/materials: строки культуры по поясу ключами ui2d.nl.belt.<belt>.blurb/.mat.",
- "founders": {
-  "heartvale": [
-   {
-    "id": "hedge_knight",
-    "gift": "hardy",
-    "curse": "proud"
-   },
-   {
-    "id": "runaway_serf",
-    "gift": "diligent",
-    "curse": "stubborn"
-   }
-  ],
-  "highmark": [
-   {
-    "id": "guild_master",
-    "gift": "handy",
-    "curse": "unscrupulous"
-   },
-   {
-    "id": "acolyte",
-    "gift": "pious",
-    "curse": "stubborn"
-   }
-  ],
-  "sunreach": [
-   {
-    "id": "merchant",
-    "gift": "sociable",
-    "curse": "greedy"
-   },
-   {
-    "id": "condottiere",
-    "gift": "hardy",
-    "curse": "unscrupulous"
-   }
-  ],
-  "fenmarch": [
-   {
-    "id": "witch",
-    "gift": "curious",
-    "curse": "fickle"
-   },
-   {
-    "id": "peat_cutter",
-    "gift": "hardy",
-    "curse": "loner"
-   }
-  ],
-  "northreach": [
-   {
-    "id": "raider",
-    "gift": "hardy",
-    "curse": "proud"
-   },
-   {
-    "id": "skald",
-    "gift": "curious",
-    "curse": "loner"
-   }
-  ]
- },
- "regions": [
-  {
-   "id": "valley",
-   "cfg": {
-    "river": true
-   }
+  "_doc": "LR-189 (LR-177): экран «Новый род» по дизайну gdd/ui/client_2d/design_v2/Menu.dc.html. Читают src/client2d/session2d.cpp (варианты в /api/menu options.lineage, мир и начало рода) и tools/game_2d/native/menu2d_view.cpp. founders: предок из предания по поясу (content/world/belts.json): дар и проклятие — черты (content/ai/traits.json), которые получают все живые родичи дома в начале; имя и описание ключами ui2d.nl.founder.<id>.name/.desc. regions: место очага — правки настроек генерации мира (world config: river и др.). harshness: суровость — правки тех же настроек (carryover_share: доля запасов до урожая). blurb/materials: строки культуры по поясу ключами ui2d.nl.belt.<belt>.blurb/.mat.",
+  "founders": {
+    "heartvale": [{"id": "hedge_knight", "gift": "hardy", "curse": "proud"}, {"id": "runaway_serf", "gift": "diligent", "curse": "stubborn"}],
+    "highmark": [{"id": "guild_master", "gift": "handy", "curse": "unscrupulous"}, {"id": "acolyte", "gift": "pious", "curse": "stubborn"}],
+    "sunreach": [{"id": "merchant", "gift": "sociable", "curse": "greedy"}, {"id": "condottiere", "gift": "hardy", "curse": "unscrupulous"}],
+    "fenmarch": [{"id": "witch", "gift": "curious", "curse": "fickle"}, {"id": "peat_cutter", "gift": "hardy", "curse": "loner"}],
+    "northreach": [{"id": "raider", "gift": "hardy", "curse": "proud"}, {"id": "skald", "gift": "curious", "curse": "loner"}]
   },
-  {
-   "id": "upland",
-   "cfg": {
-    "river": false
-   }
-  }
- ],
- "harshness": [
-  {
-   "id": "mild",
-   "cfg": {
-    "carryover_share": [
-     0.85,
-     1.05
-    ]
-   }
-  },
-  {
-   "id": "usual",
-   "cfg": {}
-  },
-  {
-   "id": "merciless",
-   "cfg": {
-    "carryover_share": [
-     0.25,
-     0.45
-    ]
-   }
-  }
- ],
- "default_harshness": "usual",
- "cfg_keys": [
-  "river",
-  "carryover_share"
- ]
+  "regions": [
+    {"id": "valley", "cfg": {"river": true}},
+    {"id": "upland", "cfg": {"river": false}}
+  ],
+  "harshness": [
+    {"id": "mild", "cfg": {"carryover_share": [0.85, 1.05]}},
+    {"id": "usual", "cfg": {}},
+    {"id": "merciless", "cfg": {"carryover_share": [0.25, 0.45]}}
+  ],
+  "default_harshness": "usual",
+  "cfg_keys": ["river", "carryover_share"]
 }

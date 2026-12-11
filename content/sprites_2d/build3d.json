@@ -1,349 +1,80 @@
 {
- "_doc": "LR-242: процедурные 3D-дома (lr::build3d, src/client2d/build3d.cpp) по одобренному макету gdd/procedural_houses_3d. Дом строится из плана: стены (отрезки из стен сима), блоки крыш (прямоугольники из клеток под крышей), проёмы (двери и окна сима + авто-окна по правилам), стиль пояса и зерно. Текстуры рисуются процедурно на CPU (px_per_m пикселей на метр) и собираются в атлас дома. styles: пояс (имя набора build_mats.json sets: hellenic, nilotic, ...) -> wall/roof (тип покраски из wall_paint/roof_paint), pitch (подъём на метр, 0 плоские), eave_m/gable_over_m (свесы), wall_m (высота этажа), shapes (формы крыши главного блока по зерну: gable, hip, flat), trim/door/plinth/interior/shutters (цвета; shutters не задан = без ставен), moss (мох), chimney/porch (доля домов с трубой/навесом над дверью), materials (материал стены сима log/plank/daub/stone/brick -> тип покраски). Общие: wall_thick_m, plinth_down_m (стены уходят под землю, чтобы на склоне не было щели), plinth_band_m (каменный цоколь), parapet_m (парапет плоской крыши), open_wall_m (стены открытого дома), warp_m/ridge_sag_m/subdiv_m (мягкая геометрия: шум вершин, прогиб конька, размер треугольника), age (грязь у земли), post_m/post_spacing_m (столбы под крышей без стен), window_spacing_m (шаг авто-окон), houses_per_frame (сколько домов строить за кадр). Выключить и вернуть старые стены/крыши: view3d.json solids.houses3d = false или LR_2D_NO_HOUSE3D=1. Правка подхватывается без пересборки.",
- "px_per_m": 32,
- "wall_thick_m": 0.3,
- "plinth_down_m": 0.6,
- "plinth_band_m": 0.42,
- "parapet_m": 0.38,
- "open_wall_m": 0.7,
- "warp_m": 0.07,
- "ridge_sag_m": 0.07,
- "subdiv_m": 1.0,
- "age": 0.35,
- "post_m": 0.24,
- "post_spacing_m": 2.5,
- "window_spacing_m": 2.2,
- "houses_per_frame": 3,
- "wall_paint": {
-  "daub": "#e6dcc3",
-  "plank": "#6a5238",
-  "log": "#6e4b2d",
-  "stone": "#8c8a80",
-  "mud": "#dcc08a"
- },
- "roof_paint": {
-  "tile": "#b9573b",
-  "shingle": "#6b5a45",
-  "thatch": "#b49a52",
-  "turf": "#52692f",
-  "flat": "#9c7a48"
- },
- "styles": {
-  "hellenic": {
-   "wall": "daub",
-   "roof": "tile",
-   "pitch": 0.34,
-   "eave_m": 0.4,
-   "gable_over_m": 0.3,
-   "wall_m": 2.7,
-   "shapes": [
-    "gable",
-    "gable",
-    "hip"
-   ],
-   "trim": "#6b4a2d",
-   "door": "#5b3e24",
-   "plinth": "#85827a",
-   "interior": "#d8ccb0",
-   "shutters": "#3f7d96",
-   "moss": 0.25,
-   "chimney": 0.55,
-   "porch": 0.6,
-   "materials": {
-    "log": "daub",
-    "plank": "daub",
-    "daub": "daub",
-    "stone": "stone",
-    "brick": "daub"
-   }
+  "_doc": "LR-242: процедурные 3D-дома (lr::build3d, src/client2d/build3d.cpp) по одобренному макету gdd/procedural_houses_3d. Дом строится из плана: стены (отрезки из стен сима), блоки крыш (прямоугольники из клеток под крышей), проёмы (двери и окна сима + авто-окна по правилам), стиль пояса и зерно. Текстуры рисуются процедурно на CPU (px_per_m пикселей на метр) и собираются в атлас дома. styles: пояс (имя набора build_mats.json sets: hellenic, nilotic, ...) -> wall/roof (тип покраски из wall_paint/roof_paint), pitch (подъём на метр, 0 плоские), eave_m/gable_over_m (свесы), wall_m (высота этажа), shapes (формы крыши главного блока по зерну: gable, hip, flat), trim/door/plinth/interior/shutters (цвета; shutters не задан = без ставен), moss (мох), chimney/porch (доля домов с трубой/навесом над дверью), materials (материал стены сима log/plank/daub/stone/brick -> тип покраски). Общие: wall_thick_m, plinth_down_m (стены уходят под землю, чтобы на склоне не было щели), plinth_band_m (каменный цоколь), parapet_m (парапет плоской крыши), open_wall_m (стены открытого дома), warp_m/ridge_sag_m/subdiv_m (мягкая геометрия: шум вершин, прогиб конька, размер треугольника), age (грязь у земли), post_m/post_spacing_m (столбы под крышей без стен), window_spacing_m (шаг авто-окон), houses_per_frame (сколько домов строить за кадр). Выключить и вернуть старые стены/крыши: view3d.json solids.houses3d = false или LR_2D_NO_HOUSE3D=1. Правка подхватывается без пересборки.",
+  "px_per_m": 32,
+  "wall_thick_m": 0.3,
+  "plinth_down_m": 0.6,
+  "plinth_band_m": 0.42,
+  "parapet_m": 0.38,
+  "open_wall_m": 0.7,
+  "warp_m": 0.07,
+  "ridge_sag_m": 0.07,
+  "subdiv_m": 1.0,
+  "age": 0.35,
+  "post_m": 0.24,
+  "post_spacing_m": 2.5,
+  "window_spacing_m": 2.2,
+  "houses_per_frame": 3,
+  "wall_paint": {
+    "daub": "#e6dcc3",
+    "plank": "#6a5238",
+    "log": "#6e4b2d",
+    "stone": "#8c8a80",
+    "mud": "#dcc08a"
   },
-  "nilotic": {
-   "wall": "mud",
-   "roof": "flat",
-   "pitch": 0,
-   "eave_m": 0.15,
-   "gable_over_m": 0.15,
-   "wall_m": 2.8,
-   "shapes": [
-    "flat"
-   ],
-   "trim": "#4b3624",
-   "door": "#5b3e24",
-   "plinth": "#a8946c",
-   "interior": "#e0cca0",
-   "moss": 0,
-   "chimney": 0,
-   "porch": 0.2,
-   "materials": {
-    "log": "mud",
-    "plank": "mud",
-    "daub": "mud",
-    "stone": "stone",
-    "brick": "mud"
-   }
+  "roof_paint": {
+    "tile": "#b9573b",
+    "shingle": "#6b5a45",
+    "thatch": "#b49a52",
+    "turf": "#52692f",
+    "flat": "#9c7a48"
   },
-  "mesopotamian": {
-   "wall": "mud",
-   "roof": "flat",
-   "pitch": 0,
-   "eave_m": 0.15,
-   "gable_over_m": 0.15,
-   "wall_m": 3.0,
-   "shapes": [
-    "flat"
-   ],
-   "trim": "#3e2c1c",
-   "door": "#4a3420",
-   "plinth": "#9c8862",
-   "interior": "#d8c49a",
-   "moss": 0,
-   "chimney": 0,
-   "porch": 0.15,
-   "materials": {
-    "log": "mud",
-    "plank": "mud",
-    "daub": "mud",
-    "stone": "stone",
-    "brick": "mud"
-   }
-  },
-  "forest": {
-   "wall": "log",
-   "roof": "thatch",
-   "pitch": 0.95,
-   "eave_m": 0.55,
-   "gable_over_m": 0.45,
-   "wall_m": 2.3,
-   "shapes": [
-    "gable",
-    "hip"
-   ],
-   "trim": "#3d2a1a",
-   "door": "#5b3e24",
-   "plinth": "#7c786e",
-   "interior": "#9c7a52",
-   "shutters": "#7a3b2a",
-   "moss": 0.7,
-   "chimney": 0.45,
-   "porch": 0.7,
-   "materials": {
-    "log": "log",
-    "plank": "plank",
-    "daub": "daub",
-    "stone": "stone",
-    "brick": "stone"
-   }
-  },
-  "norse": {
-   "wall": "plank",
-   "roof": "turf",
-   "pitch": 0.5,
-   "eave_m": 0.4,
-   "gable_over_m": 0.35,
-   "wall_m": 2.5,
-   "shapes": [
-    "gable"
-   ],
-   "trim": "#2f2218",
-   "door": "#4a3420",
-   "plinth": "#76736b",
-   "interior": "#8a6a48",
-   "moss": 0.4,
-   "chimney": 0.3,
-   "porch": 0.5,
-   "materials": {
-    "log": "plank",
-    "plank": "plank",
-    "daub": "plank",
-    "stone": "stone",
-    "brick": "stone"
-   }
-  },
-  "steppe": {
-   "wall": "daub",
-   "roof": "thatch",
-   "pitch": 0.45,
-   "eave_m": 0.35,
-   "gable_over_m": 0.3,
-   "wall_m": 2.4,
-   "shapes": [
-    "hip",
-    "gable"
-   ],
-   "trim": "#5a3c22",
-   "door": "#6b4426",
-   "plinth": "#8a826e",
-   "interior": "#cdb894",
-   "moss": 0.1,
-   "chimney": 0.2,
-   "porch": 0.3,
-   "materials": {
-    "log": "plank",
-    "plank": "plank",
-    "daub": "daub",
-    "stone": "stone",
-    "brick": "mud"
-   }
-  },
-  "default": {
-   "wall": "log",
-   "roof": "thatch",
-   "pitch": 0.95,
-   "eave_m": 0.55,
-   "gable_over_m": 0.45,
-   "wall_m": 2.3,
-   "shapes": [
-    "gable",
-    "hip"
-   ],
-   "trim": "#3d2a1a",
-   "door": "#5b3e24",
-   "plinth": "#7c786e",
-   "interior": "#9c7a52",
-   "shutters": "#7a3b2a",
-   "moss": 0.6,
-   "chimney": 0.45,
-   "porch": 0.6,
-   "materials": {
-    "log": "log",
-    "plank": "plank",
-    "daub": "daub",
-    "stone": "stone",
-    "brick": "stone"
-   }
-  },
-  "chateau": {
-   "wall": "stone",
-   "roof": "tile",
-   "pitch": 0.8,
-   "eave_m": 0.3,
-   "gable_over_m": 0.25,
-   "wall_m": 3.0,
-   "shapes": [
-    "gable",
-    "hip",
-    "hip"
-   ],
-   "trim": "#3a3530",
-   "door": "#4a3a2a",
-   "plinth": "#8c877c",
-   "interior": "#d6c9a8",
-   "shutters": "#3d5a7a",
-   "moss": 0.15,
-   "chimney": 0.7,
-   "porch": 0.2,
-   "materials": {
-    "log": "stone",
-    "plank": "plank",
-    "daub": "daub",
-    "stone": "stone",
-    "brick": "stone"
-   }
-  },
-  "gothic": {
-   "wall": "daub",
-   "roof": "tile",
-   "pitch": 1.1,
-   "eave_m": 0.25,
-   "gable_over_m": 0.2,
-   "wall_m": 3.2,
-   "shapes": [
-    "gable"
-   ],
-   "trim": "#1f1914",
-   "door": "#3a2418",
-   "plinth": "#5e5a54",
-   "interior": "#bfb29a",
-   "shutters": "#3b2a22",
-   "moss": 0.35,
-   "chimney": 0.8,
-   "porch": 0.1,
-   "materials": {
-    "log": "daub",
-    "plank": "daub",
-    "daub": "daub",
-    "stone": "stone",
-    "brick": "stone"
-   }
-  },
-  "palazzo": {
-   "wall": "stone",
-   "roof": "tile",
-   "pitch": 0.3,
-   "eave_m": 0.45,
-   "gable_over_m": 0.3,
-   "wall_m": 3.4,
-   "shapes": [
-    "hip",
-    "hip",
-    "gable"
-   ],
-   "trim": "#7a5a3a",
-   "door": "#5a3420",
-   "plinth": "#b0a690",
-   "interior": "#e8d9b8",
-   "shutters": "#5a7a3a",
-   "moss": 0.05,
-   "chimney": 0.3,
-   "porch": 0.5,
-   "materials": {
-    "log": "stone",
-    "plank": "plank",
-    "daub": "stone",
-    "stone": "stone",
-    "brick": "stone"
-   }
-  },
-  "izba": {
-   "wall": "log",
-   "roof": "thatch",
-   "pitch": 0.7,
-   "eave_m": 0.55,
-   "gable_over_m": 0.4,
-   "wall_m": 2.3,
-   "shapes": [
-    "gable"
-   ],
-   "trim": "#2b2118",
-   "door": "#3a2b1c",
-   "plinth": "#5a5448",
-   "interior": "#7a5e40",
-   "shutters": "#6a4a2a",
-   "moss": 0.7,
-   "chimney": 0.2,
-   "porch": 0.4,
-   "materials": {
-    "log": "log",
-    "plank": "plank",
-    "daub": "log",
-    "stone": "log",
-    "brick": "log"
-   }
-  },
-  "longhouse": {
-   "wall": "plank",
-   "roof": "turf",
-   "pitch": 0.45,
-   "eave_m": 0.6,
-   "gable_over_m": 0.45,
-   "wall_m": 2.4,
-   "shapes": [
-    "gable"
-   ],
-   "trim": "#2a2018",
-   "door": "#3a2a1a",
-   "plinth": "#6a6660",
-   "interior": "#7c6046",
-   "moss": 0.5,
-   "chimney": 0.0,
-   "porch": 0.2,
-   "materials": {
-    "log": "plank",
-    "plank": "plank",
-    "daub": "plank",
-    "stone": "stone",
-    "brick": "stone"
-   }
+  "styles": {
+    "hellenic": {
+      "wall": "daub", "roof": "tile", "pitch": 0.34, "eave_m": 0.4, "gable_over_m": 0.3, "wall_m": 2.7,
+      "shapes": ["gable", "gable", "hip"], "trim": "#6b4a2d", "door": "#5b3e24", "plinth": "#85827a", "interior": "#d8ccb0",
+      "shutters": "#3f7d96", "moss": 0.25, "chimney": 0.55, "porch": 0.6,
+      "materials": {"log": "daub", "plank": "daub", "daub": "daub", "stone": "stone", "brick": "daub"}
+    },
+    "nilotic": {
+      "wall": "mud", "roof": "flat", "pitch": 0, "eave_m": 0.15, "gable_over_m": 0.15, "wall_m": 2.8,
+      "shapes": ["flat"], "trim": "#4b3624", "door": "#5b3e24", "plinth": "#a8946c", "interior": "#e0cca0",
+      "moss": 0, "chimney": 0, "porch": 0.2,
+      "materials": {"log": "mud", "plank": "mud", "daub": "mud", "stone": "stone", "brick": "mud"}
+    },
+    "mesopotamian": {
+      "wall": "mud", "roof": "flat", "pitch": 0, "eave_m": 0.15, "gable_over_m": 0.15, "wall_m": 3.0,
+      "shapes": ["flat"], "trim": "#3e2c1c", "door": "#4a3420", "plinth": "#9c8862", "interior": "#d8c49a",
+      "moss": 0, "chimney": 0, "porch": 0.15,
+      "materials": {"log": "mud", "plank": "mud", "daub": "mud", "stone": "stone", "brick": "mud"}
+    },
+    "forest": {
+      "wall": "log", "roof": "thatch", "pitch": 0.95, "eave_m": 0.55, "gable_over_m": 0.45, "wall_m": 2.3,
+      "shapes": ["gable", "hip"], "trim": "#3d2a1a", "door": "#5b3e24", "plinth": "#7c786e", "interior": "#9c7a52",
+      "shutters": "#7a3b2a", "moss": 0.7, "chimney": 0.45, "porch": 0.7,
+      "materials": {"log": "log", "plank": "plank", "daub": "daub", "stone": "stone", "brick": "stone"}
+    },
+    "norse": {
+      "wall": "plank", "roof": "turf", "pitch": 0.5, "eave_m": 0.4, "gable_over_m": 0.35, "wall_m": 2.5,
+      "shapes": ["gable"], "trim": "#2f2218", "door": "#4a3420", "plinth": "#76736b", "interior": "#8a6a48",
+      "moss": 0.4, "chimney": 0.3, "porch": 0.5,
+      "materials": {"log": "plank", "plank": "plank", "daub": "plank", "stone": "stone", "brick": "stone"}
+    },
+    "steppe": {
+      "wall": "daub", "roof": "thatch", "pitch": 0.45, "eave_m": 0.35, "gable_over_m": 0.3, "wall_m": 2.4,
+      "shapes": ["hip", "gable"], "trim": "#5a3c22", "door": "#6b4426", "plinth": "#8a826e", "interior": "#cdb894",
+      "moss": 0.1, "chimney": 0.2, "porch": 0.3,
+      "materials": {"log": "plank", "plank": "plank", "daub": "daub", "stone": "stone", "brick": "mud"}
+    },
+    "default": {
+      "wall": "log", "roof": "thatch", "pitch": 0.95, "eave_m": 0.55, "gable_over_m": 0.45, "wall_m": 2.3,
+      "shapes": ["gable", "hip"], "trim": "#3d2a1a", "door": "#5b3e24", "plinth": "#7c786e", "interior": "#9c7a52",
+      "shutters": "#7a3b2a", "moss": 0.6, "chimney": 0.45, "porch": 0.6,
+      "materials": {"log": "log", "plank": "plank", "daub": "daub", "stone": "stone", "brick": "stone"}
+    },
+    "chateau": {"wall": "stone", "roof": "tile", "pitch": 0.8, "eave_m": 0.3, "gable_over_m": 0.25, "wall_m": 3.0, "shapes": ["gable", "hip", "hip"], "trim": "#3a3530", "door": "#4a3a2a", "plinth": "#8c877c", "interior": "#d6c9a8", "shutters": "#3d5a7a", "moss": 0.15, "chimney": 0.7, "porch": 0.2, "materials": {"log": "stone", "plank": "plank", "daub": "daub", "stone": "stone", "brick": "stone"}},
+    "gothic": {"wall": "daub", "roof": "tile", "pitch": 1.1, "eave_m": 0.25, "gable_over_m": 0.2, "wall_m": 3.2, "shapes": ["gable"], "trim": "#1f1914", "door": "#3a2418", "plinth": "#5e5a54", "interior": "#bfb29a", "shutters": "#3b2a22", "moss": 0.35, "chimney": 0.8, "porch": 0.1, "materials": {"log": "daub", "plank": "daub", "daub": "daub", "stone": "stone", "brick": "stone"}},
+    "palazzo": {"wall": "stone", "roof": "tile", "pitch": 0.3, "eave_m": 0.45, "gable_over_m": 0.3, "wall_m": 3.4, "shapes": ["hip", "hip", "gable"], "trim": "#7a5a3a", "door": "#5a3420", "plinth": "#b0a690", "interior": "#e8d9b8", "shutters": "#5a7a3a", "moss": 0.05, "chimney": 0.3, "porch": 0.5, "materials": {"log": "stone", "plank": "plank", "daub": "stone", "stone": "stone", "brick": "stone"}},
+    "izba": {"wall": "log", "roof": "thatch", "pitch": 0.7, "eave_m": 0.55, "gable_over_m": 0.4, "wall_m": 2.3, "shapes": ["gable"], "trim": "#2b2118", "door": "#3a2b1c", "plinth": "#5a5448", "interior": "#7a5e40", "shutters": "#6a4a2a", "moss": 0.7, "chimney": 0.2, "porch": 0.4, "materials": {"log": "log", "plank": "plank", "daub": "log", "stone": "log", "brick": "log"}},
+    "longhouse": {"wall": "plank", "roof": "turf", "pitch": 0.45, "eave_m": 0.6, "gable_over_m": 0.45, "wall_m": 2.4, "shapes": ["gable"], "trim": "#2a2018", "door": "#3a2a1a", "plinth": "#6a6660", "interior": "#7c6046", "moss": 0.5, "chimney": 0.0, "porch": 0.2, "materials": {"log": "plank", "plank": "plank", "daub": "plank", "stone": "stone", "brick": "stone"}}
   }
- }
 }

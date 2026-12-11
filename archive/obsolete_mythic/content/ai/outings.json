@@ -1,0 +1,356 @@
+{
+ "_doc": "LR-322 (src/sim/outings.cpp): ремесло по делам, выходы в люди, гостеприимство. Никакого рассказчика: только составляющие, сендбокс сам ими пользуется.\n- work: занятие вытекает из дел. Продажа вещей с тегами sell_tags за монету растит славу (fame) этого занятия: fame += per_sale x (1 - fame); за день fame x (1 - decay_per_day). Лучшая слава от occupation_from = занятие (occupation, роль в trade.json roles), ниже keep_until занятие уходит. Кто чем известен, узнают через знание о персонаже (LR-313, аспект work.<id>): покупатель (learn_buyer), свидетели сделки в witness_m (learn_witness), прохожие у открытого дома (sign_m, learn_sign), собеседник со слов самого (learn_talk), дальше слухами (hearsay). Слава от public_fame знают все в поселении. Кнопки «открыть лавку» нет: дом показывает ремесло вещами (signals: стойка, наковальня; any_signals: вывеска подвесная или вбитая в землю — показывает то, чем дом известен или что у него есть), продаёт по ним один из домочадцев (deal.sign). Дела (deeds): sale — продажа за монету, order — сделанный заказ, buy_stolen / sell_stolen — купил или сбыл краденое (открытый факт кражи stolen_preds с этим товаром у продавца). Тайные ремёсла (secret) без вывески и никогда не общеизвестны: о них говорят только тем, кому доверяют (secret_trust).\n- outings: вечером (hours) и в праздник веры (holy_mult) у человека появляется желание выйти в люди: wants (входы как в goals.json: need:*, news:fresh, home:*; свои: outing:stranger, outing:celebrate, outing:likes_drink, outing:holy). Шанс за период = chance_k x сумма желаний. Куда идти, выбирают venues по весу из ценностей поселения (values), культуры (cultures), веры (faiths) и традиций (traditions). kind seller: к знакомому продавцу (sells: теги, prefer: чего взять), kind guest: в гости к другу, kind host: сам зовёт друзей к себе (guests). Там круг беседы (LR-266).\n- hospitality: хозяин угощает гостя (serve_*). Отказ, когда в доме есть еда, = нарушение, вес по ценности hospitality поселения и веры хозяина (norm_*). От breach_from: факт inhospitality в World::facts (закон hospitality в content/laws для чужаков, гнев Сил), слух, обида гостя и свидетелей, репутация щедрости. Путника (stranger) хозяин у дома зовёт сам (stranger_*). Игрок-хозяин отвечает гостю сам (просьба favor host_guest).",
+ "work": {
+  "works": {
+   "tavernkeeper": {
+    "sell_tags": [
+     "food",
+     "drink"
+    ],
+    "signals": [
+     "counter"
+    ],
+    "deeds": {
+     "sale": 0.06
+    }
+   },
+   "smith": {
+    "sell_tags": [
+     "tool",
+     "weapon",
+     "armor",
+     "armour"
+    ],
+    "signals": [
+     "anvil"
+    ],
+    "deeds": {
+     "sale": 0.1,
+     "order": 0.12
+    }
+   },
+   "trader": {
+    "sell_tags": [],
+    "signals": [],
+    "deeds": {
+     "sale": 0.03
+    }
+   },
+   "fence": {
+    "sell_tags": [],
+    "signals": [],
+    "secret": true,
+    "deeds": {
+     "buy_stolen": 0.15,
+     "sell_stolen": 0.08
+    }
+   },
+   "lender": {
+    "sell_tags": [],
+    "signals": [],
+    "deeds": {
+     "loan": 0.12
+    }
+   },
+   "usurer": {
+    "sell_tags": [],
+    "signals": [],
+    "secret": true,
+    "deeds": {
+     "loan": 0.12
+    }
+   }
+  },
+  "decay_per_day": 0.01,
+  "occupation_from": 0.3,
+  "keep_until": 0.12,
+  "public_fame": 0.5,
+  "auto_fame": 0.6,
+  "known_belief": 0.01,
+  "learn_buyer": 0.5,
+  "learn_witness": 0.2,
+  "witness_m": 10.0,
+  "learn_sign": 0.12,
+  "sign_m": 12.0,
+  "sign_home_m": 10.0,
+  "learn_talk": 0.35,
+  "any_signals": [
+   "shop_sign",
+   "shop_sign_post"
+  ],
+  "stolen_preds": [
+   "theft",
+   "banditry"
+  ],
+  "secret_trust": 0.4
+ },
+ "outings": {
+  "period_ticks": 6,
+  "hours": [
+   17,
+   23
+  ],
+  "holy_mult": 2.0,
+  "chance_k": 0.12,
+  "cooldown_h": 30,
+  "stay_h": 3,
+  "min_coin": 1,
+  "queue_priority": 0.72,
+  "range_m": 6.0,
+  "friend_affinity": 0.15,
+  "celebrate_days": 3,
+  "celebrate_memories": [
+   "married",
+   "wedding",
+   "child_born",
+   "gave_birth",
+   "birth",
+   "feast"
+  ],
+  "wants": [
+   {
+    "id": "company",
+    "weight": 1.0,
+    "considerations": [
+     {
+      "input": "need:social",
+      "curve": {
+       "type": "inverse_logistic",
+       "k": 8,
+       "x0": 0.55
+      }
+     }
+    ]
+   },
+   {
+    "id": "fun",
+    "weight": 0.8,
+    "considerations": [
+     {
+      "input": "need:fun",
+      "curve": {
+       "type": "inverse_logistic",
+       "k": 7,
+       "x0": 0.5
+      }
+     }
+    ]
+   },
+   {
+    "id": "news",
+    "weight": 0.6,
+    "considerations": [
+     {
+      "input": "news:fresh",
+      "curve": {
+       "type": "logistic",
+       "k": 10,
+       "x0": 0.35
+      }
+     }
+    ]
+   },
+   {
+    "id": "drink",
+    "weight": 0.7,
+    "considerations": [
+     {
+      "input": "outing:likes_drink",
+      "curve": {
+       "type": "linear",
+       "m": 1.0,
+       "b": 0.0
+      }
+     }
+    ]
+   },
+   {
+    "id": "eat_out",
+    "weight": 0.6,
+    "considerations": [
+     {
+      "input": "need:hunger",
+      "curve": {
+       "type": "inverse_logistic",
+       "k": 10,
+       "x0": 0.5
+      }
+     },
+     {
+      "input": "home:meal",
+      "norm": 2,
+      "curve": {
+       "type": "inverse"
+      }
+     }
+    ]
+   },
+   {
+    "id": "travel",
+    "weight": 1.2,
+    "considerations": [
+     {
+      "input": "outing:stranger",
+      "curve": {
+       "type": "linear",
+       "m": 1.0,
+       "b": 0.0
+      }
+     }
+    ]
+   },
+   {
+    "id": "celebrate",
+    "weight": 1.5,
+    "considerations": [
+     {
+      "input": "outing:celebrate",
+      "curve": {
+       "type": "linear",
+       "m": 1.0,
+       "b": 0.0
+      }
+     }
+    ]
+   },
+   {
+    "id": "holiday",
+    "weight": 1.0,
+    "considerations": [
+     {
+      "input": "outing:holy",
+      "curve": {
+       "type": "linear",
+       "m": 1.0,
+       "b": 0.0
+      }
+     }
+    ]
+   }
+  ],
+  "venues": [
+   {
+    "id": "tavern",
+    "kind": "seller",
+    "sells": [
+     "food",
+     "drink"
+    ],
+    "prefer": "drink",
+    "base": 1.0,
+    "values": {
+     "wealth": 0.4,
+     "freedom": 0.3,
+     "hospitality": -0.3,
+     "piety": -0.2
+    },
+    "cultures": {
+     "polis_hellene": 0.8,
+     "nile_priest": 0.7,
+     "slav_village": 1.2,
+     "north_folk": 1.2,
+     "celtic_grove": 1.1,
+     "port_kobal": 1.5,
+     "isle_sailor": 1.4
+    },
+    "traditions": {
+     "hospitality": -0.3
+    }
+   },
+   {
+    "id": "visit",
+    "kind": "guest",
+    "base": 0.6,
+    "values": {
+     "hospitality": 1.2,
+     "kinship": 0.5
+    },
+    "cultures": {
+     "polis_hellene": 1.3,
+     "pastoral_hills": 1.3,
+     "steppe_clan": 1.4,
+     "steppe_rider": 1.4
+    },
+    "traditions": {
+     "hospitality": 0.8
+    }
+   },
+   {
+    "id": "symposium",
+    "kind": "host",
+    "guests": [
+     2,
+     4
+    ],
+    "prefer": "drink",
+    "needs_food": 3,
+    "base": 0.0,
+    "values": {
+     "hospitality": 0.5,
+     "learning": 0.6,
+     "freedom": 0.3
+    },
+    "cultures": {
+     "polis_hellene": 1.0,
+     "satyr_vine": 1.5
+    },
+    "faiths": {
+     "wine_mysteries": 1.5
+    },
+    "traditions": {
+     "hospitality": 0.3
+    }
+   },
+   {
+    "id": "feast",
+    "kind": "host",
+    "guests": [
+     3,
+     6
+    ],
+    "prefer": "food",
+    "needs_food": 5,
+    "wants": [
+     "celebrate",
+     "holiday"
+    ],
+    "base": 0.3,
+    "values": {
+     "hospitality": 0.6,
+     "kinship": 0.6,
+     "honor": 0.3
+    },
+    "traditions": {
+     "hospitality": 0.4
+    }
+   }
+  ]
+ },
+ "hospitality": {
+  "serve_base": 0.55,
+  "serve_norm_k": 0.6,
+  "serve_affinity_k": 0.4,
+  "serve_traits": {
+   "generous": 0.25,
+   "sociable": 0.1,
+   "family_minded": 0.1,
+   "greedy": -0.35,
+   "thrifty": -0.15,
+   "paranoid": -0.2,
+   "hoarder": -0.25
+  },
+  "norm_base": 0.2,
+  "norm_faith_k": 0.5,
+  "breach_from": 0.25,
+  "guest_affinity": -0.15,
+  "guest_trust": -0.1,
+  "witness_affinity": -0.06,
+  "generosity_rep": -0.05,
+  "law_pred": "inhospitality",
+  "stranger_hungry_below": 0.6,
+  "stranger_m": 8.0,
+  "stranger_home_m": 12.0,
+  "stranger_once_h": 20,
+  "guest_ask_act": "host_guest"
+ }
+}

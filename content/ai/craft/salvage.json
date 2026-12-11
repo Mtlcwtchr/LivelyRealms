@@ -64,13 +64,34 @@
  },
 
  "regard": [
-  {"_doc": "Как культура или вера читает трофей: v × вес метки (+ гордость, − табу). Ключ culture или faith обязателен; creature_tags/parts сужают.", "faith": "green_covenant", "v": -0.5},
-  {"faith": "sky_blood", "creature_tags": ["beast", "monster", "predator"], "v": 0.6},
-  {"faith": "many_spirits", "creature_tags": ["monster"], "v": 0.4},
-  {"faith": "moon_mother", "creature_tags": ["sacred"], "v": -0.8},
-  {"culture": "north_folk", "creature_tags": ["beast", "predator"], "v": 0.4},
-  {"culture": "steppe_clan", "creature_tags": ["predator"], "v": 0.3},
-  {"culture": "forest_elf", "v": -0.3},
-  {"culture": "polis_hellene", "creature_tags": ["sacred"], "v": -0.4}
- ]
+ {
+  "_doc": "Как культура или вера читает трофей: v × вес метки (+ гордость, − табу). Ключ culture или faith обязателен; creature_tags/parts сужают.",
+  "faith": "old_blood",
+  "v": -0.5
+ },
+ {
+  "faith": "old_blood",
+  "creature_tags": [
+   "sacred"
+  ],
+  "v": -0.8
+ },
+ {
+  "faith": "lumen_church",
+  "creature_tags": [
+   "undead",
+   "monster"
+  ],
+  "v": 0.7
+ },
+ {
+  "culture": "north_clan",
+  "creature_tags": [
+   "beast",
+   "monster",
+   "predator"
+  ],
+  "v": 0.6
+ }
+]
 }

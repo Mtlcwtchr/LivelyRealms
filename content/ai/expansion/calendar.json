@@ -2,52 +2,15 @@
  "_doc": "Календарь и давление общины. Год — доля 0..1 от начала весны. kind: fast (пост), feast (праздник), rite (обряд), work (страда), rest (день отдыха). Давление не запрет: это цена в оценке методов и репутации; степень зависит от профиля культуры (religiosity, observance), так что для других культур достаточно сменить профиль.",
  "year_days_default": 360,
  "culture_profiles": {
-  "slav_village": {
-   "religiosity": 0.7,
-   "observance": {
-    "rest_day": 0.8,
-    "meatless_day": 0.6,
-    "lent": 0.7,
-    "advent_fast": 0.5,
-    "feasts": 0.6,
-    "rites": 0.5
-   },
-   "fast_strictness": {
-    "lent": 0.8,
-    "advent_fast": 0.4,
-    "meatless_day": 0.7
-   },
-   "fast_forbidden_tags": {
-    "strict": [
-     "meat",
-     "egg",
-     "dairy"
-    ],
-    "lent": [
-     "meat"
-    ],
-    "light": [
-     "meat"
-    ]
-   },
-   "exemptions": [
-    "child_under_7",
-    "sick",
-    "pregnant",
-    "heavy_laborer_partial",
-    "traveler",
-    "elder_partial",
-    "starving"
-   ],
-   "_doc": "Профиль славянского села (LR-166: бывший fantasy_european). Другие культуры — свои профили."
-  },
   "_template": {
    "religiosity": 0.5,
    "observance": {},
    "fast_strictness": {},
    "fast_forbidden_tags": {},
    "exemptions": []
-  }
+  },
+  "gothic_burg": {"religiosity": 0.7, "observance": {"rest_day": 0.8, "meatless_day": 0.6, "lent": 0.7, "advent_fast": 0.5, "feasts": 0.6, "rites": 0.5}, "fast_strictness": {"lent": 0.8, "advent_fast": 0.4, "meatless_day": 0.7}, "fast_forbidden_tags": {"strict": ["meat", "egg", "dairy"], "lent": ["meat"], "light": ["meat"]}, "exemptions": ["child_under_7", "sick", "pregnant", "heavy_laborer_partial", "traveler", "elder_partial", "starving"], "_doc": "Профиль славянского села (LR-166: бывший fantasy_european). Другие культуры — свои профили."},
+  "fen_folk": {"religiosity": 0.7, "observance": {"rest_day": 0.8, "meatless_day": 0.6, "lent": 0.7, "advent_fast": 0.5, "feasts": 0.6, "rites": 0.5}, "fast_strictness": {"lent": 0.8, "advent_fast": 0.4, "meatless_day": 0.7}, "fast_forbidden_tags": {"strict": ["meat", "egg", "dairy"], "lent": ["meat"], "light": ["meat"]}, "exemptions": ["child_under_7", "sick", "pregnant", "heavy_laborer_partial", "traveler", "elder_partial", "starving"], "_doc": "Профиль славянского села (LR-166: бывший fantasy_european). Другие культуры — свои профили."}
  },
  "pressure": {
   "_doc": "Давление P на персонажа для обычая c: P = culture.observance[c] · доля_соблюдающих_рядом · видимость · (1 + 0.5·(piety_core+1)/2·religiosity) · (1 − 0.6·skeptic) · уклон_образа_жизни",
