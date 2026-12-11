@@ -7,7 +7,8 @@ they are decomposed into possibilities that the sandbox uses itself (gdd/PLAYABL
 doc/PROJECT_STATE.md). The old 3D client (game_view), Campfire RTS, terrain lab/terrain_core and the Altera
 megalith/cliff/biome work are REMOVED (LR-241): they live only in git history and the shared
 folder archive process/archive/altera_legacy/. The height generator stayed: src/sim/terrain_gen.
-Several threads work in one working copy and in worktrees (`../wt/*` beside the main repo folder).
+No git worktrees (owner 11.12): every build in a worktree is a long fresh build. Threads work on branches in the
+normal working copy and keep in sync (commit, push, switch branches; never leave another thread's edits broken).
 
 ## Check layers (cheapest first; stop at the first one that answers the question)
 
@@ -32,7 +33,7 @@ check_fast prints only the outcome and the first 20 errors; full logs are in
 
 | Dir | What | How |
 |-----|------|-----|
-| `cmake-build-sim` | sim only (`LR_SIM_ONLY=ON`): lr_sim, lr_combat, lr_sim_runner, lr_combat_tables, lr_sim_tests, lr_combat_tests, lr_sim_view. No fetches, engine, D3D12, shaders, assets. One per worktree. | `cmake --preset sim`, `cmake --build --preset sim`, `ctest --preset sim-fast` |
+| `cmake-build-sim` | sim only (`LR_SIM_ONLY=ON`): lr_sim, lr_combat, lr_sim_runner, lr_combat_tables, lr_sim_tests, lr_combat_tests, lr_sim_view. No fetches, engine, D3D12, shaders, assets. | `cmake --preset sim`, `cmake --build --preset sim`, `ctest --preset sim-fast` |
 | `cmake-build-windows` | full client/editor (CLion, preset `windows` in CMakeUserPresets.json). Shared, heavy: one build at a time. | `cmake --build cmake-build-windows --target <target>`; the player's build (LivelyRealms-main): `tools\build_player.bat` (close game, pull main, build lr_game_2d; deps in `..\_deps`) |
 | Linux/cloud | the same sim-only build | `cmake --preset sim-linux && cmake --build --preset sim-linux && ctest --preset sim-linux-fast` |
 
@@ -60,8 +61,8 @@ check_fast prints only the outcome and the first 20 errors; full logs are in
 
 ## Пайплайн: задача → ветка → автотест → PR → плейтест владельца
 
-В `main` напрямую не коммитим. Задача LR-NN (Jira) → In Progress → ветка `LR-NN-short-name` от `main` (worktree
-только при параллельных тредах) → код по [Docs/CodingRules.md](Docs/CodingRules.md) (коммит и push в свою ветку без
+В `main` напрямую не коммитим. Задача LR-NN (Jira) → In Progress → ветка `LR-NN-short-name` от `main` (без
+worktree, владелец 11.12: только ветки в обычной рабочей копии) → код по [Docs/CodingRules.md](Docs/CodingRules.md) (коммит и push в свою ветку без
 спроса) → быстрый автотест: компиляция + только узкий тест задачи, без сборки плеера, полного набора тестов и
 отдельных прогонов ради скриншотов; звук в тестах выключен → PR «LR-NN: ...» по `.github/pull_request_template.md`
 с «Как проверить» → лёгкий отчёт-артефакт, ссылка в задачу Jira → владелец сам тестирует и даёт правки → по его
@@ -81,12 +82,12 @@ check_fast prints only the outcome and the first 20 errors; full logs are in
 - Full test suite, full-tree builds and frames/screenshots only when the user asks.
 - Answer in Russian; times in UTC+2 or none.
 - Main branch is `main`: branch from it, PRs into it. Jira key LR: task -> In Progress -> PR link -> Done + comment.
-- User's build is a single worktree `LivelyRealms-main` beside the main repo folder; the main repo folder has others' uncommitted edits, don't touch.
+- User's build is the working copy `LivelyRealms-main` beside the main repo folder; the main repo folder has others' uncommitted edits, don't touch.
 
 ## graphify (required, user 09.12)
 
 **Use graphify whenever a question is about the code.** Don't read code blind with grep when the graph can answer.
-graphify-out/ is gitignored, so a fresh clone or worktree has no graph: build it first with `graphify update .`
+graphify-out/ is gitignored, so a fresh clone has no graph: build it first with `graphify update .`
 (AST-only, no API cost; if the command is missing: `pip install --user graphifyy`, the binary is `graphify`).
 
 This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
