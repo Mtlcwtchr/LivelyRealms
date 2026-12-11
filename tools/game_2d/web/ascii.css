@@ -1,0 +1,26 @@
+/* LR-362: the ASCII client: one monospace font, black ground, text only. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #0c0a08; color: #d8d0c0; }
+body, pre { font: 15px/1.15 "DejaVu Sans Mono", Consolas, "Courier New", monospace; }
+body { display: flex; flex-direction: column; overflow: hidden; }
+pre { margin: 0; white-space: pre; }
+#top { padding: 2px 6px; background: #1c1812; color: #e8c040; white-space: pre; overflow: hidden; }
+#main { flex: 1; display: flex; min-height: 0; }
+#map { flex: 1; overflow: hidden; outline: none; cursor: crosshair; padding: 2px 4px; }
+#side { width: 46ch; min-width: 46ch; display: flex; flex-direction: column; border-left: 1px solid #3a3024; }
+#tabs { padding: 2px 4px; background: #1c1812; white-space: pre-wrap; }
+#tabs span { cursor: pointer; margin-right: 1ch; color: #8a8270; }
+#tabs span.on { color: #0c0a08; background: #e8c040; }
+#panel { flex: 1; overflow-y: auto; padding: 2px 4px; white-space: pre-wrap; word-break: break-word; }
+#look { padding: 2px 6px; background: #14110d; color: #c8ccd0; white-space: pre; overflow: hidden; min-height: 1.2em; }
+#log { height: 7.2em; overflow-y: auto; padding: 2px 6px; border-top: 1px solid #3a3024; white-space: pre-wrap; }
+#overlay { position: fixed; left: 8%; top: 8%; right: 8%; bottom: 12%; overflow-y: auto; padding: 8px 12px;
+  background: #0c0a08ee; border: 1px solid #e8c040; white-space: pre-wrap; z-index: 5; }
+#probe { position: absolute; visibility: hidden; }
+.cur { background: #e8e0d0; color: #0c0a08 !important; }
+.sel { background: #3a3024; }
+.dim { color: #6a6458; }
+.hi { color: #e8c040; }
+.bad { color: #e05a40; }
+.good { color: #7ab848; }
+.a { cursor: pointer; text-decoration: underline dotted; }

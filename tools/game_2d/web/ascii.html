@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LivelyRealms ASCII</title>
+<link rel="stylesheet" href="/web/ascii.css">
+</head>
+<body>
+<!-- LR-362: the ASCII client: the sim in text, in the spirit of the first Dwarf Fortress. The map is
+     /api/ascii (src/client2d/ascii2d), the panels read the same routes as the tile client. Read from
+     disk on every request: edit without a rebuild. -->
+<div id="top"></div>
+<div id="main">
+  <pre id="map" tabindex="0"></pre>
+  <div id="side">
+    <div id="tabs"></div>
+    <pre id="panel"></pre>
+  </div>
+</div>
+<pre id="look"></pre>
+<pre id="log"></pre>
+<pre id="overlay" hidden></pre>
+<span id="probe">M</span>
+<script src="/web/ascii.js"></script>
+</body>
+</html>
