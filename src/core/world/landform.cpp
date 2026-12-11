@@ -1,0 +1,278 @@
+// LR-364: the land's form - tectonics, routing, fluvial erosion (world_fields.hpp).
+#include "core/world/world_fields.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <queue>
+
+#include "sim/terrain_gen.hpp"
+
+namespace lr::core::world {
+namespace {
+
+constexpr int kDi[8] = {1, 1, 0, -1, -1, -1, 0, 1};
+constexpr int kDj[8] = {0, 1, 1, 1, 0, -1, -1, -1};
+constexpr double kSecPerYr = 3.15576e7;
+
+double noise(double x, double y, double scale, int oct, bool ridged, std::uint64_t seed, std::uint32_t salt) {
+    return sim::terrain_gen::fbm(x / scale, y / scale, oct, ridged, std::uint32_t(seed * 0x9E3779B1u) ^ salt);
+}
+double smooth01(double e0, double e1, double x) {
+    const double t = std::clamp((x - e0) / (e1 - e0), 0.0, 1.0);
+    return t * t * (3 - 2 * t);
+}
+
+// The routing of one pass: cells from the outlets up (each after its receiver), each one's steepest
+// receiver on the epsilon-filled surface (Barnes 2014: every cell drains, hollows included).
+struct Routing {
+    std::vector<std::uint32_t> order;
+    std::vector<std::int32_t> rec;   // -1: an outlet
+    std::vector<float> dist;         // to the receiver
+    std::vector<float> filled;
+};
+
+bool outlet(const Fields& f, int i, int j, std::size_t k) {
+    return i == 0 || j == 0 || i == f.n - 1 || j == f.n - 1 || f.height[k] < 0.0f;
+}
+
+Routing routeCells(const Fields& f) {
+    const int n = f.n;
+    const std::size_t nn = std::size_t(n) * std::size_t(n);
+    Routing r;
+    r.order.reserve(nn);
+    r.rec.assign(nn, -1);
+    r.dist.assign(nn, 1.0f);
+    r.filled = f.height;
+    std::vector<std::uint8_t> seen(nn, 0);
+    using Item = std::pair<float, std::uint32_t>;
+    std::priority_queue<Item, std::vector<Item>, std::greater<Item>> open;
+    for (int j = 0; j < n; ++j)
+        for (int i = 0; i < n; ++i) {
+            const std::size_t k = f.at(i, j);
+            if (outlet(f, i, j, k)) {
+                seen[k] = 1;
+                open.emplace(r.filled[k], std::uint32_t(k));
+            }
+        }
+    while (!open.empty()) {
+        const auto [z, k] = open.top();
+        open.pop();
+        r.order.push_back(k);
+        const int i = int(k % std::uint32_t(n)), j = int(k / std::uint32_t(n));
+        for (int d = 0; d < 8; ++d) {
+            const int a = i + kDi[d], b = j + kDj[d];
+            if (a < 0 || b < 0 || a >= n || b >= n) continue;
+            const std::size_t q = f.at(a, b);
+            if (seen[q]) continue;
+            seen[q] = 1;
+            r.filled[q] = std::max(r.filled[q], std::nextafter(z, 1e30f) + 1e-4f);
+            open.emplace(r.filled[q], std::uint32_t(q));
+        }
+    }
+    const float diag = float(std::sqrt(2.0) * f.cellM), side = float(f.cellM);
+    for (const std::uint32_t k : r.order) {
+        const int i = int(k % std::uint32_t(n)), j = int(k / std::uint32_t(n));
+        if (outlet(f, i, j, k)) continue;
+        float best = 0;
+        for (int d = 0; d < 8; ++d) {
+            const std::size_t q = f.at(i + kDi[d], j + kDj[d]);
+            const float l = (d & 1) ? diag : side;
+            const float s = (r.filled[k] - r.filled[q]) / l;
+            if (s > best) {
+                best = s;
+                r.rec[k] = std::int32_t(q);
+                r.dist[k] = l;
+            }
+        }
+    }
+    return r;
+}
+
+// Drainage area by multiple flow directions (Quinn 1991: slope x contour length), from the top
+// down; `rain` (mm/yr) turns it into discharge.
+void accumulate(Fields& f, const Routing& r, const std::vector<float>* rain) {
+    const int n = f.n;
+    const std::size_t nn = std::size_t(n) * std::size_t(n);
+    const double cellA = f.cellM * f.cellM;
+    f.area.assign(nn, 0.0f);
+    f.discharge.assign(nn, 0.0f);
+    std::vector<double> a(nn, 0.0), q(nn, 0.0);
+    const float diag = float(std::sqrt(2.0) * f.cellM), side = float(f.cellM);
+    for (auto it = r.order.rbegin(); it != r.order.rend(); ++it) {
+        const std::uint32_t k = *it;
+        a[k] += cellA;
+        q[k] += cellA * (rain ? double((*rain)[k]) : 800.0) * 1e-3 / kSecPerYr;
+        f.area[k] = float(a[k]);
+        f.discharge[k] = float(q[k]);
+        if (r.rec[k] < 0) continue;
+        if (a[k] > 2.0e5) {   // a channel: the water keeps to its bed (MFD only spreads it on the slopes)
+            a[std::size_t(r.rec[k])] += a[k];
+            q[std::size_t(r.rec[k])] += q[k];
+            continue;
+        }
+        const int i = int(k % std::uint32_t(n)), j = int(k / std::uint32_t(n));
+        double w[8] = {}, sum = 0;
+        for (int d = 0; d < 8; ++d) {
+            const int ii = i + kDi[d], jj = j + kDj[d];
+            if (ii < 0 || jj < 0 || ii >= n || jj >= n) continue;
+            const std::size_t nb = f.at(ii, jj);
+            const double drop = double(r.filled[k]) - double(r.filled[nb]);
+            if (drop <= 0) continue;
+            w[d] = drop / ((d & 1) ? diag : side) * ((d & 1) ? 0.354 : 0.5);
+            sum += w[d];
+        }
+        for (int d = 0; d < 8; ++d)
+            if (w[d] > 0) {
+                const std::size_t nb = f.at(i + kDi[d], j + kDj[d]);
+                a[nb] += a[k] * w[d] / sum;
+                q[nb] += q[k] * w[d] / sum;
+            }
+    }
+}
+
+} // namespace
+
+float Fields::sample(const std::vector<float>& v, double x, double y) const {
+    const double fx = std::clamp(x / cellM, 0.0, double(n - 1)), fy = std::clamp(y / cellM, 0.0, double(n - 1));
+    const int i = std::min(int(fx), n - 2), j = std::min(int(fy), n - 2);
+    const double tx = fx - i, ty = fy - j;
+    const double a = v[at(i, j)] * (1 - tx) + v[at(i + 1, j)] * tx;
+    const double b = v[at(i, j + 1)] * (1 - tx) + v[at(i + 1, j + 1)] * tx;
+    return float(a * (1 - ty) + b * ty);
+}
+
+void tectonics(const Settings& s, Fields& f, std::vector<float>& uplift) {
+    const int n = f.n;
+    const std::size_t nn = std::size_t(n) * std::size_t(n);
+    uplift.assign(nn, 0.0f);
+    f.hardness.assign(nn, 0.5f);
+    const bool keepHeight = f.height.size() == nn;
+    if (!keepHeight) f.height.assign(nn, 0.0f);
+    // the sea along one side, or two meeting at a corner
+    const int side = int(s.seed % 4);
+    const bool two = ((s.seed >> 2) & 1) != 0;
+    const double reach = two ? 1.0 - std::sqrt(std::max(0.0, 1.0 - s.seaShare)) : s.seaShare;
+    // strata: hard and soft beds along a dipping plane, for ledges and mesas
+    const double dipA = double((s.seed >> 8) % 360) * 3.14159265358979 / 180.0;
+    for (int j = 0; j < n; ++j)
+        for (int i = 0; i < n; ++i) {
+            const std::size_t k = f.at(i, j);
+            const double x = i * f.cellM, y = j * f.cellM;
+            const double u = x / s.sizeM, v = y / s.sizeM;
+            const double fromSide[4] = {u, v, 1 - u, 1 - v};
+            double t = fromSide[side];
+            if (two) t = std::min(t, fromSide[(side + 1) % 4]);
+            const double coast = t - reach + 0.07 * noise(x, y, 2600, 4, false, s.seed, 11);
+            const double wx = x + 1100 * noise(x, y, 3800, 3, false, s.seed, 21);
+            const double wy = y + 1100 * noise(x, y, 3800, 3, false, s.seed, 22);
+            const double ridge = noise(wx, wy, 5200, 4, true, s.seed, 31);   // 0..1, high along lines
+            const double belt = smooth01(1.0 - s.beltShare, 1.0 - s.beltShare * 0.35, ridge) *
+                                (0.55 + 0.45 * noise(x, y, 7000, 2, false, s.seed, 41)) * smooth01(0.0, 0.12, coast);
+            // basins (broad lowlands that barely rise: plains and floodplains) and uplands between them
+            const double basin = smooth01(-0.15, 0.25, noise(x, y, 4200, 3, false, s.seed, 91));
+            const double plains = s.lowlandUplift * (0.08 + 0.92 * basin) *
+                                  (0.5 + 1.0 * (0.5 + 0.5 * noise(x, y, 1700, 3, false, s.seed, 81)));
+            // the coastal plain rises gently from the shore; ranges stand back from it
+            const double up = coast < 0 ? 0.0 : (plains * smooth01(0.0, 0.18, coast) + (1.0 - s.lowlandUplift) * std::max(0.0, belt));
+            uplift[k] = float(up);
+            const double beds = std::sin((x * std::cos(dipA) + y * std::sin(dipA)) / 140.0 +
+                                         2.5 * noise(x, y, 1500, 2, false, s.seed, 51));
+            const double hard = 0.45 + 0.25 * noise(x, y, 2200, 3, false, s.seed, 61) + 0.22 * smooth01(0.2, 0.7, beds) +
+                                0.2 * belt;
+            f.hardness[k] = float(std::clamp(hard, 0.0, 1.0));
+            if (!keepHeight)
+                f.height[k] = coast < 0 ? float(-20.0 + 300.0 * coast)
+                                        : float(3.0 + 30.0 * up + 4.0 * noise(x, y, 700, 3, false, s.seed, 71));
+        }
+}
+
+void route(Fields& f, const std::vector<float>* rain) {
+    const Routing r = routeCells(f);
+    accumulate(f, r, rain);
+    f.flowDir.assign(f.height.size(), 255);
+    for (const std::uint32_t k : r.order)
+        if (r.rec[k] >= 0) {
+            const int di = int(std::uint32_t(r.rec[k]) % std::uint32_t(f.n)) - int(k % std::uint32_t(f.n));
+            const int dj = int(std::uint32_t(r.rec[k]) / std::uint32_t(f.n)) - int(k / std::uint32_t(f.n));
+            for (std::uint8_t d = 0; d < 8; ++d)
+                if (kDi[d] == di && kDj[d] == dj) f.flowDir[k] = d;
+        }
+}
+
+void erode(const Settings& s, Fields& f, const std::vector<float>& uplift, double years, const std::vector<float>* rain) {
+    const int n = f.n;
+    const double dt = 5.0e4;
+    const int steps = std::max(1, int(std::lround(years / dt)));
+    double meanRain = 800.0;
+    if (rain && !rain->empty()) {
+        double sum = 0;
+        for (const float r : *rain) sum += r;
+        meanRain = std::max(50.0, sum / double(rain->size()));
+    }
+    const double dx2 = f.cellM * f.cellM;
+    const int diffSub = std::clamp(int(std::ceil(dt * s.kd / dx2 / 0.2)), 1, 4);
+    const double diffRate = std::min(0.2, dt * s.kd / dx2 / diffSub);
+    std::vector<float> next;
+    for (int step = 0; step < steps; ++step) {
+        const Routing r = routeCells(f);
+        accumulate(f, r, rain);
+        // stream power, implicit along each cell's receiver (Braun & Willett 2013), outlets fixed
+        for (const std::uint32_t k : r.order) {
+            if (r.rec[k] < 0) continue;
+            const float hr = f.height[std::size_t(r.rec[k])];
+            const double rise = dt * s.upliftMmYr * 1e-3 * uplift[k];
+            const double h0 = double(f.height[k]) + rise;
+            if (hr >= h0) {   // a hollow: it only rises (the lake that fills it is the hydrology's)
+                f.height[k] = float(h0);
+                continue;
+            }
+            const double wetter = rain ? std::sqrt(double((*rain)[k]) / meanRain) : 1.0;
+            const double kEff = s.k * (1.6 - 1.2 * double(f.hardness[k])) * wetter;
+            const double F = kEff * std::pow(double(f.area[k]), s.m) * dt / double(r.dist[k]);
+            f.height[k] = float((h0 + F * hr) / (1.0 + F));
+            // the steepest a slope of this rock stands: soft rock slumps, hard rock keeps cliffs
+            const double talus = s.talusSoft + (s.talusHard - s.talusSoft) * double(f.hardness[k]);
+            f.height[k] = std::min(f.height[k], float(hr + talus * r.dist[k]));
+        }
+        // the map's edge goes on like the land inside it (water leaves there, but no wall rises)
+        for (int e = 0; e < n; ++e) {
+            const std::size_t edges[4][2] = {{f.at(e, 0), f.at(std::clamp(e, 1, n - 2), 1)},
+                                             {f.at(e, n - 1), f.at(std::clamp(e, 1, n - 2), n - 2)},
+                                             {f.at(0, e), f.at(1, std::clamp(e, 1, n - 2))},
+                                             {f.at(n - 1, e), f.at(n - 2, std::clamp(e, 1, n - 2))}};
+            for (const auto& [out, in] : edges)
+                if (f.height[out] >= 0.0f && f.height[in] >= 0.0f) f.height[out] = f.height[in];
+        }
+        // hillslopes creep (linear diffusion), land only
+        for (int sub = 0; sub < diffSub; ++sub) {
+            next = f.height;
+            for (int j = 1; j < n - 1; ++j)
+                for (int i = 1; i < n - 1; ++i) {
+                    const std::size_t k = f.at(i, j);
+                    if (f.height[k] < 0.0f) continue;
+                    const double lap = double(f.height[k - 1]) + f.height[k + 1] + f.height[k - std::size_t(n)] +
+                                       f.height[k + std::size_t(n)] - 4.0 * f.height[k];
+                    next[k] = float(f.height[k] + diffRate * lap);
+                }
+            f.height.swap(next);
+        }
+    }
+}
+
+std::uint64_t fingerprint(const Fields& f) {
+    std::uint64_t h = 1469598103934665603ull;
+    auto mix = [&](const void* p, std::size_t bytes) {
+        const auto* c = static_cast<const unsigned char*>(p);
+        for (std::size_t i = 0; i < bytes; ++i) h = (h ^ c[i]) * 1099511628211ull;
+    };
+    for (const auto* v : {&f.height, &f.hardness, &f.area, &f.temperature, &f.rain, &f.soilDepth, &f.water})
+        if (!v->empty()) mix(v->data(), v->size() * sizeof(float));
+    if (!f.biome.empty()) mix(f.biome.data(), f.biome.size());
+    if (!f.soil.empty()) mix(f.soil.data(), f.soil.size());
+    for (const River& r : f.rivers)
+        if (!r.points.empty()) mix(r.points.data(), r.points.size() * sizeof(RiverPoint));
+    return h;
+}
+
+} // namespace lr::core::world
