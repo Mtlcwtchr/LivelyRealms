@@ -46,5 +46,9 @@ void needsJson(const sim::World& w, const ViewText& t, const sim::Character& c, 
                bool withCrit);
 // The clock and the weather, for the bottom bar.
 sim::Json clockJson(const sim::World& w);
+// LR-363: what a person is busy with (the interaction id, the next one while walking to it) and
+// what shows in hand ("" for none): the same the people's JSON gives as "ia" and "held".
+std::string actIdOf(const sim::Character& c);
+std::string heldItemOf(const sim::World& w, const sim::Character& c);
 
 } // namespace lr::client2d

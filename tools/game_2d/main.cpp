@@ -80,6 +80,7 @@ using socket_t = int;
 #include "client2d/lobby2d.hpp"
 #include "client2d/nature_src.hpp"
 #include "net2d.hpp"
+#include "view/view_server.hpp"
 #include "sim/ai.hpp"
 #include "sim/impressions.hpp"
 #include "sim/data_fs.hpp"
@@ -138,6 +139,10 @@ struct App {
     // LR-185: the content files are looked at on a thread of their own (a stat of every file once a
     // second held the frame on Windows); the window only picks up what it found
     std::mutex dataMu;
+    // LR-363 (U1): the view protocol for the UE client (/api/v1/*, src/view)
+    lr::view::ViewServer view;
+    std::unique_ptr<c2::NatureLandSource> viewNature;
+    int viewDay = -1;
     std::vector<std::string> dataFound;
     std::atomic<bool> dataStop{false};
     std::thread dataWatch;
@@ -778,6 +783,50 @@ void serveClient(App& a, socket_t s, bool loopback) {
     sendReply(s, rep);
 }
 
+// LR-363 (U1): the view protocol (src/view/view_proto.hpp), bytes for the UE client:
+//   /api/v1/hello                  the world's constants and whom this player leads
+//   /api/v1/chunk?l=&cx=&cy=       a chunk of the land (level l, chunk cx, cy of that level)
+//   /api/v1/frame?ack=&fx=&fy=     the entity stream since the frame acked, round the focus (metres)
+// Commands go through /api/cmd as for every client.
+void serveView(App& a, Reply& s, const std::string& path) {
+    const std::string bin = "application/octet-stream";
+    const int player = a.text.player;
+    if (path.rfind("/api/v1/hello", 0) == 0) {
+        // the pace of x1 (hud_v2.json normal_tps, as the window reads it): the client's walk scales from it
+        static const float normalTps = [&a] {
+            try {
+                return float(lr::sim::loadJsonFile(a.root + "/content/ui/hud_v2.json").value("normal_tps", 0.05));
+            } catch (...) {
+                return 0.05f;
+            }
+        }();
+        respond(s, 200, bin, lr::view::encodeHello(a.view.hello(*a.world, player, normalTps)));
+    } else if (path.rfind("/api/v1/chunk", 0) == 0) {
+        if (!a.viewNature) a.viewNature = std::make_unique<c2::NatureLandSource>(a.spritesDir);
+        lr::view::LandRules rules;
+        rules.ground = &a.ground, rules.crops = &a.crops, rules.relief = &a.relief, rules.nature = a.viewNature.get();
+        respond(s, 200, bin, a.view.chunk(*a.world, rules, intParam(path, "l", 0), intParam(path, "cx", 0), intParam(path, "cy", 0)));
+    } else if (path.rfind("/api/v1/frame", 0) == 0) {
+        // the land changes by the day (crops, felled trees): level 0 chunks are made again then
+        const int day = int(a.world->now() / lr::sim::kTicksPerDay);
+        if (day != a.viewDay) {
+            if (a.viewDay >= 0) a.view.landChanged();
+            a.viewDay = day;
+        }
+        std::uint64_t ack = 0;
+        try {
+            const std::string q = queryParam(path, "ack");
+            ack = q.empty() ? 0 : std::stoull(q);
+        } catch (...) {
+        }
+        const float pace = a.paused ? 0.0f : float(a.tps);
+        const auto f = a.view.frame(*a.world, player, ack, intParam(path, "fx", 0), intParam(path, "fy", 0), pace);
+        respond(s, 200, bin, lr::view::encodeFrame(f));
+    } else {
+        respond(s, 404, "text/plain", "not found");
+    }
+}
+
 // One request of the page or of the native window (tools/game_2d/native): the
 // same routes either way, so both clients see one game.
 void dispatch(App& a, Reply& s, const std::string& method, const std::string& path, const std::string& body) {
@@ -980,6 +1029,8 @@ void dispatch(App& a, Reply& s, const std::string& method, const std::string& pa
             Json r = {{"ws", c2::workshopJson(*a.world, a.text, a.craftUi, who, wq)}};
             if (q.value("texts", false)) r["texts"] = c2::workshopTexts(a.text);
             respond(s, 200, "application/json", r.dump());
+        } else if (path.rfind("/api/v1/", 0) == 0) {
+            serveView(a, s, path);   // LR-363: the UE client
         } else if (path.rfind("/api/", 0) == 0 && handleSession(a, s, method, path, body)) {
             // AL-99: menu, new game, saves
         } else {
