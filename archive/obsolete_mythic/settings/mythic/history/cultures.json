@@ -1,0 +1,1540 @@
+{
+ "_doc": "Культуры предыстории. cultures: свои описания в формате эталона (fantasy_european для тестового мира). LR-245: культура игры (content/species/cultures) без своего описания собирается из набора kits по её поясу (belt): слоги имён (lat + cyr), нормы родства, наследования и суда, любимые биомы; overrides правят отдельные культуры поверх набора. value_traits / value_knowledge: ценность культуры (−1..1) сдвигает веса черт и шансы знаний: вес = 1 + Σ ценность × k (не меньше 0,2). LR-287: kits.<пояс>.proto — с чего стартуют люди пояса без исторических порядков (world.history.orders = emergent): ценности (поверх ценностей культуры × drift.emergent.values_keep), обычаи, составляющие порядков (слоты content/culture/orders.json; слот без варианта пуст, пока не сложится).",
+ "schema": "altera.hist.cultures/1",
+ "cultures": [
+  {
+   "id": "fantasy_european",
+   "style": "fantasy_european",
+   "language": "lang_common",
+   "settlement_scheme": "hamlet",
+   "biome_pref": {
+    "meadow": 1.0,
+    "forest": 0.5,
+    "marsh": -0.5
+   },
+   "norms": {
+    "lineage": "patrilineal",
+    "residence": "patrilocal",
+    "succession": "eldest_son",
+    "marriage_min_age": 16,
+    "kin_ban_degree": 2,
+    "feud_tolerance": 0.5,
+    "punish_theft": "punish",
+    "punish_murder": "exile"
+   },
+   "trait_weights": {},
+   "knowledge_bias": {},
+   "names": {
+    "onset": [
+     [
+      "al",
+      "ал"
+     ],
+     [
+      "ber",
+      "бер"
+     ],
+     [
+      "ed",
+      "эд"
+     ],
+     [
+      "gun",
+      "гун"
+     ],
+     [
+      "hal",
+      "хал"
+     ],
+     [
+      "ald",
+      "альд"
+     ],
+     [
+      "ros",
+      "рос"
+     ],
+     [
+      "wil",
+      "вил"
+     ],
+     [
+      "ger",
+      "гер"
+     ],
+     [
+      "ot",
+      "от"
+     ],
+     [
+      "ric",
+      "рик"
+     ],
+     [
+      "mar",
+      "мар"
+     ],
+     [
+      "el",
+      "эл"
+     ],
+     [
+      "bran",
+      "бран"
+     ],
+     [
+      "os",
+      "ос"
+     ],
+     [
+      "cor",
+      "кор"
+     ],
+     [
+      "leo",
+      "лео"
+     ],
+     [
+      "mat",
+      "мат"
+     ],
+     [
+      "tib",
+      "тиб"
+     ],
+     [
+      "rol",
+      "рол"
+     ]
+    ],
+    "mid": [
+     [
+      "el",
+      "ел"
+     ],
+     [
+      "an",
+      "ан"
+     ],
+     [
+      "is",
+      "ис"
+     ],
+     [
+      "or",
+      "ор"
+     ]
+    ],
+    "end_m": [
+     [
+      "ric",
+      "рик"
+     ],
+     [
+      "bert",
+      "берт"
+     ],
+     [
+      "win",
+      "вин"
+     ],
+     [
+      "mund",
+      "мунд"
+     ],
+     [
+      "ard",
+      "ард"
+     ],
+     [
+      "old",
+      "ольд"
+     ],
+     [
+      "en",
+      "ен"
+     ],
+     [
+      "fred",
+      "фред"
+     ],
+     [
+      "mon",
+      "мон"
+     ],
+     [
+      "las",
+      "лас"
+     ]
+    ],
+    "end_f": [
+     [
+      "a",
+      "а"
+     ],
+     [
+      "ina",
+      "ина"
+     ],
+     [
+      "ena",
+      "ена"
+     ],
+     [
+      "ilda",
+      "ильда"
+     ],
+     [
+      "wina",
+      "вина"
+     ],
+     [
+      "eta",
+      "ета"
+     ],
+     [
+      "ara",
+      "ара"
+     ],
+     [
+      "isa",
+      "иса"
+     ]
+    ],
+    "house": [
+     [
+      "ford",
+      "форд"
+     ],
+     [
+      "wick",
+      "вик"
+     ],
+     [
+      "ton",
+      "тон"
+     ],
+     [
+      "ham",
+      "хэм"
+     ],
+     [
+      "mont",
+      "монт"
+     ]
+    ],
+    "place": [
+     [
+      "bury",
+      "бери"
+     ],
+     [
+      "dale",
+      "дейл"
+     ],
+     [
+      "mere",
+      "мир"
+     ],
+     [
+      "stead",
+      "стед"
+     ],
+     [
+      "holt",
+      "хольт"
+     ],
+     [
+      "brook",
+      "брук"
+     ]
+    ],
+    "mid_chance": 0.25
+   }
+  }
+ ],
+ "kits": {
+  "mediterranean": {
+   "names": {
+    "onset": [
+     [
+      "al",
+      "ал"
+     ],
+     [
+      "an",
+      "ан"
+     ],
+     [
+      "ar",
+      "ар"
+     ],
+     [
+      "dem",
+      "дем"
+     ],
+     [
+      "di",
+      "ди"
+     ],
+     [
+      "eu",
+      "эв"
+     ],
+     [
+      "her",
+      "гер"
+     ],
+     [
+      "kal",
+      "кал"
+     ],
+     [
+      "kle",
+      "кле"
+     ],
+     [
+      "lys",
+      "лис"
+     ],
+     [
+      "me",
+      "ме"
+     ],
+     [
+      "nik",
+      "ник"
+     ],
+     [
+      "phi",
+      "фи"
+     ],
+     [
+      "sta",
+      "ста"
+     ],
+     [
+      "the",
+      "фе"
+     ],
+     [
+      "xan",
+      "ксан"
+     ]
+    ],
+    "mid": [
+     [
+      "o",
+      "о"
+     ],
+     [
+      "e",
+      "е"
+     ],
+     [
+      "i",
+      "и"
+     ],
+     [
+      "a",
+      "а"
+     ]
+    ],
+    "end_m": [
+     [
+      "os",
+      "ос"
+     ],
+     [
+      "on",
+      "он"
+     ],
+     [
+      "as",
+      "ас"
+     ],
+     [
+      "es",
+      "ес"
+     ],
+     [
+      "ion",
+      "ион"
+     ],
+     [
+      "andr",
+      "андр"
+     ],
+     [
+      "ippos",
+      "ипп"
+     ],
+     [
+      "kles",
+      "клес"
+     ]
+    ],
+    "end_f": [
+     [
+      "a",
+      "а"
+     ],
+     [
+      "e",
+      "е"
+     ],
+     [
+      "is",
+      "ида"
+     ],
+     [
+      "eia",
+      "ея"
+     ],
+     [
+      "o",
+      "о"
+     ],
+     [
+      "ene",
+      "ена"
+     ],
+     [
+      "ope",
+      "опа"
+     ],
+     [
+      "ika",
+      "ика"
+     ]
+    ],
+    "house": [
+     [
+      "idai",
+      "иды"
+     ],
+     [
+      "adai",
+      "ады"
+     ],
+     [
+      "eioi",
+      "еи"
+     ],
+     [
+      "ontes",
+      "онты"
+     ],
+     [
+      "iadai",
+      "иады"
+     ]
+    ],
+    "place": [
+     [
+      "polis",
+      "поль"
+     ],
+     [
+      "thos",
+      "фос"
+     ],
+     [
+      "sa",
+      "са"
+     ],
+     [
+      "kion",
+      "кион"
+     ],
+     [
+      "nai",
+      "ны"
+     ],
+     [
+      "ros",
+      "рос"
+     ]
+    ],
+    "mid_chance": 0.3
+   },
+   "norms": {
+    "lineage": "patrilineal",
+    "residence": "patrilocal",
+    "succession": "eldest_son",
+    "marriage_min_age": 16,
+    "kin_ban_degree": 1,
+    "feud_tolerance": 0.35,
+    "punish_theft": "blood_price",
+    "punish_murder": "exile"
+   },
+   "biome_pref": {
+    "meadow": 1.0,
+    "forest": 0.3,
+    "marsh": -0.5
+   },
+   "settlement_scheme": "hamlet",
+   "proto": {
+    "values": {
+     "hospitality": 0.2,
+     "craft": 0.1
+    },
+    "traditions": [
+     "hospitality"
+    ],
+    "orders": {
+     "rule": "elders",
+     "succession": "eldest_son",
+     "law_theft": "blood_price",
+     "law_murder": "feud",
+     "lineage": "patrilineal",
+     "residence": "patrilocal"
+    }
+   }
+  },
+  "north": {
+   "names": {
+    "onset": [
+     [
+      "as",
+      "ас"
+     ],
+     [
+      "bjo",
+      "бьё"
+     ],
+     [
+      "ei",
+      "эй"
+     ],
+     [
+      "fro",
+      "фро"
+     ],
+     [
+      "gun",
+      "гун"
+     ],
+     [
+      "hal",
+      "халь"
+     ],
+     [
+      "ing",
+      "инг"
+     ],
+     [
+      "kol",
+      "коль"
+     ],
+     [
+      "ra",
+      "ра"
+     ],
+     [
+      "sig",
+      "сиг"
+     ],
+     [
+      "sva",
+      "сва"
+     ],
+     [
+      "thor",
+      "тор"
+     ],
+     [
+      "ul",
+      "уль"
+     ],
+     [
+      "vig",
+      "виг"
+     ],
+     [
+      "orm",
+      "орм"
+     ],
+     [
+      "har",
+      "хар"
+     ]
+    ],
+    "mid": [
+     [
+      "a",
+      "а"
+     ],
+     [
+      "i",
+      "и"
+     ],
+     [
+      "u",
+      "у"
+     ],
+     [
+      "e",
+      "е"
+     ]
+    ],
+    "end_m": [
+     [
+      "ulf",
+      "ульф"
+     ],
+     [
+      "bjorn",
+      "бьёрн"
+     ],
+     [
+      "geir",
+      "гейр"
+     ],
+     [
+      "mund",
+      "мунд"
+     ],
+     [
+      "stein",
+      "стейн"
+     ],
+     [
+      "vald",
+      "вальд"
+     ],
+     [
+      "ar",
+      "ар"
+     ],
+     [
+      "rik",
+      "рик"
+     ]
+    ],
+    "end_f": [
+     [
+      "hild",
+      "хильд"
+     ],
+     [
+      "dis",
+      "дис"
+     ],
+     [
+      "run",
+      "рун"
+     ],
+     [
+      "laug",
+      "лауг"
+     ],
+     [
+      "frid",
+      "фрид"
+     ],
+     [
+      "a",
+      "а"
+     ],
+     [
+      "veig",
+      "вейг"
+     ],
+     [
+      "gerd",
+      "герд"
+     ]
+    ],
+    "house": [
+     [
+      "ings",
+      "инги"
+     ],
+     [
+      "ungar",
+      "унгары"
+     ],
+     [
+      "sons",
+      "сыны"
+     ],
+     [
+      "lings",
+      "линги"
+     ],
+     [
+      "ers",
+      "еры"
+     ]
+    ],
+    "place": [
+     [
+      "heim",
+      "хейм"
+     ],
+     [
+      "vik",
+      "вик"
+     ],
+     [
+      "stad",
+      "стад"
+     ],
+     [
+      "fjord",
+      "фьорд"
+     ],
+     [
+      "holm",
+      "хольм"
+     ],
+     [
+      "gard",
+      "гард"
+     ]
+    ],
+    "mid_chance": 0.2
+   },
+   "norms": {
+    "lineage": "patrilineal",
+    "residence": "patrilocal",
+    "succession": "elective_kin",
+    "marriage_min_age": 16,
+    "kin_ban_degree": 2,
+    "feud_tolerance": 0.75,
+    "punish_theft": "blood_price",
+    "punish_murder": "feud"
+   },
+   "biome_pref": {
+    "forest": 0.8,
+    "meadow": 0.6,
+    "marsh": -0.3
+   },
+   "settlement_scheme": "hamlet",
+   "proto": {
+    "values": {
+     "martial": 0.2,
+     "kinship": 0.2
+    },
+    "traditions": [
+     "storytelling"
+    ],
+    "orders": {
+     "rule": "elders",
+     "succession": "elective_kin",
+     "law_theft": "blood_price",
+     "law_murder": "feud",
+     "lineage": "patrilineal",
+     "residence": "patrilocal"
+    }
+   }
+  },
+  "forest": {
+   "names": {
+    "onset": [
+     [
+      "bo",
+      "бо"
+     ],
+     [
+      "bra",
+      "бра"
+     ],
+     [
+      "dra",
+      "дра"
+     ],
+     [
+      "go",
+      "го"
+     ],
+     [
+      "lu",
+      "лю"
+     ],
+     [
+      "mi",
+      "ми"
+     ],
+     [
+      "ra",
+      "ра"
+     ],
+     [
+      "sve",
+      "свя"
+     ],
+     [
+      "vo",
+      "во"
+     ],
+     [
+      "ya",
+      "я"
+     ],
+     [
+      "zla",
+      "зла"
+     ],
+     [
+      "dob",
+      "доб"
+     ],
+     [
+      "mstis",
+      "мстис"
+     ],
+     [
+      "rad",
+      "рад"
+     ],
+     [
+      "stan",
+      "стан"
+     ],
+     [
+      "vel",
+      "вел"
+     ]
+    ],
+    "mid": [
+     [
+      "go",
+      "го"
+     ],
+     [
+      "mi",
+      "ми"
+     ],
+     [
+      "do",
+      "до"
+     ],
+     [
+      "lo",
+      "ло"
+     ]
+    ],
+    "end_m": [
+     [
+      "slav",
+      "слав"
+     ],
+     [
+      "mir",
+      "мир"
+     ],
+     [
+      "bor",
+      "бор"
+     ],
+     [
+      "dan",
+      "дан"
+     ],
+     [
+      "mil",
+      "мил"
+     ],
+     [
+      "vit",
+      "вит"
+     ],
+     [
+      "rad",
+      "рад"
+     ],
+     [
+      "gost",
+      "гост"
+     ]
+    ],
+    "end_f": [
+     [
+      "slava",
+      "слава"
+     ],
+     [
+      "mira",
+      "мира"
+     ],
+     [
+      "na",
+      "на"
+     ],
+     [
+      "ka",
+      "ка"
+     ],
+     [
+      "lyuba",
+      "люба"
+     ],
+     [
+      "va",
+      "ва"
+     ],
+     [
+      "da",
+      "да"
+     ],
+     [
+      "sha",
+      "ша"
+     ]
+    ],
+    "house": [
+     [
+      "ichi",
+      "ичи"
+     ],
+     [
+      "ovichi",
+      "овичи"
+     ],
+     [
+      "ane",
+      "ане"
+     ],
+     [
+      "tsy",
+      "цы"
+     ],
+     [
+      "iny",
+      "ины"
+     ]
+    ],
+    "place": [
+     [
+      "grad",
+      "град"
+     ],
+     [
+      "ov",
+      "ов"
+     ],
+     [
+      "ino",
+      "ино"
+     ],
+     [
+      "sk",
+      "ск"
+     ],
+     [
+      "ets",
+      "ец"
+     ],
+     [
+      "ye",
+      "ье"
+     ]
+    ],
+    "mid_chance": 0.25
+   },
+   "norms": {
+    "lineage": "patrilineal",
+    "residence": "patrilocal",
+    "succession": "eldest_son",
+    "marriage_min_age": 16,
+    "kin_ban_degree": 2,
+    "feud_tolerance": 0.5,
+    "punish_theft": "punish",
+    "punish_murder": "exile"
+   },
+   "biome_pref": {
+    "forest": 1.0,
+    "meadow": 0.6,
+    "marsh": 0.0
+   },
+   "settlement_scheme": "hamlet",
+   "proto": {
+    "values": {
+     "nature": 0.25,
+     "kinship": 0.2
+    },
+    "traditions": [
+     "ancestor_rites"
+    ],
+    "orders": {
+     "rule": "elders",
+     "succession": "seniority",
+     "law_theft": "blood_price",
+     "law_murder": "feud",
+     "lineage": "patrilineal",
+     "residence": "patrilocal"
+    }
+   }
+  },
+  "nile": {
+   "names": {
+    "onset": [
+     [
+      "ah",
+      "ах"
+     ],
+     [
+      "amen",
+      "амен"
+     ],
+     [
+      "ankh",
+      "анх"
+     ],
+     [
+      "ba",
+      "ба"
+     ],
+     [
+      "hat",
+      "хат"
+     ],
+     [
+      "hor",
+      "хор"
+     ],
+     [
+      "ka",
+      "ка"
+     ],
+     [
+      "khe",
+      "хе"
+     ],
+     [
+      "men",
+      "мен"
+     ],
+     [
+      "neb",
+      "неб"
+     ],
+     [
+      "nef",
+      "неф"
+     ],
+     [
+      "ptah",
+      "птах"
+     ],
+     [
+      "ra",
+      "ра"
+     ],
+     [
+      "sen",
+      "сен"
+     ],
+     [
+      "set",
+      "сет"
+     ],
+     [
+      "tut",
+      "тут"
+     ]
+    ],
+    "mid": [
+     [
+      "em",
+      "ем"
+     ],
+     [
+      "en",
+      "ен"
+     ],
+     [
+      "ib",
+      "иб"
+     ],
+     [
+      "ut",
+      "ут"
+     ]
+    ],
+    "end_m": [
+     [
+      "hotep",
+      "хотеп"
+     ],
+     [
+      "mose",
+      "мос"
+     ],
+     [
+      "ankh",
+      "анх"
+     ],
+     [
+      "ef",
+      "еф"
+     ],
+     [
+      "nakht",
+      "нахт"
+     ],
+     [
+      "ra",
+      "ра"
+     ],
+     [
+      "kau",
+      "кау"
+     ],
+     [
+      "mes",
+      "мес"
+     ]
+    ],
+    "end_f": [
+     [
+      "et",
+      "ет"
+     ],
+     [
+      "ari",
+      "ари"
+     ],
+     [
+      "isi",
+      "иси"
+     ],
+     [
+      "nofret",
+      "нофрет"
+     ],
+     [
+      "merit",
+      "мерит"
+     ],
+     [
+      "ta",
+      "та"
+     ],
+     [
+      "sat",
+      "сат"
+     ],
+     [
+      "bast",
+      "баст"
+     ]
+    ],
+    "house": [
+     [
+      "u",
+      "у"
+     ],
+     [
+      "enu",
+      "ену"
+     ],
+     [
+      "iu",
+      "иу"
+     ],
+     [
+      "afu",
+      "афу"
+     ],
+     [
+      "etu",
+      "ету"
+     ]
+    ],
+    "place": [
+     [
+      "opolis",
+      "ополь"
+     ],
+     [
+      "et",
+      "ет"
+     ],
+     [
+      "is",
+      "ис"
+     ],
+     [
+      "ab",
+      "аб"
+     ],
+     [
+      "ur",
+      "ур"
+     ],
+     [
+      "ka",
+      "ка"
+     ]
+    ],
+    "mid_chance": 0.25
+   },
+   "norms": {
+    "lineage": "matrilineal",
+    "residence": "matrilocal",
+    "succession": "elective_kin",
+    "marriage_min_age": 16,
+    "kin_ban_degree": 2,
+    "feud_tolerance": 0.2,
+    "punish_theft": "punish",
+    "punish_murder": "exile"
+   },
+   "biome_pref": {
+    "meadow": 1.0,
+    "marsh": 0.8,
+    "forest": -0.5
+   },
+   "settlement_scheme": "hamlet",
+   "proto": {
+    "values": {
+     "order": 0.2,
+     "piety": 0.15
+    },
+    "traditions": [],
+    "orders": {
+     "rule": "elders",
+     "succession": "equal_heirs",
+     "law_theft": "blood_price",
+     "law_murder": "feud",
+     "lineage": "patrilineal",
+     "residence": "patrilocal"
+    }
+   }
+  },
+  "steppe": {
+   "names": {
+    "onset": [
+     [
+      "al",
+      "ал"
+     ],
+     [
+      "ar",
+      "ар"
+     ],
+     [
+      "bat",
+      "бат"
+     ],
+     [
+      "bek",
+      "бек"
+     ],
+     [
+      "bo",
+      "бо"
+     ],
+     [
+      "chin",
+      "чин"
+     ],
+     [
+      "er",
+      "ер"
+     ],
+     [
+      "jan",
+      "жан"
+     ],
+     [
+      "kai",
+      "кай"
+     ],
+     [
+      "kar",
+      "кар"
+     ],
+     [
+      "kut",
+      "кут"
+     ],
+     [
+      "ol",
+      "ол"
+     ],
+     [
+      "sar",
+      "сар"
+     ],
+     [
+      "tem",
+      "тем"
+     ],
+     [
+      "tol",
+      "тол"
+     ],
+     [
+      "yes",
+      "ес"
+     ]
+    ],
+    "mid": [
+     [
+      "a",
+      "а"
+     ],
+     [
+      "u",
+      "у"
+     ],
+     [
+      "ar",
+      "ар"
+     ],
+     [
+      "on",
+      "он"
+     ]
+    ],
+    "end_m": [
+     [
+      "bek",
+      "бек"
+     ],
+     [
+      "khan",
+      "хан"
+     ],
+     [
+      "tai",
+      "тай"
+     ],
+     [
+      "dar",
+      "дар"
+     ],
+     [
+      "mur",
+      "мур"
+     ],
+     [
+      "bai",
+      "бай"
+     ],
+     [
+      "tug",
+      "туг"
+     ],
+     [
+      "gan",
+      "ган"
+     ]
+    ],
+    "end_f": [
+     [
+      "gul",
+      "гуль"
+     ],
+     [
+      "ai",
+      "ай"
+     ],
+     [
+      "lun",
+      "лун"
+     ],
+     [
+      "jin",
+      "жин"
+     ],
+     [
+      "sun",
+      "сун"
+     ],
+     [
+      "ka",
+      "ка"
+     ],
+     [
+      "tana",
+      "тана"
+     ],
+     [
+      "bike",
+      "бике"
+     ]
+    ],
+    "house": [
+     [
+      "ids",
+      "иды"
+     ],
+     [
+      "uly",
+      "улы"
+     ],
+     [
+      "ogly",
+      "оглы"
+     ],
+     [
+      "lar",
+      "лар"
+     ],
+     [
+      "tai",
+      "тай"
+     ]
+    ],
+    "place": [
+     [
+      "kent",
+      "кент"
+     ],
+     [
+      "sai",
+      "сай"
+     ],
+     [
+      "bulak",
+      "булак"
+     ],
+     [
+      "tobe",
+      "тобе"
+     ],
+     [
+      "kul",
+      "куль"
+     ],
+     [
+      "ordu",
+      "орду"
+     ]
+    ],
+    "mid_chance": 0.2
+   },
+   "norms": {
+    "lineage": "patrilineal",
+    "residence": "patrilocal",
+    "succession": "elective_kin",
+    "marriage_min_age": 16,
+    "kin_ban_degree": 2,
+    "feud_tolerance": 0.6,
+    "punish_theft": "blood_price",
+    "punish_murder": "feud"
+   },
+   "biome_pref": {
+    "meadow": 1.2,
+    "forest": -0.6,
+    "marsh": -0.6
+   },
+   "settlement_scheme": "hamlet",
+   "proto": {
+    "values": {
+     "freedom": 0.25,
+     "martial": 0.15
+    },
+    "traditions": [
+     "hospitality"
+    ],
+    "orders": {
+     "rule": "elders",
+     "succession": "seniority",
+     "law_theft": "blood_price",
+     "law_murder": "feud",
+     "lineage": "patrilineal",
+     "residence": "patrilocal"
+    }
+   }
+  }
+ },
+ "overrides": {
+  "celtic_grove": {
+   "norms": {
+    "succession": "elective_kin",
+    "punish_theft": "blood_price",
+    "feud_tolerance": 0.6
+   }
+  },
+  "north_folk": {
+   "norms": {
+    "succession": "elective_kin"
+   }
+  },
+  "nile_priest": {
+   "norms": {
+    "succession": "eldest_son"
+   }
+  },
+  "polis_hellene": {
+   "norms": {
+    "punish_theft": "punish"
+   }
+  }
+ },
+ "value_traits": {
+  "martial": {
+   "proud": 0.4,
+   "hardy": 0.3
+  },
+  "kinship": {
+   "family_minded": 0.5
+  },
+  "hospitality": {
+   "generous": 0.4,
+   "sociable": 0.3
+  },
+  "craft": {
+   "handy": 0.5,
+   "diligent": 0.2
+  },
+  "learning": {
+   "curious": 0.5
+  },
+  "piety": {
+   "pious": 0.6
+  },
+  "honor": {
+   "honest": 0.4,
+   "proud": 0.2
+  },
+  "freedom": {
+   "stubborn": 0.2,
+   "fickle": 0.2
+  },
+  "wealth": {
+   "unscrupulous": 0.3
+  },
+  "order": {
+   "diligent": 0.2
+  },
+  "tradition": {
+   "stubborn": 0.3
+  }
+ },
+ "value_knowledge": {
+  "craft": {
+   "toolmaking": 0.4,
+   "carpentry": 0.4,
+   "smithing": 0.5,
+   "pottery": 0.4
+  },
+  "learning": {
+   "herbalism": 0.4,
+   "medicine": 0.5
+  },
+  "piety": {
+   "faith": 0.6
+  },
+  "nature": {
+   "hunting": 0.3,
+   "herbalism": 0.3,
+   "foraging": 0.2
+  },
+  "martial": {
+   "hunting": 0.3
+  },
+  "hospitality": {
+   "brewing": 0.4,
+   "cooking": 0.2
+  },
+  "wealth": {
+   "weaving": 0.2
+  }
+ }
+}

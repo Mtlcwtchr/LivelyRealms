@@ -70,6 +70,11 @@
       "shapes": ["gable", "hip"], "trim": "#3d2a1a", "door": "#5b3e24", "plinth": "#7c786e", "interior": "#9c7a52",
       "shutters": "#7a3b2a", "moss": 0.6, "chimney": 0.45, "porch": 0.6,
       "materials": {"log": "log", "plank": "plank", "daub": "daub", "stone": "stone", "brick": "stone"}
-    }
+    },
+    "chateau": {"wall": "stone", "roof": "tile", "pitch": 0.8, "eave_m": 0.3, "gable_over_m": 0.25, "wall_m": 3.0, "shapes": ["gable", "hip", "hip"], "trim": "#3a3530", "door": "#4a3a2a", "plinth": "#8c877c", "interior": "#d6c9a8", "shutters": "#3d5a7a", "moss": 0.15, "chimney": 0.7, "porch": 0.2, "materials": {"log": "stone", "plank": "plank", "daub": "daub", "stone": "stone", "brick": "stone"}},
+    "gothic": {"wall": "daub", "roof": "tile", "pitch": 1.1, "eave_m": 0.25, "gable_over_m": 0.2, "wall_m": 3.2, "shapes": ["gable"], "trim": "#1f1914", "door": "#3a2418", "plinth": "#5e5a54", "interior": "#bfb29a", "shutters": "#3b2a22", "moss": 0.35, "chimney": 0.8, "porch": 0.1, "materials": {"log": "daub", "plank": "daub", "daub": "daub", "stone": "stone", "brick": "stone"}},
+    "palazzo": {"wall": "stone", "roof": "tile", "pitch": 0.3, "eave_m": 0.45, "gable_over_m": 0.3, "wall_m": 3.4, "shapes": ["hip", "hip", "gable"], "trim": "#7a5a3a", "door": "#5a3420", "plinth": "#b0a690", "interior": "#e8d9b8", "shutters": "#5a7a3a", "moss": 0.05, "chimney": 0.3, "porch": 0.5, "materials": {"log": "stone", "plank": "plank", "daub": "stone", "stone": "stone", "brick": "stone"}},
+    "izba": {"wall": "log", "roof": "thatch", "pitch": 0.7, "eave_m": 0.55, "gable_over_m": 0.4, "wall_m": 2.3, "shapes": ["gable"], "trim": "#2b2118", "door": "#3a2b1c", "plinth": "#5a5448", "interior": "#7a5e40", "shutters": "#6a4a2a", "moss": 0.7, "chimney": 0.2, "porch": 0.4, "materials": {"log": "log", "plank": "plank", "daub": "log", "stone": "log", "brick": "log"}},
+    "longhouse": {"wall": "plank", "roof": "turf", "pitch": 0.45, "eave_m": 0.6, "gable_over_m": 0.45, "wall_m": 2.4, "shapes": ["gable"], "trim": "#2a2018", "door": "#3a2a1a", "plinth": "#6a6660", "interior": "#7c6046", "moss": 0.5, "chimney": 0.0, "porch": 0.2, "materials": {"log": "plank", "plank": "plank", "daub": "plank", "stone": "stone", "brick": "stone"}}
   }
 }

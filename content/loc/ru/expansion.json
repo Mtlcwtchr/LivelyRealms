@@ -272,15 +272,6 @@
  "interest_category.mind.name": "Знание и слово",
  "interest_category.nature.name": "Природа и звери",
  "interest_category.social.name": "Люди и общество",
- "item.candle.name": {
-  "nom": "свеча",
-  "gen": "свечи",
-  "dat": "свече",
-  "acc": "свечу",
-  "ins": "свечой",
-  "pre": "свече",
-  "g": "f"
- },
  "item.carved_toy.name": {
   "nom": "игрушка",
   "gen": "игрушки",

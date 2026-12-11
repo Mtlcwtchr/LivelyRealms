@@ -1274,6 +1274,18 @@
     1,
     1
    ]
-  }
+  },
+  "steel_bar": {"kg": 1.0, "size": [1, 1]},
+  "kirtle": {"kg": 0.6, "size": [2, 2], "wear": {"slot": "torso", "layer": "under", "bulk": 1}, "warmth": 0.3},
+  "surcoat": {"kg": 0.7, "size": [2, 2], "wear": {"slot": "torso", "layer": "over", "bulk": 1}, "warmth": 0.2},
+  "hooded_cloak": {"kg": 1.2, "size": [2, 3], "wear": {"slot": "torso", "layer": "over", "bulk": 1}, "warmth": 0.4},
+  "plate_armour": {"kg": 16.0, "size": [2, 3], "wear": {"slot": "torso", "layer": "armour", "bulk": 2}, "warmth": 0.1},
+  "great_helm": {"kg": 2.5, "size": [2, 2], "wear": {"slot": "head", "layer": "helm", "bulk": 1}},
+  "kite_shield": {"kg": 5.0, "size": [2, 3]},
+  "longsword": {"kg": 1.4, "size": [1, 4]},
+  "warhammer": {"kg": 1.8, "size": [1, 3]},
+  "halberd": {"kg": 3.0, "size": [1, 5]},
+  "candle": {"kg": 0.1, "size": [1, 1]},
+  "holy_symbol": {"kg": 0.1, "size": [1, 1]}
  }
 }

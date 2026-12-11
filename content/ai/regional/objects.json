@@ -23,7 +23,7 @@
    "per_km2": 8,
    "owned": false,
    "belts": [
-    "mediterranean"
+    "sunreach"
    ],
    "placed_last": true,
    "_doc": "LR-168: оливы юга: оливки (масло жмут дома), брёвна"
@@ -47,7 +47,8 @@
    "per_km2": 6,
    "owned": false,
    "belts": [
-    "mediterranean"
+    "sunreach",
+    "heartvale"
    ],
    "placed_last": true,
    "_doc": "LR-168: дикая лоза юга: виноград"
@@ -72,7 +73,7 @@
    "per_km2": 4,
    "owned": false,
    "belts": [
-    "mediterranean"
+    "sunreach"
    ],
    "placed_last": true,
    "_doc": "LR-168: смоковница: смоквы"

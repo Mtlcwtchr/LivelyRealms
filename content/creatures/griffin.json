@@ -65,8 +65,8 @@
  "_doc": "Грифон: гнездо на скалах, приручается редко; перо — для зачарования.",
  "mythic": {
   "belts": [
-   "steppe",
-   "mediterranean"
+   "highmark",
+   "sunreach"
   ],
   "combat": {
    "weapon": "talons",

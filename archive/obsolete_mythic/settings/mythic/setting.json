@@ -1,0 +1,24 @@
+{
+ "_doc": "LR-366: мифическая античность в архиве — сеттинг мод-папки archive/obsolete_mythic (игра его не грузит). Его файлы — прежняя база; hide прячет файлы мира дарк фэнтези. Тесты механик нелюдей: tests/mythic_layer.hpp.",
+ "name": "setting.mythic.name",
+ "desc": "setting.mythic.desc",
+ "order": 9,
+ "tech_level": "bronze",
+ "hide": [
+  "culture/government/crown.json",
+  "culture/government/fen_elders.json",
+  "culture/government/signoria.json",
+  "culture/government/thing.json",
+  "culture/religions/lumen_church.json",
+  "culture/religions/old_blood.json",
+  "pantheon/liks/fenmarch.json",
+  "pantheon/liks/heartvale.json",
+  "species/cultures/court_vale.json",
+  "species/cultures/fen_folk.json",
+  "species/cultures/gothic_burg.json",
+  "species/cultures/north_clan.json",
+  "species/cultures/sun_city.json",
+  "loc/ru/world_dark.json",
+  "loc/en/world_dark.json"
+ ]
+}

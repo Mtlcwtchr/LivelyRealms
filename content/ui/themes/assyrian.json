@@ -3,9 +3,7 @@
  "kind": "culture_theme",
  "id": "assyrian",
  "name": "ui2d.theme.assyrian",
- "belts": [
-  "mesopotamia"
- ],
+ "belts": [],
  "cultures": [],
  "colours": {
   "panel": "#16234a",

@@ -48,7 +48,8 @@
  },
  "mythic": {
   "belts": [
-   "forest"
+   "fenmarch",
+   "highmark"
   ],
   "undead": true,
   "active": "night",

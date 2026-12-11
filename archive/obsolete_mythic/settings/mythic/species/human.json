@@ -1,0 +1,66 @@
+{
+ "id": "human",
+ "tags": [
+  "folk"
+ ],
+ "sapience": 1.0,
+ "glyph": "h",
+ "body": {
+  "height_m": 1.72,
+  "mass_kg": 70,
+  "sprite_px": 20,
+  "night_vision": 0.0,
+  "speed_mult": 1.0,
+  "reach_mult": 1.0,
+  "pawn": {
+   "_doc": "LR-139: how the 2D pawn draws this kind (tools/game_2d/native/pixels2d.cpp)",
+   "hair_m": "short short cropped curly ponytail topknot bald",
+   "hair_f": "long long bun braids ponytail curly",
+   "beards": "full full stubble moustache goatee long"
+  }
+ },
+ "life": {
+  "adult_years": 14,
+  "elder_years": 60,
+  "lifespan_years": 60,
+  "fertility": 1.0,
+  "interbreed": {
+   "elf": "half_elf",
+   "orc": "half_orc",
+   "half_elf": "half_elf",
+   "half_orc": "half_orc",
+   "satyr": "satyr"
+  }
+ },
+ "needs": {},
+ "diet": [
+  "any"
+ ],
+ "aptitudes": {},
+ "affinity": {},
+ "traits_pool": {},
+ "resist": {},
+ "weak": {},
+ "culture_default": "polis_hellene",
+ "relations_bias": {
+  "elf": 0.0,
+  "dwarf": 0.05,
+  "orc": -0.2,
+  "goblin": -0.25,
+  "ogre": -0.1,
+  "troll": -0.35,
+  "dragon": -0.5,
+  "centaur": 0.0,
+  "satyr": 0.05,
+  "nymph": 0.1,
+  "vila": 0.0,
+  "minotaur": -0.3,
+  "cyclops": -0.3,
+  "alv": 0.0
+ },
+ "gifted_chance": 0.05,
+ "settlement_tag": "human",
+ "_doc": "LR-166: база людских народов (эллины, северяне, люди лесов, степи, Нила: base human). Сам в мир не селится (settles: false): старые сейвы переводятся в народ по культуре (migrate.json). Числа эталонные: множители 1, взросление 14, старость 60.",
+ "settles": false,
+ "region": []
+}

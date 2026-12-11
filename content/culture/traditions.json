@@ -530,6 +530,8 @@
     "brave": 0.1,
     "family_minded": 0.1
    }
-  }
+  },
+  {"id": "tourney", "kind": "festival", "practice": ["won_contest", "duel", "played_game"], "goals": {"have_fun": 0.06}, "values": {"honor": 0.15, "martial": 0.15}, "trait_views": {"brave": 0.3, "proud": 0.2, "cowardly": -0.3}},
+  {"id": "guild_charter", "kind": "law", "practice": ["made_tool", "made_clothes", "judged"], "goals": {"offer_trade": 0.05}, "values": {"craft": 0.2, "order": 0.15, "wealth": 0.1}, "moodlet": "kept_custom", "trait_views": {"diligent": 0.3, "honest": 0.1, "lazy": -0.2}}
  ]
 }

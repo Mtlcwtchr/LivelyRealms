@@ -2169,7 +2169,7 @@ struct Window::Impl : Ctx {
         if (table("races").contains(race)) people = table("races")[race].get<std::string>();
         else if (!race.empty() && peoples.contains(race)) people = race;
         else if (table("cultures_people").contains(cul)) people = table("cultures_people")[cul].get<std::string>();
-        else people = F.value("default_people", std::string("woodfolk"));
+        else people = F.value("default_people", std::string("human"));
         if (!peoples.contains(people)) return false;
         const Json& P = peoples[people];
         if (cul.empty() || !table("cultures").contains(cul)) cul = P.value("culture", std::string());

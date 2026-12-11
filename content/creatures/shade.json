@@ -56,7 +56,9 @@
  },
  "mythic": {
   "belts": [
-   "mediterranean"
+   "heartvale",
+   "highmark",
+   "sunreach"
   ],
   "undead": true,
   "active": "night",

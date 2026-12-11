@@ -581,7 +581,12 @@
   "norse": "norse",
   "dwarven": "norse",
   "steppe": "steppe",
-  "default": "forest"
+  "default": "forest",
+  "chateau": "forest",
+  "gothic": "forest",
+  "palazzo": "hellenic",
+  "izba": "forest",
+  "longhouse": "norse"
  },
  "sets": {
   "hellenic": {

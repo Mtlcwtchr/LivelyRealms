@@ -1,7 +1,7 @@
 {
  "_doc": "LR-250: люди из 3D-моделей (content/models3d/*.glb, экспорт tools/content_gen/proc3d/export_gltf.py из .blend), нарисованные пикселями (src/client2d/pawn3d). enabled: вкл/выкл (env LR_2D_PAWN3D=1/0 главнее). peoples: каким народам (пусто = всем, у кого есть модель); дети пока по-старому. models: id -> file, skin (материал кожи для лиц), hide_bare (что прятать у голого). pick: пол -> модель. height_world_px: рост модели в пикселях мира (как LPC: 49 арт-px * 0.4333 = 21). ppm: пиксели на метр рендера = экранные пиксели на метр, в пределах [ppm_min, ppm_max], шаг ppm_step (кэш). dirs: сколько поворотов кэшировать на круг; frames: кадров шага; walk_ms: цикл шага; queue_max: сколько картинок ждёт фонового потока (печь кадры пешек в фоне, LR_2D_SYNC_PAWN3D=1 — в кадре); пока картинка печётся, пешка показывает прошлую. camera: pitch_deg, если вид не 3D. style: свет/рампы/контур как pixelize3.py; faces: штампы лиц как faces.py (палитра '#rrggbb', '.' не трогает пиксель). LR-359: pitch_step_deg — наклон свободной камеры для пешек ступенями (кэш картинок держится, пока наклон в пределах ступени).",
  "enabled": true,
- "peoples": ["hellene", "northman", "woodfolk", "steppe_folk", "nilote", "human"],
+ "peoples": ["human"],
  "children": false,
  "models": {
   "pawn_f": {"file": "content/models3d/pawn_f.glb", "skin": "skin", "hide_bare": ["chiton", "belt", "knot", "knot_end", "fibula"]},

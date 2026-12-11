@@ -1,0 +1,1279 @@
+{
+ "_doc": "What things weigh and how much room they take (cells of a grid, as in Diablo); what is worn where and in what layer (one thing a layer, the bulk of the layers against the slot's), the grids the worn bags add, what a body can carry. sim/gear.hpp reads it.",
+ "carry": {
+  "comfort_kg": 18,
+  "max_kg": 40,
+  "strength_attr": "strength",
+  "per_attr_kg": 10
+ },
+ "fatigue": {
+  "load_mult": 0.9,
+  "walk_per_km": 0.02,
+  "run_per_km": 0.07,
+  "climb_per_100m": 0.05
+ },
+ "hands": [
+  4,
+  3
+ ],
+ "base_clothes": {
+  "_doc": "LR-139: the plain clothes a person made by the world starts in (worldgen, a birth, the first tick). A slot already worn or carried is skipped. Without a torso thing a 2D pawn is drawn naked.",
+  "m": {
+   "tunic": 1,
+   "trousers": 1,
+   "belt": 1
+  },
+  "f": {
+   "tunic": 1,
+   "belt": 1
+  },
+  "child": {
+   "tunic": 1
+  }
+ },
+ "slots": [
+  {
+   "id": "head",
+   "layers": [
+    "cap",
+    "helm"
+   ],
+   "bulk": 2
+  },
+  {
+   "id": "torso",
+   "layers": [
+    "under",
+    "padding",
+    "armour",
+    "over"
+   ],
+   "bulk": 5
+  },
+  {
+   "id": "legs",
+   "layers": [
+    "under",
+    "armour"
+   ],
+   "bulk": 3
+  },
+  {
+   "id": "feet",
+   "layers": [
+    "shoes"
+   ],
+   "bulk": 1
+  },
+  {
+   "id": "hands",
+   "layers": [
+    "gloves"
+   ],
+   "bulk": 1
+  },
+  {
+   "id": "waist",
+   "layers": [
+    "belt"
+   ],
+   "bulk": 1
+  },
+  {
+   "id": "shoulder",
+   "layers": [
+    "bag"
+   ],
+   "bulk": 1
+  },
+  {
+   "id": "back",
+   "layers": [
+    "pack"
+   ],
+   "bulk": 1
+  }
+ ],
+ "default": {
+  "kg": 0.5,
+  "size": [
+   1,
+   1
+  ]
+ },
+ "items": {
+  "sacrificial_cake": {"kg": 0.2, "size": [1, 1]},
+  "gold_plaque": {"kg": 0.05, "size": [1, 1]},
+  "obereg": {"kg": 0.05, "size": [1, 1]},
+  "rune_charm": {"kg": 0.05, "size": [1, 1]},
+  "arm_ring": {"kg": 0.15, "size": [1, 1]},
+  "silver_torc": {"kg": 0.3, "size": [1, 1]},
+  "scarab_amulet": {"kg": 0.05, "size": [1, 1]},
+  "kyphi": {"kg": 0.1, "size": [1, 1]},
+  "votive_figurine": {"kg": 0.2, "size": [1, 1]},
+  "kobyz": {"kg": 1.2, "size": [1, 3]},
+  "gusli": {"kg": 1.5, "size": [2, 2]},
+  "lyre": {"kg": 1.0, "size": [2, 2]},
+  "wormwood": {"kg": 0.1, "size": [1, 1]},
+  "henbane": {"kg": 0.1, "size": [1, 1]},
+  "mistletoe": {"kg": 0.1, "size": [1, 1]},
+  "mandrake": {"kg": 0.2, "size": [1, 1]},
+  "silphium": {"kg": 0.1, "size": [1, 1]},
+  "myrrh": {"kg": 0.1, "size": [1, 1]},
+  "frankincense": {"kg": 0.1, "size": [1, 1]},
+  "natron": {"kg": 1.0, "size": [1, 1]},
+  "amber": {"kg": 0.05, "size": [1, 1]},
+  "sable_fur": {"kg": 0.3, "size": [1, 2]},
+  "felt": {"kg": 0.8, "size": [2, 2]},
+  "papyrus": {"kg": 0.1, "size": [1, 1]},
+  "purple_dye": {"kg": 0.1, "size": [1, 1]},
+  "drinking_horn": {"kg": 0.3, "size": [1, 2]},
+  "kylix": {"kg": 0.3, "size": [1, 1]},
+  "amphora": {"kg": 4.0, "size": [2, 3]},
+  "kvass": {"kg": 1.0, "size": [1, 2]},
+  "kumis": {"kg": 1.0, "size": [1, 2]},
+  "barley_beer": {"kg": 1.0, "size": [1, 2]},
+  "flatbread": {"kg": 0.3, "size": [1, 1]},
+  "dates": {"kg": 0.3, "size": [1, 1]},
+  "figs": {"kg": 0.3, "size": [1, 1]},
+  "grapes": {"kg": 0.4, "size": [1, 1]},
+  "olive_oil": {"kg": 1.0, "size": [1, 2]},
+  "olives": {"kg": 0.3, "size": [1, 1]},
+  "iron_bar": {"kg": 1.0, "size": [1, 1]},
+  "bronze_ingot": {"kg": 1.0, "size": [1, 1]},
+  "composite_bow": {"kg": 0.7, "size": [1, 3]},
+  "sagaris": {"kg": 1.2, "size": [1, 3]},
+  "akinakes": {"kg": 0.6, "size": [1, 2]},
+  "bearded_axe": {"kg": 1.6, "size": [1, 3]},
+  "seax": {"kg": 0.5, "size": [1, 2]},
+  "khopesh": {"kg": 1.3, "size": [1, 3]},
+  "sling": {"kg": 0.1, "size": [1, 1]},
+  "kopis": {"kg": 1.2, "size": [1, 3]},
+  "xiphos": {"kg": 0.9, "size": [1, 3]},
+  "dory": {"kg": 2.4, "size": [1, 4]},
+  "wicker_shield": {"kg": 2.0, "size": [2, 3]},
+  "oval_shield": {"kg": 4.5, "size": [2, 3]},
+  "round_shield": {"kg": 4.0, "size": [3, 3]},
+  "hoplon": {"kg": 7.0, "size": [3, 3]},
+  "pointed_helm": {"kg": 1.6, "size": [2, 2], "wear": {"slot": "head", "layer": "helm", "bulk": 1}},
+  "nasal_helm": {"kg": 1.8, "size": [2, 2], "wear": {"slot": "head", "layer": "helm", "bulk": 1}},
+  "scale_armour": {"kg": 9.0, "size": [2, 3], "wear": {"slot": "torso", "layer": "armour", "bulk": 2}, "warmth": 0.1},
+  "crested_helm": {"kg": 2.2, "size": [2, 2], "wear": {"slot": "head", "layer": "helm", "bulk": 1}},
+  "bronze_greaves": {"kg": 2.5, "size": [2, 2], "wear": {"slot": "legs", "layer": "armour", "bulk": 1}},
+  "bronze_cuirass": {"kg": 8.0, "size": [2, 3], "wear": {"slot": "torso", "layer": "armour", "bulk": 2}},
+  "linothorax": {"kg": 4.0, "size": [2, 3], "wear": {"slot": "torso", "layer": "armour", "bulk": 2}, "warmth": 0.1},
+  "soft_boots": {"kg": 0.8, "size": [2, 2], "wear": {"slot": "feet", "layer": "shoes", "bulk": 1}, "warmth": 0.25},
+  "riding_trousers": {"kg": 0.6, "size": [2, 2], "wear": {"slot": "legs", "layer": "under", "bulk": 1}, "warmth": 0.35},
+  "felt_hood": {"kg": 0.3, "size": [1, 1], "wear": {"slot": "head", "layer": "cap", "bulk": 1}, "warmth": 0.45},
+  "kaftan": {"kg": 1.4, "size": [2, 3], "wear": {"slot": "torso", "layer": "over", "bulk": 1}, "warmth": 0.65},
+  "brooch": {"kg": 0.05, "size": [1, 1]},
+  "apron_dress": {"kg": 1.0, "size": [2, 2], "wear": {"slot": "torso", "layer": "over", "bulk": 1}, "warmth": 0.45},
+  "fur_hat": {"kg": 0.4, "size": [1, 1], "wear": {"slot": "head", "layer": "cap", "bulk": 1}, "warmth": 0.5},
+  "fur_cloak": {"kg": 2.5, "size": [2, 3], "wear": {"slot": "torso", "layer": "over", "bulk": 1}, "warmth": 0.95},
+  "flower_wreath": {"kg": 0.1, "size": [1, 1], "wear": {"slot": "head", "layer": "cap", "bulk": 1}},
+  "plaid_cloak": {"kg": 1.5, "size": [2, 3], "wear": {"slot": "torso", "layer": "over", "bulk": 1}, "warmth": 0.7},
+  "bast_shoes": {"kg": 0.3, "size": [2, 1], "wear": {"slot": "feet", "layer": "shoes", "bulk": 1}, "warmth": 0.1},
+  "sarafan": {"kg": 0.9, "size": [2, 3], "wear": {"slot": "torso", "layer": "over", "bulk": 1}, "warmth": 0.45},
+  "broad_collar": {"kg": 0.4, "size": [2, 1]},
+  "kalasiris": {"kg": 0.5, "size": [2, 2], "wear": {"slot": "torso", "layer": "under", "bulk": 1}, "warmth": 0.15},
+  "shendyt": {"kg": 0.3, "size": [2, 1], "wear": {"slot": "legs", "layer": "under", "bulk": 1}, "warmth": 0.05},
+  "petasos": {"kg": 0.3, "size": [2, 1], "wear": {"slot": "head", "layer": "cap", "bulk": 1}, "warmth": 0.05},
+  "sandals": {"kg": 0.4, "size": [2, 1], "wear": {"slot": "feet", "layer": "shoes", "bulk": 1}, "warmth": 0.05},
+  "chlamys": {"kg": 0.8, "size": [2, 2], "wear": {"slot": "torso", "layer": "over", "bulk": 1}, "warmth": 0.4},
+  "himation": {"kg": 1.2, "size": [2, 3], "wear": {"slot": "torso", "layer": "over", "bulk": 1}, "warmth": 0.55},
+  "peplos": {"kg": 0.7, "size": [2, 2], "wear": {"slot": "torso", "layer": "under", "bulk": 1}, "warmth": 0.3},
+  "chiton": {"kg": 0.5, "size": [2, 2], "wear": {"slot": "torso", "layer": "under", "bulk": 1}, "warmth": 0.25},
+  "berries": {
+   "kg": 0.03,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "roots": {
+   "kg": 0.1,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "mushrooms": {
+   "kg": 0.05,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "meal": {
+   "kg": 0.4,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "firewood": {
+   "kg": 1.5,
+   "size": [
+    1,
+    2
+   ]
+  },
+  "stick": {
+   "kg": 0.3,
+   "size": [1, 2]
+  },
+  "sharp_stick": {
+   "kg": 0.4,
+   "size": [1, 3]
+  },
+  "stone_hammer": {
+   "kg": 1.2,
+   "size": [1, 2]
+  },
+  "stone_club": {
+   "kg": 1.4,
+   "size": [1, 3]
+  },
+  "branch": {
+   "kg": 0.4,
+   "size": [
+    1,
+    2
+   ]
+  },
+  "log": {
+   "haul": true,
+   "kg": 15,
+   "size": [
+    2,
+    3
+   ]
+  },
+  "stone": {
+   "kg": 1.5,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "clay": {
+   "kg": 1.0,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "reeds": {
+   "kg": 0.2,
+   "size": [
+    1,
+    2
+   ]
+  },
+  "thatch": {
+   "kg": 2.0,
+   "size": [
+    2,
+    2
+   ]
+  },
+  "fiber_raw": {
+   "kg": 0.1,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "bast_fiber": {
+   "kg": 0.1,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "cord": {
+   "kg": 0.1,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "thread": {
+   "kg": 0.02,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "cloth": {
+   "kg": 0.4,
+   "size": [
+    1,
+    2
+   ]
+  },
+  "stone_blade": {
+   "kg": 0.3,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "digging_stick": {
+   "kg": 0.6,
+   "size": [
+    1,
+    3
+   ]
+  },
+  "axe": {
+   "kg": 1.6,
+   "size": [
+    1,
+    3
+   ]
+  },
+  "spindle": {
+   "kg": 0.2,
+   "size": [
+    1,
+    2
+   ]
+  },
+  "loom": {
+   "kg": 2.0,
+   "size": [
+    2,
+    3
+   ]
+  },
+  "needle": {
+   "kg": 0.01,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "tunic": {
+   "kg": 0.6,
+   "size": [
+    2,
+    2
+   ],
+   "wear": {
+    "slot": "torso",
+    "layer": "under",
+    "bulk": 1
+   }
+  },
+  "cloak": {
+   "kg": 1.5,
+   "size": [
+    2,
+    3
+   ],
+   "wear": {
+    "slot": "torso",
+    "layer": "over",
+    "bulk": 1
+   }
+  },
+  "household_idol": {
+   "kg": 1.0,
+   "size": [
+    1,
+    2
+   ]
+  },
+  "herbs": {
+   "kg": 0.05,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "bandage": {
+   "kg": 0.05,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "remedy": {
+   "kg": 0.2,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "hide": {
+   "kg": 4.0,
+   "size": [
+    2,
+    3
+   ]
+  },
+  "artifact": {
+   "kg": 1.0,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "spear": {
+   "kg": 2.2,
+   "size": [
+    1,
+    4
+   ]
+  },
+  "carcass": {
+   "kg": 30.0,
+   "size": [
+    3,
+    4
+   ]
+  },
+  "meat": {
+   "kg": 0.5,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "fish": {
+   "kg": 0.6,
+   "size": [
+    1,
+    2
+   ]
+  },
+  "smoked_fish": {
+   "kg": 0.4,
+   "size": [
+    1,
+    2
+   ]
+  },
+  "dried_meat": {
+   "kg": 0.3,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "dried_berries": {
+   "kg": 0.1,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "grain": {
+   "kg": 0.5,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "fishing_line": {
+   "kg": 0.1,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "snare": {
+   "kg": 0.2,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "seed_grain": {
+   "kg": 0.5,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "sheaf": {
+   "kg": 4.0,
+   "size": [
+    2,
+    3
+   ]
+  },
+  "vegetables": {
+   "kg": 3.0,
+   "size": [
+    2,
+    2
+   ]
+  },
+  "seed_veg": {
+   "kg": 0.2,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "eggs": {
+   "kg": 0.06,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "milk": {
+   "kg": 1.0,
+   "size": [
+    1,
+    2
+   ]
+  },
+  "cheese": {
+   "kg": 0.5,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "hay": {
+   "kg": 5.0,
+   "size": [
+    2,
+    3
+   ]
+  },
+  "acorns": {
+   "kg": 0.1,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "hazelnuts": {
+   "kg": 0.05,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "wild_greens": {
+   "kg": 0.05,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "honey": {
+   "kg": 0.5,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "apples": {
+   "kg": 0.15,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "bread": {
+   "kg": 0.4,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "ale": {
+   "kg": 1.0,
+   "size": [
+    1,
+    2
+   ]
+  },
+  "cider": {
+   "kg": 1.0,
+   "size": [
+    1,
+    2
+   ]
+  },
+  "mead": {
+   "kg": 1.0,
+   "size": [
+    1,
+    2
+   ]
+  },
+  "dried_herbs": {
+   "kg": 0.05,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "coin": {
+   "kg": 0.005,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "gambeson": {
+   "kg": 3.5,
+   "size": [
+    2,
+    3
+   ],
+   "wear": {
+    "slot": "torso",
+    "layer": "padding",
+    "bulk": 1
+   }
+  },
+  "leather_armour": {
+   "kg": 6.0,
+   "size": [
+    2,
+    3
+   ],
+   "wear": {
+    "slot": "torso",
+    "layer": "armour",
+    "bulk": 2
+   }
+  },
+  "mail_shirt": {
+   "kg": 10.0,
+   "size": [
+    2,
+    3
+   ],
+   "wear": {
+    "slot": "torso",
+    "layer": "armour",
+    "bulk": 2
+   }
+  },
+  "felt_cap": {
+   "kg": 0.2,
+   "size": [
+    1,
+    1
+   ],
+   "wear": {
+    "slot": "head",
+    "layer": "cap",
+    "bulk": 1
+   }
+  },
+  "helmet": {
+   "kg": 2.0,
+   "size": [
+    2,
+    2
+   ],
+   "wear": {
+    "slot": "head",
+    "layer": "helm",
+    "bulk": 1
+   }
+  },
+  "trousers": {
+   "kg": 0.5,
+   "size": [
+    2,
+    2
+   ],
+   "wear": {
+    "slot": "legs",
+    "layer": "under",
+    "bulk": 1
+   }
+  },
+  "boots": {
+   "kg": 1.2,
+   "size": [
+    2,
+    2
+   ],
+   "wear": {
+    "slot": "feet",
+    "layer": "shoes",
+    "bulk": 1
+   }
+  },
+  "belt": {
+   "kg": 0.3,
+   "size": [
+    2,
+    1
+   ],
+   "wear": {
+    "slot": "waist",
+    "layer": "belt",
+    "bulk": 1
+   },
+   "grid": [
+    4,
+    1
+   ]
+  },
+  "satchel": {
+   "kg": 0.6,
+   "size": [
+    2,
+    2
+   ],
+   "wear": {
+    "slot": "shoulder",
+    "layer": "bag",
+    "bulk": 1
+   },
+   "grid": [
+    3,
+    3
+   ]
+  },
+  "backpack": {
+   "kg": 1.4,
+   "size": [
+    3,
+    3
+   ],
+   "wear": {
+    "slot": "back",
+    "layer": "pack",
+    "bulk": 1
+   },
+   "grid": [
+    5,
+    5
+   ]
+  },
+  "pack_basket": {
+   "kg": 0.8,
+   "size": [
+    2,
+    2
+   ],
+   "wear": {
+    "slot": "back",
+    "layer": "pack",
+    "bulk": 1
+   },
+   "grid": [
+    4,
+    4
+   ]
+  },
+  "silver": {
+   "kg": 0.5,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "gold": {
+   "kg": 0.5,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "horn": {
+   "kg": 0.6,
+   "size": [
+    1,
+    2
+   ]
+  },
+  "antler": {
+   "kg": 1.5,
+   "size": [
+    2,
+    2
+   ]
+  },
+  "flint": {
+   "kg": 1.0,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "limestone": {
+   "kg": 4.0,
+   "size": [
+    1,
+    2
+   ]
+  },
+  "quicklime": {
+   "kg": 2.0,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "sand": {
+   "kg": 2.0,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "bog_ore": {
+   "kg": 3.0,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "copper_ore": {
+   "kg": 3.0,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "tin_ore": {
+   "kg": 3.0,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "peat": {
+   "kg": 2.0,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "resin": {
+   "kg": 0.3,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "birch_bark": {
+   "kg": 0.2,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "oak_bark": {
+   "kg": 0.4,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "wood_ash": {
+   "kg": 0.3,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "ash_stave": {
+   "kg": 2.0,
+   "size": [
+    1,
+    3
+   ]
+  },
+  "yew_stave": {
+   "kg": 2.0,
+   "size": [
+    1,
+    3
+   ]
+  },
+  "pine_log": {
+   "kg": 12.0,
+   "size": [
+    2,
+    3
+   ]
+  },
+  "linden_block": {
+   "kg": 3.0,
+   "size": [
+    1,
+    2
+   ]
+  },
+  "linden_bast": {
+   "kg": 0.2,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "dagger": {
+   "kg": 0.4,
+   "size": [
+    1,
+    2
+   ]
+  },
+  "sword": {
+   "kg": 1.3,
+   "size": [
+    1,
+    4
+   ]
+  },
+  "mace": {
+   "kg": 1.6,
+   "size": [
+    1,
+    3
+   ]
+  },
+  "club": {
+   "kg": 1.2,
+   "size": [
+    1,
+    3
+   ]
+  },
+  "short_bow": {
+   "kg": 0.8,
+   "size": [
+    1,
+    4
+   ]
+  },
+  "hammer": {
+   "kg": 1.0,
+   "size": [
+    1,
+    2
+   ]
+  },
+  "pickaxe": {
+   "kg": 2.5,
+   "size": [
+    1,
+    3
+   ]
+  },
+  "tongs": {
+   "kg": 1.0,
+   "size": [
+    1,
+    2
+   ]
+  },
+  "saw": {
+   "kg": 0.8,
+   "size": [
+    1,
+    3
+   ]
+  },
+  "whetstone": {
+   "kg": 0.4,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "bucket": {
+   "kg": 1.0,
+   "size": [
+    2,
+    2
+   ]
+  },
+  "keg": {
+   "kg": 6.0,
+   "size": [
+    2,
+    2
+   ]
+  },
+  "basket": {
+   "kg": 0.5,
+   "size": [
+    2,
+    2
+   ]
+  },
+  "pouch": {
+   "kg": 0.2,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "rope": {
+   "kg": 0.5,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "fishing_net": {
+   "kg": 1.5,
+   "size": [
+    2,
+    2
+   ]
+  },
+  "leather": {
+   "kg": 1.0,
+   "size": [
+    2,
+    2
+   ]
+  },
+  "plank": {
+   "kg": 4.0,
+   "size": [
+    1,
+    3
+   ]
+  },
+  "beam": {
+   "kg": 12.0,
+   "size": [
+    1,
+    4
+   ]
+  },
+  "brick": {
+   "kg": 2.5,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "roof_tile": {
+   "kg": 2.0,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "lime_mortar": {
+   "kg": 3.0,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "poison": {
+   "kg": 0.2,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "tincture": {
+   "kg": 0.3,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "soap": {
+   "kg": 0.3,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "torch": {
+   "kg": 0.6,
+   "size": [
+    1,
+    2
+   ]
+  },
+  "animal_fat": {
+   "kg": 0.3,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "sinew": {
+   "kg": 0.1,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "beeswax": {
+   "kg": 0.3,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "feathers": {
+   "kg": 0.05,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "arrows": {
+   "kg": 0.05,
+   "size": [
+    1,
+    3
+   ]
+  },
+  "longbow": {
+   "kg": 1.0,
+   "size": [
+    1,
+    4
+   ]
+  },
+  "hemp_fiber": {
+   "kg": 0.2,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "woad": {
+   "kg": 0.2,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "madder": {
+   "kg": 0.2,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "weld": {
+   "kg": 0.2,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "poppy": {
+   "kg": 0.1,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "hemlock": {
+   "kg": 0.1,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "hellebore": {
+   "kg": 0.1,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "garlic": {
+   "kg": 0.1,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "hops": {
+   "kg": 0.1,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "linden_flower": {
+   "kg": 0.05,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "nettle": {
+   "kg": 0.1,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "brine": {
+   "kg": 1.0,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "yarrow": {
+   "kg": 0.1,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "salted_meat": {
+   "kg": 0.5,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "salted_fish": {
+   "kg": 0.3,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "sauerkraut": {
+   "kg": 0.5,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "salted_mushrooms": {
+   "kg": 0.3,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "rusks": {
+   "kg": 0.2,
+   "size": [
+    1,
+    1
+   ]
+  },
+  "lard": {
+   "kg": 0.4,
+   "size": [
+    1,
+    1
+   ]
+  }
+ }
+}

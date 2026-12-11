@@ -1,3 +1,4 @@
+#include <exception>
 #include "framework.hpp"
 
 namespace testing {
@@ -47,7 +48,12 @@ int runAll(const std::vector<std::string>& args) {
         ++ran;
         gCurrent = t.name;
         const int before = gFailures;
-        t.fn();
+        try {
+            t.fn();
+        } catch (const std::exception& e) {   // a throwing test fails alone, the run goes on
+            std::cout << "  FAIL " << t.name << ": exception: " << e.what() << std::endl;
+            ++gFailures;
+        }
         // Flushed per test: if a test crashes, the log shows the last one that passed.
         if (gFailures > before) {
             ++failed;

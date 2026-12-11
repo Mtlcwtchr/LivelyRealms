@@ -3,9 +3,7 @@
  "kind": "culture_theme",
  "id": "steppe",
  "name": "ui2d.theme.steppe",
- "belts": [
-  "steppe"
- ],
+ "belts": [],
  "cultures": [],
  "colours": {
   "panel": "#28140f",

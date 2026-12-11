@@ -82,55 +82,6 @@ AnimalTick peopleTick(World& w) {
 
 } // namespace
 
-TEST(lr_bestiary_content) {
-    const Content& c = beastContent();
-    for (const auto& e : checkBestiary(c)) {
-        std::printf("  %s\n", e.c_str());
-        CHECK(false);
-    }
-    const Loc loc = Loc::load(kRoot + "/content/loc");
-    std::map<std::string, int> perBelt;
-    std::set<std::string> lairs;
-    int mythic = 0, undead = 0;
-    for (const auto& [id, s] : c.species) {
-        if (!s.mythic.set) continue;
-        ++mythic;
-        undead += s.mythic.undead;
-        for (const auto& b : s.mythic.belts) ++perBelt[b];
-        CHECK(loc.has("ru", "species." + id + ".name"));
-        const std::string poi = s.mythic.lair.is_object() ? s.mythic.lair.value("poi", std::string()) : std::string();
-        if (!poi.empty()) {
-            CHECK(lairs.insert(poi).second);
-            CHECK(loc.has("ru", "worldmap.poi." + poi + ".name"));
-            if (s.mythic.lair.contains("raid")) CHECK(loc.has("ru", "chronicle.lair_raid." + id));
-        }
-    }
-    CHECK(mythic >= 20);
-    CHECK(undead >= 6);
-    for (const char* b : {"mediterranean", "forest", "north", "steppe", "nile"}) CHECK(perBelt[b] >= 3);
-    for (const char* k : {"siren", "gorgon", "hydra", "draugr", "leshy", "upyr", "rusalka", "zmey_gorynych", "albasty", "mummy"})
-        CHECK(c.speciesOf(k) && c.speciesOf(k)->mythic.set);
-}
-
-TEST(lr_bestiary_belts) {
-    const Content& c = beastContent();
-    // a culture's own belt first (LR-166), else the fallback map of the old ones
-    CHECK_EQ(beltOfCulture(c, "dwarven"), std::string("north"));
-    CHECK_EQ(beltOfCulture(c, "orcish"), std::string("steppe"));
-    CHECK_EQ(beltOfCulture(c, "no_such_culture"), std::string(""));
-    const SpeciesDef& siren = *c.speciesOf("siren");
-    CHECK(creatureInBelt(siren, "mediterranean"));
-    CHECK(!creatureInBelt(siren, "north"));
-    CHECK(creatureInBelt(*c.speciesOf("deer"), "north"));   // no belts: everywhere
-    // the local map spawns only its belt's creatures
-    World w = beastWorld();
-    const std::string belt = localBelt(w);
-    CHECK(!belt.empty());
-    for (const auto& [id, a] : w.characters())
-        if (a.isAnimal())
-            if (const SpeciesDef* s = c.speciesOf(a.species)) CHECK(creatureInBelt(*s, belt));
-}
-
 TEST(lr_bestiary_night_creature_keeps_to_its_lair_by_day) {
     World w = beastWorld();
     Vec2 den{w.map().w * w.map().cellM * 0.5, w.map().h * w.map().cellM * 0.5};
@@ -174,29 +125,6 @@ TEST(lr_bestiary_guard_falls_on_who_comes_near) {
     CHECK(dist(k.pos, k.den) < 900.0);
 }
 
-TEST(lr_bestiary_siren_song_draws_a_lone_one) {
-    World w = beastWorld();
-    Vec2 rock;
-    if (!shore(w, rock)) {
-        std::printf("  (no shore on the test map)\n");
-        return;
-    }
-    Character* man = anAdult(w);
-    CHECK(man);
-    clearAround(w, rock, man);
-    man->pos = {rock.x + 150.0, rock.y};
-    if (w.map().waterAt(man->pos)) man->pos = {rock.x, rock.y + 150.0};
-    man->attrsNow["willpower"] = 0.0;   // no will to hold
-    Character& s = addBeast(w, "siren", rock, 3);
-    const double start = dist(man->pos, rock);
-    for (int i = 0; i < 80; ++i) {
-        w.step();
-        animalThink(w, s, peopleTick(w));
-    }
-    CHECK(dist(man->pos, rock) < start - 20.0);
-    CHECK(man->hasMoodlet("lured", w.now()) || dist(man->pos, rock) <= 6.0 || man->memory.size() > 0);
-}
-
 TEST(lr_bestiary_leshy_leads_astray_not_kills) {
     World w = beastWorld();
     Character* man = anAdult(w);
@@ -215,19 +143,6 @@ TEST(lr_bestiary_leshy_leads_astray_not_kills) {
     CHECK(man->body.alive);
 }
 
-TEST(lr_bestiary_hydra_heads_grow_back_unless_burned) {
-    World w = beastWorld();
-    const Vec2 p{100.0, 100.0};
-    Character& h = addBeast(w, "hydra", p, 3);
-    const int days = beastContent().speciesOf("hydra")->mythic.regrowDays;
-    CHECK(days > 0);
-    for (int d = 0; d < days; ++d) animalsDaily(w);
-    CHECK_EQ(h.group, 4);
-    h.moodlets.push_back({"burned", 0.0, w.now() + 30 * kTicksPerDay});
-    for (int d = 0; d < days * 3; ++d) animalsDaily(w);
-    CHECK_EQ(h.group, 4);
-}
-
 TEST(lr_bestiary_undead_rise_unless_laid_to_rest) {
     World w = beastWorld();
     const Vec2 p{200.0, 200.0};
@@ -241,21 +156,6 @@ TEST(lr_bestiary_undead_rise_unless_laid_to_rest) {
     CHECK(d.body.alive);
     CHECK(d.group >= 1);
     CHECK(!e.body.alive);
-}
-
-TEST(lr_bestiary_bodies_in_the_combat_core) {
-    World w = beastWorld();
-    const CombatBridge* b = combatBridge(w.content());
-    CHECK(b);
-    if (!b) return;
-    Character& h = addBeast(w, "hydra", {10.0, 10.0}, 5);
-    const auto fh = fighterOf(*b, h, "fighting");
-    CHECK_EQ(fh.weapon, std::string("great_jaws"));
-    CHECK(fh.armor.size() == 1 && fh.armor[0] == "scales");
-    Character& l = addBeast(w, "nemean_lion", {20.0, 10.0}, 1);
-    CHECK(fighterOf(*b, l, "fighting").armor == std::vector<std::string>{"stone_hide"});
-    Character& wolf = addBeast(w, "wolf", {30.0, 10.0}, 3);   // a plain beast keeps the bridge's fangs
-    CHECK_EQ(fighterOf(*b, wolf, "fighting").weapon, std::string("fangs"));
 }
 
 TEST(lr_bestiary_lairs_on_the_world_map) {

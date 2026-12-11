@@ -56,10 +56,7 @@
    ],
    "stack": 1,
    "value": 4,
-   "belts": [
-    "mediterranean",
-    "nile"
-   ],
+   "belts": ["sunreach"],
    "warmth": 0.05
   },
   {
@@ -118,7 +115,7 @@
    "stack": 1,
    "value": 10,
    "belts": [
-    "forest"
+    "fenmarch"
    ],
    "warmth": 0.45
   },
@@ -130,7 +127,7 @@
    "stack": 1,
    "value": 1,
    "belts": [
-    "forest"
+    "fenmarch"
    ],
    "warmth": 0.1
   },
@@ -142,7 +139,8 @@
    "stack": 1,
    "value": 12,
    "belts": [
-    "forest"
+    "highmark",
+    "northreach"
    ],
    "warmth": 0.7
   },
@@ -157,8 +155,8 @@
    "stack": 1,
    "value": 1,
    "belts": [
-    "forest",
-    "mediterranean"
+    "fenmarch",
+    "heartvale"
    ],
    "spoil_days": 6
   },
@@ -171,7 +169,8 @@
    "stack": 1,
    "value": 18,
    "belts": [
-    "north"
+    "northreach",
+    "fenmarch"
    ],
    "warmth": 0.95
   },
@@ -183,8 +182,8 @@
    "stack": 1,
    "value": 6,
    "belts": [
-    "north",
-    "steppe"
+    "northreach",
+    "fenmarch"
    ],
    "warmth": 0.5
   },
@@ -196,7 +195,7 @@
    "stack": 1,
    "value": 10,
    "belts": [
-    "north"
+    "northreach"
    ],
    "warmth": 0.45
   },
@@ -208,8 +207,8 @@
    "stack": 20,
    "value": 6,
    "belts": [
-    "north",
-    "forest"
+    "northreach",
+    "highmark"
    ]
   },
   {
@@ -327,8 +326,8 @@
    "stack": 1,
    "value": 26,
    "belts": [
-    "north",
-    "forest"
+    "northreach",
+    "highmark"
    ]
   },
   {
@@ -363,8 +362,8 @@
    "stack": 1,
    "value": 9,
    "belts": [
-    "north",
-    "forest"
+    "northreach",
+    "fenmarch"
    ]
   },
   {
@@ -376,7 +375,8 @@
    "stack": 1,
    "value": 10,
    "belts": [
-    "forest"
+    "heartvale",
+    "highmark"
    ]
   },
   {
@@ -434,10 +434,7 @@
    ],
    "stack": 1,
    "value": 1,
-   "belts": [
-    "mediterranean",
-    "nile"
-   ]
+   "belts": ["fenmarch"]
   },
   {
    "id": "khopesh",
@@ -460,7 +457,7 @@
    "stack": 1,
    "value": 8,
    "belts": [
-    "north"
+    "northreach"
    ]
   },
   {
@@ -472,7 +469,7 @@
    "stack": 1,
    "value": 14,
    "belts": [
-    "north"
+    "northreach"
    ]
   },
   {
@@ -521,11 +518,11 @@
    "stack": 20,
    "value": 6,
    "belts": [
-    "mediterranean",
-    "nile",
-    "forest",
-    "north",
-    "steppe"
+    "heartvale",
+    "highmark",
+    "sunreach",
+    "fenmarch",
+    "northreach"
    ],
    "material": "bronze"
   },
@@ -539,11 +536,11 @@
    "stack": 20,
    "value": 4,
    "belts": [
-    "mediterranean",
-    "nile",
-    "forest",
-    "north",
-    "steppe"
+    "heartvale",
+    "highmark",
+    "sunreach",
+    "fenmarch",
+    "northreach"
    ],
    "material": "wrought_iron"
   },
@@ -556,7 +553,7 @@
    "stack": 20,
    "value": 1,
    "belts": [
-    "mediterranean"
+    "sunreach"
    ],
    "nutrition": 0.12,
    "spoil_days": 60
@@ -573,7 +570,7 @@
    "stack": 20,
    "value": 4,
    "belts": [
-    "mediterranean"
+    "sunreach"
    ],
    "nutrition": 0.3,
    "spoil_days": 500
@@ -588,7 +585,8 @@
    "stack": 20,
    "value": 1,
    "belts": [
-    "mediterranean"
+    "sunreach",
+    "heartvale"
    ],
    "nutrition": 0.12,
    "spoil_days": 10
@@ -605,7 +603,7 @@
    "stack": 20,
    "value": 1.5,
    "belts": [
-    "mediterranean"
+    "sunreach"
    ],
    "nutrition": 0.15,
    "spoil_days": 60
@@ -683,7 +681,7 @@
    "stack": 20,
    "value": 1.5,
    "belts": [
-    "forest"
+    "fenmarch"
    ],
    "nutrition": 0.08,
    "spoil_days": 10
@@ -720,10 +718,7 @@
    ],
    "stack": 20,
    "value": 3,
-   "belts": [
-    "north",
-    "forest"
-   ]
+   "belts": ["northreach"]
   },
   {
    "id": "purple_dye",
@@ -735,7 +730,7 @@
    "stack": 20,
    "value": 25,
    "belts": [
-    "mediterranean"
+    "sunreach"
    ]
   },
   {
@@ -760,7 +755,8 @@
    "stack": 20,
    "value": 3,
    "belts": [
-    "steppe"
+    "highmark",
+    "fenmarch"
    ]
   },
   {
@@ -773,8 +769,8 @@
    "stack": 20,
    "value": 14,
    "belts": [
-    "north",
-    "forest"
+    "fenmarch",
+    "northreach"
    ]
   },
   {
@@ -1080,7 +1076,19 @@
    ],
    "nutrition": 0.2,
    "spoil_days": 10
-  }
+  },
+  {"id": "steel_bar", "tags": ["metal", "craft_raw", "trade_good"], "stack": 20, "value": 8, "belts": ["heartvale", "highmark", "sunreach", "fenmarch", "northreach"], "material": "steel"},
+  {"id": "kirtle", "tags": ["clothing"], "stack": 1, "value": 7, "belts": ["heartvale", "highmark", "sunreach", "fenmarch", "northreach"], "warmth": 0.3},
+  {"id": "surcoat", "tags": ["clothing"], "stack": 1, "value": 9, "belts": ["heartvale", "highmark", "sunreach", "fenmarch", "northreach"], "warmth": 0.2},
+  {"id": "hooded_cloak", "tags": ["clothing"], "stack": 1, "value": 8, "belts": ["heartvale", "highmark", "sunreach", "fenmarch", "northreach"], "warmth": 0.4},
+  {"id": "plate_armour", "tags": ["armour"], "stack": 1, "value": 60, "belts": ["heartvale", "highmark", "sunreach", "fenmarch", "northreach"], "warmth": 0.1},
+  {"id": "great_helm", "tags": ["armour"], "stack": 1, "value": 18, "belts": ["heartvale", "highmark", "sunreach", "fenmarch", "northreach"]},
+  {"id": "kite_shield", "tags": ["shield", "weapon"], "stack": 1, "value": 14, "belts": ["heartvale", "highmark", "sunreach", "fenmarch", "northreach"]},
+  {"id": "longsword", "tags": ["weapon"], "stack": 1, "value": 30, "belts": ["heartvale", "highmark", "sunreach", "fenmarch", "northreach"]},
+  {"id": "warhammer", "tags": ["weapon"], "stack": 1, "value": 20, "belts": ["heartvale", "highmark", "sunreach", "fenmarch", "northreach"]},
+  {"id": "halberd", "tags": ["weapon"], "stack": 1, "value": 22, "belts": ["heartvale", "highmark", "sunreach", "fenmarch", "northreach"]},
+  {"id": "candle", "tags": ["offering", "offering_votive", "craft"], "stack": 20, "value": 1, "belts": ["heartvale", "highmark", "sunreach", "fenmarch", "northreach"]},
+  {"id": "holy_symbol", "tags": ["offering", "offering_votive", "craft"], "stack": 10, "value": 4, "belts": ["heartvale", "highmark", "sunreach", "fenmarch", "northreach"]}
  ],
  "annotate": [
   {

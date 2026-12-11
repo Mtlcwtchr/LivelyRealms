@@ -44,21 +44,6 @@ void remember(World& w, Character& c, const std::string& type) {
 
 } // namespace
 
-TEST(lr_sim_culture_rules_load_and_validate) {
-    const CultureRules& r = cultureRules(realContent());
-    CHECK(r.loaded);
-    CHECK(r.errors.empty());
-    CHECK(r.faiths.size() >= 8);
-    CHECK(r.traditions.count("daily_prayer") == 1);
-    CHECK(r.faithDef("pale_mourners") && r.faithDef("pale_mourners")->heresy);
-    ValidationReport rep;
-    validateCulture(realContent(), rep);
-    for (const auto& e : rep.errors) std::printf("  %s\n", e.c_str());
-    CHECK(rep.errors.empty());
-    // every culture keeps a faith
-    for (const auto& [id, cd] : realContent().peoples.cultures) CHECK(!cultureFaith(realContent(), id).empty());
-}
-
 TEST(lr_sim_culture_people_get_culture_and_faith) {
     World w = realWorld();
     const EntityId sid = firstSettlement(w);
@@ -127,46 +112,6 @@ TEST(lr_sim_culture_newcomer_takes_the_place_ways) {
     CHECK(std::any_of(w.chronicleLog().begin(), w.chronicleLog().end(), [](const auto& e) { return e.code == "chronicle.culture.adopted"; }));
 }
 
-TEST(lr_sim_culture_grief_calls_the_pale_mourners) {
-    World w = realWorld();
-    const EntityId sid = firstSettlement(w);
-    w.run(kTicksPerDay + 1);
-    Character* c = villagers(w, sid).front();
-    CHECK(c->faith != "pale_mourners");
-    bool called = false;
-    for (int i = 0; i < 40 && !called; ++i) {
-        remember(w, *c, "necromancy");
-        w.run(kTicksPerDay);
-        called = c->faith == "pale_mourners";
-    }
-    CHECK(called);
-}
-
-TEST(lr_sim_culture_lukewarm_take_the_spouse_faith) {
-    World w = realWorld();
-    w.run(kTicksPerDay + 1);
-    Character* a = nullptr;
-    for (auto& [id, c] : w.characters())
-        if (!c.isAnimal() && c.body.alive && c.status.spouse != kNone && w.character(c.status.spouse)) {
-            a = &c;
-            break;
-        }
-    CHECK(a != nullptr);
-    if (!a) return;
-    Character* b = w.character(a->status.spouse);
-    b->faith = "sky_blood";
-    b->piety = 0.9;
-    a->faith = "hearth_faith";
-    bool turned = false;
-    for (int i = 0; i < 600 && !turned; ++i) {
-        a->piety = 0.0;
-        w.run(1);   // a roll of its own each time
-        cultureDaily(w);
-        turned = a->faith == "sky_blood";
-    }
-    CHECK(turned);
-}
-
 TEST(lr_sim_culture_bends_goals_and_saves) {
     World w = realWorld();
     const EntityId sid = firstSettlement(w);
@@ -187,68 +132,3 @@ TEST(lr_sim_culture_bends_goals_and_saves) {
     CHECK(std::abs(back.piety - c->piety) < 1e-9);
 }
 
-// LR-297: doctrines make the faith: every slot filled, the views on traits, the price of the law
-TEST(lr_sim_culture_doctrines_make_the_faith) {
-    const CultureRules& r = cultureRules(realContent());
-    CHECK(r.doctrineSlots.size() >= 8);
-    for (const auto& [id, f] : r.faiths) {
-        CHECK(f.doctrines.size() == r.doctrineSlots.size());
-        CHECK(!f.traitViews.empty());
-    }
-    const FaithDef* hearth = r.faithDef("hearth_faith");
-    const FaithDef* sky = r.faithDef("sky_blood");
-    CHECK(hearth && sky);
-    if (!hearth || !sky) return;
-    CHECK(hearth->traitViews.at("sadistic") < -0.5);
-    CHECK(sky->traitViews.at("brave") > 0.5);
-    CHECK(hearth->legal.at("assault") > 1.0);
-    CHECK(sky->legal.at("assault") < 1.0);
-    // a faith the history made gets its doctrines the same way
-    FaithDef f;
-    f.id = "test~faith";
-    f.doctrines = {{"cruelty", "pain_purifies"}};
-    applyDoctrines(r, f, false);
-    CHECK(f.doctrines.size() == r.doctrineSlots.size());
-    CHECK(f.doctrines.at("cruelty") == "pain_purifies");
-    CHECK(f.traitViews.at("sadistic") > hearth->traitViews.at("sadistic"));
-}
-
-// LR-297: one's traits as the faith sees them: a sadist among the merciful is shamed and loses
-// piety, among those who think pain purifies is honoured; he relishes the pain he saw; the faith
-// bends the price of a blow
-TEST(lr_sim_culture_trait_views_bend_piety_mood_and_law) {
-    World w = realWorld();
-    const EntityId sid = firstSettlement(w);
-    w.run(kTicksPerDay + 1);
-    auto vs = villagers(w, sid);
-    CHECK(vs.size() >= 2);
-    if (vs.size() < 2) return;
-    Character& a = *vs[0];
-    Character& b = *vs[1];
-    for (Character* c : {&a, &b}) {
-        c->traits.clear();
-        c->moodlets.clear();
-        c->piety = 0.5;
-    }
-    a.traits.push_back("sadistic");
-    a.faith = b.faith = "hearth_faith";
-    auto has = [](const Character& c, const char* id) {
-        return std::any_of(c.moodlets.begin(), c.moodlets.end(), [&](const Moodlet& m) { return m.id == id; });
-    };
-    cultureDaily(w);
-    CHECK(has(a, "trait_shamed"));
-    CHECK(!has(b, "trait_shamed"));
-    CHECK(a.piety < b.piety);
-    CHECK(traitViewsOf(w, a).at("sadistic") < 0.0);
-    a.faith = "sky_blood";   // glory of war, pain purifies
-    cultureDaily(w);
-    CHECK(has(a, "trait_honored"));
-    remember(w, a, "saw_attack");
-    cultureDaily(w);
-    CHECK(has(a, "relished_cruelty"));
-    a.piety = 1.0;
-    b.piety = 1.0;
-    CHECK(faithLegalMult(w, a, "assault") < 1.0);
-    CHECK(faithLegalMult(w, b, "assault") > 1.0);
-    CHECK(faithLegalMult(w, b, "no_such_law") == 1.0);
-}

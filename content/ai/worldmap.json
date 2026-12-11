@@ -19,27 +19,58 @@
     ],
     "settle_land": {"h_min": 0.4, "h_max": 0.6, "radius_km": 6},
     "pulls": [
-      {"belt": "north", "h": 0.72, "m": 0.5, "radius_km": 45, "weight": 0.45, "_doc": "LR-166: Север — горы и фьорды"},
-      {"belt": "steppe", "h": 0.48, "m": 0.18, "radius_km": 50, "weight": 0.55, "_doc": "LR-166: Степь — сухие равнины"},
-      {"belt": "forest", "m": 0.72, "radius_km": 45, "weight": 0.5, "_doc": "LR-166: Средние леса — чащи и болота"},
-      {"belt": "mediterranean", "h": 0.5, "m": 0.4, "radius_km": 40, "weight": 0.3, "_doc": "LR-166: Срединное море — холмы и побережья"},
-      {"belt": "nile", "h": 0.42, "m": 0.15, "radius_km": 40, "weight": 0.55, "_doc": "LR-166: Нил — пойма среди сухих земель"},
-      {"culture": "smith_cyclops", "h": 0.84, "radius_km": 6, "weight": 0.8, "_doc": "кузни циклопов в вулканических горах"},
-      {"culture": "alv_hall", "h": 0.78, "radius_km": 6, "weight": 0.7},
-      {"culture": "jotun_hold", "h": 0.85, "radius_km": 7, "weight": 0.8},
-      {"culture": "vila_glade", "m": 0.8, "radius_km": 6, "weight": 0.7},
-      {"culture": "grove_nymph", "m": 0.7, "radius_km": 5, "weight": 0.6},
-      {"culture": "pastoral_hills", "h": 0.64, "radius_km": 6, "weight": 0.6},
-      {"culture": "isle_sailor", "h": 0.42, "radius_km": 4, "weight": 0.5},
-      {"culture": "dwarf_hold", "h": 0.86, "radius_km": 9, "weight": 0.9, "_doc": "гномий чертог в горах"},
-      {"institution": "lair", "h": 0.92, "radius_km": 8, "weight": 0.95, "_doc": "логово дракона на пике"},
-      {"culture": "forest_elf", "m": 0.85, "radius_km": 8, "weight": 0.85, "_doc": "эльфийская роща в лесу"},
-      {"culture": "steppe_rider", "h": 0.5, "m": 0.22, "radius_km": 7, "weight": 0.6, "_doc": "орки на сухих холмах"},
-      {"culture": "port_kobal", "h": 0.45, "radius_km": 5, "weight": 0.6},
-      {"culture": "troll_fell", "h": 0.8, "radius_km": 6, "weight": 0.7},
-      {"tag": "cult", "h": 0.58, "radius_km": 3, "weight": 0.5, "_doc": "монастырь на холме"},
-      {"tag": "outlaw", "m": 0.75, "radius_km": 4, "weight": 0.5, "_doc": "разбойники в чаще"}
-    ]
+ {
+  "belt": "northreach",
+  "h": 0.72,
+  "m": 0.5,
+  "radius_km": 40,
+  "weight": 0.55,
+  "_doc": "LR-366: фьорды и скалы"
+ },
+ {
+  "belt": "fenmarch",
+  "h": 0.32,
+  "m": 0.92,
+  "radius_km": 40,
+  "weight": 0.65,
+  "_doc": "LR-366: топи"
+ },
+ {
+  "belt": "highmark",
+  "h": 0.62,
+  "m": 0.7,
+  "radius_km": 38,
+  "weight": 0.45,
+  "_doc": "LR-366: чёрные леса и холмы"
+ },
+ {
+  "belt": "heartvale",
+  "h": 0.5,
+  "m": 0.5,
+  "radius_km": 40,
+  "weight": 0.3
+ },
+ {
+  "belt": "sunreach",
+  "h": 0.55,
+  "m": 0.3,
+  "radius_km": 38,
+  "weight": 0.45,
+  "_doc": "LR-366: сухие солнечные холмы"
+ },
+ {
+  "culture": "north_clan",
+  "h": 0.55,
+  "radius_km": 6,
+  "weight": 0.5
+ },
+ {
+  "culture": "fen_folk",
+  "m": 0.85,
+  "radius_km": 6,
+  "weight": 0.6
+ }
+]
   },
   "rivers": {"n": [4, 6], "from_h": 0.68, "max_len": 200, "bend": 6, "meander": 8, "meander_cells": 6, "lake_chance": 0.25, "_doc": "реки текут к морю или краю земли кратчайшим путём, изогнутым высотами (bend: сколько клеток крюка даёт разница высот 1); meander/meander_cells: сила и шаг извилин; lake_chance: шанс озера в низине на пути"},
   "poi": {

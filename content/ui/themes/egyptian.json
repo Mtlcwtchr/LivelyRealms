@@ -3,9 +3,7 @@
  "kind": "culture_theme",
  "id": "egyptian",
  "name": "ui2d.theme.egyptian",
- "belts": [
-  "nile"
- ],
+ "belts": [],
  "cultures": [],
  "colours": {
   "panel": "#ebdfbd",

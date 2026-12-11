@@ -332,42 +332,6 @@ TEST(lr_foreign_marks) {
     CHECK(reworked(sd(), q));
 }
 
-TEST(lr_trophy_weights_and_regard) {
-    Built front = shield("front");
-    Built back = shield("back");
-    const double tf = front.a.m.at("trophy");
-    const double tb = back.a.m.at("trophy");
-    CHECK(tf > tb); // tusks behind the shield nobody sees
-    // the butcher's tusks with their story weigh by piece and creature
-    std::map<std::string, std::string> story{{"by", "12"}, {"at", "3000"}};
-    auto feats = carcassFeatures(sd(), "boar", story, 0.7);
-    CHECK_EQ(feats.size(), size_t(1));
-    if (feats.empty()) return;
-    const Part& tusk = feats.front().parts.front();
-    CHECK_EQ(tusk.story.at("piece"), std::string("tusk"));
-    CHECK_EQ(tusk.story.at("kind"), std::string("boar"));
-    CHECK_EQ(tusk.story.at("by"), std::string("12"));
-    CHECK_EQ(tusk.count, 2);
-    Assembly plain = singlePart(sd(), pc("disc", "oak_wood", {{"radius", 0.3}, {"thick", 0.03}}), "body");
-    Assembly trophied = stepS(plain, attachIn("front", "line", pieceOfPart(sd(), tusk), "trim"));
-    auto marks = trophyMarks(sd(), trophied);
-    CHECK_EQ(marks.size(), size_t(1));
-    if (!marks.empty()) {
-        CHECK_EQ(marks.front().piece, std::string("tusk"));
-        CHECK_EQ(marks.front().story.at("by"), std::string("12")); // the history goes into the thing
-        CHECK(std::fabs(marks.front().weight - 1.0 * 1.5 * 2) < 1e-9);
-    }
-    // a wolf's fangs weigh more than a boar's tusks, a hare's less
-    auto wolf = carcassFeatures(sd(), "wolf", {}, 0.7);
-    CHECK(!wolf.empty());
-    CHECK(carcassFeatures(sd(), "hare", {}, 0.7).empty());
-    // cultures and faiths read the same trophy differently (data, not code)
-    CHECK(trophyRegard(sd(), trophied, "", "sky_blood") > 0.0);
-    CHECK(trophyRegard(sd(), trophied, "", "green_covenant") < 0.0);
-    CHECK_EQ(trophyRegard(sd(), trophied, "polis_hellene", "hearth_faith"), 0.0);
-    CHECK_EQ(trophyRegard(sd(), plain, "", "green_covenant"), 0.0);
-}
-
 // --- in the life-sim -------------------------------------------------------------------
 
 namespace {

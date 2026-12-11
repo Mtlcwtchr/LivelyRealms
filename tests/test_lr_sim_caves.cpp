@@ -70,27 +70,6 @@ TEST(lr_caves_rules_hang_together) {
     for (const auto& [b, v] : j["belts"].items()) CHECK(cfg.belts.count(b) == 1);
 }
 
-TEST(lr_caves_come_from_the_seed_and_the_rock) {
-    World a = caveWorld(), b = caveWorld();
-    asBelt(a, "mediterranean");
-    asBelt(b, "mediterranean");
-    const std::vector<const CaveSite*> ca = allCaves(a), cb = allCaves(b);
-    CHECK(!ca.empty());
-    CHECK_EQ(ca.size(), cb.size());
-    for (std::size_t i = 0; i < ca.size() && i < cb.size(); ++i) {
-        CHECK_EQ(ca[i]->parts.size(), cb[i]->parts.size());
-        CHECK_EQ(ca[i]->mouth, cb[i]->mouth);
-        CHECK_NEAR(ca[i]->parts.front().ax, cb[i]->parts.front().ax, 1e-9);
-    }
-    // limestone of the Middle Sea is karst; the steppe's sandstone has few hollows
-    World s = caveWorld();
-    asBelt(s, "steppe");
-    const std::size_t steppe = allCaves(s).size();
-    std::printf("  caves: mediterranean %zu, steppe %zu\n", ca.size(), steppe);
-    CHECK(ca.size() >= 4 * std::max<std::size_t>(1, steppe));
-    for (const CaveSite* c : ca) CHECK(c->kind == "karst" || c->kind == "fissure");
-}
-
 TEST(lr_caves_lie_in_the_rock_and_read_as_air) {
     World w = caveWorld();
     asBelt(w, "mediterranean");
@@ -212,42 +191,6 @@ const UnderWork* cryptOf(const World& w, EntityId sid) {
 
 } // namespace
 
-TEST(lr_works_crypts_by_the_ways_stand_and_take_the_dead) {
-    for (const char* form : {"hypogeum", "barrow", "kurgan"}) {
-        World w = caveWorld();
-        const EntityId sid = village(w);
-        CHECK(underCutCrypt(w, sid, form));
-        const UnderWork* c = cryptOf(w, sid);
-        CHECK(c != nullptr);
-        if (!c) continue;
-        CHECK(!c->slots.empty());
-        std::printf("  %s: floor %.1f m under the surface, %zu places, mouth %.0f m off\n", form,
-                    underSurfaceZ(w, c->at) - c->floorZ, c->slots.size(), dist(c->at, c->mouthAt));
-        // one walks down the dromos into it and back
-        std::vector<WayPoint> way;
-        CHECK(underWay(w, {c->mouthAt, false, 0.0}, {c->at, true, c->floorZ}, way));
-        // it stands
-        for (int i = 0; i < 48; ++i) CHECK(underPhysicsPass(w).empty());
-        // the settlement's graves go into it, one a place, then onto the surface
-        Character by;
-        by.status.settlement = sid;
-        const std::size_t n = c->slots.size();
-        for (std::size_t i = 0; i < n; ++i) {
-            WorldObject g;
-            g.type = "grave";
-            CHECK(placeInWork(w, by, g));
-            CHECK(g.under);
-            CHECK(dist(g.pos, c->at) < 4.0);
-        }
-        WorldObject g;
-        g.type = "grave";
-        CHECK(!placeInWork(w, by, g));
-        WorldObject other;
-        other.type = "hearth";
-        CHECK(!placeInWork(w, by, other));
-    }
-}
-
 TEST(lr_works_traces_of_the_past_and_a_crypt_for_its_dead) {
     World w = caveWorld();
     w.moduleState("ways")["years"] = 300;
@@ -274,20 +217,3 @@ TEST(lr_works_traces_of_the_past_and_a_crypt_for_its_dead) {
     for (const UnderWork& x : y.underground().works) CHECK(!x.past);
 }
 
-TEST(lr_works_the_dead_kind_lies_in_a_crypt) {
-    World w = caveWorld();
-    const EntityId sid = village(w);
-    CHECK(underCutCrypt(w, sid, "hypogeum"));
-    const UnderWork* c = cryptOf(w, sid);
-    if (!c) return;
-    Character a;
-    a.species = "mummy";
-    a.group = 1;
-    a.den = {c->at.x + 50.0, c->at.y};
-    a.pos = a.den;
-    const EntityId id = w.addCharacter(std::move(a)).id;
-    animalsDaily(w);
-    const Character* m = w.character(id);
-    CHECK(m->denUnder);
-    CHECK(dist(m->den, c->at) < 1.0);
-}

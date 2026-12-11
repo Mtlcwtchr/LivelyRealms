@@ -1,31 +1,11 @@
 {
   "_doc": "LR-189 (LR-177): экран «Новый род» по дизайну gdd/ui/client_2d/design_v2/Menu.dc.html. Читают src/client2d/session2d.cpp (варианты в /api/menu options.lineage, мир и начало рода) и tools/game_2d/native/menu2d_view.cpp. founders: предок из предания по поясу (content/world/belts.json): дар и проклятие — черты (content/ai/traits.json), которые получают все живые родичи дома в начале; имя и описание ключами ui2d.nl.founder.<id>.name/.desc. regions: место очага — правки настроек генерации мира (world config: river и др.). harshness: суровость — правки тех же настроек (carryover_share: доля запасов до урожая). blurb/materials: строки культуры по поясу ключами ui2d.nl.belt.<belt>.blurb/.mat.",
   "founders": {
-    "mediterranean": [
-      {"id": "hero_son", "gift": "hardy", "curse": "proud"},
-      {"id": "sea_trader", "gift": "sociable", "curse": "unscrupulous"},
-      {"id": "temple_guard", "gift": "pious", "curse": "stubborn"}
-    ],
-    "nile": [
-      {"id": "scribe", "gift": "curious", "curse": "frail"},
-      {"id": "embalmer", "gift": "handy", "curse": "loner"},
-      {"id": "reed_cutter", "gift": "diligent", "curse": "gluttonous"}
-    ],
-    "steppe": [
-      {"id": "horse_lord", "gift": "hardy", "curse": "proud"},
-      {"id": "shaman", "gift": "pious", "curse": "loner"},
-      {"id": "raider", "gift": "hardy", "curse": "unscrupulous"}
-    ],
-    "north": [
-      {"id": "skald", "gift": "sociable", "curse": "fickle"},
-      {"id": "shipwright", "gift": "handy", "curse": "stubborn"},
-      {"id": "berserk", "gift": "hardy", "curse": "crippled"}
-    ],
-    "forest": [
-      {"id": "beekeeper", "gift": "diligent", "curse": "gluttonous"},
-      {"id": "witch", "gift": "curious", "curse": "fickle"},
-      {"id": "hunter", "gift": "hardy", "curse": "loner"}
-    ]
+    "heartvale": [{"id": "hedge_knight", "gift": "hardy", "curse": "proud"}, {"id": "runaway_serf", "gift": "diligent", "curse": "stubborn"}],
+    "highmark": [{"id": "guild_master", "gift": "handy", "curse": "unscrupulous"}, {"id": "acolyte", "gift": "pious", "curse": "stubborn"}],
+    "sunreach": [{"id": "merchant", "gift": "sociable", "curse": "greedy"}, {"id": "condottiere", "gift": "hardy", "curse": "unscrupulous"}],
+    "fenmarch": [{"id": "witch", "gift": "curious", "curse": "fickle"}, {"id": "peat_cutter", "gift": "hardy", "curse": "loner"}],
+    "northreach": [{"id": "raider", "gift": "hardy", "curse": "proud"}, {"id": "skald", "gift": "curious", "curse": "loner"}]
   },
   "regions": [
     {"id": "valley", "cfg": {"river": true}},

@@ -1,0 +1,535 @@
+{
+ "_doc": "LR-155: обычаи. practice — типы памяти (memory:*), которые считаются его соблюдением; goals — сдвиг весов целей Utility у жителей поселения, где обычай держится (× сила обычая); values — сдвиг ценностей поселения (× сила); moodlet — настроение тому, кто соблюдает закреплённый обычай. Имена: culture.trad.<id>.name / .desc. kind: rite | custom | festival | law | craft. LR-297: trait_views — что обычай думает о чертах характера (−1 порок … +1 добродетель): вместе с доктринами веры даёт отношение поселения к черте (набожность и настроение носителя, передача детям в предыстории).",
+ "traditions": [
+  {
+   "id": "daily_prayer",
+   "kind": "rite",
+   "practice": [
+    "prayed",
+    "rite"
+   ],
+   "goals": {
+    "pray": 0.12
+   },
+   "values": {
+    "piety": 0.2
+   },
+   "moodlet": "kept_custom",
+   "trait_views": {
+    "pious": 0.3,
+    "skeptic": -0.2
+   }
+  },
+  {
+   "id": "ancestor_rites",
+   "kind": "rite",
+   "practice": [
+    "rite",
+    "buried"
+   ],
+   "goals": {
+    "pray": 0.06
+   },
+   "values": {
+    "kinship": 0.2,
+    "tradition": 0.2
+   },
+   "moodlet": "kept_custom",
+   "trait_views": {
+    "family_minded": 0.2
+   }
+  },
+  {
+   "id": "rite_of_passage",
+   "kind": "rite",
+   "practice": [
+    "rite",
+    "oath"
+   ],
+   "values": {
+    "tradition": 0.15,
+    "honor": 0.1
+   }
+  },
+  {
+   "id": "fasting_days",
+   "kind": "rite",
+   "practice": [
+    "fasted"
+   ],
+   "values": {
+    "piety": 0.15
+   },
+   "moodlet": "kept_custom",
+   "trait_views": {
+    "ascetic": 0.3,
+    "gluttonous": -0.3
+   }
+  },
+  {
+   "id": "hospitality",
+   "kind": "custom",
+   "practice": [
+    "gave_food",
+    "was_given_food",
+    "helped"
+   ],
+   "goals": {
+    "share_food": 0.1,
+    "help_neighbours": 0.06
+   },
+   "values": {
+    "hospitality": 0.3
+   },
+   "moodlet": "kept_custom",
+   "trait_views": {
+    "generous": 0.3,
+    "greedy": -0.3,
+    "paranoid": -0.2
+   }
+  },
+  {
+   "id": "festive_gatherings",
+   "kind": "festival",
+   "practice": [
+    "danced",
+    "sang_together",
+    "played_game",
+    "won_contest"
+   ],
+   "goals": {
+    "have_fun": 0.08,
+    "socialize": 0.05
+   },
+   "values": {
+    "kinship": 0.1
+   },
+   "trait_views": {
+    "sociable": 0.2,
+    "loner": -0.1
+   }
+  },
+  {
+   "id": "storytelling",
+   "kind": "custom",
+   "practice": [
+    "told_stories",
+    "gossiped",
+    "good_chat"
+   ],
+   "goals": {
+    "share_news": 0.08
+   },
+   "values": {
+    "learning": 0.1,
+    "tradition": 0.1
+   },
+   "trait_views": {
+    "curious": 0.1
+   }
+  },
+  {
+   "id": "oath_keeping",
+   "kind": "law",
+   "practice": [
+    "oath",
+    "sworn_friend"
+   ],
+   "values": {
+    "honor": 0.3,
+    "order": 0.1
+   },
+   "moodlet": "kept_custom",
+   "trait_views": {
+    "honest": 0.3,
+    "deceitful": -0.4
+   }
+  },
+  {
+   "id": "wedding_customs",
+   "kind": "rite",
+   "practice": [
+    "wedding",
+    "proposed"
+   ],
+   "values": {
+    "kinship": 0.2
+   },
+   "trait_views": {
+    "family_minded": 0.1
+   }
+  },
+  {
+   "id": "blood_feud",
+   "kind": "law",
+   "practice": [
+    "duel",
+    "brawl",
+    "attacked"
+   ],
+   "values": {
+    "martial": 0.3,
+    "honor": 0.15,
+    "order": -0.2
+   },
+   "trait_views": {
+    "vengeful": 0.4,
+    "wrathful": 0.2,
+    "forgiving": -0.3,
+    "cowardly": -0.3
+   }
+  },
+  {
+   "id": "hunt_honour",
+   "kind": "custom",
+   "practice": [
+    "good_hunt"
+   ],
+   "goals": {
+    "stock_food": 0.05
+   },
+   "values": {
+    "martial": 0.1,
+    "nature": 0.15
+   },
+   "trait_views": {
+    "brave": 0.2
+   }
+  },
+  {
+   "id": "craft_pride",
+   "kind": "craft",
+   "practice": [
+    "made_tool",
+    "made_clothes",
+    "built_home"
+   ],
+   "goals": {
+    "make_axe": 0.05,
+    "make_clothes": 0.05,
+    "build": 0.04
+   },
+   "values": {
+    "craft": 0.3
+   },
+   "moodlet": "kept_custom",
+   "trait_views": {
+    "diligent": 0.3,
+    "handy": 0.2,
+    "lazy": -0.3
+   }
+  },
+  {
+   "id": "omen_reading",
+   "kind": "rite",
+   "practice": [
+    "read_omen"
+   ],
+   "values": {
+    "piety": 0.1,
+    "nature": 0.1
+   },
+   "trait_views": {
+    "superstitious": 0.2
+   }
+  },
+  {
+   "id": "council_of_elders",
+   "kind": "law",
+   "practice": [
+    "judged",
+    "heir_named"
+   ],
+   "values": {
+    "order": 0.25,
+    "tradition": 0.15
+   },
+   "trait_views": {
+    "humble": 0.1,
+    "arrogant": -0.2
+   }
+  },
+  {
+   "id": "raiding",
+   "kind": "custom",
+   "practice": [
+    "raid",
+    "stole"
+   ],
+   "values": {
+    "martial": 0.25,
+    "wealth": 0.15,
+    "order": -0.25
+   },
+   "trait_views": {
+    "brave": 0.3,
+    "cruel": 0.2,
+    "greedy": 0.1,
+    "cowardly": -0.4,
+    "compassionate": -0.2
+   }
+  },
+  {
+   "id": "xenia",
+   "kind": "law",
+   "practice": [
+    "gave_food",
+    "was_given_food",
+    "helped",
+    "sworn_friend"
+   ],
+   "goals": {
+    "share_food": 0.14,
+    "help_neighbours": 0.08
+   },
+   "values": {
+    "hospitality": 0.4,
+    "honor": 0.1
+   },
+   "moodlet": "kept_custom",
+   "_doc": "LR-166: ксения, гостеприимство-закон: принять, накормить, не тронуть гостя (вселенский закон §6.4).",
+   "trait_views": {
+    "generous": 0.3,
+    "paranoid": -0.3
+   }
+  },
+  {
+   "id": "symposium",
+   "kind": "custom",
+   "practice": [
+    "good_chat",
+    "told_stories",
+    "sang_together"
+   ],
+   "goals": {
+    "socialize": 0.08,
+    "share_news": 0.05
+   },
+   "values": {
+    "learning": 0.15,
+    "kinship": 0.05
+   },
+   "trait_views": {
+    "curious": 0.2,
+    "sociable": 0.2
+   }
+  },
+  {
+   "id": "agon_games",
+   "kind": "festival",
+   "practice": [
+    "won_contest",
+    "played_game",
+    "danced"
+   ],
+   "goals": {
+    "have_fun": 0.08
+   },
+   "values": {
+    "honor": 0.1,
+    "martial": 0.1
+   },
+   "trait_views": {
+    "brave": 0.2,
+    "proud": 0.2
+   }
+  },
+  {
+   "id": "bull_leaping",
+   "kind": "festival",
+   "practice": [
+    "won_contest",
+    "played_game"
+   ],
+   "goals": {
+    "have_fun": 0.06
+   },
+   "values": {
+    "martial": 0.15,
+    "tradition": 0.1
+   },
+   "trait_views": {
+    "brave": 0.3,
+    "cowardly": -0.2
+   }
+  },
+  {
+   "id": "spring_offerings",
+   "kind": "rite",
+   "practice": [
+    "prayed",
+    "rite",
+    "gave_food"
+   ],
+   "goals": {
+    "pray": 0.08
+   },
+   "values": {
+    "nature": 0.2,
+    "piety": 0.1
+   },
+   "moodlet": "kept_custom",
+   "trait_views": {
+    "pious": 0.1,
+    "generous": 0.1
+   }
+  },
+  {
+   "id": "wine_feast",
+   "kind": "festival",
+   "practice": [
+    "danced",
+    "sang_together",
+    "played_game",
+    "good_chat"
+   ],
+   "goals": {
+    "have_fun": 0.12,
+    "socialize": 0.06
+   },
+   "values": {
+    "freedom": 0.15,
+    "hospitality": 0.05
+   },
+   "trait_views": {
+    "sociable": 0.2,
+    "ascetic": -0.2
+   }
+  },
+  {
+   "id": "forge_vigil",
+   "kind": "craft",
+   "practice": [
+    "made_tool",
+    "rite"
+   ],
+   "goals": {
+    "make_axe": 0.08
+   },
+   "values": {
+    "craft": 0.2,
+    "piety": 0.05
+   },
+   "moodlet": "kept_custom",
+   "trait_views": {
+    "diligent": 0.2
+   }
+  },
+  {
+   "id": "haggling",
+   "kind": "custom",
+   "practice": [
+    "good_chat",
+    "gossiped"
+   ],
+   "goals": {
+    "share_news": 0.06
+   },
+   "values": {
+    "wealth": 0.15
+   },
+   "trait_views": {
+    "greedy": 0.1,
+    "honest": -0.1
+   }
+  },
+  {
+   "id": "druid_council",
+   "kind": "law",
+   "practice": [
+    "judged",
+    "read_omen",
+    "rite"
+   ],
+   "goals": {
+    "pray": 0.05
+   },
+   "values": {
+    "learning": 0.1,
+    "nature": 0.1,
+    "order": 0.1
+   },
+   "trait_views": {
+    "curious": 0.2
+   }
+  },
+  {
+   "id": "kupala_night",
+   "kind": "festival",
+   "practice": [
+    "danced",
+    "sang_together",
+    "rite"
+   ],
+   "goals": {
+    "have_fun": 0.08,
+    "socialize": 0.05
+   },
+   "values": {
+    "nature": 0.1,
+    "kinship": 0.1
+   },
+   "trait_views": {
+    "sociable": 0.2
+   }
+  },
+  {
+   "id": "thing_assembly",
+   "kind": "law",
+   "practice": [
+    "judged",
+    "oath",
+    "heir_named"
+   ],
+   "goals": {
+    "share_news": 0.04
+   },
+   "values": {
+    "order": 0.15,
+    "freedom": 0.1
+   },
+   "trait_views": {
+    "honest": 0.1,
+    "proud": 0.1
+   }
+  },
+  {
+   "id": "rune_lore",
+   "kind": "craft",
+   "practice": [
+    "read_omen",
+    "told_stories",
+    "rite"
+   ],
+   "goals": {
+    "share_news": 0.04
+   },
+   "values": {
+    "learning": 0.2
+   },
+   "trait_views": {
+    "curious": 0.2
+   }
+  },
+  {
+   "id": "kurultai",
+   "kind": "law",
+   "practice": [
+    "judged",
+    "heir_named",
+    "oath"
+   ],
+   "goals": {
+    "share_news": 0.04
+   },
+   "values": {
+    "order": 0.1,
+    "kinship": 0.1
+   },
+   "trait_views": {
+    "brave": 0.1,
+    "family_minded": 0.1
+   }
+  }
+ ]
+}

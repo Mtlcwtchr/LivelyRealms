@@ -1,0 +1,107 @@
+{
+ "_doc": "LR-177: культурная тема 2D-клиента (дизайн Game v2, gdd/ui/client_2d/design_v2/aq.js). Читает src/client2d/theme2d.cpp, горячая перезагрузка. colours: токены рамок и текста; frame: толщины в пикселях макета 1920x1080; ornament: полоса узора буквами rows и цветом каждой буквы; texture: плитка w x h из прямоугольников [x,y,w,h,цвет] поверх panel; fonts.head: шрифт заголовков из assets/fonts; words: слова культуры ключами локализации; belts/cultures: кто её носит (культура важнее пояса).",
+ "kind": "culture_theme",
+ "id": "egyptian",
+ "name": "ui2d.theme.egyptian",
+ "belts": [
+  "nile"
+ ],
+ "cultures": [],
+ "colours": {
+  "panel": "#ebdfbd",
+  "panel2": "#ddcd9f",
+  "ink": "#24180c",
+  "dim": "#6a5532",
+  "fd": "#17295a",
+  "fl": "#c99a2e",
+  "acc": "#a8392b",
+  "acc2": "#1f6f6a",
+  "on_acc": "#fff8e8",
+  "good": "#3e6d27",
+  "bad": "#a8392b",
+  "warn": "#8a5a00",
+  "magic": "#1f6f6a"
+ },
+ "frame": {
+  "border": 4,
+  "inner": 3,
+  "seam": 3,
+  "shadow": 8,
+  "shadow_alpha": 0.45
+ },
+ "fonts": {
+  "head": "CormorantSC-SemiBold.ttf",
+  "head_spacing": 0.02,
+  "label": "Tiny5-Regular.ttf"
+ },
+ "ornament": {
+  "scale": 3,
+  "rows": [
+   "gggggggggggg",
+   "bbbgrrrgtttg",
+   "bbbgrrrgtttg",
+   "bbbgrrrgtttg",
+   "bbbgrrrgtttg",
+   "bbbgrrrgtttg",
+   ".b.g.r.g.t.g",
+   "gggggggggggg"
+  ],
+  "colours": {
+   "g": "#c99a2e",
+   "b": "#1f3f7a",
+   "r": "#a8392b",
+   "t": "#2f8f86",
+   ".": "#ebdfbd"
+  }
+ },
+ "texture": {
+  "w": 12,
+  "h": 12,
+  "scale": 2,
+  "rects": [
+   [
+    0,
+    0,
+    12,
+    1,
+    "rgba(120,80,30,.08)"
+   ],
+   [
+    0,
+    4,
+    12,
+    1,
+    "rgba(120,80,30,.06)"
+   ],
+   [
+    0,
+    8,
+    12,
+    1,
+    "rgba(120,80,30,.09)"
+   ],
+   [
+    3,
+    0,
+    1,
+    12,
+    "rgba(120,80,30,.05)"
+   ],
+   [
+    9,
+    0,
+    1,
+    12,
+    "rgba(120,80,30,.07)"
+   ]
+  ]
+ },
+ "words": {
+  "house": "ui2d.word.egyptian.house",
+  "settlement": "ui2d.word.egyptian.settlement",
+  "ruler": "ui2d.word.egyptian.ruler",
+  "council": "ui2d.word.egyptian.council",
+  "glory": "ui2d.word.egyptian.glory"
+ },
+ "art": "egyptian"
+}

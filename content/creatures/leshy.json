@@ -43,7 +43,8 @@
  },
  "mythic": {
   "belts": [
-   "forest"
+   "fenmarch",
+   "highmark"
   ],
   "attack_min_group": 1,
   "lure": {

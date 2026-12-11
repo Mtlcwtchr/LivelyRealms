@@ -30,6 +30,7 @@
    "requires": [],
    "learn_ticks": 48,
    "self_ticks": null
-  }
+  },
+  {"id": "craft_steel", "requires": [], "learn_ticks": 48, "self_ticks": null}
  ]
 }

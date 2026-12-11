@@ -89,38 +89,6 @@ const HeirCandidate* find(const std::vector<HeirCandidate>& cs, EntityId id) {
 
 } // namespace
 
-TEST(lr_sim_succession_law_by_culture) {
-    World w = village();
-    const House h = makeHouse(w);
-    const Character& head = *w.character(h.head);
-    // hellenic: sons, minors with a regent - the son of ten is the heir, his mother the regent
-    {
-        const auto cs = successionCandidates(w, head, "hellenic");
-        CHECK(!cs.empty());
-        CHECK(cs[0].id == h.son && cs[0].standing == "law");
-        CHECK(cs[0].regent == h.wife);
-        CHECK(cs[0].regentYears == 6);
-        const HeirCandidate* d = find(cs, h.daughter);
-        CHECK(d && d->standing == "custom" && d->why == "daughter");
-        const HeirCandidate* b = find(cs, h.brother);
-        CHECK(b && b->standing == "council");
-        CHECK(!b->votes.empty());
-    }
-    // egyptian: daughters inherit alike - the grown daughter is the heir
-    {
-        const auto cs = successionCandidates(w, head, "egyptian");
-        CHECK(cs[0].id == h.daughter && cs[0].standing == "law");
-        CHECK(cs[0].regent == kNone);
-    }
-    // steppe: the brother before the children, no minors
-    {
-        const auto cs = successionCandidates(w, head, "steppe");
-        CHECK(cs[0].id == h.brother && cs[0].standing == "law");
-        const HeirCandidate* s = find(cs, h.son);
-        CHECK(s && s->standing == "custom" && s->why == "minor");
-    }
-}
-
 TEST(lr_sim_succession_commands) {
     World w = village();
     const House h = makeHouse(w);

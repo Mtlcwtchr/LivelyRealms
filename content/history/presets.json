@@ -18,11 +18,11 @@
    "rules.politics.raid_base": 0.12,
    "history.start_settlements": [
     {
-     "culture": "slav_village",
+     "culture": "court_vale",
      "founders": 4
     },
     {
-     "culture": "celtic_grove",
+     "culture": "fen_folk",
      "founders": 4
     }
    ]
@@ -31,87 +31,77 @@
    "_doc": "LR-299: большой мир на несколько держав: карта 40 км, до 48 сёл, три народа по шесть сёл; сёла отпочковываются раньше (split_min_pop).",
    "world.size_m": 40000,
    "history.settlement_count_max": 48,
+   "rules.politics.split_min_pop": 16,
+   "history.polities": true,
    "history.cultures": [
-    "slav_village",
-    "polis_hellene",
-    "steppe_clan"
+    "court_vale",
+    "gothic_burg",
+    "sun_city",
+    "fen_folk",
+    "north_clan"
    ],
    "history.start_settlements": [
-    {
-     "culture": "slav_village",
-     "founders": 4
-    },
-    {
-     "culture": "slav_village",
-     "founders": 4
-    },
-    {
-     "culture": "slav_village",
-     "founders": 3
-    },
-    {
-     "culture": "slav_village",
-     "founders": 3
-    },
-    {
-     "culture": "slav_village",
-     "founders": 3
-    },
-    {
-     "culture": "slav_village",
-     "founders": 3
-    },
-    {
-     "culture": "polis_hellene",
-     "founders": 4
-    },
-    {
-     "culture": "polis_hellene",
-     "founders": 4
-    },
-    {
-     "culture": "polis_hellene",
-     "founders": 3
-    },
-    {
-     "culture": "polis_hellene",
-     "founders": 3
-    },
-    {
-     "culture": "polis_hellene",
-     "founders": 3
-    },
-    {
-     "culture": "polis_hellene",
-     "founders": 3
-    },
-    {
-     "culture": "steppe_clan",
-     "founders": 4
-    },
-    {
-     "culture": "steppe_clan",
-     "founders": 4
-    },
-    {
-     "culture": "steppe_clan",
-     "founders": 3
-    },
-    {
-     "culture": "steppe_clan",
-     "founders": 3
-    },
-    {
-     "culture": "steppe_clan",
-     "founders": 3
-    },
-    {
-     "culture": "steppe_clan",
-     "founders": 3
-    }
-   ],
-   "rules.politics.split_min_pop": 16,
-   "history.polities": true
+ {
+  "culture": "court_vale",
+  "founders": 4
+ },
+ {
+  "culture": "court_vale",
+  "founders": 4
+ },
+ {
+  "culture": "court_vale",
+  "founders": 3
+ },
+ {
+  "culture": "gothic_burg",
+  "founders": 4
+ },
+ {
+  "culture": "gothic_burg",
+  "founders": 4
+ },
+ {
+  "culture": "gothic_burg",
+  "founders": 3
+ },
+ {
+  "culture": "sun_city",
+  "founders": 4
+ },
+ {
+  "culture": "sun_city",
+  "founders": 4
+ },
+ {
+  "culture": "sun_city",
+  "founders": 3
+ },
+ {
+  "culture": "fen_folk",
+  "founders": 4
+ },
+ {
+  "culture": "fen_folk",
+  "founders": 4
+ },
+ {
+  "culture": "fen_folk",
+  "founders": 3
+ },
+ {
+  "culture": "north_clan",
+  "founders": 4
+ },
+ {
+  "culture": "north_clan",
+  "founders": 4
+ },
+ {
+  "culture": "north_clan",
+  "founders": 3
+ }
+]
   }
  }
 }
