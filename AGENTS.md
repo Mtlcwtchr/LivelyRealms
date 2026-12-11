@@ -18,7 +18,7 @@ Use graphify for every question about the code, before reading files:
 
 - `graphify query "<question>"`, `graphify path "<A>" "<B>"`, `graphify explain "<concept>"` over graphify-out/.
   They return a scoped subgraph, much smaller than grep output or whole files.
-- graphify-out/ is gitignored: in a fresh clone or worktree build the graph first with `graphify update .`
+- graphify-out/ is gitignored: in a fresh clone build the graph first with `graphify update .`
   (AST-only, no API cost). If the command is missing: `pip install --user graphifyy` (the binary is `graphify`).
 - After changing code, run `graphify update .` again.
 - Don't read code blind with grep when the graph can answer; grep only to find the exact line after the graph

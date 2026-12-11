@@ -4,7 +4,7 @@
   python tools/content_graph [--root content] [--port 8765] [--no-browser] [--no-validate]
 
 Поднимает локальный сервер и открывает 3D-граф: записи content/**.json с id = ноды, ссылки = рёбра.
-Корень по умолчанию: content/ рядом с tools/ (та рабочая копия или worktree, откуда запущено).
+Корень по умолчанию: content/ рядом с tools/ (та рабочая копия, откуда запущено).
 """
 import argparse
 import sys

@@ -1,13 +1,13 @@
 @echo off
 rem LR-371: build_player.bat - the player's build in one command: pull main and build lr_game_2d.
-rem Run it in the player's worktree (LivelyRealms-main); every path is taken from where this script
+rem Run it in the player's working copy (LivelyRealms-main); every path is taken from where this script
 rem lies, nothing absolute. Replaces the local update_and_build_main.bat (it pointed at D:\AlteraGame).
 rem
 rem   tools\build_player.bat            close the game, git pull --ff-only, build lr_game_2d
 rem   tools\build_player.bat nopull     build only (no pull)
 rem
-rem The cmake dependencies are fetched once into ..\_deps next to this worktree (shared by all
-rem worktrees of the repo, kept across a fresh build tree). Log: cmake-build-windows\build_player.log.
+rem The cmake dependencies are fetched once into ..\_deps next to this working copy (shared by all
+rem copies of the repo, kept across a fresh build tree). Log: cmake-build-windows\build_player.log.
 setlocal enabledelayedexpansion
 cd /d "%~dp0.."
 set "ROOT=%CD%"
@@ -16,7 +16,7 @@ set "BUILD=%ROOT%\cmake-build-windows"
 set "LOG=%BUILD%\build_player.log"
 
 rem --- the game's exe and DLLs are locked while it runs: close this tree's copy only (a game run
-rem from another worktree stays)
+rem from another copy stays)
 powershell -NoProfile -Command "$p = Get-Process lr_game_2d -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq '%BUILD%\lr_game_2d.exe' }; if ($p) { Write-Output 'closing lr_game_2d.exe'; $p | Stop-Process -Force; Start-Sleep -Seconds 2 }"
 
 if /i not "%~1"=="nopull" (

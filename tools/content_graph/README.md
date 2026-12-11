@@ -8,7 +8,7 @@ tools\content_graph.bat                    # Windows: сервер + брауз�
 python tools/content_graph [--root content] [--port 8765] [--no-browser] [--no-validate]
 ```
 
-Работает с `content/` той рабочей копии или worktree, откуда запущен (`--root` — любой другой).
+Работает с `content/` той рабочей копии, откуда запущен (`--root` — любой другой).
 
 ## Что на экране (LR-267)
 
