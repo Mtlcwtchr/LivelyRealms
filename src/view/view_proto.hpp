@@ -31,7 +31,10 @@ constexpr int kMaxLevel = 6;                    // 64 m .. 4096 m chunks
 constexpr float kHeightStepM = 0.01f;           // a chunk's heights: base + u16 * step
 
 enum class MsgKind : std::uint8_t { hello = 1, chunk = 2, frame = 3 };
-enum class ChunkSection : std::uint8_t { end = 0, heights = 1, ground = 2, nature = 3 };
+enum class ChunkSection : std::uint8_t { end = 0, heights = 1, ground = 2, nature = 3, fields = 4, rivers = 5 };
+// LR-364: the core's world over a chunk: kFieldSamples^2 samples (every 4 cells: 4 * 2^L metres)
+constexpr int kFieldSamples = kChunkCells / 4 + 1;
+constexpr float kDry = -1.0e9f;   // FieldSample::water where there is none
 enum class EntityKind : std::uint8_t { person = 0, beast = 1, object = 2 };
 
 // The fields a frame's record carries (a new entity carries all).
@@ -74,6 +77,27 @@ struct NatureItem {
     std::uint8_t flags = 0;    // 1 flip, 2 snow
 };
 
+// LR-364: the core's world at a point (src/core/world): water, biome, soil, climate
+struct FieldSample {
+    float water = kDry;          // the water's surface, metres (sea 0, a lake's level, a river's), or kDry
+    std::uint8_t biome = 0;      // Chunk::biomeNames
+    std::uint8_t soil = 0;       // Chunk::soilNames
+    std::uint8_t wetness = 0;    // topographic wetness 0..255 (ln(A/tan b) 0..20)
+    std::uint8_t sediment = 0;   // loose deposit, decimetres (alluvium, screes)
+    std::int8_t tempC = 0;       // mean annual temperature
+    std::uint16_t rainMm = 0;    // a year's rain
+};
+
+// LR-364: a river through a chunk: its points from upstream down, one beyond each edge it crosses
+struct RiverVertex {
+    float x = 0, y = 0;          // metres from the chunk's corner (may lie a little outside)
+    float width = 0, depth = 0;  // metres
+    float surface = 0;           // the water's height, metres
+};
+struct RiverLine {
+    std::vector<RiverVertex> points;
+};
+
 struct Chunk {
     std::uint32_t level = 0;
     std::int32_t cx = 0, cy = 0;            // in chunks of this level; corner = c * 64 * 2^level metres
@@ -81,6 +105,9 @@ struct Chunk {
     std::vector<std::uint8_t> ground;        // kChunkCells^2, Hello::groundNames
     std::vector<std::string> natureArt;
     std::vector<NatureItem> nature;
+    std::vector<std::string> biomeNames, soilNames;   // LR-364: for fields
+    std::vector<FieldSample> fields;                  // kFieldSamples^2, row 0 first, or empty
+    std::vector<RiverLine> rivers;
     float sizeM() const { return float(kChunkCells << level); }
 };
 
@@ -323,6 +350,51 @@ inline std::string encodeChunk(const Chunk& c) {
         }
         section(ChunkSection::nature, b);
     }
+    // a water surface in decimetres over -100 m (0: none)
+    auto waterCode = [](float v) {
+        if (v <= kDry * 0.5f) return std::uint16_t(0);
+        const float q = (v + 100.0f) * 10.0f + 0.5f;
+        return std::uint16_t(q < 1 ? 1 : q > 65535.0f ? 65535 : q);
+    };
+    if (c.fields.size() == std::size_t(kFieldSamples) * kFieldSamples) {
+        Writer b;
+        b.var(c.biomeNames.size());
+        for (const auto& s : c.biomeNames) b.str(s);
+        b.var(c.soilNames.size());
+        for (const auto& s : c.soilNames) b.str(s);
+        for (const auto& f : c.fields) {
+            b.u16(waterCode(f.water));
+            b.u8(f.biome);
+            b.u8(f.soil);
+            b.u8(f.wetness);
+            b.u8(f.sediment);
+            b.u8(std::uint8_t(f.tempC));
+            b.u16(f.rainMm);
+        }
+        section(ChunkSection::fields, b);
+    }
+    if (!c.rivers.empty()) {
+        // positions in units of 2^L cm from a corner one chunk out (a point may lie past an edge)
+        const float unit = float(1u << c.level) / 100.0f, span = c.sizeM();
+        auto pos = [&](float v) {
+            const float q = (v + span) / unit + 0.5f;
+            return std::uint16_t(q < 0 ? 0 : q > 65535.0f ? 65535 : q);
+        };
+        Writer b;
+        b.var(c.rivers.size());
+        for (const auto& r : c.rivers) {
+            b.var(r.points.size());
+            for (const auto& p : r.points) {
+                b.u16(pos(p.x));
+                b.u16(pos(p.y));
+                const float wd = p.width * 10.0f + 0.5f, dp = p.depth * 10.0f + 0.5f;
+                b.u16(std::uint16_t(wd > 65535.0f ? 65535 : wd));
+                b.u8(std::uint8_t(dp > 255.0f ? 255 : dp));
+                b.u16(waterCode(p.surface));
+            }
+        }
+        section(ChunkSection::rivers, b);
+    }
     w.u8(std::uint8_t(ChunkSection::end));
     return std::move(w.out);
 }
@@ -337,6 +409,11 @@ inline bool decodeChunk(const std::uint8_t* p, std::size_t n, Chunk& c) {
     c.ground.clear();
     c.natureArt.clear();
     c.nature.clear();
+    c.biomeNames.clear();
+    c.soilNames.clear();
+    c.fields.clear();
+    c.rivers.clear();
+    auto waterOf = [](std::uint16_t v) { return v == 0 ? kDry : float(v) / 10.0f - 100.0f; };
     while (r.ok() && !r.done()) {
         const auto id = ChunkSection(r.u8());
         if (id == ChunkSection::end) break;
@@ -369,6 +446,40 @@ inline bool decodeChunk(const std::uint8_t* p, std::size_t n, Chunk& c) {
                 t.scale = float(s.u8()) / 64.0f;
                 t.flags = s.u8();
                 if (t.art >= c.natureArt.size()) return false;
+            }
+            break;
+        }
+        case ChunkSection::fields: {
+            c.biomeNames.resize(s.count(1));
+            for (auto& a : c.biomeNames) a = s.str();
+            c.soilNames.resize(s.count(1));
+            for (auto& a : c.soilNames) a = s.str();
+            const std::size_t k = std::size_t(kFieldSamples) * kFieldSamples;
+            if (s.left() < k * 9) return false;
+            c.fields.resize(k);
+            for (auto& f : c.fields) {
+                f.water = waterOf(s.u16());
+                f.biome = s.u8();
+                f.soil = s.u8();
+                f.wetness = s.u8();
+                f.sediment = s.u8();
+                f.tempC = std::int8_t(s.u8());
+                f.rainMm = s.u16();
+            }
+            break;
+        }
+        case ChunkSection::rivers: {
+            const float unit = float(1u << c.level) / 100.0f, span = c.sizeM();
+            c.rivers.resize(s.count(1));
+            for (auto& r : c.rivers) {
+                r.points.resize(s.count(9));
+                for (auto& p : r.points) {
+                    p.x = float(s.u16()) * unit - span;
+                    p.y = float(s.u16()) * unit - span;
+                    p.width = float(s.u16()) / 10.0f;
+                    p.depth = float(s.u8()) / 10.0f;
+                    p.surface = waterOf(s.u16());
+                }
             }
             break;
         }

@@ -14,6 +14,7 @@
 #include "sim/nature.hpp"
 #include "sim/relief.hpp"
 #include "sim/world.hpp"
+#include "core/world/world_fields.hpp"
 
 namespace lr::view {
 
@@ -75,6 +76,54 @@ Hello ViewServer::hello(const World& w, int playerId, float normalTicksPerSecond
     return h;
 }
 
+namespace {
+// LR-364: the core's world over a chunk: the fields at every 4th cell, the rivers through it
+void addCoreWorld(const lr::core::world::Fields& f, Chunk& c) {
+    namespace cw = lr::core::world;
+    const int step = 1 << c.level;
+    const double span = c.sizeM(), x0 = double(c.cx) * span, y0 = double(c.cy) * span;
+    for (int b = 0; b < int(cw::Biome::count); ++b) c.biomeNames.push_back(cw::biomeName(cw::Biome(b)));
+    c.soilNames = {"rock", "stony", "loam", "alluvium", "peat", "sand"};
+    c.fields.resize(std::size_t(kFieldSamples) * kFieldSamples);
+    for (int j = 0; j < kFieldSamples; ++j)
+        for (int i = 0; i < kFieldSamples; ++i) {
+            const double x = x0 + i * 4.0 * step, y = y0 + j * 4.0 * step;
+            const int fi = std::clamp(int(x / f.cellM + 0.5), 0, f.n - 1), fj = std::clamp(int(y / f.cellM + 0.5), 0, f.n - 1);
+            const std::size_t k = f.at(fi, fj);
+            FieldSample& s = c.fields[std::size_t(j * kFieldSamples + i)];
+            s.water = f.wet(k) ? f.water[k] : kDry;
+            s.biome = std::uint8_t(f.biome[k]);
+            s.soil = std::uint8_t(f.soil[k]);
+            s.wetness = std::uint8_t(std::clamp(f.sample(f.wetness, x, y) * 12.75f, 0.0f, 255.0f));
+            s.sediment = std::uint8_t(std::clamp(f.sample(f.sediment, x, y) * 10.0f, 0.0f, 255.0f));
+            s.tempC = std::int8_t(std::clamp(std::lround(f.sample(f.temperature, x, y)), -100L, 100L));
+            s.rainMm = std::uint16_t(std::clamp(f.sample(f.rain, x, y), 0.0f, 65535.0f));
+        }
+    // rivers wider than a few cells of this level, the runs of points within a margin of the chunk
+    const double margin = 8.0 * step, minWidth = 0.75 * step;
+    auto inside = [&](const cw::RiverPoint& p) {
+        return p.x >= x0 - margin && p.y >= y0 - margin && p.x <= x0 + span + margin && p.y <= y0 + span + margin;
+    };
+    for (const cw::River& r : f.rivers) {
+        RiverLine line;
+        for (std::size_t q = 0; q < r.points.size(); ++q) {
+            const cw::RiverPoint& p = r.points[q];
+            const bool in = p.width >= minWidth && inside(p);
+            const bool nextIn = q + 1 < r.points.size() && r.points[q + 1].width >= minWidth && inside(r.points[q + 1]);
+            const bool prevIn = q > 0 && r.points[q - 1].width >= minWidth && inside(r.points[q - 1]);
+            if (in || (nextIn && p.width >= minWidth) || prevIn)
+                line.points.push_back({float(p.x - x0), float(p.y - y0), p.width, p.depth, p.surface});
+            else if (line.points.size() >= 2) {
+                c.rivers.push_back(std::move(line));
+                line = RiverLine{};
+            } else
+                line.points.clear();
+        }
+        if (line.points.size() >= 2) c.rivers.push_back(std::move(line));
+    }
+}
+} // namespace
+
 Chunk ViewServer::buildChunk(const World& w, const LandRules& rules, int level, int cx, int cy) {
     Chunk c;
     c.level = std::uint32_t(level);
@@ -106,6 +155,7 @@ Chunk ViewServer::buildChunk(const World& w, const LandRules& rules, int level, 
                 c.ground[std::size_t(y * kChunkCells + x)] =
                     std::uint8_t(client2d::groundAt(w, *rules.ground, x0 + x * step + step / 2, y0 + y * step + step / 2));
     }
+    if (const auto* cf = w.map().coreFields.get()) addCoreWorld(*cf, c);   // LR-364
     if (level == 0 && rules.nature) {
         const auto gone = sim::natureGoneIn(w, x0, y0, x0 + kChunkCells, y0 + kChunkCells);
         auto isGone = [&gone](float x, float y) {
