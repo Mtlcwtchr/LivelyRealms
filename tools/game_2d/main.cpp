@@ -1388,6 +1388,8 @@ int main(int argc, char** argv) {
         app.text.lang = loc.hasLanguage(lang) ? lang : loc.base();
         app.content = &content;
         app.baseCfg = loadJsonFile(worldFile);
+        // LR-364: the game's worlds are the core's (land, water, climate, biomes); tests keep the quick map
+        if (!app.baseCfg.contains("core_world")) app.baseCfg["core_world"] = true;
         app.saveDir = c2::saveDir2d();
         loadClientData(app);
         // LR-201: the settlements' people find the trees, stones and grass the window draws (the same placement)

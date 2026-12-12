@@ -291,6 +291,10 @@ endif() # NOT LR_SIM_ONLY
 # The sim makes its relief with them.
 add_library(lr_terrain_gen STATIC src/sim/terrain_gen.cpp)
 target_include_directories(lr_terrain_gen PUBLIC src)
+# LR-364: the core's world - tectonics, erosion, climate, water, biomes, soils (doc/design/core_worldgen.md)
+add_library(lr_core_world STATIC src/core/world/landform.cpp src/core/world/environment.cpp)
+target_include_directories(lr_core_world PUBLIC src)
+target_link_libraries(lr_core_world PUBLIC lr_terrain_gen)
 
 add_library(lr_sim STATIC
         src/sim/history/histgen.cpp
@@ -427,7 +431,7 @@ add_library(lr_sim STATIC
         src/sim/caravan.cpp
         src/sim/nature.cpp)
 target_include_directories(lr_sim PUBLIC src)
-target_link_libraries(lr_sim PUBLIC nlohmann_json lr_combat lr_terrain_gen PRIVATE asr_warnings)
+target_link_libraries(lr_sim PUBLIC nlohmann_json lr_combat lr_terrain_gen lr_core_world PRIVATE asr_warnings)
 
 # lr_combat - combat core (gdd/combat/COMBAT_CORE_SPEC_v0.1.md): a port of
 # the combat_sim.py prototype, numbers from content/combat/*.json, deterministic
@@ -921,7 +925,7 @@ if(ASR_BUILD_TESTS)
     target_sources(lr_sim_tests PRIVATE tests/test_lr_balance.cpp)          # LR-237/LR-218
     target_sources(lr_sim_tests PRIVATE tests/test_lr_ranged.cpp)           # LR-234
     target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_crops.cpp)   # AL-112
-    target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_relief.cpp tests/test_lr_sim_terrain_gen.cpp)  # LR-156
+    target_sources(lr_sim_tests PRIVATE tests/test_lr_client2d_relief.cpp tests/test_lr_sim_terrain_gen.cpp tests/test_lr_core_world.cpp)  # LR-156, LR-364
     target_sources(lr_sim_tests PRIVATE tests/test_lr_need_tiers.cpp)       # LR-140
     target_sources(lr_sim_tests PRIVATE tests/test_lr_build3d.cpp)          # LR-242
     target_sources(lr_sim_tests PRIVATE tests/test_lr_pawn3d.cpp)           # LR-250
