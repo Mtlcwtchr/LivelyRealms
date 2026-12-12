@@ -353,22 +353,22 @@ void biomesAndSoils(const Settings& s, Fields& f) {
             } else if (nearSea[k] && f.height[k] < 3.0f && slope < 0.15) {
                 b = Biome::beach;
                 so = Soil::sand;
-            } else if (T < -2.0) {   // the lasting snow (a year's mean under ~-2): on what is not a cliff
-                b = slope > 0.6 ? Biome::rock : Biome::snow;
+            } else if (T < -2.5) {   // the lasting snow (a year's mean under ~-3, the Alps' snow line): it clings up to ~50 degrees, walls stay bare
+                b = slope > 1.2 ? Biome::rock : Biome::snow;
                 so = Soil::rock;
-            } else if (slope > talusSoft * 0.85) {
+            } else if (slope > std::max(0.95, talusSoft * 0.85)) {   // bare rock from ~44 degrees: under it, scree and turf
                 b = Biome::rock;
                 so = Soil::rock;
             } else if (twi > 12.0 && slope < 0.04 && T > -1.0 && P > 600.0) {
                 b = Biome::marsh;
                 so = Soil::peat;
-            } else if (T < 1.5) {
+            } else if (T < -0.5) {   // above the tree line
                 b = slope > 0.3 ? Biome::alpine : Biome::tundra;
             } else if (P < 200.0) {
                 b = T > 14.0 ? Biome::desert : Biome::steppe;
             } else if (P < 380.0) {
                 b = T > 12.0 ? Biome::steppe : Biome::meadow;   // a dry north is grassland, not a steppe
-            } else if (T < 7.0) {   // the mountain forest belt: spruce, fir, pine
+            } else if (T < 6.0) {   // the mountain and northern forest belt: spruce, fir, pine
                 b = Biome::conifer;
             } else {
                 // a warm, drier south is open land with groves (a Mediterranean meadow, the tint says how dry),

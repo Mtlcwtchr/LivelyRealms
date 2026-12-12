@@ -30,10 +30,19 @@ double Relief::coarseAt(Vec2 p) const {
     const double fi = std::clamp(p.x / spacing, 0.0, double(n - 1)), fj = std::clamp(p.y / spacing, 0.0, double(n - 1));
     const int i = std::min(int(fi), n - 2), j = std::min(int(fj), n - 2);
     const double tx = fi - i, ty = fj - j;
-    auto h = [&](int a, int b) { return double(heights[std::size_t(b) * std::size_t(n) + std::size_t(a)]); };
-    const double a = h(i, j) + (h(i + 1, j) - h(i, j)) * tx;
-    const double b = h(i, j + 1) + (h(i + 1, j + 1) - h(i, j + 1)) * tx;
-    return a + (b - a) * ty;
+    auto h = [&](int a, int b) {
+        a = std::clamp(a, 0, n - 1), b = std::clamp(b, 0, n - 1);
+        return double(heights[std::size_t(b) * std::size_t(n) + std::size_t(a)]);
+    };
+    // Catmull-Rom (through the grid's points, smooth across them): bilinear drew the grid's cells as facets,
+    // a crease along every line of a 16 m grid on the land
+    auto cr = [](double p0, double p1, double p2, double p3, double t) {
+        return p1 + 0.5 * t * (p2 - p0 + t * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3 + t * (3.0 * (p1 - p2) + p3 - p0)));
+    };
+    double row[4];
+    for (int q = 0; q < 4; ++q)
+        row[q] = cr(h(i - 1, j - 1 + q), h(i, j - 1 + q), h(i + 1, j - 1 + q), h(i + 2, j - 1 + q), tx);
+    return cr(row[0], row[1], row[2], row[3], ty);
 }
 
 double Relief::heightAt(Vec2 p) const {
