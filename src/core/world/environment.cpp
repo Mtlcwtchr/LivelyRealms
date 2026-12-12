@@ -353,25 +353,27 @@ void biomesAndSoils(const Settings& s, Fields& f) {
             } else if (nearSea[k] && f.height[k] < 3.0f && slope < 0.15) {
                 b = Biome::beach;
                 so = Soil::sand;
-            } else if (T < -4.0) {
-                b = slope > 0.5 ? Biome::rock : Biome::snow;
+            } else if (T < -2.0) {   // the lasting snow (a year's mean under ~-2): on what is not a cliff
+                b = slope > 0.6 ? Biome::rock : Biome::snow;
                 so = Soil::rock;
             } else if (slope > talusSoft * 0.85) {
                 b = Biome::rock;
                 so = Soil::rock;
-            } else if (twi > 13.0 && slope < 0.03 && T > -1.0) {
+            } else if (twi > 12.0 && slope < 0.04 && T > -1.0 && P > 600.0) {
                 b = Biome::marsh;
                 so = Soil::peat;
-            } else if (T < 0.5) {
+            } else if (T < 1.5) {
                 b = slope > 0.3 ? Biome::alpine : Biome::tundra;
-            } else if (P < 280.0) {
-                b = T > 12.0 ? Biome::desert : Biome::steppe;
-            } else if (P < 520.0) {
-                b = T > 5.0 ? Biome::steppe : Biome::meadow;
-            } else if (T < 4.5) {
+            } else if (P < 200.0) {
+                b = T > 14.0 ? Biome::desert : Biome::steppe;
+            } else if (P < 380.0) {
+                b = T > 12.0 ? Biome::steppe : Biome::meadow;   // a dry north is grassland, not a steppe
+            } else if (T < 7.0) {   // the mountain forest belt: spruce, fir, pine
                 b = Biome::conifer;
             } else {
-                b = P > 650.0 ? Biome::forest : Biome::meadow;
+                // a warm, drier south is open land with groves (a Mediterranean meadow, the tint says how dry),
+                // not a steppe; the wetter and cooler, the more of it is forest
+                b = P > 600.0 + 25.0 * std::max(0.0, double(T) - 10.0) ? Biome::forest : Biome::meadow;
             }
             if (so == Soil::loam) {
                 if (depth < 0.15) so = Soil::rock;
