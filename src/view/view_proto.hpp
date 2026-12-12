@@ -79,7 +79,7 @@ struct NatureItem {
 
 // LR-364: the core's world at a point (src/core/world): water, biome, soil, climate
 struct FieldSample {
-    float water = kDry;          // the water's surface, metres (sea 0, a lake's level, a river's), or kDry
+    float water = kDry;          // still water's surface, metres (sea 0, a lake's level), or kDry
     std::uint8_t biome = 0;      // Chunk::biomeNames
     std::uint8_t soil = 0;       // Chunk::soilNames
     std::uint8_t wetness = 0;    // topographic wetness 0..255 (ln(A/tan b) 0..20)
@@ -471,9 +471,9 @@ inline bool decodeChunk(const std::uint8_t* p, std::size_t n, Chunk& c) {
         case ChunkSection::rivers: {
             const float unit = float(1u << c.level) / 100.0f, span = c.sizeM();
             c.rivers.resize(s.count(1));
-            for (auto& r : c.rivers) {
-                r.points.resize(s.count(9));
-                for (auto& p : r.points) {
+            for (auto& line : c.rivers) {
+                line.points.resize(s.count(9));
+                for (auto& p : line.points) {
                     p.x = float(s.u16()) * unit - span;
                     p.y = float(s.u16()) * unit - span;
                     p.width = float(s.u16()) / 10.0f;

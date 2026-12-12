@@ -258,6 +258,21 @@ World makeTestWorld(const Content& content, const Json& cfg, std::uint64_t seedO
                     const double hx = f.sample(f.height, c.x + 80, c.y) - f.sample(f.height, c.x - 80, c.y);
                     const double hy = f.sample(f.height, c.x, c.y + 80) - f.sample(f.height, c.x, c.y - 80);
                     if (std::hypot(hx, hy) / 160.0 > 0.07 || f.sample(f.temperature, c.x, c.y) < 3.0f) continue;
+                    // not in a lake's bowl: no still water within the village's reach that stands above
+                    // its ground (the village's flat would lie under it)
+                    const float ground = f.sample(f.height, c.x, c.y);
+                    bool drowned = false;
+                    for (double oy = -250; oy <= 250 && !drowned; oy += 25)
+                        for (double ox = -250; ox <= 250; ox += 25) {
+                            const int fi = std::clamp(int((c.x + ox) / f.cellM + 0.5), 0, f.n - 1);
+                            const int fj = std::clamp(int((c.y + oy) / f.cellM + 0.5), 0, f.n - 1);
+                            const std::size_t k = f.at(fi, fj);
+                            if (f.wet(k) && (f.lakeOf[k] >= 0 || f.water[k] <= 0.01f) && f.water[k] > ground - 3.0f) {
+                                drowned = true;
+                                break;
+                            }
+                        }
+                    if (drowned) continue;
                 }
                 bool nearWater = !river;
                 // The window (radius 3) is wider than the scan margin (2):

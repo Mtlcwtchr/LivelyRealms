@@ -121,3 +121,39 @@ TEST(core_world_full_size_is_made_in_seconds) {
     CHECK(f.n == 1024);
     CHECK(t.total < 12.0);
 }
+
+// LR-364: a game world made from the core's: its map, relief and village come from the fields, and
+// the village never stands in a lake's bowl (its flat would lie under the water)
+#include "sim/content.hpp"
+#include "sim/data_fs.hpp"
+#include "sim/relief.hpp"
+#include "sim/world.hpp"
+#include "sim/worldgen.hpp"
+
+TEST(core_world_game_world_and_a_dry_village) {
+    using namespace lr::sim;
+    const std::string root = LR_SIM_SOURCE_DIR;
+    static const Content content = Content::load(root + "/content/ai");
+    Json cfg = loadJsonFile(root + "/content/sim/test_world.json");
+    cfg["core_world"] = true;
+    for (const std::uint64_t seed : {7ull, 11ull}) {
+        World w = makeTestWorld(content, cfg, seed);
+        const MapGrid& m = w.map();
+        CHECK(m.coreFields != nullptr);
+        if (!m.coreFields) continue;
+        const cw::Fields& f = *m.coreFields;
+        CHECK(m.relief.contains("core"));
+        int water = 0;
+        for (auto v : m.water) water += v;
+        CHECK(water > 0 && water < int(m.water.size()) / 2);
+        const Vec2 c = w.settlements().begin()->second.center;
+        const double ground = relief(w) ? relief(w)->heightAt(c) : 0.0;
+        for (double oy = -250; oy <= 250; oy += 25)
+            for (double ox = -250; ox <= 250; ox += 25) {
+                const int fi = std::clamp(int((c.x + ox) / f.cellM + 0.5), 0, f.n - 1);
+                const int fj = std::clamp(int((c.y + oy) / f.cellM + 0.5), 0, f.n - 1);
+                const std::size_t k = f.at(fi, fj);
+                if (f.wet(k) && (f.lakeOf[k] >= 0 || f.water[k] <= 0.01f)) CHECK(f.water[k] < ground);
+            }
+    }
+}

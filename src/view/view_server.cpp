@@ -91,7 +91,8 @@ void addCoreWorld(const lr::core::world::Fields& f, Chunk& c) {
             const int fi = std::clamp(int(x / f.cellM + 0.5), 0, f.n - 1), fj = std::clamp(int(y / f.cellM + 0.5), 0, f.n - 1);
             const std::size_t k = f.at(fi, fj);
             FieldSample& s = c.fields[std::size_t(j * kFieldSamples + i)];
-            s.water = f.wet(k) ? f.water[k] : kDry;
+            // still water only (the sea, lakes): a river's surface comes with its line
+            s.water = f.wet(k) && (f.lakeOf[k] >= 0 || f.water[k] <= 0.01f) ? f.water[k] : kDry;
             s.biome = std::uint8_t(f.biome[k]);
             s.soil = std::uint8_t(f.soil[k]);
             s.wetness = std::uint8_t(std::clamp(f.sample(f.wetness, x, y) * 12.75f, 0.0f, 255.0f));
