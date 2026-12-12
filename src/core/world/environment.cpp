@@ -136,10 +136,13 @@ void hydrology(const Settings& s, Fields& f) {
         std::vector<std::uint8_t> seen(nn, 0);
         using Item = std::pair<float, std::uint32_t>;
         std::priority_queue<Item, std::vector<Item>, std::greater<Item>> open;
+        bool sea = false;
+        for (std::size_t k = 0; k < nn && !sea; ++k) sea = f.wet(k);
         for (int j = 0; j < n; ++j)
             for (int i = 0; i < n; ++i) {
                 const std::size_t k = f.at(i, j);
-                if (i == 0 || j == 0 || i == n - 1 || j == n - 1 || f.wet(k)) {
+                // the lakes spill to the sea (a land edge only where there is none), as the rivers run
+                if (sea ? f.wet(k) : (i == 0 || j == 0 || i == n - 1 || j == n - 1)) {
                     seen[k] = 1;
                     open.emplace(level[k], std::uint32_t(k));
                 }
@@ -232,8 +235,16 @@ void hydrology(const Settings& s, Fields& f) {
         std::int64_t k = std::int64_t(head);
         while (k >= 0) {
             const std::size_t c = std::size_t(k);
-            if (riverOf[c] >= 0) {   // joins a river already traced
+            if (riverOf[c] >= 0) {   // joins a river already traced: ends on its bed
                 r.into = riverOf[c];
+                RiverPoint p;
+                p.x = float(double(c % std::size_t(n)) * f.cellM);
+                p.y = float(double(c / std::size_t(n)) * f.cellM);
+                p.q = f.discharge[c];
+                p.width = r.points.empty() ? 1.5f : r.points.back().width;
+                p.depth = r.points.empty() ? 0.3f : r.points.back().depth;
+                p.surface = std::min(surface, f.height[c]);
+                r.points.push_back(p);
                 break;
             }
             const float q = f.discharge[c];
@@ -251,6 +262,47 @@ void hydrology(const Settings& s, Fields& f) {
             k = down(c);
         }
         if (r.points.size() >= 2) f.rivers.push_back(std::move(r));
+    }
+    // the traced lines follow 8 directions: smooth them (Chaikin, twice) and let them wander a little
+    // (meanders a few widths across, a dozen widths long), quiet at both ends so they still meet
+    for (std::size_t id = 0; id < f.rivers.size(); ++id) {
+        std::vector<RiverPoint>& pts = f.rivers[id].points;
+        for (int pass = 0; pass < 2 && pts.size() >= 3; ++pass) {
+            std::vector<RiverPoint> out;
+            out.reserve(pts.size() * 2);
+            out.push_back(pts.front());
+            for (std::size_t i = 0; i + 1 < pts.size(); ++i) {
+                auto mix = [](const RiverPoint& a, const RiverPoint& b, float t) {
+                    RiverPoint m;
+                    m.x = a.x + (b.x - a.x) * t, m.y = a.y + (b.y - a.y) * t;
+                    m.width = a.width + (b.width - a.width) * t, m.depth = a.depth + (b.depth - a.depth) * t;
+                    m.surface = a.surface + (b.surface - a.surface) * t, m.q = a.q + (b.q - a.q) * t;
+                    return m;
+                };
+                if (i > 0) out.push_back(mix(pts[i], pts[i + 1], 0.25f));
+                if (i + 2 < pts.size()) out.push_back(mix(pts[i], pts[i + 1], 0.75f));
+            }
+            out.push_back(pts.back());
+            pts.swap(out);
+        }
+        if (pts.size() < 3) continue;
+        const double phase = double((s.seed * 2654435761ull + id * 40503ull) % 6283) / 1000.0;
+        std::vector<double> along(pts.size(), 0.0);
+        for (std::size_t i = 1; i < pts.size(); ++i)
+            along[i] = along[i - 1] + std::hypot(double(pts[i].x - pts[i - 1].x), double(pts[i].y - pts[i - 1].y));
+        const double total = along.back();
+        std::vector<RiverPoint> moved = pts;
+        for (std::size_t i = 1; i + 1 < pts.size(); ++i) {
+            const double w = pts[i].width;
+            const double amp = std::clamp(2.0 * w, 3.0, 28.0), wave = std::clamp(14.0 * w, 60.0, 420.0);
+            const double ends = std::min(1.0, std::min(along[i], total - along[i]) / (3.0 * f.cellM + wave * 0.25));
+            const double t = along[i] / wave * 6.28318530718 + phase;
+            const double off = amp * ends * (0.7 * std::sin(t) + 0.3 * std::sin(2.3 * t + 1.7 * phase));
+            const double dx = pts[i + 1].x - pts[i - 1].x, dy = pts[i + 1].y - pts[i - 1].y, l = std::max(1e-6, std::hypot(dx, dy));
+            moved[i].x = float(pts[i].x - dy / l * off);
+            moved[i].y = float(pts[i].y + dx / l * off);
+        }
+        pts.swap(moved);
     }
 }
 

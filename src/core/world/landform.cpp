@@ -32,11 +32,21 @@ struct Routing {
     std::vector<float> filled;
 };
 
-bool outlet(const Fields& f, int i, int j, std::size_t k) {
-    return i == 0 || j == 0 || i == f.n - 1 || j == f.n - 1 || f.height[k] < 0.0f;
+// the sea is the base level; with no sea, the map's edge. A land edge beside a sea is no outlet: the
+// land drains to its sea (water leaving by a land edge would keep every river a brook)
+bool anySea(const Fields& f) {
+    for (const float h : f.height)
+        if (h < 0.0f) return true;
+    return false;
+}
+bool outlet(const Fields& f, bool sea, int i, int j, std::size_t k) {
+    return f.height[k] < 0.0f || (!sea && (i == 0 || j == 0 || i == f.n - 1 || j == f.n - 1));
 }
 
-Routing routeCells(const Fields& f) {
+// salt 0: each cell's steepest receiver. Otherwise one of its downhill neighbours by chance, weighted by
+// the slope (a stochastic D8, as in Cordonnier et al.): over the passes of the erosion the channels
+// stop running along the grid's 8 directions and wander as valleys do
+Routing routeCells(const Fields& f, std::uint64_t salt = 0) {
     const int n = f.n;
     const std::size_t nn = std::size_t(n) * std::size_t(n);
     Routing r;
@@ -47,10 +57,11 @@ Routing routeCells(const Fields& f) {
     std::vector<std::uint8_t> seen(nn, 0);
     using Item = std::pair<float, std::uint32_t>;
     std::priority_queue<Item, std::vector<Item>, std::greater<Item>> open;
+    const bool sea = anySea(f);
     for (int j = 0; j < n; ++j)
         for (int i = 0; i < n; ++i) {
             const std::size_t k = f.at(i, j);
-            if (outlet(f, i, j, k)) {
+            if (outlet(f, sea, i, j, k)) {
                 seen[k] = 1;
                 open.emplace(r.filled[k], std::uint32_t(k));
             }
@@ -73,16 +84,34 @@ Routing routeCells(const Fields& f) {
     const float diag = float(std::sqrt(2.0) * f.cellM), side = float(f.cellM);
     for (const std::uint32_t k : r.order) {
         const int i = int(k % std::uint32_t(n)), j = int(k / std::uint32_t(n));
-        if (outlet(f, i, j, k)) continue;
-        float best = 0;
+        if (outlet(f, sea, i, j, k)) continue;
+        float best = 0, sum = 0;
+        float slopes[8] = {};
         for (int d = 0; d < 8; ++d) {
-            const std::size_t q = f.at(i + kDi[d], j + kDj[d]);
+            const int a = i + kDi[d], b = j + kDj[d];
+            if (a < 0 || b < 0 || a >= n || b >= n) continue;
+            const std::size_t q = f.at(a, b);
             const float l = (d & 1) ? diag : side;
             const float s = (r.filled[k] - r.filled[q]) / l;
+            if (s > 0) slopes[d] = s, sum += s;
             if (s > best) {
                 best = s;
                 r.rec[k] = std::int32_t(q);
                 r.dist[k] = l;
+            }
+        }
+        if (salt != 0 && sum > 0) {
+            std::uint64_t h = (std::uint64_t(k) + 1) * 0x9E3779B97F4A7C15ull ^ salt * 0xC2B2AE3D27D4EB4Full;
+            h ^= h >> 31, h *= 0xBF58476D1CE4E5B9ull, h ^= h >> 29;
+            float pick = float(double(h >> 11) * (1.0 / 9007199254740992.0)) * sum;
+            for (int d = 0; d < 8; ++d) {
+                if (slopes[d] <= 0) continue;
+                pick -= slopes[d];
+                if (pick <= 0) {
+                    r.rec[k] = std::int32_t(f.at(i + kDi[d], j + kDj[d]));
+                    r.dist[k] = (d & 1) ? diag : side;
+                    break;
+                }
             }
         }
     }
@@ -98,11 +127,15 @@ void accumulate(Fields& f, const Routing& r, const std::vector<float>* rain) {
     f.area.assign(nn, 0.0f);
     f.discharge.assign(nn, 0.0f);
     std::vector<double> a(nn, 0.0), q(nn, 0.0);
+    const std::size_t inflow = f.inflowArea > 0 && f.inflowX >= 0
+        ? f.at(std::clamp(int(f.inflowX / f.cellM + 0.5), 0, n - 1), std::clamp(int(f.inflowY / f.cellM + 0.5), 0, n - 1))
+        : nn;
     const float diag = float(std::sqrt(2.0) * f.cellM), side = float(f.cellM);
     for (auto it = r.order.rbegin(); it != r.order.rend(); ++it) {
         const std::uint32_t k = *it;
         a[k] += cellA;
         q[k] += cellA * (rain ? double((*rain)[k]) : 800.0) * 1e-3 / kSecPerYr;
+        if (k == inflow) a[k] += f.inflowArea, q[k] += f.inflowQ;
         f.area[k] = float(a[k]);
         f.discharge[k] = float(q[k]);
         if (r.rec[k] < 0) continue;
@@ -155,6 +188,16 @@ void tectonics(const Settings& s, Fields& f, std::vector<float>& uplift) {
     const double reach = two ? 1.0 - std::sqrt(std::max(0.0, 1.0 - s.seaShare)) : s.seaShare;
     // strata: hard and soft beds along a dipping plane, for ledges and mesas
     const double dipA = double((s.seed >> 8) % 360) * 3.14159265358979 / 180.0;
+    // a river from beyond the map enters on the side across from the sea, somewhere along its middle
+    if (s.inflowKm2 > 0) {
+        const double along = s.sizeM * (0.3 + 0.4 * double((s.seed >> 12) % 1000) / 999.0);
+        const double edge = s.sizeM - f.cellM * 0.5;
+        const int far = (side + 2) % 4;   // fromSide: 0 x=0, 1 y=0, 2 x=max, 3 y=max
+        f.inflowX = far == 0 ? 0.0 : far == 2 ? edge : along;
+        f.inflowY = far == 1 ? 0.0 : far == 3 ? edge : along;
+        f.inflowArea = s.inflowKm2 * 1e6;
+        f.inflowQ = f.inflowArea * s.rainMmYr * 1e-3 / kSecPerYr;   // as the rain on the map runs off (accumulate)
+    }
     for (int j = 0; j < n; ++j)
         for (int i = 0; i < n; ++i) {
             const std::size_t k = f.at(i, j);
@@ -171,7 +214,7 @@ void tectonics(const Settings& s, Fields& f, std::vector<float>& uplift) {
                                 (0.55 + 0.45 * noise(x, y, 7000, 2, false, s.seed, 41)) * smooth01(0.0, 0.12, coast);
             // basins (broad lowlands that barely rise: plains and floodplains) and uplands between them
             const double basin = smooth01(-0.15, 0.25, noise(x, y, 4200, 3, false, s.seed, 91));
-            const double plains = s.lowlandUplift * (0.08 + 0.92 * basin) *
+            const double plains = s.lowlandUplift * (0.35 + 0.65 * basin) *
                                   (0.5 + 1.0 * (0.5 + 0.5 * noise(x, y, 1700, 3, false, s.seed, 81)));
             // the coastal plain rises gently from the shore; ranges stand back from it
             const double up = coast < 0 ? 0.0 : (plains * smooth01(0.0, 0.18, coast) + (1.0 - s.lowlandUplift) * std::max(0.0, belt));
@@ -215,7 +258,7 @@ void erode(const Settings& s, Fields& f, const std::vector<float>& uplift, doubl
     const double diffRate = std::min(0.2, dt * s.kd / dx2 / diffSub);
     std::vector<float> next;
     for (int step = 0; step < steps; ++step) {
-        const Routing r = routeCells(f);
+        const Routing r = routeCells(f, s.seed * 1315423911ull + std::uint64_t(f.n) * 7919ull + std::uint64_t(step) + 1);
         accumulate(f, r, rain);
         // stream power, implicit along each cell's receiver (Braun & Willett 2013), outlets fixed
         for (const std::uint32_t k : r.order) {

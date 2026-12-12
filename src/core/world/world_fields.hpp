@@ -37,6 +37,7 @@ struct Settings {
     double rainMmYr = 900.0;    // brought by the wind off the sea
     double orographic = 1.0;    // how much a rise wrings out of the air
     // hydrology
+    double inflowKm2 = 900.0;   // a river from beyond the map: its catchment there, entering on the land side
     double riverQ = 0.08;       // m^3/s: a cell with more is a stream or river
     double evaporationMmYr = 700.0;
 };
@@ -85,6 +86,8 @@ struct Fields {
     std::vector<std::int32_t> lakeOf;   // index into lakes, -1
     std::vector<Lake> lakes;
     std::vector<River> rivers;
+    // a river from beyond the map enters here (tectonics sets it): its catchment there, m^2 and m^3/s
+    double inflowX = -1, inflowY = -1, inflowArea = 0, inflowQ = 0;
 
     std::size_t at(int i, int j) const { return std::size_t(j) * std::size_t(n) + std::size_t(i); }
     bool wet(std::size_t k) const { return water[k] > -1e8f; }
