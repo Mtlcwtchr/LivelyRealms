@@ -101,6 +101,7 @@ std::shared_ptr<const lr::core::world::Fields> makeCoreWorld(const Json& spec, d
     c.seed = spec.value("seed", std::uint64_t{1});
     c.sizeM = sizeM;
     c.samples = std::clamp(int(num(spec, "samples", 1024)), 64, 2048);
+    c.island = spec.value("island", c.island);
     c.seaShare = num(spec, "sea_share", c.seaShare);
     c.beltShare = num(spec, "belt_share", c.beltShare);
     c.upliftMmYr = num(spec, "uplift_mm_yr", c.upliftMmYr);

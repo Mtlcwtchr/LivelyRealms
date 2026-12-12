@@ -212,8 +212,12 @@ void tectonics(const Settings& s, Fields& f, std::vector<float>& uplift) {
     const double reach = two ? 1.0 - std::sqrt(std::max(0.0, 1.0 - s.seaShare)) : s.seaShare;
     // strata: hard and soft beds along a dipping plane, for ledges and mesas
     const double dipA = double((s.seed >> 8) % 360) * 3.14159265358979 / 180.0;
+    // the shapes grow with the world, slower than it (a bigger world has more ranges, not just wider ones)
+    const double grow = std::sqrt(std::max(1.0, s.sizeM / 12000.0));
+    // an island: its outline from a warped ellipse, its far side to the map's edge kept as sea
+    const double islandA = double((s.seed >> 20) % 360) * 3.14159265358979 / 180.0;
     // a river from beyond the map enters on the side across from the sea, somewhere along its middle
-    if (s.inflowKm2 > 0) {
+    if (s.inflowKm2 > 0 && !s.island) {
         const double along = s.sizeM * (0.3 + 0.4 * double((s.seed >> 12) % 1000) / 999.0);
         const double edge = s.sizeM - f.cellM * 0.5;
         const int far = (side + 2) % 4;   // fromSide: 0 x=0, 1 y=0, 2 x=max, 3 y=max
@@ -230,14 +234,25 @@ void tectonics(const Settings& s, Fields& f, std::vector<float>& uplift) {
             const double fromSide[4] = {u, v, 1 - u, 1 - v};
             double t = fromSide[side];
             if (two) t = std::min(t, fromSide[(side + 1) % 4]);
-            const double coast = t - reach + 0.07 * noise(x, y, 2600, 4, false, s.seed, 11);
-            const double wx = x + 1100 * noise(x, y, 3800, 3, false, s.seed, 21);
-            const double wy = y + 1100 * noise(x, y, 3800, 3, false, s.seed, 22);
-            const double ridge = noise(wx, wy, 5200, 4, true, s.seed, 31);   // 0..1, high along lines
+            double coast = t - reach + 0.07 * noise(x, y, 2600, 4, false, s.seed, 11);
+            if (s.island) {
+                // an ellipse 1.45:1 turned by the seed, warped twice: capes, bays, a ragged shore; ~seaShare
+                // of the map's area left to the sea (the corners and a margin all round)
+                const double cu = u - 0.5 + 0.13 * noise(x, y, 11000 * grow, 3, false, s.seed, 13),
+                             cv = v - 0.5 + 0.13 * noise(x, y, 11000 * grow, 3, false, s.seed, 14);
+                const double ra = cu * std::cos(islandA) + cv * std::sin(islandA), rb = -cu * std::sin(islandA) + cv * std::cos(islandA);
+                const double r = std::sqrt(ra * ra / (1.2 * 1.2) + rb * rb / (0.83 * 0.83));
+                const double edgeR = std::sqrt((1.0 - s.seaShare) / 3.14159265358979);
+                coast = (edgeR - r) * 0.9 + 0.09 * noise(x, y, 4200 * grow, 4, false, s.seed, 11) +
+                        0.02 * noise(x, y, 700, 3, false, s.seed, 12);
+            }
+            const double wx = x + 1100 * grow * noise(x, y, 3800 * grow, 3, false, s.seed, 21);
+            const double wy = y + 1100 * grow * noise(x, y, 3800 * grow, 3, false, s.seed, 22);
+            const double ridge = noise(wx, wy, 5200 * grow, 4, true, s.seed, 31);   // 0..1, high along lines
             const double belt = smooth01(1.0 - s.beltShare, 1.0 - s.beltShare * 0.35, ridge) *
-                                (0.55 + 0.45 * noise(x, y, 7000, 2, false, s.seed, 41)) * smooth01(0.0, 0.12, coast);
+                                (0.55 + 0.45 * noise(x, y, 7000 * grow, 2, false, s.seed, 41)) * smooth01(0.0, 0.12, coast);
             // basins (broad lowlands that barely rise: plains and floodplains) and uplands between them
-            const double basin = smooth01(-0.15, 0.25, noise(x, y, 4200, 3, false, s.seed, 91));
+            const double basin = smooth01(-0.15, 0.25, noise(x, y, 4200 * grow, 3, false, s.seed, 91));
             const double plains = s.lowlandUplift * (0.35 + 0.65 * basin) *
                                   (0.5 + 1.0 * (0.5 + 0.5 * noise(x, y, 1700, 3, false, s.seed, 81)));
             // the coastal plain rises gently from the shore; ranges stand back from it

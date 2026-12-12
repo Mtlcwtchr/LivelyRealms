@@ -19,6 +19,7 @@ struct Settings {
     double sizeM = 12000.0;     // a side of the (square) world
     int samples = 1024;         // fields a side; the solve runs coarse -> fine up to this
     // tectonics
+    bool island = false;        // the sea all round (an island), not along one or two sides
     double seaShare = 0.22;     // of the map under the sea (along one or two coasts)
     double beltShare = 0.35;    // of the land in mountain belts
     double upliftMmYr = 1.2;    // in the belts' cores; the lowland a fraction of it

@@ -179,6 +179,13 @@ World makeTestWorld(const Content& content, const Json& cfg, std::uint64_t seedO
         if (cw.is_object()) data::mergeJson(spec, cw);
         spec.erase("_doc");
         spec["seed"] = hashCombine(seed, hashStr("core_world"));
+        // the core's world may be bigger than the old map (an island of 32 km): the map grows with it
+        if (spec.contains("size_m")) {
+            m.sizeM = std::clamp(spec.value("size_m", m.sizeM), 8000.0, 48000.0);
+            m.w = m.h = static_cast<int>(m.sizeM / m.cellM);
+            m.biome.assign(static_cast<size_t>(m.w * m.h), static_cast<std::uint8_t>(iMeadow));
+            m.water.assign(static_cast<size_t>(m.w * m.h), 0);
+        }
         m.coreFields = makeCoreWorld(spec, m.sizeM);
         if (m.coreFields) m.coreSpec = spec;
     }
