@@ -19,6 +19,9 @@ namespace lr::sim {
 
 class World;
 struct MapGrid;
+} // namespace lr::sim
+namespace lr::core::world { struct Fields; }
+namespace lr::sim {
 
 // Level ground around a settlement: within `r` the height is `h`, back to the
 // land over `fall` metres beyond it.
@@ -58,6 +61,9 @@ int reliefLevelAt(const World& w, Vec2 p);       // 0 on a flat world
 // cfg "relief": false leaves the world flat) and the settlements' flats into
 // MapGrid::relief, then the heights.
 void makeRelief(World& w, const Json& cfg);
+// LR-364: the core's world for a map of sizeM from its settings (content/world/core_world.json with
+// "seed"); null when they say "enabled": false.
+std::shared_ptr<const lr::core::world::Fields> makeCoreWorld(const Json& spec, double sizeM);
 // The heights from MapGrid::relief (on load); an empty spec clears them.
 void buildRelief(MapGrid& m);
 

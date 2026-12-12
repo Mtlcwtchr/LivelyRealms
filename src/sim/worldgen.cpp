@@ -4,6 +4,7 @@
 #include "sim/worldgen.hpp"
 #include "sim/regional.hpp"
 #include "sim/relief.hpp"
+#include "core/world/world_fields.hpp"
 #include "sim/data_fs.hpp"
 #include "sim/village_life.hpp"
 #include "sim/ai.hpp"
@@ -170,6 +171,51 @@ World makeTestWorld(const Content& content, const Json& cfg, std::uint64_t seedO
     const double scale = 1.0 / 10.0; // noise lattice every ~10 cells (2.5 km)
     const double phase = rng.range(0.0, 2.0 * kPi);
     const bool river = cfg.value("river", true);
+    // LR-364: the core's world (the game asks for it: "core_world": true or its settings): the map's
+    // biomes and water come from its land, climate and rivers instead of a noise and a sine river
+    if (const Json cw = cfg.value("core_world", Json(false)); cw.is_object() || (cw.is_boolean() && cw.get<bool>())) {
+        Json spec = content.dir.empty() ? Json::object() : data::readJsonOr(content.dir + "/../world/core_world.json", Json::object());
+        if (!spec.is_object()) spec = Json::object();
+        if (cw.is_object()) data::mergeJson(spec, cw);
+        spec.erase("_doc");
+        spec["seed"] = hashCombine(seed, hashStr("core_world"));
+        m.coreFields = makeCoreWorld(spec, m.sizeM);
+        if (m.coreFields) m.coreSpec = spec;
+    }
+    if (m.coreFields) {
+        namespace cwn = lr::core::world;
+        const cwn::Fields& f = *m.coreFields;
+        // rivers wide enough to stop a walker are the map's water
+        std::vector<std::uint8_t> riverCell(m.biome.size(), 0);
+        for (const cwn::River& r : f.rivers)
+            for (const cwn::RiverPoint& p : r.points)
+                if (p.width >= 12.0f)
+                    if (const int c = m.cellIndex(Vec2{p.x, p.y}); c >= 0) riverCell[std::size_t(c)] = 1;
+        const int steps = 8;
+        for (int y = 0; y < m.h; ++y)
+            for (int x = 0; x < m.w; ++x) {
+                const size_t i = static_cast<size_t>(y * m.w + x);
+                std::vector<int> votes(m.biomeNames.size(), 0);
+                int wet = 0;
+                for (int sy = 0; sy < steps; ++sy)
+                    for (int sx = 0; sx < steps; ++sx) {
+                        const double px = (x + (sx + 0.5) / steps) * m.cellM, py = (y + (sy + 0.5) / steps) * m.cellM;
+                        const int fi = std::clamp(int(px / f.cellM + 0.5), 0, f.n - 1), fj = std::clamp(int(py / f.cellM + 0.5), 0, f.n - 1);
+                        const std::size_t k = f.at(fi, fj);
+                        if (f.wet(k)) {
+                            ++wet;
+                            continue;
+                        }
+                        const cwn::Biome b = f.biome[k];
+                        int idx = biomeIdx(cwn::biomeName(b));
+                        if (idx < 0) idx = (b == cwn::Biome::forest || b == cwn::Biome::conifer) ? iForest
+                                         : b == cwn::Biome::marsh ? iMarsh : iMeadow;
+                        if (idx >= 0) ++votes[std::size_t(idx)];
+                    }
+                m.biome[i] = static_cast<std::uint8_t>(std::max_element(votes.begin(), votes.end()) - votes.begin());
+                m.water[i] = (wet * 2 > steps * steps || riverCell[i]) ? 1 : 0;
+            }
+    } else
     for (int y = 0; y < m.h; ++y)
         for (int x = 0; x < m.w; ++x) {
             const size_t i = static_cast<size_t>(y * m.w + x);
@@ -205,7 +251,14 @@ World makeTestWorld(const Content& content, const Json& cfg, std::uint64_t seedO
         for (int y = 2; y < m.h - 2; ++y)
             for (int x = 2; x < m.w - 2; ++x) {
                 const size_t i = static_cast<size_t>(y * m.w + x);
-                if (m.water[i] || m.biome[i] != iMeadow) continue;
+                if (m.water[i] || (m.biome[i] != iMeadow && !(m.coreFields && int(m.biome[i]) == iForest))) continue;
+                if (m.coreFields) {   // LR-364: a village wants level, mild ground
+                    const auto& f = *m.coreFields;
+                    const Vec2 c{(x + 0.5) * m.cellM, (y + 0.5) * m.cellM};
+                    const double hx = f.sample(f.height, c.x + 80, c.y) - f.sample(f.height, c.x - 80, c.y);
+                    const double hy = f.sample(f.height, c.x, c.y + 80) - f.sample(f.height, c.x, c.y - 80);
+                    if (std::hypot(hx, hy) / 160.0 > 0.07 || f.sample(f.temperature, c.x, c.y) < 3.0f) continue;
+                }
                 bool nearWater = !river;
                 // The window (radius 3) is wider than the scan margin (2):
                 // neighbours outside the map are skipped, not read.
