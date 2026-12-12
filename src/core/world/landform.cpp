@@ -34,13 +34,36 @@ struct Routing {
 
 // the sea is the base level; with no sea, the map's edge. A land edge beside a sea is no outlet: the
 // land drains to its sea (water leaving by a land edge would keep every river a brook)
-bool anySea(const Fields& f) {
-    for (const float h : f.height)
-        if (h < 0.0f) return true;
-    return false;
+// The sea: cells below 0 joined to the map's edge through cells below 0. A hollow inland below 0 (a
+// river's bed cut down to the base level) is no sea: water passes through it, never vanishes there.
+std::vector<std::uint8_t> seaMask(const Fields& f) {
+    const int n = f.n;
+    std::vector<std::uint8_t> sea(f.height.size(), 0);
+    std::vector<std::uint32_t> stack;
+    for (int j = 0; j < n; ++j)
+        for (int i = 0; i < n; ++i)
+            if ((i == 0 || j == 0 || i == n - 1 || j == n - 1) && f.height[f.at(i, j)] < 0.0f) {
+                sea[f.at(i, j)] = 1;
+                stack.push_back(std::uint32_t(f.at(i, j)));
+            }
+    while (!stack.empty()) {
+        const std::uint32_t k = stack.back();
+        stack.pop_back();
+        const int i = int(k % std::uint32_t(n)), j = int(k / std::uint32_t(n));
+        for (int d = 0; d < 8; d += 2) {
+            const int a = i + kDi[d], b = j + kDj[d];
+            if (a < 0 || b < 0 || a >= n || b >= n) continue;
+            const std::size_t q = f.at(a, b);
+            if (!sea[q] && f.height[q] < 0.0f) {
+                sea[q] = 1;
+                stack.push_back(std::uint32_t(q));
+            }
+        }
+    }
+    return sea;
 }
-bool outlet(const Fields& f, bool sea, int i, int j, std::size_t k) {
-    return f.height[k] < 0.0f || (!sea && (i == 0 || j == 0 || i == f.n - 1 || j == f.n - 1));
+bool outlet(const Fields& f, const std::vector<std::uint8_t>& seaCells, bool sea, int i, int j, std::size_t k) {
+    return seaCells[k] != 0 || (!sea && (i == 0 || j == 0 || i == f.n - 1 || j == f.n - 1));
 }
 
 // salt 0: each cell's steepest receiver. Otherwise one of its downhill neighbours by chance, weighted by
@@ -57,11 +80,12 @@ Routing routeCells(const Fields& f, std::uint64_t salt = 0) {
     std::vector<std::uint8_t> seen(nn, 0);
     using Item = std::pair<float, std::uint32_t>;
     std::priority_queue<Item, std::vector<Item>, std::greater<Item>> open;
-    const bool sea = anySea(f);
+    const std::vector<std::uint8_t> seaCells = seaMask(f);
+    const bool sea = std::find(seaCells.begin(), seaCells.end(), std::uint8_t(1)) != seaCells.end();
     for (int j = 0; j < n; ++j)
         for (int i = 0; i < n; ++i) {
             const std::size_t k = f.at(i, j);
-            if (outlet(f, sea, i, j, k)) {
+            if (outlet(f, seaCells, sea, i, j, k)) {
                 seen[k] = 1;
                 open.emplace(r.filled[k], std::uint32_t(k));
             }
@@ -84,7 +108,7 @@ Routing routeCells(const Fields& f, std::uint64_t salt = 0) {
     const float diag = float(std::sqrt(2.0) * f.cellM), side = float(f.cellM);
     for (const std::uint32_t k : r.order) {
         const int i = int(k % std::uint32_t(n)), j = int(k / std::uint32_t(n));
-        if (outlet(f, sea, i, j, k)) continue;
+        if (outlet(f, seaCells, sea, i, j, k)) continue;
         float best = 0, sum = 0;
         float slopes[8] = {};
         for (int d = 0; d < 8; ++d) {
