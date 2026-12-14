@@ -76,6 +76,33 @@ TEST(lr_view_proto_roundtrip) {
     CHECK(std::fabs(c2.nature[0].y - 63.5f) < 0.011f);
     CHECK(std::fabs(c2.nature[1].scale - 0.75f) < 0.02f);
     CHECK_EQ(c2.natureArt[c2.nature[1].art], std::string("rock_b"));
+    CHECK(c2.fields.empty() && c2.rivers.empty());
+
+    // LR-364: the core's fields and rivers
+    c.biomeNames = {"ocean", "lake", "meadow"};
+    c.soilNames = {"rock", "loam"};
+    c.fields.resize(std::size_t(v::kFieldSamples) * v::kFieldSamples);
+    c.fields[0].water = 0.0f;
+    c.fields[5].water = 312.4f;
+    c.fields[6] = {v::kDry, 2, 1, 200, 31, -7, 1450};
+    c.rivers = {{{{-3.0f, 10.0f, 4.5f, 0.8f, 140.3f}, {120.0f, 255.5f, 6.0f, 1.2f, 139.9f}}}};
+    const std::string cfb = v::encodeChunk(c);
+    v::Chunk c3;
+    CHECK(v::decodeChunk(bytesOf(cfb), cfb.size(), c3));
+    CHECK_EQ(c3.fields.size(), c.fields.size());
+    CHECK_EQ(c3.biomeNames[2], std::string("meadow"));
+    CHECK(std::fabs(c3.fields[0].water) < 0.06f);
+    CHECK(std::fabs(c3.fields[5].water - 312.4f) < 0.06f);
+    CHECK(c3.fields[1].water == v::kDry);
+    CHECK_EQ(int(c3.fields[6].biome), 2);
+    CHECK_EQ(int(c3.fields[6].tempC), -7);
+    CHECK_EQ(c3.fields[6].rainMm, std::uint16_t(1450));
+    CHECK_EQ(c3.rivers.size(), std::size_t(1));
+    CHECK_EQ(c3.rivers[0].points.size(), std::size_t(2));
+    CHECK(std::fabs(c3.rivers[0].points[0].x + 3.0f) < 0.05f);
+    CHECK(std::fabs(c3.rivers[0].points[1].y - 255.5f) < 0.05f);
+    CHECK(std::fabs(c3.rivers[0].points[1].width - 6.0f) < 0.06f);
+    CHECK(std::fabs(c3.rivers[0].points[0].surface - 140.3f) < 0.06f);
 
     v::Frame f;
     f.seq = 9, f.keyframe = true, f.tick = 55, f.ticksPerSecond = 0.5f, f.me = 4, f.landEpoch = 2;

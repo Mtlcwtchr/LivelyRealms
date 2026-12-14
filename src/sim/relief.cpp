@@ -6,6 +6,7 @@
 #include "sim/data_fs.hpp"
 #include "sim/world.hpp"
 #include "sim/terrain_gen.hpp"
+#include "core/world/world_fields.hpp"
 
 namespace lr::sim {
 
@@ -29,10 +30,19 @@ double Relief::coarseAt(Vec2 p) const {
     const double fi = std::clamp(p.x / spacing, 0.0, double(n - 1)), fj = std::clamp(p.y / spacing, 0.0, double(n - 1));
     const int i = std::min(int(fi), n - 2), j = std::min(int(fj), n - 2);
     const double tx = fi - i, ty = fj - j;
-    auto h = [&](int a, int b) { return double(heights[std::size_t(b) * std::size_t(n) + std::size_t(a)]); };
-    const double a = h(i, j) + (h(i + 1, j) - h(i, j)) * tx;
-    const double b = h(i, j + 1) + (h(i + 1, j + 1) - h(i, j + 1)) * tx;
-    return a + (b - a) * ty;
+    auto h = [&](int a, int b) {
+        a = std::clamp(a, 0, n - 1), b = std::clamp(b, 0, n - 1);
+        return double(heights[std::size_t(b) * std::size_t(n) + std::size_t(a)]);
+    };
+    // Catmull-Rom (through the grid's points, smooth across them): bilinear drew the grid's cells as facets,
+    // a crease along every line of a 16 m grid on the land
+    auto cr = [](double p0, double p1, double p2, double p3, double t) {
+        return p1 + 0.5 * t * (p2 - p0 + t * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3 + t * (3.0 * (p1 - p2) + p3 - p0)));
+    };
+    double row[4];
+    for (int q = 0; q < 4; ++q)
+        row[q] = cr(h(i - 1, j - 1 + q), h(i, j - 1 + q), h(i + 1, j - 1 + q), h(i + 2, j - 1 + q), tx);
+    return cr(row[0], row[1], row[2], row[3], ty);
 }
 
 double Relief::heightAt(Vec2 p) const {
@@ -94,6 +104,33 @@ int reliefLevelAt(const World& w, Vec2 p) {
     return r ? r->levelAt(p) : 0;
 }
 
+std::shared_ptr<const lr::core::world::Fields> makeCoreWorld(const Json& spec, double sizeM) {
+    if (!spec.is_object() || !spec.value("enabled", true)) return nullptr;
+    lr::core::world::Settings c;
+    c.seed = spec.value("seed", std::uint64_t{1});
+    c.sizeM = sizeM;
+    c.samples = std::clamp(int(num(spec, "samples", 1024)), 64, 2048);
+    c.island = spec.value("island", c.island);
+    c.seaShare = num(spec, "sea_share", c.seaShare);
+    c.beltShare = num(spec, "belt_share", c.beltShare);
+    c.upliftMmYr = num(spec, "uplift_mm_yr", c.upliftMmYr);
+    c.lowlandUplift = num(spec, "lowland_uplift", c.lowlandUplift);
+    c.k = num(spec, "k", c.k);
+    c.m = num(spec, "m", c.m);
+    c.kd = num(spec, "kd", c.kd);
+    c.years = num(spec, "years", c.years);
+    c.talusSoft = num(spec, "talus_soft", c.talusSoft);
+    c.talusHard = num(spec, "talus_hard", c.talusHard);
+    c.seaLevelTempC = num(spec, "sea_level_temp_c", c.seaLevelTempC);
+    c.polewardTempC = num(spec, "poleward_temp_c", c.polewardTempC);
+    c.lapseCPerKm = num(spec, "lapse_c_per_km", c.lapseCPerKm);
+    c.rainMmYr = num(spec, "rain_mm_yr", c.rainMmYr);
+    c.orographic = num(spec, "orographic", c.orographic);
+    c.riverQ = num(spec, "river_q", c.riverQ);
+    c.evaporationMmYr = num(spec, "evaporation_mm_yr", c.evaporationMmYr);
+    return std::make_shared<const lr::core::world::Fields>(lr::core::world::generate(c));
+}
+
 void makeRelief(World& w, const Json& cfg) {
     MapGrid& m = w.map();
     m.relief = Json::object();
@@ -122,6 +159,7 @@ void makeRelief(World& w, const Json& cfg) {
         flats.push_back({s.center.x, s.center.y, std::min(r, maxR) + pad, fall});
     }
     spec["flats"] = flats;
+    if (m.coreFields && m.coreSpec.is_object()) spec["core"] = m.coreSpec;   // LR-364
     m.relief = spec;
     buildRelief(m);
 }
@@ -152,6 +190,37 @@ void buildRelief(MapGrid& m) {
         r->peakRidge = num(pj, "ridge", 0.35);
     }
     r->seed = s.value("seed", std::uint32_t{1});
+    auto addFlats = [&] {
+        for (const auto& f : s.value("flats", Json::array()))
+            if (f.is_array() && f.size() >= 4) {
+                ReliefFlat fl;
+                fl.c = {f[0].get<double>(), f[1].get<double>()};
+                fl.r = f[2].get<double>();
+                fl.fall = f[3].get<double>();
+                fl.h = r->coarseAt(fl.c);
+                // a flat sits on a level's middle, not on its edge
+                fl.h = (std::floor(fl.h / r->levelM) + 0.5) * r->levelM;
+                r->flats.push_back(fl);
+            }
+    };
+    // LR-364: a world of the core: its heights are the relief (eroded already: no noise ranges,
+    // crags or peaks over them, which would break the drainage), the sea floor held at the shore
+    if (const Json core = s.value("core", Json::object()); core.is_object() && !core.empty()) {
+        if (!m.coreFields) m.coreFields = makeCoreWorld(core, m.sizeM);
+        m.coreSpec = core;
+        if (m.coreFields) {
+            const lr::core::world::Fields& f = *m.coreFields;
+            r->n = f.n;
+            r->spacing = f.cellM;
+            r->cragM = r->peakM = 0.0;
+            r->detailM = std::min(r->detailM, 0.6);
+            r->heights.resize(f.height.size());
+            for (std::size_t k = 0; k < f.height.size(); ++k) r->heights[k] = std::max(0.0f, f.height[k]);
+            addFlats();
+            m.reliefData = std::move(r);
+            return;
+        }
+    }
     const int n = r->n;
     const std::size_t nn = std::size_t(n) * std::size_t(n);
 
@@ -264,18 +333,7 @@ void buildRelief(MapGrid& m) {
     const float scale = top > float(maxH) && top > 0 ? float(maxH) / top : 1.0f;
     for (std::size_t k = 0; k < nn; ++k) g.heights[k] = wet[k] ? 0.0f : std::max(0.0f, g.heights[k] * scale);
     r->heights = std::move(g.heights);
-
-    for (const auto& f : s.value("flats", Json::array()))
-        if (f.is_array() && f.size() >= 4) {
-            ReliefFlat fl;
-            fl.c = {f[0].get<double>(), f[1].get<double>()};
-            fl.r = f[2].get<double>();
-            fl.fall = f[3].get<double>();
-            fl.h = r->coarseAt(fl.c);
-            // a flat sits on a level's middle, not on its edge
-            fl.h = (std::floor(fl.h / r->levelM) + 0.5) * r->levelM;
-            r->flats.push_back(fl);
-        }
+    addFlats();
     m.reliefData = std::move(r);
 }
 
