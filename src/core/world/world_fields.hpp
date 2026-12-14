@@ -28,6 +28,8 @@ struct Settings {
     double k = 7.0e-6;          // m^(1-2m) / yr at hardness 0.5
     double m = 0.5;
     double kd = 0.001;          // m^2 / yr (more rounds the summits into domes: ~sqrt(kd*years) of it)
+    double kdFine = 0.001;      // the same on the finer levels: low keeps their gullies and screes while kd sets
+                                // how far apart the big valleys lie (LR-379)
     double years = 1.5e6;       // the coarse level's time; finer levels refine it
     double talusSoft = 0.75;    // the steepest slope (tan) of soft rock ...
     double talusHard = 2.2;     // ... and of hard rock (cliffs)
