@@ -27,6 +27,9 @@ namespace lr::sim {
 class World;
 }
 
+#include "landscape/core_land.hpp"
+
+
 namespace lr::view {
 
 // How far the stream reaches from the focus and how often (frames are asked ~10 a second).
@@ -44,6 +47,11 @@ struct LandRules {
     const client2d::CropRules* crops = nullptr;
     const client2d::ReliefRules* relief = nullptr;
     client2d::NatureLandSource* nature = nullptr;   // null: chunks without nature
+    // LR-378: the living landscape over the core's world (content/world/landscape.json with
+    // "view": {"enabled": true}): its creeks, channels and every plant and stone where the ground
+    // would have them, in place of the sim's nature decor. Null: as before.
+    const landscape::Settings* landscape = nullptr;
+    landscape::CoreLandOptions landscapeOptions;
 };
 
 class ViewServer {
@@ -86,6 +94,7 @@ private:
 
     std::uint32_t intern(const std::string& s);
     Chunk buildChunk(const sim::World& w, const LandRules& rules, int level, int cx, int cy);
+    landscape::CoreLand* land(const sim::World& w, const LandRules& rules);
 
     std::vector<std::string> strings_;   // [0] = ""
     std::unordered_map<std::string, std::uint32_t> stringIds_;
@@ -94,6 +103,8 @@ private:
     std::uint64_t chunkUse_ = 0;
     std::uint32_t landEpoch_ = 1;
     const sim::World* world_ = nullptr;   // a new world drops the caches
+    std::unique_ptr<landscape::CoreLand> land_;   // LR-378, made for world_ on the first chunk
+    bool landTried_ = false;
 };
 
 } // namespace lr::view

@@ -293,7 +293,7 @@ void erode(const Settings& s, Fields& f, const std::vector<float>& uplift, doubl
         meanRain = std::max(50.0, sum / double(rain->size()));
     }
     const double dx2 = f.cellM * f.cellM;
-    const int diffSub = std::clamp(int(std::ceil(dt * s.kd / dx2 / 0.2)), 1, 4);
+    const int diffSub = std::clamp(int(std::ceil(dt * s.kd / dx2 / 0.2)), 1, 64);
     const double diffRate = std::min(0.2, dt * s.kd / dx2 / diffSub);
     std::vector<float> next;
     for (int step = 0; step < steps; ++step) {

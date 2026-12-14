@@ -15,6 +15,8 @@
 #include "sim/relief.hpp"
 #include "sim/world.hpp"
 #include "core/world/world_fields.hpp"
+#include "landscape/core_land.hpp"
+#include "landscape/landscape.hpp"
 
 namespace lr::view {
 
@@ -25,6 +27,7 @@ using sim::World;
 namespace {
 
 constexpr std::size_t kMaxCachedChunks = 1024;
+constexpr int kLandscapeMaxLevel = 2;   // LR-378: chunks of up to 256 m take the landscape's cut land
 
 std::uint64_t chunkKey(int level, int cx, int cy) {
     return (std::uint64_t(std::uint32_t(level)) << 56) ^ (std::uint64_t(std::uint32_t(cx) & 0xFFFFFFu) << 28) ^
@@ -52,6 +55,23 @@ ViewServer::ViewServer() {
 
 ViewServer::~ViewServer() = default;
 
+landscape::CoreLand* ViewServer::land(const World& w, const LandRules& rules) {
+    if (land_ || landTried_ || !rules.landscape) return land_.get();
+    landTried_ = true;
+    const auto& core = w.map().coreFields;
+    if (!core) return nullptr;
+    const sim::Relief* rel = sim::relief(w);
+    std::function<float(double, double)> height;
+    std::vector<landscape::KeepOut> keep;
+    if (rel) {
+        height = [rel](double x, double y) { return float(rel->heightAt({x, y})); };
+        // the settlements' level ground: their own nature (sim), no wild growth over the yards
+        for (const sim::ReliefFlat& f : rel->flats) keep.push_back({{float(f.c.x), float(f.c.y)}, float(f.r + 0.5 * f.fall)});
+    }
+    land_ = std::make_unique<landscape::CoreLand>(*rules.landscape, std::uint32_t(w.seed()), core, std::move(height), std::move(keep), rules.landscapeOptions);
+    return land_.get();
+}
+
 std::uint32_t ViewServer::intern(const std::string& s) {
     const auto it = stringIds_.find(s);
     if (it != stringIds_.end()) return it->second;
@@ -78,7 +98,7 @@ Hello ViewServer::hello(const World& w, int playerId, float normalTicksPerSecond
 
 namespace {
 // LR-364: the core's world over a chunk: the fields at every 4th cell, the rivers through it
-void addCoreWorld(const lr::core::world::Fields& f, Chunk& c) {
+void addCoreWorld(const lr::core::world::Fields& f, Chunk& c, bool rivers) {
     namespace cw = lr::core::world;
     const int step = 1 << c.level;
     const double span = c.sizeM(), x0 = double(c.cx) * span, y0 = double(c.cy) * span;
@@ -100,6 +120,7 @@ void addCoreWorld(const lr::core::world::Fields& f, Chunk& c) {
             s.tempC = std::int8_t(std::clamp(std::lround(f.sample(f.temperature, x, y)), -100L, 100L));
             s.rainMm = std::uint16_t(std::clamp(f.sample(f.rain, x, y), 0.0f, 65535.0f));
         }
+    if (!rivers) return;
     // rivers wider than a few cells of this level, the runs of points within a margin of the chunk
     const double margin = 8.0 * step, minWidth = 0.75 * step;
     auto inside = [&](const cw::RiverPoint& p) {
@@ -114,6 +135,31 @@ void addCoreWorld(const lr::core::world::Fields& f, Chunk& c) {
             const bool prevIn = q > 0 && r.points[q - 1].width >= minWidth && inside(r.points[q - 1]);
             if (in || (nextIn && p.width >= minWidth) || prevIn)
                 line.points.push_back({float(p.x - x0), float(p.y - y0), p.width, p.depth, p.surface});
+            else if (line.points.size() >= 2) {
+                c.rivers.push_back(std::move(line));
+                line = RiverLine{};
+            } else
+                line.points.clear();
+        }
+        if (line.points.size() >= 2) c.rivers.push_back(std::move(line));
+    }
+}
+
+// LR-378: the landscape's water courses (the core's rivers and the creeks) through a chunk, as above
+void addNetwork(const std::vector<landscape::River>& net, Chunk& c) {
+    const int step = 1 << c.level;
+    const double span = c.sizeM(), x0 = double(c.cx) * span, y0 = double(c.cy) * span;
+    const double margin = 8.0 * step, minWidth = 0.75 * step;
+    auto inside = [&](const landscape::RiverPoint& p) {
+        return p.width >= minWidth && p.p.x >= x0 - margin && p.p.y >= y0 - margin && p.p.x <= x0 + span + margin &&
+               p.p.y <= y0 + span + margin;
+    };
+    for (const landscape::River& r : net) {
+        RiverLine line;
+        for (std::size_t q = 0; q < r.pts.size(); ++q) {
+            const landscape::RiverPoint& p = r.pts[q];
+            const bool in = inside(p) || (q + 1 < r.pts.size() && inside(r.pts[q + 1])) || (q > 0 && inside(r.pts[q - 1]));
+            if (in) line.points.push_back({float(p.p.x - x0), float(p.p.y - y0), p.width, p.depth, p.surface});
             else if (line.points.size() >= 2) {
                 c.rivers.push_back(std::move(line));
                 line = RiverLine{};
@@ -156,8 +202,79 @@ Chunk ViewServer::buildChunk(const World& w, const LandRules& rules, int level, 
                 c.ground[std::size_t(y * kChunkCells + x)] =
                     std::uint8_t(client2d::groundAt(w, *rules.ground, x0 + x * step + step / 2, y0 + y * step + step / 2));
     }
-    if (const auto* cf = w.map().coreFields.get()) addCoreWorld(*cf, c);   // LR-364
-    if (level == 0 && rules.nature) {
+    landscape::CoreLand* land = this->land(w, rules);   // LR-378 (null: off)
+    if (const auto* cf = w.map().coreFields.get()) addCoreWorld(*cf, c, land == nullptr);   // LR-364
+    if (land) addNetwork(land->network(), c);
+    if (land && level <= kLandscapeMaxLevel) {
+        // LR-378: the land as the landscape cuts it (the creeks' and rivers' channels and banks)
+        for (int y = 0; y < kChunkSamples; ++y)
+            for (int x = 0; x < kChunkSamples; ++x)
+                c.heights[std::size_t(y * kChunkSamples + x)] = land->groundAt(double(x0 + x * step), double(y0 + y * step));
+    }
+    if (land && level == 0) {
+        // the wild ground by the landscape's ecology (forest floor, meadow, marsh, rock); what people
+        // made (roads, fields, floors) and the shores stay
+        const auto& gl = land->settings().ground;
+        for (int y = 0; y < kChunkCells; ++y)
+            for (int x = 0; x < kChunkCells; ++x) {
+                std::uint8_t& g = c.ground[std::size_t(y * kChunkCells + x)];
+                const auto was = client2d::Ground(g);
+                if (was != client2d::Ground::grass && was != client2d::Ground::meadow && was != client2d::Ground::forest &&
+                    was != client2d::Ground::marsh && was != client2d::Ground::rock)
+                    continue;
+                const int k = land->groundLayerAt(x0 + x + 0.5, y0 + y + 0.5);
+                if (k < 0 || gl[std::size_t(k)].art.empty()) continue;
+                g = std::uint8_t(client2d::groundFromName(gl[std::size_t(k)].art, was));
+            }
+    }
+    if (level == 0 && land) {
+        // LR-378: every plant and stone of the landscape here; a model kind per layer (art), its
+        // scale by the object's height; flag 4: placed by the landscape (the client keeps the kind)
+        std::map<std::string, std::uint32_t> artIds;
+        std::vector<landscape::Object> objs;
+        land->objectsIn(x0, y0, x0 + kChunkCells, y0 + kChunkCells, objs);
+        const auto& layers = land->settings().layers;
+        for (const landscape::Object& o : objs) {
+            const landscape::Layer& L = layers[o.layer];
+            if (L.art.empty()) continue;
+            const float scale = L.artHeightM > 0 ? o.height / L.artHeightM : 1.0f;
+            if (scale < 0.35f) continue;   // too small for the model to stand for it
+            const auto [it, added] = artIds.emplace(L.art, std::uint32_t(c.natureArt.size()));
+            if (added) c.natureArt.push_back(L.art);
+            NatureItem t;
+            t.art = it->second;
+            t.x = o.p.x - float(x0), t.y = o.p.y - float(y0);
+            t.scale = std::min(scale, 2.5f);
+            t.flags = std::uint8_t(4 | ((std::uint32_t(o.yaw * 1000.f) & 1) ? 1 : 0));
+            c.nature.push_back(t);
+        }
+        // the settlements keep the sim's own nature (gardens, yard trees, what was felled)
+        if (rules.nature && !land->keepOut().empty()) {
+            const auto gone = sim::natureGoneIn(w, x0, y0, x0 + kChunkCells, y0 + kChunkCells);
+            std::map<std::string, std::uint32_t> simArt;
+            for (const auto& d : rules.nature->chunkDecor(w, cx, cy)) {
+                if (!d.art || !land->keptOut(d.x, d.y)) continue;
+                bool isGone = false;
+                for (const auto& g : gone) isGone = isGone || (std::fabs(g.x - d.x) < 0.05 && std::fabs(g.y - d.y) < 0.05);
+                if (isGone) continue;
+                const auto [it, added] = artIds.emplace(*d.art, std::uint32_t(c.natureArt.size()));
+                if (added) c.natureArt.push_back(*d.art);
+                NatureItem t;
+                t.art = it->second;
+                t.x = d.x - float(x0), t.y = d.y - float(y0);
+                if (t.x < 0 || t.y < 0 || t.x > float(kChunkCells) || t.y > float(kChunkCells)) continue;
+                t.scale = d.scale;
+                t.flags = std::uint8_t((d.flip ? 1 : 0) | (d.snow ? 2 : 0));
+                c.nature.push_back(t);
+            }
+            for (const auto& g : gone)
+                if (!g.left.empty()) {
+                    const auto [it, added] = artIds.emplace(g.left, std::uint32_t(c.natureArt.size()));
+                    if (added) c.natureArt.push_back(g.left);
+                    c.nature.push_back({it->second, float(g.x - x0), float(g.y - y0), 1.0f, 0});
+                }
+        }
+    } else if (level == 0 && rules.nature) {
         const auto gone = sim::natureGoneIn(w, x0, y0, x0 + kChunkCells, y0 + kChunkCells);
         auto isGone = [&gone](float x, float y) {
             for (const auto& g : gone)
@@ -191,6 +308,8 @@ const std::string& ViewServer::chunk(const World& w, const LandRules& rules, int
         world_ = &w;
         chunks_.clear();
         sessions_.clear();
+        land_.reset();
+        landTried_ = false;
         ++landEpoch_;
     }
     level = std::clamp(level, 0, kMaxLevel);
@@ -218,6 +337,8 @@ Frame ViewServer::frame(const World& w, int playerId, std::uint64_t ack, double 
         world_ = &w;
         chunks_.clear();
         sessions_.clear();
+        land_.reset();
+        landTried_ = false;
         ++landEpoch_;
     }
     Session& s = sessions_[playerId];

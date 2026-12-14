@@ -81,6 +81,7 @@ using socket_t = int;
 #include "client2d/nature_src.hpp"
 #include "net2d.hpp"
 #include "view/view_server.hpp"
+#include "landscape/settings_json.hpp"   // LR-378
 #include "sim/ai.hpp"
 #include "sim/impressions.hpp"
 #include "sim/data_fs.hpp"
@@ -142,6 +143,10 @@ struct App {
     // LR-363 (U1): the view protocol for the UE client (/api/v1/*, src/view)
     lr::view::ViewServer view;
     std::unique_ptr<c2::NatureLandSource> viewNature;
+    // LR-378: the living landscape for the view (content/world/landscape.json "view")
+    bool viewLandLoaded = false;
+    std::unique_ptr<lr::landscape::Settings> viewLand;
+    lr::landscape::CoreLandOptions viewLandOptions;
     int viewDay = -1;
     std::vector<std::string> dataFound;
     std::atomic<bool> dataStop{false};
@@ -824,8 +829,28 @@ void serveView(App& a, Reply& s, const std::string& path) {
         respond(s, 200, bin, lr::view::encodeHello(a.view.hello(*a.world, player, normalTps)));
     } else if (path.rfind("/api/v1/chunk", 0) == 0) {
         if (!a.viewNature) a.viewNature = std::make_unique<c2::NatureLandSource>(a.spritesDir);
+        if (!a.viewLandLoaded) {
+            a.viewLandLoaded = true;
+            try {
+                const lr::sim::Json j = a.world->content().dir.empty() ? lr::sim::Json::object()
+                    : lr::sim::data::readJsonOr(a.world->content().dir + "/../world/landscape.json", lr::sim::Json::object());
+                const lr::sim::Json v = j.value("view", lr::sim::Json::object());
+                if (v.value("enabled", false)) {
+                    std::vector<std::string> errors;
+                    a.viewLand = std::make_unique<lr::landscape::Settings>(lr::landscape::settingsFromJson(j, &errors));
+                    for (const auto& e : errors) std::fprintf(stderr, "landscape.json: %s\n", e.c_str());
+                    a.viewLandOptions.tileM = v.value("tile_m", a.viewLandOptions.tileM);
+                    a.viewLandOptions.marginM = v.value("margin_m", a.viewLandOptions.marginM);
+                    a.viewLandOptions.creekQ = v.value("creek_q", a.viewLandOptions.creekQ);
+                    a.viewLandOptions.maxTiles = v.value("max_tiles", a.viewLandOptions.maxTiles);
+                }
+            } catch (const std::exception& e) {
+                std::fprintf(stderr, "landscape.json: %s\n", e.what());
+            }
+        }
         lr::view::LandRules rules;
         rules.ground = &a.ground, rules.crops = &a.crops, rules.relief = &a.relief, rules.nature = a.viewNature.get();
+        rules.landscape = a.viewLand.get(), rules.landscapeOptions = a.viewLandOptions;
         respond(s, 200, bin, a.view.chunk(*a.world, rules, intParam(path, "l", 0), intParam(path, "cx", 0), intParam(path, "cy", 0)));
     } else if (path.rfind("/api/v1/frame", 0) == 0) {
         // the land changes by the day (crops, felled trees): level 0 chunks are made again then

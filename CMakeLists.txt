@@ -296,6 +296,21 @@ add_library(lr_core_world STATIC src/core/world/landform.cpp src/core/world/envi
 target_include_directories(lr_core_world PUBLIC src)
 target_link_libraries(lr_core_world PUBLIC lr_terrain_gen)
 
+# LR-378: the living landscape (src/landscape): relief, rivers and lakes, ecology fields, trails and
+# every object on the ground, from a seed. Independent of the sim: stdlib, terrain_gen and json.
+add_library(lr_landscape STATIC src/landscape/landscape.cpp src/landscape/hydrology.cpp
+        src/landscape/trails.cpp src/landscape/scatter.cpp src/landscape/settings_json.cpp)
+target_include_directories(lr_landscape PUBLIC src)
+target_link_libraries(lr_landscape PUBLIC lr_terrain_gen nlohmann_json PRIVATE asr_warnings)
+# the landscape over the core's continent, tile by tile (the view server's land for the UE client)
+add_library(lr_landscape_core STATIC src/landscape/core_land.cpp)
+target_include_directories(lr_landscape_core PUBLIC src)
+target_link_libraries(lr_landscape_core PUBLIC lr_landscape lr_core_world PRIVATE asr_warnings)
+add_executable(lr_landscape_tool src/landscape/tool/main.cpp)
+set_target_properties(lr_landscape_tool PROPERTIES OUTPUT_NAME lr_landscape)
+target_link_libraries(lr_landscape_tool PRIVATE lr_landscape asr_warnings)
+target_compile_definitions(lr_landscape_tool PRIVATE LR_SIM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+
 add_library(lr_sim STATIC
         src/sim/history/histgen.cpp
         src/sim/relief.cpp
@@ -519,7 +534,7 @@ target_compile_definitions(lr_llm_talk PRIVATE LR_SIM_SOURCE_DIR="${CMAKE_SOURCE
 # LR-363 (U1): the view protocol for the UE client (src/view: view_proto.hpp is header-only, read by LRBridge)
 add_library(lr_view STATIC src/view/view_server.cpp)
 target_include_directories(lr_view PUBLIC src)
-target_link_libraries(lr_view PUBLIC lr_client2d PRIVATE asr_warnings)
+target_link_libraries(lr_view PUBLIC lr_client2d lr_landscape_core PRIVATE asr_warnings)
 add_executable(lr_game_2d tools/game_2d/main.cpp tools/game_2d/net2d.cpp tools/game_2d/llm_net.cpp)   # LR-160: net2d - the client side of multiplayer; LR-298: llm_net
 target_link_libraries(lr_game_2d PRIVATE lr_client2d lr_view asr_warnings)
 if(WIN32)
@@ -951,6 +966,12 @@ if(ASR_BUILD_TESTS)
     target_link_libraries(lr_combat_tests PRIVATE lr_combat asr_warnings)
     target_compile_definitions(lr_combat_tests PRIVATE LR_SIM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     add_test(NAME lr_combat COMMAND lr_combat_tests)
+    # LR-378: the landscape generator's mechanics on its own fixture (tests/data/landscape)
+    add_executable(lr_landscape_tests tests/main.cpp tests/test_lr_landscape.cpp)
+    target_include_directories(lr_landscape_tests PRIVATE src tests)
+    target_link_libraries(lr_landscape_tests PRIVATE lr_landscape lr_landscape_core asr_warnings)
+    target_compile_definitions(lr_landscape_tests PRIVATE LR_SIM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+    add_test(NAME lr_landscape COMMAND lr_landscape_tests)
     # C++ core vs the Python prototype's tables (n=3000, seed 1), +-5 pp per cell
     add_test(NAME lr_combat_golden COMMAND lr_combat_tables --n 3000 --seed 1
             --golden ${CMAKE_SOURCE_DIR}/tests/data/combat/golden_combat_sim_n3000_seed1.md --tol 5)

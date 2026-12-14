@@ -1,0 +1,82 @@
+#pragma once
+// LR-378: the living landscape over the core's continent (src/core/world), tile by tile. The core
+// makes the large land once: its mountain belts and long ridges, valleys, rivers, lakes, the sea and
+// the climate. This keeps all of it as it is (the tiles take its heights unchanged: no geology or
+// basins of their own) and adds what lives at the walking scale: the creeks below the core's river
+// size, traced down its own flow directions over the whole world (so a creek runs on across tile
+// borders), the channels cut with riffles and fords, the ecology fields and every tree, bush, rock
+// and log where that ground would grow or keep it.
+//
+// Used by the view server (src/view) for the UE client; independent of the sim (the land's height
+// comes in as a function: the sim's relief with its settlements' flats).
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <vector>
+
+#include "landscape/landscape.hpp"
+
+namespace lr::core::world {
+struct Fields;
+}
+
+namespace lr::landscape {
+
+struct CoreLandOptions {
+    float tileM = 512;        // the part of a tile that is used
+    float marginM = 96;       // made around it so its fields and scatter agree with the neighbours'
+    float creekQ = 0.004f;    // m^3/s: a core cell with more (and under the core's river size) runs a creek
+    std::size_t maxTiles = 24;
+};
+
+class CoreLand {
+public:
+    // `height`: the land's height at world metres (null: the core's own heights, bilinear)
+    CoreLand(const Settings& s, std::uint32_t seed, std::shared_ptr<const lr::core::world::Fields> core,
+             std::function<float(double, double)> height, std::vector<KeepOut> keepOut, CoreLandOptions o = {});
+
+    // Every water course of the world in world metres, source to mouth: the core's rivers and the
+    // creeks, shaped (riffles, fords' shallows).
+    const std::vector<River>& network() const { return network_; }
+
+    struct Tile {
+        int tx = 0, ty = 0;
+        Landscape land;               // origin at the tile's corner minus the margin
+        std::vector<Object> objects;  // world coordinates, in the tile's own square
+    };
+    const Tile& tile(int tx, int ty);
+    std::pair<int, int> tileOf(double x, double y) const;
+
+    // The ground as the landscape cuts it (channels, banks), world metres.
+    float groundAt(double x, double y);
+    // The strongest ground layer at a place (settings.ground index).
+    int groundLayerAt(double x, double y);
+    // The objects whose position lies in [x0, x1) x [y0, y1), world metres.
+    void objectsIn(double x0, double y0, double x1, double y1, std::vector<Object>& out);
+
+    const Settings& settings() const { return settings_; }
+    const std::vector<KeepOut>& keepOut() const { return keepOut_; }
+    bool keptOut(double x, double y) const;   // inside a settlement's ground (world metres)
+    const CoreLandOptions& options() const { return opt_; }
+    float height(double x, double y) const;   // the macro land (no channels cut)
+
+private:
+    Macro macroFor(int tx, int ty) const;
+    void buildNetwork();
+
+    Settings settings_;
+    std::uint32_t seed_;
+    std::shared_ptr<const lr::core::world::Fields> core_;
+    std::function<float(double, double)> height_;
+    std::vector<KeepOut> keepOut_;
+    CoreLandOptions opt_;
+    std::vector<River> network_;
+    std::map<std::pair<int, int>, std::vector<int>> riversByTile_;
+    std::map<std::pair<int, int>, std::pair<std::uint64_t, std::unique_ptr<Tile>>> tiles_;
+    std::uint64_t use_ = 0;
+    std::recursive_mutex mu_;
+};
+
+} // namespace lr::landscape
