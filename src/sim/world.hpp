@@ -177,6 +177,9 @@ struct Relief;   // sim/relief.hpp
 
 // A coarse grid: biome per cell, water flags. A stub of the real world's
 // interfaces (world -> poi/resources -> settlements, AI_ARCHITECTURE §11.1).
+} // namespace lr::sim
+namespace lr::core::world { struct Fields; }
+namespace lr::sim {
 struct MapGrid {
     double sizeM = 12000.0;
     double cellM = 250.0;
@@ -190,6 +193,10 @@ struct MapGrid {
     // heights, made again from them on load (not saved). Empty: a flat world.
     Json relief = Json::object();
     std::shared_ptr<const Relief> reliefData;
+    // LR-364: the core's world (src/core/world): the land, water, climate, biomes and soils the map
+    // and the relief are made from. Made again from relief["core"] on load (not saved).
+    std::shared_ptr<const lr::core::world::Fields> coreFields;
+    Json coreSpec;   // its settings until makeRelief keeps them in relief["core"]
     int cellIndex(Vec2 p) const;
     const std::string& biomeAt(Vec2 p) const;
     bool waterAt(Vec2 p) const;
