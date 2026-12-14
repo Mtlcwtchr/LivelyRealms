@@ -10,7 +10,7 @@
  "lowland_uplift": 0.22,
  "k": 7.0e-6,
  "m": 0.5,
- "kd": 0.001,
+ "kd": 0.04,
  "years": 1.5e6,
  "talus_soft": 0.75,
  "talus_hard": 1.4,
