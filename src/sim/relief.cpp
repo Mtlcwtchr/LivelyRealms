@@ -118,6 +118,7 @@ std::shared_ptr<const lr::core::world::Fields> makeCoreWorld(const Json& spec, d
     c.k = num(spec, "k", c.k);
     c.m = num(spec, "m", c.m);
     c.kd = num(spec, "kd", c.kd);
+    c.kdFine = num(spec, "kd_fine", c.kdFine);
     c.years = num(spec, "years", c.years);
     c.talusSoft = num(spec, "talus_soft", c.talusSoft);
     c.talusHard = num(spec, "talus_hard", c.talusHard);

@@ -457,7 +457,10 @@ Fields generate(const Settings& s, Timings* t) {
             ts = Clock::now();
             erode(s, f, uplift, s.years * 0.4, &f.rain);
         } else {
-            erode(s, f, uplift, s.years * (li == 1 ? 0.12 : 0.05), &f.rain);
+            // the finer levels carve the gullies and screes into the valleys the coarse level laid out
+            Settings fine = s;
+            fine.kd = s.kdFine;
+            erode(fine, f, uplift, s.years * (li == 1 ? 0.12 : 0.05), &f.rain);
         }
         tm.erosion += std::chrono::duration<double>(Clock::now() - ts).count();
     }
