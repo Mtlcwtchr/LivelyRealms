@@ -1,0 +1,268 @@
+// LR-378: the landscape over the core's continent (core_land.hpp).
+#include "landscape/core_land.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <numeric>
+#include <set>
+
+#include "core/world/world_fields.hpp"
+#include "landscape/internal.hpp"
+
+namespace lr::landscape {
+namespace cw = lr::core::world;
+
+namespace {
+// the core's flow directions (world_fields.hpp: 0..7)
+constexpr int kDi[8] = {1, 1, 0, -1, -1, -1, 0, 1};
+constexpr int kDj[8] = {0, 1, 1, 1, 0, -1, -1, -1};
+} // namespace
+
+CoreLand::CoreLand(const Settings& s, std::uint32_t seed, std::shared_ptr<const cw::Fields> core,
+                   std::function<float(double, double)> height, std::vector<KeepOut> keepOut, CoreLandOptions o)
+    : settings_(s), seed_(seed), core_(std::move(core)), height_(std::move(height)), keepOut_(std::move(keepOut)), opt_(o) {
+    buildNetwork();
+}
+
+float CoreLand::height(double x, double y) const {
+    const float coreH = core_ ? core_->sample(core_->height, x, y) : 0.f;
+    if (!height_) return coreH;
+    // the sea floor: the sim's relief holds the land at 0 there
+    const float h = height_(x, y);
+    return coreH < 0 ? std::min(h, coreH) : h;
+}
+
+void CoreLand::buildNetwork() {
+    network_.clear();
+    riversByTile_.clear();
+    if (!core_ || core_->n < 2) return;
+    const cw::Fields& f = *core_;
+    const HydrologySettings& hs = settings_.hydrology;
+    const int n = f.n;
+    const std::size_t nn = std::size_t(n) * std::size_t(n);
+    const float cm = float(f.cellM);
+
+    // the core's rivers as they are (smoothed and swinging already): only their reaches and riffles
+    std::vector<std::uint8_t> river(nn, 0);
+    for (std::size_t r = 0; r < f.rivers.size(); ++r) {
+        River rv;
+        for (const cw::RiverPoint& p : f.rivers[r].points) {
+            RiverPoint q;
+            q.p = {p.x, p.y};
+            q.surface = p.surface;
+            q.width = p.width;
+            q.depth = p.depth;
+            q.discharge = p.q;
+            rv.pts.push_back(q);
+            const int i = std::clamp(int(std::lround(p.x / cm)), 0, n - 1), j = std::clamp(int(std::lround(p.y / cm)), 0, n - 1);
+            for (int dj = -1; dj <= 1; ++dj)
+                for (int di = -1; di <= 1; ++di) {
+                    const int a = i + di, b = j + dj;
+                    if (a >= 0 && b >= 0 && a < n && b < n) river[f.at(a, b)] = 1;
+                }
+        }
+        rv.intoRiver = f.rivers[r].into;
+        shapeRiver(rv, hs, cm, detail::hash(seed_, int(r), 0xC0E1u), false);
+        network_.push_back(std::move(rv));
+    }
+
+    // creeks: the cells under the river size that still gather a stream, from their heads down the
+    // core's flow directions to the water they join (a river, a lake, the sea, a creek traced before)
+    std::vector<std::uint8_t> creek(nn, 0), hasUp(nn, 0);
+    for (std::size_t k = 0; k < nn; ++k)
+        creek[k] = !f.wet(k) && !river[k] && f.flowDir[k] != 255 && f.discharge[k] >= opt_.creekQ;
+    auto down = [&](std::size_t k) -> std::int64_t {
+        const std::uint8_t d = f.flowDir[k];
+        if (d > 7) return -1;
+        const int i = int(k % std::size_t(n)) + kDi[d], j = int(k / std::size_t(n)) + kDj[d];
+        return (i < 0 || j < 0 || i >= n || j >= n) ? -1 : std::int64_t(f.at(i, j));
+    };
+    for (std::size_t k = 0; k < nn; ++k)
+        if (creek[k])
+            if (const std::int64_t d = down(k); d >= 0) hasUp[std::size_t(d)] = 1;
+    std::vector<std::size_t> heads;
+    for (std::size_t k = 0; k < nn; ++k)
+        if (creek[k] && !hasUp[k]) heads.push_back(k);
+    // the highest heads first: their lines are the main stems the lower ones join
+    std::stable_sort(heads.begin(), heads.end(), [&](std::size_t a, std::size_t b) { return f.height[a] > f.height[b]; });
+    std::vector<std::int32_t> creekOf(nn, -1);
+    std::vector<float> creekSurface(nn, std::numeric_limits<float>::quiet_NaN());
+    auto pointAt = [&](std::size_t c) {
+        RiverPoint p;
+        p.p = {float(double(c % std::size_t(n)) * f.cellM), float(double(c / std::size_t(n)) * f.cellM)};
+        const float q = std::max(f.discharge[c], 1e-4f);
+        p.discharge = q;
+        p.width = std::max(hs.minWidthM, hs.widthCoef * std::pow(q, hs.widthExp));
+        p.depth = std::max(hs.minDepthM, hs.depthCoef * std::pow(q, hs.depthExp));
+        return p;
+    };
+    for (const std::size_t head : heads) {
+        River rv;
+        std::vector<std::size_t> cells;
+        float surface = std::numeric_limits<float>::infinity();
+        std::int64_t k = std::int64_t(head);
+        int into = -1;
+        while (k >= 0) {
+            const std::size_t c = std::size_t(k);
+            RiverPoint p = pointAt(c);
+            const float ground = height(p.p.x, p.p.y);
+            if (creekOf[c] >= 0) {   // joins a creek traced before: ends on its water
+                into = creekOf[c];
+                p.width = rv.pts.empty() ? p.width : rv.pts.back().width;
+                p.depth = rv.pts.empty() ? p.depth : rv.pts.back().depth;
+                p.surface = std::min(surface, creekSurface[c]);
+                rv.pts.push_back(p);
+                break;
+            }
+            if (!creek[c]) {         // the water it runs into (a river, a lake, the sea)
+                const float level = f.wet(c) ? f.water[c] : ground - hs.freeboardM;
+                p.width = rv.pts.empty() ? p.width : rv.pts.back().width;
+                p.depth = rv.pts.empty() ? p.depth : rv.pts.back().depth;
+                p.surface = std::min(surface, std::max(level, ground - hs.freeboardM - p.depth));
+                rv.pts.push_back(p);
+                break;
+            }
+            surface = std::min(surface, ground - hs.freeboardM - 0.3f * p.depth);
+            p.surface = surface;
+            rv.pts.push_back(p);
+            cells.push_back(c);
+            k = down(c);
+        }
+        if (rv.pts.size() < 4) continue;   // a gully, not a creek
+        const int id = int(network_.size());
+        for (std::size_t q = 0; q < cells.size(); ++q) {
+            creekOf[cells[q]] = id;
+            creekSurface[cells[q]] = rv.pts[q].surface;
+        }
+        rv.intoRiver = into;
+        shapeRiver(rv, hs, cm, detail::hash(seed_, id, 0xC5EEu), true);
+        network_.push_back(std::move(rv));
+    }
+
+    // which tiles each line passes (with the margin and the banks' reach)
+    const double reach = opt_.marginM + 64.0;
+    for (std::size_t r = 0; r < network_.size(); ++r) {
+        std::set<std::pair<int, int>> seen;
+        for (const RiverPoint& p : network_[r].pts) {
+            const auto [a0, b0] = tileOf(p.p.x - reach, p.p.y - reach);
+            const auto [a1, b1] = tileOf(p.p.x + reach, p.p.y + reach);
+            for (int b = b0; b <= b1; ++b)
+                for (int a = a0; a <= a1; ++a)
+                    if (seen.insert({a, b}).second) riversByTile_[{a, b}].push_back(int(r));
+        }
+    }
+}
+
+std::pair<int, int> CoreLand::tileOf(double x, double y) const {
+    return {int(std::floor(x / opt_.tileM)), int(std::floor(y / opt_.tileM))};
+}
+
+Macro CoreLand::macroFor(int tx, int ty) const {
+    Macro m;
+    m.height = [this](double x, double y) { return height(x, y); };
+    if (core_) {
+        const cw::Fields* f = core_.get();
+        m.stillWater = [f](double x, double y) {
+            // the still water (the sea, a lake) of the core's cells about the place: its surface where
+            // that stands over the ground (so a shore follows the land's contour, not the core's cells)
+            const double fx = x / f->cellM, fy = y / f->cellM;
+            const int i0 = int(std::floor(fx)), j0 = int(std::floor(fy));
+            float best = std::numeric_limits<float>::quiet_NaN();
+            for (int j = j0; j <= j0 + 1; ++j)
+                for (int i = i0; i <= i0 + 1; ++i) {
+                    if (i < 0 || j < 0 || i >= f->n || j >= f->n) continue;
+                    const std::size_t k = f->at(i, j);
+                    if (!f->wet(k) || !(f->lakeOf[k] >= 0 || f->water[k] <= 0.01f)) continue;
+                    if (!(best >= f->water[k])) best = f->water[k];
+                }
+            return best;
+        };
+        m.catchmentM2 = [f](double x, double y) { return f->sample(f->area, x, y); };
+        m.tempC = [f](double x, double y) { return f->sample(f->temperature, x, y); };
+    }
+    const double ox = double(tx) * opt_.tileM - opt_.marginM, oy = double(ty) * opt_.tileM - opt_.marginM;
+    const double side = opt_.tileM + 2.0 * opt_.marginM, pad = 64.0;
+    auto inside = [&](const RiverPoint& p) {
+        return p.p.x >= ox - pad && p.p.y >= oy - pad && p.p.x <= ox + side + pad && p.p.y <= oy + side + pad;
+    };
+    if (const auto it = riversByTile_.find({tx, ty}); it != riversByTile_.end())
+        for (const int r : it->second) {
+            const std::vector<RiverPoint>& pts = network_[std::size_t(r)].pts;
+            River run;
+            for (std::size_t q = 0; q < pts.size(); ++q) {
+                const bool in = inside(pts[q]) || (q + 1 < pts.size() && inside(pts[q + 1])) || (q > 0 && inside(pts[q - 1]));
+                if (in) run.pts.push_back(pts[q]);
+                else if (!run.pts.empty()) {
+                    if (run.pts.size() >= 2) m.rivers.push_back(std::move(run));
+                    run = River{};
+                }
+            }
+            if (run.pts.size() >= 2) m.rivers.push_back(std::move(run));
+        }
+    for (const KeepOut& k : keepOut_)
+        if (k.c.x + k.r >= ox && k.c.y + k.r >= oy && k.c.x - k.r <= ox + side && k.c.y - k.r <= oy + side) m.keepOut.push_back(k);
+    return m;
+}
+
+const CoreLand::Tile& CoreLand::tile(int tx, int ty) {
+    std::lock_guard<std::recursive_mutex> lock(mu_);
+    auto it = tiles_.find({tx, ty});
+    if (it != tiles_.end()) {
+        it->second.first = ++use_;
+        return *it->second.second;
+    }
+    while (tiles_.size() >= std::max<std::size_t>(1, opt_.maxTiles)) {
+        auto oldest = tiles_.begin();
+        for (auto q = tiles_.begin(); q != tiles_.end(); ++q)
+            if (q->second.first < oldest->second.first) oldest = q;
+        tiles_.erase(oldest);
+    }
+    auto t = std::make_unique<Tile>();
+    t->tx = tx, t->ty = ty;
+    const P2 origin{float(double(tx) * opt_.tileM - opt_.marginM), float(double(ty) * opt_.tileM - opt_.marginM)};
+    t->land = generateTile(settings_, seed_, macroFor(tx, ty), origin, opt_.tileM + 2 * opt_.marginM);
+    const float m = opt_.marginM;
+    for (Object o : scatter(t->land, Rect{m, m, m + opt_.tileM, m + opt_.tileM})) {
+        o.p = {o.p.x + origin.x, o.p.y + origin.y};
+        t->objects.push_back(o);
+    }
+    auto& slot = tiles_[{tx, ty}];
+    slot.first = ++use_;
+    slot.second = std::move(t);
+    return *slot.second;
+}
+
+bool CoreLand::keptOut(double x, double y) const {
+    for (const KeepOut& k : keepOut_)
+        if (std::hypot(x - k.c.x, y - k.c.y) < k.r) return true;
+    return false;
+}
+
+float CoreLand::groundAt(double x, double y) {
+    std::lock_guard<std::recursive_mutex> lock(mu_);
+    const auto [tx, ty] = tileOf(x, y);
+    const Tile& t = tile(tx, ty);
+    return t.land.groundAt({float(x - t.land.origin.x), float(y - t.land.origin.y)});
+}
+
+int CoreLand::groundLayerAt(double x, double y) {
+    std::lock_guard<std::recursive_mutex> lock(mu_);
+    const auto [tx, ty] = tileOf(x, y);
+    const Tile& t = tile(tx, ty);
+    const std::vector<float> w = groundWeights(t.land, {float(x - t.land.origin.x), float(y - t.land.origin.y)});
+    if (w.empty()) return -1;
+    return int(std::max_element(w.begin(), w.end()) - w.begin());
+}
+
+void CoreLand::objectsIn(double x0, double y0, double x1, double y1, std::vector<Object>& out) {
+    std::lock_guard<std::recursive_mutex> lock(mu_);
+    const auto [a0, b0] = tileOf(x0, y0);
+    const auto [a1, b1] = tileOf(x1 - 1e-3, y1 - 1e-3);
+    for (int b = b0; b <= b1; ++b)
+        for (int a = a0; a <= a1; ++a)
+            for (const Object& o : tile(a, b).objects)
+                if (o.p.x >= x0 && o.p.y >= y0 && o.p.x < x1 && o.p.y < y1) out.push_back(o);
+}
+
+} // namespace lr::landscape

@@ -88,8 +88,10 @@ std::vector<Object> scatter(const Landscape& l, const Rect& r) {
         for (std::size_t li = 0; li < s.layers.size(); ++li)
             if (s.layers[li].group == int(gi)) layers.push_back(int(li));
         if (layers.empty()) continue;
-        const int i0 = int(std::floor(ext.x0 / sp)) - 1, i1 = int(std::floor(ext.x1 / sp)) + 1;
-        const int j0 = int(std::floor(ext.y0 / sp)) - 1, j1 = int(std::floor(ext.y1 / sp)) + 1;
+        // candidate cells in world metres (origin: a tile's corner), so neighbouring tiles agree
+        const double ox = l.origin.x, oy = l.origin.y;
+        const int i0 = int(std::floor((ext.x0 + ox) / sp)) - 1, i1 = int(std::floor((ext.x1 + ox) / sp)) + 1;
+        const int j0 = int(std::floor((ext.y0 + oy) / sp)) - 1, j1 = int(std::floor((ext.y1 + oy) / sp)) + 1;
         const int w = i1 - i0 + 1, hgt = j1 - j0 + 1;
         std::vector<Candidate> cand(std::size_t(w) * std::size_t(hgt));
         const std::uint32_t gs = seed ^ detail::hashStr(G.id);
@@ -97,15 +99,21 @@ std::vector<Object> scatter(const Landscape& l, const Rect& r) {
             for (int i = i0; i <= i1; ++i) {
                 Candidate& cd = cand[std::size_t(j - j0) * std::size_t(w) + std::size_t(i - i0)];
                 const std::uint32_t h0 = detail::hash(gs, i, j, 1);
-                cd.p = {(float(i) + detail::unit(h0)) * sp, (float(j) + detail::unit(detail::mix32(h0 ^ 0xA5A5u))) * sp};
+                const P2 wp{float((double(i) + detail::unit(h0)) * sp),
+                            float((double(j) + detail::unit(detail::mix32(h0 ^ 0xA5A5u))) * sp)};
+                cd.p = {float(wp.x - ox), float(wp.y - oy)};
                 cd.prio = detail::unit(detail::hash(gs, i, j, 2));
                 if (!l.inside(cd.p)) continue;
+                bool kept = false;
+                for (const KeepOut& k : l.keepOut)
+                    if (detail::dist(k.c, cd.p) < k.r) kept = true;
+                if (kept) continue;
                 const auto f = l.fieldsAt(cd.p);
                 float sum = 0;
                 std::array<float, 64> fit{};
                 for (std::size_t q = 0; q < layers.size() && q < fit.size(); ++q) {
                     const Layer& L = s.layers[std::size_t(layers[q])];
-                    fit[q] = L.weight * L.niche.eval(f) * clumpAt(L, cd.p, seed);
+                    fit[q] = L.weight * L.niche.eval(f) * clumpAt(L, wp, seed);
                     sum += fit[q];
                 }
                 const float accept = std::clamp(sum, 0.f, 1.f) * G.density;

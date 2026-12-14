@@ -1,5 +1,5 @@
 {
- "_doc": "LR-378: осмысленное процедурное окружение (src/landscape). Порядок: relief (геология: поднятие против эрозии потоков, наклон региона, холмы, капли, осыпи) -> hydrology (озёра в котловинах глубже lake_min_depth_m и шире lake_min_area_m2, мелкие ямы -> болото; сток D8, реки от площади водосбора channel_min_km2, ширина/глубина по расходу Q = runoff * площадь: width = width_coef * Q^width_exp, depth = depth_coef * Q^depth_exp; меандры на плоских участках, перекаты/пороги по уклону riffle_slope/rapid_slope; inflow_km2 - реки, втекающие из-за края региона) -> ecology (поля: moisture, hand_m - высота над ближайшим руслом, soil, sun, scree, outcrop, marsh, forest, edge - опушка) -> trails (между поселениями или найденными местами site; дорого в гору, вброд только где мельче ford_max_depth_m) -> groups/layers (расстановка). Ниша = произведение трапеций по полям: {\"поле\": {\"min\", \"max\", \"soft\"}}; поля: elevation_m, slope_deg, moisture, hand_m, soil, sun, forest, edge, shore, channel, riffle, scree, outcrop, marsh, trail, water_depth. Группы идут по порядку (кроны -> подлесок -> валуны -> покров), в группе пуассон-диск с шагом spacing_m, слой выбирается по пригодности; clump/clump_scale_m - куртины одного вида. Основание объекта = самая низкая земля под следом минус sink * высота: ничего не висит. water: no | allow | only. ground - слои покраски земли (вес = weight * ниша). rgb - цвет для превью lr_landscape.",
+ "_doc": "LR-378: осмысленное процедурное окружение (src/landscape). Порядок: relief (геология: поднятие против эрозии потоков, наклон региона, холмы, капли, осыпи) -> hydrology (озёра в котловинах глубже lake_min_depth_m и шире lake_min_area_m2, мелкие ямы -> болото; сток D8, реки от площади водосбора channel_min_km2, ширина/глубина по расходу Q = runoff * площадь: width = width_coef * Q^width_exp, depth = depth_coef * Q^depth_exp; меандры на плоских участках, перекаты/пороги по уклону riffle_slope/rapid_slope; inflow_km2 - реки, втекающие из-за края региона) -> ecology (поля: moisture, hand_m - высота над ближайшим руслом, soil, sun, scree, outcrop, marsh, forest, edge - опушка) -> trails (между поселениями или найденными местами site; дорого в гору, вброд только где мельче ford_max_depth_m) -> groups/layers (расстановка). Ниша = произведение трапеций по полям: {\"поле\": {\"min\", \"max\", \"soft\"}}; поля: elevation_m, slope_deg, moisture, hand_m, soil, sun, forest, edge, shore, channel, riffle, scree, outcrop, marsh, trail, water_depth. Группы идут по порядку (кроны -> подлесок -> валуны -> покров), в группе пуассон-диск с шагом spacing_m, слой выбирается по пригодности; clump/clump_scale_m - куртины одного вида. Основание объекта = самая низкая земля под следом минус sink * высота: ничего не висит. water: no | allow | only. ground - слои покраски земли (вес = weight * ниша). rgb - цвет для превью lr_landscape. Поле temp_c: средняя годовая температура (регион: ecology.temp_c; тайл поверх континента: из ядра мира). art у слоя: {name: вид модели у клиента, height_m: высота модели} - масштаб = высота объекта / height_m; без art клиент слой не рисует. art у земли: вид земли клиента (grass, meadow, forest, marsh, rock, dirt, sand). view: окружение в потоке вида для UE поверх континента ядра (src/landscape/core_land): enabled, tile_m (тайл), margin_m (поля вокруг тайла для бесшовности), creek_q (м3/с: ручьи меньше рек ядра), max_tiles (кэш).",
  "relief": {
   "size_m": 2048,
   "cell_m": 4,
@@ -71,24 +71,24 @@
   "sun_azimuth_deg": 180,
   "sun_altitude_deg": 40,
   "soil_base": 0.6,
-  "soil_slope": 0.9,
+  "soil_slope": 0.45,
   "soil_concave": 4.0,
   "soil_alluvium": 0.35,
-  "cliff_deg": 38,
+  "cliff_deg": 50,
   "scree_radius_m": 24,
-  "outcrop_deg": 32,
+  "outcrop_deg": 46,
   "marsh_hand_m": 0.8,
   "marsh_slope_deg": 3,
   "marsh_patch_scale_m": 120,
   "forest": {
    "niche": {
     "slope_deg": {
-     "max": 38,
-     "soft": 6
+     "max": 48,
+     "soft": 8
     },
     "soil": {
-     "min": 0.15,
-     "soft": 0.1
+     "min": 0.06,
+     "soft": 0.06
     },
     "moisture": {
      "min": 0.12,
@@ -97,6 +97,10 @@
     "marsh": {
      "max": 0.4,
      "soft": 0.3
+    },
+    "temp_c": {
+     "min": -1,
+     "soft": 2
     }
    },
    "patch_scale_m": 300,
@@ -104,7 +108,8 @@
    "cover": 0.42,
    "soft": 0.08,
    "blur": 2
-  }
+  },
+  "temp_c": 8
  },
  "trails": {
   "auto_sites": 4,
@@ -185,6 +190,10 @@
     "moisture": {
      "min": 0.3,
      "soft": 0.15
+    },
+    "temp_c": {
+     "max": 9,
+     "soft": 4
     }
    },
    "weight": 1.0,
@@ -201,7 +210,11 @@
     34,
     60,
     44
-   ]
+   ],
+   "art": {
+    "name": "spruce",
+    "height_m": 25.0
+   }
   },
   {
    "id": "pine",
@@ -238,7 +251,11 @@
     62,
     84,
     50
-   ]
+   ],
+   "art": {
+    "name": "pine",
+    "height_m": 20.0
+   }
   },
   {
    "id": "oak",
@@ -260,6 +277,10 @@
     "hand_m": {
      "min": 1.5,
      "soft": 1
+    },
+    "temp_c": {
+     "min": 5,
+     "soft": 3
     }
    },
    "weight": 0.8,
@@ -276,7 +297,11 @@
     72,
     96,
     44
-   ]
+   ],
+   "art": {
+    "name": "tree_oak",
+    "height_m": 19.0
+   }
   },
   {
    "id": "beech",
@@ -296,8 +321,12 @@
      "soft": 0.15
     },
     "slope_deg": {
-     "max": 30,
+     "max": 40,
      "soft": 6
+    },
+    "temp_c": {
+     "min": 5,
+     "soft": 3
     }
    },
    "weight": 0.9,
@@ -314,7 +343,11 @@
     66,
     104,
     52
-   ]
+   ],
+   "art": {
+    "name": "tree_beech",
+    "height_m": 25.0
+   }
   },
   {
    "id": "birch",
@@ -343,7 +376,11 @@
     120,
     150,
     80
-   ]
+   ],
+   "art": {
+    "name": "tree_birch",
+    "height_m": 13.5
+   }
   },
   {
    "id": "alder",
@@ -376,7 +413,11 @@
     52,
     82,
     50
-   ]
+   ],
+   "art": {
+    "name": "tree_alder",
+    "height_m": 12.0
+   }
   },
   {
    "id": "willow",
@@ -409,7 +450,11 @@
     110,
     140,
     76
-   ]
+   ],
+   "art": {
+    "name": "tree_willow",
+    "height_m": 7.5
+   }
   },
   {
    "id": "lone_oak",
@@ -429,6 +474,10 @@
     },
     "marsh": {
      "max": 0.1
+    },
+    "temp_c": {
+     "min": 5,
+     "soft": 3
     }
    },
    "weight": 0.025,
@@ -443,7 +492,11 @@
     66,
     92,
     42
-   ]
+   ],
+   "art": {
+    "name": "tree_oak",
+    "height_m": 17.0
+   }
   },
   {
    "id": "dead_tree",
@@ -466,7 +519,11 @@
     92,
     80,
     66
-   ]
+   ],
+   "art": {
+    "name": "deadwood",
+    "height_m": 13.0
+   }
   },
   {
    "id": "marsh_snag",
@@ -489,7 +546,11 @@
     84,
     74,
     60
-   ]
+   ],
+   "art": {
+    "name": "deadwood_snag",
+    "height_m": 6.5
+   }
   },
   {
    "id": "hazel",
@@ -518,7 +579,11 @@
     84,
     116,
     56
-   ]
+   ],
+   "art": {
+    "name": "bush_hazel",
+    "height_m": 3.0
+   }
   },
   {
    "id": "blackthorn",
@@ -547,7 +612,11 @@
     70,
     84,
     56
-   ]
+   ],
+   "art": {
+    "name": "bush_blackthorn",
+    "height_m": 2.25
+   }
   },
   {
    "id": "bramble",
@@ -577,7 +646,11 @@
     76,
     96,
     60
-   ]
+   ],
+   "art": {
+    "name": "bush_bramble",
+    "height_m": 0.9
+   }
   },
   {
    "id": "juniper",
@@ -597,7 +670,7 @@
     },
     "slope_deg": {
      "min": 5,
-     "max": 35,
+     "max": 50,
      "soft": 4
     }
    },
@@ -615,7 +688,11 @@
     48,
     76,
     58
-   ]
+   ],
+   "art": {
+    "name": "bush_juniper",
+    "height_m": 2.0
+   }
   },
   {
    "id": "young_spruce",
@@ -629,6 +706,10 @@
     "sun": {
      "max": 0.65,
      "soft": 0.15
+    },
+    "temp_c": {
+     "max": 9,
+     "soft": 4
     }
    },
    "weight": 0.25,
@@ -645,7 +726,11 @@
     40,
     70,
     50
-   ]
+   ],
+   "art": {
+    "name": "spruce_young",
+    "height_m": 5.0
+   }
   },
   {
    "id": "fallen_log",
@@ -656,11 +741,11 @@
      "soft": 0.2
     },
     "slope_deg": {
-     "max": 30,
+     "max": 40,
      "soft": 5
     }
    },
-   "weight": 0.1,
+   "weight": 0.03,
    "height_m": [
     0.4,
     0.8
@@ -683,7 +768,7 @@
      "soft": 0.2
     }
    },
-   "weight": 0.04,
+   "weight": 0.008,
    "height_m": [
     0.3,
     0.7
@@ -695,7 +780,11 @@
     110,
     90,
     64
-   ]
+   ],
+   "art": {
+    "name": "stump",
+    "height_m": 0.5
+   }
   },
   {
    "id": "boulder_bank",
@@ -729,7 +818,11 @@
     130,
     128,
     120
-   ]
+   ],
+   "art": {
+    "name": "boulder_bank",
+    "height_m": 1.2
+   }
   },
   {
    "id": "boulder_riffle",
@@ -757,7 +850,11 @@
     118,
     118,
     112
-   ]
+   ],
+   "art": {
+    "name": "boulder_riffle",
+    "height_m": 0.8
+   }
   },
   {
    "id": "outcrop",
@@ -782,7 +879,11 @@
     112,
     108,
     102
-   ]
+   ],
+   "art": {
+    "name": "rock_outcrop",
+    "height_m": 2.25
+   }
   },
   {
    "id": "erratic",
@@ -812,7 +913,11 @@
     140,
     136,
     126
-   ]
+   ],
+   "art": {
+    "name": "boulder_erratic",
+    "height_m": 1.85
+   }
   },
   {
    "id": "mossy_boulder",
@@ -839,7 +944,11 @@
     96,
     112,
     84
-   ]
+   ],
+   "art": {
+    "name": "rock_moss",
+    "height_m": 1.1
+   }
   },
   {
    "id": "scree_stones",
@@ -864,7 +973,11 @@
     140,
     134,
     124
-   ]
+   ],
+   "art": {
+    "name": "stone_scree",
+    "height_m": 0.65
+   }
   },
   {
    "id": "bank_pebbles",
@@ -929,7 +1042,11 @@
     140,
     140,
     80
-   ]
+   ],
+   "art": {
+    "name": "reed",
+    "height_m": 1.7
+   }
   },
   {
    "id": "marsh_reeds",
@@ -954,7 +1071,11 @@
     128,
     130,
     78
-   ]
+   ],
+   "art": {
+    "name": "reed_marsh",
+    "height_m": 1.3
+   }
   },
   {
    "id": "fern",
@@ -987,7 +1108,11 @@
     70,
     110,
     50
-   ]
+   ],
+   "art": {
+    "name": "fern",
+    "height_m": 0.65
+   }
   },
   {
    "id": "wildflowers",
@@ -1041,7 +1166,8 @@
     104,
     128,
     70
-   ]
+   ],
+   "art": "meadow"
   },
   {
    "id": "dry_grass",
@@ -1060,7 +1186,8 @@
     140,
     136,
     84
-   ]
+   ],
+   "art": "grass"
   },
   {
    "id": "forest_litter",
@@ -1075,7 +1202,8 @@
     82,
     70,
     50
-   ]
+   ],
+   "art": "forest"
   },
   {
    "id": "moss",
@@ -1094,7 +1222,8 @@
     66,
     92,
     52
-   ]
+   ],
+   "art": "forest"
   },
   {
    "id": "mud",
@@ -1113,7 +1242,8 @@
     92,
     80,
     62
-   ]
+   ],
+   "art": "marsh"
   },
   {
    "id": "bog",
@@ -1128,7 +1258,8 @@
     74,
     84,
     58
-   ]
+   ],
+   "art": "marsh"
   },
   {
    "id": "gravel",
@@ -1143,7 +1274,8 @@
     150,
     142,
     126
-   ]
+   ],
+   "art": "dirt"
   },
   {
    "id": "scree",
@@ -1158,7 +1290,8 @@
     138,
     132,
     122
-   ]
+   ],
+   "art": "rock"
   },
   {
    "id": "rock",
@@ -1173,7 +1306,8 @@
     118,
     114,
     108
-   ]
+   ],
+   "art": "rock"
   },
   {
    "id": "trail_dirt",
@@ -1188,7 +1322,8 @@
     128,
     104,
     76
-   ]
+   ],
+   "art": "dirt"
   },
   {
    "id": "riverbed",
@@ -1203,7 +1338,15 @@
     96,
     92,
     80
-   ]
+   ],
+   "art": "sand"
   }
- ]
+ ],
+ "view": {
+  "enabled": true,
+  "tile_m": 512,
+  "margin_m": 96,
+  "creek_q": 0.004,
+  "max_tiles": 24
+ }
 }

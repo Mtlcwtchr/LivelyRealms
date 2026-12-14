@@ -16,7 +16,7 @@ using detail::smoothstep;
 
 constexpr const char* kFieldNames[kFieldCount] = {
     "elevation_m", "slope_deg", "moisture", "hand_m", "soil", "sun", "forest", "edge",
-    "shore", "channel", "riffle", "scree", "outcrop", "marsh", "trail", "water_depth"};
+    "shore", "channel", "riffle", "scree", "outcrop", "marsh", "trail", "water_depth", "temp_c"};
 
 constexpr float kPi = 3.14159265f;
 
@@ -235,7 +235,7 @@ void buildEcology(Landscape& l) {
             const P2 p{float(i) * c, float(j) * c};
             const float low = 1 - smoothstep(e.marshHandM * 0.5f, e.marshHandM * 1.5f, F[int(Field::Hand)][k]);
             const float flat = 1 - smoothstep(e.marshSlopeDeg * 0.5f, e.marshSlopeDeg * 1.5f, F[int(Field::Slope)][k]);
-            const float patch = smoothstep(0.45f, 0.6f, detail::fbm01(p, e.marshPatchScaleM, 3, l.seed ^ e.salt ^ 0x55u));
+            const float patch = smoothstep(0.45f, 0.6f, detail::fbm01({p.x + l.origin.x, p.y + l.origin.y}, e.marshPatchScaleM, 3, l.seed ^ e.salt ^ 0x55u));
             const float dry = l.lakeId[k] >= 0 || F[int(Field::Channel)][k] > 0.5f ? 0.f : 1.f;
             F[int(Field::Marsh)][k] = dry * std::max(F[int(Field::Marsh)][k], low * flat * patch);
         }
@@ -250,7 +250,7 @@ void buildEcology(Landscape& l) {
             for (int f = 0; f < kFieldCount; ++f) at[std::size_t(f)] = F[f][k];
             const P2 p{float(i) * c, float(j) * c};
             const float potential = e.forest.eval(at);
-            const float patch = detail::fbm01(p, e.forestPatchScaleM, 4, l.seed ^ e.salt ^ 0xF0F0u);
+            const float patch = detail::fbm01({p.x + l.origin.x, p.y + l.origin.y}, e.forestPatchScaleM, 4, l.seed ^ e.salt ^ 0xF0F0u);
             const float v = potential * detail::lerp(1.f, std::clamp(patch * 2 - 0.5f, 0.f, 1.f), e.forestPatchWeight);
             const bool wet = l.lakeId[k] >= 0 || F[int(Field::Channel)][k] > 0.5f;
             forest[k] = wet ? 0.f : smoothstep(e.forestCover - e.forestSoft, e.forestCover + e.forestSoft, v);
@@ -365,9 +365,33 @@ Landscape generate(const Settings& s, std::uint32_t seed, const std::vector<P2>&
     l.settings = s;
     buildRelief(l);
     for (auto& f : l.fields) f.assign(l.ground.heights.size(), 0.f);
+    l.fields[int(Field::TempC)].assign(l.ground.heights.size(), s.ecology.tempC);
     buildHydrology(l);
     buildEcology(l);
     buildTrails(l, pois);
+    return l;
+}
+
+Landscape generateTile(const Settings& s, std::uint32_t seed, const Macro& m, P2 origin, float sizeM) {
+    Landscape l;
+    l.seed = seed;
+    l.settings = s;
+    l.origin = origin;
+    const float c = std::max(0.5f, s.relief.cellM);
+    const int n = std::max(17, int(std::lround(sizeM / c)) + 1);
+    // the macro world's land as it is: no geology, basins or fill of its own (its ridges stay)
+    l.ground = terrain_gen::Grid::make(n, n, c, 0);
+    for (int j = 0; j < n; ++j)
+        for (int i = 0; i < n; ++i)
+            l.ground.at(i, j) = m.height ? m.height(double(origin.x) + i * c, double(origin.y) + j * c) : 0.f;
+    for (auto& f : l.fields) f.assign(l.ground.heights.size(), 0.f);
+    auto& temp = l.fields[int(Field::TempC)];
+    for (int j = 0; j < n; ++j)
+        for (int i = 0; i < n; ++i)
+            temp[idx(n, i, j)] = m.tempC ? m.tempC(double(origin.x) + i * c, double(origin.y) + j * c) : s.ecology.tempC;
+    for (const KeepOut& k : m.keepOut) l.keepOut.push_back({{k.c.x - origin.x, k.c.y - origin.y}, k.r});
+    buildHydrologyTile(l, m);
+    buildEcology(l);
     return l;
 }
 

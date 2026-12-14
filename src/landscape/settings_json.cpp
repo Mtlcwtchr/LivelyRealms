@@ -136,6 +136,7 @@ Settings settingsFromJson(const Json& j, std::vector<std::string>* errors) {
         get(e, "marsh_hand_m", o.marshHandM);
         get(e, "marsh_slope_deg", o.marshSlopeDeg);
         get(e, "marsh_patch_scale_m", o.marshPatchScaleM);
+        get(e, "temp_c", o.tempC);
         if (e.contains("forest")) {
             const Json& f = e["forest"];
             o.forest = niche(f.value("niche", Json::object()), "ecology.forest", errors);
@@ -193,6 +194,10 @@ Settings settingsFromJson(const Json& j, std::vector<std::string>* errors) {
         get(l, "clump_scale_m", L.clumpScaleM);
         get(l, "clump", L.clump);
         L.rgb = rgb(l.value("rgb", Json()), L.rgb);
+        if (l.contains("art")) {   // how a client draws it: {"name": model kind, "height_m": the model's height}
+            get(l["art"], "name", L.art);
+            get(l["art"], "height_m", L.artHeightM);
+        }
         // one group's objects are at least `spacing` apart: a footprint wider than half of it
         // would let two overlap
         const float half = 0.5f * s.groups[std::size_t(L.group)].spacingM;
@@ -208,6 +213,7 @@ Settings settingsFromJson(const Json& j, std::vector<std::string>* errors) {
         G.niche = niche(g.value("niche", Json::object()), "ground " + G.id, errors);
         get(g, "weight", G.weight);
         G.rgb = rgb(g.value("rgb", Json()), G.rgb);
+        get(g, "art", G.art);
         s.ground.push_back(G);
     }
     return s;

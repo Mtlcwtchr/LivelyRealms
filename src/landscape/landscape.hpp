@@ -15,6 +15,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -46,6 +47,7 @@ enum class Field : std::uint8_t {
     Marsh,        // 0..1 wet ground: filled hollows, flat low floodplain
     Trail,        // 0..1 on or by a trail
     WaterDepth,   // metres of water over the ground (0 on land)
+    TempC,        // mean annual temperature, C (a region: EcologySettings::tempC; a tile: the macro world's)
     Count
 };
 constexpr int kFieldCount = int(Field::Count);
@@ -113,6 +115,7 @@ struct EcologySettings {
     Niche forest;                     // where stands can grow
     float forestPatchScaleM = 260, forestPatchWeight = 0.5f, forestCover = 0.45f, forestSoft = 0.08f;
     int forestBlur = 2;               // passes: how wide the margin (edge) is
+    float tempC = 8;                  // the region's mean annual temperature (a tile reads its macro's)
     std::uint32_t salt = 0x5eed;
 };
 
@@ -149,6 +152,10 @@ struct Layer {
     WaterMode water = WaterMode::No;
     float clumpScaleM = 0, clump = 0;   // patches of one kind (stands, thickets)
     std::array<std::uint8_t, 3> rgb{60, 90, 50};
+    // how a client draws it: a model kind by name ("" = drawn by none) and that model's own height,
+    // so an object's scale is height / artHeightM
+    std::string art;
+    float artHeightM = 0;
 };
 
 struct GroundLayer {
@@ -156,6 +163,7 @@ struct GroundLayer {
     Niche niche;
     float weight = 1;
     std::array<std::uint8_t, 3> rgb{100, 120, 70};
+    std::string art;   // a client's ground kind for it ("" = the client's own)
 };
 
 struct Settings {
@@ -233,10 +241,19 @@ private:
     int n_ = 0;
 };
 
+// A circle nothing is scattered in (a settlement's ground).
+struct KeepOut {
+    P2 c;
+    float r = 0;
+};
+
 class Landscape {
 public:
     std::uint32_t seed = 0;
     Settings settings;
+    P2 origin;                                          // the world's coordinates of sample (0, 0): noise and
+                                                        // candidates are hashed in world metres, so tiles agree
+    std::vector<KeepOut> keepOut;                       // local coordinates
     terrain_gen::Grid ground;                           // heights before the channels are cut
     std::array<std::vector<float>, kFieldCount> fields;
     std::vector<int> lakeId;                            // per cell, -1 none
@@ -275,11 +292,35 @@ Rect wholeRegion(const Landscape& l);
 // Ground layer weights at p (sum 1), in settings.ground order.
 std::vector<float> groundWeights(const Landscape& l, P2 p);
 
+// ---------------------------------------------------------------------------
+// Tiles over a larger world (a continent made elsewhere, e.g. src/core/world): the macro world's land
+// is kept as it is (its ridges, valleys, rivers and lakes), the tile only adds what lives at the
+// walking scale: the ecology fields, the river channels cut and their riffles, and every object.
+// Rivers come from the macro world's whole network (shaped once with shapeRiver), so a stream runs
+// on across tile borders; candidates are hashed in world metres, so neighbouring tiles agree.
+struct Macro {
+    std::function<float(double x, double y)> height;       // world metres -> ground height
+    std::function<float(double x, double y)> stillWater;   // the sea's or a lake's surface, NaN where none
+    std::function<float(double x, double y)> catchmentM2;  // drainage area through the place (null: none)
+    std::function<float(double x, double y)> tempC;        // mean annual temperature (null: ecology.tempC)
+    std::vector<River> rivers;                             // world coordinates, through the tile and near it
+    std::vector<KeepOut> keepOut;                          // world coordinates
+};
+// A tile of `sizeM` with its corner at `origin` (world metres); objects are scattered in local
+// coordinates (add origin), keep a margin of ~100 m inside the tile for the ones you use.
+Landscape generateTile(const Settings& s, std::uint32_t seed, const Macro& m, P2 origin, float sizeM);
+// Shape a river made of a cell path (source to mouth; p, surface, width, depth, discharge set):
+// smoothed, swinging on flat reaches, the surface never rising, riffles and pools, fords' shallows.
+// `cellM`: the path's cell size; `salt`: the river's own noise; `reshape` false: a line smoothed
+// already (only the slope, the reaches and the riffles' shallows).
+void shapeRiver(River& r, const HydrologySettings& hs, float cellM, std::uint32_t salt, bool reshape = true);
+
 // Stages, for the tool and tests.
 void buildRelief(Landscape& l);
 void buildHydrology(Landscape& l);
 void buildEcology(Landscape& l);
 void buildTrails(Landscape& l, const std::vector<P2>& pois);
+void buildHydrologyTile(Landscape& l, const Macro& m);
 
 // ---------------------------------------------------------------------------
 

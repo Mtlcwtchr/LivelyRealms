@@ -9,8 +9,11 @@
 #include <fstream>
 #include <map>
 #include <memory>
+#include <set>
 
 #include "framework.hpp"
+#include "core/world/world_fields.hpp"
+#include "landscape/core_land.hpp"
 #include "landscape/landscape.hpp"
 #include "landscape/settings_json.hpp"
 
@@ -261,4 +264,102 @@ TEST(lr_landscape_settings_report_unknown_fields) {
     const Settings s = settingsFromJson(j, &errors);
     CHECK_EQ(errors.size(), std::size_t(2));
     CHECK_EQ(s.layers.size(), std::size_t(1));
+}
+
+// --- tiles over a larger world (core_land.hpp) ---------------------------------------------------
+
+namespace {
+// a long ridge running east-west across many tiles, 400 m over a valley floor, with a spur
+float ridge(double x, double y) {
+    const double crest = 900.0 + 120.0 * std::sin(x / 1500.0);
+    return float(20.0 + 400.0 * std::exp(-(y - crest) * (y - crest) / (2.0 * 260.0 * 260.0)) + 0.002 * x);
+}
+}
+
+TEST(lr_landscape_tile_keeps_the_macro_ridges) {
+    // a tile takes the macro world's land as it is: no geology, basins or fill of its own; with no
+    // water course in it, every sample is the macro's height, so a continent's ridge stays whole
+    Macro m;
+    m.height = ridge;
+    const Landscape t = generateTile(fixture(), 7, m, {3000, 400}, 704);
+    const float c = t.cellM();
+    float worst = 0;
+    for (int j = 0; j < t.n(); ++j)
+        for (int i = 0; i < t.n(); ++i) {
+            const P2 p{float(i) * c, float(j) * c};
+            worst = std::max(worst, std::fabs(t.groundAt(p) - ridge(3000.0 + p.x, 400.0 + p.y)));
+        }
+    CHECK(worst < 0.01f);
+    // the crest line: highest sample of every column within a cell of the macro's crest
+    for (int i = 0; i < t.n(); i += 8) {
+        int best = 0;
+        for (int j = 1; j < t.n(); ++j)
+            if (t.groundAt({float(i) * c, float(j) * c}) > t.groundAt({float(i) * c, float(best) * c})) best = j;
+        const double x = 3000.0 + i * c, crest = 900.0 + 120.0 * std::sin(x / 1500.0);
+        CHECK(std::fabs(400.0 + best * c - crest) <= c);
+    }
+}
+
+TEST(lr_landscape_neighbour_tiles_agree) {
+    // two overlapping tiles scatter the same objects over the part both cover (world-hashed)
+    Macro m;
+    m.height = ridge;
+    const Settings s = fixture();
+    const Landscape a = generateTile(s, 7, m, {0, 0}, 704), b = generateTile(s, 7, m, {256, 128}, 704);
+    auto inWorld = [](const Landscape& l, float x0, float y0, float x1, float y1) {
+        std::vector<Object> out = scatter(l, Rect{x0 - l.origin.x, y0 - l.origin.y, x1 - l.origin.x, y1 - l.origin.y});
+        for (Object& o : out) o.p = {o.p.x + l.origin.x, o.p.y + l.origin.y};
+        return out;
+    };
+    const auto oa = inWorld(a, 360, 230, 600, 600), ob = inWorld(b, 360, 230, 600, 600);
+    CHECK(oa.size() > 50);
+    CHECK_EQ(oa.size(), ob.size());
+    std::size_t same = 0;
+    for (const Object& x : oa)
+        for (const Object& y : ob)
+            if (x.layer == y.layer && std::fabs(x.p.x - y.p.x) < 1e-3f && std::fabs(x.p.y - y.p.y) < 1e-3f &&
+                std::fabs(x.z - y.z) < 1e-3f)
+                ++same;
+    CHECK_EQ(same, oa.size());
+}
+
+TEST(lr_landscape_core_land_keeps_the_continent_and_runs_creeks_downhill) {
+    lr::core::world::Settings cs;
+    cs.seed = 5;
+    cs.sizeM = 8000.0;
+    cs.samples = 256;
+    auto core = std::make_shared<const lr::core::world::Fields>(lr::core::world::generate(cs));
+    CoreLandOptions o;
+    o.creekQ = 0.002f;
+    CoreLand land(fixture(), 5, core, nullptr, {}, o);
+    // creeks: more water courses than the core's rivers, every surface falling to the mouth
+    CHECK(land.network().size() > core->rivers.size());
+    for (const River& r : land.network())
+        for (std::size_t k = 1; k < r.pts.size(); ++k) CHECK(r.pts[k].surface <= r.pts[k - 1].surface + 1e-4f);
+    // away from the water courses the land is the core's own (its ridges and valleys kept), across tiles
+    const double step = 24.0, near = 80.0, bin = 40.0;   // on the tiles' 4 m samples
+    std::set<std::pair<int, int>> wet;   // 40 m bins within `near` of a water course
+    for (const River& r : land.network())
+        for (const RiverPoint& p : r.pts)
+            for (int dj = -3; dj <= 3; ++dj)
+                for (int di = -3; di <= 3; ++di) wet.insert({int(std::floor(p.p.x / bin)) + di, int(std::floor(p.p.y / bin)) + dj});
+    std::size_t checked = 0, off = 0;
+    float worst = 0;
+    for (double y = 3072; y < 4096; y += step)
+        for (double x = 3072; x < 4096; x += step) {
+            if (wet.count({int(std::floor(x / bin)), int(std::floor(y / bin))}) || core->sample(core->height, x, y) < 0.f) continue;
+            ++checked;
+            const float d = std::fabs(land.groundAt(x, y) - core->sample(core->height, x, y));
+            worst = std::max(worst, d);
+            if (d > 0.05f) ++off;
+        }
+    std::printf("    core land: %zu places checked, %zu off, worst %.3f m, %zu water courses (core rivers %zu)\n", checked, off,
+                double(worst), land.network().size(), core->rivers.size());
+    (void)near;
+    CHECK(checked > 150);
+    CHECK_EQ(off, std::size_t(0));
+    // objects stand inside their tile's square and on the ground the tile cut
+    std::vector<Object> objs;
+    land.objectsIn(3100, 3100, 3500, 3500, objs);
+    for (const Object& ob : objs) CHECK(ob.z <= land.groundAt(ob.p.x, ob.p.y) + 1e-3f);
 }

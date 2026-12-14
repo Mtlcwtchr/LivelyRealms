@@ -109,6 +109,146 @@ std::vector<RiverPoint> chaikin(const std::vector<RiverPoint>& in) {
     return out;
 }
 
+void shapeRiverIn(River& rv, const HydrologySettings& hs, float c, std::uint32_t salt, float extentM, bool reshape = true) {
+    if (rv.pts.size() < 2) return;
+    if (reshape) rv.pts = chaikin(chaikin(rv.pts));
+    const std::size_t m = rv.pts.size();
+    std::vector<float> s(m, 0.f);
+    for (std::size_t k = 1; k < m; ++k) s[k] = s[k - 1] + detail::dist(rv.pts[k - 1].p, rv.pts[k].p);
+    const float total = s.back();
+    std::vector<P2> moved(m);
+    const std::uint32_t rs = salt;
+    for (std::size_t k = 0; k < m; ++k) {
+        moved[k] = rv.pts[k].p;
+        if (!reshape || k == 0 || k + 1 == m) continue;
+        const P2 a = rv.pts[k - 1].p, b = rv.pts[k + 1].p;
+        float nx = -(b.y - a.y), ny = b.x - a.x;
+        const float len = std::hypot(nx, ny);
+        if (len < 1e-6f) continue;
+        nx /= len;
+        ny /= len;
+        const RiverPoint& p = rv.pts[k];
+        // slope of the cell path here, from the surface over a few cells
+        const std::size_t k0 = k >= 6 ? k - 6 : 0, k1 = std::min(m - 1, k + 6);
+        const float slope = (rv.pts[k0].surface - rv.pts[k1].surface) / std::max(1e-3f, s[k1] - s[k0]);
+        const float flat = 1 - detail::smoothstep(0.002f, 0.02f, slope);
+        const float taper = detail::smoothstep(0, 3 * c, s[k]) * detail::smoothstep(0, 3 * c, total - s[k]);
+        const float amp = std::min(hs.meander * p.width, hs.meanderMaxCells * c) * flat * taper;
+        const float wave = std::max(hs.meanderWavelength * p.width, 6 * c);
+        const float sw = std::clamp(terrain_gen::fbm(s[k] / wave, 0.37, 3, false, rs) * 2.2f, -1.f, 1.f);
+        moved[k] = {p.p.x + nx * amp * sw, p.p.y + ny * amp * sw};
+    }
+    for (std::size_t k = 0; k < m; ++k) {
+        rv.pts[k].p = moved[k];
+        if (extentM > 0) {
+            rv.pts[k].p.x = std::clamp(rv.pts[k].p.x, 0.f, extentM);
+            rv.pts[k].p.y = std::clamp(rv.pts[k].p.y, 0.f, extentM);
+        }
+        if (k > 0) rv.pts[k].surface = std::min(rv.pts[k].surface, rv.pts[k - 1].surface);
+    }
+    for (std::size_t k = 1; k < m; ++k) s[k] = s[k - 1] + detail::dist(rv.pts[k - 1].p, rv.pts[k].p);
+    for (std::size_t k = 0; k < m; ++k) {
+        RiverPoint& p = rv.pts[k];
+        p.bed = p.surface - p.depth;
+        const float span = std::max(2 * p.width, 2 * c);
+        std::size_t a = k, b = k;
+        while (a > 0 && s[k] - s[a] < span) --a;
+        while (b + 1 < m && s[b] - s[k] < span) ++b;
+        p.slope = (rv.pts[a].surface - rv.pts[b].surface) / std::max(1e-3f, s[b] - s[a]);
+        // riffles and pools alternate every ~6 widths on moderate reaches (Leopold)
+        const float cycle = std::sin(s[k] / std::max(1.f, 6 * p.width) * 6.2831853f);
+        if (p.slope >= hs.rapidSlope) p.reach = Reach::Rapid;
+        else if (p.slope >= hs.riffleSlope || (p.slope >= hs.riffleSlope * 0.3f && cycle > 0.55f)) p.reach = Reach::Riffle;
+        else p.reach = Reach::Run;
+    }
+    if (rv.fromLake >= 0)
+        for (std::size_t k = 0; k < m && s[k] < 3 * c; ++k) rv.pts[k].reach = Reach::Riffle;
+    // a riffle runs shallower and wider than the pool above it (that is where fords are),
+    // eased in and out along the river
+    std::vector<float> shallow(m), tmp(m);
+    for (std::size_t k = 0; k < m; ++k) shallow[k] = rv.pts[k].reach == Reach::Run ? 0.f : 1.f;
+    for (int pass = 0; pass < 3; ++pass) {
+        for (std::size_t k = 0; k < m; ++k) {
+            float sum = 0;
+            int cnt = 0;
+            for (std::size_t q = k >= 3 ? k - 3 : 0; q <= std::min(m - 1, k + 3); ++q) {
+                sum += shallow[q];
+                ++cnt;
+            }
+            tmp[k] = sum / float(cnt);
+        }
+        shallow.swap(tmp);
+    }
+    for (std::size_t k = 0; k < m; ++k) {
+        RiverPoint& p = rv.pts[k];
+        p.depth *= 1 - hs.riffleShallowing * shallow[k];
+        p.width *= 1 + 0.5f * hs.riffleShallowing * shallow[k];
+        p.bed = p.surface - p.depth;
+    }
+}
+
+// The rivers' segment index and the fields the water gives (channel, riffle, shore, water depth).
+void riverIndexAndFields(Landscape& l) {
+    const HydrologySettings& hs = l.settings.hydrology;
+    const int n = l.n();
+    const float c = l.cellM();
+    auto& h = l.ground.heights;
+    const std::size_t cells = h.size();
+    auto& F = l.fields;
+    // The segment index the ground and water queries use.
+    std::vector<Segment> segs;
+    auto Hg = [&](float x, float y) { return detail::sampleField(h, n, c, {x, y}); };
+    for (std::size_t ri = 0; ri < l.rivers.size(); ++ri) {
+        const River& rv = l.rivers[ri];
+        for (std::size_t k = 0; k + 1 < rv.pts.size(); ++k) {
+            const RiverPoint& a = rv.pts[k];
+            const float half = 0.5f * std::max(a.width, rv.pts[k + 1].width);
+            float rise = 0;
+            for (int q = 0; q < 8; ++q)
+                rise = std::max(rise, Hg(a.p.x + Dx[q] * 2 * c, a.p.y + Dy[q] * 2 * c) - a.surface);
+            const float reach = half + std::max(hs.bankWidthMin, half) + std::min(rise / std::max(0.05f, hs.bankSlope), 40.f) + 1;
+            segs.push_back({a.p, rv.pts[k + 1].p, int(ri), int(k), reach});
+        }
+    }
+    l.riverIndex.build(segs, 16.f, l.extentM());
+
+    // Fields: channel, riffle, shore, water depth.
+    std::vector<std::uint8_t> lakeCell(cells, 0);
+    for (std::size_t k = 0; k < cells; ++k) lakeCell[k] = l.lakeId[k] >= 0;
+    const std::vector<float> toLake = distanceFrom(lakeCell, n, c);
+    for (int j = 0; j < n; ++j)
+        for (int i = 0; i < n; ++i) {
+            const std::size_t k = std::size_t(j * n + i);
+            const P2 p{float(i) * c, float(j) * c};
+            float edge = 1e9f, surf = 0, half = 0;
+            Reach reach = Reach::Run;
+            l.riverIndex.near(p, [&](const Segment& sg) {
+                float t = 0;
+                const float dd = detail::segmentDistance(p, sg.a, sg.b, t);
+                const RiverPoint& a = l.rivers[std::size_t(sg.owner)].pts[std::size_t(sg.index)];
+                const RiverPoint& b = l.rivers[std::size_t(sg.owner)].pts[std::size_t(sg.index + 1)];
+                const float hw = 0.5f * detail::lerp(a.width, b.width, t);
+                if (dd - hw < edge) {
+                    edge = dd - hw;
+                    surf = detail::lerp(a.surface, b.surface, t);
+                    half = hw;
+                    reach = t < 0.5f ? a.reach : b.reach;
+                }
+            });
+            const float inChannel = std::clamp(0.5f - edge / c, 0.f, 1.f);
+            F[int(Field::Channel)][k] = inChannel;
+            F[int(Field::Riffle)][k] = reach == Reach::Run ? 0.f : (reach == Reach::Rapid ? 1.f : 0.7f) *
+                                                                    (1 - detail::smoothstep(0, std::max(half, c), edge));
+            const float riverShore = 1 - detail::smoothstep(0, hs.shoreBandM, std::max(0.f, edge));
+            const float lakeShore = lakeCell[k] ? 1.f : 1 - detail::smoothstep(0, hs.shoreBandM, toLake[k]);
+            F[int(Field::Shore)][k] = std::max(riverShore, lakeShore);
+            float depth = 0;
+            if (lakeCell[k]) depth = std::max(0.f, l.lakes[std::size_t(l.lakeId[k])].level - h[k]);
+            if (edge < 0) depth = std::max(depth, surf - l.groundAt(p));
+            F[int(Field::WaterDepth)][k] = depth;
+        }
+}
+
 } // namespace
 
 void buildHydrology(Landscape& l) {
@@ -307,135 +447,10 @@ void buildHydrology(Landscape& l) {
     }
 
     // 4. Shape: smooth the cell path, swing it on flat reaches, keep the surface falling.
-    for (std::size_t ri = 0; ri < l.rivers.size(); ++ri) {
-        River& rv = l.rivers[ri];
-        if (rv.pts.size() < 2) continue;
-        rv.pts = chaikin(chaikin(rv.pts));
-        const std::size_t m = rv.pts.size();
-        std::vector<float> s(m, 0.f);
-        for (std::size_t k = 1; k < m; ++k) s[k] = s[k - 1] + detail::dist(rv.pts[k - 1].p, rv.pts[k].p);
-        const float total = s.back();
-        std::vector<P2> moved(m);
-        const std::uint32_t rs = detail::hash(l.seed, int(ri), 0x3EA0);
-        for (std::size_t k = 0; k < m; ++k) {
-            moved[k] = rv.pts[k].p;
-            if (k == 0 || k + 1 == m) continue;
-            const P2 a = rv.pts[k - 1].p, b = rv.pts[k + 1].p;
-            float nx = -(b.y - a.y), ny = b.x - a.x;
-            const float len = std::hypot(nx, ny);
-            if (len < 1e-6f) continue;
-            nx /= len;
-            ny /= len;
-            const RiverPoint& p = rv.pts[k];
-            // slope of the cell path here, from the surface over a few cells
-            const std::size_t k0 = k >= 6 ? k - 6 : 0, k1 = std::min(m - 1, k + 6);
-            const float slope = (rv.pts[k0].surface - rv.pts[k1].surface) / std::max(1e-3f, s[k1] - s[k0]);
-            const float flat = 1 - detail::smoothstep(0.002f, 0.02f, slope);
-            const float taper = detail::smoothstep(0, 3 * c, s[k]) * detail::smoothstep(0, 3 * c, total - s[k]);
-            const float amp = std::min(hs.meander * p.width, hs.meanderMaxCells * c) * flat * taper;
-            const float wave = std::max(hs.meanderWavelength * p.width, 6 * c);
-            const float sw = std::clamp(terrain_gen::fbm(s[k] / wave, 0.37, 3, false, rs) * 2.2f, -1.f, 1.f);
-            moved[k] = {p.p.x + nx * amp * sw, p.p.y + ny * amp * sw};
-        }
-        for (std::size_t k = 0; k < m; ++k) {
-            rv.pts[k].p = moved[k];
-            rv.pts[k].p.x = std::clamp(rv.pts[k].p.x, 0.f, l.extentM());
-            rv.pts[k].p.y = std::clamp(rv.pts[k].p.y, 0.f, l.extentM());
-            if (k > 0) rv.pts[k].surface = std::min(rv.pts[k].surface, rv.pts[k - 1].surface);
-        }
-        for (std::size_t k = 1; k < m; ++k) s[k] = s[k - 1] + detail::dist(rv.pts[k - 1].p, rv.pts[k].p);
-        for (std::size_t k = 0; k < m; ++k) {
-            RiverPoint& p = rv.pts[k];
-            p.bed = p.surface - p.depth;
-            const float span = std::max(2 * p.width, 2 * c);
-            std::size_t a = k, b = k;
-            while (a > 0 && s[k] - s[a] < span) --a;
-            while (b + 1 < m && s[b] - s[k] < span) ++b;
-            p.slope = (rv.pts[a].surface - rv.pts[b].surface) / std::max(1e-3f, s[b] - s[a]);
-            // riffles and pools alternate every ~6 widths on moderate reaches (Leopold)
-            const float cycle = std::sin(s[k] / std::max(1.f, 6 * p.width) * 6.2831853f);
-            if (p.slope >= hs.rapidSlope) p.reach = Reach::Rapid;
-            else if (p.slope >= hs.riffleSlope || (p.slope >= hs.riffleSlope * 0.3f && cycle > 0.55f)) p.reach = Reach::Riffle;
-            else p.reach = Reach::Run;
-        }
-        if (rv.fromLake >= 0)
-            for (std::size_t k = 0; k < m && s[k] < 3 * c; ++k) rv.pts[k].reach = Reach::Riffle;
-        // a riffle runs shallower and wider than the pool above it (that is where fords are),
-        // eased in and out along the river
-        std::vector<float> shallow(m), tmp(m);
-        for (std::size_t k = 0; k < m; ++k) shallow[k] = rv.pts[k].reach == Reach::Run ? 0.f : 1.f;
-        for (int pass = 0; pass < 3; ++pass) {
-            for (std::size_t k = 0; k < m; ++k) {
-                float sum = 0;
-                int cnt = 0;
-                for (std::size_t q = k >= 3 ? k - 3 : 0; q <= std::min(m - 1, k + 3); ++q) {
-                    sum += shallow[q];
-                    ++cnt;
-                }
-                tmp[k] = sum / float(cnt);
-            }
-            shallow.swap(tmp);
-        }
-        for (std::size_t k = 0; k < m; ++k) {
-            RiverPoint& p = rv.pts[k];
-            p.depth *= 1 - hs.riffleShallowing * shallow[k];
-            p.width *= 1 + 0.5f * hs.riffleShallowing * shallow[k];
-            p.bed = p.surface - p.depth;
-        }
-    }
+    for (std::size_t ri = 0; ri < l.rivers.size(); ++ri)
+        shapeRiverIn(l.rivers[ri], hs, c, detail::hash(l.seed, int(ri), 0x3EA0), l.extentM());
 
-    // 5. The segment index the ground and water queries use.
-    std::vector<Segment> segs;
-    auto Hg = [&](float x, float y) { return detail::sampleField(h, n, c, {x, y}); };
-    for (std::size_t ri = 0; ri < l.rivers.size(); ++ri) {
-        const River& rv = l.rivers[ri];
-        for (std::size_t k = 0; k + 1 < rv.pts.size(); ++k) {
-            const RiverPoint& a = rv.pts[k];
-            const float half = 0.5f * std::max(a.width, rv.pts[k + 1].width);
-            float rise = 0;
-            for (int q = 0; q < 8; ++q)
-                rise = std::max(rise, Hg(a.p.x + Dx[q] * 2 * c, a.p.y + Dy[q] * 2 * c) - a.surface);
-            const float reach = half + std::max(hs.bankWidthMin, half) + std::min(rise / std::max(0.05f, hs.bankSlope), 40.f) + 1;
-            segs.push_back({a.p, rv.pts[k + 1].p, int(ri), int(k), reach});
-        }
-    }
-    l.riverIndex.build(segs, 16.f, l.extentM());
-
-    // 6. Fields: channel, riffle, shore, water depth, height above the drainage.
-    std::vector<std::uint8_t> lakeCell(cells, 0);
-    for (std::size_t k = 0; k < cells; ++k) lakeCell[k] = l.lakeId[k] >= 0;
-    const std::vector<float> toLake = distanceFrom(lakeCell, n, c);
-    for (int j = 0; j < n; ++j)
-        for (int i = 0; i < n; ++i) {
-            const std::size_t k = std::size_t(j * n + i);
-            const P2 p{float(i) * c, float(j) * c};
-            float edge = 1e9f, surf = 0, half = 0;
-            Reach reach = Reach::Run;
-            l.riverIndex.near(p, [&](const Segment& sg) {
-                float t = 0;
-                const float dd = detail::segmentDistance(p, sg.a, sg.b, t);
-                const RiverPoint& a = l.rivers[std::size_t(sg.owner)].pts[std::size_t(sg.index)];
-                const RiverPoint& b = l.rivers[std::size_t(sg.owner)].pts[std::size_t(sg.index + 1)];
-                const float hw = 0.5f * detail::lerp(a.width, b.width, t);
-                if (dd - hw < edge) {
-                    edge = dd - hw;
-                    surf = detail::lerp(a.surface, b.surface, t);
-                    half = hw;
-                    reach = t < 0.5f ? a.reach : b.reach;
-                }
-            });
-            const float inChannel = std::clamp(0.5f - edge / c, 0.f, 1.f);
-            F[int(Field::Channel)][k] = inChannel;
-            F[int(Field::Riffle)][k] = reach == Reach::Run ? 0.f : (reach == Reach::Rapid ? 1.f : 0.7f) *
-                                                                    (1 - detail::smoothstep(0, std::max(half, c), edge));
-            const float riverShore = 1 - detail::smoothstep(0, hs.shoreBandM, std::max(0.f, edge));
-            const float lakeShore = lakeCell[k] ? 1.f : 1 - detail::smoothstep(0, hs.shoreBandM, toLake[k]);
-            F[int(Field::Shore)][k] = std::max(riverShore, lakeShore);
-            float depth = 0;
-            if (lakeCell[k]) depth = std::max(0.f, l.lakes[std::size_t(l.lakeId[k])].level - h[k]);
-            if (edge < 0) depth = std::max(depth, surf - l.groundAt(p));
-            F[int(Field::WaterDepth)][k] = depth;
-        }
+    riverIndexAndFields(l);
     std::vector<float> drainH(cells, 0.f);
     for (const int k : d.order) {
         const std::size_t kk = std::size_t(k);
@@ -446,6 +461,115 @@ void buildHydrology(Landscape& l) {
         else drainH[kk] = drainH[std::size_t(r)];
         F[int(Field::Hand)][kk] = std::max(0.f, h[kk] - drainH[kk]);
     }
+}
+
+} // namespace lr::landscape
+
+namespace lr::landscape {
+
+void shapeRiver(River& r, const HydrologySettings& hs, float cellM, std::uint32_t salt, bool reshape) {
+    shapeRiverIn(r, hs, cellM, salt, -1.f, reshape);
+}
+
+// A tile over a macro world: its lakes and sea where the macro's still water stands over the ground,
+// its rivers the macro network's (already shaped), the height above the drainage by the nearest water.
+void buildHydrologyTile(Landscape& l, const Macro& m) {
+    const int n = l.n();
+    const float c = l.cellM();
+    const auto& h = l.ground.heights;
+    const std::size_t cells = h.size();
+    auto world = [&](int i, int j) { return std::pair<double, double>{double(l.origin.x) + i * c, double(l.origin.y) + j * c}; };
+
+    // still water: connected cells under the macro's surface, one lake each
+    std::vector<float> still(cells, std::numeric_limits<float>::quiet_NaN());
+    if (m.stillWater)
+        for (int j = 0; j < n; ++j)
+            for (int i = 0; i < n; ++i) {
+                const auto [x, y] = world(i, j);
+                const float s = m.stillWater(x, y);
+                if (std::isfinite(s) && s > h[std::size_t(j * n + i)] + 0.02f) still[std::size_t(j * n + i)] = s;
+            }
+    l.lakeId.assign(cells, -1);
+    l.lakes.clear();
+    for (std::size_t s0 = 0; s0 < cells; ++s0) {
+        if (!std::isfinite(still[s0]) || l.lakeId[s0] >= 0) continue;
+        Lake lk;
+        const int id = int(l.lakes.size());
+        std::vector<int> stack{int(s0)};
+        l.lakeId[s0] = id;
+        double cx = 0, cy = 0;
+        int count = 0;
+        lk.level = still[s0];
+        while (!stack.empty()) {
+            const int k = stack.back();
+            stack.pop_back();
+            const int i = k % n, j = k / n;
+            ++count;
+            cx += i * c, cy += j * c;
+            lk.maxDepthM = std::max(lk.maxDepthM, still[std::size_t(k)] - h[std::size_t(k)]);
+            for (int q = 0; q < 4; ++q) {
+                const int a = i + Dx[q], b = j + Dy[q];
+                if (a < 0 || b < 0 || a >= n || b >= n) continue;
+                const std::size_t nk = std::size_t(b * n + a);
+                if (l.lakeId[nk] >= 0 || !std::isfinite(still[nk]) || std::fabs(still[nk] - lk.level) > 0.5f) continue;
+                l.lakeId[nk] = id;
+                stack.push_back(int(nk));
+            }
+        }
+        lk.areaM2 = float(count) * c * c;
+        lk.centre = {float(cx / count), float(cy / count)};
+        l.lakes.push_back(lk);
+    }
+
+    // rivers: the macro's, moved into the tile's coordinates
+    l.rivers.clear();
+    for (const River& r : m.rivers) {
+        River t = r;
+        for (RiverPoint& p : t.pts) p.p = {p.p.x - l.origin.x, p.p.y - l.origin.y};
+        l.rivers.push_back(std::move(t));
+    }
+    l.catchmentM2.assign(cells, c * c);
+    if (m.catchmentM2)
+        for (int j = 0; j < n; ++j)
+            for (int i = 0; i < n; ++i) {
+                const auto [x, y] = world(i, j);
+                l.catchmentM2[std::size_t(j * n + i)] = std::max(c * c, m.catchmentM2(x, y));
+            }
+    riverIndexAndFields(l);
+
+    // height above the nearest water (Dijkstra from every wet cell, carrying its surface)
+    constexpr float kFar = 30.f;
+    std::vector<float> dist(cells, std::numeric_limits<float>::infinity()), surf(cells, 0.f);
+    using Item = std::pair<float, int>;
+    std::priority_queue<Item, std::vector<Item>, std::greater<Item>> open;
+    for (int j = 0; j < n; ++j)
+        for (int i = 0; i < n; ++i) {
+            const std::size_t k = std::size_t(j * n + i);
+            float s = 0;
+            if (l.lakeId[k] >= 0) s = l.lakes[std::size_t(l.lakeId[k])].level;
+            else if (!l.waterAt({float(i) * c, float(j) * c}, &s)) continue;
+            dist[k] = 0, surf[k] = s;
+            open.push({0.f, int(k)});
+        }
+    const float maxDist = 400.f;
+    while (!open.empty()) {
+        const auto [d, k] = open.top();
+        open.pop();
+        if (d > dist[std::size_t(k)] || d > maxDist) continue;
+        const int i = k % n, j = k / n;
+        for (int q = 0; q < 8; ++q) {
+            const int a = i + Dx[q], b = j + Dy[q];
+            if (a < 0 || b < 0 || a >= n || b >= n) continue;
+            const std::size_t nk = std::size_t(b * n + a);
+            const float nd = d + Dd[q] * c;
+            if (nd < dist[nk]) {
+                dist[nk] = nd, surf[nk] = surf[std::size_t(k)];
+                open.push({nd, int(nk)});
+            }
+        }
+    }
+    for (std::size_t k = 0; k < cells; ++k)
+        l.fields[int(Field::Hand)][k] = std::isfinite(dist[k]) ? std::max(0.f, h[k] - surf[k]) : kFar;
 }
 
 } // namespace lr::landscape
