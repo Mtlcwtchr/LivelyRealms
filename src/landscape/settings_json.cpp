@@ -1,0 +1,216 @@
+// LR-378: the landscape's settings from JSON; see settings_json.hpp.
+
+#include "landscape/settings_json.hpp"
+
+#include <algorithm>
+
+namespace lr::landscape {
+namespace {
+
+using Json = nlohmann::json;
+
+template <class T> void get(const Json& j, const char* key, T& v) {
+    if (j.is_object() && j.contains(key) && !j[key].is_null()) v = j[key].get<T>();
+}
+
+std::array<std::uint8_t, 3> rgb(const Json& j, std::array<std::uint8_t, 3> def) {
+    if (!j.is_array() || j.size() != 3) return def;
+    return {std::uint8_t(std::clamp(j[0].get<int>(), 0, 255)), std::uint8_t(std::clamp(j[1].get<int>(), 0, 255)),
+            std::uint8_t(std::clamp(j[2].get<int>(), 0, 255))};
+}
+
+// {"slope_deg": {"max": 30, "soft": 6}, "moisture": {"min": 0.4}}
+Niche niche(const Json& j, const std::string& where, std::vector<std::string>* errors) {
+    Niche n;
+    if (!j.is_object()) return n;
+    for (auto it = j.begin(); it != j.end(); ++it) {
+        if (!it.key().empty() && it.key()[0] == '_') continue;
+        Field f{};
+        if (!fieldFromName(it.key(), f)) {
+            if (errors) errors->push_back(where + ": unknown field '" + it.key() + "'");
+            continue;
+        }
+        Range r;
+        get(it.value(), "min", r.lo);
+        get(it.value(), "max", r.hi);
+        get(it.value(), "soft", r.soft);
+        n.terms.push_back({f, r});
+    }
+    return n;
+}
+
+} // namespace
+
+Settings settingsFromJson(const Json& j, std::vector<std::string>* errors) {
+    Settings s;
+    if (!j.is_object()) return s;
+    if (j.contains("relief")) {
+        const Json& r = j["relief"];
+        auto& o = s.relief;
+        get(r, "size_m", o.sizeM);
+        get(r, "cell_m", o.cellM);
+        get(r, "macro_cell_m", o.macroCellM);
+        get(r, "max_height_m", o.maxHeightM);
+        get(r, "uplift_base", o.upliftBase);
+        get(r, "ranges_uplift", o.rangesUplift);
+        get(r, "ranges_scale_m", o.rangesScaleM);
+        get(r, "ranges_cover", o.rangesCover);
+        get(r, "tilt_m", o.tiltM);
+        get(r, "hills_uplift", o.hillsUplift);
+        if (r.contains("basins")) {
+            const auto& b = r["basins"];
+            get(b, "count", o.basins);
+            get(b, "radius_min_m", o.basinRadiusMinM);
+            get(b, "radius_max_m", o.basinRadiusMaxM);
+            get(b, "depth_min_m", o.basinDepthMinM);
+            get(b, "depth_max_m", o.basinDepthMaxM);
+            get(b, "min_catchment_km2", o.basinMinCatchmentKm2);
+            get(b, "max_slope_deg", o.basinMaxSlopeDeg);
+        }
+        get(r, "hills_scale_m", o.hillsScaleM);
+        get(r, "detail_m", o.detailM);
+        get(r, "detail_scale_m", o.detailScaleM);
+        get(r, "thermal_deg", o.thermalDeg);
+        get(r, "thermal_iterations", o.thermalIterations);
+        if (r.contains("geology")) {
+            const Json& g = r["geology"];
+            get(g, "iterations", o.geology.iterations);
+            get(g, "diffusion", o.geology.diffusion);
+            get(g, "erodibility", o.geology.erodibility);
+            get(g, "uplift_rate", o.geology.upliftRate);
+        }
+        if (r.contains("droplets")) {
+            const Json& w = r["droplets"];
+            get(w, "drops", o.water.drops);
+            get(w, "erosion", o.water.erosion);
+            get(w, "deposition", o.water.deposition);
+            get(w, "radius", o.water.radius);
+        }
+    }
+    if (j.contains("hydrology")) {
+        const Json& h = j["hydrology"];
+        auto& o = s.hydrology;
+        get(h, "runoff_m3s_km2", o.runoffM3sKm2);
+        get(h, "orographic", o.orographic);
+        get(h, "channel_min_km2", o.channelMinKm2);
+        get(h, "inflow_km2", o.inflowKm2);
+        get(h, "width_coef", o.widthCoef);
+        get(h, "width_exp", o.widthExp);
+        get(h, "depth_coef", o.depthCoef);
+        get(h, "depth_exp", o.depthExp);
+        get(h, "min_width_m", o.minWidthM);
+        get(h, "min_depth_m", o.minDepthM);
+        get(h, "freeboard_m", o.freeboardM);
+        get(h, "meander", o.meander);
+        get(h, "meander_wavelength", o.meanderWavelength);
+        get(h, "meander_max_cells", o.meanderMaxCells);
+        get(h, "bank_slope", o.bankSlope);
+        get(h, "bank_width_min_m", o.bankWidthMin);
+        get(h, "levee_m", o.leveeM);
+        get(h, "riffle_slope", o.riffleSlope);
+        get(h, "rapid_slope", o.rapidSlope);
+        get(h, "riffle_shallowing", o.riffleShallowing);
+        get(h, "lake_min_depth_m", o.lakeMinDepthM);
+        get(h, "lake_min_area_m2", o.lakeMinAreaM2);
+        get(h, "marsh_depth_m", o.marshDepthM);
+        get(h, "shore_band_m", o.shoreBandM);
+    }
+    if (j.contains("ecology")) {
+        const Json& e = j["ecology"];
+        auto& o = s.ecology;
+        get(e, "moisture_twi", o.moistureTwi);
+        get(e, "moisture_hand", o.moistureHand);
+        get(e, "moisture_shore", o.moistureShore);
+        get(e, "hand_scale_m", o.handScaleM);
+        get(e, "twi_lo", o.twiLo);
+        get(e, "twi_hi", o.twiHi);
+        get(e, "sun_azimuth_deg", o.sunAzimuthDeg);
+        get(e, "sun_altitude_deg", o.sunAltitudeDeg);
+        get(e, "soil_base", o.soilBase);
+        get(e, "soil_slope", o.soilSlope);
+        get(e, "soil_concave", o.soilConcave);
+        get(e, "soil_alluvium", o.soilAlluvium);
+        get(e, "cliff_deg", o.cliffDeg);
+        get(e, "scree_radius_m", o.screeRadiusM);
+        get(e, "outcrop_deg", o.outcropDeg);
+        get(e, "marsh_hand_m", o.marshHandM);
+        get(e, "marsh_slope_deg", o.marshSlopeDeg);
+        get(e, "marsh_patch_scale_m", o.marshPatchScaleM);
+        if (e.contains("forest")) {
+            const Json& f = e["forest"];
+            o.forest = niche(f.value("niche", Json::object()), "ecology.forest", errors);
+            get(f, "patch_scale_m", o.forestPatchScaleM);
+            get(f, "patch_weight", o.forestPatchWeight);
+            get(f, "cover", o.forestCover);
+            get(f, "soft", o.forestSoft);
+            get(f, "blur", o.forestBlur);
+        }
+    }
+    if (j.contains("trails")) {
+        const Json& t = j["trails"];
+        auto& o = s.trails;
+        get(t, "auto_sites", o.autoSites);
+        get(t, "site_min_apart_m", o.siteMinApartM);
+        get(t, "site_margin_share", o.siteMarginShare);
+        if (t.contains("site")) o.site = niche(t["site"], "trails.site", errors);
+        get(t, "width_m", o.widthM);
+        get(t, "grade_cost", o.gradeCost);
+        get(t, "forest_cost", o.forestCost);
+        get(t, "ford_max_depth_m", o.fordMaxDepthM);
+        get(t, "ford_cost", o.fordCost);
+        get(t, "reuse", o.reuse);
+        get(t, "extra_links", o.extraLinks);
+    }
+    for (const Json& g : j.value("groups", Json::array())) {
+        Group G;
+        get(g, "id", G.id);
+        get(g, "spacing_m", G.spacingM);
+        get(g, "density", G.density);
+        s.groups.push_back(G);
+    }
+    for (const Json& l : j.value("layers", Json::array())) {
+        Layer L;
+        get(l, "id", L.id);
+        const std::string group = l.value("group", std::string());
+        L.group = -1;
+        for (std::size_t g = 0; g < s.groups.size(); ++g)
+            if (s.groups[g].id == group) L.group = int(g);
+        if (L.group < 0) {
+            if (errors) errors->push_back("layer " + L.id + ": unknown group '" + group + "'");
+            continue;
+        }
+        L.niche = niche(l.value("niche", Json::object()), "layer " + L.id, errors);
+        get(l, "weight", L.weight);
+        if (l.contains("height_m") && l["height_m"].is_array() && l["height_m"].size() == 2) {
+            L.heightMin = l["height_m"][0].get<float>();
+            L.heightMax = l["height_m"][1].get<float>();
+        }
+        get(l, "radius_m", L.radiusM);
+        get(l, "draw_m", L.drawM);
+        get(l, "sink", L.sink);
+        const std::string water = l.value("water", std::string("no"));
+        L.water = water == "only" ? WaterMode::Only : water == "allow" ? WaterMode::Allow : WaterMode::No;
+        get(l, "clump_scale_m", L.clumpScaleM);
+        get(l, "clump", L.clump);
+        L.rgb = rgb(l.value("rgb", Json()), L.rgb);
+        // one group's objects are at least `spacing` apart: a footprint wider than half of it
+        // would let two overlap
+        const float half = 0.5f * s.groups[std::size_t(L.group)].spacingM;
+        if (L.radiusM > half) {
+            if (errors) errors->push_back("layer " + L.id + ": radius_m over half its group's spacing_m");
+            L.radiusM = half;
+        }
+        s.layers.push_back(L);
+    }
+    for (const Json& g : j.value("ground", Json::array())) {
+        GroundLayer G;
+        get(g, "id", G.id);
+        G.niche = niche(g.value("niche", Json::object()), "ground " + G.id, errors);
+        get(g, "weight", G.weight);
+        G.rgb = rgb(g.value("rgb", Json()), G.rgb);
+        s.ground.push_back(G);
+    }
+    return s;
+}
+
+} // namespace lr::landscape

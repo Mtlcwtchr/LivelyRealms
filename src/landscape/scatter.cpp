@@ -1,0 +1,176 @@
+// LR-378: every tree, bush, rock and log where the ground would grow or keep it, and nothing that
+// hangs in the air. Groups go in order (canopy before understory before stones); within a group
+// one Poisson-disc set of candidates (one a cell of `spacing`, the higher priority of two too close
+// wins), thinned by how well the place suits the group's layers, and each kept candidate becomes
+// the layer that suits it best by a weighted draw. Layers carry a clump field, so a kind forms
+// stands and thickets instead of being salted evenly. The candidates hash from world cells, so a
+// rect scattered alone gives what the whole region has there.
+//
+// Grounding: an object's base is the lowest ground under its footprint minus its sink: nothing
+// stands with part of its foot in the air.
+
+#include <algorithm>
+#include <cmath>
+#include <unordered_map>
+
+#include "landscape/internal.hpp"
+#include "landscape/landscape.hpp"
+
+namespace lr::landscape {
+namespace {
+
+// set a little into the ground beyond the sink, for the ground between the footprint's samples
+constexpr float kEmbedM = 0.03f;
+
+struct Candidate {
+    P2 p;
+    float prio = 0;
+    bool kept = false;   // passed the thinning
+    int layer = -1;
+    float fit = 0;
+};
+
+// Objects placed so far, by bucket, for the overlap test.
+class Placed {
+public:
+    explicit Placed(float cell) : cell_(cell) {}
+    void add(const Object& o) { map_[key(o.p)].push_back(o); }
+    bool overlaps(P2 p, float r) const {
+        const int i = int(std::floor(p.x / cell_)), j = int(std::floor(p.y / cell_));
+        for (int dj = -2; dj <= 2; ++dj)
+            for (int di = -2; di <= 2; ++di) {
+                const auto it = map_.find(pack(i + di, j + dj));
+                if (it == map_.end()) continue;
+                for (const Object& o : it->second)
+                    if (detail::dist(o.p, p) < o.radius + r) return true;
+            }
+        return false;
+    }
+
+private:
+    static std::int64_t pack(int i, int j) { return (std::int64_t(i) << 32) ^ std::int64_t(std::uint32_t(j)); }
+    std::int64_t key(P2 p) const { return pack(int(std::floor(p.x / cell_)), int(std::floor(p.y / cell_))); }
+    float cell_;
+    std::unordered_map<std::int64_t, std::vector<Object>> map_;
+};
+
+float clumpAt(const Layer& L, P2 p, std::uint32_t seed) {
+    if (L.clump <= 0 || L.clumpScaleM <= 0) return 1.f;
+    const float v = detail::fbm01(p, L.clumpScaleM, 3, seed ^ detail::hashStr(L.id));
+    return 1 - L.clump + L.clump * detail::smoothstep(0.42f, 0.62f, v);
+}
+
+} // namespace
+
+std::vector<Object> scatter(const Landscape& l, const Rect& r) {
+    const Settings& s = l.settings;
+    std::vector<Object> out;
+    // How far outside `r` a decision can still reach into it (Poisson neighbours, overlaps).
+    std::vector<float> maxR(s.groups.size(), 0.f);
+    float maxRadius = 0.5f;
+    for (const Layer& L : s.layers)
+        if (L.group >= 0 && L.group < int(s.groups.size())) {
+            maxR[std::size_t(L.group)] = std::max(maxR[std::size_t(L.group)], L.radiusM);
+            maxRadius = std::max(maxRadius, L.radiusM);
+        }
+    float margin = 0;
+    for (std::size_t g = 0; g < s.groups.size(); ++g) margin += s.groups[g].spacingM + 2 * maxRadius;
+    const Rect ext{std::max(0.f, r.x0 - margin), std::max(0.f, r.y0 - margin), std::min(l.extentM(), r.x1 + margin),
+                   std::min(l.extentM(), r.y1 + margin)};
+    Placed placed(std::max(2.f, maxRadius * 2));
+    std::vector<Object> all;
+    const std::uint32_t seed = l.seed;
+
+    for (std::size_t gi = 0; gi < s.groups.size(); ++gi) {
+        const Group& G = s.groups[gi];
+        const float sp = std::max(0.25f, G.spacingM);
+        std::vector<int> layers;
+        for (std::size_t li = 0; li < s.layers.size(); ++li)
+            if (s.layers[li].group == int(gi)) layers.push_back(int(li));
+        if (layers.empty()) continue;
+        const int i0 = int(std::floor(ext.x0 / sp)) - 1, i1 = int(std::floor(ext.x1 / sp)) + 1;
+        const int j0 = int(std::floor(ext.y0 / sp)) - 1, j1 = int(std::floor(ext.y1 / sp)) + 1;
+        const int w = i1 - i0 + 1, hgt = j1 - j0 + 1;
+        std::vector<Candidate> cand(std::size_t(w) * std::size_t(hgt));
+        const std::uint32_t gs = seed ^ detail::hashStr(G.id);
+        for (int j = j0; j <= j1; ++j)
+            for (int i = i0; i <= i1; ++i) {
+                Candidate& cd = cand[std::size_t(j - j0) * std::size_t(w) + std::size_t(i - i0)];
+                const std::uint32_t h0 = detail::hash(gs, i, j, 1);
+                cd.p = {(float(i) + detail::unit(h0)) * sp, (float(j) + detail::unit(detail::mix32(h0 ^ 0xA5A5u))) * sp};
+                cd.prio = detail::unit(detail::hash(gs, i, j, 2));
+                if (!l.inside(cd.p)) continue;
+                const auto f = l.fieldsAt(cd.p);
+                float sum = 0;
+                std::array<float, 64> fit{};
+                for (std::size_t q = 0; q < layers.size() && q < fit.size(); ++q) {
+                    const Layer& L = s.layers[std::size_t(layers[q])];
+                    fit[q] = L.weight * L.niche.eval(f) * clumpAt(L, cd.p, seed);
+                    sum += fit[q];
+                }
+                const float accept = std::clamp(sum, 0.f, 1.f) * G.density;
+                if (detail::unit(detail::hash(gs, i, j, 3)) >= accept) continue;
+                cd.kept = true;
+                float pick = detail::unit(detail::hash(gs, i, j, 4)) * sum;
+                for (std::size_t q = 0; q < layers.size() && q < fit.size(); ++q) {
+                    if (pick < fit[q] || q + 1 == layers.size()) {
+                        cd.layer = layers[q];
+                        cd.fit = fit[q] / std::max(1e-6f, s.layers[std::size_t(layers[q])].weight);
+                        break;
+                    }
+                    pick -= fit[q];
+                }
+            }
+        for (int j = j0 + 1; j < j1; ++j)
+            for (int i = i0 + 1; i < i1; ++i) {
+                const Candidate& cd = cand[std::size_t(j - j0) * std::size_t(w) + std::size_t(i - i0)];
+                if (!cd.kept || cd.layer < 0) continue;
+                if (cd.p.x < ext.x0 || cd.p.y < ext.y0 || cd.p.x >= ext.x1 || cd.p.y >= ext.y1) continue;
+                bool beaten = false;
+                for (int dj = -1; dj <= 1 && !beaten; ++dj)
+                    for (int di = -1; di <= 1 && !beaten; ++di) {
+                        if (!di && !dj) continue;
+                        const Candidate& o = cand[std::size_t(j + dj - j0) * std::size_t(w) + std::size_t(i + di - i0)];
+                        if (o.kept && o.layer >= 0 && detail::dist(o.p, cd.p) < sp && o.prio > cd.prio) beaten = true;
+                    }
+                if (beaten) continue;
+                const Layer& L = s.layers[std::size_t(cd.layer)];
+                const std::uint32_t hs = detail::hash(gs, i, j, 5);
+                const float t = detail::unit(hs);
+                // better ground grows bigger
+                const float height = detail::lerp(L.heightMin, L.heightMax, t) * (0.7f + 0.3f * std::clamp(cd.fit, 0.f, 1.f));
+                const float scale = height / std::max(1e-3f, L.heightMax);
+                Object o;
+                o.layer = std::uint16_t(cd.layer);
+                o.p = cd.p;
+                o.radius = L.radiusM * scale;
+                o.draw = L.drawM * scale;
+                o.height = height;
+                o.yaw = detail::unit(detail::mix32(hs)) * 6.2831853f;
+                // footprint: centre and two rings (rim and half-way), so no part of the foot is in the air
+                const bool wetCentre = l.waterAt(o.p);
+                float lowest = l.groundAt(o.p);
+                int wetCount = wetCentre ? 1 : 0;
+                for (int q = 0; q < 16; ++q) {
+                    const float a = float(q) * 0.3926991f;
+                    for (const float k : {1.f, 0.5f}) {
+                        const P2 rim{o.p.x + std::cos(a) * o.radius * k, o.p.y + std::sin(a) * o.radius * k};
+                        lowest = std::min(lowest, l.groundAt(rim));
+                        if (k == 1.f) wetCount += l.waterAt(rim) ? 1 : 0;
+                    }
+                }
+                if (L.water == WaterMode::No && wetCount > 0) continue;
+                if (L.water == WaterMode::Only && !wetCentre) continue;
+                if (l.trailEdgeDistance(o.p) < o.radius + 0.3f) continue;
+                if (placed.overlaps(o.p, o.radius)) continue;
+                o.z = lowest - L.sink * height - kEmbedM;
+                placed.add(o);
+                all.push_back(o);
+            }
+    }
+    for (const Object& o : all)
+        if (r.contains(o.p)) out.push_back(o);
+    return out;
+}
+
+} // namespace lr::landscape

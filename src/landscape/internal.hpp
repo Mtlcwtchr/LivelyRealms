@@ -1,0 +1,82 @@
+#pragma once
+// LR-378: helpers the landscape's stages share (hashes, field sampling, polylines). Not public.
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <vector>
+
+#include "landscape/landscape.hpp"
+
+namespace lr::landscape::detail {
+
+inline std::uint32_t mix32(std::uint32_t h) {
+    h ^= h >> 16;
+    h *= 0x7feb352du;
+    h ^= h >> 15;
+    h *= 0x846ca68bu;
+    h ^= h >> 16;
+    return h;
+}
+inline std::uint32_t hash(std::uint32_t seed, std::int32_t a, std::int32_t b, std::uint32_t c = 0) {
+    return mix32(mix32(mix32(mix32(seed ^ 0x9e3779b9u) ^ std::uint32_t(a)) ^ std::uint32_t(b) * 0x85ebca6bu) ^ c);
+}
+inline float unit(std::uint32_t h) { return float(h & 0xFFFFFF) / float(0x1000000); }   // [0, 1)
+inline std::uint32_t hashStr(const std::string& s) {
+    std::uint32_t h = 2166136261u;
+    for (unsigned char c : s) h = (h ^ c) * 16777619u;
+    return h;
+}
+
+inline float smoothstep(float a, float b, float v) {
+    if (b <= a) return v >= b ? 1.f : 0.f;
+    const float t = std::clamp((v - a) / (b - a), 0.f, 1.f);
+    return t * t * (3 - 2 * t);
+}
+inline float lerp(float a, float b, float t) { return a + (b - a) * t; }
+inline float dist(P2 a, P2 b) { return std::hypot(a.x - b.x, a.y - b.y); }
+
+// Distance from p to segment ab and the share t along it.
+inline float segmentDistance(P2 p, P2 a, P2 b, float& t) {
+    const float dx = b.x - a.x, dy = b.y - a.y;
+    const float len2 = dx * dx + dy * dy;
+    t = len2 > 1e-12f ? std::clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / len2, 0.f, 1.f) : 0.f;
+    return std::hypot(p.x - (a.x + dx * t), p.y - (a.y + dy * t));
+}
+
+// Bilinear over a per-cell field of an n x n grid with `cell` metres spacing (clamped).
+inline float sampleField(const std::vector<float>& f, int n, float cell, P2 p) {
+    const float gx = std::clamp(p.x / cell, 0.f, float(n - 1)), gy = std::clamp(p.y / cell, 0.f, float(n - 1));
+    const int i = std::min(int(gx), n - 2), j = std::min(int(gy), n - 2);
+    const float tx = gx - float(i), ty = gy - float(j);
+    auto at = [&](int a, int b) { return f[std::size_t(b) * std::size_t(n) + std::size_t(a)]; };
+    return lerp(lerp(at(i, j), at(i + 1, j), tx), lerp(at(i, j + 1), at(i + 1, j + 1), tx), ty);
+}
+
+// Box blur of an n x n field, `passes` times (radius 1).
+inline void blur(std::vector<float>& f, int n, int passes) {
+    std::vector<float> t(f.size());
+    for (int p = 0; p < passes; ++p) {
+        for (int j = 0; j < n; ++j)
+            for (int i = 0; i < n; ++i) {
+                float s = 0;
+                int c = 0;
+                for (int dj = -1; dj <= 1; ++dj)
+                    for (int di = -1; di <= 1; ++di) {
+                        const int a = i + di, b = j + dj;
+                        if (a < 0 || b < 0 || a >= n || b >= n) continue;
+                        s += f[std::size_t(b) * std::size_t(n) + std::size_t(a)];
+                        ++c;
+                    }
+                t[std::size_t(j) * std::size_t(n) + std::size_t(i)] = s / float(c);
+            }
+        f.swap(t);
+    }
+}
+
+// fBm 0..1 at a metre position over `scaleM` features.
+inline float fbm01(P2 p, float scaleM, int octaves, std::uint32_t seed) {
+    return 0.5f + 0.5f * terrain_gen::fbm(double(p.x) / scaleM, double(p.y) / scaleM, octaves, false, seed);
+}
+
+} // namespace lr::landscape::detail

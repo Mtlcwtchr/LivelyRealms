@@ -292,6 +292,17 @@ endif() # NOT LR_SIM_ONLY
 add_library(lr_terrain_gen STATIC src/sim/terrain_gen.cpp)
 target_include_directories(lr_terrain_gen PUBLIC src)
 
+# LR-378: the living landscape (src/landscape): relief, rivers and lakes, ecology fields, trails and
+# every object on the ground, from a seed. Independent of the sim: stdlib, terrain_gen and json.
+add_library(lr_landscape STATIC src/landscape/landscape.cpp src/landscape/hydrology.cpp
+        src/landscape/trails.cpp src/landscape/scatter.cpp src/landscape/settings_json.cpp)
+target_include_directories(lr_landscape PUBLIC src)
+target_link_libraries(lr_landscape PUBLIC lr_terrain_gen nlohmann_json PRIVATE asr_warnings)
+add_executable(lr_landscape_tool src/landscape/tool/main.cpp)
+set_target_properties(lr_landscape_tool PROPERTIES OUTPUT_NAME lr_landscape)
+target_link_libraries(lr_landscape_tool PRIVATE lr_landscape asr_warnings)
+target_compile_definitions(lr_landscape_tool PRIVATE LR_SIM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+
 add_library(lr_sim STATIC
         src/sim/history/histgen.cpp
         src/sim/relief.cpp
@@ -947,6 +958,12 @@ if(ASR_BUILD_TESTS)
     target_link_libraries(lr_combat_tests PRIVATE lr_combat asr_warnings)
     target_compile_definitions(lr_combat_tests PRIVATE LR_SIM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     add_test(NAME lr_combat COMMAND lr_combat_tests)
+    # LR-378: the landscape generator's mechanics on its own fixture (tests/data/landscape)
+    add_executable(lr_landscape_tests tests/main.cpp tests/test_lr_landscape.cpp)
+    target_include_directories(lr_landscape_tests PRIVATE src tests)
+    target_link_libraries(lr_landscape_tests PRIVATE lr_landscape asr_warnings)
+    target_compile_definitions(lr_landscape_tests PRIVATE LR_SIM_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+    add_test(NAME lr_landscape COMMAND lr_landscape_tests)
     # C++ core vs the Python prototype's tables (n=3000, seed 1), +-5 pp per cell
     add_test(NAME lr_combat_golden COMMAND lr_combat_tables --n 3000 --seed 1
             --golden ${CMAKE_SOURCE_DIR}/tests/data/combat/golden_combat_sim_n3000_seed1.md --tol 5)

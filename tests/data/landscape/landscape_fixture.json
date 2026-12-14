@@ -1,0 +1,1209 @@
+{
+ "_doc": "LR-378: фикстура теста механики landscape (tests/test_lr_landscape.cpp): не игровой контент, id условные.",
+ "relief": {
+  "size_m": 768,
+  "cell_m": 4,
+  "macro_cell_m": 32,
+  "max_height_m": 50,
+  "uplift_base": 0.2,
+  "ranges_uplift": 1.0,
+  "ranges_scale_m": 2600,
+  "ranges_cover": 0.42,
+  "tilt_m": 35,
+  "geology": {
+   "iterations": 30,
+   "diffusion": 0.25
+  },
+  "hills_scale_m": 240,
+  "detail_m": 0.6,
+  "detail_scale_m": 36,
+  "droplets": {
+   "drops": 0.5
+  },
+  "thermal_deg": 34,
+  "thermal_iterations": 40,
+  "hills_uplift": 0.35,
+  "basins": {
+   "count": 2,
+   "radius_min_m": 40,
+   "radius_max_m": 70,
+   "depth_min_m": 3,
+   "depth_max_m": 7,
+   "min_catchment_km2": 0.02,
+   "max_slope_deg": 6
+  }
+ },
+ "hydrology": {
+  "runoff_m3s_km2": 0.015,
+  "orographic": 0.6,
+  "channel_min_km2": 0.08,
+  "inflow_km2": [
+   300
+  ],
+  "width_coef": 4.0,
+  "width_exp": 0.5,
+  "depth_coef": 0.3,
+  "depth_exp": 0.4,
+  "min_width_m": 0.8,
+  "min_depth_m": 0.15,
+  "freeboard_m": 0.5,
+  "meander": 1.4,
+  "meander_wavelength": 11,
+  "meander_max_cells": 1.6,
+  "bank_slope": 0.8,
+  "bank_width_min_m": 1.5,
+  "levee_m": 0.15,
+  "riffle_slope": 0.006,
+  "rapid_slope": 0.03,
+  "lake_min_depth_m": 1.0,
+  "lake_min_area_m2": 1200,
+  "marsh_depth_m": 0.25,
+  "shore_band_m": 14,
+  "riffle_shallowing": 0.4
+ },
+ "ecology": {
+  "moisture_twi": 0.45,
+  "moisture_hand": 0.35,
+  "moisture_shore": 0.2,
+  "hand_scale_m": 4,
+  "twi_lo": 2,
+  "twi_hi": 12,
+  "sun_azimuth_deg": 180,
+  "sun_altitude_deg": 40,
+  "soil_base": 0.6,
+  "soil_slope": 0.9,
+  "soil_concave": 4.0,
+  "soil_alluvium": 0.35,
+  "cliff_deg": 38,
+  "scree_radius_m": 24,
+  "outcrop_deg": 32,
+  "marsh_hand_m": 0.8,
+  "marsh_slope_deg": 3,
+  "marsh_patch_scale_m": 120,
+  "forest": {
+   "niche": {
+    "slope_deg": {
+     "max": 38,
+     "soft": 6
+    },
+    "soil": {
+     "min": 0.15,
+     "soft": 0.1
+    },
+    "moisture": {
+     "min": 0.12,
+     "soft": 0.1
+    },
+    "marsh": {
+     "max": 0.4,
+     "soft": 0.3
+    }
+   },
+   "patch_scale_m": 300,
+   "patch_weight": 0.6,
+   "cover": 0.42,
+   "soft": 0.08,
+   "blur": 2
+  }
+ },
+ "trails": {
+  "auto_sites": 3,
+  "site_min_apart_m": 250,
+  "site": {
+   "slope_deg": {
+    "max": 5,
+    "soft": 4
+   },
+   "hand_m": {
+    "min": 2,
+    "max": 20,
+    "soft": 3
+   },
+   "soil": {
+    "min": 0.4,
+    "soft": 0.2
+   },
+   "sun": {
+    "min": 0.55,
+    "soft": 0.2
+   },
+   "marsh": {
+    "max": 0.05,
+    "soft": 0.1
+   },
+   "outcrop": {
+    "max": 0.1,
+    "soft": 0.1
+   },
+   "water_depth": {
+    "max": 0
+   }
+  },
+  "width_m": 1.2,
+  "grade_cost": 60,
+  "forest_cost": 0.6,
+  "ford_max_depth_m": 0.6,
+  "ford_cost": 25,
+  "reuse": 0.5,
+  "extra_links": 1
+ },
+ "groups": [
+  {
+   "id": "canopy",
+   "spacing_m": 5.0,
+   "density": 1.6
+  },
+  {
+   "id": "understory",
+   "spacing_m": 2.6,
+   "density": 1.0
+  },
+  {
+   "id": "boulders",
+   "spacing_m": 6.0,
+   "density": 1.0
+  },
+  {
+   "id": "cover",
+   "spacing_m": 1.6,
+   "density": 1.0
+  }
+ ],
+ "layers": [
+  {
+   "id": "tree_shade",
+   "group": "canopy",
+   "niche": {
+    "forest": {
+     "min": 0.55,
+     "soft": 0.2
+    },
+    "sun": {
+     "max": 0.62,
+     "soft": 0.15
+    },
+    "moisture": {
+     "min": 0.3,
+     "soft": 0.15
+    }
+   },
+   "weight": 1.0,
+   "height_m": [
+    18,
+    32
+   ],
+   "radius_m": 0.35,
+   "draw_m": 3.0,
+   "sink": 0.01,
+   "clump_scale_m": 90,
+   "clump": 0.6,
+   "rgb": [
+    34,
+    60,
+    44
+   ]
+  },
+  {
+   "id": "tree_dry",
+   "group": "canopy",
+   "niche": {
+    "forest": {
+     "min": 0.45,
+     "soft": 0.2
+    },
+    "moisture": {
+     "max": 0.45,
+     "soft": 0.15
+    },
+    "soil": {
+     "max": 0.5,
+     "soft": 0.2
+    },
+    "sun": {
+     "min": 0.55,
+     "soft": 0.15
+    }
+   },
+   "weight": 1.0,
+   "height_m": [
+    14,
+    26
+   ],
+   "radius_m": 0.3,
+   "draw_m": 2.8,
+   "sink": 0.01,
+   "clump_scale_m": 120,
+   "clump": 0.5,
+   "rgb": [
+    62,
+    84,
+    50
+   ]
+  },
+  {
+   "id": "tree_rich",
+   "group": "canopy",
+   "niche": {
+    "forest": {
+     "min": 0.45,
+     "soft": 0.2
+    },
+    "soil": {
+     "min": 0.5,
+     "soft": 0.2
+    },
+    "moisture": {
+     "min": 0.3,
+     "max": 0.7,
+     "soft": 0.15
+    },
+    "hand_m": {
+     "min": 1.5,
+     "soft": 1
+    }
+   },
+   "weight": 0.8,
+   "height_m": [
+    14,
+    24
+   ],
+   "radius_m": 0.5,
+   "draw_m": 4.8,
+   "sink": 0.01,
+   "clump_scale_m": 70,
+   "clump": 0.5,
+   "rgb": [
+    72,
+    96,
+    44
+   ]
+  },
+  {
+   "id": "tree_wet",
+   "group": "canopy",
+   "niche": {
+    "forest": {
+     "min": 0.6,
+     "soft": 0.2
+    },
+    "soil": {
+     "min": 0.45,
+     "soft": 0.2
+    },
+    "moisture": {
+     "min": 0.45,
+     "max": 0.85,
+     "soft": 0.15
+    },
+    "slope_deg": {
+     "max": 30,
+     "soft": 6
+    }
+   },
+   "weight": 0.9,
+   "height_m": [
+    20,
+    30
+   ],
+   "radius_m": 0.4,
+   "draw_m": 4.4,
+   "sink": 0.01,
+   "clump_scale_m": 110,
+   "clump": 0.7,
+   "rgb": [
+    66,
+    104,
+    52
+   ]
+  },
+  {
+   "id": "tree_edge",
+   "group": "canopy",
+   "niche": {
+    "edge": {
+     "min": 0.35,
+     "soft": 0.25
+    },
+    "moisture": {
+     "min": 0.25,
+     "soft": 0.15
+    }
+   },
+   "weight": 0.5,
+   "height_m": [
+    9,
+    18
+   ],
+   "radius_m": 0.15,
+   "draw_m": 2.2,
+   "sink": 0.01,
+   "clump_scale_m": 40,
+   "clump": 0.5,
+   "rgb": [
+    120,
+    150,
+    80
+   ]
+  },
+  {
+   "id": "tree_bank",
+   "group": "canopy",
+   "niche": {
+    "shore": {
+     "min": 0.45,
+     "soft": 0.25
+    },
+    "hand_m": {
+     "max": 2,
+     "soft": 1.5
+    },
+    "marsh": {
+     "max": 0.7,
+     "soft": 0.2
+    }
+   },
+   "weight": 0.8,
+   "height_m": [
+    8,
+    16
+   ],
+   "radius_m": 0.25,
+   "draw_m": 2.6,
+   "sink": 0.01,
+   "clump_scale_m": 30,
+   "clump": 0.4,
+   "rgb": [
+    52,
+    82,
+    50
+   ]
+  },
+  {
+   "id": "tree_shore",
+   "group": "canopy",
+   "niche": {
+    "shore": {
+     "min": 0.6,
+     "soft": 0.2
+    },
+    "moisture": {
+     "min": 0.55,
+     "soft": 0.15
+    },
+    "slope_deg": {
+     "max": 15,
+     "soft": 5
+    }
+   },
+   "weight": 0.6,
+   "height_m": [
+    5,
+    10
+   ],
+   "radius_m": 0.3,
+   "draw_m": 3.0,
+   "sink": 0.01,
+   "clump_scale_m": 25,
+   "clump": 0.5,
+   "rgb": [
+    110,
+    140,
+    76
+   ]
+  },
+  {
+   "id": "tree_lone",
+   "group": "canopy",
+   "niche": {
+    "forest": {
+     "max": 0.15,
+     "soft": 0.1
+    },
+    "soil": {
+     "min": 0.6,
+     "soft": 0.15
+    },
+    "slope_deg": {
+     "max": 12,
+     "soft": 5
+    },
+    "marsh": {
+     "max": 0.1
+    }
+   },
+   "weight": 0.025,
+   "height_m": [
+    12,
+    22
+   ],
+   "radius_m": 0.6,
+   "draw_m": 6.0,
+   "sink": 0.01,
+   "rgb": [
+    66,
+    92,
+    42
+   ]
+  },
+  {
+   "id": "snag",
+   "group": "canopy",
+   "niche": {
+    "forest": {
+     "min": 0.5,
+     "soft": 0.2
+    }
+   },
+   "weight": 0.04,
+   "height_m": [
+    8,
+    18
+   ],
+   "radius_m": 0.3,
+   "draw_m": 1.4,
+   "sink": 0.01,
+   "rgb": [
+    92,
+    80,
+    66
+   ]
+  },
+  {
+   "id": "snag_marsh",
+   "group": "canopy",
+   "niche": {
+    "marsh": {
+     "min": 0.5,
+     "soft": 0.2
+    }
+   },
+   "weight": 0.08,
+   "height_m": [
+    4,
+    9
+   ],
+   "radius_m": 0.2,
+   "draw_m": 1.0,
+   "sink": 0.05,
+   "rgb": [
+    84,
+    74,
+    60
+   ]
+  },
+  {
+   "id": "shrub_a",
+   "group": "understory",
+   "niche": {
+    "edge": {
+     "min": 0.35,
+     "soft": 0.2
+    },
+    "soil": {
+     "min": 0.35,
+     "soft": 0.15
+    }
+   },
+   "weight": 0.5,
+   "height_m": [
+    2,
+    4
+   ],
+   "radius_m": 0.3,
+   "draw_m": 1.6,
+   "sink": 0.02,
+   "clump_scale_m": 30,
+   "clump": 0.6,
+   "rgb": [
+    84,
+    116,
+    56
+   ]
+  },
+  {
+   "id": "shrub_b",
+   "group": "understory",
+   "niche": {
+    "edge": {
+     "min": 0.4,
+     "soft": 0.2
+    },
+    "sun": {
+     "min": 0.5,
+     "soft": 0.15
+    }
+   },
+   "weight": 0.4,
+   "height_m": [
+    1.5,
+    3
+   ],
+   "radius_m": 0.3,
+   "draw_m": 1.3,
+   "sink": 0.02,
+   "clump_scale_m": 22,
+   "clump": 0.75,
+   "rgb": [
+    70,
+    84,
+    56
+   ]
+  },
+  {
+   "id": "shrub_c",
+   "group": "understory",
+   "niche": {
+    "edge": {
+     "min": 0.3,
+     "soft": 0.2
+    },
+    "moisture": {
+     "min": 0.3,
+     "max": 0.85,
+     "soft": 0.1
+    }
+   },
+   "weight": 0.5,
+   "height_m": [
+    0.6,
+    1.2
+   ],
+   "radius_m": 0.3,
+   "draw_m": 1.0,
+   "sink": 0.02,
+   "clump_scale_m": 15,
+   "clump": 0.7,
+   "rgb": [
+    76,
+    96,
+    60
+   ]
+  },
+  {
+   "id": "shrub_dry",
+   "group": "understory",
+   "niche": {
+    "forest": {
+     "max": 0.3,
+     "soft": 0.15
+    },
+    "soil": {
+     "max": 0.4,
+     "soft": 0.15
+    },
+    "sun": {
+     "min": 0.55,
+     "soft": 0.1
+    },
+    "slope_deg": {
+     "min": 5,
+     "max": 35,
+     "soft": 4
+    }
+   },
+   "weight": 0.5,
+   "height_m": [
+    1,
+    3
+   ],
+   "radius_m": 0.25,
+   "draw_m": 0.9,
+   "sink": 0.02,
+   "clump_scale_m": 40,
+   "clump": 0.6,
+   "rgb": [
+    48,
+    76,
+    58
+   ]
+  },
+  {
+   "id": "sapling",
+   "group": "understory",
+   "niche": {
+    "forest": {
+     "min": 0.3,
+     "max": 0.75,
+     "soft": 0.15
+    },
+    "sun": {
+     "max": 0.65,
+     "soft": 0.15
+    }
+   },
+   "weight": 0.25,
+   "height_m": [
+    1,
+    4
+   ],
+   "radius_m": 0.15,
+   "draw_m": 0.9,
+   "sink": 0.01,
+   "clump_scale_m": 20,
+   "clump": 0.6,
+   "rgb": [
+    40,
+    70,
+    50
+   ]
+  },
+  {
+   "id": "log",
+   "group": "understory",
+   "niche": {
+    "forest": {
+     "min": 0.6,
+     "soft": 0.2
+    },
+    "slope_deg": {
+     "max": 30,
+     "soft": 5
+    }
+   },
+   "weight": 0.1,
+   "height_m": [
+    0.4,
+    0.8
+   ],
+   "radius_m": 1.2,
+   "draw_m": 2.4,
+   "sink": 0.3,
+   "rgb": [
+    96,
+    76,
+    56
+   ]
+  },
+  {
+   "id": "stump",
+   "group": "understory",
+   "niche": {
+    "forest": {
+     "min": 0.4,
+     "soft": 0.2
+    }
+   },
+   "weight": 0.04,
+   "height_m": [
+    0.3,
+    0.7
+   ],
+   "radius_m": 0.35,
+   "draw_m": 0.4,
+   "sink": 0.05,
+   "rgb": [
+    110,
+    90,
+    64
+   ]
+  },
+  {
+   "id": "rock_bank",
+   "group": "boulders",
+   "niche": {
+    "shore": {
+     "min": 0.55,
+     "soft": 0.2
+    },
+    "channel": {
+     "max": 0.4,
+     "soft": 0.2
+    },
+    "riffle": {
+     "min": 0.1,
+     "soft": 0.3
+    }
+   },
+   "weight": 0.9,
+   "height_m": [
+    0.6,
+    1.8
+   ],
+   "radius_m": 0.8,
+   "draw_m": 0.9,
+   "sink": 0.35,
+   "water": "allow",
+   "clump_scale_m": 20,
+   "clump": 0.5,
+   "rgb": [
+    130,
+    128,
+    120
+   ]
+  },
+  {
+   "id": "rock_channel",
+   "group": "boulders",
+   "niche": {
+    "channel": {
+     "min": 0.5,
+     "soft": 0.2
+    },
+    "riffle": {
+     "min": 0.4,
+     "soft": 0.2
+    }
+   },
+   "weight": 1.4,
+   "height_m": [
+    0.4,
+    1.2
+   ],
+   "radius_m": 0.55,
+   "draw_m": 0.6,
+   "sink": 0.4,
+   "water": "only",
+   "rgb": [
+    118,
+    118,
+    112
+   ]
+  },
+  {
+   "id": "rock_outcrop",
+   "group": "boulders",
+   "niche": {
+    "outcrop": {
+     "min": 0.5,
+     "soft": 0.2
+    }
+   },
+   "weight": 0.8,
+   "height_m": [
+    1,
+    3.5
+   ],
+   "radius_m": 1.6,
+   "draw_m": 1.8,
+   "sink": 0.3,
+   "clump_scale_m": 40,
+   "clump": 0.5,
+   "rgb": [
+    112,
+    108,
+    102
+   ]
+  },
+  {
+   "id": "rock_lone",
+   "group": "boulders",
+   "niche": {
+    "forest": {
+     "max": 0.3,
+     "soft": 0.2
+    },
+    "slope_deg": {
+     "max": 15,
+     "soft": 5
+    },
+    "marsh": {
+     "max": 0.2
+    }
+   },
+   "weight": 0.015,
+   "height_m": [
+    1.2,
+    2.5
+   ],
+   "radius_m": 1.0,
+   "draw_m": 1.1,
+   "sink": 0.35,
+   "rgb": [
+    140,
+    136,
+    126
+   ]
+  },
+  {
+   "id": "rock_forest",
+   "group": "boulders",
+   "niche": {
+    "forest": {
+     "min": 0.6,
+     "soft": 0.2
+    },
+    "moisture": {
+     "min": 0.4,
+     "soft": 0.2
+    }
+   },
+   "weight": 0.05,
+   "height_m": [
+    0.6,
+    1.6
+   ],
+   "radius_m": 0.7,
+   "draw_m": 0.8,
+   "sink": 0.4,
+   "rgb": [
+    96,
+    112,
+    84
+   ]
+  },
+  {
+   "id": "stone_scree",
+   "group": "cover",
+   "niche": {
+    "scree": {
+     "min": 0.25,
+     "soft": 0.2
+    }
+   },
+   "weight": 1.0,
+   "height_m": [
+    0.15,
+    0.5
+   ],
+   "radius_m": 0.3,
+   "draw_m": 0.35,
+   "sink": 0.3,
+   "clump_scale_m": 12,
+   "clump": 0.5,
+   "rgb": [
+    140,
+    134,
+    124
+   ]
+  },
+  {
+   "id": "stone_bank",
+   "group": "cover",
+   "niche": {
+    "shore": {
+     "min": 0.7,
+     "soft": 0.15
+    },
+    "channel": {
+     "max": 0.6
+    },
+    "slope_deg": {
+     "max": 25,
+     "soft": 5
+    }
+   },
+   "weight": 0.5,
+   "height_m": [
+    0.05,
+    0.2
+   ],
+   "radius_m": 0.2,
+   "draw_m": 0.25,
+   "sink": 0.4,
+   "water": "allow",
+   "rgb": [
+    150,
+    142,
+    128
+   ]
+  },
+  {
+   "id": "reed_water",
+   "group": "cover",
+   "niche": {
+    "water_depth": {
+     "max": 0.7,
+     "soft": 0.1
+    },
+    "riffle": {
+     "max": 0.1,
+     "soft": 0.1
+    },
+    "shore": {
+     "min": 0.5,
+     "soft": 0.2
+    }
+   },
+   "weight": 1.0,
+   "height_m": [
+    1.2,
+    2.2
+   ],
+   "radius_m": 0.2,
+   "draw_m": 0.5,
+   "sink": 0.0,
+   "water": "only",
+   "clump_scale_m": 18,
+   "clump": 0.6,
+   "rgb": [
+    140,
+    140,
+    80
+   ]
+  },
+  {
+   "id": "reed_marsh",
+   "group": "cover",
+   "niche": {
+    "marsh": {
+     "min": 0.5,
+     "soft": 0.2
+    }
+   },
+   "weight": 0.9,
+   "height_m": [
+    0.8,
+    1.8
+   ],
+   "radius_m": 0.2,
+   "draw_m": 0.45,
+   "sink": 0.0,
+   "clump_scale_m": 14,
+   "clump": 0.6,
+   "rgb": [
+    128,
+    130,
+    78
+   ]
+  },
+  {
+   "id": "herb_shade",
+   "group": "cover",
+   "niche": {
+    "forest": {
+     "min": 0.5,
+     "soft": 0.2
+    },
+    "moisture": {
+     "min": 0.45,
+     "soft": 0.15
+    },
+    "sun": {
+     "max": 0.65,
+     "soft": 0.15
+    }
+   },
+   "weight": 0.7,
+   "height_m": [
+    0.4,
+    0.9
+   ],
+   "radius_m": 0.3,
+   "draw_m": 0.6,
+   "sink": 0.0,
+   "clump_scale_m": 14,
+   "clump": 0.7,
+   "rgb": [
+    70,
+    110,
+    50
+   ]
+  },
+  {
+   "id": "herb_open",
+   "group": "cover",
+   "niche": {
+    "forest": {
+     "max": 0.2,
+     "soft": 0.1
+    },
+    "sun": {
+     "min": 0.55,
+     "soft": 0.1
+    },
+    "moisture": {
+     "min": 0.25,
+     "max": 0.7,
+     "soft": 0.1
+    },
+    "trail": {
+     "max": 0.2
+    }
+   },
+   "weight": 0.2,
+   "height_m": [
+    0.2,
+    0.5
+   ],
+   "radius_m": 0.15,
+   "draw_m": 0.3,
+   "sink": 0.0,
+   "clump_scale_m": 20,
+   "clump": 0.8,
+   "rgb": [
+    170,
+    150,
+    110
+   ]
+  }
+ ],
+ "ground": [
+  {
+   "id": "ground_0",
+   "niche": {
+    "forest": {
+     "max": 0.5,
+     "soft": 0.3
+    }
+   },
+   "weight": 0.6,
+   "rgb": [
+    104,
+    128,
+    70
+   ]
+  },
+  {
+   "id": "ground_1",
+   "niche": {
+    "moisture": {
+     "max": 0.28,
+     "soft": 0.12
+    },
+    "sun": {
+     "min": 0.55,
+     "soft": 0.2
+    }
+   },
+   "weight": 0.8,
+   "rgb": [
+    140,
+    136,
+    84
+   ]
+  },
+  {
+   "id": "ground_2",
+   "niche": {
+    "forest": {
+     "min": 0.5,
+     "soft": 0.3
+    }
+   },
+   "weight": 0.8,
+   "rgb": [
+    82,
+    70,
+    50
+   ]
+  },
+  {
+   "id": "ground_3",
+   "niche": {
+    "forest": {
+     "min": 0.4,
+     "soft": 0.2
+    },
+    "moisture": {
+     "min": 0.55,
+     "soft": 0.15
+    }
+   },
+   "weight": 0.7,
+   "rgb": [
+    66,
+    92,
+    52
+   ]
+  },
+  {
+   "id": "ground_4",
+   "niche": {
+    "shore": {
+     "min": 0.65,
+     "soft": 0.2
+    },
+    "slope_deg": {
+     "max": 15,
+     "soft": 5
+    }
+   },
+   "weight": 1.0,
+   "rgb": [
+    92,
+    80,
+    62
+   ]
+  },
+  {
+   "id": "ground_5",
+   "niche": {
+    "marsh": {
+     "min": 0.4,
+     "soft": 0.3
+    }
+   },
+   "weight": 1.5,
+   "rgb": [
+    74,
+    84,
+    58
+   ]
+  },
+  {
+   "id": "ground_6",
+   "niche": {
+    "riffle": {
+     "min": 0.2,
+     "soft": 0.2
+    }
+   },
+   "weight": 1.5,
+   "rgb": [
+    150,
+    142,
+    126
+   ]
+  },
+  {
+   "id": "ground_7",
+   "niche": {
+    "scree": {
+     "min": 0.3,
+     "soft": 0.2
+    }
+   },
+   "weight": 1.2,
+   "rgb": [
+    138,
+    132,
+    122
+   ]
+  },
+  {
+   "id": "ground_8",
+   "niche": {
+    "outcrop": {
+     "min": 0.4,
+     "soft": 0.3
+    }
+   },
+   "weight": 2.0,
+   "rgb": [
+    118,
+    114,
+    108
+   ]
+  },
+  {
+   "id": "ground_9",
+   "niche": {
+    "trail": {
+     "min": 0.35,
+     "soft": 0.3
+    }
+   },
+   "weight": 4.0,
+   "rgb": [
+    128,
+    104,
+    76
+   ]
+  },
+  {
+   "id": "ground_10",
+   "niche": {
+    "water_depth": {
+     "min": 0.05,
+     "soft": 0.05
+    }
+   },
+   "weight": 3.0,
+   "rgb": [
+    96,
+    92,
+    80
+   ]
+  }
+ ]
+}
