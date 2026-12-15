@@ -832,11 +832,11 @@ void serveView(App& a, Reply& s, const std::string& path) {
         if (!a.viewLandLoaded) {
             a.viewLandLoaded = true;
             try {
+                std::vector<std::string> errors;
                 const lr::sim::Json j = a.world->content().dir.empty() ? lr::sim::Json::object()
-                    : lr::sim::data::readJsonOr(a.world->content().dir + "/../world/landscape.json", lr::sim::Json::object());
+                    : lr::landscape::readSettingsJson(a.world->content().dir + "/../world/landscape.json", &errors);
                 const lr::sim::Json v = j.value("view", lr::sim::Json::object());
                 if (v.value("enabled", false)) {
-                    std::vector<std::string> errors;
                     a.viewLand = std::make_unique<lr::landscape::Settings>(lr::landscape::settingsFromJson(j, &errors));
                     for (const auto& e : errors) std::fprintf(stderr, "landscape.json: %s\n", e.c_str());
                     a.viewLandOptions.tileM = v.value("tile_m", a.viewLandOptions.tileM);

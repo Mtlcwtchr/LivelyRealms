@@ -1,0 +1,246 @@
+{
+ "_doc": "LR-381: виды растений и их индикаторные шкалы Элленберга (L свет, T тепло, F влага, R кислотность, N плодородие; 1..9, F до 12; null = индифферентен, «x» Элленберга). Значения по классическим таблицам Ellenberg et al. 1992 (Zeigerwerte), приближённо, на сверку с EIVE 1.0 (Dengler et al. 2023, zenodo 7427088). R пока ни во что не читается: поля pH почвы нет. Как шкала становится нишей: landscape.json eiv_map.",
+ "_source": "Ellenberg H. et al. 1992, Zeigerwerte von Pflanzen in Mitteleuropa; EIVE 1.0 https://doi.org/10.5281/zenodo.7427088",
+ "species": {
+  "picea_abies": {
+   "latin": "Picea abies",
+   "eiv": {
+    "L": 5,
+    "T": 3,
+    "F": null,
+    "R": null,
+    "N": null
+   }
+  },
+  "pinus_sylvestris": {
+   "latin": "Pinus sylvestris",
+   "eiv": {
+    "L": 7,
+    "T": null,
+    "F": null,
+    "R": null,
+    "N": null
+   }
+  },
+  "quercus_robur": {
+   "latin": "Quercus robur",
+   "eiv": {
+    "L": 7,
+    "T": 6,
+    "F": null,
+    "R": null,
+    "N": null
+   }
+  },
+  "fagus_sylvatica": {
+   "latin": "Fagus sylvatica",
+   "eiv": {
+    "L": 3,
+    "T": 5,
+    "F": 5,
+    "R": null,
+    "N": null
+   }
+  },
+  "betula_pendula": {
+   "latin": "Betula pendula",
+   "eiv": {
+    "L": 7,
+    "T": null,
+    "F": null,
+    "R": null,
+    "N": null
+   }
+  },
+  "alnus_glutinosa": {
+   "latin": "Alnus glutinosa",
+   "eiv": {
+    "L": 5,
+    "T": 5,
+    "F": 9,
+    "R": 6,
+    "N": null
+   }
+  },
+  "salix_alba": {
+   "latin": "Salix alba",
+   "eiv": {
+    "L": 5,
+    "T": 6,
+    "F": 8,
+    "R": 8,
+    "N": 7
+   }
+  },
+  "salix_purpurea": {
+   "latin": "Salix purpurea",
+   "eiv": {
+    "L": 8,
+    "T": 5,
+    "F": null,
+    "R": 8,
+    "N": null
+   }
+  },
+  "corylus_avellana": {
+   "latin": "Corylus avellana",
+   "eiv": {
+    "L": 6,
+    "T": 5,
+    "F": null,
+    "R": null,
+    "N": 5
+   }
+  },
+  "prunus_spinosa": {
+   "latin": "Prunus spinosa",
+   "eiv": {
+    "L": 7,
+    "T": 5,
+    "F": null,
+    "R": null,
+    "N": null
+   }
+  },
+  "juniperus_communis": {
+   "latin": "Juniperus communis",
+   "eiv": {
+    "L": 8,
+    "T": null,
+    "F": 4,
+    "R": null,
+    "N": null
+   }
+  },
+  "urtica_dioica": {
+   "latin": "Urtica dioica",
+   "eiv": {
+    "L": null,
+    "T": null,
+    "F": 6,
+    "R": 7,
+    "N": 9
+   }
+  },
+  "dryopteris_filix_mas": {
+   "latin": "Dryopteris filix-mas",
+   "eiv": {
+    "L": 3,
+    "T": null,
+    "F": 5,
+    "R": 5,
+    "N": 6
+   }
+  },
+  "athyrium_filix_femina": {
+   "latin": "Athyrium filix-femina",
+   "eiv": {
+    "L": 3,
+    "T": null,
+    "F": 7,
+    "R": null,
+    "N": 6
+   }
+  },
+  "pteridium_aquilinum": {
+   "latin": "Pteridium aquilinum",
+   "eiv": {
+    "L": 6,
+    "T": 5,
+    "F": 5,
+    "R": 3,
+    "N": 3
+   }
+  },
+  "phragmites_australis": {
+   "latin": "Phragmites australis",
+   "eiv": {
+    "L": 7,
+    "T": 5,
+    "F": 10,
+    "R": 7,
+    "N": 7
+   }
+  },
+  "typha_latifolia": {
+   "latin": "Typha latifolia",
+   "eiv": {
+    "L": 8,
+    "T": 6,
+    "F": 10,
+    "R": 8,
+    "N": 8
+   }
+  },
+  "carex_acutiformis": {
+   "latin": "Carex acutiformis",
+   "eiv": {
+    "L": 7,
+    "T": 5,
+    "F": 9,
+    "R": 7,
+    "N": 5
+   }
+  },
+  "vaccinium_myrtillus": {
+   "latin": "Vaccinium myrtillus",
+   "eiv": {
+    "L": 5,
+    "T": null,
+    "F": null,
+    "R": 2,
+    "N": 3
+   }
+  },
+  "calluna_vulgaris": {
+   "latin": "Calluna vulgaris",
+   "eiv": {
+    "L": 8,
+    "T": null,
+    "F": null,
+    "R": 1,
+    "N": 1
+   }
+  },
+  "oxalis_acetosella": {
+   "latin": "Oxalis acetosella",
+   "eiv": {
+    "L": 1,
+    "T": null,
+    "F": 5,
+    "R": 4,
+    "N": 6
+   }
+  },
+  "galium_odoratum": {
+   "latin": "Galium odoratum",
+   "eiv": {
+    "L": 2,
+    "T": 5,
+    "F": 5,
+    "R": 6,
+    "N": 5
+   }
+  },
+  "elymus_repens": {
+   "latin": "Elymus repens",
+   "eiv": {
+    "L": 7,
+    "T": 6,
+    "F": null,
+    "R": null,
+    "N": 7
+   }
+  },
+  "arrhenatherum_elatius": {
+   "latin": "Arrhenatherum elatius",
+   "eiv": {
+    "L": 8,
+    "T": 5,
+    "F": 5,
+    "R": 7,
+    "N": 7
+   }
+  }
+ }
+}

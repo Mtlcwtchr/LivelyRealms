@@ -178,6 +178,126 @@
    "density": 1.0
   }
  ],
+ "species_file": "flora/species.json",
+ "eiv_map": {
+  "_doc": "LR-381: шкала Элленберга вида (species.json) → член ниши слоя на поле. anchors: пары (значение шкалы, значение поля), между ними линейно; подобраны по разбросу полей региона (lr_landscape: field_p10_p50_p90), чтобы шкала делила его ровно. half/soft — в единицах шкалы. Член добавляется, только если ниша слоя этого поля не задаёт сама. skip_groups: L у деревьев полога — про подрост, полог сам делает тень. skip_above: значения выше не читаются (F 10–12 — растения в воде: их место задают water/marsh самого слоя).",
+  "L": {
+   "field": "light",
+   "anchors": [
+    [
+     1,
+     0.03
+    ],
+    [
+     3,
+     0.12
+    ],
+    [
+     5,
+     0.3
+    ],
+    [
+     7,
+     0.55
+    ],
+    [
+     9,
+     0.8
+    ]
+   ],
+   "half": 1.5,
+   "soft": 1.0,
+   "skip_groups": [
+    "canopy"
+   ]
+  },
+  "F": {
+   "field": "moisture",
+   "anchors": [
+    [
+     1,
+     0.0
+    ],
+    [
+     3,
+     0.02
+    ],
+    [
+     5,
+     0.15
+    ],
+    [
+     7,
+     0.45
+    ],
+    [
+     9,
+     0.75
+    ],
+    [
+     12,
+     1.0
+    ]
+   ],
+   "half": 1.5,
+   "soft": 1.0,
+   "skip_above": 9.5
+  },
+  "N": {
+   "field": "soil",
+   "anchors": [
+    [
+     1,
+     0.0
+    ],
+    [
+     3,
+     0.3
+    ],
+    [
+     5,
+     0.55
+    ],
+    [
+     7,
+     0.75
+    ],
+    [
+     9,
+     0.95
+    ]
+   ],
+   "half": 2.0,
+   "soft": 1.0
+  },
+  "T": {
+   "field": "temp_c",
+   "anchors": [
+    [
+     1,
+     -2
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     5,
+     8
+    ],
+    [
+     7,
+     12
+    ],
+    [
+     9,
+     16
+    ]
+   ],
+   "half": 1.5,
+   "soft": 1.0
+  }
+ },
  "layers": [
   {
    "id": "spruce",
@@ -225,7 +345,8 @@
     "sigma_m": 22,
     "parent_p": 0.6,
     "strength": 0.85
-   }
+   },
+   "species": "picea_abies"
   },
   {
    "id": "pine",
@@ -273,7 +394,8 @@
     "sigma_m": 26,
     "parent_p": 0.6,
     "strength": 0.85
-   }
+   },
+   "species": "pinus_sylvestris"
   },
   {
    "id": "oak",
@@ -326,7 +448,8 @@
     "sigma_m": 18,
     "parent_p": 0.6,
     "strength": 0.85
-   }
+   },
+   "species": "quercus_robur"
   },
   {
    "id": "beech",
@@ -379,7 +502,8 @@
     "sigma_m": 28,
     "parent_p": 0.6,
     "strength": 0.85
-   }
+   },
+   "species": "fagus_sylvatica"
   },
   {
    "id": "birch",
@@ -419,7 +543,8 @@
     "sigma_m": 8,
     "parent_p": 0.6,
     "strength": 0.85
-   }
+   },
+   "species": "betula_pendula"
   },
   {
    "id": "alder",
@@ -463,7 +588,8 @@
     "sigma_m": 7,
     "parent_p": 0.6,
     "strength": 0.85
-   }
+   },
+   "species": "alnus_glutinosa"
   },
   {
    "id": "willow",
@@ -507,7 +633,8 @@
     "sigma_m": 6,
     "parent_p": 0.6,
     "strength": 0.85
-   }
+   },
+   "species": "salix_alba"
   },
   {
    "id": "lone_oak",
@@ -550,7 +677,8 @@
     "name": "tree_oak",
     "height_m": 17.0
    },
-   "shade": 0.7
+   "shade": 0.7,
+   "species": "quercus_robur"
   },
   {
    "id": "dead_tree",
@@ -646,7 +774,8 @@
    "art": {
     "name": "bush_hazel",
     "height_m": 3.0
-   }
+   },
+   "species": "corylus_avellana"
   },
   {
    "id": "blackthorn",
@@ -683,7 +812,8 @@
    "art": {
     "name": "bush_blackthorn",
     "height_m": 2.25
-   }
+   },
+   "species": "prunus_spinosa"
   },
   {
    "id": "bramble",
@@ -763,7 +893,8 @@
    "art": {
     "name": "bush_juniper",
     "height_m": 2.0
-   }
+   },
+   "species": "juniperus_communis"
   },
   {
    "id": "young_spruce",
@@ -819,7 +950,8 @@
     "sigma_m": 4,
     "parent_p": 0.5,
     "strength": 0.7
-   }
+   },
+   "species": "picea_abies"
   },
   {
    "id": "fallen_log",
@@ -1152,7 +1284,8 @@
    "art": {
     "name": "reed",
     "height_m": 1.7
-   }
+   },
+   "species": "phragmites_australis"
   },
   {
    "id": "marsh_reeds",
@@ -1181,7 +1314,8 @@
    "art": {
     "name": "reed_marsh",
     "height_m": 1.3
-   }
+   },
+   "species": "phragmites_australis"
   },
   {
    "id": "fern",
@@ -1225,7 +1359,8 @@
     "sigma_m": 3,
     "parent_p": 0.55,
     "strength": 0.75
-   }
+   },
+   "species": "dryopteris_filix_mas"
   },
   {
    "id": "wildflowers",
@@ -1313,7 +1448,8 @@
    "art": {
     "name": "fern",
     "height_m": 0.65
-   }
+   },
+   "species": "athyrium_filix_femina"
   },
   {
    "id": "nettle",
@@ -1350,7 +1486,8 @@
     60,
     96,
     40
-   ]
+   ],
+   "species": "urtica_dioica"
   },
   {
    "id": "bed_pebbles",
@@ -1410,7 +1547,8 @@
    "art": {
     "name": "bush_hazel",
     "height_m": 3.0
-   }
+   },
+   "species": "salix_purpurea"
   },
   {
    "id": "drift_wood",
@@ -1499,6 +1637,327 @@
    "art": {
     "name": "stone_scree",
     "height_m": 0.65
+   }
+  },
+  {
+   "id": "bilberry",
+   "group": "cover",
+   "species": "vaccinium_myrtillus",
+   "niche": {
+    "forest": {
+     "min": 0.4,
+     "soft": 0.15
+    }
+   },
+   "weight": 0.6,
+   "height_m": [
+    0.2,
+    0.4
+   ],
+   "radius_m": 0.3,
+   "draw_m": 0.5,
+   "sink": 0.0,
+   "rgb": [
+    60,
+    90,
+    60
+   ],
+   "art": {
+    "name": "bilberry",
+    "height_m": 0.3
+   },
+   "cluster": {
+    "parent_m": 8,
+    "sigma_m": 3,
+    "parent_p": 0.6,
+    "strength": 0.8
+   }
+  },
+  {
+   "id": "heather",
+   "group": "cover",
+   "species": "calluna_vulgaris",
+   "niche": {
+    "forest": {
+     "max": 0.35,
+     "soft": 0.15
+    }
+   },
+   "weight": 0.3,
+   "height_m": [
+    0.2,
+    0.5
+   ],
+   "radius_m": 0.3,
+   "draw_m": 0.45,
+   "sink": 0.0,
+   "rgb": [
+    120,
+    80,
+    110
+   ],
+   "art": {
+    "name": "heather",
+    "height_m": 0.35
+   },
+   "cluster": {
+    "parent_m": 10,
+    "sigma_m": 4,
+    "parent_p": 0.5,
+    "strength": 0.8
+   }
+  },
+  {
+   "id": "wood_sorrel",
+   "group": "cover",
+   "species": "oxalis_acetosella",
+   "niche": {
+    "forest": {
+     "min": 0.5,
+     "soft": 0.15
+    }
+   },
+   "weight": 0.4,
+   "height_m": [
+    0.05,
+    0.12
+   ],
+   "radius_m": 0.15,
+   "draw_m": 0.25,
+   "sink": 0.0,
+   "rgb": [
+    90,
+    140,
+    70
+   ],
+   "art": {
+    "name": "wood_sorrel",
+    "height_m": 0.1
+   },
+   "cluster": {
+    "parent_m": 5,
+    "sigma_m": 1.5,
+    "parent_p": 0.5,
+    "strength": 0.85
+   }
+  },
+  {
+   "id": "woodruff",
+   "group": "cover",
+   "species": "galium_odoratum",
+   "niche": {
+    "forest": {
+     "min": 0.5,
+     "soft": 0.15
+    }
+   },
+   "weight": 0.3,
+   "height_m": [
+    0.1,
+    0.25
+   ],
+   "radius_m": 0.15,
+   "draw_m": 0.25,
+   "sink": 0.0,
+   "rgb": [
+    80,
+    130,
+    70
+   ],
+   "art": {
+    "name": "woodruff",
+    "height_m": 0.2
+   },
+   "cluster": {
+    "parent_m": 6,
+    "sigma_m": 2,
+    "parent_p": 0.5,
+    "strength": 0.85
+   }
+  },
+  {
+   "id": "bracken",
+   "group": "cover",
+   "species": "pteridium_aquilinum",
+   "niche": {
+    "edge": {
+     "min": 0.35,
+     "soft": 0.15
+    }
+   },
+   "weight": 0.25,
+   "height_m": [
+    0.6,
+    1.4
+   ],
+   "radius_m": 0.35,
+   "draw_m": 0.7,
+   "sink": 0.0,
+   "rgb": [
+    110,
+    120,
+    50
+   ],
+   "art": {
+    "name": "fern",
+    "height_m": 0.65
+   },
+   "cluster": {
+    "parent_m": 14,
+    "sigma_m": 5,
+    "parent_p": 0.5,
+    "strength": 0.8
+   }
+  },
+  {
+   "id": "sedge",
+   "group": "cover",
+   "species": "carex_acutiformis",
+   "niche": {
+    "shore": {
+     "min": 0.3,
+     "soft": 0.2
+    }
+   },
+   "weight": 0.7,
+   "height_m": [
+    0.5,
+    1.0
+   ],
+   "radius_m": 0.25,
+   "draw_m": 0.4,
+   "sink": 0.0,
+   "rgb": [
+    100,
+    120,
+    60
+   ],
+   "art": {
+    "name": "sedge",
+    "height_m": 0.8
+   },
+   "cluster": {
+    "parent_m": 9,
+    "sigma_m": 3,
+    "parent_p": 0.6,
+    "strength": 0.8
+   }
+  },
+  {
+   "id": "bulrush",
+   "group": "cover",
+   "species": "typha_latifolia",
+   "niche": {
+    "water_depth": {
+     "max": 0.5,
+     "soft": 0.1
+    },
+    "riffle": {
+     "max": 0.05,
+     "soft": 0.05
+    },
+    "shore": {
+     "min": 0.6,
+     "soft": 0.2
+    }
+   },
+   "weight": 0.4,
+   "height_m": [
+    1.2,
+    2.2
+   ],
+   "radius_m": 0.2,
+   "draw_m": 0.4,
+   "sink": 0.0,
+   "water": "only",
+   "rgb": [
+    110,
+    100,
+    60
+   ],
+   "art": {
+    "name": "typha",
+    "height_m": 1.8
+   },
+   "cluster": {
+    "parent_m": 7,
+    "sigma_m": 2.5,
+    "parent_p": 0.5,
+    "strength": 0.85
+   }
+  },
+  {
+   "id": "couch_grass",
+   "group": "cover",
+   "species": "elymus_repens",
+   "niche": {
+    "forest": {
+     "max": 0.25,
+     "soft": 0.1
+    },
+    "trail": {
+     "max": 0.3
+    }
+   },
+   "weight": 0.3,
+   "height_m": [
+    0.5,
+    1.1
+   ],
+   "radius_m": 0.2,
+   "draw_m": 0.35,
+   "sink": 0.0,
+   "rgb": [
+    140,
+    150,
+    80
+   ],
+   "art": {
+    "name": "grass_tall",
+    "height_m": 0.9
+   },
+   "cluster": {
+    "parent_m": 10,
+    "sigma_m": 4,
+    "parent_p": 0.5,
+    "strength": 0.6
+   }
+  },
+  {
+   "id": "oat_grass",
+   "group": "cover",
+   "species": "arrhenatherum_elatius",
+   "niche": {
+    "forest": {
+     "max": 0.2,
+     "soft": 0.1
+    },
+    "trail": {
+     "max": 0.3
+    }
+   },
+   "weight": 0.3,
+   "height_m": [
+    0.5,
+    1.2
+   ],
+   "radius_m": 0.2,
+   "draw_m": 0.35,
+   "sink": 0.0,
+   "rgb": [
+    150,
+    155,
+    90
+   ],
+   "art": {
+    "name": "grass_wild",
+    "height_m": 0.8
+   },
+   "cluster": {
+    "parent_m": 12,
+    "sigma_m": 5,
+    "parent_p": 0.5,
+    "strength": 0.6
    }
   }
  ],

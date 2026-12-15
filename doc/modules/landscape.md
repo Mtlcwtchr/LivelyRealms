@@ -45,3 +45,12 @@ UE-клиента и Campfire.
 мировых метрах, вокруг гауссов купол, рощи и пятна с плотным центром. Тесты:
 `lr_landscape_memory_fields_follow_water_and_relief`, `lr_landscape_neighbours_draw_and_crowns_shade`,
 `lr_landscape_cluster_process_gathers_a_kind` (K Рипли). План целиком: https://claude.ai/artifact/5Tz1YXgHbQycYbtShtrrBt
+
+**Виды по шкалам Элленберга (LR-381).** `content/world/flora/species.json` — виды (латынь) и их индикаторные
+шкалы L, T, F, R, N (классические таблицы Элленберга 1992, приближённо, на сверку с EIVE 1.0; `null` =
+индифферентен). Слой с `"species"` получает из шкал члены ниши на поля, которые его ниша не задаёт сама:
+`eiv_map` в landscape.json переводит шкалу в поле кусочно-линейно по `anchors` (подобраны по разбросу полей,
+`lr_landscape` печатает `field_p10_p50_p90`), ширина `half` и мягкость `soft` в единицах шкалы; `skip_groups`
+(L у полога не читается), `skip_above` (F 10–12 — водные растения, их место задают свои члены). R пока ни
+во что не читается: поля pH почвы нет. Файл видов подключается ключом `species_file` (`readSettingsJson`).
+Тест: `lr_landscape_species_indicator_values_make_the_niche`.

@@ -179,6 +179,9 @@ struct Layer {
     std::vector<Near> near;
     // LR-381: this layer's crowns shade what comes after (Light under them falls by `shade`).
     float shade = 0;
+    // LR-381: the plant species it stands for (content/world/flora/species.json), "" for none; its
+    // indicator values filled the niche terms the layer did not set by hand
+    std::string species;
 };
 
 struct GroundLayer {

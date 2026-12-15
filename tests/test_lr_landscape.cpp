@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <map>
 #include <memory>
@@ -488,4 +489,71 @@ TEST(lr_landscape_cluster_process_gathers_a_kind) {
     const double kc = ripley(true), kf = ripley(false);
     std::printf("  ripley K(6 m): clustered %.2f free %.2f\n", kc, kf);
     CHECK(kc > kf * 1.3);
+}
+
+// LR-381: a layer's species reads its indicator values into the niche: a shade plant gets a low light
+// range, a damp one a wet moisture range; the layer's own terms win, an indifferent value ("x" = null),
+// a skipped group and a value over skip_above add none; an unknown species is reported. Also through a
+// species_file next to the settings.
+TEST(lr_landscape_species_indicator_values_make_the_niche) {
+    const auto j = nlohmann::json::parse(R"({
+        "groups": [{"id": "top", "spacing_m": 4}, {"id": "low", "spacing_m": 1}],
+        "eiv_map": {"L": {"field": "light", "anchors": [[1, 0.0], [9, 0.8]], "half": 1, "soft": 1,
+                          "skip_groups": ["top"]},
+                    "F": {"field": "moisture", "anchors": [[1, 0.0], [12, 1.0]], "half": 1, "soft": 1,
+                          "skip_above": 9.5}},
+        "species": {"shade": {"eiv": {"L": 2, "F": 7}}, "sun": {"eiv": {"L": 8, "F": null}},
+                    "aquatic": {"eiv": {"L": 7, "F": 11}}},
+        "layers": [{"id": "s", "group": "low", "species": "shade"},
+                   {"id": "o", "group": "low", "species": "shade", "niche": {"moisture": {"min": 0.9}}},
+                   {"id": "t", "group": "top", "species": "sun"},
+                   {"id": "u", "group": "low", "species": "sun"},
+                   {"id": "w", "group": "low", "species": "aquatic"},
+                   {"id": "x", "group": "low", "species": "nope"}]})");
+    std::vector<std::string> errors;
+    const Settings s = settingsFromJson(j, &errors);
+    CHECK_EQ(errors.size(), std::size_t(1));   // the unknown species
+    auto layer = [&](const char* id) -> const Layer& {
+        return *std::find_if(s.layers.begin(), s.layers.end(), [&](const Layer& L) { return L.id == id; });
+    };
+    auto term = [](const Layer& L, Field f) -> const Range* {
+        for (const auto& t : L.niche.terms)
+            if (t.first == f) return &t.second;
+        return nullptr;
+    };
+    std::array<float, kFieldCount> at{};
+    auto fit = [&](const Layer& L, float light, float moisture) {
+        at[std::size_t(Field::Light)] = light;
+        at[std::size_t(Field::Moisture)] = moisture;
+        return L.niche.eval(at);
+    };
+    // the shade plant: in the dark and damp, not in full light nor dry
+    CHECK(fit(layer("s"), 0.1f, 0.55f) > 0.9f);
+    CHECK(fit(layer("s"), 0.7f, 0.55f) < 0.05f);
+    CHECK(fit(layer("s"), 0.1f, 0.05f) < 0.05f);
+    // its own moisture term wins over the scale's
+    CHECK(term(layer("o"), Field::Moisture) && term(layer("o"), Field::Moisture)->lo == 0.9f);
+    CHECK_EQ(layer("o").niche.terms.size(), std::size_t(2));
+    // a canopy tree doesn't read L (skip_groups); an indifferent F adds nothing
+    CHECK(layer("t").niche.terms.empty());
+    CHECK(term(layer("u"), Field::Light) != nullptr && term(layer("u"), Field::Moisture) == nullptr);
+    // the light-lover: no upper bound at the top of the scale
+    CHECK(fit(layer("u"), 0.8f, 0.f) > 0.9f && fit(layer("u"), 0.2f, 0.f) < 0.05f);
+    // F 11 is over skip_above: the water plant's place is its own water terms
+    CHECK(term(layer("w"), Field::Moisture) == nullptr);
+
+    // the same through a species_file beside the settings
+    const std::string dir = "lr_landscape_species_test";
+    std::filesystem::create_directories(dir);
+    nlohmann::json withFile = j;
+    withFile["species_file"] = "sp.json";
+    withFile["species"] = nlohmann::json::object({{"sun", {{"eiv", {{"L", 8}}}}}});   // inline wins
+    nlohmann::json file = {{"species", {{"shade", j["species"]["shade"]}, {"sun", {{"eiv", {{"L", 1}}}}}}}};
+    std::ofstream(dir + "/land.json") << withFile.dump();
+    std::ofstream(dir + "/sp.json") << file.dump();
+    std::vector<std::string> e2;
+    const auto read = readSettingsJson(dir + "/land.json", &e2);
+    CHECK(e2.empty());
+    CHECK(read["species"].contains("shade"));
+    CHECK_EQ(read["species"]["sun"]["eiv"]["L"].get<int>(), 8);
 }
