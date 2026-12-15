@@ -16,7 +16,8 @@ using detail::smoothstep;
 
 constexpr const char* kFieldNames[kFieldCount] = {
     "elevation_m", "slope_deg", "moisture", "hand_m", "soil", "sun", "forest", "edge",
-    "shore", "channel", "riffle", "scree", "outcrop", "marsh", "trail", "water_depth", "temp_c"};
+    "shore", "channel", "riffle", "scree", "outcrop", "marsh", "trail", "water_depth", "temp_c",
+    "dry_bed", "gully", "litter", "exposure", "light"};
 
 constexpr float kPi = 3.14159265f;
 
@@ -169,6 +170,8 @@ void buildRelief(Landscape& l) {
 // ---------------------------------------------------------------------------
 // ecology
 
+void buildMemory(Landscape& l);
+
 void buildEcology(Landscape& l) {
     const EcologySettings& e = l.settings.ecology;
     const int n = l.n();
@@ -257,6 +260,59 @@ void buildEcology(Landscape& l) {
         }
     detail::blur(forest, n, e.forestBlur);
     for (std::size_t k = 0; k < forest.size(); ++k) F[int(Field::Edge)][k] = std::clamp(4 * forest[k] * (1 - forest[k]), 0.f, 1.f);
+    buildMemory(l);
+}
+
+// LR-381: what the relief remembers of water and wind. Dry beds run where a catchment is too small
+// for a river but water still gathers in wet seasons; gullies are concave runs down a slope; litter
+// piles up in hollows, in dry beds and in the lee of the prevailing wind, from the trees above;
+// crests and windward faces are swept bare. Light is the sun through the canopy's gaps.
+void buildMemory(Landscape& l) {
+    const EcologySettings& e = l.settings.ecology;
+    const HydrologySettings& hy = l.settings.hydrology;
+    const int n = l.n();
+    const float c = l.cellM();
+    const auto& h = l.ground.heights;
+    auto& F = l.fields;
+    for (int f = int(Field::DryBed); f <= int(Field::Light); ++f) F[std::size_t(f)].assign(h.size(), 0.f);
+    auto H = [&](int i, int j) { return h[idx(n, std::clamp(i, 0, n - 1), std::clamp(j, 0, n - 1))]; };
+    const float wa = e.windAzimuthDeg * kPi / 180;
+    // the wind blows FROM the azimuth: its travel is the opposite way (x east, y south)
+    const float wx = -std::sin(wa), wy = std::cos(wa);
+    const float lo = std::log(std::max(1e-4f, e.dryBedMinKm2)), hi = std::log(std::max(e.dryBedMinKm2 * 1.5f, hy.channelMinKm2));
+    std::vector<float> concave(h.size());
+    for (int j = 0; j < n; ++j)
+        for (int i = 0; i < n; ++i) {
+            const std::size_t k = idx(n, i, j);
+            // curvature over two cells: valleys a few metres wide, not single-cell noise
+            const float lap = (H(i + 2, j) + H(i - 2, j) + H(i, j + 2) + H(i, j - 2) - 4 * h[k]) / (4 * c * c);
+            concave[k] = std::clamp(lap * c * 6, -1.f, 1.f);
+        }
+    for (int j = 0; j < n; ++j)
+        for (int i = 0; i < n; ++i) {
+            const std::size_t k = idx(n, i, j);
+            const bool wet = l.lakeId[k] >= 0 || F[int(Field::Channel)][k] > 0.5f;
+            const float cav = std::max(0.f, concave[k]), vex = std::max(0.f, -concave[k]);
+            const float km2 = (l.catchmentM2.empty() ? 0.f : l.catchmentM2[k]) * 1e-6f;
+            const float bed = wet ? 0.f : smoothstep(lo, hi, std::log(std::max(1e-6f, km2))) * smoothstep(0.02f, 0.2f, cav + 0.1f);
+            F[int(Field::DryBed)][k] = bed;
+            const float slope = F[int(Field::Slope)][k];
+            F[int(Field::Gully)][k] = wet ? 0.f : smoothstep(0.05f, 0.4f, cav) * smoothstep(e.gullyMinDeg * 0.6f, e.gullyMinDeg * 1.5f, slope) *
+                                                 smoothstep(lo - 1.5f, lo, std::log(std::max(1e-6f, km2)));
+            const float gx = (H(i + 1, j) - H(i - 1, j)) / (2 * c), gy = (H(i, j + 1) - H(i, j - 1)) / (2 * c);
+            const float t = std::hypot(gx, gy);
+            // ground rising along the wind's travel faces it (windward); falling, it is in the lee
+            const float face = t > 1e-4f ? (gx * wx + gy * wy) / t : 0.f;
+            const float steep = smoothstep(8.f, 30.f, slope);
+            const float windward = std::max(0.f, face) * steep, lee = std::max(0.f, -face) * steep;
+            F[int(Field::Exposure)][k] = wet ? 0.f : std::clamp(0.6f * smoothstep(0.05f, 0.5f, vex) + 0.5f * windward, 0.f, 1.f);
+            const float trees = F[int(Field::Forest)][k] + 0.5f * F[int(Field::Edge)][k];
+            F[int(Field::Litter)][k] = wet ? 0.f : std::clamp((0.5f * smoothstep(0.02f, 0.4f, cav) + 0.35f * lee + 0.5f * bed) *
+                                                                 (0.3f + 0.7f * std::min(1.f, trees)), 0.f, 1.f);
+            F[int(Field::Light)][k] = F[int(Field::Sun)][k] * (1 - e.canopyShade * F[int(Field::Forest)][k]);
+        }
+    detail::blur(F[int(Field::Gully)], n, 1);
+    detail::blur(F[int(Field::Litter)], n, 1);
 }
 
 // ---------------------------------------------------------------------------

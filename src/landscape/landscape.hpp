@@ -48,6 +48,12 @@ enum class Field : std::uint8_t {
     Trail,        // 0..1 on or by a trail
     WaterDepth,   // metres of water over the ground (0 on land)
     TempC,        // mean annual temperature, C (a region: EcologySettings::tempC; a tile: the macro world's)
+    // LR-381: the relief's memory of water and wind, and the light that reaches the ground
+    DryBed,       // 0..1 a dry stream bed: water gathers here in wet seasons (a catchment too small for a river)
+    Gully,        // 0..1 a ravine / gully: a concave run down a slope, damp and shaded at its floor
+    Litter,       // 0..1 where leaves, needles, twigs and drift wood pile up (hollows, the lee, dry beds)
+    Exposure,     // 0..1 a crest or windward face swept bare by the wind
+    Light,        // 0..1 light under the canopy (sun x gaps; scatter() replaces it by the crowns it placed)
     Count
 };
 constexpr int kFieldCount = int(Field::Count);
@@ -116,6 +122,11 @@ struct EcologySettings {
     float forestPatchScaleM = 260, forestPatchWeight = 0.5f, forestCover = 0.45f, forestSoft = 0.08f;
     int forestBlur = 2;               // passes: how wide the margin (edge) is
     float tempC = 8;                  // the region's mean annual temperature (a tile reads its macro's)
+    // LR-381: memory of water and wind
+    float windAzimuthDeg = 270;       // the prevailing wind comes from here (azimuth from north): westerlies
+    float dryBedMinKm2 = 0.008f;      // catchment where a seasonal (dry) bed starts; below the river's channel_min_km2
+    float gullyMinDeg = 10;           // a concave run this steep is a gully
+    float canopyShade = 0.85f;        // share of light a closed canopy takes (the field Light before scatter)
     std::uint32_t salt = 0x5eed;
 };
 
@@ -156,6 +167,18 @@ struct Layer {
     // so an object's scale is height / artHeightM
     std::string art;
     float artHeightM = 0;
+    // LR-381: a Thomas cluster process (parents on a `clusterParentM` grid with chance `clusterParentP`,
+    // offspring within ~`clusterSigmaM`): stands and drifts around their centres, not noise blobs.
+    float clusterParentM = 0, clusterSigmaM = 0, clusterParentP = 0.5f, cluster = 0;
+    // LR-381: neighbours already placed (earlier groups, or this one's earlier rows): `gain` > 0 draws
+    // this layer near them (deadwood by a dead tree, seedlings round a parent), < 0 keeps it off.
+    struct Near {
+        int layer = -1;
+        float radiusM = 5, gain = 1;
+    };
+    std::vector<Near> near;
+    // LR-381: this layer's crowns shade what comes after (Light under them falls by `shade`).
+    float shade = 0;
 };
 
 struct GroundLayer {

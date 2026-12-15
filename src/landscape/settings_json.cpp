@@ -137,6 +137,10 @@ Settings settingsFromJson(const Json& j, std::vector<std::string>* errors) {
         get(e, "marsh_slope_deg", o.marshSlopeDeg);
         get(e, "marsh_patch_scale_m", o.marshPatchScaleM);
         get(e, "temp_c", o.tempC);
+        get(e, "wind_azimuth_deg", o.windAzimuthDeg);
+        get(e, "dry_bed_min_km2", o.dryBedMinKm2);
+        get(e, "gully_min_deg", o.gullyMinDeg);
+        get(e, "canopy_shade", o.canopyShade);
         if (e.contains("forest")) {
             const Json& f = e["forest"];
             o.forest = niche(f.value("niche", Json::object()), "ecology.forest", errors);
@@ -193,6 +197,14 @@ Settings settingsFromJson(const Json& j, std::vector<std::string>* errors) {
         L.water = water == "only" ? WaterMode::Only : water == "allow" ? WaterMode::Allow : WaterMode::No;
         get(l, "clump_scale_m", L.clumpScaleM);
         get(l, "clump", L.clump);
+        if (l.contains("cluster")) {   // LR-381: {"parent_m", "sigma_m", "parent_p", "strength"}
+            const Json& c = l["cluster"];
+            get(c, "parent_m", L.clusterParentM);
+            get(c, "sigma_m", L.clusterSigmaM);
+            get(c, "parent_p", L.clusterParentP);
+            get(c, "strength", L.cluster);
+        }
+        get(l, "shade", L.shade);
         L.rgb = rgb(l.value("rgb", Json()), L.rgb);
         if (l.contains("art")) {   // how a client draws it: {"name": model kind, "height_m": the model's height}
             get(l["art"], "name", L.art);
@@ -206,6 +218,25 @@ Settings settingsFromJson(const Json& j, std::vector<std::string>* errors) {
             L.radiusM = half;
         }
         s.layers.push_back(L);
+    }
+    // LR-381: "near": [{"layer": id, "radius_m", "gain"}], resolved once every layer is known
+    for (const Json& l : j.value("layers", Json::array())) {
+        const std::string id = l.value("id", std::string());
+        auto self = std::find_if(s.layers.begin(), s.layers.end(), [&](const Layer& L) { return L.id == id; });
+        if (self == s.layers.end()) continue;
+        for (const Json& nj : l.value("near", Json::array())) {
+            Layer::Near nr;
+            const std::string other = nj.value("layer", std::string());
+            for (std::size_t q = 0; q < s.layers.size(); ++q)
+                if (s.layers[q].id == other) nr.layer = int(q);
+            if (nr.layer < 0) {
+                if (errors) errors->push_back("layer " + id + ": near unknown layer '" + other + "'");
+                continue;
+            }
+            get(nj, "radius_m", nr.radiusM);
+            get(nj, "gain", nr.gain);
+            self->near.push_back(nr);
+        }
     }
     for (const Json& g : j.value("ground", Json::array())) {
         GroundLayer G;

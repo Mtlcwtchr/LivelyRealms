@@ -55,10 +55,74 @@ private:
 };
 
 float clumpAt(const Layer& L, P2 p, std::uint32_t seed) {
-    if (L.clump <= 0 || L.clumpScaleM <= 0) return 1.f;
-    const float v = detail::fbm01(p, L.clumpScaleM, 3, seed ^ detail::hashStr(L.id));
-    return 1 - L.clump + L.clump * detail::smoothstep(0.42f, 0.62f, v);
+    float v = 1.f;
+    if (L.clump > 0 && L.clumpScaleM > 0) {
+        const float f = detail::fbm01(p, L.clumpScaleM, 3, seed ^ detail::hashStr(L.id));
+        v *= 1 - L.clump + L.clump * detail::smoothstep(0.42f, 0.62f, f);
+    }
+    // LR-381: Thomas cluster process. Parents sit one a cell of `parent_m` (with chance parent_p),
+    // hashed in world metres; the intensity is the nearest parents' Gaussian bumps, so a kind forms
+    // round stands and drifts with a dense heart and a thinning rim.
+    if (L.cluster > 0 && L.clusterParentM > 0 && L.clusterSigmaM > 0) {
+        const float P = L.clusterParentM, sg = L.clusterSigmaM;
+        const std::uint32_t ls = seed ^ detail::hashStr(L.id) ^ 0xC1u;
+        const int ci = int(std::floor(p.x / P)), cj = int(std::floor(p.y / P));
+        const int reach = std::max(1, int(std::ceil(3 * sg / P)));
+        float bump = 0;
+        for (int dj = -reach; dj <= reach; ++dj)
+            for (int di = -reach; di <= reach; ++di) {
+                const std::uint32_t h = detail::hash(ls, ci + di, cj + dj, 7);
+                if (detail::unit(h) >= L.clusterParentP) continue;
+                const P2 c{(float(ci + di) + detail::unit(detail::mix32(h ^ 1u))) * P,
+                           (float(cj + dj) + detail::unit(detail::mix32(h ^ 2u))) * P};
+                const float d = detail::dist(c, p);
+                bump += std::exp(-0.5f * d * d / (sg * sg));
+            }
+        v *= 1 - L.cluster + L.cluster * std::min(1.f, bump);
+    }
+    return v;
 }
+
+// LR-381: crowns placed so far, for the light under them and for neighbour affinities.
+class Crowns {
+public:
+    explicit Crowns(float cell) : cell_(std::max(2.f, cell)) {}
+    void add(const Object& o) { map_[key(o.p)].push_back(o); }
+    // share of light the crowns over p take (1 = full shade), each by its layer's shade, the crown
+    // denser at its heart
+    template <class ShadeOf> float shadeAt(P2 p, ShadeOf&& shadeOf) const {
+        float keep = 1;
+        visit(p, [&](const Object& o) {
+            const float sh = shadeOf(o.layer);
+            if (sh <= 0 || o.draw <= 0) return;
+            const float d = detail::dist(o.p, p) / o.draw;
+            if (d < 1) keep *= 1 - sh * (1 - d * d);
+        });
+        return 1 - keep;
+    }
+    bool anyWithin(P2 p, int layer, float r) const {
+        bool hit = false;
+        visit(p, [&](const Object& o) {
+            if (!hit && o.layer == layer && detail::dist(o.p, p) < r) hit = true;
+        });
+        return hit;
+    }
+
+private:
+    template <class Fn> void visit(P2 p, Fn&& fn) const {
+        const int i = int(std::floor(p.x / cell_)), j = int(std::floor(p.y / cell_));
+        for (int dj = -1; dj <= 1; ++dj)
+            for (int di = -1; di <= 1; ++di) {
+                const auto it = map_.find(pack(i + di, j + dj));
+                if (it == map_.end()) continue;
+                for (const Object& o : it->second) fn(o);
+            }
+    }
+    static std::int64_t pack(int i, int j) { return (std::int64_t(i) << 32) ^ std::int64_t(std::uint32_t(j)); }
+    std::int64_t key(P2 p) const { return pack(int(std::floor(p.x / cell_)), int(std::floor(p.y / cell_))); }
+    float cell_;
+    std::unordered_map<std::int64_t, std::vector<Object>> map_;
+};
 
 } // namespace
 
@@ -74,10 +138,31 @@ std::vector<Object> scatter(const Landscape& l, const Rect& r) {
             maxRadius = std::max(maxRadius, L.radiusM);
         }
     float margin = 0;
-    for (std::size_t g = 0; g < s.groups.size(); ++g) margin += s.groups[g].spacingM + 2 * maxRadius;
+    float reach = 0;
+    for (const Layer& L : s.layers) {
+        reach = std::max(reach, L.shade > 0 ? L.drawM : 0.f);
+        for (const Layer::Near& nr : L.near) reach = std::max(reach, nr.radiusM);
+    }
+    for (std::size_t g = 0; g < s.groups.size(); ++g) margin += s.groups[g].spacingM + 2 * maxRadius + reach;
     const Rect ext{std::max(0.f, r.x0 - margin), std::max(0.f, r.y0 - margin), std::min(l.extentM(), r.x1 + margin),
                    std::min(l.extentM(), r.y1 + margin)};
     Placed placed(std::max(2.f, maxRadius * 2));
+    // crowns and neighbour reach: the widest of crowns and near-radii
+    float crownCell = 4;
+    for (const Layer& L : s.layers) {
+        crownCell = std::max(crownCell, L.shade > 0 ? L.drawM : 0.f);
+        for (const Layer::Near& nr : L.near) crownCell = std::max(crownCell, nr.radiusM);
+    }
+    Crowns crowns(crownCell);
+    auto shadeOf = [&](std::uint16_t layer) { return s.layers[layer].shade; };
+    bool anyShade = false;
+    // only crowns that shade and layers someone is drawn to go into the index
+    std::vector<char> indexed(s.layers.size(), 0);
+    for (std::size_t q = 0; q < s.layers.size(); ++q) {
+        anyShade = anyShade || s.layers[q].shade > 0;
+        if (s.layers[q].shade > 0) indexed[q] = 1;
+        for (const Layer::Near& nr : s.layers[q].near) indexed[std::size_t(nr.layer)] = 1;
+    }
     std::vector<Object> all;
     const std::uint32_t seed = l.seed;
 
@@ -108,12 +193,21 @@ std::vector<Object> scatter(const Landscape& l, const Rect& r) {
                 for (const KeepOut& k : l.keepOut)
                     if (detail::dist(k.c, cd.p) < k.r) kept = true;
                 if (kept) continue;
-                const auto f = l.fieldsAt(cd.p);
+                auto f = l.fieldsAt(cd.p);
+                // LR-381: the light under the crowns placed so far (earlier groups), not the averaged canopy
+                if (anyShade && gi > 0) f[int(Field::Light)] = f[int(Field::Sun)] * (1 - crowns.shadeAt(cd.p, shadeOf));
                 float sum = 0;
                 std::array<float, 64> fit{};
                 for (std::size_t q = 0; q < layers.size() && q < fit.size(); ++q) {
                     const Layer& L = s.layers[std::size_t(layers[q])];
-                    fit[q] = L.weight * L.niche.eval(f) * clumpAt(L, wp, seed);
+                    float v = L.weight * L.niche.eval(f);
+                    if (v > 0) v *= clumpAt(L, wp, seed);   // the costly parts only where the niche allows
+                    if (v > 0)
+                    for (const Layer::Near& nr : L.near) {
+                        const bool by = crowns.anyWithin(cd.p, nr.layer, nr.radiusM);
+                        v *= nr.gain >= 0 ? (by ? 1 + nr.gain : 1.f) : (by ? std::max(0.f, 1 + nr.gain) : 1.f);
+                    }
+                    fit[q] = v;
                     sum += fit[q];
                 }
                 const float accept = std::clamp(sum, 0.f, 1.f) * G.density;
@@ -173,6 +267,7 @@ std::vector<Object> scatter(const Landscape& l, const Rect& r) {
                 if (placed.overlaps(o.p, o.radius)) continue;
                 o.z = lowest - L.sink * height - kEmbedM;
                 placed.add(o);
+                if (indexed[o.layer]) crowns.add(o);
                 all.push_back(o);
             }
     }
