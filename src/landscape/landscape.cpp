@@ -372,7 +372,7 @@ Landscape generate(const Settings& s, std::uint32_t seed, const std::vector<P2>&
     return l;
 }
 
-Landscape generateTile(const Settings& s, std::uint32_t seed, const Macro& m, P2 origin, float sizeM) {
+Landscape generateTile(const Settings& s, std::uint32_t seed, const Macro& m, P2 origin, float sizeM, bool ecology) {
     Landscape l;
     l.seed = seed;
     l.settings = s;
@@ -391,7 +391,7 @@ Landscape generateTile(const Settings& s, std::uint32_t seed, const Macro& m, P2
             temp[idx(n, i, j)] = m.tempC ? m.tempC(double(origin.x) + i * c, double(origin.y) + j * c) : s.ecology.tempC;
     for (const KeepOut& k : m.keepOut) l.keepOut.push_back({{k.c.x - origin.x, k.c.y - origin.y}, k.r});
     buildHydrologyTile(l, m);
-    buildEcology(l);
+    if (ecology) buildEcology(l);
     return l;
 }
 

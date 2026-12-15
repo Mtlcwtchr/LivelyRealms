@@ -1347,6 +1347,6 @@
   "tile_m": 512,
   "margin_m": 96,
   "creek_q": 0.02,
-  "max_tiles": 24
+  "max_tiles": 64
  }
 }

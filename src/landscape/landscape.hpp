@@ -308,7 +308,8 @@ struct Macro {
 };
 // A tile of `sizeM` with its corner at `origin` (world metres); objects are scattered in local
 // coordinates (add origin), keep a margin of ~100 m inside the tile for the ones you use.
-Landscape generateTile(const Settings& s, std::uint32_t seed, const Macro& m, P2 origin, float sizeM);
+// `ecology` false: the land and water only (buildEcology later gives the same tile).
+Landscape generateTile(const Settings& s, std::uint32_t seed, const Macro& m, P2 origin, float sizeM, bool ecology = true);
 // Shape a river made of a cell path (source to mouth; p, surface, width, depth, discharge set):
 // smoothed, swinging on flat reaches, the surface never rising, riffles and pools, fords' shallows.
 // `cellM`: the path's cell size; `salt`: the river's own noise; `reshape` false: a line smoothed

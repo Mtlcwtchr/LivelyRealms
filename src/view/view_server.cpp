@@ -249,7 +249,11 @@ Chunk ViewServer::buildChunk(const World& w, const LandRules& rules, int level, 
             c.nature.push_back(t);
         }
         // the settlements keep the sim's own nature (gardens, yard trees, what was felled)
-        if (rules.nature && !land->keepOut().empty()) {
+        bool nearSettlement = false;   // the sim's decor costs: only where a settlement's ground reaches
+        for (const landscape::KeepOut& k : land->keepOut())
+            nearSettlement = nearSettlement || (k.c.x + k.r >= x0 && k.c.y + k.r >= y0 && k.c.x - k.r <= x0 + kChunkCells &&
+                                                k.c.y - k.r <= y0 + kChunkCells);
+        if (rules.nature && nearSettlement) {
             const auto gone = sim::natureGoneIn(w, x0, y0, x0 + kChunkCells, y0 + kChunkCells);
             std::map<std::string, std::uint32_t> simArt;
             for (const auto& d : rules.nature->chunkDecor(w, cx, cy)) {
@@ -445,9 +449,16 @@ Frame ViewServer::frame(const World& w, int playerId, std::uint64_t ack, double 
         s.objectsNear.clear();
         const std::set<EntityId> claimed = sim::natureClaimedIds(w);   // drawn as the land's nature
         const double pick2 = (lod.objectsM + 25.0) * (lod.objectsM + 25.0);
+        // LR-380: with the landscape on, the wild's resource spots (a herb patch, a fish pool, a lone sim tree:
+        // the types the world scatters by biome) are not things to draw: the landscape draws the nature
+        const auto& defs = w.content().objects;
+        auto wild = [&](const std::string& type) {
+            const auto d = defs.find(type);
+            return d != defs.end() && d->second.perKm2 > 0.0;
+        };
         for (const auto& [id, o] : w.objects()) {
             const double dx = o.pos.x - fx, dy = o.pos.y - fy;
-            if (dx * dx + dy * dy <= pick2 && !claimed.count(id)) s.objectsNear.push_back(id);
+            if (dx * dx + dy * dy <= pick2 && !claimed.count(id) && !(land_ && wild(o.type))) s.objectsNear.push_back(id);
         }
         s.objectsAtX = fx, s.objectsAtY = fy;
     }

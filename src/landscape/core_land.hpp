@@ -28,7 +28,7 @@ struct CoreLandOptions {
     float tileM = 512;        // the part of a tile that is used
     float marginM = 96;       // made around it so its fields and scatter agree with the neighbours'
     float creekQ = 0.004f;    // m^3/s: a core cell with more (and under the core's river size) runs a creek
-    std::size_t maxTiles = 24;
+    std::size_t maxTiles = 64;
 };
 
 class CoreLand {
@@ -45,8 +45,11 @@ public:
         int tx = 0, ty = 0;
         Landscape land;               // origin at the tile's corner minus the margin
         std::vector<Object> objects;  // world coordinates, in the tile's own square
+        bool full = false;            // ecology built and objects scattered (else only the land and water)
     };
-    const Tile& tile(int tx, int ty);
+    // A tile (cached); `full`: with its ecology and objects (made on first need: far chunks only want
+    // the land's heights, which cost a fraction of it)
+    const Tile& tile(int tx, int ty, bool full = false);
     std::pair<int, int> tileOf(double x, double y) const;
 
     // The ground as the landscape cuts it (channels, banks), world metres.
