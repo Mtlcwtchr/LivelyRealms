@@ -205,32 +205,36 @@ Macro CoreLand::macroFor(int tx, int ty) const {
     return m;
 }
 
-const CoreLand::Tile& CoreLand::tile(int tx, int ty) {
+const CoreLand::Tile& CoreLand::tile(int tx, int ty, bool full) {
     std::lock_guard<std::recursive_mutex> lock(mu_);
     auto it = tiles_.find({tx, ty});
-    if (it != tiles_.end()) {
-        it->second.first = ++use_;
-        return *it->second.second;
+    if (it == tiles_.end()) {
+        while (tiles_.size() >= std::max<std::size_t>(1, opt_.maxTiles)) {
+            auto oldest = tiles_.begin();
+            for (auto q = tiles_.begin(); q != tiles_.end(); ++q)
+                if (q->second.first < oldest->second.first) oldest = q;
+            tiles_.erase(oldest);
+        }
+        // the land first (heights, water): what a far chunk needs
+        auto t = std::make_unique<Tile>();
+        t->tx = tx, t->ty = ty;
+        const P2 origin{float(double(tx) * opt_.tileM - opt_.marginM), float(double(ty) * opt_.tileM - opt_.marginM)};
+        t->land = generateTile(settings_, seed_, macroFor(tx, ty), origin, opt_.tileM + 2 * opt_.marginM, false);
+        it = tiles_.emplace(std::make_pair(tx, ty), std::make_pair(std::uint64_t(0), std::move(t))).first;
     }
-    while (tiles_.size() >= std::max<std::size_t>(1, opt_.maxTiles)) {
-        auto oldest = tiles_.begin();
-        for (auto q = tiles_.begin(); q != tiles_.end(); ++q)
-            if (q->second.first < oldest->second.first) oldest = q;
-        tiles_.erase(oldest);
+    it->second.first = ++use_;
+    Tile& t = *it->second.second;
+    if (full && !t.full) {
+        // the ecology and every object: only where someone comes near
+        buildEcology(t.land);
+        const float m = opt_.marginM;
+        for (Object o : scatter(t.land, Rect{m, m, m + opt_.tileM, m + opt_.tileM})) {
+            o.p = {o.p.x + t.land.origin.x, o.p.y + t.land.origin.y};
+            t.objects.push_back(o);
+        }
+        t.full = true;
     }
-    auto t = std::make_unique<Tile>();
-    t->tx = tx, t->ty = ty;
-    const P2 origin{float(double(tx) * opt_.tileM - opt_.marginM), float(double(ty) * opt_.tileM - opt_.marginM)};
-    t->land = generateTile(settings_, seed_, macroFor(tx, ty), origin, opt_.tileM + 2 * opt_.marginM);
-    const float m = opt_.marginM;
-    for (Object o : scatter(t->land, Rect{m, m, m + opt_.tileM, m + opt_.tileM})) {
-        o.p = {o.p.x + origin.x, o.p.y + origin.y};
-        t->objects.push_back(o);
-    }
-    auto& slot = tiles_[{tx, ty}];
-    slot.first = ++use_;
-    slot.second = std::move(t);
-    return *slot.second;
+    return t;
 }
 
 bool CoreLand::keptOut(double x, double y) const {
@@ -249,7 +253,7 @@ float CoreLand::groundAt(double x, double y) {
 int CoreLand::groundLayerAt(double x, double y) {
     std::lock_guard<std::recursive_mutex> lock(mu_);
     const auto [tx, ty] = tileOf(x, y);
-    const Tile& t = tile(tx, ty);
+    const Tile& t = tile(tx, ty, true);
     const std::vector<float> w = groundWeights(t.land, {float(x - t.land.origin.x), float(y - t.land.origin.y)});
     if (w.empty()) return -1;
     return int(std::max_element(w.begin(), w.end()) - w.begin());
@@ -261,7 +265,7 @@ void CoreLand::objectsIn(double x0, double y0, double x1, double y1, std::vector
     const auto [a1, b1] = tileOf(x1 - 1e-3, y1 - 1e-3);
     for (int b = b0; b <= b1; ++b)
         for (int a = a0; a <= a1; ++a)
-            for (const Object& o : tile(a, b).objects)
+            for (const Object& o : tile(a, b, true).objects)
                 if (o.p.x >= x0 && o.p.y >= y0 && o.p.x < x1 && o.p.y < y1) out.push_back(o);
 }
 
