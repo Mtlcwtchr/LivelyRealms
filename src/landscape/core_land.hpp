@@ -37,6 +37,11 @@ struct CoreLandOptions {
     // so a client draws the far forest as impostors where the landscape stands it
     int farNatureMaxLevel = 2;
     std::vector<std::string> farGroups{"canopy"};
+    // LR-384: chunks of levels 1..farCoverMaxLevel carry a coarse cover (forest, marsh, rock, moisture
+    // as eco fields) worked out from the macro land alone, no tile: a client fills the far forest and
+    // the meadows by it out to the horizon
+    int farCoverMaxLevel = 6;
+    std::vector<std::string> farCoverFields{"forest", "marsh", "outcrop", "moisture"};
 };
 
 class CoreLand {
@@ -64,6 +69,10 @@ public:
     float groundAt(double x, double y);
     // LR-381: a landscape field at world metres (the tile's ecology, bilinear)
     float fieldAt(Field f, double x, double y);
+    // LR-384: the coarse cover at world metres from the macro land and the core's climate alone (no
+    // tile, cheap): what the tiles' ecology would grow there on the scale of `spacingM`. Fields filled:
+    // Elevation, Slope, Moisture, Soil, Sun, TempC, Marsh, Outcrop, Forest.
+    std::array<float, kFieldCount> coverAt(double x, double y, float spacingM) const;
     // The strongest ground layer at a place (settings.ground index).
     int groundLayerAt(double x, double y);
     // The objects whose position lies in [x0, x1) x [y0, y1), world metres.

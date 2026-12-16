@@ -17,6 +17,7 @@ namespace {
 // the core's flow directions (world_fields.hpp: 0..7)
 constexpr int kDi[8] = {1, 1, 0, -1, -1, -1, 0, 1};
 constexpr int kDj[8] = {0, 1, 1, 1, 0, -1, -1, -1};
+constexpr float kPi = 3.14159265f;
 } // namespace
 
 CoreLand::CoreLand(const Settings& s, std::uint32_t seed, std::shared_ptr<const cw::Fields> core,
@@ -236,6 +237,51 @@ const CoreLand::Tile& CoreLand::tile(int tx, int ty, bool full) {
         t.full = true;
     }
     return t;
+}
+
+std::array<float, kFieldCount> CoreLand::coverAt(double x, double y, float spacingM) const {
+    // the same terms buildEcology uses, on the macro land at the far chunk's spacing: the stands and
+    // their clearings come from the same patch noise, so the near forest grows where the far one stood
+    const EcologySettings& e = settings_.ecology;
+    std::array<float, kFieldCount> at{};
+    const float c = std::max(8.f, spacingM);
+    const float h = height(x, y);
+    const float gx = (height(x + c, y) - height(x - c, y)) / (2 * c), gy = (height(x, y + c) - height(x, y - c)) / (2 * c);
+    const float t = std::hypot(gx, gy);
+    const float lap = (height(x + c, y) + height(x - c, y) + height(x, y + c) + height(x, y - c) - 4 * h) / (c * c);
+    const float az = e.sunAzimuthDeg * kPi / 180, alt = e.sunAltitudeDeg * kPi / 180;
+    const float sx = std::cos(alt) * std::sin(az), sy = -std::cos(alt) * std::cos(az), sz = std::sin(alt);
+    float twi = 6, tempC = e.tempC;
+    bool water = false;
+    if (core_ && core_->n >= 2) {
+        const cw::Fields& f = *core_;
+        twi = f.sample(f.wetness, x, y);
+        tempC = f.sample(f.temperature, x, y);
+        const int i = std::clamp(int(x / f.cellM + 0.5), 0, f.n - 1), j = std::clamp(int(y / f.cellM + 0.5), 0, f.n - 1);
+        const std::size_t k = f.at(i, j);
+        water = f.wet(k) && (f.lakeOf[k] >= 0 || f.water[k] <= 0.01f);
+    }
+    at[int(Field::Elevation)] = h;
+    at[int(Field::Slope)] = std::atan(t) * 180 / kPi;
+    at[int(Field::Sun)] = std::clamp((-gx * sx - gy * sy + sz) / std::sqrt(gx * gx + gy * gy + 1), 0.f, 1.f);
+    at[int(Field::TempC)] = tempC;
+    // no streams at this scale: the wetness index stands in for the height above them
+    const float wetTwi = detail::smoothstep(e.twiLo, e.twiHi, twi);
+    at[int(Field::Moisture)] = std::clamp((e.moistureTwi + 0.5f * e.moistureHand) * wetTwi + 0.1f, 0.f, 1.f);
+    at[int(Field::Soil)] = std::clamp(e.soilBase - e.soilSlope * t + e.soilConcave * lap * c, 0.f, 1.f);
+    const float flat = 1 - detail::smoothstep(e.marshSlopeDeg * 0.5f, e.marshSlopeDeg * 1.5f, at[int(Field::Slope)]);
+    const float patchM = detail::fbm01({float(x), float(y)}, e.marshPatchScaleM, 3, seed_ ^ e.salt ^ 0x55u);
+    at[int(Field::Marsh)] = water ? 0.f : detail::smoothstep(0.75f, 0.95f, wetTwi) * flat * detail::smoothstep(0.45f, 0.6f, patchM);
+    at[int(Field::Outcrop)] = detail::smoothstep(e.outcropDeg - 4, e.outcropDeg + 6, at[int(Field::Slope)]);
+    if (water) {
+        at[int(Field::Forest)] = 0;
+        return at;
+    }
+    const float potential = e.forest.eval(at);
+    const float patch = detail::fbm01({float(x), float(y)}, e.forestPatchScaleM, 4, seed_ ^ e.salt ^ 0xF0F0u);
+    const float v = potential * detail::lerp(1.f, std::clamp(patch * 2 - 0.5f, 0.f, 1.f), e.forestPatchWeight);
+    at[int(Field::Forest)] = detail::smoothstep(e.forestCover - e.forestSoft, e.forestCover + e.forestSoft, v);
+    return at;
 }
 
 bool CoreLand::keptOut(double x, double y) const {
