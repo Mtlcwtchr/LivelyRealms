@@ -366,6 +366,63 @@ TEST(lr_landscape_core_land_keeps_the_continent_and_runs_creeks_downhill) {
     for (const Object& ob : objs) CHECK(ob.z <= land.groundAt(ob.p.x, ob.p.y) + 1e-3f);
 }
 
+// LR-382: the water cuts into the land it runs over, never rides a bank raised for it, even where that
+// land (the game's: the sim's relief) is not the core's the courses were traced on; steep reaches fall
+// in steps (pools and falls)
+TEST(lr_landscape_rivers_cut_in_and_fall_in_steps) {
+    lr::core::world::Settings cs;
+    cs.seed = 5;
+    cs.sizeM = 8000.0;
+    cs.samples = 256;
+    auto core = std::make_shared<const lr::core::world::Fields>(lr::core::world::generate(cs));
+    CoreLandOptions o;
+    o.creekQ = 0.002f;
+    // a land of its own: the core's, rippled by a few metres (as the sim's relief differs from it)
+    auto land0 = [core](double x, double y) {
+        return float(core->sample(core->height, x, y) + 3.0 * std::sin(x / 37.0) * std::cos(y / 41.0));
+    };
+    const Settings s = fixture();
+    CoreLand land(s, 5, core, land0, {}, o);
+    const HydrologySettings& hs = s.hydrology;
+    std::size_t samples = 0, over = 0, falls = 0;
+    float worst = -1e9f;
+    for (const River& r : land.network())
+        for (std::size_t k = 1; k < r.pts.size(); ++k) {
+            const RiverPoint& a = r.pts[k - 1];
+            const RiverPoint& b = r.pts[k];
+            CHECK(b.surface <= a.surface + 1e-4f);
+            if (a.surface - b.surface >= 0.9f * hs.fallStepM) ++falls;
+            const int steps = std::max(1, int(std::hypot(b.p.x - a.p.x, b.p.y - a.p.y) / 2.f));
+            for (int q = 0; q < steps; ++q) {
+                const float t = (float(q) + 0.5f) / float(steps);
+                const float x = a.p.x + (b.p.x - a.p.x) * t, y = a.p.y + (b.p.y - a.p.y) * t;
+                const float above = a.surface + (b.surface - a.surface) * t - land.height(x, y);
+                worst = std::max(worst, above);
+                ++samples;
+                if (above > 0.f) ++over;
+            }
+        }
+    // the banks: on the tiles' 4 m samples near the water, the ground only ever lies lower than the land
+    std::size_t banks = 0, raised = 0;
+    for (const River& r : land.network())
+        for (const RiverPoint& p : r.pts) {
+            if (p.p.x < 3072 || p.p.y < 3072 || p.p.x > 4096 || p.p.y > 4096) continue;
+            for (int dj = -3; dj <= 3; ++dj)
+                for (int di = -3; di <= 3; ++di) {
+                    const double x = std::round(p.p.x / 4.0) * 4.0 + di * 4.0, y = std::round(p.p.y / 4.0) * 4.0 + dj * 4.0;
+                    ++banks;
+                    if (land.groundAt(x, y) > land.height(x, y) + 0.01f) ++raised;
+                }
+        }
+    std::printf("    rivers cut in: %zu samples, %zu over the land (worst %.2f m), %zu falls; %zu bank samples, %zu raised\n", samples,
+                over, double(worst), falls, banks, raised);
+    CHECK(samples > 1000);
+    CHECK_EQ(over, std::size_t(0));
+    CHECK(falls > 0);
+    CHECK(banks > 500);
+    CHECK_EQ(raised, std::size_t(0));
+}
+
 // ---------------------------------------------------------------------------
 // LR-381: the relief remembers water and wind; plants read the light their neighbours leave and
 // gather by the neighbours they belong with; kinds form clustered stands.

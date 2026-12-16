@@ -109,10 +109,70 @@ std::vector<RiverPoint> chaikin(const std::vector<RiverPoint>& in) {
     return out;
 }
 
-void shapeRiverIn(River& rv, const HydrologySettings& hs, float c, std::uint32_t salt, float extentM, bool reshape = true) {
+// LR-382: the line sampled every `sampleM` and its surface cut into the land under it: never over the
+// lowest ground across the water (less the freeboard), never rising downstream; steep reaches step
+// down by whole fallStepM (absolute levels, so the network's tiles agree): a pool, then a fall.
+void cutIntoGround(River& rv, const HydrologySettings& hs, const GroundFn& ground, float sampleM) {
+    std::vector<RiverPoint> pts;
+    pts.reserve(rv.pts.size() * 2);
+    for (std::size_t k = 0; k + 1 < rv.pts.size(); ++k) {
+        const RiverPoint& a = rv.pts[k];
+        const RiverPoint& b = rv.pts[k + 1];
+        const int steps = std::max(1, int(std::ceil(detail::dist(a.p, b.p) / std::max(0.5f, sampleM))));
+        for (int q = 0; q < steps; ++q) {
+            const float t = float(q) / float(steps);
+            RiverPoint p = a;
+            p.p = {detail::lerp(a.p.x, b.p.x, t), detail::lerp(a.p.y, b.p.y, t)};
+            p.surface = detail::lerp(a.surface, b.surface, t);
+            p.width = detail::lerp(a.width, b.width, t);
+            p.depth = detail::lerp(a.depth, b.depth, t);
+            p.discharge = detail::lerp(a.discharge, b.discharge, t);
+            pts.push_back(p);
+        }
+    }
+    pts.push_back(rv.pts.back());
+    const std::size_t m = pts.size();
+    // the water line: the lowest ground across the water, less the freeboard; the mouth keeps the
+    // level of what it runs into when that is lower (a lake, the sea)
+    std::vector<float> top(m);
+    for (std::size_t k = 0; k < m; ++k) {
+        const P2 a = pts[k > 0 ? k - 1 : k].p, b = pts[k + 1 < m ? k + 1 : k].p;
+        float nx = -(b.y - a.y), ny = b.x - a.x;
+        const float len = std::hypot(nx, ny);
+        float g = ground(pts[k].p.x, pts[k].p.y);
+        if (len > 1e-6f) {
+            const float half = 0.5f * pts[k].width;
+            nx /= len, ny /= len;
+            g = std::min({g, ground(pts[k].p.x + nx * half, pts[k].p.y + ny * half), ground(pts[k].p.x - nx * half, pts[k].p.y - ny * half)});
+        }
+        // and halfway to the neighbours: a steep slope bends between the samples
+        if (k > 0) g = std::min(g, ground(0.5f * (pts[k].p.x + pts[k - 1].p.x), 0.5f * (pts[k].p.y + pts[k - 1].p.y)));
+        if (k + 1 < m) g = std::min(g, ground(0.5f * (pts[k].p.x + pts[k + 1].p.x), 0.5f * (pts[k].p.y + pts[k + 1].p.y)));
+        top[k] = g - hs.freeboardM;
+    }
+    top[m - 1] = std::min(top[m - 1], rv.pts.back().surface);
+    for (std::size_t k = 1; k < m; ++k) top[k] = std::min(top[k], top[k - 1]);
+    // the steep reaches: the bed's fall over a few widths
+    std::vector<float> s(m, 0.f);
+    for (std::size_t k = 1; k < m; ++k) s[k] = s[k - 1] + detail::dist(pts[k - 1].p, pts[k].p);
+    const float step = std::max(0.1f, hs.fallStepM);
+    for (std::size_t k = 0; k < m; ++k) {
+        const float span = std::max(3 * pts[k].width, 2 * sampleM);
+        std::size_t a = k, b = k;
+        while (a > 0 && s[k] - s[a] < span) --a;
+        while (b + 1 < m && s[b] - s[k] < span) ++b;
+        const float slope = (top[a] - top[b]) / std::max(1e-3f, s[b] - s[a]);
+        pts[k].surface = slope >= hs.fallSlope ? std::floor(top[k] / step) * step : top[k];
+        if (k > 0) pts[k].surface = std::min(pts[k].surface, pts[k - 1].surface);
+    }
+    rv.pts = std::move(pts);
+}
+
+void shapeRiverIn(River& rv, const HydrologySettings& hs, float c, std::uint32_t salt, float extentM, bool reshape = true,
+                  const GroundFn& ground = {}, float sampleM = 4.f) {
     if (rv.pts.size() < 2) return;
     if (reshape) rv.pts = chaikin(chaikin(rv.pts));
-    const std::size_t m = rv.pts.size();
+    std::size_t m = rv.pts.size();
     std::vector<float> s(m, 0.f);
     for (std::size_t k = 1; k < m; ++k) s[k] = s[k - 1] + detail::dist(rv.pts[k - 1].p, rv.pts[k].p);
     const float total = s.back();
@@ -145,6 +205,11 @@ void shapeRiverIn(River& rv, const HydrologySettings& hs, float c, std::uint32_t
             rv.pts[k].p.y = std::clamp(rv.pts[k].p.y, 0.f, extentM);
         }
         if (k > 0) rv.pts[k].surface = std::min(rv.pts[k].surface, rv.pts[k - 1].surface);
+    }
+    if (ground) {
+        cutIntoGround(rv, hs, ground, sampleM);
+        m = rv.pts.size();
+        s.assign(m, 0.f);
     }
     for (std::size_t k = 1; k < m; ++k) s[k] = s[k - 1] + detail::dist(rv.pts[k - 1].p, rv.pts[k].p);
     for (std::size_t k = 0; k < m; ++k) {
@@ -447,8 +512,9 @@ void buildHydrology(Landscape& l) {
     }
 
     // 4. Shape: smooth the cell path, swing it on flat reaches, keep the surface falling.
+    const GroundFn land = [&](float x, float y) { return detail::sampleField(h, n, c, {x, y}); };
     for (std::size_t ri = 0; ri < l.rivers.size(); ++ri)
-        shapeRiverIn(l.rivers[ri], hs, c, detail::hash(l.seed, int(ri), 0x3EA0), l.extentM());
+        shapeRiverIn(l.rivers[ri], hs, c, detail::hash(l.seed, int(ri), 0x3EA0), l.extentM(), true, land, c);
 
     riverIndexAndFields(l);
     std::vector<float> drainH(cells, 0.f);
@@ -467,8 +533,9 @@ void buildHydrology(Landscape& l) {
 
 namespace lr::landscape {
 
-void shapeRiver(River& r, const HydrologySettings& hs, float cellM, std::uint32_t salt, bool reshape) {
-    shapeRiverIn(r, hs, cellM, salt, -1.f, reshape);
+void shapeRiver(River& r, const HydrologySettings& hs, float cellM, std::uint32_t salt, bool reshape, const GroundFn& ground,
+                float sampleM) {
+    shapeRiverIn(r, hs, cellM, salt, -1.f, reshape, ground, sampleM);
 }
 
 // A tile over a macro world: its lakes and sea where the macro's still water stands over the ground,

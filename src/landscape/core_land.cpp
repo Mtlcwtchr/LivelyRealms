@@ -42,6 +42,7 @@ void CoreLand::buildNetwork() {
     const int n = f.n;
     const std::size_t nn = std::size_t(n) * std::size_t(n);
     const float cm = float(f.cellM);
+    const GroundFn ground = [this](float x, float y) { return height(x, y); };   // LR-382: the water cuts into this land
 
     // the core's rivers as they are (smoothed and swinging already): only their reaches and riffles
     std::vector<std::uint8_t> river(nn, 0);
@@ -63,7 +64,7 @@ void CoreLand::buildNetwork() {
                 }
         }
         rv.intoRiver = f.rivers[r].into;
-        shapeRiver(rv, hs, cm, detail::hash(seed_, int(r), 0xC0E1u), false);
+        shapeRiver(rv, hs, cm, detail::hash(seed_, int(r), 0xC0E1u), false, ground, settings_.relief.cellM);
         network_.push_back(std::move(rv));
     }
 
@@ -136,7 +137,7 @@ void CoreLand::buildNetwork() {
             creekSurface[cells[q]] = rv.pts[q].surface;
         }
         rv.intoRiver = into;
-        shapeRiver(rv, hs, cm, detail::hash(seed_, id, 0xC5EEu), true);
+        shapeRiver(rv, hs, cm, detail::hash(seed_, id, 0xC5EEu), true, ground, settings_.relief.cellM);
         network_.push_back(std::move(rv));
     }
 
