@@ -103,6 +103,26 @@ TEST(lr_view_proto_roundtrip) {
     CHECK(std::fabs(c3.rivers[0].points[1].y - 255.5f) < 0.05f);
     CHECK(std::fabs(c3.rivers[0].points[1].width - 6.0f) < 0.06f);
     CHECK(std::fabs(c3.rivers[0].points[0].surface - 140.3f) < 0.06f);
+    CHECK(c3.ecoNames.empty() && c3.eco.empty());
+
+    // LR-381: the landscape's ecology fields, name-major, one byte a sample
+    const std::size_t k = std::size_t(v::kFieldSamples) * v::kFieldSamples;
+    c.ecoNames = {"riffle", "litter"};
+    c.eco.assign(2 * k, 0);
+    c.eco[3] = 200, c.eco[k + 7] = 255;
+    const std::string ceb = v::encodeChunk(c);
+    v::Chunk c4;
+    CHECK(v::decodeChunk(bytesOf(ceb), ceb.size(), c4));
+    CHECK_EQ(c4.ecoNames.size(), std::size_t(2));
+    CHECK_EQ(c4.ecoNames[1], std::string("litter"));
+    CHECK_EQ(c4.eco.size(), 2 * k);
+    CHECK_EQ(int(c4.eco[3]), 200);
+    CHECK_EQ(int(c4.eco[k + 7]), 255);
+    CHECK_EQ(c4.fields.size(), c.fields.size());   // the sections before it still read
+    for (std::size_t cut = 0; cut + 1 < ceb.size(); cut += 97) {
+        v::Chunk bad;
+        CHECK(!v::decodeChunk(bytesOf(ceb), cut, bad));
+    }
 
     v::Frame f;
     f.seq = 9, f.keyframe = true, f.tick = 55, f.ticksPerSecond = 0.5f, f.me = 4, f.landEpoch = 2;

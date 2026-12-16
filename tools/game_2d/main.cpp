@@ -843,6 +843,7 @@ void serveView(App& a, Reply& s, const std::string& path) {
                     a.viewLandOptions.marginM = v.value("margin_m", a.viewLandOptions.marginM);
                     a.viewLandOptions.creekQ = v.value("creek_q", a.viewLandOptions.creekQ);
                     a.viewLandOptions.maxTiles = v.value("max_tiles", a.viewLandOptions.maxTiles);
+                    if (v.contains("eco_fields")) a.viewLandOptions.ecoFields = v["eco_fields"].get<std::vector<std::string>>();
                 }
             } catch (const std::exception& e) {
                 std::fprintf(stderr, "landscape.json: %s\n", e.what());

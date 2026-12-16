@@ -228,6 +228,20 @@ Chunk ViewServer::buildChunk(const World& w, const LandRules& rules, int level, 
             }
     }
     if (level == 0 && land) {
+        // LR-381: the ecology a client dresses the ground by (foam on riffles, drifts of litter, banks,
+        // shade), at the core fields' samples
+        for (const std::string& name : land->options().ecoFields) {
+            landscape::Field f{};
+            if (!landscape::fieldFromName(name, f)) continue;
+            c.ecoNames.push_back(name);
+            for (int j = 0; j < kFieldSamples; ++j)
+                for (int i = 0; i < kFieldSamples; ++i) {
+                    const float v = land->fieldAt(f, double(x0 + i * 4 * step), double(y0 + j * 4 * step));
+                    c.eco.push_back(std::uint8_t(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f));
+                }
+        }
+    }
+    if (level == 0 && land) {
         // LR-378: every plant and stone of the landscape here; a model kind per layer (art), its
         // scale by the object's height; flag 4: placed by the landscape (the client keeps the kind)
         std::map<std::string, std::uint32_t> artIds;

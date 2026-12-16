@@ -250,6 +250,13 @@ float CoreLand::groundAt(double x, double y) {
     return t.land.groundAt({float(x - t.land.origin.x), float(y - t.land.origin.y)});
 }
 
+float CoreLand::fieldAt(Field f, double x, double y) {
+    std::lock_guard<std::recursive_mutex> lock(mu_);
+    const auto [tx, ty] = tileOf(x, y);
+    const Tile& t = tile(tx, ty, true);
+    return t.land.fieldAt(f, {float(x - t.land.origin.x), float(y - t.land.origin.y)});
+}
+
 int CoreLand::groundLayerAt(double x, double y) {
     std::lock_guard<std::recursive_mutex> lock(mu_);
     const auto [tx, ty] = tileOf(x, y);

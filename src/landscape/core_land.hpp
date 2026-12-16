@@ -29,6 +29,10 @@ struct CoreLandOptions {
     float marginM = 96;       // made around it so its fields and scatter agree with the neighbours'
     float creekQ = 0.004f;    // m^3/s: a core cell with more (and under the core's river size) runs a creek
     std::size_t maxTiles = 64;
+    // LR-381: the landscape fields a near chunk carries to a client (riffle for foam, litter for drifts,
+    // shore, light under crowns...), by name (landscape.hpp fieldName)
+    std::vector<std::string> ecoFields{"riffle", "litter", "shore", "light", "dry_bed", "gully", "exposure",
+                                       "moisture", "forest", "marsh"};
 };
 
 class CoreLand {
@@ -54,6 +58,8 @@ public:
 
     // The ground as the landscape cuts it (channels, banks), world metres.
     float groundAt(double x, double y);
+    // LR-381: a landscape field at world metres (the tile's ecology, bilinear)
+    float fieldAt(Field f, double x, double y);
     // The strongest ground layer at a place (settings.ground index).
     int groundLayerAt(double x, double y);
     // The objects whose position lies in [x0, x1) x [y0, y1), world metres.
