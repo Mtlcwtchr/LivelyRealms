@@ -109,7 +109,8 @@ struct Chunk {
     std::vector<FieldSample> fields;                  // kFieldSamples^2, row 0 first, or empty
     std::vector<RiverLine> rivers;
     // LR-381: the landscape's ecology at the field samples (kFieldSamples^2 a name, 0..255 = 0..1,
-    // name-major: eco[n * kFieldSamples^2 + j * kFieldSamples + i]); near chunks only, or empty
+    // name-major: eco[n * kFieldSamples^2 + j * kFieldSamples + i]); near chunks: the landscape fields;
+    // far chunks (LR-384): the coarse cover (forest, marsh, outcrop, moisture) from the macro land
     std::vector<std::string> ecoNames;
     std::vector<std::uint8_t> eco;
     float sizeM() const { return float(kChunkCells << level); }

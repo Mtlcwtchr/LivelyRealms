@@ -241,6 +241,26 @@ Chunk ViewServer::buildChunk(const World& w, const LandRules& rules, int level, 
                 }
         }
     }
+    if (land && level >= 1 && level <= land->options().farCoverMaxLevel) {
+        // LR-384: the far cover (forest, marsh, rock, moisture) from the macro land alone, at the core
+        // fields' samples: a client fills the far forest and the meadows by it out to the horizon
+        std::vector<landscape::Field> fs;
+        for (const std::string& name : land->options().farCoverFields) {
+            landscape::Field f{};
+            if (!landscape::fieldFromName(name, f)) continue;
+            fs.push_back(f);
+            c.ecoNames.push_back(name);
+        }
+        c.eco.assign(fs.size() * std::size_t(kFieldSamples) * kFieldSamples, 0);
+        const float spacing = 4.0f * float(step);
+        for (int j = 0; j < kFieldSamples; ++j)
+            for (int i = 0; i < kFieldSamples; ++i) {
+                const auto at = land->coverAt(double(x0 + i * 4 * step), double(y0 + j * 4 * step), spacing);
+                for (std::size_t n = 0; n < fs.size(); ++n)
+                    c.eco[n * kFieldSamples * kFieldSamples + std::size_t(j * kFieldSamples + i)] =
+                        std::uint8_t(std::clamp(at[std::size_t(fs[n])], 0.0f, 1.0f) * 255.0f + 0.5f);
+            }
+    }
     if (land && level >= 1 && level <= std::min(land->options().farNatureMaxLevel, kLandscapeMaxLevel)) {
         // LR-381: the far forest: only the groups named far (the trees), flag 8 = far; a client draws them
         // as impostors. The sim's own nature (settlements) stays near.

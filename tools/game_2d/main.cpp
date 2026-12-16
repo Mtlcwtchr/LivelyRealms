@@ -846,6 +846,9 @@ void serveView(App& a, Reply& s, const std::string& path) {
                     if (v.contains("eco_fields")) a.viewLandOptions.ecoFields = v["eco_fields"].get<std::vector<std::string>>();
                     a.viewLandOptions.farNatureMaxLevel = v.value("far_nature_max_level", a.viewLandOptions.farNatureMaxLevel);
                     if (v.contains("far_groups")) a.viewLandOptions.farGroups = v["far_groups"].get<std::vector<std::string>>();
+                    a.viewLandOptions.farCoverMaxLevel = v.value("far_cover_max_level", a.viewLandOptions.farCoverMaxLevel);
+                    if (v.contains("far_cover_fields"))
+                        a.viewLandOptions.farCoverFields = v["far_cover_fields"].get<std::vector<std::string>>();
                 }
             } catch (const std::exception& e) {
                 std::fprintf(stderr, "landscape.json: %s\n", e.what());

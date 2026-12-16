@@ -248,6 +248,53 @@ TEST(lr_view_far_chunks_carry_the_trees) {
     CHECK(nearOther > 0);
 }
 
+// LR-384: every far chunk (levels 1..6; 3..5 tried) carries the coarse cover worked out from the macro land: the
+// fields named, in range, and the far land neither all bald nor all forest
+TEST(lr_view_far_chunks_carry_the_cover) {
+    World& w = viewWorld();
+    const auto keepCore = w.map().coreFields;
+    if (!keepCore) {
+        lr::core::world::Settings cs;
+        cs.seed = 5;
+        cs.sizeM = w.map().sizeM;
+        cs.samples = 128;
+        w.map().coreFields = std::make_shared<const lr::core::world::Fields>(lr::core::world::generate(cs));
+    }
+    struct Restore {
+        World& w;
+        std::shared_ptr<const lr::core::world::Fields> core;
+        ~Restore() { w.map().coreFields = core; }
+    } restore{w, keepCore};
+    std::ifstream in(kRoot + "/tests/data/landscape/landscape_fixture.json");
+    lr::landscape::Settings land = lr::landscape::settingsFromJson(nlohmann::json::parse(in));
+    v::ViewServer server;
+    const c2::GroundRules ground = c2::GroundRules::defaults();
+    v::LandRules rules;
+    rules.ground = &ground;
+    rules.landscape = &land;
+    const lr::landscape::CoreLandOptions opt;
+    const std::size_t k = std::size_t(v::kFieldSamples) * v::kFieldSamples;
+    std::size_t wooded = 0, open = 0;
+    for (int level = 3; level <= 5; ++level) {   // far enough to skip the tiles' cut heights: quick
+        const int n = std::max(1, int(w.map().sizeM / float(v::kChunkCells << level)));
+        for (int cy = 0; cy < n; ++cy)
+            for (int cx = 0; cx < n; ++cx) {
+                v::Chunk c;
+                const std::string& b = server.chunk(w, rules, level, cx, cy);
+                CHECK(v::decodeChunk(bytesOf(b), b.size(), c));
+                CHECK(c.ecoNames == opt.farCoverFields);
+                CHECK_EQ(c.eco.size(), c.ecoNames.size() * k);
+                for (std::size_t s = 0; s < k && !c.eco.empty(); ++s) {
+                    wooded += c.eco[s] > 160;   // forest is the first field
+                    open += c.eco[s] < 60;
+                }
+            }
+    }
+    std::printf("  far cover: wooded samples %zu, open %zu\n", wooded, open);
+    CHECK(wooded > 0);
+    CHECK(open > 0);
+}
+
 TEST(lr_view_stream_sends_changes_only) {
     World& w = viewWorld();
     v::ViewServer server;
