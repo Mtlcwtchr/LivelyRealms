@@ -67,13 +67,12 @@ int main(int argc, char** argv) {
         else if (k == "--y0") y0 = std::stof(v);
         else if (k == "--view") view = std::stof(v);
     }
-    std::ifstream in(settingsPath);
-    if (!in) {
+    if (!std::ifstream(settingsPath)) {
         std::cerr << "no settings: " << settingsPath << "\n";
         return 2;
     }
     std::vector<std::string> errors;
-    Settings s = settingsFromJson(nlohmann::json::parse(in), &errors);
+    Settings s = settingsFromJson(readSettingsJson(settingsPath, &errors), &errors);
     for (const auto& e : errors) std::cerr << "settings: " << e << "\n";
     if (size > 0) s.relief.sizeM = size;
 
@@ -194,6 +193,15 @@ int main(int argc, char** argv) {
         sum["share"] = {{"forest", forest / double(cells)}, {"water", water / double(cells)}, {"marsh", marsh / double(cells)},
                         {"outcrop", outcrop / double(cells)}, {"scree", scree / double(cells)}};
         sum["slope_p50_p90"] = {slopes[cells / 2], slopes[cells * 9 / 10]};
+        // LR-381: the spread of the fields that species' indicator values are read against
+        for (Field f : {Field::Moisture, Field::Soil, Field::Light, Field::Sun, Field::TempC}) {
+            std::vector<float> v;
+            for (std::size_t k = 0; k < cells; ++k)
+                if (F[int(Field::WaterDepth)][k] <= 0.f) v.push_back(F[int(f)][k]);
+            if (v.empty()) continue;
+            std::sort(v.begin(), v.end());
+            sum["field_p10_p50_p90"][fieldName(f)] = {v[v.size() / 10], v[v.size() / 2], v[v.size() * 9 / 10]};
+        }
         std::vector<float> lens;
         for (const River& r : l.rivers) {
             float len = 0;

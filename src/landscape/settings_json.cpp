@@ -3,6 +3,8 @@
 #include "landscape/settings_json.hpp"
 
 #include <algorithm>
+#include <fstream>
+#include <map>
 
 namespace lr::landscape {
 namespace {
@@ -39,7 +41,107 @@ Niche niche(const Json& j, const std::string& where, std::vector<std::string>* e
     return n;
 }
 
+// LR-381: an indicator scale (Ellenberg L, F, N, T: 1..9, F to 12) read into one field. `anchors` are
+// (scale value, field value) pairs, piecewise linear, so a field with a skewed spread (moisture: most of a
+// region dry, a little wet) still splits the scale evenly; `half` and `soft` are in scale units.
+struct EivAxis {
+    Field field{};
+    std::vector<std::pair<float, float>> anchors;
+    float half = 1.5f, soft = 1.0f;
+    std::vector<std::string> skipGroups;   // layers of these groups don't read this axis
+    float skipAbove = 1e30f;               // values over this aren't read (F 10..12: in water, the layer's own terms)
+    float at(float e) const {
+        if (anchors.empty()) return e;
+        if (e <= anchors.front().first) return anchors.front().second;
+        for (std::size_t k = 1; k < anchors.size(); ++k)
+            if (e <= anchors[k].first) {
+                const auto [e0, v0] = anchors[k - 1];
+                const auto [e1, v1] = anchors[k];
+                return v0 + (v1 - v0) * (e - e0) / std::max(1e-6f, e1 - e0);
+            }
+        return anchors.back().second;
+    }
+    // the range the species grows in: none below the scale's first anchor, none above its last
+    Range range(float e) const {
+        Range r;
+        const float lo = e - half, hi = e + half;
+        if (lo > anchors.front().first) r.lo = at(lo);
+        if (hi < anchors.back().first) r.hi = at(hi);
+        r.soft = std::max(at(std::min(e + half + soft, anchors.back().first)) - at(e + half),
+                          at(e - half) - at(std::max(e - half - soft, anchors.front().first)));
+        r.soft = std::max(r.soft, 1e-3f);
+        return r;
+    }
+};
+
+std::map<std::string, EivAxis> eivMap(const Json& j, std::vector<std::string>* errors) {
+    std::map<std::string, EivAxis> m;
+    if (!j.is_object()) return m;
+    for (auto it = j.begin(); it != j.end(); ++it) {
+        if (!it.key().empty() && it.key()[0] == '_') continue;
+        EivAxis a;
+        const std::string f = it.value().value("field", std::string());
+        if (!fieldFromName(f, a.field)) {
+            if (errors) errors->push_back("eiv_map." + it.key() + ": unknown field '" + f + "'");
+            continue;
+        }
+        for (const Json& p : it.value().value("anchors", Json::array()))
+            if (p.is_array() && p.size() == 2) a.anchors.emplace_back(p[0].get<float>(), p[1].get<float>());
+        std::sort(a.anchors.begin(), a.anchors.end());
+        if (a.anchors.size() < 2) {
+            if (errors) errors->push_back("eiv_map." + it.key() + ": needs two anchors or more");
+            continue;
+        }
+        get(it.value(), "half", a.half);
+        get(it.value(), "soft", a.soft);
+        get(it.value(), "skip_groups", a.skipGroups);
+        get(it.value(), "skip_above", a.skipAbove);
+        m[it.key()] = a;
+    }
+    return m;
+}
+
+// The species' indicator values as niche terms, only on fields the layer's own niche leaves open.
+// A value of null (indifferent, Ellenberg's "x") or an axis with no field (R: no soil pH yet) adds none.
+void addSpecies(Layer& L, const std::string& group, const Json& sp, const std::map<std::string, EivAxis>& axes) {
+    const Json eiv = sp.value("eiv", Json::object());
+    for (const auto& [key, axis] : axes) {
+        if (!eiv.contains(key) || !eiv[key].is_number()) continue;
+        if (std::find(axis.skipGroups.begin(), axis.skipGroups.end(), group) != axis.skipGroups.end()) continue;
+        if (eiv[key].get<float>() > axis.skipAbove) continue;
+        const bool set = std::any_of(L.niche.terms.begin(), L.niche.terms.end(),
+                                     [&](const auto& t) { return t.first == axis.field; });
+        if (!set) L.niche.terms.push_back({axis.field, axis.range(eiv[key].get<float>())});
+    }
+}
+
 } // namespace
+
+Json readSettingsJson(const std::string& path, std::vector<std::string>* errors) {
+    std::ifstream in(path);
+    if (!in) return Json::object();
+    Json j = Json::parse(in, nullptr, false);
+    if (j.is_discarded() || !j.is_object()) {
+        if (errors) errors->push_back(path + ": not a JSON object");
+        return Json::object();
+    }
+    const std::string inc = j.value("species_file", std::string());
+    if (!inc.empty()) {
+        const std::size_t cut = path.find_last_of("/\\");
+        const std::string dir = cut == std::string::npos ? std::string() : path.substr(0, cut + 1);
+        std::ifstream sf(dir + inc);
+        const Json sp = sf ? Json::parse(sf, nullptr, false) : Json();
+        if (!sp.is_object()) {
+            if (errors) errors->push_back(path + ": species_file '" + inc + "' missing or not JSON");
+        } else {
+            Json merged = sp.value("species", Json::object());
+            const Json own = j.value("species", Json::object());
+            for (auto it = own.begin(); it != own.end(); ++it) merged[it.key()] = it.value();
+            j["species"] = merged;
+        }
+    }
+    return j;
+}
 
 Settings settingsFromJson(const Json& j, std::vector<std::string>* errors) {
     Settings s;
@@ -137,6 +239,10 @@ Settings settingsFromJson(const Json& j, std::vector<std::string>* errors) {
         get(e, "marsh_slope_deg", o.marshSlopeDeg);
         get(e, "marsh_patch_scale_m", o.marshPatchScaleM);
         get(e, "temp_c", o.tempC);
+        get(e, "wind_azimuth_deg", o.windAzimuthDeg);
+        get(e, "dry_bed_min_km2", o.dryBedMinKm2);
+        get(e, "gully_min_deg", o.gullyMinDeg);
+        get(e, "canopy_shade", o.canopyShade);
         if (e.contains("forest")) {
             const Json& f = e["forest"];
             o.forest = niche(f.value("niche", Json::object()), "ecology.forest", errors);
@@ -169,6 +275,8 @@ Settings settingsFromJson(const Json& j, std::vector<std::string>* errors) {
         get(g, "density", G.density);
         s.groups.push_back(G);
     }
+    const Json species = j.value("species", Json::object());
+    const auto axes = eivMap(j.value("eiv_map", Json::object()), errors);
     for (const Json& l : j.value("layers", Json::array())) {
         Layer L;
         get(l, "id", L.id);
@@ -193,6 +301,22 @@ Settings settingsFromJson(const Json& j, std::vector<std::string>* errors) {
         L.water = water == "only" ? WaterMode::Only : water == "allow" ? WaterMode::Allow : WaterMode::No;
         get(l, "clump_scale_m", L.clumpScaleM);
         get(l, "clump", L.clump);
+        if (l.contains("cluster")) {   // LR-381: {"parent_m", "sigma_m", "parent_p", "strength"}
+            const Json& c = l["cluster"];
+            get(c, "parent_m", L.clusterParentM);
+            get(c, "sigma_m", L.clusterSigmaM);
+            get(c, "parent_p", L.clusterParentP);
+            get(c, "strength", L.cluster);
+        }
+        get(l, "shade", L.shade);
+        get(l, "species", L.species);
+        if (!L.species.empty()) {
+            if (!species.contains(L.species)) {
+                if (errors) errors->push_back("layer " + L.id + ": unknown species '" + L.species + "'");
+            } else {
+                addSpecies(L, group, species[L.species], axes);
+            }
+        }
         L.rgb = rgb(l.value("rgb", Json()), L.rgb);
         if (l.contains("art")) {   // how a client draws it: {"name": model kind, "height_m": the model's height}
             get(l["art"], "name", L.art);
@@ -206,6 +330,25 @@ Settings settingsFromJson(const Json& j, std::vector<std::string>* errors) {
             L.radiusM = half;
         }
         s.layers.push_back(L);
+    }
+    // LR-381: "near": [{"layer": id, "radius_m", "gain"}], resolved once every layer is known
+    for (const Json& l : j.value("layers", Json::array())) {
+        const std::string id = l.value("id", std::string());
+        auto self = std::find_if(s.layers.begin(), s.layers.end(), [&](const Layer& L) { return L.id == id; });
+        if (self == s.layers.end()) continue;
+        for (const Json& nj : l.value("near", Json::array())) {
+            Layer::Near nr;
+            const std::string other = nj.value("layer", std::string());
+            for (std::size_t q = 0; q < s.layers.size(); ++q)
+                if (s.layers[q].id == other) nr.layer = int(q);
+            if (nr.layer < 0) {
+                if (errors) errors->push_back("layer " + id + ": near unknown layer '" + other + "'");
+                continue;
+            }
+            get(nj, "radius_m", nr.radiusM);
+            get(nj, "gain", nr.gain);
+            self->near.push_back(nr);
+        }
     }
     for (const Json& g : j.value("ground", Json::array())) {
         GroundLayer G;
