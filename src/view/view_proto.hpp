@@ -74,7 +74,7 @@ struct NatureItem {
     std::uint32_t art = 0;     // index into Chunk::natureArt
     float x = 0, y = 0;        // metres from the chunk's corner
     float scale = 1;
-    std::uint8_t flags = 0;    // 1 flip, 2 snow
+    std::uint8_t flags = 0;    // 1 flip, 2 snow, 4 landscape kind, 8 far (LR-381: a far chunk's tree)
 };
 
 // LR-364: the core's world at a point (src/core/world): water, biome, soil, climate
@@ -344,7 +344,7 @@ inline std::string encodeChunk(const Chunk& c) {
         const float span = c.sizeM();
         for (const auto& t : c.nature) {
             b.var(t.art);
-            // centimetres from the corner at level 0 (the only level with nature): u16 holds 655 m
+            // centimetres from the corner (level 0, and far trees up to level 2): u16 holds 655 m
             auto cm = [span](float v) { return std::uint16_t(v < 0 ? 0 : v > span ? span * 100.0f : v * 100.0f + 0.5f); };
             b.u16(cm(t.x));
             b.u16(cm(t.y));
