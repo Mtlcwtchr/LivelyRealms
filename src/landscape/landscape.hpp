@@ -103,7 +103,10 @@ struct HydrologySettings {
     float meanderMaxCells = 1.6f;  // cap of the swing in grid cells
     float bankSlope = 0.8f;        // rise a metre outward from the water's edge
     float bankWidthMin = 1.5f;
-    float leveeM = 0.15f;          // the bank stands at least this over the water
+    // LR-382: the water cuts into the land, never stands on a bank raised for it: its surface follows
+    // the ground under it (only down); where the bed falls steeper than fallSlope the surface steps
+    // down by fallStepM at a time (pools and falls, a cascade on a cliff)
+    float fallSlope = 0.08f, fallStepM = 1.5f;
     float riffleSlope = 0.006f, rapidSlope = 0.03f;
     float riffleShallowing = 0.4f;   // a riffle's depth is this share less, its width half of it more
     float lakeMinDepthM = 0.8f, lakeMinAreaM2 = 1500;
@@ -340,7 +343,11 @@ Landscape generateTile(const Settings& s, std::uint32_t seed, const Macro& m, P2
 // smoothed, swinging on flat reaches, the surface never rising, riffles and pools, fords' shallows.
 // `cellM`: the path's cell size; `salt`: the river's own noise; `reshape` false: a line smoothed
 // already (only the slope, the reaches and the riffles' shallows).
-void shapeRiver(River& r, const HydrologySettings& hs, float cellM, std::uint32_t salt, bool reshape = true);
+// `ground` (LR-382): the land the line runs over (the same coordinates); given, the line is sampled
+// every `sampleM` and its surface cut into that land (see HydrologySettings::fallSlope).
+using GroundFn = std::function<float(float x, float y)>;
+void shapeRiver(River& r, const HydrologySettings& hs, float cellM, std::uint32_t salt, bool reshape = true,
+                const GroundFn& ground = {}, float sampleM = 4.f);
 
 // Stages, for the tool and tests.
 void buildRelief(Landscape& l);

@@ -321,11 +321,7 @@ void buildMemory(Landscape& l) {
 float Landscape::groundAt(P2 p) const {
     float z = detail::sampleField(ground.heights, n(), cellM(), p);
     const HydrologySettings& hs = settings.hydrology;
-    float levee = -std::numeric_limits<float>::infinity();
     float carve = std::numeric_limits<float>::infinity();
-    const bool inLake = !lakeId.empty() && lakeId[std::size_t(std::clamp(int(std::lround(p.y / cellM())), 0, n() - 1)) *
-                                                    std::size_t(n()) +
-                                                std::size_t(std::clamp(int(std::lround(p.x / cellM())), 0, n() - 1))] >= 0;
     riverIndex.near(p, [&](const Segment& s) {
         float t = 0;
         const float d = detail::segmentDistance(p, s.a, s.b, t);
@@ -334,12 +330,10 @@ float Landscape::groundAt(P2 p) const {
         const RiverPoint& b = rivers[std::size_t(s.owner)].pts[std::size_t(s.index + 1)];
         const float surf = detail::lerp(a.surface, b.surface, t), depth = detail::lerp(a.depth, b.depth, t);
         const float half = 0.5f * detail::lerp(a.width, b.width, t);
-        const float bankW = std::max(hs.bankWidthMin, half);
-        if (!inLake && d >= half && d < half + bankW) levee = std::max(levee, surf + hs.leveeM * (1 - (d - half) / bankW));
         const float cz = d < half ? surf - depth + depth * (d / half) * (d / half) : surf + (d - half) * hs.bankSlope;
         carve = std::min(carve, cz);
     });
-    z = std::max(z, levee);
+    // LR-382: the water only cuts: no bank is ever raised for it (its surface lies under the land)
     return std::min(z, carve);
 }
 

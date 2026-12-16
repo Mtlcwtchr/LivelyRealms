@@ -208,7 +208,8 @@ Settings settingsFromJson(const Json& j, std::vector<std::string>* errors) {
         get(h, "meander_max_cells", o.meanderMaxCells);
         get(h, "bank_slope", o.bankSlope);
         get(h, "bank_width_min_m", o.bankWidthMin);
-        get(h, "levee_m", o.leveeM);
+        get(h, "fall_slope", o.fallSlope);
+        get(h, "fall_step_m", o.fallStepM);
         get(h, "riffle_slope", o.riffleSlope);
         get(h, "rapid_slope", o.rapidSlope);
         get(h, "riffle_shallowing", o.riffleShallowing);
