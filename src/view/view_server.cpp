@@ -241,6 +241,34 @@ Chunk ViewServer::buildChunk(const World& w, const LandRules& rules, int level, 
                 }
         }
     }
+    if (land && level >= 1 && level <= std::min(land->options().farNatureMaxLevel, kLandscapeMaxLevel)) {
+        // LR-381: the far forest: only the groups named far (the trees), flag 8 = far; a client draws them
+        // as impostors. The sim's own nature (settlements) stays near.
+        const auto& opt = land->options();
+        const auto& groups = land->settings().groups;
+        std::vector<bool> far(groups.size(), false);
+        for (std::size_t g = 0; g < groups.size(); ++g)
+            far[g] = std::find(opt.farGroups.begin(), opt.farGroups.end(), groups[g].id) != opt.farGroups.end();
+        std::map<std::string, std::uint32_t> artIds;
+        std::vector<landscape::Object> objs;
+        const int span = kChunkCells * step;
+        land->objectsIn(x0, y0, x0 + span, y0 + span, objs);
+        const auto& layers = land->settings().layers;
+        for (const landscape::Object& o : objs) {
+            const landscape::Layer& L = layers[o.layer];
+            if (L.art.empty() || L.group < 0 || !far[std::size_t(L.group)]) continue;
+            const float scale = L.artHeightM > 0 ? o.height / L.artHeightM : 1.0f;
+            if (scale < 0.35f) continue;
+            const auto [it, added] = artIds.emplace(L.art, std::uint32_t(c.natureArt.size()));
+            if (added) c.natureArt.push_back(L.art);
+            NatureItem t;
+            t.art = it->second;
+            t.x = o.p.x - float(x0), t.y = o.p.y - float(y0);
+            t.scale = std::min(scale, 2.5f);
+            t.flags = std::uint8_t(4 | 8 | ((std::uint32_t(o.yaw * 1000.f) & 1) ? 1 : 0));
+            c.nature.push_back(t);
+        }
+    }
     if (level == 0 && land) {
         // LR-378: every plant and stone of the landscape here; a model kind per layer (art), its
         // scale by the object's height; flag 4: placed by the landscape (the client keeps the kind)

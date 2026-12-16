@@ -5,10 +5,14 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <fstream>
+#include <set>
 #include <string>
 
 #include "client2d/grid2d.hpp"
+#include "core/world/world_fields.hpp"
 #include "framework.hpp"
+#include "landscape/settings_json.hpp"
 #include "sim/relief.hpp"
 #include "sim/worldgen.hpp"
 #include "view/view_proto.hpp"
@@ -187,6 +191,61 @@ TEST(lr_view_chunks_follow_the_relief) {
     const std::string& again = server.chunk(w, rules, 3, mid >> 3, mid >> 3);
     CHECK(!again.empty());
     CHECK_EQ(server.cachedChunks(), std::size_t(2));
+}
+
+// LR-381: with the landscape on, a far chunk (level 1) carries only the far groups' objects (the trees),
+// flagged far; a near chunk carries every group
+TEST(lr_view_far_chunks_carry_the_trees) {
+    World& w = viewWorld();
+    // the test world has no core world of its own: lend it one for this test
+    const auto keepCore = w.map().coreFields;
+    if (!keepCore) {
+        lr::core::world::Settings cs;
+        cs.seed = 5;
+        cs.sizeM = w.map().sizeM;
+        cs.samples = 128;
+        w.map().coreFields = std::make_shared<const lr::core::world::Fields>(lr::core::world::generate(cs));
+    }
+    struct Restore {
+        World& w;
+        std::shared_ptr<const lr::core::world::Fields> core;
+        ~Restore() { w.map().coreFields = core; }
+    } restore{w, keepCore};
+    std::ifstream in(kRoot + "/tests/data/landscape/landscape_fixture.json");
+    lr::landscape::Settings land = lr::landscape::settingsFromJson(nlohmann::json::parse(in));
+    for (auto& L : land.layers) L.art = L.id, L.artHeightM = L.heightMax;   // every layer drawn
+    std::set<std::string> canopy;
+    for (const auto& L : land.layers)
+        if (land.groups[std::size_t(L.group)].id == "canopy") canopy.insert(L.art);
+    v::ViewServer server;
+    const c2::GroundRules ground = c2::GroundRules::defaults();
+    v::LandRules rules;
+    rules.ground = &ground;
+    rules.landscape = &land;
+    const int mid = int(w.map().sizeM / 2 / v::kChunkCells);
+    std::size_t farTrees = 0, nearOther = 0;
+    for (int dx = -2; dx <= 2 && farTrees == 0; ++dx) {
+        v::Chunk c;
+        const std::string& b = server.chunk(w, rules, 1, (mid >> 1) + dx, mid >> 1);
+        CHECK(v::decodeChunk(bytesOf(b), b.size(), c));
+        for (const auto& t : c.nature) {
+            CHECK(canopy.count(c.natureArt[t.art]) == 1);
+            CHECK((t.flags & 8) != 0);
+            ++farTrees;
+        }
+    }
+    for (int dx = -4; dx <= 4 && nearOther == 0; ++dx) {
+        v::Chunk c;
+        const std::string& b = server.chunk(w, rules, 0, mid + dx, mid);
+        CHECK(v::decodeChunk(bytesOf(b), b.size(), c));
+        for (const auto& t : c.nature) {
+            CHECK((t.flags & 8) == 0);
+            nearOther += canopy.count(c.natureArt[t.art]) == 0;
+        }
+    }
+    std::printf("  far trees %zu, near non-trees %zu\n", farTrees, nearOther);
+    CHECK(farTrees > 0);
+    CHECK(nearOther > 0);
 }
 
 TEST(lr_view_stream_sends_changes_only) {

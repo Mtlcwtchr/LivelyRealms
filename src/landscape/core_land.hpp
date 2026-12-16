@@ -33,6 +33,10 @@ struct CoreLandOptions {
     // shore, light under crowns...), by name (landscape.hpp fieldName)
     std::vector<std::string> ecoFields{"riffle", "litter", "shore", "light", "dry_bed", "gully", "exposure",
                                        "moisture", "forest", "marsh"};
+    // LR-381: far chunks (levels 1..farNatureMaxLevel) carry the objects of these groups (the trees),
+    // so a client draws the far forest as impostors where the landscape stands it
+    int farNatureMaxLevel = 2;
+    std::vector<std::string> farGroups{"canopy"};
 };
 
 class CoreLand {

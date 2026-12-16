@@ -59,3 +59,7 @@ UE-клиента и Campfire.
 точках, что поля ядра (каждые 4 м), байт 0..255 = 0..1, по имени. Список берётся из `view.eco_fields`
 landscape.json, по умолчанию: riffle, litter, shore, light, dry_bed, gully, exposure, moisture, forest, marsh.
 Клиент по ним кладёт пену на перекаты, опад в ложбины, мох и тень (`CoreLand::fieldAt`).
+
+**Дальний лес (LR-381).** Чанки уровней 1..`view.far_nature_max_level` (по умолчанию 2, до 256 м) несут объекты
+групп `view.far_groups` (по умолчанию `canopy`: деревья) с флагом 8 «дальний»; клиент рисует их импостерами.
+Тест: `lr_view_far_chunks_carry_the_trees`.
