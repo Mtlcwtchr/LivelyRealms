@@ -54,3 +54,8 @@ UE-клиента и Campfire.
 (L у полога не читается), `skip_above` (F 10–12 — водные растения, их место задают свои члены). R пока ни
 во что не читается: поля pH почвы нет. Файл видов подключается ключом `species_file` (`readSettingsJson`).
 Тест: `lr_landscape_species_indicator_values_make_the_niche`.
+
+**Экология в поток вида (LR-381).** Ближние чанки (уровень 0) несут секцию `eco`: поля окружения в тех же
+точках, что поля ядра (каждые 4 м), байт 0..255 = 0..1, по имени. Список берётся из `view.eco_fields`
+landscape.json, по умолчанию: riffle, litter, shore, light, dry_bed, gully, exposure, moisture, forest, marsh.
+Клиент по ним кладёт пену на перекаты, опад в ложбины, мох и тень (`CoreLand::fieldAt`).

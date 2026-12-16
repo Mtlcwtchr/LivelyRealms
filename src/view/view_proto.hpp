@@ -31,7 +31,7 @@ constexpr int kMaxLevel = 6;                    // 64 m .. 4096 m chunks
 constexpr float kHeightStepM = 0.01f;           // a chunk's heights: base + u16 * step
 
 enum class MsgKind : std::uint8_t { hello = 1, chunk = 2, frame = 3 };
-enum class ChunkSection : std::uint8_t { end = 0, heights = 1, ground = 2, nature = 3, fields = 4, rivers = 5 };
+enum class ChunkSection : std::uint8_t { end = 0, heights = 1, ground = 2, nature = 3, fields = 4, rivers = 5, eco = 6 };
 // LR-364: the core's world over a chunk: kFieldSamples^2 samples (every 4 cells: 4 * 2^L metres)
 constexpr int kFieldSamples = kChunkCells / 4 + 1;
 constexpr float kDry = -1.0e9f;   // FieldSample::water where there is none
@@ -108,6 +108,10 @@ struct Chunk {
     std::vector<std::string> biomeNames, soilNames;   // LR-364: for fields
     std::vector<FieldSample> fields;                  // kFieldSamples^2, row 0 first, or empty
     std::vector<RiverLine> rivers;
+    // LR-381: the landscape's ecology at the field samples (kFieldSamples^2 a name, 0..255 = 0..1,
+    // name-major: eco[n * kFieldSamples^2 + j * kFieldSamples + i]); near chunks only, or empty
+    std::vector<std::string> ecoNames;
+    std::vector<std::uint8_t> eco;
     float sizeM() const { return float(kChunkCells << level); }
 };
 
@@ -395,6 +399,14 @@ inline std::string encodeChunk(const Chunk& c) {
         }
         section(ChunkSection::rivers, b);
     }
+    const std::size_t ecoK = std::size_t(kFieldSamples) * kFieldSamples;
+    if (!c.ecoNames.empty() && c.eco.size() == c.ecoNames.size() * ecoK) {
+        Writer b;
+        b.var(c.ecoNames.size());
+        for (const auto& s : c.ecoNames) b.str(s);
+        for (std::uint8_t v : c.eco) b.u8(v);
+        section(ChunkSection::eco, b);
+    }
     w.u8(std::uint8_t(ChunkSection::end));
     return std::move(w.out);
 }
@@ -481,6 +493,15 @@ inline bool decodeChunk(const std::uint8_t* p, std::size_t n, Chunk& c) {
                     p.surface = waterOf(s.u16());
                 }
             }
+            break;
+        }
+        case ChunkSection::eco: {
+            c.ecoNames.resize(s.count(1));
+            for (auto& a : c.ecoNames) a = s.str();
+            const std::size_t k = std::size_t(kFieldSamples) * kFieldSamples * c.ecoNames.size();
+            if (s.left() < k) return false;
+            c.eco.resize(k);
+            for (auto& v : c.eco) v = s.u8();
             break;
         }
         default: break;   // a newer section: skipped
