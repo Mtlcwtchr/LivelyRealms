@@ -256,7 +256,10 @@ void tectonics(const Settings& s, Fields& f, std::vector<float>& uplift) {
             const double plains = s.lowlandUplift * (0.35 + 0.65 * basin) *
                                   (0.5 + 1.0 * (0.5 + 0.5 * noise(x, y, 1700, 3, false, s.seed, 81)));
             // the coastal plain rises gently from the shore; ranges stand back from it
-            const double up = coast < 0 ? 0.0 : (plains * smooth01(0.0, 0.18, coast) + (1.0 - s.lowlandUplift) * std::max(0.0, belt));
+            // LR-392: the skirts: a band nearly twice the core's width round the same ridge lines, rising gently into it
+            const double skirt = s.foothills * smooth01(1.0 - s.beltShare * 1.8, 1.0 - s.beltShare * 0.6, ridge) *
+                                 (0.6 + 0.4 * noise(x, y, 3000 * grow, 2, false, s.seed, 42)) * smooth01(0.0, 0.15, coast);
+            const double up = coast < 0 ? 0.0 : (plains * smooth01(0.0, 0.18, coast) + (1.0 - s.lowlandUplift) * std::max({0.0, belt, skirt}));
             uplift[k] = float(up);
             const double beds = std::sin((x * std::cos(dipA) + y * std::sin(dipA)) / 140.0 +
                                          2.5 * noise(x, y, 1500, 2, false, s.seed, 51));

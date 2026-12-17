@@ -24,6 +24,9 @@ struct Settings {
     double beltShare = 0.35;    // of the land in mountain belts
     double upliftMmYr = 1.2;    // in the belts' cores; the lowland a fraction of it
     double lowlandUplift = 0.22;
+    // LR-392: the ranges' skirts: a wider band round each ridge line rising this share of the core's uplift (the
+    // foothills and the massif's shoulders: a range stands on its own upland, not as a lone wall on the plain); 0 off
+    double foothills = 0.0;
     // fluvial erosion: dh/dt = U - K A^m S (n = 1), hillslopes diffuse with Kd
     double k = 7.0e-6;          // m^(1-2m) / yr at hardness 0.5
     double m = 0.5;

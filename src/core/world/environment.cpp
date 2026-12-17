@@ -361,7 +361,11 @@ void biomesAndSoils(const Settings& s, Fields& f) {
             } else if (T < -2.5) {   // the lasting snow (a year's mean under ~-3, the Alps' snow line): it clings up to ~50 degrees, walls stay bare
                 b = slope > 1.2 ? Biome::rock : Biome::snow;
                 so = Soil::rock;
-            } else if (slope > std::max(0.95, talusSoft * 0.85)) {   // bare rock from ~44 degrees: under it, scree and turf
+            } else if (slope > std::max(talusSoft * 0.85,
+                                        // LR-392: bare rock from ~42 degrees by the tree line and on hard beds; below, in
+                                        // the warm, the woods and turf hold on soft rock up to ~52 (the mountainsides
+                                        // green, their tops and walls rock: not whole ranges of bare stone)
+                                        1.34 - 0.4 * std::clamp((4.0 - T) / 6.0, 0.0, 1.0) - 0.3 * (f.hardness[k] - 0.5))) {
                 b = Biome::rock;
                 so = Soil::rock;
             } else if (twi > s.marshTwi && slope < s.marshSlope && T > -1.0 && P > 600.0) {
