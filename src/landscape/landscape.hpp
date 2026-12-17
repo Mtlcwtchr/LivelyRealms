@@ -14,6 +14,7 @@
 // (i * cellM, j * cellM), the region spans [0, (n - 1) * cellM] on both axes.
 
 #include <array>
+#include <map>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -54,6 +55,9 @@ enum class Field : std::uint8_t {
     Litter,       // 0..1 where leaves, needles, twigs and drift wood pile up (hollows, the lee, dry beds)
     Exposure,     // 0..1 a crest or windward face swept bare by the wind
     Light,        // 0..1 light under the canopy (sun x gaps; scatter() replaces it by the crowns it placed)
+    // LR-390: how much the climate lets woods close (a tile: the macro world's biome, EcologySettings::biomes;
+    // a region: 1). Open land (a meadow, a steppe) keeps groves only (EcologySettings::grove*)
+    Wood,
     Count
 };
 constexpr int kFieldCount = int(Field::Count);
@@ -124,6 +128,16 @@ struct EcologySettings {
     Niche forest;                     // where stands can grow
     float forestPatchScaleM = 260, forestPatchWeight = 0.5f, forestCover = 0.45f, forestSoft = 0.08f;
     int forestBlur = 2;               // passes: how wide the margin (edge) is
+    // LR-390: groves on open land (Field::Wood < 1): the stands keep only where this noise is high
+    float groveScaleM = 180, groveLo = 0.58f, groveHi = 0.72f;
+    // LR-390: what a macro world's biome (by name, e.g. the core's "steppe") lets grow: wood 0..1 (1: woods
+    // close where the niche allows, 0: open land with groves), marsh 0..1 (wet ground on its flats).
+    // A biome not named: wood 1, marsh 0. smoothM: how far the biomes' borders blend.
+    struct BiomeCover {
+        float wood = 1, marsh = 0;
+    };
+    std::map<std::string, BiomeCover> biomes;
+    float biomeSmoothM = 160;
     float tempC = 8;                  // the region's mean annual temperature (a tile reads its macro's)
     // LR-381: memory of water and wind
     float windAzimuthDeg = 270;       // the prevailing wind comes from here (azimuth from north): westerlies
@@ -152,6 +166,9 @@ struct Group {
     std::string id;
     float spacingM = 4;          // Poisson-disc spacing of the candidates
     float density = 1;           // acceptance scale
+    // LR-390: what every layer of the group needs on top of its own niche: a tier's ground (trees need
+    // deeper soil and gentler slopes than shrubs, shrubs than grass and moss)
+    Niche niche;
 };
 
 struct Layer {
@@ -332,6 +349,8 @@ struct Macro {
     std::function<float(double x, double y)> stillWater;   // the sea's or a lake's surface, NaN where none
     std::function<float(double x, double y)> catchmentM2;  // drainage area through the place (null: none)
     std::function<float(double x, double y)> tempC;        // mean annual temperature (null: ecology.tempC)
+    std::function<float(double x, double y)> wood;         // LR-390: Field::Wood (null: 1)
+    std::function<float(double x, double y)> marsh;        // LR-390: the biome's wet ground 0..1 (null: none)
     std::vector<River> rivers;                             // world coordinates, through the tile and near it
     std::vector<KeepOut> keepOut;                          // world coordinates
 };

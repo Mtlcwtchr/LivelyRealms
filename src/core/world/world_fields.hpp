@@ -39,6 +39,18 @@ struct Settings {
     double lapseCPerKm = 6.5;
     double rainMmYr = 900.0;    // brought by the wind off the sea
     double orographic = 1.0;    // how much a rise wrings out of the air
+    double orographicScaleM = 450.0;   // LR-390: a climb of this many metres (x orographic) wrings the air out
+    double rainRecycleM = 0.0;  // LR-390: metres of land over which the air regains the land's evaporation
+                                // (towards recycleShare of what it brought off the sea); 0: never (a dry lee)
+    double recycleShare = 0.6;
+    // biomes (LR-390): Whittaker's thresholds and the meadows that are not about rain
+    double steppeRainMm = 200.0;      // drier: a steppe (a desert if warm)
+    double meadowRainMm = 380.0;      // drier: grassland
+    double forestRainMm = 600.0;      // a warm land (over 10 C) needs this + 25 mm a degree for woods, else a meadow
+    double marshTwi = 12.0, marshSlope = 0.04;   // a marsh: wetter and flatter than these
+    double floodplainSediment = 0.0;  // LR-390: loose deposit (m) on flat ground that makes a floodplain meadow; 0: none
+    double floodplainSlope = 0.03;
+    double subalpineMeadowC = 0.0;    // LR-390: degrees above the tree line that are mountain meadows; 0: none
     // hydrology
     double inflowKm2 = 900.0;   // a river from beyond the map: its catchment there, entering on the land side
     double riverQ = 0.08;       // m^3/s: a cell with more is a stream or river

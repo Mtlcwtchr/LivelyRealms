@@ -196,11 +196,14 @@ std::vector<Object> scatter(const Landscape& l, const Rect& r) {
                 auto f = l.fieldsAt(cd.p);
                 // LR-381: the light under the crowns placed so far (earlier groups), not the averaged canopy
                 if (anyShade && gi > 0) f[int(Field::Light)] = f[int(Field::Sun)] * (1 - crowns.shadeAt(cd.p, shadeOf));
+                // LR-390: the tier's ground first (a tree needs soil for its roots: none on bare rock)
+                const float tier = G.niche.terms.empty() ? 1.f : G.niche.eval(f);
+                if (tier <= 0.f) continue;
                 float sum = 0;
                 std::array<float, 64> fit{};
                 for (std::size_t q = 0; q < layers.size() && q < fit.size(); ++q) {
                     const Layer& L = s.layers[std::size_t(layers[q])];
-                    float v = L.weight * L.niche.eval(f);
+                    float v = L.weight * tier * L.niche.eval(f);
                     if (v > 0) v *= clumpAt(L, wp, seed);   // the costly parts only where the niche allows
                     if (v > 0)
                     for (const Layer::Near& nr : L.near) {
