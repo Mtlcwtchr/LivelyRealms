@@ -35,7 +35,10 @@ struct CoreLandOptions {
                                        "moisture", "forest", "marsh"};
     // LR-381: far chunks (levels 1..farNatureMaxLevel) carry the objects of these groups (the trees),
     // so a client draws the far forest as impostors where the landscape stands it
-    int farNatureMaxLevel = 2;
+    // LR-384: 0 by default: each far chunk asking for objects builds whole tiles (ecology and scatter, as
+    // costly as a near chunk) under the land's lock, so the near chunks waited behind them; the far
+    // forest now comes from the coarse cover below
+    int farNatureMaxLevel = 0;
     std::vector<std::string> farGroups{"canopy"};
     // LR-384: chunks of levels 1..farCoverMaxLevel carry a coarse cover (forest, marsh, rock, moisture
     // as eco fields) worked out from the macro land alone, no tile: a client fills the far forest and
@@ -72,7 +75,7 @@ public:
     // LR-384: the coarse cover at world metres from the macro land and the core's climate alone (no
     // tile, cheap): what the tiles' ecology would grow there on the scale of `spacingM`. Fields filled:
     // Elevation, Slope, Moisture, Soil, Sun, TempC, Marsh, Outcrop, Forest.
-    std::array<float, kFieldCount> coverAt(double x, double y, float spacingM) const;
+    std::array<float, kFieldCount> coverAt(double x, double y, float spacingM);
     // The strongest ground layer at a place (settings.ground index).
     int groundLayerAt(double x, double y);
     // The objects whose position lies in [x0, x1) x [y0, y1), world metres.
@@ -96,6 +99,10 @@ private:
     CoreLandOptions opt_;
     std::vector<River> network_;
     std::map<std::pair<int, int>, std::vector<int>> riversByTile_;
+    // LR-384: the river segments (a, b, half width) by tile, for the far cover's water mask (lazy)
+    struct WaterSeg { P2 a, b; float half; };
+    std::map<std::pair<int, int>, std::vector<WaterSeg>> waterSegs_;
+    const std::vector<WaterSeg>& waterSegsOf(int tx, int ty);
     std::map<std::pair<int, int>, std::pair<std::uint64_t, std::unique_ptr<Tile>>> tiles_;
     std::uint64_t use_ = 0;
     std::recursive_mutex mu_;
