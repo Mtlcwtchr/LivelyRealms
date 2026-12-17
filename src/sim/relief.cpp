@@ -39,10 +39,21 @@ double Relief::coarseAt(Vec2 p) const {
     auto cr = [](double p0, double p1, double p2, double p3, double t) {
         return p1 + 0.5 * t * (p2 - p0 + t * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3 + t * (3.0 * (p1 - p2) + p3 - p0)));
     };
+    // LR-385: the uniform cubic B-spline: it does not pass through the points but rounds a crest one cell
+    // wide, which Catmull-Rom keeps as a facet's edge; crestSmooth blends the two
+    auto bs = [](double p0, double p1, double p2, double p3, double t) {
+        const double t2 = t * t, t3 = t2 * t;
+        return ((1 - t) * (1 - t) * (1 - t) * p0 + (3 * t3 - 6 * t2 + 4) * p1 + (-3 * t3 + 3 * t2 + 3 * t + 1) * p2 + t3 * p3) / 6.0;
+    };
+    const double w = std::clamp(crestSmooth, 0.0, 1.0);
+    auto mix = [&](double p0, double p1, double p2, double p3, double t) {
+        const double a = cr(p0, p1, p2, p3, t);
+        return w > 0.0 ? a + w * (bs(p0, p1, p2, p3, t) - a) : a;
+    };
     double row[4];
     for (int q = 0; q < 4; ++q)
-        row[q] = cr(h(i - 1, j - 1 + q), h(i, j - 1 + q), h(i + 1, j - 1 + q), h(i + 2, j - 1 + q), tx);
-    return cr(row[0], row[1], row[2], row[3], ty);
+        row[q] = mix(h(i - 1, j - 1 + q), h(i, j - 1 + q), h(i + 1, j - 1 + q), h(i + 2, j - 1 + q), tx);
+    return mix(row[0], row[1], row[2], row[3], ty);
 }
 
 double Relief::heightAt(Vec2 p) const {
@@ -225,6 +236,7 @@ void buildRelief(MapGrid& m) {
             r->n = f.n;
             r->spacing = f.cellM;
             r->cragM = r->peakM = 0.0;
+            r->crestSmooth = num(s, "core_crest_smooth", 1.0);
             r->detailM = std::min(r->detailM, 0.6);
             r->heights.resize(f.height.size());
             for (std::size_t k = 0; k < f.height.size(); ++k) r->heights[k] = std::max(0.0f, f.height[k]);

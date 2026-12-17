@@ -44,10 +44,13 @@ struct Relief {
     // relief is above peakFromM (in full from peakFullAtM): the lowland stays open
     double peakM = 0.0, peakScaleM = 200.0, peakDensity = 0.6, peakFromM = 60.0, peakFullAtM = 120.0, peakRidge = 0.35;
     double climbM = 0.0;
+    // LR-385: 0 = Catmull-Rom through the grid's points, 1 = a cubic B-spline (C2: no crease on a crest
+    // one cell wide, the core's eroded ridges read round instead of faceted at its 16 m cells)
+    double crestSmooth = 0.0;
     std::uint32_t seed = 1;
     std::vector<ReliefFlat> flats;
 
-    double coarseAt(Vec2 p) const;   // bilinear over the coarse grid
+    double coarseAt(Vec2 p) const;   // cubic over the coarse grid (see crestSmooth)
     double heightAt(Vec2 p) const;   // + detail, flats
     int levelAt(Vec2 p) const;
 };

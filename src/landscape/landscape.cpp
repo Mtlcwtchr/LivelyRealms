@@ -321,7 +321,7 @@ void buildMemory(Landscape& l) {
 // queries
 
 float Landscape::groundAt(P2 p) const {
-    float z = detail::sampleField(ground.heights, n(), cellM(), p);
+    float z = detail::sampleFieldCubic(ground.heights, n(), cellM(), p);
     const HydrologySettings& hs = settings.hydrology;
     float carve = std::numeric_limits<float>::infinity();
     riverIndex.near(p, [&](const Segment& s) {
