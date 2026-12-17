@@ -631,3 +631,26 @@ TEST(lr_landscape_far_cover_keeps_the_water_bare) {
     CHECK(tried > 0);
     CHECK_EQ(wooded, std::size_t(0));
 }
+
+// LR-385: the ground between the tile's points is cubic: no facet's edge along the 4 m grid (the
+// shading showed it as angular ridges)
+TEST(lr_landscape_ground_has_no_facets) {
+    const Landscape& L = land();
+    const float c = L.cellM();
+    float worst = 0;
+    int lines = 0;
+    for (int k = 20; k < 60; ++k) {
+        const float x = float(k) * c, y = 37.3f * c;
+        if (L.waterAt({x, y})) continue;
+        bool nearRiver = false;
+        for (float d = -12; d <= 12; d += 4) nearRiver |= L.waterAt({x + d, y});
+        if (nearRiver) continue;   // the channels are cut in their own shape
+        const float e = 0.05f;
+        const float left = (L.groundAt({x, y}) - L.groundAt({x - e, y})) / e;
+        const float right = (L.groundAt({x + e, y}) - L.groundAt({x, y})) / e;
+        worst = std::max(worst, std::abs(right - left));
+        ++lines;
+    }
+    CHECK(lines > 10);
+    CHECK(worst < 0.05f);
+}

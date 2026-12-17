@@ -53,6 +53,24 @@ inline float sampleField(const std::vector<float>& f, int n, float cell, P2 p) {
     return lerp(lerp(at(i, j), at(i + 1, j), tx), lerp(at(i, j + 1), at(i + 1, j + 1), tx), ty);
 }
 
+// LR-385: Catmull-Rom over an n x n grid (clamped): smooth across the cells, where bilinear lays a facet on
+// each (the ground's shading showed the 4 m grid as angular ridges)
+inline float sampleFieldCubic(const std::vector<float>& f, int n, float cell, P2 p) {
+    const float gx = std::clamp(p.x / cell, 0.f, float(n - 1)), gy = std::clamp(p.y / cell, 0.f, float(n - 1));
+    const int i = std::min(int(gx), n - 2), j = std::min(int(gy), n - 2);
+    const float tx = gx - float(i), ty = gy - float(j);
+    auto at = [&](int a, int b) {
+        a = std::clamp(a, 0, n - 1), b = std::clamp(b, 0, n - 1);
+        return f[std::size_t(b) * std::size_t(n) + std::size_t(a)];
+    };
+    auto cr = [](float p0, float p1, float p2, float p3, float t) {
+        return p1 + 0.5f * t * (p2 - p0 + t * (2.f * p0 - 5.f * p1 + 4.f * p2 - p3 + t * (3.f * (p1 - p2) + p3 - p0)));
+    };
+    float row[4];
+    for (int q = 0; q < 4; ++q) row[q] = cr(at(i - 1, j - 1 + q), at(i, j - 1 + q), at(i + 1, j - 1 + q), at(i + 2, j - 1 + q), tx);
+    return cr(row[0], row[1], row[2], row[3], ty);
+}
+
 // Box blur of an n x n field, `passes` times (radius 1).
 inline void blur(std::vector<float>& f, int n, int passes) {
     std::vector<float> t(f.size());
