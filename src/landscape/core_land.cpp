@@ -239,7 +239,26 @@ const CoreLand::Tile& CoreLand::tile(int tx, int ty, bool full) {
     return t;
 }
 
-std::array<float, kFieldCount> CoreLand::coverAt(double x, double y, float spacingM) const {
+const std::vector<CoreLand::WaterSeg>& CoreLand::waterSegsOf(int tx, int ty) {
+    std::lock_guard<std::recursive_mutex> lock(mu_);
+    const auto key = std::make_pair(tx, ty);
+    if (const auto it = waterSegs_.find(key); it != waterSegs_.end()) return it->second;
+    std::vector<WaterSeg>& out = waterSegs_[key];
+    const double x0 = double(tx) * opt_.tileM, y0 = double(ty) * opt_.tileM, pad = 32.0;
+    auto in = [&](const RiverPoint& p) {
+        return p.p.x >= x0 - pad - p.width && p.p.y >= y0 - pad - p.width && p.p.x <= x0 + opt_.tileM + pad + p.width &&
+               p.p.y <= y0 + opt_.tileM + pad + p.width;
+    };
+    if (const auto it = riversByTile_.find(key); it != riversByTile_.end())
+        for (const int r : it->second) {
+            const auto& pts = network_[std::size_t(r)].pts;
+            for (std::size_t q = 0; q + 1 < pts.size(); ++q)
+                if (in(pts[q]) || in(pts[q + 1])) out.push_back({pts[q].p, pts[q + 1].p, 0.5f * std::max(pts[q].width, pts[q + 1].width)});
+        }
+    return out;
+}
+
+std::array<float, kFieldCount> CoreLand::coverAt(double x, double y, float spacingM) {
     // the same terms buildEcology uses, on the macro land at the far chunk's spacing: the stands and
     // their clearings come from the same patch noise, so the near forest grows where the far one stood
     const EcologySettings& e = settings_.ecology;
@@ -260,6 +279,18 @@ std::array<float, kFieldCount> CoreLand::coverAt(double x, double y, float spaci
         const int i = std::clamp(int(x / f.cellM + 0.5), 0, f.n - 1), j = std::clamp(int(y / f.cellM + 0.5), 0, f.n - 1);
         const std::size_t k = f.at(i, j);
         water = f.wet(k) && (f.lakeOf[k] >= 0 || f.water[k] <= 0.01f);
+    }
+    // the rivers and creeks (with a margin for their banks): no stand grows in the water
+    if (!water) {
+        const auto [tx, ty] = tileOf(x, y);
+        const P2 p{float(x), float(y)};
+        for (const WaterSeg& s : waterSegsOf(tx, ty)) {
+            float t = 0;
+            if (detail::segmentDistance(p, s.a, s.b, t) < s.half + 6.f) {
+                water = true;
+                break;
+            }
+        }
     }
     at[int(Field::Elevation)] = h;
     at[int(Field::Slope)] = std::atan(t) * 180 / kPi;

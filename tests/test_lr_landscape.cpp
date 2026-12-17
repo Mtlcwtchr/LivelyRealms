@@ -614,3 +614,20 @@ TEST(lr_landscape_species_indicator_values_make_the_niche) {
     CHECK(read["species"].contains("shade"));
     CHECK_EQ(read["species"]["sun"]["eiv"]["L"].get<int>(), 8);
 }
+
+// LR-384: the far cover grows no forest in a river or creek (the client stood far stands on the water)
+TEST(lr_landscape_far_cover_keeps_the_water_bare) {
+    lr::core::world::Settings cs;
+    cs.seed = 5;
+    cs.sizeM = 8000.0;
+    cs.samples = 256;
+    auto core = std::make_shared<const lr::core::world::Fields>(lr::core::world::generate(cs));
+    CoreLand land(fixture(), 5, core, nullptr, {});
+    std::size_t tried = 0, wooded = 0;
+    for (const River& r : land.network())
+        for (std::size_t k = 0; k < r.pts.size(); k += 7, ++tried)
+            wooded += land.coverAt(r.pts[k].p.x, r.pts[k].p.y, 64.f)[std::size_t(Field::Forest)] > 0.f;
+    std::printf("  river points tried %zu, wooded %zu\n", tried, wooded);
+    CHECK(tried > 0);
+    CHECK_EQ(wooded, std::size_t(0));
+}

@@ -72,7 +72,7 @@ public:
     // LR-384: the coarse cover at world metres from the macro land and the core's climate alone (no
     // tile, cheap): what the tiles' ecology would grow there on the scale of `spacingM`. Fields filled:
     // Elevation, Slope, Moisture, Soil, Sun, TempC, Marsh, Outcrop, Forest.
-    std::array<float, kFieldCount> coverAt(double x, double y, float spacingM) const;
+    std::array<float, kFieldCount> coverAt(double x, double y, float spacingM);
     // The strongest ground layer at a place (settings.ground index).
     int groundLayerAt(double x, double y);
     // The objects whose position lies in [x0, x1) x [y0, y1), world metres.
@@ -96,6 +96,10 @@ private:
     CoreLandOptions opt_;
     std::vector<River> network_;
     std::map<std::pair<int, int>, std::vector<int>> riversByTile_;
+    // LR-384: the river segments (a, b, half width) by tile, for the far cover's water mask (lazy)
+    struct WaterSeg { P2 a, b; float half; };
+    std::map<std::pair<int, int>, std::vector<WaterSeg>> waterSegs_;
+    const std::vector<WaterSeg>& waterSegsOf(int tx, int ty);
     std::map<std::pair<int, int>, std::pair<std::uint64_t, std::unique_ptr<Tile>>> tiles_;
     std::uint64_t use_ = 0;
     std::recursive_mutex mu_;
