@@ -222,6 +222,7 @@ TEST(lr_view_far_chunks_carry_the_trees) {
     v::LandRules rules;
     rules.ground = &ground;
     rules.landscape = &land;
+    rules.landscapeOptions.farNatureMaxLevel = 2;   // off by default since LR-384
     const int mid = int(w.map().sizeM / 2 / v::kChunkCells);
     std::size_t farTrees = 0, nearOther = 0;
     for (int dx = -2; dx <= 2 && farTrees == 0; ++dx) {

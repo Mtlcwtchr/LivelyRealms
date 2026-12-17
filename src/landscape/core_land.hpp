@@ -35,7 +35,10 @@ struct CoreLandOptions {
                                        "moisture", "forest", "marsh"};
     // LR-381: far chunks (levels 1..farNatureMaxLevel) carry the objects of these groups (the trees),
     // so a client draws the far forest as impostors where the landscape stands it
-    int farNatureMaxLevel = 2;
+    // LR-384: 0 by default: each far chunk asking for objects builds whole tiles (ecology and scatter, as
+    // costly as a near chunk) under the land's lock, so the near chunks waited behind them; the far
+    // forest now comes from the coarse cover below
+    int farNatureMaxLevel = 0;
     std::vector<std::string> farGroups{"canopy"};
     // LR-384: chunks of levels 1..farCoverMaxLevel carry a coarse cover (forest, marsh, rock, moisture
     // as eco fields) worked out from the macro land alone, no tile: a client fills the far forest and
