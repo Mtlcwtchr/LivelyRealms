@@ -32,7 +32,7 @@ struct CoreLandOptions {
     // LR-381: the landscape fields a near chunk carries to a client (riffle for foam, litter for drifts,
     // shore, light under crowns...), by name (landscape.hpp fieldName)
     std::vector<std::string> ecoFields{"riffle", "litter", "shore", "light", "dry_bed", "gully", "exposure",
-                                       "moisture", "forest", "marsh"};
+                                       "moisture", "forest", "marsh", "soil"};   // LR-390: soil (the ground under a lone tree on a steep)
     // LR-381: far chunks (levels 1..farNatureMaxLevel) carry the objects of these groups (the trees),
     // so a client draws the far forest as impostors where the landscape stands it
     // LR-384: 0 by default: each far chunk asking for objects builds whole tiles (ecology and scatter, as
@@ -98,6 +98,9 @@ private:
     std::vector<KeepOut> keepOut_;
     CoreLandOptions opt_;
     std::vector<River> network_;
+    // LR-390: the core's biomes as wood and marsh (EcologySettings::biomes) on its grid, blended over the borders
+    void buildBiomeCover();
+    std::shared_ptr<const std::vector<float>> wood_, marsh_;
     std::map<std::pair<int, int>, std::vector<int>> riversByTile_;
     // LR-384: the river segments (a, b, half width) by tile, for the far cover's water mask (lazy)
     struct WaterSeg { P2 a, b; float half; };

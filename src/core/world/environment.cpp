@@ -61,7 +61,12 @@ std::vector<float> rainAlong(const Settings& s, const Fields& f, int di, int dj)
             }
             const double hu = edge ? h : std::max(0.0f, f.height[f.at(ui, uj)]);
             const double rise = std::max(0.0, h - hu);
-            const double lose = std::min(0.6, step / eFold + s.orographic * rise / 450.0);
+            // LR-390: the land gives back what it evaporates, so a lee is drier, not a desert
+            if (s.rainRecycleM > 0.0) {
+                const double back = s.recycleShare * full;
+                if (air < back) air += (back - air) * std::min(1.0, step / s.rainRecycleM);
+            }
+            const double lose = std::min(0.6, step / eFold + s.orographic * rise / std::max(1.0, s.orographicScaleM));
             const double fall = air * lose;
             rain[k] = float(fall / step);
             q[k] = float(air - fall);
@@ -359,21 +364,25 @@ void biomesAndSoils(const Settings& s, Fields& f) {
             } else if (slope > std::max(0.95, talusSoft * 0.85)) {   // bare rock from ~44 degrees: under it, scree and turf
                 b = Biome::rock;
                 so = Soil::rock;
-            } else if (twi > 12.0 && slope < 0.04 && T > -1.0 && P > 600.0) {
+            } else if (twi > s.marshTwi && slope < s.marshSlope && T > -1.0 && P > 600.0) {
                 b = Biome::marsh;
                 so = Soil::peat;
             } else if (T < -0.5) {   // above the tree line
                 b = slope > 0.3 ? Biome::alpine : Biome::tundra;
-            } else if (P < 200.0) {
+            } else if (P < s.steppeRainMm) {
                 b = T > 14.0 ? Biome::desert : Biome::steppe;
-            } else if (P < 380.0) {
+            } else if (P < s.meadowRainMm) {
                 b = T > 12.0 ? Biome::steppe : Biome::meadow;   // a dry north is grassland, not a steppe
+            } else if (T < -0.5 + s.subalpineMeadowC && slope < 0.6) {
+                b = Biome::meadow;   // LR-390: mountain meadows just under the tree line (the pastures over the woods)
+            } else if (s.floodplainSediment > 0.0 && f.sediment[k] > s.floodplainSediment && slope < s.floodplainSlope) {
+                b = Biome::meadow;   // LR-390: a floodplain: flooded each spring, its woods give way to wet meadows
             } else if (T < 6.0) {   // the mountain and northern forest belt: spruce, fir, pine
                 b = Biome::conifer;
             } else {
                 // a warm, drier south is open land with groves (a Mediterranean meadow, the tint says how dry),
                 // not a steppe; the wetter and cooler, the more of it is forest
-                b = P > 600.0 + 25.0 * std::max(0.0, double(T) - 10.0) ? Biome::forest : Biome::meadow;
+                b = P > s.forestRainMm + 25.0 * std::max(0.0, double(T) - 10.0) ? Biome::forest : Biome::meadow;
             }
             if (so == Soil::loam) {
                 if (depth < 0.15) so = Soil::rock;

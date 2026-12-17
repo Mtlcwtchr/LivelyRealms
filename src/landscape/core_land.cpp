@@ -24,6 +24,29 @@ CoreLand::CoreLand(const Settings& s, std::uint32_t seed, std::shared_ptr<const 
                    std::function<float(double, double)> height, std::vector<KeepOut> keepOut, CoreLandOptions o)
     : settings_(s), seed_(seed), core_(std::move(core)), height_(std::move(height)), keepOut_(std::move(keepOut)), opt_(o) {
     buildNetwork();
+    buildBiomeCover();
+}
+
+void CoreLand::buildBiomeCover() {
+    wood_.reset();
+    marsh_.reset();
+    const auto& table = settings_.ecology.biomes;
+    if (!core_ || core_->n < 2 || core_->biome.size() != core_->height.size() || table.empty()) return;
+    const cw::Fields& f = *core_;
+    std::vector<float> wood(f.biome.size(), 1.f), marsh(f.biome.size(), 0.f);
+    for (std::size_t k = 0; k < f.biome.size(); ++k)
+        if (const auto it = table.find(cw::biomeName(f.biome[k])); it != table.end()) {
+            wood[k] = it->second.wood;
+            marsh[k] = it->second.marsh;
+        }
+    // a box blur of about biomeSmoothM (three passes: near a gaussian), so a border is a broad ecotone
+    const int r = std::max(1, int(settings_.ecology.biomeSmoothM / f.cellM / 2.0 + 0.5));
+    for (int pass = 0; pass < 3; ++pass) {
+        detail::boxBlur(wood, f.n, r);
+        detail::boxBlur(marsh, f.n, r);
+    }
+    wood_ = std::make_shared<const std::vector<float>>(std::move(wood));
+    marsh_ = std::make_shared<const std::vector<float>>(std::move(marsh));
 }
 
 float CoreLand::height(double x, double y) const {
@@ -182,6 +205,8 @@ Macro CoreLand::macroFor(int tx, int ty) const {
         };
         m.catchmentM2 = [f](double x, double y) { return f->sample(f->area, x, y); };
         m.tempC = [f](double x, double y) { return f->sample(f->temperature, x, y); };
+        if (wood_) m.wood = [f, w = wood_](double x, double y) { return f->sample(*w, x, y); };
+        if (marsh_) m.marsh = [f, w = marsh_](double x, double y) { return f->sample(*w, x, y); };
     }
     const double ox = double(tx) * opt_.tileM - opt_.marginM, oy = double(ty) * opt_.tileM - opt_.marginM;
     const double side = opt_.tileM + 2.0 * opt_.marginM, pad = 64.0;
@@ -270,12 +295,14 @@ std::array<float, kFieldCount> CoreLand::coverAt(double x, double y, float spaci
     const float lap = (height(x + c, y) + height(x - c, y) + height(x, y + c) + height(x, y - c) - 4 * h) / (c * c);
     const float az = e.sunAzimuthDeg * kPi / 180, alt = e.sunAltitudeDeg * kPi / 180;
     const float sx = std::cos(alt) * std::sin(az), sy = -std::cos(alt) * std::cos(az), sz = std::sin(alt);
-    float twi = 6, tempC = e.tempC;
+    float twi = 6, tempC = e.tempC, wood = 1, biomeMarsh = 0;
     bool water = false;
     if (core_ && core_->n >= 2) {
         const cw::Fields& f = *core_;
         twi = f.sample(f.wetness, x, y);
         tempC = f.sample(f.temperature, x, y);
+        if (wood_) wood = f.sample(*wood_, x, y);
+        if (marsh_) biomeMarsh = f.sample(*marsh_, x, y);
         const int i = std::clamp(int(x / f.cellM + 0.5), 0, f.n - 1), j = std::clamp(int(y / f.cellM + 0.5), 0, f.n - 1);
         const std::size_t k = f.at(i, j);
         water = f.wet(k) && (f.lakeOf[k] >= 0 || f.water[k] <= 0.01f);
@@ -302,7 +329,10 @@ std::array<float, kFieldCount> CoreLand::coverAt(double x, double y, float spaci
     at[int(Field::Soil)] = std::clamp(e.soilBase - e.soilSlope * t + e.soilConcave * lap * c, 0.f, 1.f);
     const float flat = 1 - detail::smoothstep(e.marshSlopeDeg * 0.5f, e.marshSlopeDeg * 1.5f, at[int(Field::Slope)]);
     const float patchM = detail::fbm01({float(x), float(y)}, e.marshPatchScaleM, 3, seed_ ^ e.salt ^ 0x55u);
-    at[int(Field::Marsh)] = water ? 0.f : detail::smoothstep(0.75f, 0.95f, wetTwi) * flat * detail::smoothstep(0.45f, 0.6f, patchM);
+    at[int(Field::Marsh)] = water ? 0.f : std::max(detail::smoothstep(0.75f, 0.95f, wetTwi) * flat * detail::smoothstep(0.45f, 0.6f, patchM),
+                                                   biomeMarsh * (1 - detail::smoothstep(e.marshSlopeDeg, e.marshSlopeDeg * 2.5f, at[int(Field::Slope)])) *
+                                                       detail::smoothstep(0.35f, 0.55f, detail::fbm01({float(x), float(y)}, e.marshPatchScaleM, 3, seed_ ^ e.salt ^ 0x56u)));
+    at[int(Field::Wood)] = wood;
     at[int(Field::Outcrop)] = detail::smoothstep(e.outcropDeg - 4, e.outcropDeg + 6, at[int(Field::Slope)]);
     if (water) {
         at[int(Field::Forest)] = 0;
@@ -310,7 +340,8 @@ std::array<float, kFieldCount> CoreLand::coverAt(double x, double y, float spaci
     }
     const float potential = e.forest.eval(at);
     const float patch = detail::fbm01({float(x), float(y)}, e.forestPatchScaleM, 4, seed_ ^ e.salt ^ 0xF0F0u);
-    const float v = potential * detail::lerp(1.f, std::clamp(patch * 2 - 0.5f, 0.f, 1.f), e.forestPatchWeight);
+    const float open = detail::woodFactor(e.groveScaleM, e.groveLo, e.groveHi, wood, {float(x), float(y)}, seed_ ^ e.salt);
+    const float v = potential * open * detail::lerp(1.f, std::clamp(patch * 2 - 0.5f, 0.f, 1.f), e.forestPatchWeight);
     at[int(Field::Forest)] = detail::smoothstep(e.forestCover - e.forestSoft, e.forestCover + e.forestSoft, v);
     return at;
 }

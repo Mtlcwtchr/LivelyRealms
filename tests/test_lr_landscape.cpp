@@ -631,3 +631,76 @@ TEST(lr_landscape_far_cover_keeps_the_water_bare) {
     CHECK(tried > 0);
     CHECK_EQ(wooded, std::size_t(0));
 }
+
+// LR-390: a core biome of open land (a meadow) keeps groves only: the far cover and a tile's forest follow
+// EcologySettings::biomes, the Wood field carries it
+TEST(lr_landscape_open_biomes_keep_groves_only) {
+    lr::core::world::Settings cs;
+    cs.seed = 5;
+    cs.sizeM = 8000.0;
+    cs.samples = 256;
+    lr::core::world::Fields f = lr::core::world::generate(cs);
+    for (auto& b : f.biome)
+        if (b != lr::core::world::Biome::ocean && b != lr::core::world::Biome::lake) b = lr::core::world::Biome::meadow;
+    auto core = std::make_shared<const lr::core::world::Fields>(std::move(f));
+    Settings closed = fixture(), open = fixture();
+    closed.ecology.biomes.clear();
+    open.ecology.biomes["meadow"] = {0.1f, 0.f};
+    CoreLand a(closed, 5, core, nullptr, {}), b(open, 5, core, nullptr, {});
+    std::size_t land = 0, woodsA = 0, woodsB = 0;
+    float woodMin = 1;
+    for (double y = 100; y < cs.sizeM; y += 97)
+        for (double x = 100; x < cs.sizeM; x += 97) {
+            if (core->sample(core->height, x, y) <= 1.f) continue;
+            ++land;
+            const auto ca = a.coverAt(x, y, 32.f), cb = b.coverAt(x, y, 32.f);
+            woodsA += ca[std::size_t(Field::Forest)] > 0.5f;
+            woodsB += cb[std::size_t(Field::Forest)] > 0.5f;
+            woodMin = std::min(woodMin, cb[std::size_t(Field::Wood)]);
+        }
+    std::printf("  land %zu, woods closed %zu, open %zu, least wood %.2f\n", land, woodsA, woodsB, woodMin);
+    CHECK(land > 100);
+    CHECK(woodsB * 3 < woodsA);   // open land: far fewer stands
+    CHECK(woodsB > 0);            // but groves
+    CHECK(woodMin < 0.15f);
+    // a near tile agrees: its Wood field is the biome's, its forest thinner
+    const auto& ta = a.tile(4, 4, true), &tb = b.tile(4, 4, true);
+    double fa = 0, fb = 0;
+    for (float v : ta.land.fields[int(Field::Forest)]) fa += v;
+    for (float v : tb.land.fields[int(Field::Forest)]) fb += v;
+    std::printf("  tile forest closed %.0f, open %.0f\n", fa, fb);
+    CHECK(fb < fa * 0.6);
+}
+
+// LR-390: a tier needs its ground: with the canopy's group asking for soil, no tree stands where the soil is
+// thinner (bare rock, a steep), while the cover still grows there
+TEST(lr_landscape_tiers_need_their_ground) {
+    lr::core::world::Settings cs;
+    cs.seed = 5;
+    cs.sizeM = 8000.0;
+    cs.samples = 256;
+    auto core = std::make_shared<const lr::core::world::Fields>(lr::core::world::generate(cs));
+    Settings s = fixture();
+    const float minSoil = 0.3f;
+    int canopy = -1;
+    for (std::size_t g = 0; g < s.groups.size(); ++g)
+        if (s.groups[g].id == "canopy") {
+            canopy = int(g);
+            s.groups[g].niche.terms.push_back({Field::Soil, Range{minSoil, 1e30f, 0.f}});
+        }
+    CHECK(canopy >= 0);
+    CoreLand land(s, 5, core, nullptr, {});
+    std::size_t trees = 0, thin = 0;
+    for (int t = 2; t <= 6; t += 2) {
+        const auto& tile = land.tile(t, t, true);
+        for (const Object& o : tile.objects) {
+            if (s.layers[o.layer].group != canopy) continue;
+            ++trees;
+            const P2 local{o.p.x - tile.land.origin.x, o.p.y - tile.land.origin.y};
+            thin += tile.land.fieldsAt(local)[std::size_t(Field::Soil)] < minSoil - 0.02f;
+        }
+    }
+    std::printf("  trees %zu, on thin soil %zu\n", trees, thin);
+    CHECK(trees > 0);
+    CHECK_EQ(thin, std::size_t(0));
+}

@@ -79,4 +79,34 @@ inline float fbm01(P2 p, float scaleM, int octaves, std::uint32_t seed) {
     return 0.5f + 0.5f * terrain_gen::fbm(double(p.x) / scaleM, double(p.y) / scaleM, octaves, false, seed);
 }
 
+// LR-390: a box blur of radius r (cells) over an n x n grid, edges clamped (a running sum: O(n^2) whatever r)
+inline void boxBlur(std::vector<float>& f, int n, int r) {
+    std::vector<float> tmp(f.size());
+    for (int pass = 0; pass < 2; ++pass) {
+        const std::vector<float>& src = pass == 0 ? f : tmp;
+        std::vector<float>& dst = pass == 0 ? tmp : f;
+        for (int line = 0; line < n; ++line) {
+            auto at = [&](int t) {
+                t = std::clamp(t, 0, n - 1);
+                return pass == 0 ? std::size_t(line) * std::size_t(n) + std::size_t(t) : std::size_t(t) * std::size_t(n) + std::size_t(line);
+            };
+            double sum = 0;
+            for (int t = -r; t <= r; ++t) sum += src[at(t)];
+            for (int t = 0; t < n; ++t) {
+                dst[at(t)] = float(sum / double(2 * r + 1));
+                sum += src[at(t + r + 1)] - src[at(t - r)];
+            }
+        }
+    }
+}
+
+// LR-390: the stands' potential on open land (wood < 1): kept in full where wood is 1, else only in groves
+// (where the grove noise is high). World metres `w`.
+inline float woodFactor(float groveScaleM, float groveLo, float groveHi, float wood, P2 w, std::uint32_t seed) {
+    wood = std::clamp(wood, 0.f, 1.f);
+    if (wood >= 1.f) return 1.f;
+    const float grove = smoothstep(groveLo, groveHi, fbm01(w, groveScaleM, 3, seed ^ 0x6A0Fu));
+    return 1.f - (1.f - wood) * (1.f - grove);
+}
+
 } // namespace lr::landscape::detail

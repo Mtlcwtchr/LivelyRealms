@@ -17,7 +17,7 @@ using detail::smoothstep;
 constexpr const char* kFieldNames[kFieldCount] = {
     "elevation_m", "slope_deg", "moisture", "hand_m", "soil", "sun", "forest", "edge",
     "shore", "channel", "riffle", "scree", "outcrop", "marsh", "trail", "water_depth", "temp_c",
-    "dry_bed", "gully", "litter", "exposure", "light"};
+    "dry_bed", "gully", "litter", "exposure", "light", "wood"};
 
 constexpr float kPi = 3.14159265f;
 
@@ -254,7 +254,9 @@ void buildEcology(Landscape& l) {
             const P2 p{float(i) * c, float(j) * c};
             const float potential = e.forest.eval(at);
             const float patch = detail::fbm01({p.x + l.origin.x, p.y + l.origin.y}, e.forestPatchScaleM, 4, l.seed ^ e.salt ^ 0xF0F0u);
-            const float v = potential * detail::lerp(1.f, std::clamp(patch * 2 - 0.5f, 0.f, 1.f), e.forestPatchWeight);
+            const P2 w{p.x + l.origin.x, p.y + l.origin.y};
+            const float open = detail::woodFactor(e.groveScaleM, e.groveLo, e.groveHi, F[int(Field::Wood)][k], w, l.seed ^ e.salt);
+            const float v = potential * open * detail::lerp(1.f, std::clamp(patch * 2 - 0.5f, 0.f, 1.f), e.forestPatchWeight);
             const bool wet = l.lakeId[k] >= 0 || F[int(Field::Channel)][k] > 0.5f;
             forest[k] = wet ? 0.f : smoothstep(e.forestCover - e.forestSoft, e.forestCover + e.forestSoft, v);
         }
@@ -416,6 +418,7 @@ Landscape generate(const Settings& s, std::uint32_t seed, const std::vector<P2>&
     buildRelief(l);
     for (auto& f : l.fields) f.assign(l.ground.heights.size(), 0.f);
     l.fields[int(Field::TempC)].assign(l.ground.heights.size(), s.ecology.tempC);
+    l.fields[int(Field::Wood)].assign(l.ground.heights.size(), 1.f);
     buildHydrology(l);
     buildEcology(l);
     buildTrails(l, pois);
@@ -439,8 +442,31 @@ Landscape generateTile(const Settings& s, std::uint32_t seed, const Macro& m, P2
     for (int j = 0; j < n; ++j)
         for (int i = 0; i < n; ++i)
             temp[idx(n, i, j)] = m.tempC ? m.tempC(double(origin.x) + i * c, double(origin.y) + j * c) : s.ecology.tempC;
+    auto& wood = l.fields[int(Field::Wood)];
+    for (int j = 0; j < n; ++j)
+        for (int i = 0; i < n; ++i)
+            wood[idx(n, i, j)] = m.wood ? m.wood(double(origin.x) + i * c, double(origin.y) + j * c) : 1.f;
     for (const KeepOut& k : m.keepOut) l.keepOut.push_back({{k.c.x - origin.x, k.c.y - origin.y}, k.r});
     buildHydrologyTile(l, m);
+    // LR-390: the biome's wet ground (the core's marsh) on the tile's flats, in patches; the hydrology's
+    // filled hollows stay (buildEcology keeps the larger)
+    if (m.marsh) {
+        const EcologySettings& e = s.ecology;
+        auto& marsh = l.fields[int(Field::Marsh)];
+        for (int j = 1; j + 1 < n; ++j)
+            for (int i = 1; i + 1 < n; ++i) {
+                const double wx = double(origin.x) + i * c, wy = double(origin.y) + j * c;
+                const float bm = m.marsh(wx, wy);
+                if (bm <= 0.f) continue;
+                const float gx = (l.ground.at(i + 1, j) - l.ground.at(i - 1, j)) / (2 * c);
+                const float gy = (l.ground.at(i, j + 1) - l.ground.at(i, j - 1)) / (2 * c);
+                const float slope = std::atan(std::hypot(gx, gy)) * 180 / kPi;
+                const float flat = 1 - detail::smoothstep(e.marshSlopeDeg, e.marshSlopeDeg * 2.5f, slope);
+                const float patch = detail::smoothstep(0.35f, 0.55f, detail::fbm01({float(wx), float(wy)}, e.marshPatchScaleM, 3, seed ^ e.salt ^ 0x56u));
+                const std::size_t k = idx(n, i, j);
+                marsh[k] = std::max(marsh[k], bm * flat * patch);
+            }
+    }
     if (ecology) buildEcology(l);
     return l;
 }

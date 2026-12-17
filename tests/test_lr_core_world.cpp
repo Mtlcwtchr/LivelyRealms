@@ -165,3 +165,31 @@ TEST(core_world_game_world_and_a_dry_village) {
             }
     }
 }
+
+// LR-390: the land gives its evaporation back to the air (a lee is drier, not a desert), and meadows grow
+// where they do in nature: on floodplains and just under the tree line, not only where the rain is short
+TEST(core_world_lee_keeps_rain_and_meadows_grow_on_floodplains) {
+    cw::Settings base = small(5);
+    base.polewardTempC = 12.0;   // a north cold enough for a tree line on the hills
+    cw::Settings recycled = base, meadows = base;
+    recycled.rainRecycleM = 8000.0;
+    recycled.recycleShare = 0.8;
+    meadows.floodplainSediment = 0.3;
+    meadows.subalpineMeadowC = 2.0;
+    const cw::Fields a = cw::generate(base), b = cw::generate(recycled), c = cw::generate(meadows);
+    auto low = [](const cw::Fields& f) {
+        std::vector<float> r;
+        for (std::size_t k = 0; k < f.height.size(); ++k)
+            if (!f.wet(k)) r.push_back(f.rain[k]);
+        std::sort(r.begin(), r.end());
+        return r.empty() ? 0.f : r[r.size() / 20];
+    };
+    auto count = [](const cw::Fields& f) {
+        std::size_t n = 0;
+        for (const cw::Biome x : f.biome) n += x == cw::Biome::meadow;
+        return n;
+    };
+    std::printf("  driest 5%% rain %.0f -> %.0f mm, meadow cells %zu -> %zu\n", low(a), low(b), count(a), count(c));
+    CHECK(low(b) > low(a));
+    CHECK(count(c) > count(a));
+}
