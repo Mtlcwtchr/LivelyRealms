@@ -5,7 +5,7 @@
  "size_m": 32000,
  "samples": 2048,
  "sea_share": 0.45,
- "belt_share": 0.35,
+ "belt_share": 0.43,
  "uplift_mm_yr": 14.0,
  "lowland_uplift": 0.02,
  "k": 7e-06,
