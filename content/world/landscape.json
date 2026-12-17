@@ -1,5 +1,5 @@
 {
- "_doc": "LR-378: осмысленное процедурное окружение (src/landscape). Порядок: relief (геология: поднятие против эрозии потоков, наклон региона, холмы, капли, осыпи) -> hydrology (озёра в котловинах глубже lake_min_depth_m и шире lake_min_area_m2, мелкие ямы -> болото; сток D8, реки от площади водосбора channel_min_km2, ширина/глубина по расходу Q = runoff * площадь: width = width_coef * Q^width_exp, depth = depth_coef * Q^depth_exp; меандры на плоских участках, перекаты/пороги по уклону riffle_slope/rapid_slope; inflow_km2 - реки, втекающие из-за края региона) -> ecology (поля: moisture, hand_m - высота над ближайшим руслом, soil, sun, scree, outcrop, marsh, forest, edge - опушка) -> trails (между поселениями или найденными местами site; дорого в гору, вброд только где мельче ford_max_depth_m) -> groups/layers (расстановка). Ниша = произведение трапеций по полям: {\"поле\": {\"min\", \"max\", \"soft\"}}; поля: elevation_m, slope_deg, moisture, hand_m, soil, sun, forest, edge, shore, channel, riffle, scree, outcrop, marsh, trail, water_depth. Группы идут по порядку (кроны -> подлесок -> валуны -> покров), в группе пуассон-диск с шагом spacing_m, слой выбирается по пригодности; clump/clump_scale_m - куртины одного вида. Основание объекта = самая низкая земля под следом минус sink * высота: ничего не висит. water: no | allow | only. ground - слои покраски земли (вес = weight * ниша). rgb - цвет для превью lr_landscape. Поле temp_c: средняя годовая температура (регион: ecology.temp_c; тайл поверх континента: из ядра мира). art у слоя: {name: вид модели у клиента, height_m: высота модели} - масштаб = высота объекта / height_m; без art клиент слой не рисует. art у земли: вид земли клиента (grass, meadow, forest, marsh, rock, dirt, sand). view: окружение в потоке вида для UE поверх континента ядра (src/landscape/core_land): enabled, tile_m (тайл), margin_m (поля вокруг тайла для бесшовности), creek_q (м3/с: ручьи меньше рек ядра), max_tiles (кэш). LR-381: поля памяти рельефа dry_bed (сухие русла по малому водосбору dry_bed_min_km2), gully (овраги/балки: вогнутый склон круче gully_min_deg), litter (где копится опад и принесённое ветром/водой: впадины, подветренные склоны, сухие русла), exposure (обдуваемые гребни и наветренные склоны, wind_azimuth_deg - откуда дует), light (свет под пологом: в расстановке считается по уже поставленным кронам, shade слоя - сколько света крона забирает). cluster у слоя: процесс Томаса {parent_m, sigma_m, parent_p, strength} - куртины и рощи с плотным центром. near: [{layer, radius_m, gain}] - тяга к уже поставленным соседям (валежник у сухостоя, подрост у родителей), gain<0 - избегание.",
+ "_doc": "LR-378: осмысленное процедурное окружение (src/landscape). Порядок: relief (геология: поднятие против эрозии потоков, наклон региона, холмы, капли, осыпи) -> hydrology (озёра в котловинах глубже lake_min_depth_m и шире lake_min_area_m2, мелкие ямы -> болото; сток D8, реки от площади водосбора channel_min_km2, ширина/глубина по расходу Q = runoff * площадь: width = width_coef * Q^width_exp, depth = depth_coef * Q^depth_exp; меандры на плоских участках, перекаты/пороги по уклону riffle_slope/rapid_slope; inflow_km2 - реки, втекающие из-за края региона) -> ecology (поля: moisture, hand_m - высота над ближайшим руслом, soil, sun, scree, outcrop, marsh, forest, edge - опушка) -> trails (между поселениями или найденными местами site; дорого в гору, вброд только где мельче ford_max_depth_m) -> groups/layers (расстановка). Ниша = произведение трапеций по полям: {\"поле\": {\"min\", \"max\", \"soft\"}}; поля: elevation_m, slope_deg, moisture, hand_m, soil, sun, forest, edge, shore, channel, riffle, scree, outcrop, marsh, trail, water_depth. Группы идут по порядку (кроны -> подлесок -> валуны -> покров), в группе пуассон-диск с шагом spacing_m, слой выбирается по пригодности; clump/clump_scale_m - куртины одного вида. Основание объекта = самая низкая земля под следом минус sink * высота: ничего не висит. water: no | allow | only. ground - слои покраски земли (вес = weight * ниша). rgb - цвет для превью lr_landscape. Поле temp_c: средняя годовая температура (регион: ecology.temp_c; тайл поверх континента: из ядра мира). art у слоя: {name: вид модели у клиента, height_m: высота модели} - масштаб = высота объекта / height_m; без art клиент слой не рисует. art у земли: вид земли клиента (grass, meadow, forest, marsh, rock, dirt, sand). view: окружение в потоке вида для UE поверх континента ядра (src/landscape/core_land): enabled, tile_m (тайл), margin_m (поля вокруг тайла для бесшовности), creek_q (м3/с: ручьи меньше рек ядра), max_tiles (кэш). LR-381: поля памяти рельефа dry_bed (сухие русла по малому водосбору dry_bed_min_km2), gully (овраги/балки: вогнутый склон круче gully_min_deg), litter (где копится опад и принесённое ветром/водой: впадины, подветренные склоны, сухие русла), exposure (обдуваемые гребни и наветренные склоны, wind_azimuth_deg - откуда дует), light (свет под пологом: в расстановке считается по уже поставленным кронам, shade слоя - сколько света крона забирает). cluster у слоя: процесс Томаса {parent_m, sigma_m, parent_p, strength} - куртины и рощи с плотным центром. near: [{layer, radius_m, gain}] - тяга к уже поставленным соседям (валежник у сухостоя, подрост у родителей), gain<0 - избегание. LR-390: groups[].niche — что нужно всем слоям яруса сверх своей ниши (деревьям толща почвы и пологий склон, кустам меньше, траве почти ничего): на голой скале деревья не растут, одиночки только на уступах с землёй. ecology.biomes — что даёт биом макромира (кора) по имени: wood 0..1 (1 — лес смыкается, где позволяет ниша; меньше — открытая земля с рощами по шуму grove_*), marsh 0..1 — мокрая земля на его ровном; biome_smooth_m — ширина перехода между биомами.",
  "relief": {
   "size_m": 2048,
   "cell_m": 4,
@@ -84,11 +84,11 @@
   "forest": {
    "niche": {
     "slope_deg": {
-     "max": 48,
-     "soft": 8
+     "max": 38,
+     "soft": 4
     },
     "soil": {
-     "min": 0.06,
+     "min": 0.2,
      "soft": 0.06
     },
     "moisture": {
@@ -114,7 +114,50 @@
   "wind_azimuth_deg": 270,
   "dry_bed_min_km2": 0.008,
   "gully_min_deg": 10,
-  "canopy_shade": 0.85
+  "canopy_shade": 0.85,
+  "biome_smooth_m": 160,
+  "biomes": {
+   "ocean": {
+    "wood": 0.6
+   },
+   "lake": {
+    "wood": 0.6
+   },
+   "beach": {
+    "wood": 0.3
+   },
+   "marsh": {
+    "wood": 0.35,
+    "marsh": 0.9
+   },
+   "meadow": {
+    "wood": 0.12
+   },
+   "steppe": {
+    "wood": 0.05
+   },
+   "forest": {
+    "wood": 0.9
+   },
+   "conifer": {
+    "wood": 0.95
+   },
+   "tundra": {
+    "wood": 0.05
+   },
+   "alpine": {
+    "wood": 0.05
+   },
+   "rock": {
+    "wood": 0.5
+   },
+   "snow": {
+    "wood": 0.0
+   },
+   "desert": {
+    "wood": 0.0
+   }
+  }
  },
  "trails": {
   "auto_sites": 4,
@@ -161,12 +204,40 @@
   {
    "id": "canopy",
    "spacing_m": 5.0,
-   "density": 1.6
+   "density": 1.6,
+   "niche": {
+    "soil": {
+     "min": 0.22,
+     "soft": 0.06
+    },
+    "slope_deg": {
+     "max": 38,
+     "soft": 4
+    },
+    "outcrop": {
+     "max": 0.3,
+     "soft": 0.2
+    }
+   }
   },
   {
    "id": "understory",
    "spacing_m": 2.6,
-   "density": 1.0
+   "density": 1.0,
+   "niche": {
+    "soil": {
+     "min": 0.1,
+     "soft": 0.05
+    },
+    "slope_deg": {
+     "max": 48,
+     "soft": 4
+    },
+    "outcrop": {
+     "max": 0.6,
+     "soft": 0.2
+    }
+   }
   },
   {
    "id": "boulders",
@@ -176,7 +247,13 @@
   {
    "id": "cover",
    "spacing_m": 1.6,
-   "density": 1.0
+   "density": 1.0,
+   "niche": {
+    "slope_deg": {
+     "max": 65,
+     "soft": 5
+    }
+   }
   }
  ],
  "species_file": "flora/species.json",

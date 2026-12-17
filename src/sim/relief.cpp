@@ -138,6 +138,17 @@ std::shared_ptr<const lr::core::world::Fields> makeCoreWorld(const Json& spec, d
     c.lapseCPerKm = num(spec, "lapse_c_per_km", c.lapseCPerKm);
     c.rainMmYr = num(spec, "rain_mm_yr", c.rainMmYr);
     c.orographic = num(spec, "orographic", c.orographic);
+    c.orographicScaleM = num(spec, "orographic_scale_m", c.orographicScaleM);   // LR-390
+    c.rainRecycleM = num(spec, "rain_recycle_m", c.rainRecycleM);
+    c.recycleShare = num(spec, "recycle_share", c.recycleShare);
+    c.steppeRainMm = num(spec, "steppe_rain_mm", c.steppeRainMm);
+    c.meadowRainMm = num(spec, "meadow_rain_mm", c.meadowRainMm);
+    c.forestRainMm = num(spec, "forest_rain_mm", c.forestRainMm);
+    c.marshTwi = num(spec, "marsh_twi", c.marshTwi);
+    c.marshSlope = num(spec, "marsh_slope", c.marshSlope);
+    c.floodplainSediment = num(spec, "floodplain_sediment_m", c.floodplainSediment);
+    c.floodplainSlope = num(spec, "floodplain_slope", c.floodplainSlope);
+    c.subalpineMeadowC = num(spec, "subalpine_meadow_c", c.subalpineMeadowC);
     c.riverQ = num(spec, "river_q", c.riverQ);
     c.evaporationMmYr = num(spec, "evaporation_mm_yr", c.evaporationMmYr);
     return std::make_shared<const lr::core::world::Fields>(lr::core::world::generate(c));

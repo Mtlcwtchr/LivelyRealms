@@ -252,7 +252,25 @@ Settings settingsFromJson(const Json& j, std::vector<std::string>* errors) {
             get(f, "cover", o.forestCover);
             get(f, "soft", o.forestSoft);
             get(f, "blur", o.forestBlur);
+            get(f, "grove_scale_m", o.groveScaleM);
+            get(f, "grove_lo", o.groveLo);
+            get(f, "grove_hi", o.groveHi);
         }
+        // LR-390: what a macro world's biome lets grow
+        if (e.contains("biomes") && e["biomes"].is_object()) {
+            o.biomes.clear();
+            for (auto it = e["biomes"].begin(); it != e["biomes"].end(); ++it) {
+                if (!it.value().is_object()) {
+                    if (errors) errors->push_back("ecology.biomes." + it.key() + ": not an object");
+                    continue;
+                }
+                EcologySettings::BiomeCover b;
+                get(it.value(), "wood", b.wood);
+                get(it.value(), "marsh", b.marsh);
+                o.biomes[it.key()] = b;
+            }
+        }
+        get(e, "biome_smooth_m", o.biomeSmoothM);
     }
     if (j.contains("trails")) {
         const Json& t = j["trails"];
@@ -274,6 +292,7 @@ Settings settingsFromJson(const Json& j, std::vector<std::string>* errors) {
         get(g, "id", G.id);
         get(g, "spacing_m", G.spacingM);
         get(g, "density", G.density);
+        if (g.contains("niche")) G.niche = niche(g["niche"], "group " + G.id, errors);
         s.groups.push_back(G);
     }
     const Json species = j.value("species", Json::object());
