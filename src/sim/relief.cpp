@@ -126,6 +126,7 @@ std::shared_ptr<const lr::core::world::Fields> makeCoreWorld(const Json& spec, d
     c.beltShare = num(spec, "belt_share", c.beltShare);
     c.upliftMmYr = num(spec, "uplift_mm_yr", c.upliftMmYr);
     c.lowlandUplift = num(spec, "lowland_uplift", c.lowlandUplift);
+    c.foothills = num(spec, "foothills", c.foothills);
     c.k = num(spec, "k", c.k);
     c.m = num(spec, "m", c.m);
     c.kd = num(spec, "kd", c.kd);
