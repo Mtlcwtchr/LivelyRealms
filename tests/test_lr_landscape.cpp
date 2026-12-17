@@ -653,6 +653,7 @@ TEST(lr_landscape_ground_has_no_facets) {
     }
     CHECK(lines > 10);
     CHECK(worst < 0.05f);
+}
 
 // LR-390: a core biome of open land (a meadow) keeps groves only: the far cover and a tile's forest follow
 // EcologySettings::biomes, the Wood field carries it
