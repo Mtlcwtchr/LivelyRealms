@@ -47,6 +47,10 @@ struct Relief {
     // LR-385: 0 = Catmull-Rom through the grid's points, 1 = a cubic B-spline (C2: no crease on a crest
     // one cell wide, the core's eroded ridges read round instead of faceted at its 16 m cells)
     double crestSmooth = 0.0;
+    // LR-392 (owner: the rocks too smooth, licked): on the core's steep ground the beds' ledges and chips: the
+    // height steps up in benches of ledgeStepM (a bench flatter, a riser steeper, its line wandering), with ridged
+    // chips of chipM on the risers, from fromDeg of the core's own slope, in full at fullDeg (none on the gentle)
+    double ledgeStepM = 0.0, ledgeChipM = 0.0, ledgeFromDeg = 22.0, ledgeFullDeg = 34.0;
     std::uint32_t seed = 1;
     std::vector<ReliefFlat> flats;
 
