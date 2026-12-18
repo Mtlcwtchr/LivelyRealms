@@ -345,7 +345,7 @@ struct FarObject {
     float height = 0, yaw = 0, rank = 0;
 };
 void farObjects(const Settings& s, std::uint32_t seed, const std::string& group, double x0, double y0, double x1,
-                double y1, float keep, const std::function<std::array<float, kFieldCount>(double, double)>& fields,
+                double y1, float keep, float cellM, const std::function<std::array<float, kFieldCount>(double, double)>& fields,
                 std::vector<FarObject>& out);
 Rect wholeRegion(const Landscape& l);
 

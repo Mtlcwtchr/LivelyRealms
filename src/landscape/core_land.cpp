@@ -347,27 +347,10 @@ std::array<float, kFieldCount> CoreLand::coverAt(double x, double y, float spaci
 }
 
 void CoreLand::farTreesIn(double x0, double y0, double x1, double y1, float keep, std::vector<FarObject>& out) {
-    // the cover on a grid of ~64 x 64 cells over the rect (8 m at the finest), bilinear between: coverAt is costly
-    // (heights, the water near), a far chunk's candidates are tens of thousands (each alone took seconds a chunk)
-    const double cell = std::max(8.0, std::max(x1 - x0, y1 - y0) / 64.0);
-    const int nx = int(std::ceil((x1 - x0) / cell)) + 1, ny = int(std::ceil((y1 - y0) / cell)) + 1;
-    std::vector<std::array<float, kFieldCount>> grid(std::size_t(nx) * std::size_t(ny));
-    for (int j = 0; j < ny; ++j)
-        for (int i = 0; i < nx; ++i) grid[std::size_t(j) * std::size_t(nx) + std::size_t(i)] = coverAt(x0 + i * cell, y0 + j * cell, float(cell));
-    auto at = [&](double x, double y) {
-        const double fx = std::clamp((x - x0) / cell, 0.0, double(nx - 1)), fy = std::clamp((y - y0) / cell, 0.0, double(ny - 1));
-        const int i = std::min(int(fx), nx - 2 < 0 ? 0 : nx - 2), j = std::min(int(fy), ny - 2 < 0 ? 0 : ny - 2);
-        const float tx = float(fx - i), ty = float(fy - j);
-        const auto& a = grid[std::size_t(j) * std::size_t(nx) + std::size_t(i)];
-        const auto& b = grid[std::size_t(j) * std::size_t(nx) + std::size_t(std::min(i + 1, nx - 1))];
-        const auto& c = grid[std::size_t(std::min(j + 1, ny - 1)) * std::size_t(nx) + std::size_t(i)];
-        const auto& d = grid[std::size_t(std::min(j + 1, ny - 1)) * std::size_t(nx) + std::size_t(std::min(i + 1, nx - 1))];
-        std::array<float, kFieldCount> f{};
-        for (int k = 0; k < kFieldCount; ++k)
-            f[std::size_t(k)] = (a[std::size_t(k)] * (1 - tx) + b[std::size_t(k)] * tx) * (1 - ty) + (c[std::size_t(k)] * (1 - tx) + d[std::size_t(k)] * tx) * ty;
-        return f;
-    };
-    for (const std::string& g : opt_.farGroups) farObjects(settings_, seed_, g, x0, y0, x1, y1, keep, at, out);
+    // the cover and the niches on ~64 x 64 cells over the rect (8 m at the finest; farObjects): coverAt is costly
+    const float cell = float(std::max(8.0, std::max(x1 - x0, y1 - y0) / 64.0));
+    for (const std::string& g : opt_.farGroups)
+        farObjects(settings_, seed_, g, x0, y0, x1, y1, keep, cell, [this, cell](double x, double y) { return coverAt(x, y, cell); }, out);
     // none on a settlement's ground (its own nature stands there)
     if (!keepOut_.empty())
         out.erase(std::remove_if(out.begin(), out.end(), [this](const FarObject& o) { return keptOut(o.x, o.y); }), out.end());
