@@ -727,3 +727,111 @@ TEST(lr_landscape_tiers_need_their_ground) {
     CHECK(trees > 0);
     CHECK_EQ(thin, std::size_t(0));
 }
+
+// LR-394: the steep's rock: a cliff stands only on the steep, a ledge on a break, every steep cell has rock by it
+// (no bare stretched slope), and no tree or bush stands in a rock (the rock is placed first)
+TEST(lr_landscape_cliffs_stand_on_the_steep_and_cover_it) {
+    const Landscape& l = land();
+    const int cliff = layerOf(l, "cliff"), ledge = layerOf(l, "ledge");
+    CHECK(cliff >= 0);
+    CHECK(ledge >= 0);
+    std::vector<const Object*> rock;
+    int offSteep = 0, offBreak = 0;
+    for (const Object& o : objects()) {
+        if (o.layer != cliff && o.layer != ledge) continue;
+        rock.push_back(&o);
+        const float slope = l.fieldsAt(o.p)[std::size_t(Field::Slope)];
+        if (o.layer == cliff && slope < 35.f) ++offSteep;
+        if (o.layer == ledge && (slope < 27.f || slope > 46.f)) ++offBreak;
+    }
+    const Rect r = wholeRegion(l);
+    int steep = 0, bare = 0;
+    for (float y = r.y0 + 12; y < r.y1 - 12; y += 4)
+        for (float x = r.x0 + 12; x < r.x1 - 12; x += 4) {
+            const P2 p{x, y};
+            if (l.fieldsAt(p)[std::size_t(Field::Slope)] < 45.f || l.waterAt(p)) continue;
+            ++steep;
+            bool by = false;
+            for (const Object* o : rock)
+                if (std::hypot(o->p.x - p.x, o->p.y - p.y) < 9.f) { by = true; break; }
+            bare += !by;
+        }
+    int inRock = 0;
+    for (const Object& o : objects()) {
+        const int g = l.settings.layers[o.layer].group;
+        if (l.settings.groups[std::size_t(g)].id != "canopy" && l.settings.groups[std::size_t(g)].id != "understory") continue;
+        for (const Object* c : rock)
+            if (std::hypot(c->p.x - o.p.x, c->p.y - o.p.y) < c->radius) { ++inRock; break; }
+    }
+    std::printf("  rock %zu, steep cells %d, bare %d, plants in rock %d\n", rock.size(), steep, bare, inRock);
+    CHECK(!rock.empty());
+    CHECK(steep > 20);
+    CHECK_EQ(offSteep, 0);
+    CHECK_EQ(offBreak, 0);
+    CHECK(bare * 10 <= steep);   // nine steep cells in ten have rock within 9 m
+    CHECK_EQ(inRock, 0);
+}
+
+// LR-394: the game's own landscape (content/world/landscape.json) on a core world: its cliffs on the steep only,
+// the steep never bare, no plant in a rock, no rock's foot over air
+TEST(lr_content_landscape_cliffs_cover_the_steep) {
+    std::vector<std::string> errors;
+    const Settings s = settingsFromJson(readSettingsJson(std::string(LR_SIM_SOURCE_DIR) + "/content/world/landscape.json", &errors), &errors);
+    for (const auto& e : errors) std::printf("  landscape.json: %s\n", e.c_str());
+    CHECK(errors.empty());
+    lr::core::world::Settings cs;
+    cs.seed = 7;
+    cs.sizeM = 8000.0;
+    cs.samples = 256;
+    auto core = std::make_shared<const lr::core::world::Fields>(lr::core::world::generate(cs));
+    CoreLand land(s, 7, core, nullptr, {});
+    int cliff = -1, ledge = -1;
+    for (std::size_t k = 0; k < s.layers.size(); ++k) {
+        if (s.layers[k].id == "cliff") cliff = int(k);
+        if (s.layers[k].id == "ledge") ledge = int(k);
+    }
+    CHECK(cliff >= 0 && ledge >= 0);
+    std::size_t rocks = 0, steep = 0, bare = 0, inRock = 0, floating = 0, offSteep = 0;
+    for (int t = 1; t <= 7; t += 2) {
+        const auto& tile = land.tile(t, t, true);
+        const Landscape& l = tile.land;
+        auto local = [&](P2 p) { return P2{p.x - l.origin.x, p.y - l.origin.y}; };
+        std::vector<const Object*> rock;
+        float x0 = 1e30f, y0 = 1e30f, x1 = -1e30f, y1 = -1e30f;
+        for (const Object& o : tile.objects) {
+            x0 = std::min(x0, o.p.x), y0 = std::min(y0, o.p.y), x1 = std::max(x1, o.p.x), y1 = std::max(y1, o.p.y);
+            if (int(o.layer) != cliff && int(o.layer) != ledge) continue;
+            rock.push_back(&o);
+            const P2 lp = local(o.p);
+            if (int(o.layer) == cliff && l.fieldsAt(lp)[std::size_t(Field::Slope)] < 35.f) ++offSteep;
+            for (int q = 0; q < 16; ++q) {
+                const float a = float(q) * 0.3926991f;
+                if (l.groundAt({lp.x + std::cos(a) * o.radius, lp.y + std::sin(a) * o.radius}) < o.z - 1e-3f) { ++floating; break; }
+            }
+        }
+        rocks += rock.size();
+        for (const Object& o : tile.objects) {
+            const int g = s.layers[o.layer].group;
+            if (s.groups[std::size_t(g)].id != "canopy" && s.groups[std::size_t(g)].id != "understory") continue;
+            for (const Object* c : rock)
+                if (std::hypot(c->p.x - o.p.x, c->p.y - o.p.y) < c->radius) { ++inRock; break; }
+        }
+        for (float y = y0 + 16; y < y1 - 16; y += 4)
+            for (float x = x0 + 16; x < x1 - 16; x += 4) {
+                const P2 lp = local({x, y});
+                if (l.fieldsAt(lp)[std::size_t(Field::Slope)] < 45.f || l.waterAt(lp)) continue;
+                ++steep;
+                bool by = false;
+                for (const Object* o : rock)
+                    if (std::hypot(o->p.x - x, o->p.y - y) < 9.f) { by = true; break; }
+                bare += !by;
+            }
+    }
+    std::printf("  rocks %zu, steep cells %zu, bare %zu, plants in rock %zu, floating %zu, cliffs off the steep %zu\n",
+                rocks, steep, bare, inRock, floating, offSteep);
+    CHECK(rocks > 0);
+    CHECK(bare * 10 <= steep);
+    CHECK_EQ(inRock, std::size_t(0));
+    CHECK_EQ(floating, std::size_t(0));
+    CHECK_EQ(offSteep, std::size_t(0));
+}
