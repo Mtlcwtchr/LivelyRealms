@@ -343,11 +343,12 @@ inline std::string encodeChunk(const Chunk& c) {
         b.var(c.natureArt.size());
         for (const auto& s : c.natureArt) b.str(s);
         b.var(c.nature.size());
-        const float span = c.sizeM();
+        // LR-393: steps of 2^level cm from the corner: u16 holds the span at every level (1 cm alone wrapped past
+        // 655 m: a far chunk of level 4+ folded its trees into its first 655 m - square woods and bare strips)
+        const float unit = float(1u << c.level) / 100.0f, span = c.sizeM();
         for (const auto& t : c.nature) {
             b.var(t.art);
-            // centimetres from the corner (level 0, and far trees up to level 2): u16 holds 655 m
-            auto cm = [span](float v) { return std::uint16_t(v < 0 ? 0 : v > span ? span * 100.0f : v * 100.0f + 0.5f); };
+            auto cm = [span, unit](float v) { const float q = (v < 0 ? 0 : v > span ? span : v) / unit + 0.5f; return std::uint16_t(q > 65535.0f ? 65535 : q); };
             b.u16(cm(t.x));
             b.u16(cm(t.y));
             const float s = t.scale * 64.0f + 0.5f;
@@ -455,8 +456,8 @@ inline bool decodeChunk(const std::uint8_t* p, std::size_t n, Chunk& c) {
             c.nature.resize(s.count(7));
             for (auto& t : c.nature) {
                 t.art = std::uint32_t(s.var());
-                t.x = float(s.u16()) / 100.0f;
-                t.y = float(s.u16()) / 100.0f;
+                t.x = float(s.u16()) * float(1u << c.level) / 100.0f;   // (LR-393: 2^level cm a step)
+                t.y = float(s.u16()) * float(1u << c.level) / 100.0f;
                 t.scale = float(s.u8()) / 64.0f;
                 t.flags = s.u8();
                 if (t.art >= c.natureArt.size()) return false;
