@@ -137,10 +137,10 @@
     "wood": 0.05
    },
    "forest": {
-    "wood": 0.9
+    "wood": 0.72
    },
    "conifer": {
-    "wood": 0.95
+    "wood": 0.78
    },
    "tundra": {
     "wood": 0.05
@@ -1176,6 +1176,10 @@
     "outcrop": {
      "min": 0.5,
      "soft": 0.2
+    },
+    "slope_deg": {
+     "max": 30,
+     "soft": 4
     }
    },
    "weight": 0.8,
@@ -1273,6 +1277,10 @@
     "scree": {
      "min": 0.25,
      "soft": 0.2
+    },
+    "slope_deg": {
+     "max": 32,
+     "soft": 4
     }
    },
    "weight": 1.0,
@@ -1691,6 +1699,10 @@
     "soil": {
      "max": 0.45,
      "soft": 0.15
+    },
+    "slope_deg": {
+     "max": 30,
+     "soft": 4
     }
    },
    "weight": 0.3,
