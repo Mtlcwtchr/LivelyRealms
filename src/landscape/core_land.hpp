@@ -44,6 +44,8 @@ struct CoreLandOptions {
     // grove (flag 16) or stand (flag 32) round it as its keep falls under farGroveKeep / farStandKeep
     int farNatureMaxLevel = 0;
     std::vector<std::string> farGroups{"canopy"};
+    // LR-393: the coarsest level a far group still goes to (the small things are a few pixels sooner); none named: all
+    std::map<std::string, int> farGroupMaxLevel;
     std::vector<float> farKeep{1.f, 1.f, 1.f, 1.f, 0.5f, 1.f / 12};
     float farGroveKeep = 0.1f, farStandKeep = 0.f;
     // LR-384: chunks of levels 1..farCoverMaxLevel carry a coarse cover (forest, marsh, rock, moisture
@@ -83,7 +85,7 @@ public:
     // Elevation, Slope, Moisture, Soil, Sun, TempC, Marsh, Outcrop, Forest.
     std::array<float, kFieldCount> coverAt(double x, double y, float spacingM);
     // LR-393: the far trees of a rect (world metres), keep of them (farObjects on coverAt; no tile built)
-    void farTreesIn(double x0, double y0, double x1, double y1, float keep, std::vector<FarObject>& out);
+    void farTreesIn(double x0, double y0, double x1, double y1, float keep, std::vector<FarObject>& out, int level = 1);
     // The strongest ground layer at a place (settings.ground index).
     int groundLayerAt(double x, double y);
     // The objects whose position lies in [x0, x1) x [y0, y1), world metres.

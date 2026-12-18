@@ -846,6 +846,8 @@ void serveView(App& a, Reply& s, const std::string& path) {
                     if (v.contains("eco_fields")) a.viewLandOptions.ecoFields = v["eco_fields"].get<std::vector<std::string>>();
                     a.viewLandOptions.farNatureMaxLevel = v.value("far_nature_max_level", a.viewLandOptions.farNatureMaxLevel);
                     if (v.contains("far_groups")) a.viewLandOptions.farGroups = v["far_groups"].get<std::vector<std::string>>();
+                    if (v.contains("far_group_max_level"))
+                        a.viewLandOptions.farGroupMaxLevel = v["far_group_max_level"].get<std::map<std::string, int>>();
                     if (v.contains("far_keep")) a.viewLandOptions.farKeep = v["far_keep"].get<std::vector<float>>();
                     a.viewLandOptions.farGroveKeep = v.value("far_grove_keep", a.viewLandOptions.farGroveKeep);
                     a.viewLandOptions.farStandKeep = v.value("far_stand_keep", a.viewLandOptions.farStandKeep);

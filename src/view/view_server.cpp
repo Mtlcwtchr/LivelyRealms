@@ -276,7 +276,7 @@ Chunk ViewServer::buildChunk(const World& w, const LandRules& rules, int level, 
         const int span = kChunkCells * step;
         const auto& keeps = opt.farKeep;
         const float keep = keeps.empty() ? 1.f : keeps[std::size_t(std::min<int>(level, int(keeps.size())) - 1)];
-        land->farTreesIn(double(x0), double(y0), double(x0 + span), double(y0 + span), keep, objs);
+        land->farTreesIn(double(x0), double(y0), double(x0 + span), double(y0 + span), keep, objs, level);
         const std::uint8_t lump = keep <= opt.farStandKeep ? 32 : keep <= opt.farGroveKeep ? 16 : 0;
         const auto& layers = land->settings().layers;
         for (const landscape::FarObject& o : objs) {
@@ -293,6 +293,37 @@ Chunk ViewServer::buildChunk(const World& w, const LandRules& rules, int level, 
             t.flags = std::uint8_t(4 | 8 | lump | ((std::uint32_t(o.yaw * 1000.f) & 1) ? 1 : 0));
             c.nature.push_back(t);
         }
+        // LR-393 (owner: the start's ground went bald flying off): a settlement's ground has no scatter trees, its
+        // own are the sim's (level 0 above): the far chunk shows those too, the same keep by a stable rank
+        if (rules.nature)
+            for (const landscape::KeepOut& k : land->keepOut()) {
+                if (k.c.x + k.r < x0 || k.c.y + k.r < y0 || k.c.x - k.r > x0 + span || k.c.y - k.r > y0 + span) continue;
+                const int a0 = int(std::floor(std::max<double>(x0, k.c.x - k.r) / kChunkCells));
+                const int a1 = int(std::floor(std::min<double>(x0 + span, k.c.x + k.r) / kChunkCells));
+                const int b0 = int(std::floor(std::max<double>(y0, k.c.y - k.r) / kChunkCells));
+                const int b1 = int(std::floor(std::min<double>(y0 + span, k.c.y + k.r) / kChunkCells));
+                for (int b = b0; b <= b1; ++b)
+                    for (int a = a0; a <= a1; ++a) {
+                        const auto gone = sim::natureGoneIn(w, a * kChunkCells, b * kChunkCells, (a + 1) * kChunkCells, (b + 1) * kChunkCells);
+                        for (const auto& d : rules.nature->chunkDecor(w, a, b)) {
+                            if (!d.art || !land->keptOut(d.x, d.y) || d.scale < 0.35f) continue;
+                            if (d.x < x0 || d.y < y0 || d.x >= x0 + span || d.y >= y0 + span) continue;
+                            bool isGone = false;
+                            for (const auto& g : gone) isGone = isGone || (std::fabs(g.x - d.x) < 0.05 && std::fabs(g.y - d.y) < 0.05);
+                            if (isGone) continue;
+                            const std::uint32_t h = std::uint32_t(std::lround(d.x * 4)) * 73856093u ^ std::uint32_t(std::lround(d.y * 4)) * 19349663u;
+                            if (float(h % 65536u) / 65536.f >= keep) continue;
+                            const auto [it, added] = artIds.emplace(*d.art, std::uint32_t(c.natureArt.size()));
+                            if (added) c.natureArt.push_back(*d.art);
+                            NatureItem t;
+                            t.art = it->second;
+                            t.x = d.x - float(x0), t.y = d.y - float(y0);
+                            t.scale = d.scale;
+                            t.flags = std::uint8_t(8 | lump | (d.flip ? 1 : 0) | (d.snow ? 2 : 0));
+                            c.nature.push_back(t);
+                        }
+                    }
+            }
     }
     if (level == 0 && land) {
         // LR-378: every plant and stone of the landscape here; a model kind per layer (art), its
