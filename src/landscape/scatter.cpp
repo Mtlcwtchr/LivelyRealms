@@ -280,3 +280,87 @@ std::vector<Object> scatter(const Landscape& l, const Rect& r) {
 }
 
 } // namespace lr::landscape
+
+namespace lr::landscape {
+
+void farObjects(const Settings& s, std::uint32_t seed, const std::string& group, double x0, double y0, double x1,
+                double y1, float keep, const std::function<std::array<float, kFieldCount>(double, double)>& fields,
+                std::vector<FarObject>& out) {
+    if (keep <= 0) return;
+    for (std::size_t gi = 0; gi < s.groups.size(); ++gi) {
+        const Group& G = s.groups[gi];
+        if (G.id != group) continue;
+        const float sp = std::max(0.25f, G.spacingM);
+        std::vector<int> layers;
+        for (std::size_t li = 0; li < s.layers.size(); ++li)
+            if (s.layers[li].group == int(gi)) layers.push_back(int(li));
+        if (layers.empty()) return;
+        const std::uint32_t gs = seed ^ detail::hashStr(G.id);
+        auto posOf = [&](int i, int j) {
+            const std::uint32_t h0 = detail::hash(gs, i, j, 1);
+            return std::make_pair((double(i) + detail::unit(h0)) * sp, (double(j) + detail::unit(detail::mix32(h0 ^ 0xA5A5u))) * sp);
+        };
+        const int i0 = int(std::floor(x0 / sp)) - 1, i1 = int(std::floor(x1 / sp)) + 1;
+        const int j0 = int(std::floor(y0 / sp)) - 1, j1 = int(std::floor(y1 / sp)) + 1;
+        for (int j = j0; j <= j1; ++j)
+            for (int i = i0; i <= i1; ++i) {
+                // the rank first (a hash): the far view looks at the kept share only
+                const float rank = detail::unit(detail::hash(gs, i, j, 6));
+                if (rank >= keep) continue;
+                const auto [wx, wy] = posOf(i, j);
+                if (wx < x0 || wy < y0 || wx >= x1 || wy >= y1) continue;
+                std::array<float, kFieldCount> f = fields(wx, wy);
+                f[int(Field::Light)] = f[int(Field::Sun)];
+                const float tier = G.niche.terms.empty() ? 1.f : G.niche.eval(f);
+                if (tier <= 0.f) continue;
+                const P2 wp{float(wx), float(wy)};
+                float sum = 0;
+                std::array<float, 64> fit{};
+                for (std::size_t q = 0; q < layers.size() && q < fit.size(); ++q) {
+                    const Layer& L = s.layers[std::size_t(layers[q])];
+                    float v = L.weight * tier * L.niche.eval(f);
+                    if (v > 0) v *= clumpAt(L, wp, seed);
+                    fit[q] = std::max(0.f, v);
+                    sum += fit[q];
+                }
+                const float accept = std::clamp(sum, 0.f, 1.f) * G.density;
+                if (detail::unit(detail::hash(gs, i, j, 3)) >= accept) continue;
+                // the Poisson thinning: a neighbour closer than the spacing with a higher priority, taken as kept
+                // as likely as this one (its own ground is about the same)
+                const float prio = detail::unit(detail::hash(gs, i, j, 2));
+                bool beaten = false;
+                for (int dj = -1; dj <= 1 && !beaten; ++dj)
+                    for (int di = -1; di <= 1 && !beaten; ++di) {
+                        if (!di && !dj) continue;
+                        if (detail::unit(detail::hash(gs, i + di, j + dj, 2)) <= prio) continue;
+                        if (detail::unit(detail::hash(gs, i + di, j + dj, 3)) >= accept) continue;
+                        const auto [nx, ny] = posOf(i + di, j + dj);
+                        if (std::hypot(nx - wx, ny - wy) < sp) beaten = true;
+                    }
+                if (beaten) continue;
+                int layer = layers.back();
+                float lfit = 0;
+                float pick = detail::unit(detail::hash(gs, i, j, 4)) * sum;
+                for (std::size_t q = 0; q < layers.size() && q < fit.size(); ++q) {
+                    if (pick < fit[q] || q + 1 == layers.size()) {
+                        layer = layers[q];
+                        lfit = fit[q] / std::max(1e-6f, s.layers[std::size_t(layers[q])].weight);
+                        break;
+                    }
+                    pick -= fit[q];
+                }
+                const Layer& L = s.layers[std::size_t(layer)];
+                const std::uint32_t hs = detail::hash(gs, i, j, 5);
+                FarObject o;
+                o.layer = std::uint16_t(layer);
+                o.x = wx, o.y = wy;
+                o.height = detail::lerp(L.heightMin, L.heightMax, detail::unit(hs)) * (0.7f + 0.3f * std::clamp(lfit, 0.f, 1.f));
+                o.yaw = detail::unit(detail::mix32(hs)) * 6.2831853f;
+                o.rank = rank;
+                out.push_back(o);
+            }
+        return;
+    }
+}
+
+} // namespace lr::landscape

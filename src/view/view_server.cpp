@@ -261,7 +261,7 @@ Chunk ViewServer::buildChunk(const World& w, const LandRules& rules, int level, 
                         std::uint8_t(std::clamp(at[std::size_t(fs[n])], 0.0f, 1.0f) * 255.0f + 0.5f);
             }
     }
-    if (land && level >= 1 && level <= std::min(land->options().farNatureMaxLevel, kLandscapeMaxLevel)) {
+    if (land && level >= 1 && level <= land->options().farNatureMaxLevel) {   // LR-393: past the cut land too (no tile)
         // LR-381: the far forest: only the groups named far (the trees), flag 8 = far; a client draws them
         // as impostors. The sim's own nature (settlements) stays near.
         const auto& opt = land->options();
@@ -269,12 +269,17 @@ Chunk ViewServer::buildChunk(const World& w, const LandRules& rules, int level, 
         std::vector<bool> far(groups.size(), false);
         for (std::size_t g = 0; g < groups.size(); ++g)
             far[g] = std::find(opt.farGroups.begin(), opt.farGroups.end(), groups[g].id) != opt.farGroups.end();
+        // LR-393: the near trees themselves (the scatter's candidates on the coarse cover, no tile), a stable
+        // share of them by the level: a coarser chunk shows some of the finer one's, never others
         std::map<std::string, std::uint32_t> artIds;
-        std::vector<landscape::Object> objs;
+        std::vector<landscape::FarObject> objs;
         const int span = kChunkCells * step;
-        land->objectsIn(x0, y0, x0 + span, y0 + span, objs);
+        const auto& keeps = opt.farKeep;
+        const float keep = keeps.empty() ? 1.f : keeps[std::size_t(std::min<int>(level, int(keeps.size())) - 1)];
+        land->farTreesIn(double(x0), double(y0), double(x0 + span), double(y0 + span), keep, objs);
+        const std::uint8_t lump = keep <= opt.farStandKeep ? 32 : keep <= opt.farGroveKeep ? 16 : 0;
         const auto& layers = land->settings().layers;
-        for (const landscape::Object& o : objs) {
+        for (const landscape::FarObject& o : objs) {
             const landscape::Layer& L = layers[o.layer];
             if (L.art.empty() || L.group < 0 || !far[std::size_t(L.group)]) continue;
             const float scale = L.artHeightM > 0 ? o.height / L.artHeightM : 1.0f;
@@ -283,9 +288,9 @@ Chunk ViewServer::buildChunk(const World& w, const LandRules& rules, int level, 
             if (added) c.natureArt.push_back(L.art);
             NatureItem t;
             t.art = it->second;
-            t.x = o.p.x - float(x0), t.y = o.p.y - float(y0);
+            t.x = float(o.x - double(x0)), t.y = float(o.y - double(y0));
             t.scale = std::min(scale, 2.5f);
-            t.flags = std::uint8_t(4 | 8 | ((std::uint32_t(o.yaw * 1000.f) & 1) ? 1 : 0));
+            t.flags = std::uint8_t(4 | 8 | lump | ((std::uint32_t(o.yaw * 1000.f) & 1) ? 1 : 0));
             c.nature.push_back(t);
         }
     }

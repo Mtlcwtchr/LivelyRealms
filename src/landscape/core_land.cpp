@@ -346,6 +346,14 @@ std::array<float, kFieldCount> CoreLand::coverAt(double x, double y, float spaci
     return at;
 }
 
+void CoreLand::farTreesIn(double x0, double y0, double x1, double y1, float keep, std::vector<FarObject>& out) {
+    for (const std::string& g : opt_.farGroups)
+        farObjects(settings_, seed_, g, x0, y0, x1, y1, keep, [this](double x, double y) { return coverAt(x, y, 8.f); }, out);
+    // none on a settlement's ground (its own nature stands there)
+    if (!keepOut_.empty())
+        out.erase(std::remove_if(out.begin(), out.end(), [this](const FarObject& o) { return keptOut(o.x, o.y); }), out.end());
+}
+
 bool CoreLand::keptOut(double x, double y) const {
     for (const KeepOut& k : keepOut_)
         if (std::hypot(x - k.c.x, y - k.c.y) < k.r) return true;

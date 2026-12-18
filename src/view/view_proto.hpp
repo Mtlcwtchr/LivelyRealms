@@ -74,7 +74,8 @@ struct NatureItem {
     std::uint32_t art = 0;     // index into Chunk::natureArt
     float x = 0, y = 0;        // metres from the chunk's corner
     float scale = 1;
-    std::uint8_t flags = 0;    // 1 flip, 2 snow, 4 landscape kind, 8 far (LR-381: a far chunk's tree)
+    std::uint8_t flags = 0;    // 1 flip, 2 snow, 4 landscape kind, 8 far (LR-381: a far chunk's tree);
+                               // LR-393: 16 a far tree standing for its grove, 32 for its stand (a far chunk's keep)
 };
 
 // LR-364: the core's world at a point (src/core/world): water, biome, soil, climate

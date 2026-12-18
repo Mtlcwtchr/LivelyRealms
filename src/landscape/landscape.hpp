@@ -333,6 +333,20 @@ Landscape generate(const Settings& s, std::uint32_t seed, const std::vector<P2>&
 // Every object whose position falls in `r`, each on the ground; the same objects as the same
 // rect of a scatter over the whole region.
 std::vector<Object> scatter(const Landscape& l, const Rect& r);
+
+// LR-393: a group's objects (the trees) over a world rect without a tile: the scatter's own candidates (the
+// same cells, positions, hashes, layers and heights) judged by `fields` (a coarse sampler: CoreLand::coverAt),
+// the Poisson neighbours by their priority (their own fit taken as this one's), the crowns' shade left out.
+// Thinned by a stable rank: keep k returns those with rank < k, so a smaller keep is a subset of a larger one
+// (a far view coarser than a near one shows some of the same trees, never others).
+struct FarObject {
+    std::uint16_t layer = 0;
+    double x = 0, y = 0;   // world metres
+    float height = 0, yaw = 0, rank = 0;
+};
+void farObjects(const Settings& s, std::uint32_t seed, const std::string& group, double x0, double y0, double x1,
+                double y1, float keep, const std::function<std::array<float, kFieldCount>(double, double)>& fields,
+                std::vector<FarObject>& out);
 Rect wholeRegion(const Landscape& l);
 
 // Ground layer weights at p (sum 1), in settings.ground order.
