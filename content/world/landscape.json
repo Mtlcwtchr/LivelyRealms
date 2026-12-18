@@ -2247,9 +2247,9 @@
   "margin_m": 96,
   "creek_q": 0.02,
   "max_tiles": 64,
-  "far_nature_max_level": 8,
-  "far_keep": [1.0, 1.0, 1.0, 0.5, 0.25, 0.125, 0.0625, 0.0156],
-  "far_grove_keep": 0.07,
-  "far_stand_keep": 0.02
+  "far_nature_max_level": 6,
+  "far_keep": [1.0, 1.0, 1.0, 1.0, 0.5, 0.0833],
+  "far_grove_keep": 0.1,
+  "far_stand_keep": 0.0
  }
 }

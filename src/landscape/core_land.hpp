@@ -44,8 +44,8 @@ struct CoreLandOptions {
     // grove (flag 16) or stand (flag 32) round it as its keep falls under farGroveKeep / farStandKeep
     int farNatureMaxLevel = 0;
     std::vector<std::string> farGroups{"canopy"};
-    std::vector<float> farKeep{1.f, 1.f, 1.f, 0.5f, 0.25f, 0.125f, 1.f / 16, 1.f / 64};
-    float farGroveKeep = 0.07f, farStandKeep = 0.02f;
+    std::vector<float> farKeep{1.f, 1.f, 1.f, 1.f, 0.5f, 1.f / 12};
+    float farGroveKeep = 0.1f, farStandKeep = 0.f;
     // LR-384: chunks of levels 1..farCoverMaxLevel carry a coarse cover (forest, marsh, rock, moisture
     // as eco fields) worked out from the macro land alone, no tile: a client fills the far forest and
     // the meadows by it out to the horizon
