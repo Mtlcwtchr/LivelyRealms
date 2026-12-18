@@ -58,6 +58,28 @@ double Relief::coarseAt(Vec2 p) const {
 
 double Relief::heightAt(Vec2 p) const {
     double h = coarseAt(p);
+    if (ledgeStepM > 0.0) {
+        // the core's own slope here (a cell's span: the ledges follow the mountain, not their own steps)
+        const double e = spacing;
+        const double gx = (coarseAt({p.x + e, p.y}) - coarseAt({p.x - e, p.y})) / (2.0 * e);
+        const double gy = (coarseAt({p.x, p.y + e}) - coarseAt({p.x, p.y - e})) / (2.0 * e);
+        const double deg = std::atan(std::sqrt(gx * gx + gy * gy)) * 57.29577951308232;
+        const double w = smoothstep01((deg - ledgeFromDeg) / std::max(1.0, ledgeFullDeg - ledgeFromDeg));
+        if (w > 0.0) {
+            // the beds' line wanders over ~5 steps along the slope (no contour lines drawn round the mountain)
+            const double wob = double(gen::fbm(p.x / (ledgeStepM * 9.0), p.y / (ledgeStepM * 9.0), 3, false, seed ^ 0x1ed6u)) * 1.4;
+            const double t = h / ledgeStepM + wob, fl = std::floor(t), fr = t - fl;
+            // a bench over the band's first 60 %, the riser after it (continuous at the band's ends)
+            const double rise = smoothstep01((fr - 0.6) / 0.4);
+            const double bed = (rise - fr + 0.3) * ledgeStepM;   // about level on average
+            // the riser's face chipped: ridged noise of a few metres, more on the steeper
+            const double chip = ledgeChipM * double(gen::fbm(p.x / 7.0, p.y / 7.0, 3, true, seed ^ 0xc41bu)) * (0.4 + 0.6 * rise);
+            // (owner: every rock terraced, voxel-like) the beds show in patches (~200 m), elsewhere the slope stays
+            // whole with only its chips; and half a terrace at most: the bench tilts, the riser leans
+            const double patch = smoothstep01((double(gen::fbm(p.x / 220.0, p.y / 220.0, 3, false, seed ^ 0x7a7cu)) - ledgePatch) / 0.35);
+            h += w * (bed * ledgeShape * patch + chip);
+        }
+    }
     if (detailM > 0.0 && detailScaleM > 0.0) {
         // fine relief fades out on the low ground by the water (no steps along the banks)
         const double keep = std::clamp(h / (levelM * 2.0), 0.0, 1.0);
@@ -238,6 +260,14 @@ void buildRelief(MapGrid& m) {
             r->spacing = f.cellM;
             r->cragM = r->peakM = 0.0;
             r->crestSmooth = num(s, "core_crest_smooth", 1.0);
+            if (const Json lj = s.value("core_ledges", Json::object()); lj.is_object()) {
+                r->ledgeStepM = num(lj, "step_m", 0.0);
+                r->ledgeChipM = num(lj, "chip_m", 0.0);
+                r->ledgeFromDeg = num(lj, "from_deg", 22.0);
+                r->ledgeFullDeg = num(lj, "full_deg", 34.0);
+                r->ledgeShape = num(lj, "shape", 0.5);
+                r->ledgePatch = num(lj, "patch", 0.1);
+            }
             r->detailM = std::min(r->detailM, 0.6);
             r->heights.resize(f.height.size());
             for (std::size_t k = 0; k < f.height.size(); ++k) r->heights[k] = std::max(0.0f, f.height[k]);
