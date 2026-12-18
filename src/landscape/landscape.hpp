@@ -169,12 +169,24 @@ struct Group {
     // LR-390: what every layer of the group needs on top of its own niche: a tier's ground (trees need
     // deeper soil and gentler slopes than shrubs, shrubs than grass and moss)
     Niche niche;
+    // LR-394 (owner: cliffs as Manor Lords and KCD2 have them, not salted over the steep): hard beds every
+    // intervalM of height, dipping a little one way and waving, outcrop where they cross the steep, in runs
+    // broken by gaps; a layer takes its place in a bed by its `strata` range (0 the bed's foot .. 1 its top)
+    struct Strata {
+        float intervalM = 0;    // 0: none
+        float dip = 0.05f;      // metres of a bed's rise per metre one way (its way from the seed)
+        float waveM = 260, waveAmpM = 4;
+        float runM = 110, gap = 0.42f;   // runs ~runM long, the share of the bed broken off
+    } strata;
 };
 
 struct Layer {
     std::string id;
     int group = 0;
     Niche niche;
+    bool hasStrata = false;      // LR-394: its place in its group's beds (Group::Strata)
+    Range strata;
+    float strataLine = 0;        // > 0: drawn onto the band's middle line from this far (in the band's share) round it: walls
     float weight = 1;
     float heightMin = 1, heightMax = 2;
     float radiusM = 0.3f;        // footprint on the ground (trunk, stone), at heightMax
@@ -344,6 +356,8 @@ struct FarObject {
     double x = 0, y = 0;   // world metres
     float height = 0, yaw = 0, rank = 0;
 };
+// LR-394: a world point's place in a group's hard beds (0 a bed's foot .. 1 its top), -1 off them
+float strataAt(const Group& G, double wx, double wy, float z, std::uint32_t seed);
 void farObjects(const Settings& s, std::uint32_t seed, const std::string& group, double x0, double y0, double x1,
                 double y1, float keep, float cellM, const std::function<std::array<float, kFieldCount>(double, double)>& fields,
                 std::vector<FarObject>& out);

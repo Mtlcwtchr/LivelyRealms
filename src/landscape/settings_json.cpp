@@ -293,6 +293,15 @@ Settings settingsFromJson(const Json& j, std::vector<std::string>* errors) {
         get(g, "spacing_m", G.spacingM);
         get(g, "density", G.density);
         if (g.contains("niche")) G.niche = niche(g["niche"], "group " + G.id, errors);
+        if (g.contains("strata")) {
+            const Json& t = g["strata"];
+            get(t, "interval_m", G.strata.intervalM);
+            get(t, "dip", G.strata.dip);
+            get(t, "wave_m", G.strata.waveM);
+            get(t, "wave_amp_m", G.strata.waveAmpM);
+            get(t, "run_m", G.strata.runM);
+            get(t, "gap", G.strata.gap);
+        }
         s.groups.push_back(G);
     }
     const Json species = j.value("species", Json::object());
@@ -309,6 +318,13 @@ Settings settingsFromJson(const Json& j, std::vector<std::string>* errors) {
             continue;
         }
         L.niche = niche(l.value("niche", Json::object()), "layer " + L.id, errors);
+        if (l.contains("strata")) {
+            L.hasStrata = true;
+            get(l["strata"], "min", L.strata.lo);
+            get(l["strata"], "max", L.strata.hi);
+            get(l["strata"], "soft", L.strata.soft);
+            get(l["strata"], "line", L.strataLine);
+        }
         get(l, "weight", L.weight);
         if (l.contains("height_m") && l["height_m"].is_array() && l["height_m"].size() == 2) {
             L.heightMin = l["height_m"][0].get<float>();

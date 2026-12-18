@@ -54,6 +54,53 @@ private:
     std::unordered_map<std::int64_t, std::vector<Object>> map_;
 };
 
+} // namespace
+
+// LR-394: where a world point lies in its group's hard beds: 0 a bed's foot .. 1 its top; -1 off any (no beds,
+// or in a gap between the runs)
+float strataAt(const Group& G, double wx, double wy, float z, std::uint32_t seed) {
+    const Group::Strata& t = G.strata;
+    if (t.intervalM <= 0) return -1.f;
+    const std::uint32_t gs = seed ^ detail::hashStr(G.id) ^ 0x57A7u;
+    const float a = detail::unit(detail::mix32(gs)) * 6.2831853f;
+    const P2 p{float(wx), float(wy)};
+    const double zb = z + t.dip * (wx * std::cos(a) + wy * std::sin(a)) + t.waveAmpM * (detail::fbm01(p, t.waveM, 3, gs ^ 0x3u) - 0.5f) * 2;
+    if (detail::fbm01(p, t.runM, 3, gs ^ 0x9u) < t.gap) return -1.f;
+    const double q = zb / t.intervalM;
+    return float(q - std::floor(q));
+}
+
+namespace {
+
+float strataFit(const Layer& L, float at) {
+    if (!L.hasStrata) return 1.f;
+    if (at < 0) return 0.f;
+    // a wall's layer takes a wider band: what it takes is drawn onto the middle line (bedLine)
+    if (L.strataLine > 0) return (at >= L.strata.lo - L.strataLine && at <= L.strata.hi + L.strataLine) ? 1.f : 0.f;
+    return L.strata.eval(at);
+}
+
+// LR-394: a wall's point moved up or down the slope onto its band's middle line (the walls run along the beds):
+// false if the line is not near (over `reach` metres) or the ground there is no bed
+template <class Ground>
+bool bedLine(const Group& G, const Layer& L, double& wx, double& wy, float reach, std::uint32_t seed, const Ground& ground) {
+    const float mid = 0.5f * (L.strata.lo + L.strata.hi);
+    const double x0 = wx, y0 = wy;
+    for (int it = 0; it < 3; ++it) {
+        const float at = strataAt(G, wx, wy, ground(wx, wy), seed);
+        if (at < 0) return false;
+        const float dz = (mid - at) * G.strata.intervalM;
+        if (std::abs(dz) < 0.05f) break;
+        const float gx = (ground(wx + 1, wy) - ground(wx - 1, wy)) * 0.5f, gy = (ground(wx, wy + 1) - ground(wx, wy - 1)) * 0.5f;
+        const float g2 = gx * gx + gy * gy;
+        if (g2 < 0.25f) return false;   // under ~27 degrees: no wall
+        wx += dz * gx / g2, wy += dz * gy / g2;
+    }
+    if (std::hypot(wx - x0, wy - y0) > reach) return false;
+    const float at = strataAt(G, wx, wy, ground(wx, wy), seed);
+    return at >= L.strata.lo && at <= L.strata.hi;
+}
+
 float clumpAt(const Layer& L, P2 p, std::uint32_t seed) {
     float v = 1.f;
     if (L.clump > 0 && L.clumpScaleM > 0) {
@@ -199,11 +246,12 @@ std::vector<Object> scatter(const Landscape& l, const Rect& r) {
                 // LR-390: the tier's ground first (a tree needs soil for its roots: none on bare rock)
                 const float tier = G.niche.terms.empty() ? 1.f : G.niche.eval(f);
                 if (tier <= 0.f) continue;
+                const float bed = strataAt(G, wp.x, wp.y, l.groundAt(cd.p), seed);
                 float sum = 0;
                 std::array<float, 64> fit{};
                 for (std::size_t q = 0; q < layers.size() && q < fit.size(); ++q) {
                     const Layer& L = s.layers[std::size_t(layers[q])];
-                    float v = L.weight * tier * L.niche.eval(f);
+                    float v = L.weight * tier * L.niche.eval(f) * strataFit(L, bed);
                     if (v > 0) v *= clumpAt(L, wp, seed);   // the costly parts only where the niche allows
                     if (v > 0)
                     for (const Layer::Near& nr : L.near) {
@@ -240,6 +288,14 @@ std::vector<Object> scatter(const Landscape& l, const Rect& r) {
                     }
                 if (beaten) continue;
                 const Layer& L = s.layers[std::size_t(cd.layer)];
+                P2 at = cd.p;
+                if (L.strataLine > 0) {
+                    double wx = double(at.x) + ox, wy = double(at.y) + oy;
+                    auto ground = [&](double x, double y) { return l.groundAt(P2{float(x - ox), float(y - oy)}); };
+                    if (!bedLine(G, L, wx, wy, sp, seed, ground)) continue;
+                    at = P2{float(wx - ox), float(wy - oy)};
+                    if (!l.inside(at) || L.niche.eval(l.fieldsAt(at)) <= 0.f) continue;
+                }
                 const std::uint32_t hs = detail::hash(gs, i, j, 5);
                 const float t = detail::unit(hs);
                 // better ground grows bigger
@@ -247,7 +303,7 @@ std::vector<Object> scatter(const Landscape& l, const Rect& r) {
                 const float scale = height / std::max(1e-3f, L.heightMax);
                 Object o;
                 o.layer = std::uint16_t(cd.layer);
-                o.p = cd.p;
+                o.p = at;
                 o.radius = L.radiusM * scale;
                 o.draw = L.drawM * scale;
                 o.height = height;
@@ -302,11 +358,15 @@ void farObjects(const Settings& s, std::uint32_t seed, const std::string& group,
         const double cell = std::max(1.0, double(cellM));
         const int nx = int(std::ceil((x1 - x0) / cell)) + 1, ny = int(std::ceil((y1 - y0) / cell)) + 1;
         std::vector<float> fitGrid(std::size_t(nx) * std::size_t(ny) * nl, 0.f);
+        std::vector<float> elevGrid(std::size_t(nx) * std::size_t(ny), 0.f);   // LR-394: the beds by the height
+        bool beds = false;
+        for (std::size_t q = 0; q < nl; ++q) beds = beds || s.layers[std::size_t(layers[q])].hasStrata;
         for (int j = 0; j < ny; ++j)
             for (int i = 0; i < nx; ++i) {
                 const double wx = x0 + i * cell, wy = y0 + j * cell;
                 std::array<float, kFieldCount> f = fields(wx, wy);
                 f[int(Field::Light)] = f[int(Field::Sun)];
+                elevGrid[std::size_t(j) * std::size_t(nx) + std::size_t(i)] = f[int(Field::Elevation)];
                 const float tier = G.niche.terms.empty() ? 1.f : G.niche.eval(f);
                 float* fit = &fitGrid[(std::size_t(j) * std::size_t(nx) + std::size_t(i)) * nl];
                 if (tier <= 0.f) continue;
@@ -338,6 +398,14 @@ void farObjects(const Settings& s, std::uint32_t seed, const std::string& group,
             const std::uint32_t h0 = detail::hash(gs, i, j, 1);
             return std::make_pair((double(i) + detail::unit(h0)) * sp, (double(j) + detail::unit(detail::mix32(h0 ^ 0xA5A5u))) * sp);
         };
+        auto elevAt = [&](double x, double y) {
+            const double fx = std::clamp((x - x0) / cell, 0.0, double(nx - 1)), fy = std::clamp((y - y0) / cell, 0.0, double(ny - 1));
+            const int ei = std::min(int(fx), std::max(0, nx - 2)), ej = std::min(int(fy), std::max(0, ny - 2));
+            const int ei1 = std::min(ei + 1, nx - 1), ej1 = std::min(ej + 1, ny - 1);
+            const float tx = float(fx - ei), ty = float(fy - ej);
+            auto E = [&](int a, int b) { return elevGrid[std::size_t(b) * std::size_t(nx) + std::size_t(a)]; };
+            return (E(ei, ej) * (1 - tx) + E(ei1, ej) * tx) * (1 - ty) + (E(ei, ej1) * (1 - tx) + E(ei1, ej1) * tx) * ty;
+        };
         const int i0 = int(std::floor(x0 / sp)) - 1, i1 = int(std::floor(x1 / sp)) + 1;
         const int j0 = int(std::floor(y0 / sp)) - 1, j1 = int(std::floor(y1 / sp)) + 1;
         for (int j = j0; j <= j1; ++j)
@@ -347,7 +415,12 @@ void farObjects(const Settings& s, std::uint32_t seed, const std::string& group,
                 if (rank >= keep) continue;
                 const auto [wx, wy] = posOf(i, j);
                 if (wx < x0 || wy < y0 || wx >= x1 || wy >= y1) continue;
-                const float sum = fitAt(wx, wy);
+                float sum = fitAt(wx, wy);
+                if (beds) {
+                    const float bed = strataAt(G, wx, wy, elevAt(wx, wy), seed);
+                    sum = 0;
+                    for (std::size_t q = 0; q < nl; ++q) sum += (fit[q] *= strataFit(s.layers[std::size_t(layers[q])], bed));
+                }
                 const float accept = std::clamp(sum, 0.f, 1.f) * G.density;
                 if (accept <= 0.f || detail::unit(detail::hash(gs, i, j, 3)) >= accept) continue;
                 // the Poisson thinning: a neighbour closer than the spacing with a higher priority, taken as kept
@@ -375,10 +448,12 @@ void farObjects(const Settings& s, std::uint32_t seed, const std::string& group,
                     pick -= fit[q];
                 }
                 const Layer& L = s.layers[std::size_t(layer)];
+                double ox = wx, oy = wy;
+                if (L.strataLine > 0 && !bedLine(G, L, ox, oy, sp, seed, elevAt)) continue;
                 const std::uint32_t hs = detail::hash(gs, i, j, 5);
                 FarObject o;
                 o.layer = std::uint16_t(layer);
-                o.x = wx, o.y = wy;
+                o.x = ox, o.y = oy;
                 o.height = detail::lerp(L.heightMin, L.heightMax, detail::unit(hs)) * (0.7f + 0.3f * std::clamp(lfit, 0.f, 1.f));
                 o.yaw = detail::unit(detail::mix32(hs)) * 6.2831853f;
                 o.rank = rank;

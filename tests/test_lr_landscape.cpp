@@ -728,53 +728,80 @@ TEST(lr_landscape_tiers_need_their_ground) {
     CHECK_EQ(thin, std::size_t(0));
 }
 
-// LR-394: the steep's rock: a cliff stands only on the steep, a ledge on a break, every steep cell has rock by it
-// (no bare stretched slope), and no tree or bush stands in a rock (the rock is placed first)
-TEST(lr_landscape_cliffs_stand_on_the_steep_and_cover_it) {
+// LR-394 (owner: cliffs in walls along the beds, not salted over the steep): the check of a set of rocks on one
+// land: each in its bed's band; cliffs in runs (few alone); a run along the contour (a neighbour across the slope,
+// not up or down it)
+struct BedCheck {
+    std::size_t cliffs = 0, ledges = 0, offBed = 0, alone = 0, pairs = 0, downSlope = 0;
+};
+void checkBeds(const Landscape& l, const std::vector<const Object*>& rock, int cliff, P2 origin, BedCheck& c) {
+    const Group& G = l.settings.groups[std::size_t(l.settings.layers[std::size_t(cliff)].group)];
+    std::vector<const Object*> walls;
+    for (const Object* o : rock) {
+        const P2 lp{o->p.x - origin.x, o->p.y - origin.y};
+        const Layer& L = l.settings.layers[o->layer];
+        const float bed = strataAt(G, double(lp.x) + l.origin.x, double(lp.y) + l.origin.y, l.groundAt(lp), l.seed);
+        if (bed < L.strata.lo - L.strata.soft - 1e-3f || bed > L.strata.hi + L.strata.soft + 1e-3f) ++c.offBed;
+        if (int(o->layer) == cliff) walls.push_back(o), ++c.cliffs;
+        else ++c.ledges;
+    }
+    const float sp = G.spacingM;
+    for (const Object* o : walls) {
+        const P2 lp{o->p.x - origin.x, o->p.y - origin.y};
+        const float gx = l.groundAt({lp.x + 2, lp.y}) - l.groundAt({lp.x - 2, lp.y});
+        const float gy = l.groundAt({lp.x, lp.y + 2}) - l.groundAt({lp.x, lp.y - 2});
+        const float gn = std::max(1e-4f, std::hypot(gx, gy));
+        bool any = false;
+        for (const Object* q : walls) {
+            if (q == o) continue;
+            const float dx = q->p.x - o->p.x, dy = q->p.y - o->p.y, d = std::hypot(dx, dy);
+            if (d > 2.2f * sp) continue;
+            // the same bed only (on a cliff-face the next bed up may be a few metres off)
+            const float zo = l.groundAt(lp), zq = l.groundAt({q->p.x - origin.x, q->p.y - origin.y});
+            if (std::abs(zo - zq) > 0.5f * G.strata.intervalM) continue;
+            any = true;
+            ++c.pairs;
+            if (std::abs(dx * gx + dy * gy) / (d * gn) > 0.8f) ++c.downSlope;   // straight up or down the slope
+        }
+        c.alone += !any;
+    }
+}
+
+TEST(lr_landscape_cliffs_stand_in_beds_as_walls) {
     const Landscape& l = land();
     const int cliff = layerOf(l, "cliff"), ledge = layerOf(l, "ledge");
     CHECK(cliff >= 0);
     CHECK(ledge >= 0);
     std::vector<const Object*> rock;
-    int offSteep = 0, offBreak = 0;
+    int offSteep = 0;
     for (const Object& o : objects()) {
         if (o.layer != cliff && o.layer != ledge) continue;
         rock.push_back(&o);
-        const float slope = l.fieldsAt(o.p)[std::size_t(Field::Slope)];
-        if (o.layer == cliff && slope < 35.f) ++offSteep;
-        if (o.layer == ledge && (slope < 27.f || slope > 46.f)) ++offBreak;
+        if (o.layer == cliff && l.fieldsAt(o.p)[std::size_t(Field::Slope)] < 33.f) ++offSteep;
     }
-    const Rect r = wholeRegion(l);
-    int steep = 0, bare = 0;
-    for (float y = r.y0 + 12; y < r.y1 - 12; y += 4)
-        for (float x = r.x0 + 12; x < r.x1 - 12; x += 4) {
-            const P2 p{x, y};
-            if (l.fieldsAt(p)[std::size_t(Field::Slope)] < 45.f || l.waterAt(p)) continue;
-            ++steep;
-            bool by = false;
-            for (const Object* o : rock)
-                if (std::hypot(o->p.x - p.x, o->p.y - p.y) < 9.f) { by = true; break; }
-            bare += !by;
-        }
+    BedCheck c;
+    checkBeds(l, rock, cliff, P2{0, 0}, c);
     int inRock = 0;
     for (const Object& o : objects()) {
         const int g = l.settings.layers[o.layer].group;
         if (l.settings.groups[std::size_t(g)].id != "canopy" && l.settings.groups[std::size_t(g)].id != "understory") continue;
-        for (const Object* c : rock)
-            if (std::hypot(c->p.x - o.p.x, c->p.y - o.p.y) < c->radius) { ++inRock; break; }
+        for (const Object* r : rock)
+            if (std::hypot(r->p.x - o.p.x, r->p.y - o.p.y) < r->radius) { ++inRock; break; }
     }
-    std::printf("  rock %zu, steep cells %d, bare %d, plants in rock %d\n", rock.size(), steep, bare, inRock);
-    CHECK(!rock.empty());
-    CHECK(steep > 20);
+    std::printf("  cliffs %zu, ledges %zu, off their bed %zu, alone %zu, neighbours %zu (down the slope %zu), plants in rock %d\n",
+                c.cliffs, c.ledges, c.offBed, c.alone, c.pairs, c.downSlope, inRock);
+    CHECK(c.cliffs > 10);
+    CHECK(c.ledges > 0);
     CHECK_EQ(offSteep, 0);
-    CHECK_EQ(offBreak, 0);
-    CHECK(bare * 10 <= steep);   // nine steep cells in ten have rock within 9 m
+    CHECK_EQ(c.offBed, std::size_t(0));
+    CHECK(c.alone * 5 <= c.cliffs);          // four cliffs in five in a wall
+    CHECK(c.downSlope * 5 <= c.pairs);       // a wall runs across the slope
     CHECK_EQ(inRock, 0);
 }
 
 // LR-394: the game's own landscape (content/world/landscape.json) on a core world: its cliffs on the steep only,
 // the steep never bare, no plant in a rock, no rock's foot over air
-TEST(lr_content_landscape_cliffs_cover_the_steep) {
+TEST(lr_content_landscape_cliffs_stand_in_beds_as_walls) {
     std::vector<std::string> errors;
     const Settings s = settingsFromJson(readSettingsJson(std::string(LR_SIM_SOURCE_DIR) + "/content/world/landscape.json", &errors), &errors);
     for (const auto& e : errors) std::printf("  landscape.json: %s\n", e.c_str());
@@ -791,7 +818,8 @@ TEST(lr_content_landscape_cliffs_cover_the_steep) {
         if (s.layers[k].id == "ledge") ledge = int(k);
     }
     CHECK(cliff >= 0 && ledge >= 0);
-    std::size_t rocks = 0, steep = 0, bare = 0, inRock = 0, floating = 0, offSteep = 0;
+    std::size_t rocks = 0, inRock = 0, floating = 0, offSteep = 0;
+    BedCheck beds;
     for (int t = 1; t <= 7; t += 2) {
         const auto& tile = land.tile(t, t, true);
         const Landscape& l = tile.land;
@@ -803,7 +831,7 @@ TEST(lr_content_landscape_cliffs_cover_the_steep) {
             if (int(o.layer) != cliff && int(o.layer) != ledge) continue;
             rock.push_back(&o);
             const P2 lp = local(o.p);
-            if (int(o.layer) == cliff && l.fieldsAt(lp)[std::size_t(Field::Slope)] < 35.f) ++offSteep;
+            if (int(o.layer) == cliff && l.fieldsAt(lp)[std::size_t(Field::Slope)] < 33.f) ++offSteep;
             for (int q = 0; q < 16; ++q) {
                 const float a = float(q) * 0.3926991f;
                 if (l.groundAt({lp.x + std::cos(a) * o.radius, lp.y + std::sin(a) * o.radius}) < o.z - 1e-3f) { ++floating; break; }
@@ -816,21 +844,14 @@ TEST(lr_content_landscape_cliffs_cover_the_steep) {
             for (const Object* c : rock)
                 if (std::hypot(c->p.x - o.p.x, c->p.y - o.p.y) < c->radius) { ++inRock; break; }
         }
-        for (float y = y0 + 16; y < y1 - 16; y += 4)
-            for (float x = x0 + 16; x < x1 - 16; x += 4) {
-                const P2 lp = local({x, y});
-                if (l.fieldsAt(lp)[std::size_t(Field::Slope)] < 45.f || l.waterAt(lp)) continue;
-                ++steep;
-                bool by = false;
-                for (const Object* o : rock)
-                    if (std::hypot(o->p.x - x, o->p.y - y) < 9.f) { by = true; break; }
-                bare += !by;
-            }
+        checkBeds(l, rock, cliff, l.origin, beds);
     }
-    std::printf("  rocks %zu, steep cells %zu, bare %zu, plants in rock %zu, floating %zu, cliffs off the steep %zu\n",
-                rocks, steep, bare, inRock, floating, offSteep);
-    CHECK(rocks > 0);
-    CHECK(bare * 10 <= steep);
+    std::printf("  rocks %zu, cliffs %zu, ledges %zu, off their bed %zu, alone %zu, neighbours %zu (down the slope %zu), plants in rock %zu, floating %zu, cliffs off the steep %zu\n",
+                rocks, beds.cliffs, beds.ledges, beds.offBed, beds.alone, beds.pairs, beds.downSlope, inRock, floating, offSteep);
+    CHECK(beds.cliffs > 100);
+    CHECK_EQ(beds.offBed, std::size_t(0));
+    CHECK(beds.alone * 5 <= beds.cliffs);
+    CHECK(beds.downSlope * 5 <= beds.pairs);
     CHECK_EQ(inRock, std::size_t(0));
     CHECK_EQ(floating, std::size_t(0));
     CHECK_EQ(offSteep, std::size_t(0));

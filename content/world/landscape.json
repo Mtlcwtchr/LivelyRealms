@@ -204,9 +204,10 @@
   {
    "id": "cliffs",
    "_doc": "LR-394: the rock first (the geology before the plants: no tree stands in a cliff); the steep's own faces",
-   "spacing_m": 7.0,
+   "spacing_m": 5.0,
    "density": 1.0,
-   "niche": {"slope_deg": {"min": 29, "soft": 4}}
+   "niche": {"slope_deg": {"min": 29, "soft": 4}},
+   "strata": {"_doc": "LR-394: hard beds every 16 m up, dipping and waving, out where they cross the steep, in runs", "interval_m": 16, "dip": 0.05, "wave_m": 260, "wave_amp_m": 4, "run_m": 110, "gap": 0.42}
   },
   {
    "id": "canopy",
@@ -388,16 +389,18 @@
    "id": "cliff",
    "group": "cliffs",
    "_doc": "LR-394: a cliff's face on the steep (a big rock mesh turned to the slope, its layers the world's one dip)",
-   "niche": {"slope_deg": {"min": 40, "soft": 5}},
-   "weight": 1.0, "height_m": [5, 11], "radius_m": 3.5, "draw_m": 7.0, "sink": 0.12, "water": "allow",
+   "niche": {"slope_deg": {"min": 38, "soft": 5}},
+   "strata": {"min": 0.6, "max": 0.7, "soft": 0.0, "line": 0.25},
+   "weight": 1.0, "height_m": [7, 11], "radius_m": 2.5, "draw_m": 7.0, "sink": 0.12, "water": "allow",
    "rgb": [112, 108, 102], "art": {"name": "rock_cliff", "height_m": 11}
   },
   {
    "id": "ledge",
    "group": "cliffs",
-   "_doc": "LR-394: a rock ledge on a steep bank or a hillside's break",
-   "niche": {"slope_deg": {"min": 31, "max": 42, "soft": 4}},
-   "weight": 0.8, "height_m": [2, 4.5], "radius_m": 2.6, "draw_m": 3.5, "sink": 0.2, "water": "allow",
+   "_doc": "LR-394: the scree of blocks under a bed's wall",
+   "niche": {"slope_deg": {"min": 30, "soft": 4}},
+   "strata": {"min": 0.3, "max": 0.48, "soft": 0.05},
+   "weight": 0.8, "height_m": [1.5, 3.5], "radius_m": 2.0, "draw_m": 3.5, "sink": 0.2, "water": "allow",
    "rgb": [118, 114, 106], "art": {"name": "rock_ledge", "height_m": 4.5}
   },
   {
