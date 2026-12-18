@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "client2d/grid2d.hpp"
+#include "client2d/nature_place.hpp"
 #include "sim/core.hpp"
 #include "view/view_proto.hpp"
 
@@ -95,6 +96,11 @@ private:
     std::uint32_t intern(const std::string& s);
     Chunk buildChunk(const sim::World& w, const LandRules& rules, int level, int cx, int cy);
     landscape::CoreLand* land(const sim::World& w, const LandRules& rules);
+    // LR-393: the sim's decor of a level-0 chunk, worked out once (~0.3 s a chunk): the near chunk and the far ones
+    // over a settlement share it; compute false: only what is there already (null if not)
+    const std::vector<client2d::NatureDecor>* decorOf(const sim::World& w, const LandRules& rules, int a, int b, bool compute);
+    std::unordered_map<std::int64_t, std::vector<client2d::NatureDecor>> decorMemo_;
+    std::uint32_t decorEpoch_ = 0;   // the land's epoch it was worked out in (a new one: worked out again)
 
     std::vector<std::string> strings_;   // [0] = ""
     std::unordered_map<std::string, std::uint32_t> stringIds_;

@@ -171,6 +171,15 @@ void addNetwork(const std::vector<landscape::River>& net, Chunk& c) {
 }
 } // namespace
 
+const std::vector<client2d::NatureDecor>* ViewServer::decorOf(const sim::World& w, const LandRules& rules, int a, int b, bool compute) {
+    if (decorEpoch_ != landEpoch_) decorMemo_.clear(), decorEpoch_ = landEpoch_;
+    const std::int64_t k = (std::int64_t(a) << 32) ^ std::int64_t(std::uint32_t(b));
+    if (const auto it = decorMemo_.find(k); it != decorMemo_.end()) return &it->second;
+    if (!compute || !rules.nature) return nullptr;
+    if (decorMemo_.size() > 4096) decorMemo_.clear();
+    return &decorMemo_.emplace(k, rules.nature->chunkDecor(w, a, b)).first->second;
+}
+
 Chunk ViewServer::buildChunk(const World& w, const LandRules& rules, int level, int cx, int cy) {
     Chunk c;
     c.level = std::uint32_t(level);
@@ -304,9 +313,19 @@ Chunk ViewServer::buildChunk(const World& w, const LandRules& rules, int level, 
                 const int b1 = int(std::floor(std::min<double>(y0 + span, k.c.y + k.r) / kChunkCells));
                 for (int b = b0; b <= b1; ++b)
                     for (int a = a0; a <= a1; ++a) {
+                        // costly: worked out only for the finest far level, the coarser ones take what the near
+                        // and the finest far chunks have (the place the player is and looks at); past level 1 the trees alone
+                        const auto* decor = decorOf(w, rules, a, b, level <= 1);
+                        if (!decor) continue;
                         const auto gone = sim::natureGoneIn(w, a * kChunkCells, b * kChunkCells, (a + 1) * kChunkCells, (b + 1) * kChunkCells);
-                        for (const auto& d : rules.nature->chunkDecor(w, a, b)) {
+                        for (const auto& d : *decor) {
                             if (!d.art || !land->keptOut(d.x, d.y) || d.scale < 0.35f) continue;
+                            if (level > 1) {
+                                static const char* const kTrees[] = {"birch", "linden", "fruit", "oak", "pine", "spruce", "beech", "willow", "alder", "tree"};
+                                bool tree = false;
+                                for (const char* k : kTrees) tree = tree || d.art->find(k) != std::string::npos;
+                                if (!tree) continue;
+                            }
                             if (d.x < x0 || d.y < y0 || d.x >= x0 + span || d.y >= y0 + span) continue;
                             bool isGone = false;
                             for (const auto& g : gone) isGone = isGone || (std::fabs(g.x - d.x) < 0.05 && std::fabs(g.y - d.y) < 0.05);
@@ -354,7 +373,7 @@ Chunk ViewServer::buildChunk(const World& w, const LandRules& rules, int level, 
         if (rules.nature && nearSettlement) {
             const auto gone = sim::natureGoneIn(w, x0, y0, x0 + kChunkCells, y0 + kChunkCells);
             std::map<std::string, std::uint32_t> simArt;
-            for (const auto& d : rules.nature->chunkDecor(w, cx, cy)) {
+            for (const auto& d : *decorOf(w, rules, cx, cy, true)) {
                 if (!d.art || !land->keptOut(d.x, d.y)) continue;
                 bool isGone = false;
                 for (const auto& g : gone) isGone = isGone || (std::fabs(g.x - d.x) < 0.05 && std::fabs(g.y - d.y) < 0.05);
@@ -389,7 +408,7 @@ Chunk ViewServer::buildChunk(const World& w, const LandRules& rules, int level, 
             if (added) c.natureArt.push_back(name);
             return it->second;
         };
-        for (const auto& d : rules.nature->chunkDecor(w, cx, cy)) {
+        for (const auto& d : *decorOf(w, rules, cx, cy, true)) {
             if (!d.art || isGone(d.x, d.y)) continue;
             NatureItem t;
             t.art = art(*d.art);
