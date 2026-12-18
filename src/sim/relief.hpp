@@ -51,6 +51,8 @@ struct Relief {
     // height steps up in benches of ledgeStepM (a bench flatter, a riser steeper, its line wandering), with ridged
     // chips of chipM on the risers, from fromDeg of the core's own slope, in full at fullDeg (none on the gentle)
     double ledgeStepM = 0.0, ledgeChipM = 0.0, ledgeFromDeg = 22.0, ledgeFullDeg = 34.0;
+    double ledgeShape = 0.5;   // how much of a full terrace (1 flat benches, 0 none)
+    double ledgePatch = 0.1;   // the patches' threshold on a -1..1 noise: higher, fewer terraced slopes
     std::uint32_t seed = 1;
     std::vector<ReliefFlat> flats;
 

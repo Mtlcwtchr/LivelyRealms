@@ -74,7 +74,10 @@ double Relief::heightAt(Vec2 p) const {
             const double bed = (rise - fr + 0.3) * ledgeStepM;   // about level on average
             // the riser's face chipped: ridged noise of a few metres, more on the steeper
             const double chip = ledgeChipM * double(gen::fbm(p.x / 7.0, p.y / 7.0, 3, true, seed ^ 0xc41bu)) * (0.4 + 0.6 * rise);
-            h += w * (bed + chip);
+            // (owner: every rock terraced, voxel-like) the beds show in patches (~200 m), elsewhere the slope stays
+            // whole with only its chips; and half a terrace at most: the bench tilts, the riser leans
+            const double patch = smoothstep01((double(gen::fbm(p.x / 220.0, p.y / 220.0, 3, false, seed ^ 0x7a7cu)) - ledgePatch) / 0.35);
+            h += w * (bed * ledgeShape * patch + chip);
         }
     }
     if (detailM > 0.0 && detailScaleM > 0.0) {
@@ -262,6 +265,8 @@ void buildRelief(MapGrid& m) {
                 r->ledgeChipM = num(lj, "chip_m", 0.0);
                 r->ledgeFromDeg = num(lj, "from_deg", 22.0);
                 r->ledgeFullDeg = num(lj, "full_deg", 34.0);
+                r->ledgeShape = num(lj, "shape", 0.5);
+                r->ledgePatch = num(lj, "patch", 0.1);
             }
             r->detailM = std::min(r->detailM, 0.6);
             r->heights.resize(f.height.size());
