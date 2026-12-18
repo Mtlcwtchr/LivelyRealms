@@ -38,8 +38,16 @@ struct CoreLandOptions {
     // LR-384: 0 by default: each far chunk asking for objects builds whole tiles (ecology and scatter, as
     // costly as a near chunk) under the land's lock, so the near chunks waited behind them; the far
     // forest now comes from the coarse cover below
+    // LR-393: on again, without tiles: the trees of a far chunk are the scatter's own candidates judged on
+    // the coarse cover (farObjects), so they are the near trees (the same places) thinned by a stable rank:
+    // farKeep[level - 1] of them (the last for the levels past it); a client draws a far one alone, or as the
+    // grove (flag 16) or stand (flag 32) round it as its keep falls under farGroveKeep / farStandKeep
     int farNatureMaxLevel = 0;
     std::vector<std::string> farGroups{"canopy"};
+    // LR-393: the coarsest level a far group still goes to (the small things are a few pixels sooner); none named: all
+    std::map<std::string, int> farGroupMaxLevel;
+    std::vector<float> farKeep{1.f, 1.f, 1.f, 1.f, 0.5f, 1.f / 12};
+    float farGroveKeep = 0.1f, farStandKeep = 0.f;
     // LR-384: chunks of levels 1..farCoverMaxLevel carry a coarse cover (forest, marsh, rock, moisture
     // as eco fields) worked out from the macro land alone, no tile: a client fills the far forest and
     // the meadows by it out to the horizon
@@ -76,6 +84,8 @@ public:
     // tile, cheap): what the tiles' ecology would grow there on the scale of `spacingM`. Fields filled:
     // Elevation, Slope, Moisture, Soil, Sun, TempC, Marsh, Outcrop, Forest.
     std::array<float, kFieldCount> coverAt(double x, double y, float spacingM);
+    // LR-393: the far trees of a rect (world metres), keep of them (farObjects on coverAt; no tile built)
+    void farTreesIn(double x0, double y0, double x1, double y1, float keep, std::vector<FarObject>& out, int level = 1);
     // The strongest ground layer at a place (settings.ground index).
     int groundLayerAt(double x, double y);
     // The objects whose position lies in [x0, x1) x [y0, y1), world metres.

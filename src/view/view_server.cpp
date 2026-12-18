@@ -171,6 +171,15 @@ void addNetwork(const std::vector<landscape::River>& net, Chunk& c) {
 }
 } // namespace
 
+const std::vector<client2d::NatureDecor>* ViewServer::decorOf(const sim::World& w, const LandRules& rules, int a, int b, bool compute) {
+    if (decorEpoch_ != landEpoch_) decorMemo_.clear(), decorEpoch_ = landEpoch_;
+    const std::int64_t k = (std::int64_t(a) << 32) ^ std::int64_t(std::uint32_t(b));
+    if (const auto it = decorMemo_.find(k); it != decorMemo_.end()) return &it->second;
+    if (!compute || !rules.nature) return nullptr;
+    if (decorMemo_.size() > 4096) decorMemo_.clear();
+    return &decorMemo_.emplace(k, rules.nature->chunkDecor(w, a, b)).first->second;
+}
+
 Chunk ViewServer::buildChunk(const World& w, const LandRules& rules, int level, int cx, int cy) {
     Chunk c;
     c.level = std::uint32_t(level);
@@ -261,7 +270,7 @@ Chunk ViewServer::buildChunk(const World& w, const LandRules& rules, int level, 
                         std::uint8_t(std::clamp(at[std::size_t(fs[n])], 0.0f, 1.0f) * 255.0f + 0.5f);
             }
     }
-    if (land && level >= 1 && level <= std::min(land->options().farNatureMaxLevel, kLandscapeMaxLevel)) {
+    if (land && level >= 1 && level <= land->options().farNatureMaxLevel) {   // LR-393: past the cut land too (no tile)
         // LR-381: the far forest: only the groups named far (the trees), flag 8 = far; a client draws them
         // as impostors. The sim's own nature (settlements) stays near.
         const auto& opt = land->options();
@@ -269,12 +278,17 @@ Chunk ViewServer::buildChunk(const World& w, const LandRules& rules, int level, 
         std::vector<bool> far(groups.size(), false);
         for (std::size_t g = 0; g < groups.size(); ++g)
             far[g] = std::find(opt.farGroups.begin(), opt.farGroups.end(), groups[g].id) != opt.farGroups.end();
+        // LR-393: the near trees themselves (the scatter's candidates on the coarse cover, no tile), a stable
+        // share of them by the level: a coarser chunk shows some of the finer one's, never others
         std::map<std::string, std::uint32_t> artIds;
-        std::vector<landscape::Object> objs;
+        std::vector<landscape::FarObject> objs;
         const int span = kChunkCells * step;
-        land->objectsIn(x0, y0, x0 + span, y0 + span, objs);
+        const auto& keeps = opt.farKeep;
+        const float keep = keeps.empty() ? 1.f : keeps[std::size_t(std::min<int>(level, int(keeps.size())) - 1)];
+        land->farTreesIn(double(x0), double(y0), double(x0 + span), double(y0 + span), keep, objs, level);
+        const std::uint8_t lump = keep <= opt.farStandKeep ? 32 : keep <= opt.farGroveKeep ? 16 : 0;
         const auto& layers = land->settings().layers;
-        for (const landscape::Object& o : objs) {
+        for (const landscape::FarObject& o : objs) {
             const landscape::Layer& L = layers[o.layer];
             if (L.art.empty() || L.group < 0 || !far[std::size_t(L.group)]) continue;
             const float scale = L.artHeightM > 0 ? o.height / L.artHeightM : 1.0f;
@@ -283,11 +297,52 @@ Chunk ViewServer::buildChunk(const World& w, const LandRules& rules, int level, 
             if (added) c.natureArt.push_back(L.art);
             NatureItem t;
             t.art = it->second;
-            t.x = o.p.x - float(x0), t.y = o.p.y - float(y0);
+            t.x = float(o.x - double(x0)), t.y = float(o.y - double(y0));
             t.scale = std::min(scale, 2.5f);
-            t.flags = std::uint8_t(4 | 8 | ((std::uint32_t(o.yaw * 1000.f) & 1) ? 1 : 0));
+            t.flags = std::uint8_t(4 | 8 | lump | ((std::uint32_t(o.yaw * 1000.f) & 1) ? 1 : 0));
             c.nature.push_back(t);
         }
+        // LR-393 (owner: the start's ground went bald flying off): a settlement's ground has no scatter trees, its
+        // own are the sim's (level 0 above): the far chunk shows those too, the same keep by a stable rank
+        if (rules.nature)
+            for (const landscape::KeepOut& k : land->keepOut()) {
+                if (k.c.x + k.r < x0 || k.c.y + k.r < y0 || k.c.x - k.r > x0 + span || k.c.y - k.r > y0 + span) continue;
+                const int a0 = int(std::floor(std::max<double>(x0, k.c.x - k.r) / kChunkCells));
+                const int a1 = int(std::floor(std::min<double>(x0 + span, k.c.x + k.r) / kChunkCells));
+                const int b0 = int(std::floor(std::max<double>(y0, k.c.y - k.r) / kChunkCells));
+                const int b1 = int(std::floor(std::min<double>(y0 + span, k.c.y + k.r) / kChunkCells));
+                for (int b = b0; b <= b1; ++b)
+                    for (int a = a0; a <= a1; ++a) {
+                        // costly: worked out only for the finest far level, the coarser ones take what the near
+                        // and the finest far chunks have (the place the player is and looks at); past level 1 the trees alone
+                        const auto* decor = decorOf(w, rules, a, b, level <= 1);
+                        if (!decor) continue;
+                        const auto gone = sim::natureGoneIn(w, a * kChunkCells, b * kChunkCells, (a + 1) * kChunkCells, (b + 1) * kChunkCells);
+                        for (const auto& d : *decor) {
+                            if (!d.art || !land->keptOut(d.x, d.y) || d.scale < 0.35f) continue;
+                            if (level > 1) {
+                                static const char* const kTrees[] = {"birch", "linden", "fruit", "oak", "pine", "spruce", "beech", "willow", "alder", "tree"};
+                                bool tree = false;
+                                for (const char* k : kTrees) tree = tree || d.art->find(k) != std::string::npos;
+                                if (!tree) continue;
+                            }
+                            if (d.x < x0 || d.y < y0 || d.x >= x0 + span || d.y >= y0 + span) continue;
+                            bool isGone = false;
+                            for (const auto& g : gone) isGone = isGone || (std::fabs(g.x - d.x) < 0.05 && std::fabs(g.y - d.y) < 0.05);
+                            if (isGone) continue;
+                            const std::uint32_t h = std::uint32_t(std::lround(d.x * 4)) * 73856093u ^ std::uint32_t(std::lround(d.y * 4)) * 19349663u;
+                            if (float(h % 65536u) / 65536.f >= keep) continue;
+                            const auto [it, added] = artIds.emplace(*d.art, std::uint32_t(c.natureArt.size()));
+                            if (added) c.natureArt.push_back(*d.art);
+                            NatureItem t;
+                            t.art = it->second;
+                            t.x = d.x - float(x0), t.y = d.y - float(y0);
+                            t.scale = d.scale;
+                            t.flags = std::uint8_t(8 | lump | (d.flip ? 1 : 0) | (d.snow ? 2 : 0));
+                            c.nature.push_back(t);
+                        }
+                    }
+            }
     }
     if (level == 0 && land) {
         // LR-378: every plant and stone of the landscape here; a model kind per layer (art), its
@@ -318,7 +373,7 @@ Chunk ViewServer::buildChunk(const World& w, const LandRules& rules, int level, 
         if (rules.nature && nearSettlement) {
             const auto gone = sim::natureGoneIn(w, x0, y0, x0 + kChunkCells, y0 + kChunkCells);
             std::map<std::string, std::uint32_t> simArt;
-            for (const auto& d : rules.nature->chunkDecor(w, cx, cy)) {
+            for (const auto& d : *decorOf(w, rules, cx, cy, true)) {
                 if (!d.art || !land->keptOut(d.x, d.y)) continue;
                 bool isGone = false;
                 for (const auto& g : gone) isGone = isGone || (std::fabs(g.x - d.x) < 0.05 && std::fabs(g.y - d.y) < 0.05);
@@ -353,7 +408,7 @@ Chunk ViewServer::buildChunk(const World& w, const LandRules& rules, int level, 
             if (added) c.natureArt.push_back(name);
             return it->second;
         };
-        for (const auto& d : rules.nature->chunkDecor(w, cx, cy)) {
+        for (const auto& d : *decorOf(w, rules, cx, cy, true)) {
             if (!d.art || isGone(d.x, d.y)) continue;
             NatureItem t;
             t.art = art(*d.art);

@@ -2246,6 +2246,10 @@
   "tile_m": 512,
   "margin_m": 96,
   "creek_q": 0.02,
-  "max_tiles": 64
+  "max_tiles": 64,
+  "far_nature_max_level": 6, "far_groups": ["canopy", "understory", "boulders", "cover"], "far_group_max_level": {"understory": 3, "boulders": 3, "cover": 1},
+  "far_keep": [1.0, 1.0, 1.0, 1.0, 0.5, 0.0833],
+  "far_grove_keep": 0.1,
+  "far_stand_keep": 0.0
  }
 }

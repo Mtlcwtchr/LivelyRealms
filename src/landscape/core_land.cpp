@@ -346,6 +346,28 @@ std::array<float, kFieldCount> CoreLand::coverAt(double x, double y, float spaci
     return at;
 }
 
+void CoreLand::farTreesIn(double x0, double y0, double x1, double y1, float keep, std::vector<FarObject>& out, int level) {
+    // the cover and the niches on ~64 x 64 cells over the rect (8 m at the finest; farObjects): coverAt is costly
+    const float cell = float(std::max(8.0, std::max(x1 - x0, y1 - y0) / 64.0));
+    // the fields once for every group (they ask on the same grid nodes)
+    const int nx = int(std::ceil((x1 - x0) / cell)) + 1, ny = int(std::ceil((y1 - y0) / cell)) + 1;
+    std::vector<std::array<float, kFieldCount>> memo(std::size_t(nx) * std::size_t(ny));
+    std::vector<char> have(memo.size(), 0);
+    auto fields = [&](double x, double y) {
+        const long i = std::lround((x - x0) / cell), j = std::lround((y - y0) / cell);
+        if (i < 0 || j < 0 || i >= nx || j >= ny) return coverAt(x, y, cell);
+        const std::size_t k = std::size_t(j) * std::size_t(nx) + std::size_t(i);
+        if (!have[k]) memo[k] = coverAt(x, y, cell), have[k] = 1;
+        return memo[k];
+    };
+    for (const std::string& g : opt_.farGroups)
+        if (const auto m = opt_.farGroupMaxLevel.find(g); m == opt_.farGroupMaxLevel.end() || level <= m->second)
+            farObjects(settings_, seed_, g, x0, y0, x1, y1, keep, cell, fields, out);
+    // none on a settlement's ground (its own nature stands there)
+    if (!keepOut_.empty())
+        out.erase(std::remove_if(out.begin(), out.end(), [this](const FarObject& o) { return keptOut(o.x, o.y); }), out.end());
+}
+
 bool CoreLand::keptOut(double x, double y) const {
     for (const KeepOut& k : keepOut_)
         if (std::hypot(x - k.c.x, y - k.c.y) < k.r) return true;
