@@ -177,6 +177,7 @@ struct Group {
         float dip = 0.05f;      // metres of a bed's rise per metre one way (its way from the seed)
         float waveM = 260, waveAmpM = 4;
         float runM = 110, gap = 0.42f;   // runs ~runM long, the share of the bed broken off
+        float hard = 1;          // the share of beds hard enough to stand out
     } strata;
 };
 

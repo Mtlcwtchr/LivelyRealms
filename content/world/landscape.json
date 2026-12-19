@@ -207,7 +207,7 @@
    "spacing_m": 5.0,
    "density": 1.0,
    "niche": {"slope_deg": {"min": 29, "soft": 4}},
-   "strata": {"_doc": "LR-394: hard beds every 16 m up, dipping and waving, out where they cross the steep, in runs", "interval_m": 16, "dip": 0.05, "wave_m": 260, "wave_amp_m": 4, "run_m": 110, "gap": 0.42}
+   "strata": {"_doc": "LR-394: hard beds every 24 m up (three in five hard), dipping and waving, out where they cross the steep, in runs", "interval_m": 24, "dip": 0.05, "wave_m": 260, "wave_amp_m": 6, "run_m": 150, "gap": 0.47, "hard": 0.6}
   },
   {
    "id": "canopy",

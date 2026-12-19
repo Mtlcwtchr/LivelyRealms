@@ -67,7 +67,10 @@ float strataAt(const Group& G, double wx, double wy, float z, std::uint32_t seed
     const double zb = z + t.dip * (wx * std::cos(a) + wy * std::sin(a)) + t.waveAmpM * (detail::fbm01(p, t.waveM, 3, gs ^ 0x3u) - 0.5f) * 2;
     if (detail::fbm01(p, t.runM, 3, gs ^ 0x9u) < t.gap) return -1.f;
     const double q = zb / t.intervalM;
-    return float(q - std::floor(q));
+    // not every bed is hard (the soft ones weather into the slope): the walls irregular, not ploughed rows
+    const double bed = std::floor(q);
+    if (detail::unit(detail::hash(gs, int(bed), 0, 11)) >= t.hard) return -1.f;
+    return float(q - bed);
 }
 
 namespace {

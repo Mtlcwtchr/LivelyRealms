@@ -213,7 +213,7 @@ TEST(lr_landscape_plants_follow_the_ground) {
             screeField += l.fieldAt(Field::Scree, o.p);
             ++ns;
         }
-        if (l.settings.layers[o.layer].group == 0) {
+        if (l.settings.groups[std::size_t(l.settings.layers[o.layer].group)].id == "canopy") {   // (LR-394: the cliffs go first)
             ++quadrat[{int(o.p.x / 48), int(o.p.y / 48)}];
             ++trees;
         }

@@ -301,6 +301,7 @@ Settings settingsFromJson(const Json& j, std::vector<std::string>* errors) {
             get(t, "wave_amp_m", G.strata.waveAmpM);
             get(t, "run_m", G.strata.runM);
             get(t, "gap", G.strata.gap);
+            get(t, "hard", G.strata.hard);
         }
         s.groups.push_back(G);
     }
