@@ -75,6 +75,16 @@ float strataAt(const Group& G, double wx, double wy, float z, std::uint32_t seed
 
 namespace {
 
+// LR-394 (owner: more sizes): where in its height range a thing falls: a smooth field (neighbours alike), a little
+// of its own, the big ones rarer; or its own hash alone
+float sizeAt(const Layer& L, double wx, double wy, std::uint32_t h, std::uint32_t seed) {
+    const float own = detail::unit(h);
+    if (L.sizeFieldM <= 0) return own;
+    const float f = detail::smoothstep(0.32f, 0.68f, detail::fbm01(P2{float(wx), float(wy)}, L.sizeFieldM, 2, seed ^ detail::hashStr(L.id) ^ 0x512Eu));
+    const float t = std::clamp(0.8f * f + 0.2f * own, 0.f, 1.f);
+    return t * t;
+}
+
 float strataFit(const Layer& L, float at) {
     if (!L.hasStrata) return 1.f;
     if (at < 0) return 0.f;
@@ -300,7 +310,7 @@ std::vector<Object> scatter(const Landscape& l, const Rect& r) {
                     if (!l.inside(at) || L.niche.eval(l.fieldsAt(at)) <= 0.f) continue;
                 }
                 const std::uint32_t hs = detail::hash(gs, i, j, 5);
-                const float t = detail::unit(hs);
+                const float t = sizeAt(L, double(at.x) + ox, double(at.y) + oy, hs, seed);
                 // better ground grows bigger
                 const float height = detail::lerp(L.heightMin, L.heightMax, t) * (0.7f + 0.3f * std::clamp(cd.fit, 0.f, 1.f));
                 const float scale = height / std::max(1e-3f, L.heightMax);
@@ -457,7 +467,7 @@ void farObjects(const Settings& s, std::uint32_t seed, const std::string& group,
                 FarObject o;
                 o.layer = std::uint16_t(layer);
                 o.x = ox, o.y = oy;
-                o.height = detail::lerp(L.heightMin, L.heightMax, detail::unit(hs)) * (0.7f + 0.3f * std::clamp(lfit, 0.f, 1.f));
+                o.height = detail::lerp(L.heightMin, L.heightMax, sizeAt(L, ox, oy, hs, seed)) * (0.7f + 0.3f * std::clamp(lfit, 0.f, 1.f));
                 o.yaw = detail::unit(detail::mix32(hs)) * 6.2831853f;
                 o.rank = rank;
                 out.push_back(o);

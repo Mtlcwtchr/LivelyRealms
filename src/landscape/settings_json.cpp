@@ -326,6 +326,7 @@ Settings settingsFromJson(const Json& j, std::vector<std::string>* errors) {
             get(l["strata"], "soft", L.strata.soft);
             get(l["strata"], "line", L.strataLine);
         }
+        get(l, "size_field_m", L.sizeFieldM);
         get(l, "weight", L.weight);
         if (l.contains("height_m") && l["height_m"].is_array() && l["height_m"].size() == 2) {
             L.heightMin = l["height_m"][0].get<float>();

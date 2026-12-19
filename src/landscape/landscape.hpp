@@ -187,6 +187,7 @@ struct Layer {
     Niche niche;
     bool hasStrata = false;      // LR-394: its place in its group's beds (Group::Strata)
     Range strata;
+    float sizeFieldM = 0;        // LR-394: > 0: the size from a smooth field of this scale (a wall's pieces alike, walls not)
     float strataLine = 0;        // > 0: drawn onto the band's middle line from this far (in the band's share) round it: walls
     float weight = 1;
     float heightMin = 1, heightMax = 2;

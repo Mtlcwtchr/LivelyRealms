@@ -185,8 +185,8 @@
    "_doc": "LR-394: a cliff's face on the steep (a big rock mesh turned to the slope, its layers the world's one dip)",
    "niche": {"slope_deg": {"min": 38, "soft": 5}},
    "strata": {"min": 0.6, "max": 0.7, "soft": 0.0, "line": 0.25},
-   "weight": 1.0, "height_m": [7, 11], "radius_m": 2.5, "draw_m": 7.0, "sink": 0.12, "water": "allow",
-   "rgb": [112, 108, 102], "art": {"name": "rock_cliff", "height_m": 11}
+   "weight": 1.0, "height_m": [3, 22], "size_field_m": 70, "radius_m": 2.5, "draw_m": 7.0, "sink": 0.12, "water": "allow",
+   "rgb": [112, 108, 102], "art": {"name": "rock_cliff", "height_m": 22}
   },
   {
    "id": "ledge",
