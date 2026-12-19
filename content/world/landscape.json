@@ -31,6 +31,24 @@
    "depth_max_m": 7,
    "min_catchment_km2": 0.05,
    "max_slope_deg": 6
+  },
+  "terraces": {
+   "_doc": "LR-395 (owner: the land one height with mountains, no levels): the hills in steps of varied height (step_m, by a field of field_m) and riser (riser), strength by a second field; none under min_m over the sea",
+   "step_m": [
+    7,
+    38
+   ],
+   "field_m": 1400,
+   "riser": [
+    0.12,
+    0.42
+   ],
+   "strength": 0.85,
+   "cover": 0.62,
+   "min_m": 12,
+   "fault_throw_m": 45,
+   "fault_share": 0.45,
+   "sea_cliff_m": 18
   }
  },
  "hydrology": {
@@ -206,8 +224,22 @@
    "_doc": "LR-394: the rock first (the geology before the plants: no tree stands in a cliff); the steep's own faces",
    "spacing_m": 5.0,
    "density": 1.0,
-   "niche": {"slope_deg": {"min": 29, "soft": 4}},
-   "strata": {"_doc": "LR-394: hard beds every 24 m up (three in five hard), dipping and waving, out where they cross the steep, in runs", "interval_m": 24, "dip": 0.05, "wave_m": 260, "wave_amp_m": 6, "run_m": 150, "gap": 0.47, "hard": 0.6}
+   "niche": {
+    "slope_deg": {
+     "min": 29,
+     "soft": 4
+    }
+   },
+   "strata": {
+    "_doc": "LR-394: hard beds every 24 m up (three in five hard), dipping and waving, out where they cross the steep, in runs",
+    "interval_m": 24,
+    "dip": 0.05,
+    "wave_m": 260,
+    "wave_amp_m": 6,
+    "run_m": 150,
+    "gap": 0.47,
+    "hard": 0.6
+   }
   },
   {
    "id": "canopy",
@@ -225,6 +257,10 @@
     "outcrop": {
      "max": 0.3,
      "soft": 0.2
+    },
+    "temp_c": {
+     "min": 2.5,
+     "soft": 2
     }
    }
   },
@@ -244,6 +280,10 @@
     "outcrop": {
      "max": 0.6,
      "soft": 0.2
+    },
+    "temp_c": {
+     "min": 2.0,
+     "soft": 1.8
     }
    }
   },
@@ -260,6 +300,10 @@
     "slope_deg": {
      "max": 65,
      "soft": 5
+    },
+    "temp_c": {
+     "min": 1.5,
+     "soft": 1.2
     }
    }
   }
@@ -389,19 +433,71 @@
    "id": "cliff",
    "group": "cliffs",
    "_doc": "LR-394: a cliff's face on the steep (a big rock mesh turned to the slope, its layers the world's one dip)",
-   "niche": {"slope_deg": {"min": 38, "soft": 5}},
-   "strata": {"min": 0.6, "max": 0.7, "soft": 0.0, "line": 0.25},
-   "weight": 1.0, "height_m": [3, 22], "size_field_m": 70, "radius_m": 2.5, "draw_m": 7.0, "sink": 0.12, "water": "allow",
-   "rgb": [112, 108, 102], "art": {"name": "rock_cliff", "height_m": 22}
+   "niche": {
+    "slope_deg": {
+     "min": 38,
+     "soft": 5
+    }
+   },
+   "strata": {
+    "min": 0.6,
+    "max": 0.7,
+    "soft": 0.0,
+    "line": 0.25
+   },
+   "weight": 1.0,
+   "height_m": [
+    3,
+    22
+   ],
+   "size_field_m": 70,
+   "radius_m": 2.5,
+   "draw_m": 7.0,
+   "sink": 0.12,
+   "water": "allow",
+   "rgb": [
+    112,
+    108,
+    102
+   ],
+   "art": {
+    "name": "rock_cliff",
+    "height_m": 22
+   }
   },
   {
    "id": "ledge",
    "group": "cliffs",
    "_doc": "LR-394: the scree of blocks under a bed's wall",
-   "niche": {"slope_deg": {"min": 30, "soft": 4}},
-   "strata": {"min": 0.3, "max": 0.48, "soft": 0.05},
-   "weight": 0.8, "height_m": [1.5, 3.5], "radius_m": 2.0, "draw_m": 3.5, "sink": 0.2, "water": "allow",
-   "rgb": [118, 114, 106], "art": {"name": "rock_ledge", "height_m": 4.5}
+   "niche": {
+    "slope_deg": {
+     "min": 30,
+     "soft": 4
+    }
+   },
+   "strata": {
+    "min": 0.3,
+    "max": 0.48,
+    "soft": 0.05
+   },
+   "weight": 0.8,
+   "height_m": [
+    1.5,
+    3.5
+   ],
+   "radius_m": 2.0,
+   "draw_m": 3.5,
+   "sink": 0.2,
+   "water": "allow",
+   "rgb": [
+    118,
+    114,
+    106
+   ],
+   "art": {
+    "name": "rock_ledge",
+    "height_m": 4.5
+   }
   },
   {
    "id": "spruce",
@@ -620,6 +716,10 @@
     "moisture": {
      "min": 0.25,
      "soft": 0.15
+    },
+    "temp_c": {
+     "min": 3.5,
+     "soft": 2
     }
    },
    "weight": 0.5,
@@ -665,6 +765,10 @@
     "marsh": {
      "max": 0.7,
      "soft": 0.2
+    },
+    "temp_c": {
+     "min": 3.5,
+     "soft": 2
     }
    },
    "weight": 0.8,
@@ -710,6 +814,10 @@
     "slope_deg": {
      "max": 15,
      "soft": 5
+    },
+    "temp_c": {
+     "min": 3.5,
+     "soft": 2
     }
    },
    "weight": 0.6,
@@ -2273,8 +2381,28 @@
   "margin_m": 96,
   "creek_q": 0.02,
   "max_tiles": 64,
-  "far_nature_max_level": 6, "far_groups": ["cliffs", "canopy", "understory", "boulders", "cover"], "far_group_max_level": {"cliffs": 4, "understory": 3, "boulders": 3, "cover": 1},
-  "far_keep": [1.0, 1.0, 1.0, 1.0, 0.5, 0.0833],
+  "far_nature_max_level": 6,
+  "far_groups": [
+   "cliffs",
+   "canopy",
+   "understory",
+   "boulders",
+   "cover"
+  ],
+  "far_group_max_level": {
+   "cliffs": 4,
+   "understory": 3,
+   "boulders": 3,
+   "cover": 1
+  },
+  "far_keep": [
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   0.5,
+   0.0833
+  ],
   "far_grove_keep": 0.1,
   "far_stand_keep": 0.0
  }

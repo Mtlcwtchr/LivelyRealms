@@ -51,10 +51,62 @@ void CoreLand::buildBiomeCover() {
 
 float CoreLand::height(double x, double y) const {
     const float coreH = core_ ? core_->sample(core_->height, x, y) : 0.f;
-    if (!height_) return coreH;
+    if (!height_) return coreH >= 0 ? terrace(x, y, coreH) : coreH;   // (LR-395: the steps on the core's land too)
     // the sea floor: the sim's relief holds the land at 0 there
-    const float h = height_(x, y);
+    float h = height_(x, y);
+    if (coreH >= 0) h = terrace(x, y, h);
     return coreH < 0 ? std::min(h, coreH) : h;
+}
+
+// LR-395: the land in steps over min_m: a bench (near flat, a little of the slope kept) then a riser; the step's
+// height, its riser and the phase wander by smooth fields, so the levels differ from hill to hill and the
+// risers are where the cliffs stand (steep); the strength field leaves some hills smooth
+float CoreLand::terrace(double x, double y, float h) const {
+    const auto& t = settings_.relief.terraces;
+    const P2 p{float(x), float(y)};
+    // LR-395: sea cliffs: where a field says hard rock meets the sea, the land climbs from ~0.3 m to cliff_m over its
+    // first two metres (a wall over the water, not a beach), the lift fading inland
+    if (t.seaCliffM > 0 && h > 0.f) {
+        const float m = detail::smoothstep(0.45f, 0.6f, detail::fbm01(p, 900.f, 2, seed_ ^ 0x5EAC1u));
+        const float top = t.seaCliffM * (0.5f + detail::fbm01(p, 300.f, 2, seed_ ^ 0x5EAC2u));
+        h += m * top * detail::smoothstep(0.3f, 2.5f, h) * (1.f - detail::smoothstep(top * 2.f, top * 5.f, h));
+    }
+    // LR-395: faults: a segment per ~3 km cell (some cells none), one side raised by its throw over a narrow scarp,
+    // the throw tapering to nothing at the ends (a fault dies out along its length)
+    if (t.faultThrowM > 0 && h > t.minM) {
+        const double cell = 3000.0;
+        const int cx = int(std::floor(x / cell)), cy = int(std::floor(y / cell));
+        float lift = 0.f;
+        for (int j = cy - 1; j <= cy + 1; ++j)
+            for (int i = cx - 1; i <= cx + 1; ++i) {
+                const std::uint32_t hs = detail::hash(seed_ ^ 0xFA017u, i, j);
+                if (detail::unit(hs) > t.faultShare) continue;
+                const double ox = (i + 0.25 + 0.5 * detail::unit(hs * 7u + 1u)) * cell, oy = (j + 0.25 + 0.5 * detail::unit(hs * 13u + 3u)) * cell;
+                const double ang = detail::unit(hs * 31u + 5u) * 3.14159265, dx = std::cos(ang), dy = std::sin(ang);
+                const double along = (x - ox) * dx + (y - oy) * dy, half = 900.0 + 1200.0 * detail::unit(hs * 17u + 9u);
+                double across = -(x - ox) * dy + (y - oy) * dx;
+                across += 60.0 * (detail::fbm01(p, 400.f, 2, hs) - 0.5);   // the trace wanders
+                const float taper = 1.f - detail::smoothstep(0.6f, 1.f, float(std::abs(along) / half));
+                if (taper <= 0.f) continue;
+                const float thr = t.faultThrowM * (0.3f + 0.7f * detail::unit(hs * 23u + 7u));
+                lift += thr * taper * detail::smoothstep(-12.f, 12.f, float(across));
+            }
+        h += lift * detail::smoothstep(t.minM, t.minM + 20.f, h);
+    }
+    if (t.stepMax <= 0 || h <= t.minM) return h;
+    const float a = detail::fbm01(p, t.fieldM, 2, seed_ ^ 0x7E44Au), b = detail::fbm01(p, t.fieldM * 0.7f, 2, seed_ ^ 0x7E44Bu);
+    const float w = t.strength * detail::smoothstep(1.f - t.cover - 0.12f, 1.f - t.cover + 0.12f, detail::fbm01(p, t.fieldM * 1.6f, 2, seed_ ^ 0x7E44Cu))
+                    * detail::smoothstep(t.minM, t.minM + 25.f, h);
+    if (w <= 0.f) return h;
+    const float step = t.stepMin + (t.stepMax - t.stepMin) * a * a;
+    const float riser = t.riserMin + (t.riserMax - t.riserMin) * b;
+    const float u = h / step + 3.f * detail::fbm01(p, t.fieldM * 0.5f, 2, seed_ ^ 0x7E44Du);
+    const float k = std::floor(u), f = u - k;
+    // flat until the riser, then up in a smooth S (no crease at either edge)
+    const float r = std::clamp((f - (1.f - riser)) / riser, 0.f, 1.f);
+    const float s = r * r * r * (r * (r * 6.f - 15.f) + 10.f);
+    const float stepped = (k + 0.12f * f + 0.88f * s) * step;   // the bench keeps 12 % of its fall
+    return h + w * (stepped - u * step);
 }
 
 void CoreLand::buildNetwork() {

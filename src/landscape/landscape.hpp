@@ -80,6 +80,12 @@ struct ReliefSettings {
     float maxHeightM = 220;
     // Uplift of the geology step: base everywhere, + ranges where a low-frequency mask is high.
     float upliftBase = 0.25f, rangesUplift = 1.0f, rangesScaleM = 3000, rangesCover = 0.45f;
+    // LR-395 (owner: the land one height with mountains, no levels): the hills in steps (benches and risers), their
+    // height and riser by a smooth field (no two hillsides cut alike), their strength by another (some hills smooth)
+    struct Terraces {
+        float stepMin = 0, stepMax = 0, fieldM = 1400, riserMin = 0.15f, riserMax = 0.4f, strength = 0.85f, cover = 0.6f, minM = 12;
+        float faultThrowM = 0, faultShare = 0.5f, seaCliffM = 0;   // LR-395: faults' greatest throw, the share of cells with one; sea cliffs' height
+    } terraces;
     float tiltM = 30;              // the region leans this much across, one way from the seed (where rivers go)
     terrain_gen::GeologySettings geology{};
     // hills: more uplift in a mid-frequency pattern, so geology carves them with their own valleys

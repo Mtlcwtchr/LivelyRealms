@@ -95,7 +95,8 @@ public:
     const std::vector<KeepOut>& keepOut() const { return keepOut_; }
     bool keptOut(double x, double y) const;   // inside a settlement's ground (world metres)
     const CoreLandOptions& options() const { return opt_; }
-    float height(double x, double y) const;   // the macro land (no channels cut)
+    float height(double x, double y) const;
+    float terrace(double x, double y, float h) const;   // LR-395   // the macro land (no channels cut)
 
 private:
     Macro macroFor(int tx, int ty) const;

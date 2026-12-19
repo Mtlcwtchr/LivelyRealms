@@ -153,6 +153,19 @@ Settings settingsFromJson(const Json& j, std::vector<std::string>* errors) {
         get(r, "cell_m", o.cellM);
         get(r, "macro_cell_m", o.macroCellM);
         get(r, "max_height_m", o.maxHeightM);
+        if (r.contains("terraces")) {
+            const Json& t = r["terraces"];
+            auto& q = o.terraces;
+            if (t.contains("step_m")) q.stepMin = t["step_m"][0].get<float>(), q.stepMax = t["step_m"][1].get<float>();
+            if (t.contains("riser")) q.riserMin = t["riser"][0].get<float>(), q.riserMax = t["riser"][1].get<float>();
+            get(t, "field_m", q.fieldM);
+            get(t, "strength", q.strength);
+            get(t, "cover", q.cover);
+            get(t, "min_m", q.minM);
+            get(t, "fault_throw_m", q.faultThrowM);
+            get(t, "fault_share", q.faultShare);
+            get(t, "sea_cliff_m", q.seaCliffM);
+        }
         get(r, "uplift_base", o.upliftBase);
         get(r, "ranges_uplift", o.rangesUplift);
         get(r, "ranges_scale_m", o.rangesScaleM);
