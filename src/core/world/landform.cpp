@@ -10,6 +10,37 @@
 
 namespace lr::core::world {
 namespace {
+// LR-396 (owner's spec 4.2: the mountains in repeated sharp shields): thermal slumping that keeps the mass. Every
+// land cell gives half of its greatest excess over the talus (its rock's) to its lower neighbours in proportion to
+// their excess, read from the heights and written to a buffer (no dependence on the order); the distances are the
+// grid's (sides and diagonals). It replaces a cap along the flow alone, which cut every slope to one plane and threw
+// the rock away.
+void slump(Fields& f, const Settings& s, std::vector<float>& buf) {
+    const int n = f.n;
+    const int di[8] = {1, 1, 0, -1, -1, -1, 0, 1}, dj[8] = {0, 1, 1, 1, 0, -1, -1, -1};
+    const float side = float(f.cellM), diag = float(std::sqrt(2.0) * f.cellM);
+    buf = f.height;
+    for (int j = 1; j < n - 1; ++j)
+        for (int i = 1; i < n - 1; ++i) {
+            const std::size_t k = f.at(i, j);
+            const float h = f.height[k];
+            if (h <= 0.f) continue;   // the sea floor keeps its own
+            const float talus = float(s.talusSoft + (s.talusHard - s.talusSoft) * double(f.hardness[k]));
+            float ex[8], sum = 0.f, most = 0.f;
+            for (int d = 0; d < 8; ++d) {
+                const float e = h - f.height[f.at(i + di[d], j + dj[d])] - talus * ((d & 1) ? diag : side);
+                ex[d] = e > 0.f ? e : 0.f;
+                sum += ex[d], most = std::max(most, ex[d]);
+            }
+            if (most <= 0.f) continue;
+            const float move = 0.5f * most;
+            buf[k] -= move;
+            for (int d = 0; d < 8; ++d)
+                if (ex[d] > 0.f) buf[f.at(i + di[d], j + dj[d])] += move * ex[d] / sum;
+        }
+    f.height.swap(buf);
+}
+
 
 constexpr int kDi[8] = {1, 1, 0, -1, -1, -1, 0, 1};
 constexpr int kDj[8] = {0, 1, 1, 1, 0, -1, -1, -1};
@@ -316,9 +347,7 @@ void erode(const Settings& s, Fields& f, const std::vector<float>& uplift, doubl
             const double kEff = s.k * (1.6 - 1.2 * double(f.hardness[k])) * wetter;
             const double F = kEff * std::pow(double(f.area[k]), s.m) * dt / double(r.dist[k]);
             f.height[k] = float((h0 + F * hr) / (1.0 + F));
-            // the steepest a slope of this rock stands: soft rock slumps, hard rock keeps cliffs
-            const double talus = s.talusSoft + (s.talusHard - s.talusSoft) * double(f.hardness[k]);
-            f.height[k] = std::min(f.height[k], float(hr + talus * r.dist[k]));
+            // (LR-396: no cap along the flow; the slopes slump by slump() below, the rock kept)
         }
         // the map's edge goes on like the land inside it (water leaves there, but no wall rises)
         for (int e = 0; e < n; ++e) {
@@ -329,6 +358,8 @@ void erode(const Settings& s, Fields& f, const std::vector<float>& uplift, doubl
             for (const auto& [out, in] : edges)
                 if (f.height[out] >= 0.0f && f.height[in] >= 0.0f) f.height[out] = f.height[in];
         }
+        // the slopes over their rock's talus slump, the rock kept (LR-396)
+        for (int t = 0; t < 3; ++t) slump(f, s, next);
         // hillslopes creep (linear diffusion), land only
         for (int sub = 0; sub < diffSub; ++sub) {
             next = f.height;
