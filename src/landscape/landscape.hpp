@@ -83,8 +83,10 @@ struct ReliefSettings {
     // LR-395 (owner: the land one height with mountains, no levels): the hills in steps (benches and risers), their
     // height and riser by a smooth field (no two hillsides cut alike), their strength by another (some hills smooth)
     struct Terraces {
+        float regionM = 5000;   // LR-395 (owner: not all in levels): the terraced lands are regions of this scale, smooth land between
         float stepMin = 0, stepMax = 0, fieldM = 1400, riserMin = 0.15f, riserMax = 0.4f, strength = 0.85f, cover = 0.6f, minM = 12;
-        float faultThrowM = 0, faultShare = 0.5f, seaCliffM = 0;   // LR-395: faults' greatest throw, the share of cells with one; sea cliffs' height
+        float faultThrowM = 0, faultShare = 0.5f, seaCliffM = 0;
+        float riverQ = 0, riverReachM = 800, riverStepMin = 3, riverStepMax = 9;   // LR-395: river terraces: rivers from riverQ m3/s, within riverReachM   // LR-395: faults' greatest throw, the share of cells with one; sea cliffs' height
     } terraces;
     float tiltM = 30;              // the region leans this much across, one way from the seed (where rivers go)
     terrain_gen::GeologySettings geology{};

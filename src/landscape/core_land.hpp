@@ -96,7 +96,8 @@ public:
     bool keptOut(double x, double y) const;   // inside a settlement's ground (world metres)
     const CoreLandOptions& options() const { return opt_; }
     float height(double x, double y) const;
-    float terrace(double x, double y, float h) const;   // LR-395   // the macro land (no channels cut)
+    float terrace(double x, double y, float h) const;   // LR-395
+    float riverTerrace(double x, double y, float h) const;   // the macro land (no channels cut)
 
 private:
     Macro macroFor(int tx, int ty) const;
@@ -112,6 +113,9 @@ private:
     // LR-390: the core's biomes as wood and marsh (EcologySettings::biomes) on its grid, blended over the borders
     void buildBiomeCover();
     std::shared_ptr<const std::vector<float>> wood_, marsh_;
+    // LR-395: river terraces: each core cell's nearest river's water surface and the metres to it (within reach)
+    std::vector<float> riverFloor_, riverDist_;
+    void buildRiverFloor();
     std::map<std::pair<int, int>, std::vector<int>> riversByTile_;
     // LR-384: the river segments (a, b, half width) by tile, for the far cover's water mask (lazy)
     struct WaterSeg { P2 a, b; float half; };

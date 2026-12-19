@@ -44,11 +44,15 @@
     0.42
    ],
    "strength": 0.85,
-   "cover": 0.62,
+   "cover": 0.3,
+   "region_m": 5000,
    "min_m": 12,
    "fault_throw_m": 45,
-   "fault_share": 0.45,
-   "sea_cliff_m": 18
+   "fault_share": 0.18,
+   "sea_cliff_m": 18,
+   "river_q": 1.5,
+   "river_reach_m": 700,
+   "river_step_m": [3, 9]
   }
  },
  "hydrology": {

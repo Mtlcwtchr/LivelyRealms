@@ -162,9 +162,13 @@ Settings settingsFromJson(const Json& j, std::vector<std::string>* errors) {
             get(t, "strength", q.strength);
             get(t, "cover", q.cover);
             get(t, "min_m", q.minM);
+            get(t, "region_m", q.regionM);
             get(t, "fault_throw_m", q.faultThrowM);
             get(t, "fault_share", q.faultShare);
             get(t, "sea_cliff_m", q.seaCliffM);
+            get(t, "river_q", q.riverQ);
+            get(t, "river_reach_m", q.riverReachM);
+            if (t.contains("river_step_m")) q.riverStepMin = t["river_step_m"][0].get<float>(), q.riverStepMax = t["river_step_m"][1].get<float>();
         }
         get(r, "uplift_base", o.upliftBase);
         get(r, "ranges_uplift", o.rangesUplift);

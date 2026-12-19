@@ -23,8 +23,55 @@ constexpr float kPi = 3.14159265f;
 CoreLand::CoreLand(const Settings& s, std::uint32_t seed, std::shared_ptr<const cw::Fields> core,
                    std::function<float(double, double)> height, std::vector<KeepOut> keepOut, CoreLandOptions o)
     : settings_(s), seed_(seed), core_(std::move(core)), height_(std::move(height)), keepOut_(std::move(keepOut)), opt_(o) {
+    buildRiverFloor();
     buildNetwork();
     buildBiomeCover();
+}
+
+// LR-395: from every river cell (the core's flow over river_q) outwards, breadth first over the core's grid: the
+// nearest river's water and the distance to it, out to river_reach_m
+void CoreLand::buildRiverFloor() {
+    riverFloor_.clear(), riverDist_.clear();
+    const auto& t = settings_.relief.terraces;
+    if (!core_ || core_->n < 2 || t.riverQ <= 0) return;
+    const cw::Fields& f = *core_;
+    const int n = f.n;
+    riverFloor_.assign(std::size_t(n) * n, 0.f);
+    riverDist_.assign(std::size_t(n) * n, 1e9f);
+    std::vector<int> q;
+    for (int k = 0; k < n * n; ++k)
+        if (f.discharge[k] >= t.riverQ && f.height[k] > 0) riverDist_[k] = 0, riverFloor_[k] = f.water[k] > -1e8f ? f.water[k] : f.height[k], q.push_back(k);
+    const float cm = float(f.cellM), reach = t.riverReachM;
+    for (std::size_t head = 0; head < q.size(); ++head) {
+        const int k = q[head], i = k % n, j = k / n;
+        for (int d = 0; d < 8; ++d) {
+            const int a = i + kDi[d], b = j + kDj[d];
+            if (a < 0 || b < 0 || a >= n || b >= n) continue;
+            const int m = b * n + a;
+            const float nd = riverDist_[k] + cm * ((d & 1) ? 1.414f : 1.f);
+            if (nd < riverDist_[m] && nd <= reach) riverDist_[m] = nd, riverFloor_[m] = riverFloor_[k], q.push_back(m);
+        }
+    }
+}
+
+// LR-395: river terraces: within reach of a river the valley's sides in low steps over its water (the old floors
+// it cut through), broad benches, fading with the distance
+float CoreLand::riverTerrace(double x, double y, float h) const {
+    const auto& t = settings_.relief.terraces;
+    if (riverDist_.empty()) return h;
+    const float dist = core_->sample(riverDist_, x, y);
+    if (dist >= t.riverReachM) return h;
+    const float floor0 = core_->sample(riverFloor_, x, y), over = h - floor0;
+    if (over <= 1.5f) return h;
+    const P2 p{float(x), float(y)};
+    const float step = t.riverStepMin + (t.riverStepMax - t.riverStepMin) * detail::fbm01(p, 700.f, 2, seed_ ^ 0x21FE7u);
+    const float u = over / step, k = std::floor(u), fr = u - k;
+    const float r = std::clamp((fr - 0.72f) / 0.28f, 0.f, 1.f), s = r * r * r * (r * (r * 6.f - 15.f) + 10.f);
+    // (LR-395, owner: not everything in levels: only some reaches of a river have terraces)
+    const float w = detail::smoothstep(0.5f, 0.6f, detail::fbm01(p, 2500.f, 2, seed_ ^ 0x21FE8u))
+                    * (1.f - detail::smoothstep(0.5f * t.riverReachM, t.riverReachM, dist)) * detail::smoothstep(1.5f, 4.f, over)
+                    * (1.f - detail::smoothstep(6.f * step, 9.f * step, over));
+    return h + w * ((k + 0.1f * fr + 0.9f * s) * step - over);
 }
 
 void CoreLand::buildBiomeCover() {
@@ -67,7 +114,7 @@ float CoreLand::terrace(double x, double y, float h) const {
     // LR-395: sea cliffs: where a field says hard rock meets the sea, the land climbs from ~0.3 m to cliff_m over its
     // first two metres (a wall over the water, not a beach), the lift fading inland
     if (t.seaCliffM > 0 && h > 0.f) {
-        const float m = detail::smoothstep(0.45f, 0.6f, detail::fbm01(p, 900.f, 2, seed_ ^ 0x5EAC1u));
+        const float m = detail::smoothstep(0.56f, 0.66f, detail::fbm01(p, 1500.f, 2, seed_ ^ 0x5EAC1u));   // (a quarter of the coast or so)
         const float top = t.seaCliffM * (0.5f + detail::fbm01(p, 300.f, 2, seed_ ^ 0x5EAC2u));
         h += m * top * detail::smoothstep(0.3f, 2.5f, h) * (1.f - detail::smoothstep(top * 2.f, top * 5.f, h));
     }
@@ -93,9 +140,10 @@ float CoreLand::terrace(double x, double y, float h) const {
             }
         h += lift * detail::smoothstep(t.minM, t.minM + 20.f, h);
     }
+    h = riverTerrace(x, y, h);
     if (t.stepMax <= 0 || h <= t.minM) return h;
     const float a = detail::fbm01(p, t.fieldM, 2, seed_ ^ 0x7E44Au), b = detail::fbm01(p, t.fieldM * 0.7f, 2, seed_ ^ 0x7E44Bu);
-    const float w = t.strength * detail::smoothstep(1.f - t.cover - 0.12f, 1.f - t.cover + 0.12f, detail::fbm01(p, t.fieldM * 1.6f, 2, seed_ ^ 0x7E44Cu))
+    const float w = t.strength * detail::smoothstep(1.f - t.cover - 0.07f, 1.f - t.cover + 0.07f, detail::fbm01(p, t.regionM, 3, seed_ ^ 0x7E44Cu))
                     * detail::smoothstep(t.minM, t.minM + 25.f, h);
     if (w <= 0.f) return h;
     const float step = t.stepMin + (t.stepMax - t.stepMin) * a * a;
