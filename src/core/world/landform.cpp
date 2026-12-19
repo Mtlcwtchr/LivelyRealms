@@ -295,7 +295,10 @@ void tectonics(const Settings& s, Fields& f, std::vector<float>& uplift) {
             const double beds = std::sin((x * std::cos(dipA) + y * std::sin(dipA)) / 140.0 +
                                          2.5 * noise(x, y, 1500, 2, false, s.seed, 51));
             const double hard = 0.45 + 0.25 * noise(x, y, 2200, 3, false, s.seed, 61) + 0.22 * smooth01(0.2, 0.7, beds) +
-                                0.2 * belt;
+                                0.2 * belt +
+                                // LR-396 (spec 4.1: geological regions): ~8 km provinces of old worn rock (soft: the
+                                // talus and the streams round it) and of young hard massifs (steep, rocky)
+                                0.3 * (smooth01(-0.25, 0.25, noise(x, y, 8000 * grow, 2, false, s.seed, 71)) - 0.5);
             f.hardness[k] = float(std::clamp(hard, 0.0, 1.0));
             if (!keepHeight)
                 f.height[k] = coast < 0 ? float(-20.0 + 300.0 * coast)
